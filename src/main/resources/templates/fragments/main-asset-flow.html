@@ -1,0 +1,265 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="launcher(available)">
+    <button type="button" class="asset-flow-open" aria-haspopup="dialog" aria-controls="asset-flow-dialog"
+            data-shortcut-id="asset-flow" data-shortcut-label="자산 흐름" data-shortcut-default="Digit0"
+            th:disabled="${!available}" th:attr="data-report-url=${available ? '/asset-flow' : null}">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19h16M7 15v-4m5 4V5m5 10V8"></path>
+        </svg>
+        <span>자산 흐름</span>
+    </button>
+</th:block>
+
+<dialog xmlns:th="http://www.thymeleaf.org" th:fragment="report" class="asset-flow-dialog"
+        id="asset-flow-dialog" data-main-report aria-labelledby="asset-flow-title">
+    <header class="asset-flow-header">
+        <div>
+            <span data-asset-flow-date hidden></span>
+            <h2 id="asset-flow-title">이번 달 자산 흐름</h2>
+        </div>
+        <form method="dialog">
+            <button type="submit" class="asset-flow-close" aria-label="닫기" autofocus>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18"></path>
+                </svg>
+            </button>
+        </form>
+    </header>
+    <div class="asset-flow-body" data-report-slot></div>
+</dialog>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content" th:with="flow=${monthlyAssetFlow}"
+     data-report-content th:attr="data-asset-flow-period=${flow.month + ' · ' + flow.day + '일 기준'}">
+    <div>
+        <div class="asset-flow-total">
+            <div>
+                <strong>이번 달 투자 손익</strong>
+                <p>부동산 운영 순유입 + 주식 매도 손익 + 받은 배당</p>
+                <p>현금 잔액의 증감과 다릅니다. 건물 매매·보증금·대출 원금·직장 월급·주식 평가손익 제외</p>
+            </div>
+            <strong class="asset-flow-amount" data-asset-flow-total
+                    th:classappend="${flow.total > 0 ? 'gain' : flow.total < 0 ? 'loss' : ''}"
+                    th:text="${@gameService.stockSignedMoneyText(flow.total)}">0원</strong>
+        </div>
+
+        <div class="net-worth-overview-grid" th:if="${netWorthTrend != null || assetMix != null}">
+            <section class="net-worth-card" th:if="${netWorthTrend != null}" th:with="nw=${netWorthTrend}">
+                <header class="net-worth-head">
+                    <div>
+                        <h3>내 순자산 추이</h3>
+                        <p th:if="${nw.depositLiability() > 0}" th:text="'반환할 보증금 ' + ${@moneyText.format(nw.depositLiability())} + ' 차감'">반환할 보증금 차감</p>
+                        <p>현금·예수금 + 건물·주식 평가액 − 대출 원금 − 반환 보증금</p>
+                    </div>
+                    <div class="net-worth-headline">
+                        <strong th:text="${@gameService.stockMoneyText(nw.currentNetWorth())}">0원</strong>
+                        <small class="net-worth-delta" th:classappend="' ' + ${nw.direction()}"
+                               th:text="${@gameService.stockSignedMoneyText(nw.deltaAmount())} + ' (' + ${nw.deltaPercentText()} + ')'">0원 (0.0%)</small>
+                    </div>
+                </header>
+                <div class="net-worth-chart-wrap">
+                    <svg class="net-worth-chart" viewBox="0 0 360 96" preserveAspectRatio="none"
+                         th:classappend="' ' + ${nw.direction()}" role="img" aria-label="내 순자산 추이 그래프">
+                        <polygon class="net-worth-area" th:attr="points=${nw.areaPoints()}"></polygon>
+                        <polyline class="net-worth-line" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+                                  th:attr="points=${nw.polylinePoints()}"></polyline>
+                        <circle th:each="dot : ${nw.dots()}" class="net-worth-dot" r="3"
+                                th:attr="cx=${dot.cx()},cy=${dot.cy()}">
+                            <title th:text="${dot.label() + ' · ' + dot.valueText()}">지점</title>
+                        </circle>
+                    </svg>
+                    <div class="net-worth-axis">
+                        <span th:text="${nw.startLabel() + ' (최저 ' + nw.minText() + ')'}">시작</span>
+                        <span th:text="${nw.endLabel() + ' (최고 ' + nw.maxText() + ')'}">현재</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="asset-mix-card" th:if="${assetMix != null}" th:with="mix=${assetMix}">
+                <header class="asset-mix-head">
+                    <div>
+                        <h3>자산 구성 비중</h3>
+                        <p>총 보유 자산 대비 현금 · 부동산 · 주식 비율</p>
+                    </div>
+                    <span class="asset-mix-debt-pill" th:text="'부채비율 ' + ${mix.debtRatioPctText()}">부채비율 0.0%</span>
+                </header>
+                <div class="asset-mix-body">
+                    <div class="asset-donut-wrap">
+                        <svg class="asset-donut-svg" viewBox="0 0 110 110" width="110" height="110" role="img" aria-label="자산 구성 도넛 차트">
+                            <circle class="donut-track" cx="55" cy="55" r="42" fill="none" stroke-width="14"></circle>
+                            <circle class="donut-seg seg-cash" cx="55" cy="55" r="42" fill="none" stroke-width="14"
+                                    transform="rotate(-90 55 55)"
+                                    th:attr="stroke-dasharray=${mix.cashDashArray()},stroke-dashoffset=${mix.cashDashOffset()}"></circle>
+                            <circle class="donut-seg seg-realestate" cx="55" cy="55" r="42" fill="none" stroke-width="14"
+                                    transform="rotate(-90 55 55)"
+                                    th:attr="stroke-dasharray=${mix.realEstateDashArray()},stroke-dashoffset=${mix.realEstateDashOffset()}"></circle>
+                            <circle class="donut-seg seg-stocks" cx="55" cy="55" r="42" fill="none" stroke-width="14"
+                                    transform="rotate(-90 55 55)"
+                                    th:attr="stroke-dasharray=${mix.stocksDashArray()},stroke-dashoffset=${mix.stocksDashOffset()}"></circle>
+                        </svg>
+                        <div class="asset-donut-center">
+                            <small>총자산</small>
+                            <strong th:text="${@moneyText.format(mix.totalAssets())}">0원</strong>
+                        </div>
+                    </div>
+                    <ul class="asset-mix-legend">
+                        <li>
+                            <span class="mix-dot dot-cash"></span>
+                            <span class="mix-name">현금</span>
+                            <strong th:text="${@moneyText.format(mix.cash())}">0원</strong>
+                            <em th:text="${mix.cashPctText()}">0%</em>
+                        </li>
+                        <li>
+                            <span class="mix-dot dot-realestate"></span>
+                            <span class="mix-name">부동산</span>
+                            <strong th:text="${@moneyText.format(mix.realEstate())}">0원</strong>
+                            <em th:text="${mix.realEstatePctText()}">0%</em>
+                        </li>
+                        <li>
+                            <span class="mix-dot dot-stocks"></span>
+                            <span class="mix-name">주식·예수금</span>
+                            <strong th:text="${@moneyText.format(mix.stocks())}">0원</strong>
+                            <em th:text="${mix.stocksPctText()}">0%</em>
+                        </li>
+                        <li class="mix-debt-row">
+                            <span class="mix-dot dot-debt"></span>
+                            <span class="mix-name">부채·보증금</span>
+                            <strong th:text="${@moneyText.format(mix.debt())}">0원</strong>
+                            <em th:text="${mix.debtRatioPctText()}">0%</em>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+
+        <div class="asset-flow-sections">
+            <section class="asset-flow-section" th:each="section : ${flow.sections}" th:attr="data-flow-kind=${section.key}">
+                <header>
+                    <span class="asset-flow-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" th:switch="${section.key}">
+                            <path th:case="'property'" d="M3 21h18M6 21V8l6-4 6 4v13M10 21v-5h4v5m-4-11h4"></path>
+                            <path th:case="'stocks'" d="M4 18h16M5 14l5-5 4 3 5-7m-4 0h4v4"></path>
+                            <path th:case="'company'" d="M4 21h16M6 21V9h4V5h8v16M13 9h2m-2 4h2m-2 4h2"></path>
+                        </svg>
+                    </span>
+                    <h3 th:text="${section.title}">부동산</h3>
+                </header>
+                <div class="asset-flow-subtotal">
+                    <span th:text="${section.caption}">운영 순유입</span>
+                    <strong class="asset-flow-amount"
+                            th:classappend="${section.amount > 0 ? 'gain' : section.amount < 0 ? 'loss' : ''}"
+                            th:text="${@gameService.stockSignedMoneyText(section.amount)}">0원</strong>
+                </div>
+                <dl>
+                    <div th:each="line : ${section.lines}">
+                        <dt th:text="${line.label}">월세</dt>
+                        <dd th:text="${@gameService.stockSignedMoneyText(line.amount)}">0원</dd>
+                    </div>
+                </dl>
+            </section>
+        </div>
+
+        <section class="asset-flow-comparison" th:if="${flow.expectedFlow != null}" th:with="rent=${flow.expectedFlow.rent()}">
+            <header>
+                <h3>월세 비교</h3>
+                <small>현재 보유·입주 기준</small>
+            </header>
+            <dl class="asset-flow-metrics">
+                <div><dt>현재 월세 합계</dt><dd th:text="${@gameService.stockMoneyText(rent.gross())}">0원</dd></div>
+                <div><dt>운영비 차감 (10%)</dt><dd th:text="${@gameService.stockSignedMoneyText(-rent.operatingCost())}">0원</dd></div>
+                <div><dt>예상 실수령</dt><dd th:text="${@gameService.stockMoneyText(rent.net())}">0원</dd></div>
+            </dl>
+            <div class="asset-flow-rent-received">
+                <span>이번 달 1일 실제 입금</span>
+                <strong th:text="${@gameService.stockMoneyText(flow.receivedRent)}">0원</strong>
+            </div>
+            <p class="asset-flow-note">1일 이후 입주·퇴거는 예상 실수령에만 반영됩니다.</p>
+        </section>
+
+        <section class="asset-flow-extra-card" data-asset-flow-capital>
+            <header>
+                <div>
+                    <h3>이번 달 별도 현금 이동</h3>
+                    <p>건물 매매·보증금·대출 원금·직장 월급 · 투자 손익과 별도</p>
+                </div>
+                <strong class="asset-flow-amount"
+                        th:classappend="${flow.capitalNet > 0 ? 'gain' : flow.capitalNet < 0 ? 'loss' : ''}"
+                        th:text="${@gameService.stockSignedMoneyText(flow.capitalNet)}">0원</strong>
+            </header>
+            <dl>
+                <div th:each="line : ${flow.capitalLines}">
+                    <dt th:text="${line.label}">항목</dt>
+                    <dd th:text="${@gameService.stockSignedMoneyText(line.amount)}">0원</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="asset-flow-comparison asset-flow-unrealized" th:if="${flow.stockValuation != null}"
+                 th:with="valuation=${flow.stockValuation}, profit=${valuation.profit()}, rate=${valuation.returnRate()}">
+            <header>
+                <h3>현재 보유 주식 평가</h3>
+                <small>미실현 · 이달 합계 제외</small>
+            </header>
+            <dl class="asset-flow-metrics">
+                <div><dt>매입원가</dt><dd th:text="${@gameService.stockMoneyText(valuation.costBasis)}">0원</dd></div>
+                <div><dt>현재 평가금액</dt><dd th:text="${valuation.marketValue == null ? '시세 미확인' : @gameService.stockMoneyText(valuation.marketValue)}">0원</dd></div>
+                <div>
+                    <dt>평가손익 (매입원가 대비 수익률)</dt>
+                    <dd th:if="${profit != null}" class="asset-flow-amount" data-asset-flow-unrealized
+                        th:classappend="${profit > 0 ? 'gain' : (profit < 0 ? 'loss' : '')}">
+                        <strong th:text="${@gameService.stockSignedMoneyText(profit)}">0원</strong>
+                        <small th:if="${rate != null}"
+                               th:text="'(' + ${rate > 0 ? '+' : ''} + ${#numbers.formatDecimal(rate, 1, 1)} + '%)'">(0.0%)</small>
+                    </dd>
+                    <dd th:if="${profit == null}">산정 전</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="asset-flow-extra-card" th:if="${flow.expectedFlow != null}" data-asset-flow-expected>
+            <header>
+                <div>
+                    <h3>현재 기준 월간 예상 수입 · 지출</h3>
+                    <p>실제 입금 내역과 별도 · 예상 월세는 운영비 10% 차감</p>
+                </div>
+                <strong class="asset-flow-amount"
+                        th:classappend="${flow.expectedFlow.netTotal > 0 ? 'gain' : flow.expectedFlow.netTotal < 0 ? 'loss' : ''}"
+                        th:text="${@gameService.stockSignedMoneyText(flow.expectedFlow.netTotal)}">0원</strong>
+            </header>
+            <dl>
+                <div th:each="line : ${flow.expectedFlow.lines}">
+                    <dt th:text="${line.label}">항목</dt>
+                    <dd th:text="${@gameService.stockSignedMoneyText(line.amount)}">0원</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="asset-flow-extra-card annual-history-card" data-annual-report-history>
+            <header>
+                <div>
+                    <h3>역대 연간 결산 성적표</h3>
+                    <p>매년 1월 1일 정산된 연간 성과 기록 (최근 20년)</p>
+                </div>
+                <strong th:text="${annualReportHistory != null ? annualReportHistory.size() + '년 기록' : '0년 기록'}">0년 기록</strong>
+            </header>
+            <p class="asset-flow-note" th:if="${annualReportHistory == null || annualReportHistory.isEmpty()}">
+                아직 누적된 결산 기록이 없습니다. 다음 1월 1일 정산부터 연간 결산 리포트가 이곳에 자동으로 쌓입니다.
+            </p>
+            <div class="annual-history-list" th:if="${annualReportHistory != null && !annualReportHistory.isEmpty()}">
+                <article class="annual-history-row" th:each="rep : ${annualReportHistory}">
+                    <span class="annual-history-grade" th:classappend="'grade-' + ${#strings.toLowerCase(rep.grade())}" th:text="${rep.grade()}">A</span>
+                    <div class="annual-history-main">
+                        <strong th:text="${rep.year()} + '년차 · ' + ${rep.gradeLabel()}">1년차 · 우수 성장</strong>
+                        <small th:text="'효자 건물: ' + ${rep.topBuildingName()} + ' · 보유 ' + ${rep.buildingCount()} + '채'">효자 건물</small>
+                    </div>
+                    <div class="annual-history-numbers">
+                        <strong th:text="${rep.netWorthText()}">0원</strong>
+                        <span th:classappend="${rep.growthPositive()} ? 'is-pos' : 'is-neg'"
+                              th:text="${rep.growthAmountText()} + ' (' + ${rep.growthPctText()} + ')'">+0원 (+0.0%)</span>
+                    </div>
+                </article>
+            </div>
+        </section>
+    </div>
+</div>

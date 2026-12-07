@@ -11,7 +11,8 @@ public interface CompanyMonthlySettlementRepository extends JpaRepository<Compan
     Optional<CompanyMonthlySettlement> findByCompanyAndPeriodIndex(PlayerCompany company, int periodIndex);
     List<CompanyMonthlySettlement> findByCompanyOrderByPeriodIndexDesc(PlayerCompany company);
     List<CompanyMonthlySettlement> findTop3ByCompanyOrderByPeriodIndexDesc(PlayerCompany company);
-    List<CompanyMonthlySettlement> findByCompanyAndPeriodIndexBetweenOrderByPeriodIndexAsc(
-            PlayerCompany company, int firstPeriodIndex, int lastPeriodIndex);
+    List<CompanyMonthlySettlement> findTop2ByCompanyOrderByPeriodIndexDesc(PlayerCompany company);
+    List<CompanyMonthlySettlement> findTop3ByCompanyAndPeriodIndexLessThanEqualOrderByPeriodIndexDesc(
+            PlayerCompany company, int lastPeriodIndex);
     long countByCompany(PlayerCompany company);
 }

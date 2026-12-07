@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<dialog th:fragment="helpModal"
+        class="help-modal-dialog"
+        id="help-modal-dialog"
+        data-help-modal-dialog
+        aria-labelledby="help-modal-title">
+    <div class="help-modal-shell">
+        <header class="help-modal-header">
+            <h2 id="help-modal-title">도움말 · 건물주이야기</h2>
+            <button type="button" class="help-modal-close" data-help-modal-close aria-label="도움말 닫기">닫기 ×</button>
+        </header>
+
+        <p class="help-modal-subhint">읽는 동안 게임 시간은 자동 진행되지 않습니다. 검색하거나 목록에서 항목을 고르세요.</p>
+
+        <div class="help-modal-search-wrap">
+            <input type="search"
+                   class="help-modal-search"
+                   data-help-modal-search
+                   placeholder="버튼·수치·기능 검색 (예: 월세, 대출, 저평가, 비서, 단축키)"
+                   autocomplete="off"
+                   aria-label="도움말 검색">
+        </div>
+
+        <nav class="help-modal-categories" data-help-modal-categories role="tablist" aria-label="도움말 분류"></nav>
+
+        <div class="help-modal-toolbar">
+            <div class="help-modal-toolbar-actions">
+                <button type="button" class="help-modal-tutorial-btn" data-help-start-tutorial>튜토리얼 다시 보기</button>
+                <button type="button" class="help-modal-guide-btn" data-help-open-beginner-guide>초보자 가이드</button>
+            </div>
+            <a class="help-modal-full-link" href="/info" title="건물·비서·종목 전체 도감 보기">전체 도감 페이지 ↗</a>
+        </div>
+
+        <div class="help-modal-body">
+            <aside class="help-modal-sidebar" data-help-modal-topics role="listbox" aria-label="도움말 항목 목록"></aside>
+            <article class="help-modal-content" data-help-modal-content tabindex="0"></article>
+        </div>
+    </div>
+</dialog>
+</body>
+</html>

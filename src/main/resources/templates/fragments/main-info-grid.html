@@ -1,48 +1,103 @@
 <!doctype html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
-<section th:fragment="infoGrid" class="info-grid">
+<section th:fragment="bankAndRecords" class="info-grid city-info-grid city-bank-grid">
     <!--
-    메인 화면의 보조 정보 그리드다.
-    선택한 건물 상세, 대출 현황, 상점/기부/선물 같은 부가 행동 패널을 배치한다.
+    은행(대출 현황)과 최근 기록을 2열 균형 레이아웃으로 배치한다.
     -->
-    <article class="panel">
-        <h2>선택 건물</h2>
-        <div class="building-detail" th:each="building : ${buildings}" th:classappend="${buildingStat.index == 0} ? ' active'" th:attr="data-building-detail-id=${building.id}">
-            <span class="badge good">보유중</span>
-            <h3 class="selected-building-title" th:text="${building.name} + ' #' + ${buildingStat.count}">건물</h3>
-            <dl>
-                <div class="price-split-row">
-                    <dt>구매가 / 시세</dt>
-                    <dd class="price-split">
-                        <span><b>구매가</b><em th:text="${@moneyText.format(building.purchasePrice)}">0원</em></span>
-                        <span><b>시세</b><em th:text="${@moneyText.format(@gameService.currentBuildingValue(player, building))}">0원</em></span>
-                      </dd>
-                  </div>
-                  <div><dt>평가손익</dt><dd th:with="profit=${@gameService.buildingValuationProfit(player, building)}"
-                      th:classappend="${profit > 0 ? 'money-in' : (profit < 0 ? 'money-out' : '')}"
-                      th:text="${profit > 0 ? '+' : ''} + ${@moneyText.format(profit)}">0원</dd></div>
-                <div><dt>월세</dt><dd th:text="${@gameService.rentWaivedBySecretaryEvent(player, building) ? '월세 감면' : @moneyText.format(@gameService.effectiveMonthlyRent(player, building))}">0원</dd></div>
-                <div><dt>상태</dt><dd th:text="${@gameService.secretaryTenantStatusText(building).isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : (building.tenantProtectedDaysLeft(player.elapsedDays) > 0 ? '입주중 · 퇴거보호 ' + player.ddayText(building.tenantProtectedDaysLeft(player.elapsedDays)) : '입주중')) : '공실') : @gameService.secretaryTenantStatusText(building)}">상태</dd></div>
-                <div><dt>수리</dt><dd th:text="${building.repairRequested ? '요청중 · 비용 ' + @moneyText.format(building.repairCost()) : '요청 없음'}">수리</dd></div>
-                <div><dt>판매 가능</dt><dd th:text="${@gameService.sellAvailabilityText(player, building)}">D-0</dd></div>
-            </dl>
-            <div class="button-row">
-                <form method="post" th:action="@{/buildings/{id}/repair(id=${building.id})}">
-                    <button type="submit" th:disabled="${player.paused || !building.repairRequested || player.cash < building.repairCost()}" th:text="${player.paused ? '일시정지' : (!building.repairRequested ? '수리요청 없음' : (player.cash < building.repairCost() ? '수리비 부족' : '수리 처리'))}">수리 처리</button>
+    <article class="panel loan-panel">
+        <div class="loan-panel-head">
+            <h2>대출 현황</h2>
+            <button class="secondary loan-help-open" type="button" data-loan-help-open aria-haspopup="dialog" aria-controls="loan-help-dialog">대출 안내</button>
+        </div>
+        <dialog class="asset-flow-dialog loan-help-dialog" id="loan-help-dialog" data-loan-help-dialog aria-labelledby="loan-help-title">
+            <header class="asset-flow-header">
+                <div>
+                    <span>LOAN GUIDE</span>
+                    <h2 id="loan-help-title">대출 한도 및 이용 안내</h2>
+                </div>
+                <form method="dialog">
+                    <button type="submit" class="asset-flow-close" aria-label="닫기" autofocus>
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                             stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                            <path d="m6 6 12 12M18 6 6 18"></path>
+                        </svg>
+                    </button>
                 </form>
-                <form method="post" th:action="@{/buildings/{id}/sell(id=${building.id})}">
-                    <button class="secondary" type="submit" th:disabled="${player.paused || !@gameService.canSell(player, building)}" th:text="${player.paused ? '일시정지' : '판매'}">판매</button>
+            </header>
+            <div class="asset-flow-body loan-help-body">
+                <section class="loan-help-formula">
+                    <span>가용 한도 계산식</span>
+                    <strong>보유 건물 현재 시세 합계 × 60% − 기존 대출 원금</strong>
+                    <p>새로 구매하려는 건물의 가치는 한도에 포함되지 않습니다.</p>
+                </section>
+
+                <section class="loan-help-compare" aria-label="한도 변동 이유">
+                    <article class="loan-help-card down">
+                        <strong>건물을 팔면 한도가 줄 수 있어요</strong>
+                        <p>매각 시 해당 건물의 대출은 상환되지만, 보유 건물 총 시세가 줄어들면서 전체 한도(60%)도 함께 낮아집니다.</p>
+                    </article>
+                    <article class="loan-help-card up">
+                        <strong>건물을 더 보유하면 한도가 늘어나요</strong>
+                        <p>현금 구매 등으로 보유 건물 총 시세가 커지면 전체 한도(60%)가 늘어나 가용 한도가 증가합니다.</p>
+                    </article>
+                </section>
+
+                <section class="loan-help-rules">
+                    <h3>기본 대출 규칙</h3>
+                    <dl>
+                        <div>
+                            <dt>이자율</dt>
+                            <dd>대출 원금은 매월 줄지 않으며 원금의 월 0.4%(연 4.8%)를 이자로 납부</dd>
+                        </div>
+                        <div>
+                            <dt>대출 기간</dt>
+                            <dd>24개월 · 만기 시 별도 조건 없이 24개월 자동 갱신</dd>
+                        </div>
+                        <div>
+                            <dt>상환 방식</dt>
+                            <dd>건별 전액 즉시상환만 가능 (부분상환 불가)</dd>
+                        </div>
+                        <div>
+                            <dt>연체 및 처분</dt>
+                            <dd>대출별 독립 계산 · 2개월 연속 연체 시 담보 건물 시세 90%로 강제매각</dd>
+                        </div>
+                    </dl>
+                </section>
+            </div>
+        </dialog>
+        <dl class="city-loan-highlight">
+            <dt>추가 대출 가능액</dt>
+            <dd th:text="${@moneyText.format(availableLoanLimit)}">0원</dd>
+        </dl>
+        <dl class="city-loan-stats">
+            <div><dt>총 한도 (시세 60%)</dt><dd th:text="${@moneyText.format(loanLimit)}">0원</dd></div>
+            <div><dt>남은 원금</dt><dd th:text="${@moneyText.format(loanPrincipal)}">0원</dd></div>
+            <div><dt>월 이자</dt><dd th:text="${@moneyText.format(loanMonthlyPayment)}">0원</dd></div>
+        </dl>
+        <div class="loan-list" th:if="${!loans.isEmpty()}">
+            <div class="loan-row" th:each="loan : ${loans}">
+                <div class="loan-row-head">
+                    <strong th:text="${loan.building != null ? loan.building.name : '담보 없음'}">담보 건물</strong>
+                    <span th:classappend="${loan.delinquentMonths > 0} ? ' loan-overdue'" th:text="${loan.delinquentMonths > 0 ? '연체 ' + loan.delinquentMonths + '개월' : '정상'}">정상</span>
+                </div>
+                <div class="loan-row-meta">
+                    <span th:text="'원금 ' + ${@moneyText.format(loan.principal)}">원금</span>
+                    <span th:text="'월 이자 ' + ${@moneyText.format(loan.monthlyPayment)}">월 이자</span>
+                    <span th:text="'갱신까지 ' + ${loan.remainingMonths} + '개월'">갱신까지</span>
+                </div>
+                <form method="post" th:action="@{/loans/{id}/repay(id=${loan.id})}">
+                    <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < loan.remainingRepayment()}" th:text="${player.cash < loan.remainingRepayment() ? '상환 자금 부족' : '원금 전액 상환'}">원금 전액 상환</button>
                 </form>
             </div>
         </div>
-        <p th:if="${buildings.isEmpty()}">보유 건물 없음</p>
+        <p class="city-empty" th:if="${loans.isEmpty()}">상환할 대출 없음</p>
     </article>
 
-    <article class="panel recent-record-panel" data-recent-record-panel>
+    <article class="panel recent-record-panel docked" data-recent-record-panel>
         <div class="record-panel-head">
             <h2>최근 기록</h2>
-            <button class="secondary" type="button" data-record-panel-toggle>고정</button>
+            <button class="secondary" type="button" data-record-panel-toggle>따라오기</button>
         </div>
         <ul class="event-list record-list" th:if="${!records.isEmpty()}">
             <li th:each="record : ${records}">
@@ -56,84 +111,23 @@
                 <small th:if="${record.memo != null}" th:text="${record.memo}">메모</small>
             </li>
         </ul>
-        <p th:if="${records.isEmpty()}">최근 기록 없음</p>
+        <p class="city-empty" th:if="${records.isEmpty()}">최근 기록 없음</p>
     </article>
+</section>
 
-    <article class="panel loan-panel">
-        <div class="loan-panel-head">
-            <h2>대출현황</h2>
-            <button class="help-dot" type="button" aria-controls="loan-status-help" aria-label="대출 도움말">?</button>
-        </div>
-        <div class="help-detail help-popover loan-help" id="loan-status-help" hidden>
-            <p>대출 원금은 매월 줄지 않으며 원금의 0.4%(연 4.8%)를 월 이자로 납부합니다.</p>
-            <p>24개월이 지나면 현재 시스템에서는 별도 조건 없이 기간이 24개월로 갱신됩니다.</p>
-            <p>대출은 건별로 이자·잔여 기간·연체를 계산하며, 2개월 연속 연체한 대출의 담보 건물은 시세의 90%로 강제매각됩니다.</p>
-            <p>원금은 건별로 전액 즉시상환할 수 있으며 부분상환은 지원하지 않습니다.</p>
-        </div>
-        <div class="loan-box">
-            <div><span>가용 한도</span><strong th:text="${@moneyText.format(availableLoanLimit)}">0원</strong></div>
-            <div><span>대출 원금</span><strong th:text="${@moneyText.format(loanPrincipal)}">0원</strong></div>
-            <div><span>월 이자 합계</span><strong th:text="${@moneyText.format(loanMonthlyPayment)}">0원</strong></div>
-            <div><span>대출 건수</span><strong th:text="${loans.size()} + '건'">0건</strong></div>
-        </div>
-        <div class="loan-list" th:if="${!loans.isEmpty()}">
-            <div class="loan-row" th:each="loan : ${loans}">
-                <div class="loan-row-head">
-                    <strong th:text="${loan.building != null ? loan.building.name : '담보 없음'}">담보 건물</strong>
-                    <span th:classappend="${loan.delinquentMonths > 0} ? ' loan-overdue'" th:text="${loan.delinquentMonths > 0 ? '연체 ' + loan.delinquentMonths + '개월' : '정상'}">정상</span>
-                </div>
-                <div class="loan-row-meta">
-                    <span th:text="'원금 ' + ${@moneyText.format(loan.principal)}">원금</span>
-                    <span th:text="'월 이자 ' + ${@moneyText.format(loan.monthlyPayment)}">월 이자</span>
-                    <span th:text="'갱신까지 ' + ${loan.remainingMonths} + '개월'">갱신까지</span>
-                </div>
-                <form method="post" th:action="@{/loans/{id}/repay(id=${loan.id})}">
-                    <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < loan.remainingRepayment()}" th:text="${player.paused ? '일시정지' : '원금 전액 상환'}">원금 전액 상환</button>
-                </form>
-            </div>
-        </div>
-        <p th:if="${loans.isEmpty()}">현재 대출 없음</p>
-    </article>
-
+<section th:fragment="shopSection" class="info-grid city-info-grid city-shop-grid">
     <details class="panel reputation-shop-panel collapsible-panel" data-collapsible-key="donation" open>
-        <summary>기부</summary>
-        <div class="donation-total">
-            <span>누적 기부액</span>
-            <strong th:text="${@moneyText.format(player.cumulativeDonation)}">0원</strong>
-        </div>
-        <p>30만원당 평판 1 즉시 획득</p>
+        <summary>기부 <span class="city-section-meta" th:text="'누적 기부액 ' + ${@moneyText.format(player.cumulativeDonation)}">누적 기부액 0원</span></summary>
+        <p class="city-section-note">30만원당 평판 1</p>
         <div class="donation-actions">
-            <form class="donation-card confirm-form" method="post" action="/donations" data-confirm-title="구매 하시겠습니까?" data-confirm-message="기부 x1">
-                <img class="shop-image donation-image" src="/assets/shop/donation-1.png" alt="기부 x1">
-                <strong>x1</strong>
-                <span>300,000원</span>
-                <span>평판 +1</span>
-                <input type="hidden" name="multiplier" value="1">
-                <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < 300000}" th:text="${player.paused ? '일시정지' : '구매'}">구매</button>
-            </form>
-            <form class="donation-card confirm-form" method="post" action="/donations" data-confirm-title="구매 하시겠습니까?" data-confirm-message="기부 x10">
-                <img class="shop-image donation-image" src="/assets/shop/donation-10.png" alt="기부 x10">
-                <strong>x10</strong>
-                <span>3,000,000원</span>
-                <span>평판 +10</span>
-                <input type="hidden" name="multiplier" value="10">
-                <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < 3000000}" th:text="${player.paused ? '일시정지' : '구매'}">구매</button>
-            </form>
-            <form class="donation-card confirm-form" method="post" action="/donations" data-confirm-title="구매 하시겠습니까?" data-confirm-message="기부 x100">
-                <img class="shop-image donation-image" src="/assets/shop/donation-100.png" alt="기부 x100">
-                <strong>x100</strong>
-                <span>30,000,000원</span>
-                <span>평판 +100</span>
-                <input type="hidden" name="multiplier" value="100">
-                <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < 30000000}" th:text="${player.paused ? '일시정지' : '구매'}">구매</button>
-            </form>
-            <form class="donation-card confirm-form" method="post" action="/donations" data-confirm-title="구매 하시겠습니까?" data-confirm-message="기부 x1000">
-                <img class="shop-image donation-image" src="/assets/shop/donation-1000.png" alt="기부 x1000">
-                <strong>x1000</strong>
-                <span>300,000,000원</span>
-                <span>평판 +1,000</span>
-                <input type="hidden" name="multiplier" value="1000">
-                <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < 300000000}" th:text="${player.paused ? '일시정지' : '구매'}">구매</button>
+            <form class="donation-card confirm-form" method="post" th:action="@{/donations}"
+                  th:each="multiplier : ${ {1, 10, 100, 1000} }"
+                  th:with="amount=${300000 * multiplier}, price=${@moneyText.format(amount)}, reward=${@gameService.reputationText(multiplier)}"
+                  data-confirm-title="기부하시겠습니까?"
+                  th:attr="data-confirm-message=${price} + ' · 평판 +' + ${reward}">
+                <div><strong th:text="${price}">30만원</strong><span th:text="'평판 +' + ${reward}">평판 +1</span></div>
+                <input type="hidden" name="multiplier" value="1" th:value="${multiplier}">
+                <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < amount}" th:text="${player.cash < amount ? '현금 부족' : '기부'}">기부</button>
             </form>
         </div>
     </details>
@@ -141,15 +135,17 @@
     <section class="shop-split-grid">
         <details class="panel reputation-shop-panel split-shop-panel collapsible-panel" data-collapsible-key="luxury" open>
             <summary>사치품</summary>
-            <p>30만원당 평판 1.5 · 소수점 버림 · 각 아이템 1회 구매</p>
+            <p class="city-section-note">품목당 1회 구매 · 구매 즉시 평판 획득</p>
             <div class="luxury-list">
-                <div class="luxury-row" th:each="item : ${luxuryItems}" th:with="itemOwned=${@gameService.isLuxuryItemOwned(player, item)}">
-                    <img class="shop-image luxury-image" th:src="${item.imagePath()}" th:alt="${item.name()} + ' 이미지'">
-                    <strong th:text="${item.name()}">아이템</strong>
-                    <span th:text="${@moneyText.format(item.price())}">가격</span>
-                    <span th:text="'평판 +' + ${@gameService.reputationText(item.reputationReward())}">평판</span>
-                    <form class="confirm-form" method="post" th:action="@{/luxury-items/{key}/buy(key=${item.key()})}" th:attr="data-confirm-title='구매 하시겠습니까?', data-confirm-message=${item.name()} + ' · ' + ${@moneyText.format(item.price())}">
-                        <button class="secondary" type="submit" th:disabled="${player.paused || itemOwned || player.cash < item.price()}" th:text="${player.paused ? '일시정지' : (itemOwned ? '구매완료' : (player.cash < item.price() ? '현금부족' : '구매'))}">구매</button>
+                <div class="city-shop-item" th:each="item : ${luxuryItems}" th:with="itemOwned=${@gameService.isLuxuryItemOwned(player, item)}">
+                    <img class="shop-image" loading="lazy" th:src="${item.imagePath()}" alt="">
+                    <div class="city-shop-description">
+                        <strong th:text="${item.name()}">아이템</strong>
+                        <small th:text="'평판 +' + ${@gameService.reputationText(item.reputationReward())}">평판</small>
+                    </div>
+                    <form class="city-shop-action confirm-form" method="post" th:action="@{/luxury-items/{key}/buy(key=${item.key()})}" th:attr="data-confirm-title='구매하시겠습니까?', data-confirm-message=${item.name()} + ' · ' + ${@moneyText.format(item.price())}">
+                        <strong th:text="${@moneyText.format(item.price())}">가격</strong>
+                        <button class="secondary" type="submit" th:disabled="${player.paused || itemOwned || player.cash < item.price()}" th:text="${itemOwned ? '보유 중' : (player.cash < item.price() ? '현금 부족' : '구매')}">구매</button>
                     </form>
                 </div>
             </div>
@@ -157,21 +153,23 @@
 
         <details class="panel reputation-shop-panel split-shop-panel collapsible-panel" data-collapsible-key="gift" open>
             <summary>선물</summary>
-            <p>구입 후 보유 비서에게 선물 가능</p>
+            <p class="city-section-note">보유 비서에게 선물하면 호감도 경험치 상승</p>
             <div class="gift-list">
-                <form class="gift-row confirm-form" method="post" th:each="gift : ${giftItems}" th:action="@{/gift-items/{key}/buy(key=${gift.key()})}" th:with="ownedQuantity=${@gameService.ownedGiftQuantity(player, gift)}" th:attr="data-confirm-title='구매 하시겠습니까?', data-confirm-message=${gift.name()}">
-                    <img class="shop-image gift-image" th:src="${gift.imagePath()}" th:alt="${gift.name()} + ' 이미지'">
-                    <strong th:text="${gift.name()}">선물</strong>
-                    <span th:text="${@moneyText.format(gift.price())}">가격</span>
-                    <span th:text="'호감도 +' + ${gift.affinityExperience()}">호감도</span>
-                    <input class="quantity-input" type="number" name="quantity" min="1" max="99" value="1" th:disabled="${player.paused}">
-                    <span class="gift-owned" th:text="'보유 ' + ${ownedQuantity}">보유 0</span>
-                    <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < gift.price()}" th:text="${player.paused ? '일시정지' : (player.cash < gift.price() ? '현금부족' : '구매')}">구매</button>
+                <form class="city-shop-item city-gift-item confirm-form" method="post" th:each="gift : ${giftItems}" th:action="@{/gift-items/{key}/buy(key=${gift.key()})}" th:with="ownedQuantity=${@gameService.ownedGiftQuantity(player, gift)}" th:attr="data-confirm-title='구매하시겠습니까?', data-confirm-message=${gift.name()}">
+                    <img class="shop-image" loading="lazy" th:src="${gift.imagePath()}" alt="">
+                    <div class="city-shop-description">
+                        <strong th:text="${gift.name()}">선물</strong>
+                        <small th:text="'호감도 경험치 +' + ${gift.affinityExperience()} + ' · 보유 ' + ${ownedQuantity} + '개'">호감도 경험치</small>
+                    </div>
+                    <div class="city-shop-action">
+                        <strong th:text="'개당 ' + ${@moneyText.format(gift.price())}">개당 가격</strong>
+                        <input class="quantity-input" type="number" name="quantity" min="1" max="99" value="1" th:disabled="${player.paused}" th:aria-label="${gift.name()} + ' 구매 수량'">
+                        <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < gift.price()}" th:text="${player.cash < gift.price() ? '현금 부족' : '구매'}">구매</button>
+                    </div>
                 </form>
             </div>
         </details>
     </section>
-
 </section>
 </body>
 </html>

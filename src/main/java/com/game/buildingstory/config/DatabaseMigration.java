@@ -33,6 +33,11 @@ public class DatabaseMigration {
             jdbcTemplate.execute("ALTER TABLE players ADD COLUMN IF NOT EXISTS securities_cash BIGINT DEFAULT 0");
             jdbcTemplate.update("UPDATE players SET securities_cash = 0 WHERE securities_cash IS NULL");
             jdbcTemplate.execute("ALTER TABLE monthly_record ALTER COLUMN record_type VARCHAR(32)");
+            jdbcTemplate.update("""
+                    UPDATE monthly_record SET title = REPLACE(title, '재건축', '재개발')
+                    WHERE record_type = 'BUILDING_BUY' AND title LIKE '재건축 %'
+                    """);
+            jdbcTemplate.execute("ALTER TABLE secretary_tenant_event ALTER COLUMN building_id DROP NOT NULL");
             addUniqueConstraint(jdbcTemplate, "owned_stock", "uk_owned_stock_player_key", "player_id, stock_key");
             addUniqueConstraint(jdbcTemplate, "owned_secretary", "uk_owned_secretary_player_key", "player_id, secretary_key");
             addUniqueConstraint(jdbcTemplate, "owned_gift_item", "uk_owned_gift_player_key", "player_id, gift_key");

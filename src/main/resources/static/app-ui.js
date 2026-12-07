@@ -64,7 +64,11 @@ export function setupUiInteractions({ syncGamePauseState }) {
             const form = pendingConfirmForm;
             form.dataset.confirmed = "true";
             closeConfirmModal();
-            form.requestSubmit();
+            if (typeof form.requestSubmit === "function") {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
         });
     }
 
@@ -161,7 +165,22 @@ function setupHelpPopovers() {
     });
 }
 
+const REOPEN_SECRETARY_MODAL_KEY = "buildingStory.reopenSecretaryModal";
+
 function setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState }) {
+    let modalDirty = false;
+
+    function closeSecretaryModal() {
+        if (!secretaryModal) return;
+        secretaryModal.hidden = true;
+        if (modalDirty) {
+            modalDirty = false;
+            window.location.reload();
+            return;
+        }
+        syncGamePauseState();
+    }
+
     if (secretaryListButton && secretaryModal) {
         secretaryListButton.addEventListener("click", () => {
             secretaryModal.hidden = false;
@@ -169,18 +188,97 @@ function setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryMod
         });
     }
 
-    if (secretaryModalClose && secretaryModal) {
-        secretaryModalClose.addEventListener("click", () => {
-            secretaryModal.hidden = true;
-            syncGamePauseState();
+    if (secretaryModal) {
+        secretaryModal.addEventListener("submit", async (event) => {
+            const form = event.target;
+            if (!(form instanceof HTMLFormElement)) return;
+            // 선물 확인 모달(.confirm-form)은 기존 확인창 흐름을 따른다.
+            if (form.classList.contains("confirm-form")) {
+                const card = form.closest("[data-secretary-card-id]");
+                try {
+                    window.sessionStorage.setItem(REOPEN_SECRETARY_MODAL_KEY, card?.dataset.secretaryCardId || "open");
+                } catch {}
+                return;
+            }
+            event.preventDefault();
+            const cardId = form.closest("[data-secretary-card-id]")?.dataset.secretaryCardId || "";
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+                const params = new URLSearchParams(new FormData(form));
+                await fetch(form.action, {
+                    method: (form.method || "POST").toUpperCase(),
+                    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                    body: params.toString(),
+                    credentials: "same-origin"
+                });
+                const pageRes = await fetch(window.location.href, { cache: "no-store", credentials: "same-origin" });
+                if (pageRes.ok) {
+                    const html = await pageRes.text();
+                    const parsed = new DOMParser().parseFromString(html, "text/html");
+                    const freshModal = parsed.querySelector("#secretaryModal");
+                    const curBanner = secretaryModal.querySelector(".secretary-readiness-banner");
+                    const freshBanner = freshModal?.querySelector(".secretary-readiness-banner");
+                    if (curBanner && freshBanner) curBanner.replaceWith(freshBanner);
+                    const curList = secretaryModal.querySelector(".secretary-list");
+                    const freshList = freshModal?.querySelector(".secretary-list");
+                    if (curList && freshList) {
+                        const prevScroll = curList.scrollTop;
+                        curList.replaceWith(freshList);
+                        freshList.scrollTop = prevScroll;
+                        setupGiftPopovers(syncGamePauseState);
+                        setupQuantityInputs();
+                    }
+                    modalDirty = true;
+                    if (cardId) {
+                        const updatedCard = secretaryModal.querySelector(`[data-secretary-card-id="${CSS.escape(cardId)}"]`);
+                        if (updatedCard) {
+                            updatedCard.classList.remove("is-focus-pulse");
+                            void updatedCard.offsetWidth;
+                            updatedCard.classList.add("is-focus-pulse");
+                            window.setTimeout(() => updatedCard.classList.remove("is-focus-pulse"), 1900);
+                        }
+                    }
+                    return;
+                }
+            } catch {}
+            // 폴백: 네트워크 오류 시 기존 리로드 방식
+            try {
+                window.sessionStorage.setItem(REOPEN_SECRETARY_MODAL_KEY, cardId || "open");
+            } catch {}
+            window.location.reload();
         });
+
+        try {
+            const reopenId = window.sessionStorage.getItem(REOPEN_SECRETARY_MODAL_KEY);
+            if (reopenId) {
+                window.sessionStorage.removeItem(REOPEN_SECRETARY_MODAL_KEY);
+                secretaryModal.hidden = false;
+                document.body.classList.add("game-paused");
+                if (reopenId !== "open") {
+                    const targetCard = secretaryModal.querySelector(`[data-secretary-card-id="${CSS.escape(reopenId)}"]`);
+                    if (targetCard) {
+                        window.requestAnimationFrame(() => {
+                            targetCard.scrollIntoView({ block: "center", behavior: "smooth" });
+                            targetCard.classList.remove("is-focus-pulse");
+                            void targetCard.offsetWidth;
+                            targetCard.classList.add("is-focus-pulse");
+                            window.setTimeout(() => targetCard.classList.remove("is-focus-pulse"), 1900);
+                        });
+                    }
+                }
+            }
+        } catch {}
+    }
+
+    if (secretaryModalClose && secretaryModal) {
+        secretaryModalClose.addEventListener("click", closeSecretaryModal);
     }
 
     if (secretaryModal) {
         secretaryModal.addEventListener("click", (event) => {
             if (event.target === secretaryModal) {
-                secretaryModal.hidden = true;
-                syncGamePauseState();
+                closeSecretaryModal();
             }
         });
     }

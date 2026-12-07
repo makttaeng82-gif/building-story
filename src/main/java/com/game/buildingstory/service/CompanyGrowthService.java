@@ -32,18 +32,17 @@ public class CompanyGrowthService {
     @Transactional
     public CompanyGrowthStage evaluateAndPromote(PlayerCompany company) {
         CompanyGrowthStage current = company.getGrowthStage();
-        var reports = quarterlyReportRepository.findByCompanyOrderByQuarterSequenceDesc(company);
+        var reports = quarterlyReportRepository.findTop2ByCompanyOrderByQuarterSequenceDesc(company);
         if (reports.size() < 2) {
             return current;
         }
-        var latest = reports.stream().limit(2).toList();
         CompanyGrowthStage[] stages = CompanyGrowthStage.values();
         int nextIndex = current.ordinal() + 1;
         if (nextIndex >= stages.length) {
             return current;
         }
         CompanyGrowthStage candidate = stages[nextIndex];
-        boolean qualified = latest.stream().allMatch(report -> candidate.qualifies(
+        boolean qualified = reports.stream().allMatch(report -> candidate.qualifies(
                 report.getRecurringRevenueAtEnd(), report.getPaidUsersAtEnd()));
         if (qualified && company.promoteGrowthStage(candidate)) {
             companyRepository.save(company);

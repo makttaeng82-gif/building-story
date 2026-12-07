@@ -23,19 +23,18 @@ public class DailyGameOrchestrator {
                 .toList();
     }
 
-    public String process(Player player, boolean deferCityEvents) {
+    public DailyProcessResult process(Player player, boolean deferCityEvents) {
         DailyProcessContext context = new DailyProcessContext(player, deferCityEvents);
         String notice = "";
 
         for (DailyGameProcessor processor : processors) {
             DailyProcessResult result = processor.process(context);
-            if (result.shouldStop()) {
-                // 기존 tick 규칙과 같이 화면 전환 신호가 일반 정산 알림보다 우선한다.
-                return result.terminalSignal();
-            }
             notice = appendNotice(notice, result.notice());
+            if (result.shouldStop()) {
+                return new DailyProcessResult(notice, result.terminalSignal());
+            }
         }
-        return notice;
+        return DailyProcessResult.continueWith(notice);
     }
 
     private String appendNotice(String base, String addition) {

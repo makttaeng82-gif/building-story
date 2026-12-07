@@ -5,6 +5,9 @@ import com.game.buildingstory.service.GameService;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 @Component
 public class InfoPageModelAssembler {
     /*
@@ -14,23 +17,23 @@ public class InfoPageModelAssembler {
      * 읽기 전용 데이터가 많다. 이 조립 코드를 컨트롤러 밖에 두면 화면 구성이 명확해진다.
      */
     private final GameService gameService;
+    private final SecretaryDisplay secretaryDisplay;
 
-    public InfoPageModelAssembler(GameService gameService) {
+    public InfoPageModelAssembler(GameService gameService, SecretaryDisplay secretaryDisplay) {
         this.gameService = gameService;
+        this.secretaryDisplay = secretaryDisplay;
     }
 
     public void addInfoPageAttributes(Player player, Model model) {
         model.addAttribute("player", player);
-        model.addAttribute("totalMonthlyRent", gameService.totalMonthlyRent(player));
-        var loans = gameService.loans(player);
-        model.addAttribute("loans", loans);
-        model.addAttribute("loanRemainingRepayment", gameService.remainingLoanRepayment(player));
         model.addAttribute("cities", gameService.cities());
         model.addAttribute("cityUnlocks", gameService.cityUnlocks(player));
         model.addAttribute("repairCountsByCity", gameService.repairRequestCountsByCity(player));
         model.addAttribute("buildingSpecs", gameService.buildingSpecs());
         model.addAttribute("reputationTiers", gameService.reputationTiers());
         model.addAttribute("secretarySpecs", gameService.secretarySpecs());
+        model.addAttribute("secretaryProfiles", secretaryDisplay.all(player).stream()
+                .collect(Collectors.toMap(profile -> profile.key(), Function.identity())));
         model.addAttribute("stockSpecs", gameService.stockSpecs());
         model.addAttribute("stockContentUnlocked", gameService.stockContentUnlocked(player));
         model.addAttribute("stockContentStatus", gameService.stockContentStatusText(player));

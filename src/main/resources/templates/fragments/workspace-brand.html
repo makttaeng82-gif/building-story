@@ -1,0 +1,9 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="brand(title, caption)" class="brand workspace-brand">
+    <span class="workspace-emblem" aria-hidden="true">
+        <img src="/assets/building-story-emblem.png" width="38" height="38" alt="">
+    </span>
+    <div class="workspace-brand-text">
+        <h1 th:text="${title}">건물주이야기</h1>
+        <p th:text="${caption}">플레이어</p>
+    </div>
+</div>

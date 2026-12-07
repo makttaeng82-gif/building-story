@@ -14,6 +14,7 @@ import jakarta.persistence.UniqueConstraint;
 @Table(name = "company_quarterly_report", uniqueConstraints =
         @UniqueConstraint(name = "uk_company_quarter_sequence", columnNames = {"company_id", "quarter_sequence"}))
 public class CompanyQuarterlyReport {
+    public static final long UNKNOWN_DIVIDEND_PER_SHARE = -1L;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -38,6 +39,7 @@ public class CompanyQuarterlyReport {
     private Boolean dividendDecided;
     private Integer dividendRate;
     private Long dividendAmount;
+    private Long settledDividendPerShare;
     private Integer publishedElapsedDay;
     private Integer dividendDecidedElapsedDay;
 
@@ -120,6 +122,12 @@ public class CompanyQuarterlyReport {
     public boolean isDividendDecided() { return Boolean.TRUE.equals(dividendDecided); }
     public int getDividendRate() { return dividendRate == null ? 0 : dividendRate; }
     public long getDividendAmount() { return dividendAmount == null ? 0 : dividendAmount; }
+    public long getSettledDividendPerShare() {
+        if (settledDividendPerShare != null) {
+            return settledDividendPerShare;
+        }
+        return getDividendAmount() > 0 ? UNKNOWN_DIVIDEND_PER_SHARE : 0;
+    }
     public int getPublishedElapsedDay() { return publishedElapsedDay == null ? 0 : publishedElapsedDay; }
     public int getDividendDecidedElapsedDay() {
         return dividendDecidedElapsedDay == null ? 0 : dividendDecidedElapsedDay;
@@ -135,6 +143,7 @@ public class CompanyQuarterlyReport {
         }
         dividendRate = rate;
         dividendAmount = amount;
+        settledDividendPerShare = amount / Math.max(1, company.getIssuedShares());
         dividendDecided = true;
         dividendDecidedElapsedDay = company.getPlayer().getElapsedDays();
     }

@@ -72,9 +72,6 @@ public class SecretaryOperationsService {
     public String hireFirstSecretary(long playerId) {
         // 첫 비서는 청주 보호 임차인 이벤트와 연결된다. 후배가 거주 중이어야 고용 가능하다.
         Player player = playerRepository.findById(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         if (player.isFirstSecretaryHired()) {
             return "이미 고용한 비서";
         }
@@ -160,9 +157,6 @@ public class SecretaryOperationsService {
 
     public String hireSecretary(long playerId, String secretaryKey) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         SecretarySpec spec = secretaryCatalog.find(secretaryKey).orElseThrow();
         if (ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, secretaryKey).isPresent()) {
             return "이미 보유중인 비서";
@@ -183,9 +177,6 @@ public class SecretaryOperationsService {
 
     public String assignSecretary(long playerId, long ownedSecretaryId, String city) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         if (!buildingCatalog.cities().contains(city)) {
             return "존재하지 않는 도시";
         }
@@ -210,15 +201,67 @@ public class SecretaryOperationsService {
 
     public String unassignSecretary(long playerId, long ownedSecretaryId) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         OwnedSecretary secretary = ownedSecretaryRepository.findById(ownedSecretaryId).orElseThrow();
         if (!secretary.getPlayer().getId().equals(player.getId())) {
             return "잘못된 비서";
         }
         secretary.assignTo(null);
         return "비서 배치 제외 완료";
+    }
+
+    public static final int TRAINING_COOLDOWN_DAYS = 15;
+    public static final int TRAINING_XP_GAIN = 2;
+
+    @Transactional(readOnly = true)
+    public long trainingCost(OwnedSecretary secretary) {
+        if (secretary == null) {
+            return 0L;
+        }
+        SecretarySpec spec = secretaryCatalog.find(secretary.getSecretaryKey()).orElse(null);
+        if (spec == null) {
+            return 500_000L;
+        }
+        long salary = spec.monthlySalaryForProficiency(secretary.getProficiency());
+        long rounded = Math.round(salary * 0.45 / 10_000.0) * 10_000L;
+        return Math.max(500_000L, rounded);
+    }
+
+    public String trainSecretary(long playerId, long ownedSecretaryId) {
+        Player player = playerRepository.findById(playerId).orElseThrow();
+        OwnedSecretary secretary = ownedSecretaryRepository.findById(ownedSecretaryId).orElseThrow();
+        if (!secretary.getPlayer().getId().equals(player.getId())) {
+            return "잘못된 비서";
+        }
+        SecretarySpec spec = secretaryCatalog.find(secretary.getSecretaryKey()).orElseThrow();
+        if (secretary.getProficiency() >= 30) {
+            return spec.name() + " 비서는 이미 최대 숙련도(30)입니다";
+        }
+        int daysLeft = secretary.trainCooldownDaysLeft(player.getElapsedDays());
+        if (daysLeft > 0) {
+            return spec.name() + " 교육 대기 중 (D-" + daysLeft + ")";
+        }
+        long cost = trainingCost(secretary);
+        if (!player.spendCash(cost)) {
+            return "교육비 부족 (" + cost + "원 필요)";
+        }
+        int beforeProf = secretary.getProficiency();
+        secretary.recordTraining(player.getElapsedDays(), TRAINING_COOLDOWN_DAYS, TRAINING_XP_GAIN);
+        saveRecord(player, RecordType.SECRETARY_SALARY, "비서 실무 교육", -cost, 0, null,
+                spec.name() + " · 숙련도 경험치 +" + TRAINING_XP_GAIN + " (숙련도 " + secretary.getProficiency() + "/30)");
+        String levelUp = secretary.getProficiency() > beforeProf ? " · 숙련도 상승!" : "";
+        return spec.name() + " 비서 실무 교육 완료 · 숙련도 경험치 +" + TRAINING_XP_GAIN + levelUp;
+    }
+
+    @Transactional(readOnly = true)
+    public long totalMonthlySalary(Player player) {
+        return totalMonthlySalary(ownedSecretaryRepository.findByPlayerOrderById(player));
+    }
+
+    @Transactional(readOnly = true)
+    public int readySecretaryCount(Player player) {
+        return (int) ownedSecretaryRepository.findByPlayerOrderById(player).stream()
+                .filter(s -> s.getProficiency() >= 30 && s.getAffinity() >= 30)
+                .count();
     }
 
     public String processAutoRepairs(Player player) {
@@ -260,6 +303,10 @@ public class SecretaryOperationsService {
             }
             int reputationGain = random.nextInt(3) + 1;
             player.addReputation(reputationGain);
+            boolean hasCityBuilding = !ownedBuildingRepository.findByPlayerAndCityOrderById(player, secretary.getAssignedCity()).isEmpty();
+            if (hasCityBuilding && secretary.getProficiency() < 30) {
+                secretary.addProficiencyExperience(1);
+            }
             saveRecord(player, RecordType.SECRETARY_SALARY, "비서 관리", null, reputationGain, null, spec.name() + " · " + secretary.getAssignedCity());
             notice = appendNotice(notice, spec.name() + " 비서 관리 평판 +" + reputationGain);
         }
@@ -315,6 +362,10 @@ public class SecretaryOperationsService {
         return totalMonthlySalary(ownedSecretaryRepository.findByPlayerOrderById(player));
     }
 
+    public long personalMonthlyPayroll(Player player) {
+        return playerCompanyRepository.existsByPlayer(player) ? 0 : companyMonthlyPayroll(player);
+    }
+
     /**
      * 기업 월 정산 결과를 각 비서의 급여 상태와 최근 기록에 반영한다.
      * 이 메서드는 이미 정산된 현금을 다시 차감하지 않는다.
@@ -351,12 +402,12 @@ public class SecretaryOperationsService {
         SecretarySpec spec = secretaryCatalog.find(secretary.getSecretaryKey()).orElseThrow();
         int affinity = secretary.getAffinity();
         return switch (secretary.getSecretaryKey()) {
-            case "secretary-1" -> spec.specialEffect() + " " + GameTextFormatter.percent(repairCostReductionPercent(secretary));
-            case "secretary-2" -> spec.specialEffect() + " " + GameTextFormatter.percent(0.3 * affinity);
-            case "secretary-3" -> spec.specialEffect() + " " + GameTextFormatter.percent(0.5 * affinity);
-            case "secretary-4" -> spec.specialEffect() + " " + GameTextFormatter.percent(0.5 * affinity);
-            case "secretary-5" -> spec.specialEffect() + " " + GameTextFormatter.percent(0.25 * affinity) + " · " + GameTextFormatter.percent(0.5 * affinity);
-            case "secretary-6" -> spec.specialEffect() + " " + GameTextFormatter.percent(1.0 * affinity);
+            case "secretary-1" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(repairCostReductionPercent(secretary));
+            case "secretary-2" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(0.4 * affinity);
+            case "secretary-3" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(0.6 * affinity);
+            case "secretary-4" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(repairCostReductionPercent(secretary));
+            case "secretary-5" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(0.6 * affinity);
+            case "secretary-6" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(1.0 * affinity);
             default -> spec.specialEffectSummary();
         };
     }
@@ -384,25 +435,42 @@ public class SecretaryOperationsService {
     public double moveOutReductionPercent(Player player, String city) {
         return assignedSecretary(player, city)
                 .filter(secretary -> "secretary-2".equals(secretary.getSecretaryKey()))
-                .map(secretary -> 0.3 * secretary.getAffinity())
+                .map(secretary -> 0.4 * secretary.getAffinity())
                 .orElse(0.0);
     }
 
     public double moveInBonusPercent(Player player, String city) {
         return assignedSecretary(player, city)
                 .filter(secretary -> "secretary-3".equals(secretary.getSecretaryKey()))
-                .map(secretary -> 0.5 * secretary.getAffinity())
+                .map(secretary -> 0.6 * secretary.getAffinity())
                 .orElse(0.0);
     }
 
     public double rentBonusPercent(Player player, String city) {
         return assignedSecretary(player, city)
-                .map(secretary -> switch (secretary.getSecretaryKey()) {
-                    case "secretary-4" -> 0.5 * secretary.getAffinity();
-                    case "secretary-5" -> 0.25 * secretary.getAffinity();
-                    default -> 0.0;
-                })
+                .map(this::rentBonusPercent)
                 .orElse(0.0);
+    }
+
+    java.util.Map<String, Double> rentBonusesByCity(Player player) {
+        var bonuses = new java.util.HashMap<String, Double>();
+        for (OwnedSecretary secretary : ownedSecretaryRepository.findByPlayerOrderById(player)) {
+            String city = secretary.getAssignedCity();
+            if (city != null && secretary.isAssignedTo(city)) bonuses.putIfAbsent(city, rentBonusPercent(secretary));
+        }
+        return bonuses;
+    }
+
+    private double rentBonusPercent(OwnedSecretary secretary) {
+        return switch (secretary.getSecretaryKey()) {
+            case "secretary-1" -> 0.2 * secretary.getAffinity();
+            case "secretary-2" -> 0.25 * secretary.getAffinity();
+            case "secretary-3" -> 0.3 * secretary.getAffinity();
+            case "secretary-4" -> 0.4 * secretary.getAffinity();
+            case "secretary-5" -> 0.45 * secretary.getAffinity();
+            case "secretary-6" -> 0.5 * secretary.getAffinity();
+            default -> 0.0;
+        };
     }
 
     public boolean defendMoveOut(Player player, OwnedBuilding building) {
@@ -480,12 +548,16 @@ public class SecretaryOperationsService {
     }
 
     private long automaticRepairCost(OwnedSecretary secretary, OwnedBuilding building) {
-        double reduction = "secretary-1".equals(secretary.getSecretaryKey()) ? repairCostReductionPercent(secretary) : 0.0;
+        double reduction = repairCostReductionPercent(secretary);
         return Math.max(0L, (long) Math.floor(building.repairCost() * (100.0 - reduction) / 100.0));
     }
 
     private double repairCostReductionPercent(OwnedSecretary secretary) {
-        return secretary.getAffinity();
+        return switch (secretary.getSecretaryKey()) {
+            case "secretary-1" -> 1.5 * secretary.getAffinity();
+            case "secretary-4" -> 0.5 * secretary.getAffinity();
+            default -> 0.0;
+        };
     }
 
     private String pausedActionMessage() {

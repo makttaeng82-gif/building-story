@@ -6,11 +6,22 @@
     <title>건물주이야기</title>
     <script>
         (function () {
+            if (window.top === window && !window.location.search.includes("direct=1")) {
+                window.location.replace("/play?target=" + encodeURIComponent(window.location.pathname + window.location.search));
+                return;
+            }
             if ("scrollRestoration" in window.history) {
                 window.history.scrollRestoration = "manual";
             }
-            if (window.sessionStorage.getItem("buildingStory.scrollY") !== null) {
-                document.documentElement.classList.add("restore-scroll-pending");
+            try {
+                if (window.sessionStorage.getItem("buildingStory.scrollY") !== null) {
+                    document.documentElement.classList.add("restore-scroll-pending");
+                    window.setTimeout(function () {
+                        document.documentElement.classList.remove("restore-scroll-pending");
+                    }, 1000);
+                }
+            } catch (error) {
+                document.documentElement.classList.remove("restore-scroll-pending");
             }
             try {
                 const stockTheme = window.localStorage.getItem("buildingStory.stockTheme");
@@ -24,39 +35,51 @@
             } catch (error) {
                 document.documentElement.dataset.companyTheme = "dark";
             }
+            try {
+                document.documentElement.dataset.cityTheme = window.localStorage.getItem("buildingStory.cityTheme") === "light" ? "light" : "dark";
+            } catch (error) {
+                document.documentElement.dataset.cityTheme = "dark";
+            }
         })();
     </script>
-    <link rel="stylesheet" href="/styles.css?v=property-headquarters-v2">
-    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=stock-workspace-v20">
-    <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-reporting.css?v=company-reporting-v2">
-    <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company.css?v=company-theme-v7">
+    <link rel="stylesheet" href="/styles.css?v=settings-v1">
+    <link rel="stylesheet" href="/workspace-nav.css?v=polish-v2">
+    <link rel="stylesheet" href="/screen-pet.css?v=care-v1">
+    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=stock-ux-v4">
+    <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-reporting.css?v=company-reporting-v3">
+    <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company.css?v=theme-switch-v1">
+    <link rel="stylesheet" th:if="${!importantSchedule.isEmpty()}" href="/important-schedule.css?v=1">
+    <link rel="stylesheet" href="/asset-flow.css?v=polish-v1">
+    <link rel="stylesheet" href="/beginner-guide.css?v=2">
+    <link rel="stylesheet" href="/help-modal.css?v=3">
+    <link rel="stylesheet" href="/spotlight-tutorial.css?v=2">
+    <link rel="stylesheet" href="/achievements.css?v=2">
+    <link rel="stylesheet" th:if="${viewMode == 'city'}" href="/city.css?v=annual-audio-v1">
+    <link rel="stylesheet" href="/special-lease.css?v=3">
 </head>
-<body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' ? 'view-company' : ''))}"
-      th:attr="data-player-paused=${screenPaused},data-elapsed-days=${player.elapsedDays},data-view-mode=${viewMode}">
+<body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' ? 'view-company' : 'view-city'))}"
+      th:attr="data-player-paused=${screenPaused},data-elapsed-days=${player.elapsedDays},data-view-mode=${viewMode},
+      data-check-achievements=${checkAchievements},data-achievement-player=${player.id},data-shortcut-player=${player.id}">
 <!--
 main.html은 로그인 후 플레이어가 가장 오래 머무는 메인 화면이다.
 MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})으로 읽어
 도시/주식/비서/이벤트 상태를 한 번에 렌더링한다.
 -->
+<canvas class="season-backdrop-canvas" th:if="${viewMode == 'city'}" data-season-backdrop th:attr="data-game-month=${player.month}" aria-hidden="true"></canvas>
 <div class="app">
     <header class="topbar">
-        <div class="brand">
-            <span class="logo">B</span>
-            <div>
-                <h1>건물주이야기</h1>
-                <p th:text="${player.username}">사용자</p>
-            </div>
-        </div>
+        <div th:replace="~{fragments/workspace-brand :: brand('건물주이야기', ${player.username})}"></div>
 
         <div class="status-grid">
             <div class="status-card">
                 <span>현금</span>
-                <strong id="cashValue" class="money" th:text="${@moneyText.format(player.cash)}">0원</strong>
+                <strong id="cashValue" class="money" th:attr="data-cash-raw=${player.cash}" th:text="${@moneyText.format(player.cash)}">0원</strong>
                 <small class="status-subline">대출 <b th:text="${@moneyText.format(loanRemainingRepayment)}">0원</b></small>
             </div>
             <div class="status-card" th:if="${viewMode != 'company'}">
-                <span>총 월세</span>
+                <span>현재 월세 합계</span>
                 <strong id="totalMonthlyRentValue" class="money" th:text="${@moneyText.format(totalMonthlyRent)}">0원</strong>
+                <small class="status-subline">운영비 차감 전</small>
             </div>
             <div class="status-card" th:if="${viewMode == 'company'}">
                 <span th:text="${companyTopMetrics[0].label}">기업 지표</span>
@@ -72,9 +95,15 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                 <strong class="money" th:text="${companyTopMetrics[1].value}">0원</strong>
                 <small class="status-subline" th:classappend="${companyTopMetrics[1].tone}" th:text="${companyTopMetrics[1].note}">설명</small>
             </div>
-            <div class="status-card" th:if="${viewMode != 'company' && player.employed}">
+            <div class="status-card status-card-job" th:if="${viewMode != 'company' && player.employed}">
                 <span>직장</span>
-                <strong th:text="${player.employed ? '재직중' : '퇴사'}">재직중</strong>
+                <div class="status-job-row">
+                    <strong>재직중</strong>
+                    <form th:if="${player.canResign()}" method="post" action="/resign" class="inline-resign-form">
+                        <button type="submit" class="inline-resign-btn" title="원할 때 퇴사하고 퇴직금을 수령합니다">퇴사</button>
+                    </form>
+                </div>
+                <small class="status-subline" th:if="${!player.canResign()}" th:text="'퇴사 가능 D-' + ${player.daysUntilResignAvailable()}">퇴사 가능 D-30</small>
             </div>
             <div class="status-card" th:if="${viewMode == 'company'}">
                 <span th:text="${companyTopMetrics[2].label}">기업 지표</span>
@@ -85,6 +114,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                 <span>평판</span>
                 <strong th:text="${@gameService.reputationText(player.reputation)}">0</strong>
                 <small class="status-subline">칭호 <b th:text="${player.title}">칭호</b></small>
+                <small class="status-subline" th:if="${nextCityUnlockSummary != null && !nextCityUnlockSummary.isBlank()}" th:text="${nextCityUnlockSummary}">다음 도시</small>
             </div>
             <div class="status-card date-card">
                 <span>날짜</span>
@@ -97,45 +127,65 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
         </div>
     </header>
 
-    <div id="flashToast" th:if="${notice}" class="toast show" th:text="${notice}">알림</div>
+    <div th:replace="~{fragments/workspace-navigation :: navigation(${viewMode})}"></div>
 
-    <nav class="city-tabs" aria-label="도시 선택">
-        <form method="post" action="/city" th:each="city : ${cities}">
-            <input type="hidden" name="city" th:value="${city}">
-            <button type="submit"
-                    th:disabled="${cityUnlocks.get(city) != true}"
-                    th:classappend="${cityUnlocks.get(city) != true} ? ' locked' : (${viewMode == 'city' && city == player.currentCity} ? ' active' : '')">
-                <span th:text="${city}">도시</span>
-                <span th:if="${cityUnlocks.get(city) != true}">잠김</span>
-                <span class="repair-count-badge" th:if="${repairCountsByCity.get(city) != null && repairCountsByCity.get(city) > 0}" th:text="${repairCountsByCity.get(city)}">0</span>
-            </button>
-        </form>
-        <a class="info-tab" th:if="${stockContentUnlocked}" href="/main?view=stocks" th:classappend="${viewMode == 'stocks'} ? ' active'">주식</a>
-        <span class="info-tab locked" th:if="${!stockContentUnlocked}" th:text="'주식 · ' + ${stockContentStatus}">주식</span>
-        <a class="info-tab" href="/info">정보</a>
-        <a class="info-tab" th:if="${companyContentUnlocked}" href="/main?view=company" th:classappend="${viewMode == 'company'} ? ' active'">기업</a>
-        <span class="info-tab locked" th:if="${!companyContentUnlocked}" th:text="'기업 · ' + ${companyContentStatus}">기업</span>
-        <form class="tab-pause-form" method="post" action="/pause/toggle">
-            <input type="hidden" name="redirectView" th:value="${viewMode}">
-            <input type="hidden" name="selectedStockKey" th:if="${viewMode == 'stocks'}" th:value="${selectedStockKey}">
-            <button class="tab-pause-button" type="submit" th:text="${player.paused ? '진행 재개' : '일시정지'}">일시정지</button>
-        </form>
-        <div class="company-theme-switch" th:if="${viewMode == 'company'}" role="group" aria-label="기업 화면 테마">
-            <button type="button" data-company-theme-option="light">라이트</button>
-            <button type="button" data-company-theme-option="dark">다크</button>
+    <div class="news-ticker-bar" data-news-ticker th:if="${newsTickerItems != null && !newsTickerItems.isEmpty()}" aria-label="부동산 및 경제 속보">
+        <span class="news-ticker-label">LIVE 속보</span>
+        <div class="news-ticker-viewport">
+            <div class="news-ticker-track">
+                <th:block th:each="repeat : ${ {false, true} }">
+                    <span class="news-ticker-item" th:each="item : ${newsTickerItems}" th:classappend="' tone-' + ${item.tone()}"
+                          th:attr="aria-hidden=${repeat ? 'true' : null}">
+                        <em class="news-ticker-tag" th:text="${item.tag()}">속보</em>
+                        <button th:if="${item.reportUrl() != null}" type="button" class="ticker-action" aria-haspopup="dialog"
+                                aria-controls="special-lease-dialog" th:attr="data-report-url=${item.reportUrl()},tabindex=${repeat ? -1 : null}"
+                                th:text="${item.text()}">제안</button>
+                        <form th:if="${item.city() != null}" method="post" action="/city">
+                            <input type="hidden" name="city" th:value="${item.city()}">
+                            <button type="submit" class="ticker-action" th:attr="tabindex=${repeat ? -1 : null}" th:text="${item.text()}">급매</button>
+                        </form>
+                        <span th:if="${item.reportUrl() == null && item.city() == null}" th:text="${item.text()}">내용</span>
+                    </span>
+                </th:block>
+            </div>
         </div>
-        <form class="company-header-logout" th:if="${viewMode == 'company'}" method="post" action="/logout">
-            <button type="submit">로그아웃</button>
-        </form>
-    </nav>
+    </div>
+
+    <section th:replace="~{fragments/main-important-schedule :: schedule}"></section>
+    <section th:replace="~{fragments/main-beginner-guide :: banner}"></section>
 
     <th:block th:if="${viewMode == 'city'}">
         <main class="layout">
             <section th:replace="~{fragments/main-city-panel :: cityPanel}"></section>
             <aside th:replace="~{fragments/main-secretary-panel :: secretaryPanel}"></aside>
         </main>
-        <section th:replace="~{fragments/main-market :: market}"></section>
-        <section th:replace="~{fragments/main-info-grid :: infoGrid}"></section>
+        <section class="city-ops-dock" data-city-ops-dock aria-label="도시 운영 메뉴">
+            <header class="city-ops-bar">
+                <div class="city-ops-tabs" role="tablist" aria-label="하단 운영 탭">
+                    <button type="button" role="tab" class="city-ops-tab active" data-ops-tab="market" aria-selected="true">
+                        <span>매물 시장</span>
+                        <small class="ops-tab-badge" th:text="${player.ddayText(player.offerRefreshDday())}">D-5</small>
+                    </button>
+                    <button type="button" role="tab" class="city-ops-tab" data-ops-tab="bank" aria-selected="false">
+                        <span>은행 · 기록</span>
+                        <small class="ops-tab-badge" th:if="${!loans.isEmpty()}" th:text="${loans.size()} + '건'">0건</small>
+                    </button>
+                    <button type="button" role="tab" class="city-ops-tab" data-ops-tab="shop" aria-selected="false">
+                        <span>평판 · 상점</span>
+                    </button>
+                </div>
+                <span class="city-ops-paused-chip" th:if="${player.paused}">일시정지 중 · 진행 재개 후 거래 가능</span>
+            </header>
+            <div class="city-ops-pane" data-ops-pane="market" role="tabpanel">
+                <section th:replace="~{fragments/main-market :: market}"></section>
+            </div>
+            <div class="city-ops-pane" data-ops-pane="bank" role="tabpanel" hidden>
+                <section th:replace="~{fragments/main-info-grid :: bankAndRecords}"></section>
+            </div>
+            <div class="city-ops-pane" data-ops-pane="shop" role="tabpanel" hidden>
+                <section th:replace="~{fragments/main-info-grid :: shopSection}"></section>
+            </div>
+        </section>
     </th:block>
     <th:block th:if="${viewMode == 'stocks'}">
         <section class="stock-market-overview" data-stock-market-overview aria-label="시장 요약">
@@ -167,10 +217,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                     <dd th:unless="${stockMarketStatus.hasActiveNews()}" class="flat">없음</dd>
                 </div>
             </dl>
-            <div class="stock-theme-switch" role="group" aria-label="주식 화면 테마">
-                <button type="button" data-stock-theme-option="light">라이트</button>
-                <button type="button" data-stock-theme-option="dark">다크</button>
-            </div>
         </section>
         <main class="stock-layout">
             <section th:replace="~{fragments/main-stock-panel :: stockPanel}"></section>
@@ -181,15 +227,54 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
         <main th:replace="~{fragments/main-company-panel :: companyPanel}"></main>
     </th:block>
 
-    <form class="logout-form" th:unless="${viewMode == 'company'}" method="post" action="/logout">
-        <button class="secondary" type="submit">로그아웃</button>
-    </form>
-
-    <div class="toast" id="toast"></div>
+    <div class="toast" id="toast" th:attr="data-action-notice=${notice},data-support-notice=${governmentSupportNotice}">
+        <div class="toast-item">
+            <p data-toast-message role="status" aria-atomic="true"></p>
+            <button type="button" data-toast-dismiss aria-label="알림 닫기" tabindex="-1" disabled>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+            </button>
+        </div>
+    </div>
 
     <div th:replace="~{fragments/main-modals :: modals}"></div>
+    <dialog th:replace="~{fragments/main-asset-flow :: report}"></dialog>
+    <dialog th:replace="~{fragments/special-lease :: dialog}"></dialog>
+    <dialog th:if="${pendingNpcIpoResult != null}" class="asset-flow-dialog stock-ipo-dialog stock-ipo-result-dialog"
+            data-stock-ipo-result-dialog
+            th:attr="data-result-read-url=@{/stocks/ipo/{key}/result/read(key=${pendingNpcIpoResult.stockKey()})}">
+        <div class="asset-flow-header">
+            <div><small style="color:var(--flow-blue);font-weight:800;">ALLOCATION RESULT</small><h2>공모주 배정 결과</h2></div>
+            <button class="asset-flow-close" type="button" data-stock-ipo-result-close aria-label="닫기">×</button>
+        </div>
+        <div class="asset-flow-body">
+            <div style="margin-bottom:12px;">
+                <small style="color:var(--flow-blue);font-weight:700;" th:text="${pendingNpcIpoResult.listingDateText()} + ' 상장 완료'">상장일</small>
+                <h3 style="margin:4px 0 0;font-size:20px;" th:text="${pendingNpcIpoResult.companyName()}">기업명</h3>
+            </div>
+            <dl class="lease-result-summary" style="margin-bottom:12px;">
+                <div><dt>청약 수량</dt><dd th:text="${pendingNpcIpoResult.requestedQuantityText()}">0주</dd></div>
+                <div><dt>배정 수량</dt><dd th:text="${pendingNpcIpoResult.allocatedQuantityText()}">0주</dd></div>
+                <div><dt>공모가</dt><dd th:text="${pendingNpcIpoResult.offerPriceText()}">0원</dd></div>
+                <div><dt>최종 매입금</dt><dd th:text="${pendingNpcIpoResult.purchaseAmountText()}">0원</dd></div>
+                <div><dt>예수금 환불</dt><dd style="color:#10b981;" th:text="${pendingNpcIpoResult.refundAmountText()}">0원</dd></div>
+            </dl>
+            <p class="asset-flow-note">배정 주식은 주식 화면 「보유종목」과 「거래내역(청약)」에 반영됐으며, 미배정 금액은 증권 예수금으로 환불됐습니다.</p>
+            <div class="special-lease-actions" style="margin-top:12px;">
+                <a class="secondary" data-stock-ipo-result-go th:href="@{/main(view='stocks',stockKey=${pendingNpcIpoResult.stockKey()})}" style="padding:8px 14px;border-radius:6px;text-decoration:none;font-size:13px;font-weight:700;">종목 보러가기 ↗</a>
+                <button type="button" class="lease-confirm-btn" data-stock-ipo-result-close>확인</button>
+            </div>
+        </div>
+    </dialog>
+    <dialog th:replace="~{fragments/main-achievements :: report}"></dialog>
+    <dialog th:replace="~{fragments/main-beginner-guide :: dialog}"></dialog>
+    <dialog th:replace="~{fragments/main-help-modal :: helpModal}"></dialog>
+    <div th:replace="~{fragments/main-spotlight-tutorial :: spotlightTutorial}"></div>
+    <dialog th:replace="~{fragments/workspace-navigation :: localUpdate}"></dialog>
+    <dialog th:replace="~{fragments/workspace-navigation :: shortcuts}"></dialog>
+    <div class="achievement-notices" data-achievement-notices role="status" aria-atomic="true"></div>
 </div>
 
-<script type="module" src="/app.js?v=company-detail-v4"></script>
+<script type="module" src="/app.js?v=toast-v2"></script>
 </body>
 </html>

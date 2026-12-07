@@ -1,0 +1,319 @@
+.screen-pet-stage {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 6px;
+    height: 76px;
+    z-index: 35;
+    pointer-events: none;
+    overflow: visible;
+}
+.screen-pet-stage[hidden] {
+    display: none;
+}
+.screen-pet-actor {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    will-change: transform;
+}
+.screen-pet-visual {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.18s ease;
+    filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.25));
+}
+.screen-pet-sprite {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+.screen-pet-sprite.is-pixel {
+    image-rendering: pixelated;
+}
+.screen-pet-actor.is-walking .screen-pet-visual svg,
+.screen-pet-actor.is-walking .screen-pet-sprite:not(.is-animated-gif) {
+    animation: petWalkBounce 0.42s ease-in-out infinite;
+}
+.screen-pet-actor.is-dancing .screen-pet-visual svg,
+.screen-pet-actor.is-dancing .screen-pet-sprite:not(.is-animated-gif) {
+    animation: petDanceWiggle 0.56s ease-in-out infinite;
+}
+.screen-pet-actor.is-sleeping .screen-pet-visual svg,
+.screen-pet-actor.is-sleeping .screen-pet-sprite:not(.is-animated-gif) {
+    animation: petSleepBreathe 1.8s ease-in-out infinite;
+}
+.screen-pet-actor.is-jump .screen-pet-visual {
+    animation: petHappyJump 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes petWalkBounce {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-4px) rotate(-2deg); }
+}
+@keyframes petDanceWiggle {
+    0%, 100% { transform: translateY(0) rotate(-6deg) scale(1); }
+    25% { transform: translateY(-5px) rotate(0deg) scale(1.05); }
+    50% { transform: translateY(0) rotate(6deg) scale(1); }
+    75% { transform: translateY(-5px) rotate(0deg) scale(1.05); }
+}
+@keyframes petSleepBreathe {
+    0%, 100% { transform: scaleY(1); }
+    50% { transform: scaleY(0.94); }
+}
+@keyframes petHappyJump {
+    0% { transform: translateY(0) scale(1); }
+    40% { transform: translateY(-18px) scale(1.08); }
+    100% { transform: translateY(0) scale(1); }
+}
+.screen-pet-bubble {
+    position: absolute;
+    bottom: 58px;
+    white-space: nowrap;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(194, 142, 58, 0.45);
+    background: rgba(255, 253, 248, 0.96);
+    color: #1e293b;
+    font-size: 11px;
+    font-weight: 800;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+    pointer-events: none;
+}
+.screen-pet-bubble[hidden] {
+    display: none;
+}
+:root[data-city-theme="dark"] body.view-city .screen-pet-bubble,
+:root[data-stock-theme="dark"] body.view-stocks .screen-pet-bubble,
+:root[data-company-theme="dark"] body.view-company .screen-pet-bubble {
+    background: rgba(23, 27, 36, 0.96);
+    border-color: rgba(224, 179, 90, 0.5);
+    color: #f8fafc;
+}
+.screen-pet-heart {
+    position: absolute;
+    bottom: 42px;
+    left: 50%;
+    color: #fb7185;
+    font-size: 13px;
+    font-weight: 900;
+    pointer-events: none;
+    animation: petHeartFloat 0.9s ease-out forwards;
+}
+@keyframes petHeartFloat {
+    0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+    25% { opacity: 1; transform: translate(var(--hx), -12px) scale(1.1); }
+    100% { opacity: 0; transform: translate(var(--hx), -34px) scale(0.8); }
+}
+
+/* Lv.10 황금 왕관 & 호버 시 나타나는 🐾 케어 버튼 */
+.screen-pet-crown {
+    position: absolute;
+    bottom: 54px;
+    font-size: 15px;
+    line-height: 1;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 4px rgba(217, 119, 6, 0.45));
+    animation: petCrownBob 2.2s ease-in-out infinite;
+}
+.screen-pet-crown[hidden] { display: none; }
+@keyframes petCrownBob {
+    0%, 100% { transform: translateY(0) rotate(-4deg); }
+    50% { transform: translateY(-3px) rotate(4deg); }
+}
+.screen-pet-care-trigger {
+    position: absolute;
+    right: -10px;
+    bottom: 44px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid rgba(194, 142, 58, 0.55);
+    background: rgba(255, 253, 248, 0.94);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+    cursor: pointer;
+}
+.screen-pet-actor:hover .screen-pet-care-trigger,
+.screen-pet-actor:focus-within .screen-pet-care-trigger {
+    opacity: 1;
+    transform: scale(1);
+}
+:root[data-city-theme="dark"] body.view-city .screen-pet-care-trigger,
+:root[data-stock-theme="dark"] body.view-stocks .screen-pet-care-trigger,
+:root[data-company-theme="dark"] body.view-company .screen-pet-care-trigger {
+    background: rgba(23, 27, 36, 0.95);
+    border-color: rgba(224, 179, 90, 0.55);
+}
+
+/* 펫 케어 미니 팝오버 카드 */
+.screen-pet-card {
+    position: fixed;
+    bottom: 80px;
+    width: 248px;
+    padding: 12px 12px 11px;
+    border-radius: 14px;
+    border: 1px solid rgba(194, 142, 58, 0.42);
+    background: rgba(255, 253, 248, 0.97);
+    color: #0f172a;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.24);
+    pointer-events: auto;
+    display: grid;
+    gap: 10px;
+    backdrop-filter: blur(8px);
+}
+.screen-pet-card[hidden] { display: none; }
+:root[data-city-theme="dark"] body.view-city .screen-pet-card,
+:root[data-stock-theme="dark"] body.view-stocks .screen-pet-card,
+:root[data-company-theme="dark"] body.view-company .screen-pet-card {
+    background: rgba(21, 26, 36, 0.97);
+    border-color: rgba(224, 179, 90, 0.45);
+    color: #f8fafc;
+}
+.pet-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.pet-card-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+.pet-card-title strong {
+    font-size: 13px;
+    font-weight: 900;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 96px;
+}
+.pet-lv-pill {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(216, 166, 76, 0.18);
+    color: #b57e27;
+    font-size: 10.5px;
+    font-weight: 900;
+}
+:root[data-city-theme="dark"] body.view-city .pet-lv-pill,
+:root[data-stock-theme="dark"] body.view-stocks .pet-lv-pill,
+:root[data-company-theme="dark"] body.view-company .pet-lv-pill {
+    color: #fbbf24;
+}
+.pet-rename-btn,
+.pet-card-close {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+.pet-rename-btn:hover,
+.pet-card-close:hover {
+    background: rgba(148, 163, 184, 0.16);
+    color: inherit;
+}
+.pet-card-head-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.pet-hearts-pill {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #fb7185;
+}
+.pet-bars {
+    display: grid;
+    gap: 5px;
+}
+.pet-bar-row {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) 34px;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+}
+.pet-bar-row span { color: #64748b; }
+:root[data-city-theme="dark"] body.view-city .pet-bar-row span,
+:root[data-stock-theme="dark"] body.view-stocks .pet-bar-row span,
+:root[data-company-theme="dark"] body.view-company .pet-bar-row span { color: #94a3b8; }
+.pet-bar-row b { text-align: right; font-weight: 800; }
+.pet-bar-track {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.24);
+    overflow: hidden;
+}
+.pet-bar-track i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+}
+.pet-bar-track i.is-exp { background: linear-gradient(90deg, #f472b6, #fb7185); }
+.pet-bar-track i.is-full { background: linear-gradient(90deg, #34d399, #10b981); }
+.pet-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+.pet-actions-grid button {
+    padding: 6px 6px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 9px;
+    background: rgba(148, 163, 184, 0.08);
+    color: inherit;
+    display: grid;
+    gap: 1px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease;
+}
+.pet-actions-grid button:hover:not(:disabled) {
+    border-color: #d8a64c;
+    background: rgba(216, 166, 76, 0.14);
+}
+.pet-actions-grid button:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+.pet-actions-grid button span {
+    font-size: 11.5px;
+    font-weight: 800;
+}
+.pet-actions-grid button small {
+    font-size: 9.5px;
+    color: #64748b;
+    font-weight: 700;
+}
+:root[data-city-theme="dark"] body.view-city .pet-actions-grid button small,
+:root[data-stock-theme="dark"] body.view-stocks .pet-actions-grid button small,
+:root[data-company-theme="dark"] body.view-company .pet-actions-grid button small {
+    color: #94a3b8;
+}

@@ -10,6 +10,7 @@ import java.util.Optional;
 /** 플레이어가 도시별로 고용한 부동산 관리직원을 저장하고 조회한다. */
 public interface OwnedPropertyManagerRepository extends JpaRepository<OwnedPropertyManager, Long> {
     List<OwnedPropertyManager> findByPlayerOrderById(Player player);
+    int countByPlayer(Player player);
 
     Optional<OwnedPropertyManager> findByPlayerAndCity(Player player, String city);
 }

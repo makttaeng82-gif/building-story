@@ -1,0 +1,262 @@
+/* 인터랙티브 스포트라이트 튜토리얼 (실제 화면 요소 강조 + 다크 앰버 플로팅 카드) */
+.spotlight-tutorial-root {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    pointer-events: none;
+}
+
+.spotlight-tutorial-root[hidden] {
+    display: none;
+}
+
+.spotlight-backdrop-shield {
+    position: fixed;
+    inset: 0;
+    pointer-events: auto;
+    background: transparent;
+}
+
+.spotlight-backdrop-shield.full-dim {
+    background: rgba(8, 10, 14, 0.72);
+}
+
+.spotlight-highlight-box {
+    position: fixed;
+    z-index: 1201;
+    border: 2px solid #f2b938;
+    border-radius: 12px;
+    box-shadow:
+        0 0 0 9999px rgba(8, 10, 14, 0.72),
+        0 0 24px rgba(242, 185, 56, 0.45);
+    pointer-events: none;
+    transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.spotlight-highlight-box[hidden] {
+    display: none;
+}
+
+.spotlight-card {
+    position: fixed;
+    z-index: 1202;
+    width: min(440px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 18px 20px;
+    border: 1.5px solid #d49c24;
+    border-radius: 14px;
+    background: #171512;
+    color: #f3efe8;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    pointer-events: auto;
+}
+
+.spotlight-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.spotlight-card-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.spotlight-card-meta strong {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.spotlight-card-meta span {
+    color: #b5ada0;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.spotlight-close-btn {
+    min-height: 30px;
+    padding: 0 11px;
+    border: 1px solid #443e36;
+    border-radius: 8px;
+    background: #23201b;
+    color: #efeae0;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.spotlight-close-btn:hover {
+    border-color: #6b6154;
+    background: #2e2a23;
+}
+
+.spotlight-step-counter {
+    color: #f2b938;
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+
+.spotlight-title {
+    margin: 0 0 10px;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.spotlight-desc {
+    margin: 0 0 10px;
+    color: #ebe5dc;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.6;
+}
+
+.spotlight-note {
+    margin: 0 0 14px;
+    color: #a79f92;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.spotlight-rows {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 14px;
+}
+
+.spotlight-rows > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+}
+
+.spotlight-rows dt {
+    color: #f0ebe2;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.spotlight-rows dd {
+    margin: 0;
+    padding: 4px 10px;
+    border: 1px solid #c69222;
+    border-radius: 7px;
+    background: rgba(242, 185, 56, 0.08);
+    color: #f8e4b0;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.spotlight-options {
+    display: grid;
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid #2b2722;
+    border-bottom: 1px solid #2b2722;
+    margin-bottom: 14px;
+}
+
+.spotlight-reset-tips-btn {
+    width: 100%;
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid #443e36;
+    border-radius: 8px;
+    background: #221f1a;
+    color: #d7d0c5;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.spotlight-reset-tips-btn:hover {
+    border-color: #6b6154;
+    background: #2c2822;
+    color: #fff;
+}
+
+.spotlight-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #dfd8cd;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.spotlight-checkbox input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #f2b938;
+    cursor: pointer;
+}
+
+.spotlight-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.spotlight-prev-btn {
+    min-width: 72px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid #3c362e;
+    border-radius: 8px;
+    background: #23201b;
+    color: #dfd8cd;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.spotlight-prev-btn:hover:not(:disabled) {
+    border-color: #6b6154;
+    background: #2d2923;
+    color: #fff;
+}
+
+.spotlight-prev-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.spotlight-next-btn {
+    min-width: 84px;
+    min-height: 36px;
+    padding: 0 18px;
+    border: 1px solid #f2b938;
+    border-radius: 8px;
+    background: #f2b938;
+    color: #19140b;
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.spotlight-next-btn:hover {
+    background: #f9c854;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spotlight-highlight-box {
+        transition: none;
+    }
+}

@@ -612,6 +612,9 @@ class CompanyWorkforceServiceTests {
                 .isCloseTo(1.0815, offset(0.000_001));
         assertThat(secretaryService.forecastErrorMultiplier(company))
                 .isCloseTo(0.90, offset(0.000_001));
+        assertThat(secretaryService.corporateTaxReductionPercent(company)).isEqualTo(2);
+        assertThat(secretaryService.corporateTaxMultiplier(company))
+                .isCloseTo(0.98, offset(0.000_001));
         assertThat(secretaryService.chiefEfficiencyMultiplier(company)).isEqualTo(1.03);
 
         for (int month = 0; month < 6; month++) {
@@ -621,6 +624,9 @@ class CompanyWorkforceServiceTests {
         assertThat(developmentSecretary.getCompanyCareerMonths()).isEqualTo(6);
         assertThat(developmentSecretary.getCompanyProficiencyLevel()).isEqualTo(2);
         assertThat(secretaryService.developmentWorkMultiplier(company)).isEqualTo(0.92);
+        assertThat(secretaryService.corporateTaxReductionPercent(company)).isEqualTo(4);
+        assertThat(secretaryService.corporateTaxMultiplier(company))
+                .isCloseTo(0.96, offset(0.000_001));
     }
 
     @Test

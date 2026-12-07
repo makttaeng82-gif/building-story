@@ -11,7 +11,7 @@ import static com.game.buildingstory.service.StockNewsCertainty.RUMOR;
 import static com.game.buildingstory.service.StockNewsDirection.NEGATIVE;
 import static com.game.buildingstory.service.StockNewsDirection.POSITIVE;
 
-/** 15개 상장기업의 사업 특성을 반영한 기업 고유 사건 90개를 관리한다. */
+/** 기존 상장기업과 신규 상장 후보의 기업별 사건을 관리한다. */
 @Component
 public class StockCompanyNewsCatalog {
     private final List<StockCompanyNewsDefinition> definitions;
@@ -99,6 +99,8 @@ public class StockCompanyNewsCatalog {
         stockCatalog.all().stream()
                 .filter(spec -> profiles.stream().noneMatch(profile -> profile.stockKey().equals(spec.key())))
                 .forEach(spec -> built.addAll(genericEvents(spec)));
+        stockCatalog.all().forEach(spec -> built.addAll(additionalEvents(spec)));
+        stockCatalog.all().forEach(spec -> built.addAll(dramaEvents(spec)));
         this.definitions = List.copyOf(built);
     }
 
@@ -160,6 +162,104 @@ public class StockCompanyNewsCatalog {
                         new StockCompanyFinancialEffect(-200, 50, -40, 0), "규제기관 자료 제출설",
                         spec.name() + "이 최근 사업 관련 자료를 규제기관에 제출했다는 관측이 나왔다.",
                         "정식 조사로 확인되면 판매 지연과 대응 비용이 다음 분기 실적에 반영될 수 있다.")
+        );
+    }
+
+    private List<StockCompanyNewsDefinition> additionalEvents(StockSpec stock) {
+        String key = stock.key();
+        String name = stock.name();
+        String industry = stock.industry();
+        return switch (key) {
+            case "bytecore" -> List.of(event(key, name, industry, "order-cut", "계약축소", NEGATIVE, CONFIRMED,
+                    "회사 공시", 80, 2, 100, new StockCompanyFinancialEffect(-310, 0, 0, 0),
+                    "서버용 칩 납품 물량 축소",
+                    "주요 데이터센터 고객이 장비 증설 일정을 늦추면서 다음 분기 칩 납품 물량을 줄이기로 했다.",
+                    "단가는 유지되지만 납품량 감소로 다음 분기 매출 전망이 낮아졌다."));
+            case "freshmill" -> List.of(event(key, name, industry, "cold-chain-recovery", "운영정상화", POSITIVE, CONFIRMED,
+                    "회사 공시", 45, 2, 100, new StockCompanyFinancialEffect(100, -45, 0, 0),
+                    "냉장 배송 정상화로 임시 운송비 감소",
+                    "냉장 물류센터의 냉각 설비를 교체한 뒤 기존 배송 노선을 모두 재개했다.",
+                    "미뤘던 납품이 재개되고 외부 차량을 빌리던 비용도 줄어들 전망이다."));
+            case "marketway" -> List.of(event(key, name, industry, "discount-margin", "수익성압박", NEGATIVE, CONFIRMED,
+                    "회사 공시", 65, 2, 100, new StockCompanyFinancialEffect(90, 120, 0, 0),
+                    "할인행사 매출 증가, 판매 마진 하락",
+                    "주말 할인행사로 점포 매출은 늘었지만 할인비와 광고비가 추가 매출총이익을 넘어섰다.",
+                    "판매액 증가와 달리 다음 분기 영업이익에는 부담이 될 전망이다."));
+            case "nextchem" -> List.of(event(key, name, industry, "pilot-delay", "실증지연", NEGATIVE, CONFIRMED,
+                    "회사 공시", 75, 2, 100, new StockCompanyFinancialEffect(-130, 60, 0, 0),
+                    "배터리 소재 고객 검증 탈락, 납품 연기",
+                    "시험 물량이 고객사의 반복 충전 내구성 시험을 통과하지 못해 생산 공정을 다시 조정하기로 했다.",
+                    "예정했던 초기 납품이 밀리고 추가 시험 비용이 발생한다."));
+            case "signalnet" -> List.of(event(key, name, industry, "line-recovery", "운영정상화", POSITIVE, CONFIRMED,
+                    "회사 공시", 45, 2, 100, new StockCompanyFinancialEffect(85, -35, 0, 0),
+                    "기업 전용회선 복구, 임시 회선 계약 종료",
+                    "장비 교체를 마친 전용회선 구간의 서비스가 정상화돼 타사 임시 회선 사용을 종료했다.",
+                    "회선 이용료가 정상 청구되고 임시 우회망 임차비가 줄어든다."));
+            case "corevision" -> List.of(event(key, name, industry, "paid-pilot", "실증성과", POSITIVE, CONFIRMED,
+                    "회사 공시", 70, 2, 100, new StockCompanyFinancialEffect(270, 25, 0, 0),
+                    "산업안전 AI 실증 현장 유료 전환",
+                    "실증에 참여한 공장들이 기존 감시 설비를 교체하지 않고 영상 분석 서비스를 유료로 도입하기로 했다.",
+                    "설치 지원비가 들지만 월 이용료 수입이 새로 생긴다."));
+            case "wellnessfood" -> List.of(event(key, name, industry, "promotion-margin", "수익성압박", NEGATIVE, CONFIRMED,
+                    "회사 공시", 55, 2, 100, new StockCompanyFinancialEffect(70, 95, 0, 0),
+                    "영양 구독 판매 증가에도 판촉비 부담",
+                    "첫 달 할인으로 유료 주문은 늘었지만 체험분 배송과 제휴 판촉비가 예상보다 많이 들었다.",
+                    "구독 매출은 늘어도 초기 판매 비용 탓에 다음 분기 이익률은 낮아질 전망이다."));
+            case "logibridge" -> List.of(event(key, name, industry, "warehouse-recovery", "운영정상화", POSITIVE, CONFIRMED,
+                    "회사 공시", 50, 2, 100, new StockCompanyFinancialEffect(125, -55, 0, 0),
+                    "자동화 창고 재가동, 외부 보관비 감소",
+                    "재고 스캔 장비 교체가 끝나 임시 창고에 분산했던 물량을 기존 거점으로 다시 옮겼다.",
+                    "처리 물량을 회복하면서 외부 창고 임차비와 이중 작업비가 줄어든다."));
+            case "hanbitrobotics" -> List.of(event(key, name, industry, "pilot-rollout", "실증성과", POSITIVE, CONFIRMED,
+                    "회사 공시", 75, 2, 100, new StockCompanyFinancialEffect(290, 30, 0, 0),
+                    "협동로봇 실증 통과, 조립라인 배치 확정",
+                    "시험 운영 중이던 조립라인에서 불량률 기준을 충족해 고객사가 나머지 라인에도 장비를 배치하기로 했다.",
+                    "추가 납품 매출이 생기며 초기 현장 교육비도 함께 반영된다."));
+            case "nexusmobile" -> List.of(event(key, name, industry, "reseller-order-cut", "계약축소", NEGATIVE, CONFIRMED,
+                    "회사 공시", 65, 2, 100, new StockCompanyFinancialEffect(-240, 0, 0, 0),
+                    "제휴 판매사 기업용 회선 발주 축소",
+                    "기업용 모바일 서비스를 재판매하는 파트너가 다음 분기 신규 개통 물량을 줄이기로 했다.",
+                    "기존 가입 회선은 유지되지만 신규 개통 수입은 예상에 못 미친다."));
+            default -> List.of();
+        };
+    }
+
+    /** 오너 리스크, 경영권 분쟁, 자사주 소각, 정치권·국정감사 개입, 정책 수혜 등 고임팩트 드라마 사건 */
+    private List<StockCompanyNewsDefinition> dramaEvents(StockSpec stock) {
+        String key = stock.key();
+        String name = stock.name();
+        String industry = stock.industry();
+        return List.of(
+                event(key, name, industry, "owner-risk", "오너리스크", NEGATIVE, RUMOR,
+                        "시장 제보", 175, 2, 50,
+                        new StockCompanyFinancialEffect(-180, 90, -120, 0),
+                        "오너 일가 지분 블록딜·배임 수사설",
+                        name + " 최대주주 측의 장내 대량 매도 및 내부거래 배임 의혹이 제기됐다는 소문이 확산됐다.",
+                        "사실로 확인될 경우 지배구조 신뢰 하락과 기관 매도세가 겹쳐 단기 급락 위험이 크다."),
+                event(key, name, industry, "activist-fund", "경영권분쟁", POSITIVE, OUTLOOK,
+                        "지분 공시", 170, 2, 70,
+                        new StockCompanyFinancialEffect(80, -40, 0, 0),
+                        "행동주의 펀드 지분 5% 매입·주주제안",
+                        "외부 행동주의 펀드가 " + name + " 지분을 대량 매입하고 배당 확대와 이사회 개편을 요구했다.",
+                        "경영권 방어와 주주환원 기대가 겹치며 단기 수급이 급격히 몰릴 가능성이 크다."),
+                event(key, name, industry, "share-buyback", "주주환원", POSITIVE, CONFIRMED,
+                        "회사 공시", 145, 3, 100,
+                        new StockCompanyFinancialEffect(0, -30, 0, 0),
+                        "대규모 자사주 매입·전량 소각 결정",
+                        name + "이 기업가치 제고를 위해 대규모 자사주 매입 및 전량 소각 계획을 공식 발표했다.",
+                        "유통주식 수 감소와 주당순이익(EPS) 개선 기대가 주가에 즉각 긍정적으로 작용하고 있다."),
+                event(key, name, industry, "political-audit", "정치규제", NEGATIVE, RUMOR,
+                        "국회·규제당국", 160, 2, 55,
+                        new StockCompanyFinancialEffect(-150, 85, -90, 0),
+                        "국회 국정감사 증인 채택·공정위 조사설",
+                        "국회 상임위원회가 " + name + " 경영진을 국정감사 증인으로 검토 중이며 공정위 조사 가능성도 거론된다.",
+                        "과징금이나 사업 규제 법안으로 번질 경우 영업이익률과 투자심리에 직접적인 타격이 불가피하다."),
+                event(key, name, industry, "policy-subsidy", "정책수혜", POSITIVE, CONFIRMED,
+                        "정부 발표", 155, 3, 100,
+                        new StockCompanyFinancialEffect(320, -60, 0, 0),
+                        "정부 전략산업 국책과제·세액공제 선정",
+                        name + "이 정부의 핵심 전략산업 육성 대상 기업으로 선정돼 대규모 세액공제와 연구지원을 받게 됐다.",
+                        "정책 자금 유입과 세제 혜택이 다음 분기 실적 개선으로 이어질 것이라는 기대감이 확산되고 있다.")
         );
     }
 
@@ -229,12 +329,23 @@ public class StockCompanyNewsCatalog {
             String firstParagraph,
             String secondParagraph
     ) {
-        String fullTitle = profile.name() + ", " + title;
+        return event(profile.stockKey(), profile.name(), profile.industry(), suffix, family, direction, certainty,
+                source, priceImpactBasisPoints, durationRefreshes, confirmationChancePercent, effect,
+                title, firstParagraph, secondParagraph);
+    }
+
+    private StockCompanyNewsDefinition event(
+            String stockKey, String companyName, String industry,
+            String suffix, String family, StockNewsDirection direction, StockNewsCertainty certainty, String source,
+            int priceImpactBasisPoints, int durationRefreshes, int confirmationChancePercent,
+            StockCompanyFinancialEffect effect, String title, String firstParagraph, String secondParagraph
+    ) {
+        String fullTitle = companyName + ", " + title;
         return new StockCompanyNewsDefinition(
-                profile.stockKey() + "-" + suffix,
-                profile.stockKey(),
-                profile.name(),
-                profile.industry(),
+                stockKey + "-" + suffix,
+                stockKey,
+                companyName,
+                industry,
                 family,
                 direction,
                 certainty,

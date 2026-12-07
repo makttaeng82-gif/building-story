@@ -84,3 +84,7 @@ Keep code maintainable and easy to extend.
 - Prefer cohesive modules with explicit boundaries.
 - Do not split code just to create structure. Split only when it improves readability, testability, reuse, or change isolation.
 - Preserve existing architecture unless the requested change requires a better structure.
+
+## Local server
+
+- After changing server-side code, restart the project's running local server with the same port and save database, then verify that it responds. Do not create a new packaged build just to apply local changes.

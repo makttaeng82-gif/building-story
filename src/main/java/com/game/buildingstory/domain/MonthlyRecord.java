@@ -42,11 +42,17 @@ public class MonthlyRecord {
     private int reputationChange;
     private String buildingName;
     private String memo;
+    private String propertyCity;
 
     protected MonthlyRecord() {
     }
 
     public MonthlyRecord(Player player, RecordType type, String title, Long amount, int reputationChange, String buildingName, String memo) {
+        this(player, type, title, amount, reputationChange, buildingName, memo, null);
+    }
+
+    public MonthlyRecord(Player player, RecordType type, String title, Long amount, int reputationChange,
+                         String buildingName, String memo, String propertyCity) {
         this.player = player;
         this.month = player.getMonth();
         this.day = player.getDay();
@@ -58,6 +64,7 @@ public class MonthlyRecord {
         this.reputationChange = reputationChange;
         this.buildingName = buildingName;
         this.memo = memo;
+        this.propertyCity = propertyCity;
     }
 
     public Long getId() {
@@ -106,5 +113,9 @@ public class MonthlyRecord {
 
     public String getMemo() {
         return memo;
+    }
+
+    public String getPropertyCity() {
+        return propertyCity;
     }
 }

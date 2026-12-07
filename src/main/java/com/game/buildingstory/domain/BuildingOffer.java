@@ -1,5 +1,6 @@
 package com.game.buildingstory.domain;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -34,6 +35,7 @@ public class BuildingOffer {
     private Integer tradeCooldownDays;
 
     @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(32)")
     private ValuationStatus valuationStatus;
 
     protected BuildingOffer() {

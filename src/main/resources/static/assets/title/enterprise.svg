@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060f1a"/>
+      <stop offset="50%" stop-color="#0d2236"/>
+      <stop offset="100%" stop-color="#060c14"/>
+    </linearGradient>
+    <radialGradient id="cyanGlow" cx="50%" cy="38%" r="55%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#22d3ee" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#060f1a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#254769" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#132940" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#0a1624" stop-opacity="0.98"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="450" height="900" fill="url(#bg)"/>
+  <rect width="450" height="900" fill="url(#cyanGlow)"/>
+
+  <!-- Neural network backdrop -->
+  <g stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.2">
+    <line x1="65" y1="140" x2="180" y2="210"/><line x1="180" y1="210" x2="340" y2="155"/>
+    <line x1="180" y1="210" x2="265" y2="305"/><line x1="340" y1="155" x2="395" y2="275"/>
+    <line x1="65" y1="140" x2="115" y2="290"/><line x1="115" y1="290" x2="265" y2="305"/>
+  </g>
+  <g fill="#7dd3fc" filter="url(#glow)">
+    <circle cx="65" cy="140" r="4"/><circle cx="180" cy="210" r="5"/>
+    <circle cx="340" cy="155" r="4.5"/><circle cx="265" cy="305" r="5"/>
+    <circle cx="395" cy="275" r="3.5"/><circle cx="115" cy="290" r="4"/>
+  </g>
+
+  <!-- Futuristic HQ Tower -->
+  <polygon points="105,310 225,215 345,310 345,900 105,900" fill="url(#glass)"/>
+  <polygon points="225,215 345,310 345,900 225,900" fill="#081421" fill-opacity="0.42"/>
+  <line x1="225" y1="215" x2="225" y2="900" stroke="#7dd3fc" stroke-opacity="0.45" stroke-width="1.5"/>
+
+  <!-- Glass facade diagonal lights -->
+  <g stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.4">
+    <line x1="120" y1="350" x2="330" y2="350"/><line x1="120" y1="400" x2="330" y2="400"/>
+    <line x1="120" y1="450" x2="330" y2="450"/><line x1="120" y1="500" x2="330" y2="500"/>
+    <line x1="120" y1="550" x2="330" y2="550"/><line x1="120" y1="600" x2="330" y2="600"/>
+    <line x1="120" y1="650" x2="330" y2="650"/><line x1="120" y1="700" x2="330" y2="700"/>
+    <line x1="120" y1="750" x2="330" y2="750"/>
+  </g>
+
+  <!-- AI Core Ring -->
+  <g transform="translate(225 460)" filter="url(#glow)">
+    <circle r="54" fill="none" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.75"/>
+    <circle r="36" fill="none" stroke="#f5b84b" stroke-width="1.6" stroke-dasharray="10 6" stroke-opacity="0.85"/>
+    <circle r="14" fill="#7dd3fc" fill-opacity="0.9"/>
+  </g>
+
+  <!-- Base light beam -->
+  <rect x="0" y="790" width="450" height="110" fill="#060c14" fill-opacity="0.7"/>
+  <ellipse cx="225" cy="805" rx="150" ry="18" fill="#38bdf8" fill-opacity="0.22"/>
+</svg>

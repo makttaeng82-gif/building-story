@@ -201,43 +201,48 @@ public class CompanyWorkforceService {
 
     @Transactional
     public String hireCoreTalent(long playerId, String candidateKey) {
+        return hireCoreTalentResult(playerId, candidateKey).message();
+    }
+
+    @Transactional
+    public ActionResult hireCoreTalentResult(long playerId, String candidateKey) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         PlayerCompany company = launchedCompany(player);
         if (company.isOperationsSuspended()) {
-            return "기업 운영중단 중에는 채용할 수 없음";
+            return ActionResult.failure("기업 운영중단 중에는 채용할 수 없음");
         }
         var candidate = talentCatalog.find(candidateKey).orElseThrow();
         var growthStage = growthService.stage(company);
         if (!talentCatalog.isAvailableAt(candidateKey, growthStage)) {
-            return talentCatalog.requiredStage(candidateKey).getDisplayName() + " 단계부터 지원 가능한 후보";
+            return ActionResult.failure(talentCatalog.requiredStage(candidateKey).getDisplayName() + " 단계부터 지원 가능한 후보");
         }
         if (departmentRepository.findByCompanyAndDepartmentType(
                 company, candidate.departmentType()).isEmpty()) {
-            return candidate.departmentType().displayName() + " 출범 후 채용 가능";
+            return ActionResult.failure(candidate.departmentType().displayName() + " 출범 후 채용 가능");
         }
         List<CompanyCoreEmployee> allEmployees = employeeRepository.findByCompanyOrderById(company).stream()
                 .filter(employee -> !employee.isResigned())
                 .toList();
         if (allEmployees.stream().anyMatch(employee -> employee.getCandidateKey().equals(candidateKey))) {
-            return "이미 채용했거나 입사 대기 중인 핵심인재";
+            return ActionResult.failure("이미 채용했거나 입사 대기 중인 핵심인재");
         }
         long departmentCount = allEmployees.stream()
                 .filter(employee -> employee.getDepartmentType() == candidate.departmentType())
                 .count();
         if (departmentCount >= 5) {
-            return candidate.departmentType().displayName() + " 핵심인재 정원은 5명";
+            return ActionResult.failure(candidate.departmentType().displayName() + " 핵심인재 정원은 5명");
         }
         int organizationLimit = organizationLimit(company);
         if (committedGeneralEmployeeCount(company) + allEmployees.size() + 1 > organizationLimit) {
-            return "조직관리 한도는 총 " + organizationLimit + "명";
+            return ActionResult.failure("조직관리 한도는 총 " + organizationLimit + "명");
         }
         if (!cashLedgerService.withdraw(
                 company, "core-hire:" + candidateKey + ":" + player.getElapsedDays(),
                 CompanyCashFlowType.OPERATING, "핵심인재 계약금", candidate.signingBonus())) {
-            return "계약금을 지불할 법인 현금이 부족함";
+            return ActionResult.failure("계약금을 지불할 법인 현금이 부족함");
         }
         employeeRepository.save(new CompanyCoreEmployee(company, candidate, true));
-        return candidate.name() + " 채용 승인 · 다음 월 정산 입사";
+        return ActionResult.success(candidate.name() + " 채용 승인 · 다음 월 정산 입사");
     }
 
     @Transactional
@@ -289,10 +294,15 @@ public class CompanyWorkforceService {
 
     @Transactional
     public String requestGeneralHires(long playerId, CompanyDepartmentType type, int count) {
+        return requestGeneralHiresResult(playerId, type, count).message();
+    }
+
+    @Transactional
+    public ActionResult requestGeneralHiresResult(long playerId, CompanyDepartmentType type, int count) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         PlayerCompany company = launchedCompany(player);
         if (company.isOperationsSuspended()) {
-            return "기업 운영중단 중에는 채용할 수 없음";
+            return ActionResult.failure("기업 운영중단 중에는 채용할 수 없음");
         }
         CompanyDepartment target = department(company, type);
         int pendingThisMonth = departmentRepository.findByCompanyOrderById(company).stream()
@@ -300,16 +310,16 @@ public class CompanyWorkforceService {
                 .sum();
         int remainingHireLimit = remainingMonthlyHireLimit(company);
         if (count <= 0 || count > remainingHireLimit) {
-            return "월간 채용 가능 인원은 " + remainingHireLimit + "명입니다.";
+            return ActionResult.failure("월간 채용 가능 인원은 " + remainingHireLimit + "명입니다.");
         }
         if (target.getGeneralEmployeeCount() + target.getPendingHireCount() + count > target.getApprovedHeadcount()) {
-            return "부서 승인 정원이 부족함";
+            return ActionResult.failure("부서 승인 정원이 부족함");
         }
         int coreEmployees = (int) employeeRepository.findByCompanyOrderById(company).stream()
                 .filter(employee -> !employee.isResigned())
                 .count();
         if (coreEmployees + committedGeneralEmployeeCount(company) + count > organizationLimit(company)) {
-            return "조직관리 한도는 총 " + organizationLimit(company) + "명";
+            return ActionResult.failure("조직관리 한도는 총 " + organizationLimit(company) + "명");
         }
         long fee = Math.multiplyExact(hiringFeePerPerson(company, type), count);
         if (!cashLedgerService.withdraw(
@@ -318,10 +328,10 @@ public class CompanyWorkforceService {
                 CompanyCashFlowType.OPERATING,
                 "일반인력 채용비",
                 fee)) {
-            return "채용비를 지불할 법인 현금이 부족함";
+            return ActionResult.failure("채용비를 지불할 법인 현금이 부족함");
         }
         target.requestHires(count);
-        return type.displayName() + " " + count + "명 채용 승인 · 다음 월 정산 입사";
+        return ActionResult.success(type.displayName() + " " + count + "명 채용 승인 · 다음 월 정산 입사");
     }
 
     @Transactional(readOnly = true)

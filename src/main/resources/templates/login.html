@@ -1,51 +1,225 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>건물주이야기 로그인</title>
-    <link rel="stylesheet" href="/styles.css?v=20260718-2">
+    <link rel="stylesheet" href="/title-screen.css?v=2">
 </head>
 <body>
-<!--
-로그인/회원가입 화면이다.
-AuthController가 mode 값을 넘겨 같은 템플릿을 로그인과 가입 양쪽에 사용한다.
--->
-<main class="auth-page">
-    <section class="auth-hero">
-        <span class="logo">B</span>
-        <h1>건물주이야기</h1>
-        <p>청주에서 시작하는 첫 월세.</p>
-    </section>
+<div class="title-shell">
+    <aside class="title-sidebar">
+        <div class="title-brand">
+            <div class="title-brand-row">
+                <h1>건물주이야기</h1>
+                <span class="title-version-badge">WEB</span>
+            </div>
+            <p>청주 원룸 한 채에서 시작해 부동산·주식·AI 기업까지 키우는 자산 경영 시뮬레이션</p>
+        </div>
 
-    <section class="auth-grid">
-        <form class="panel auth-card" method="post" action="/login">
-            <h2>로그인</h2>
-            <p th:if="${error}" class="error" th:text="${error}">오류</p>
-            <label>
-                닉네임
-                <input name="username" autocomplete="username" required>
-            </label>
-            <label>
-                비밀번호
-                <input type="password" name="password" autocomplete="current-password" required>
-            </label>
-            <button class="wide" type="submit">로그인</button>
-        </form>
+        <p th:if="${error}" class="title-error" role="alert" th:text="${error}">오류</p>
 
-        <form class="panel auth-card" method="post" action="/register">
-            <h2>회원가입</h2>
-            <label>
-                닉네임
-                <input name="username" autocomplete="username" required minlength="2" maxlength="20">
-            </label>
-            <label>
-                비밀번호
-                <input type="password" name="password" autocomplete="new-password" required minlength="4">
-            </label>
-            <button class="wide" type="submit">새로 시작</button>
-        </form>
-    </section>
-</main>
+        <div class="title-menu">
+            <div class="title-auth-tabs" role="tablist" aria-label="로그인 또는 회원가입">
+                <button type="button" class="active" data-auth-tab="login" aria-selected="true">이어하기 (로그인)</button>
+                <button type="button" data-auth-tab="register" aria-selected="false">새 게임 (가입)</button>
+            </div>
+
+            <form class="title-auth-form active" data-auth-pane="login" data-login-form
+                  th:attr="data-logged-out=${loggedOut == true},data-has-error=${error != null}"
+                  method="post" action="/login">
+                <label class="title-field">
+                    닉네임
+                    <input name="username" autocomplete="username" placeholder="닉네임 입력" required>
+                </label>
+                <label class="title-field">
+                    비밀번호
+                    <input type="password" name="password" autocomplete="current-password" placeholder="비밀번호 입력" required>
+                </label>
+                <div class="title-auth-options">
+                    <label class="title-checkbox">
+                        <input type="checkbox" data-remember-credentials>
+                        <span>아이디·비밀번호 저장</span>
+                    </label>
+                    <label class="title-checkbox">
+                        <input type="checkbox" data-auto-login>
+                        <span>자동 로그인</span>
+                    </label>
+                </div>
+                <button type="submit" class="title-btn primary">
+                    <span class="title-btn-copy">
+                        <strong>로그인하여 이어하기</strong>
+                        <small>기존 세이브 데이터로 바로 접속</small>
+                    </span>
+                    <span class="title-btn-tag">LOGIN</span>
+                </button>
+            </form>
+
+            <form class="title-auth-form" data-auth-pane="register" method="post" action="/register">
+                <label class="title-field">
+                    닉네임 (2~20자)
+                    <input name="username" autocomplete="username" placeholder="새 닉네임 입력" required minlength="2" maxlength="20">
+                </label>
+                <label class="title-field">
+                    비밀번호 (4자 이상)
+                    <input type="password" name="password" autocomplete="new-password" placeholder="비밀번호 입력" required minlength="4">
+                </label>
+                <button type="submit" class="title-btn primary">
+                    <span class="title-btn-copy">
+                        <strong>새로 시작하기</strong>
+                        <small>청주 원룸 한 채로 첫 시작</small>
+                    </span>
+                    <span class="title-btn-tag">START</span>
+                </button>
+            </form>
+
+            <div class="title-subgrid">
+                <div class="title-mini-card">
+                    <span>저장 방식</span>
+                    <strong>실시간 자동 저장</strong>
+                </div>
+                <div class="title-mini-card">
+                    <span>핵심 콘텐츠</span>
+                    <strong>부동산·주식·기업</strong>
+                </div>
+            </div>
+        </div>
+
+        <footer class="title-footer">
+            <div class="title-footer-row">
+                <span class="title-status-dot">자동 저장 활성</span>
+                <span>건물주이야기</span>
+            </div>
+            <span>모든 행동과 날짜 진행은 서버 DB에 실시간으로 자동 저장됩니다.</span>
+        </footer>
+    </aside>
+
+    <main class="title-stage" aria-label="게임 주요 테마">
+        <div class="title-strips">
+            <figure class="title-strip">
+                <img src="/assets/title/real-estate.jpg?v=2" alt="부동산 성장 스카이라인">
+                <figcaption class="title-strip-label">
+                    <span>REAL ESTATE</span>
+                    <strong>부동산</strong>
+                </figcaption>
+            </figure>
+            <figure class="title-strip">
+                <img src="/assets/title/stocks.jpg?v=2" alt="주식 시장 캔들 차트">
+                <figcaption class="title-strip-label">
+                    <span>STOCK MARKET</span>
+                    <strong>주식</strong>
+                </figcaption>
+            </figure>
+            <figure class="title-strip">
+                <img src="/assets/title/enterprise.jpg?v=2" alt="글로벌 기업 본사">
+                <figcaption class="title-strip-label">
+                    <span>ENTERPRISE</span>
+                    <strong>기업</strong>
+                </figcaption>
+            </figure>
+            <figure class="title-strip">
+                <img src="/assets/title/wealth.jpg?v=2" alt="자산과 현금">
+                <figcaption class="title-strip-label">
+                    <span>WEALTH</span>
+                    <strong>자산</strong>
+                </figcaption>
+            </figure>
+            <figure class="title-strip hero-character">
+                <img src="/assets/secretaries/secretary-6.png" alt="비서">
+                <figcaption class="title-strip-label">
+                    <span>SECRETARY</span>
+                    <strong>비서</strong>
+                </figcaption>
+            </figure>
+        </div>
+
+        <section class="title-recent-card" aria-label="게임 안내">
+            <p class="title-recent-quote">"청주 원룸 한 채에서 시작해, 나만의 부동산·주식·AI 기업 제국을 세워보세요."</p>
+            <div class="title-recent-head">
+                <span>실시간 자동 저장</span>
+                <small>6개 도시 · 6명 비서 · 주식 · AI 기업</small>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+    (function () {
+        var tabs = document.querySelectorAll("[data-auth-tab]");
+        var panes = document.querySelectorAll("[data-auth-pane]");
+        tabs.forEach(function (tab) {
+            tab.addEventListener("click", function () {
+                var target = tab.getAttribute("data-auth-tab");
+                tabs.forEach(function (item) {
+                    var active = item === tab;
+                    item.classList.toggle("active", active);
+                    item.setAttribute("aria-selected", String(active));
+                });
+                panes.forEach(function (pane) {
+                    pane.classList.toggle("active", pane.getAttribute("data-auth-pane") === target);
+                });
+            });
+        });
+
+        var loginForm = document.querySelector("[data-login-form]");
+        if (!loginForm) return;
+        var usernameInput = loginForm.querySelector("input[name='username']");
+        var passwordInput = loginForm.querySelector("input[name='password']");
+        var rememberCheck = loginForm.querySelector("[data-remember-credentials]");
+        var autoLoginCheck = loginForm.querySelector("[data-auto-login]");
+        var CRED_KEY = "buildingStory.savedLogin";
+        var AUTO_KEY = "buildingStory.autoLogin";
+
+        function readStore(key) {
+            try { return window.localStorage.getItem(key); } catch (e) { return null; }
+        }
+        function writeStore(key, val) {
+            try { window.localStorage.setItem(key, val); } catch (e) {}
+        }
+        function removeStore(key) {
+            try { window.localStorage.removeItem(key); } catch (e) {}
+        }
+
+        autoLoginCheck.addEventListener("change", function () {
+            if (autoLoginCheck.checked) rememberCheck.checked = true;
+            writeStore(AUTO_KEY, autoLoginCheck.checked ? "true" : "false");
+        });
+        rememberCheck.addEventListener("change", function () {
+            if (!rememberCheck.checked) {
+                autoLoginCheck.checked = false;
+                removeStore(CRED_KEY);
+                writeStore(AUTO_KEY, "false");
+            }
+        });
+        loginForm.addEventListener("submit", function () {
+            if (rememberCheck.checked) {
+                writeStore(CRED_KEY, JSON.stringify({
+                    username: usernameInput.value,
+                    password: passwordInput.value
+                }));
+                writeStore(AUTO_KEY, autoLoginCheck.checked ? "true" : "false");
+            } else {
+                removeStore(CRED_KEY);
+                writeStore(AUTO_KEY, "false");
+            }
+        });
+
+        try {
+            var saved = JSON.parse(readStore(CRED_KEY) || "null");
+            var autoEnabled = readStore(AUTO_KEY) === "true";
+            if (saved && saved.username && saved.password) {
+                usernameInput.value = saved.username;
+                passwordInput.value = saved.password;
+                rememberCheck.checked = true;
+                autoLoginCheck.checked = autoEnabled;
+                var loggedOut = loginForm.getAttribute("data-logged-out") === "true";
+                var hasError = loginForm.getAttribute("data-has-error") === "true";
+                if (autoEnabled && !loggedOut && !hasError) {
+                    loginForm.submit();
+                }
+            }
+        } catch (e) {}
+    })();
+</script>
 </body>
 </html>

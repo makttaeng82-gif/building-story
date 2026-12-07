@@ -1,5 +1,9 @@
 package com.game.buildingstory.service;
 
+import com.game.buildingstory.domain.GameCalendar;
+
+import java.util.List;
+
 /**
  * 서버 렌더링 SVG 캔들 하나의 좌표 정보다.
  *
@@ -29,10 +33,11 @@ public record StockCandleView(
         String changePercentText,
         String factorText,
         long marketIndexBasisPoints,
-        Long newsArticleId,
-        String newsTitle,
-        int newsCount,
+        List<StockChartPoint.News> news,
         boolean earningsEvent,
         boolean dividendEvent
 ) {
+    public int monthIndex() {
+        return (GameCalendar.year(elapsedDays) - 1) * 12 + GameCalendar.month(elapsedDays) - 1;
+    }
 }

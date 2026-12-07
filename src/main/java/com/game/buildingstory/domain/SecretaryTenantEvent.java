@@ -27,7 +27,7 @@ public class SecretaryTenantEvent {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Player player;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     private OwnedBuilding building;
 
     private String secretaryKey;
@@ -113,5 +113,17 @@ public class SecretaryTenantEvent {
 
     public void complete() {
         this.status = SecretaryTenantEventStatus.COMPLETED;
+    }
+
+    public void releaseCompletedBuilding() {
+        if (status == SecretaryTenantEventStatus.COMPLETED) {
+            this.building = null;
+        }
+    }
+
+    public void restoreBuilding(OwnedBuilding building) {
+        if (this.building == null) {
+            this.building = building;
+        }
     }
 }

@@ -36,6 +36,7 @@ public class PropertyManagementService {
     private static final int REPAIR_REPUTATION_REWARD = 3;
     private static final int RECORD_RETENTION_DAYS = 62;
     private static final int RECENT_REPAIR_WINDOW_DAYS = 30;
+    private static final String REPAIR_RECORD_TITLE = "관리직원 수리";
 
     private final PlayerRepository playerRepository;
     private final OwnedPropertyManagerRepository propertyManagerRepository;
@@ -91,7 +92,7 @@ public class PropertyManagementService {
         String memo = unassignedSecretaryCount == 0
                 ? "자동수리 인계 완료"
                 : "자동수리 인계 완료 · 비서 배치 해제 " + unassignedSecretaryCount + "명";
-        saveRecord(player, "부동산 관리직원 채용", null, 0, city, memo);
+        saveRecord(player, "부동산 관리직원 채용", null, 0, city, memo, null);
         return city + " 부동산 관리직원 채용 완료"
                 + (unassignedSecretaryCount == 0 ? "" : " · 비서 배치 해제");
     }
@@ -167,13 +168,13 @@ public class PropertyManagementService {
         if (player.spendCash(totalDue)) {
             managers.forEach(OwnedPropertyManager::recordSalaryPaid);
             saveRecord(player, "관리직원 월급", -totalDue, 0, null,
-                    managers.size() + "명 · 자동수리 정상");
+                    managers.size() + "명 · 자동수리 정상", null);
             return "관리직원 월급 지급 " + managers.size() + "명";
         }
 
         managers.forEach(OwnedPropertyManager::recordUnpaidSalary);
         saveRecord(player, "관리직원 월급 미지급", null, 0, null,
-                managers.size() + "명 · 자동수리 중단");
+                managers.size() + "명 · 자동수리 중단", null);
         return "관리직원 월급 미지급 · 자동수리 중단";
     }
 
@@ -205,8 +206,8 @@ public class PropertyManagementService {
                 if (reputationChange > 0) {
                     player.addReputation(reputationChange);
                 }
-                saveRecord(player, "관리직원 수리", -repairCost, reputationChange,
-                        building.getName(), "부동산 관리직원");
+                saveRecord(player, REPAIR_RECORD_TITLE, -repairCost, reputationChange,
+                        building.getName(), "부동산 관리직원", manager.getCity());
                 repairedCount++;
             }
             if (repairedCount > 0) {
@@ -231,23 +232,27 @@ public class PropertyManagementService {
                         (first, ignored) -> first,
                         LinkedHashMap::new
                 ));
+        buildingCatalog.all().forEach(spec -> cityByBuildingName.putIfAbsent(spec.name(), spec.city()));
         int firstElapsedDay = Math.max(0, player.getElapsedDays() - RECENT_REPAIR_WINDOW_DAYS + 1);
         return monthlyRecordRepository
                 .findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(player, firstElapsedDay)
                 .stream()
-                .filter(record -> record.getType() == RecordType.PROPERTY_MANAGER)
-                .map(MonthlyRecord::getBuildingName)
-                .filter(cityByBuildingName::containsKey)
+                .filter(record -> record.getType() == RecordType.PROPERTY_MANAGER
+                        && REPAIR_RECORD_TITLE.equals(record.getTitle()))
+                .map(record -> record.getPropertyCity() != null
+                        ? record.getPropertyCity() : cityByBuildingName.get(record.getBuildingName()))
+                .filter(java.util.Objects::nonNull)
                 .collect(Collectors.groupingBy(
-                        cityByBuildingName::get,
+                        java.util.function.Function.identity(),
                         LinkedHashMap::new,
                         Collectors.counting()
                 ));
     }
 
-    private void saveRecord(Player player, String title, Long amount, int reputationChange, String buildingName, String memo) {
+    private void saveRecord(Player player, String title, Long amount, int reputationChange,
+                            String buildingName, String memo, String propertyCity) {
         monthlyRecordRepository.save(new MonthlyRecord(
-                player, RecordType.PROPERTY_MANAGER, title, amount, reputationChange, buildingName, memo));
+                player, RecordType.PROPERTY_MANAGER, title, amount, reputationChange, buildingName, memo, propertyCity));
         monthlyRecordRepository.deleteByPlayerAndElapsedDaysLessThan(
                 player, Math.max(0, player.getElapsedDays() - RECORD_RETENTION_DAYS));
     }

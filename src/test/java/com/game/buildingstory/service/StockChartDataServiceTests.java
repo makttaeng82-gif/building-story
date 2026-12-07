@@ -2,6 +2,7 @@ package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.StockMarketIndexHistory;
+import com.game.buildingstory.domain.StockNewsArticle;
 import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.repo.StockMarketIndexHistoryRepository;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
@@ -17,6 +18,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,10 +55,10 @@ class StockChartDataServiceTests {
         when(stockCatalog.initial()).thenReturn(List.of(stock));
         when(priceRepository.findByPlayerAndStockKeyOrderByElapsedDaysAscIdAsc(player, stock.key()))
                 .thenReturn(List.of(synthetic, actual));
-        when(priceRepository.findByPlayerOrderByElapsedDaysAscIdAsc(player))
-                .thenReturn(List.of(synthetic, actual));
+        when(priceRepository.findByPlayerAndStockKeyInAndElapsedDaysInOrderByElapsedDaysAscIdAsc(
+                player, List.of(stock.key()), List.of(-5))).thenReturn(List.of(synthetic));
         when(indexCalculator.calculate(anyList(), anyMap())).thenReturn(100_000L);
-        when(indexRepository.findByPlayerOrderByElapsedDaysAscIdAsc(player))
+        when(indexRepository.findByPlayerAndElapsedDaysBetweenOrderByElapsedDaysAscIdAsc(player, -5, 10))
                 .thenReturn(List.of(new StockMarketIndexHistory(player, 1, 11, 10, 123_456L, 0)));
         when(newsRepository.findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
                 player, -5)).thenReturn(List.of());
@@ -73,21 +75,43 @@ class StockChartDataServiceTests {
         Player player = new Player("chart-news-test", "hash");
         StockSpec stock = stock();
         StockPriceHistory first = history(player, stock.key(), -20, 100_000L);
+        StockPriceHistory previous = history(player, stock.key(), 40, 100_000L);
+        StockPriceHistory latest = history(player, stock.key(), 45, 102_000L);
+        StockNewsArticle market = article(2L, "시장 뉴스", StockNewsCategory.MARKET, 45);
+        StockNewsArticle industry = article(1L, "업종 뉴스", StockNewsCategory.INDUSTRY, 41);
+        when(industry.getIndustry()).thenReturn(stock.industry());
+        StockNewsArticle earlier = article(3L, "이전 뉴스", StockNewsCategory.MARKET, 40);
         when(stockCatalog.initial()).thenReturn(List.of(stock));
         when(priceRepository.findByPlayerAndStockKeyOrderByElapsedDaysAscIdAsc(player, stock.key()))
-                .thenReturn(List.of(first));
-        when(priceRepository.findByPlayerOrderByElapsedDaysAscIdAsc(player)).thenReturn(List.of(first));
+                .thenReturn(List.of(first, previous, latest));
+        when(priceRepository.findByPlayerAndStockKeyInAndElapsedDaysInOrderByElapsedDaysAscIdAsc(
+                player, List.of(stock.key()), List.of(-20, 40, 45))).thenReturn(List.of(first, previous, latest));
         when(indexCalculator.calculate(anyList(), anyMap())).thenReturn(100_000L);
-        when(indexRepository.findByPlayerOrderByElapsedDaysAscIdAsc(player)).thenReturn(List.of());
         when(newsRepository.findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
-                player, -20)).thenReturn(List.of());
+                player, -20)).thenReturn(List.of(market, industry, earlier));
         when(financialDataService.reportEvents(player, stock, null)).thenReturn(List.of());
 
-        service.points(player, stock, null);
+        List<StockChartPoint> points = service.points(player, stock, null);
+
+        assertThat(points.get(1).news()).extracting(StockChartPoint.News::id).containsExactly(3L);
+        assertThat(points.getLast().news()).containsExactly(
+                new StockChartPoint.News(2L, "시장 뉴스", StockNewsCategory.MARKET, "2/15"),
+                new StockChartPoint.News(1L, "업종 뉴스", StockNewsCategory.INDUSTRY, "2/11"));
 
         verify(newsRepository)
                 .findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(player, -20);
         verify(newsRepository, never()).findTop20ByPlayerOrderByPublishedElapsedDaysDescIdDesc(player);
+    }
+
+    private StockNewsArticle article(long id, String title, StockNewsCategory category, int elapsedDays) {
+        StockNewsArticle article = mock(StockNewsArticle.class);
+        when(article.getId()).thenReturn(id);
+        when(article.getTitle()).thenReturn(title);
+        when(article.getCategory()).thenReturn(category);
+        when(article.getPublishedElapsedDays()).thenReturn(elapsedDays);
+        when(article.getPublishedMonth()).thenReturn(2);
+        when(article.getPublishedDay()).thenReturn(elapsedDays - 30);
+        return article;
     }
 
     private StockSpec stock() {

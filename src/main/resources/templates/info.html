@@ -3,80 +3,50 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>건물주이야기 정보</title>
+    <title>건물주이야기 도움말</title>
     <link rel="stylesheet" href="/styles.css?v=20260719-1">
+    <link rel="stylesheet" href="/asset-flow.css?v=3">
+    <link rel="stylesheet" href="/workspace-nav.css?v=brand-emblem-v1">
+    <link rel="stylesheet" href="/help.css?v=1">
 </head>
-<body>
+<body data-view-mode="info" th:attr="data-shortcut-player=${player.id},data-elapsed-days=${player.elapsedDays}">
 <!--
 정보 화면이다.
 게임 규칙, 비서 목록, 도시 해금 조건, 건물 가격/월세처럼 플레이어가 참고할 정적 데이터를 보여준다.
 -->
 <div class="app">
-    <header class="topbar">
-        <div class="brand">
-            <span class="logo">B</span>
-            <div>
-                <h1>정보</h1>
-                <p>정보 확인 중에는 시간이 흐르지 않음</p>
-            </div>
-        </div>
-
-        <div class="status-grid">
-            <div class="status-card">
-                <span>현금</span>
-                <strong class="money" th:text="${@moneyText.format(player.cash)}">0원</strong>
-                <small class="status-subline">대출 <b th:text="${@moneyText.format(loanRemainingRepayment)}">0원</b></small>
-            </div>
-            <div class="status-card">
-                <span>총 월세</span>
-                <strong class="money" th:text="${@moneyText.format(totalMonthlyRent)}">0원</strong>
-            </div>
-            <div class="status-card">
-                <span>증권 예수금</span>
-                <strong class="money" th:text="${@gameService.stockMoneyText(player.securitiesCash)}">0원</strong>
-            </div>
-            <div class="status-card" th:if="${player.employed}">
-                <span>직장</span>
-                <strong th:text="${player.employed ? '재직중' : '퇴사'}">재직중</strong>
-            </div>
-            <div class="status-card">
-                <span>평판</span>
-                <strong th:text="${@gameService.reputationText(player.reputation)}">0</strong>
-                <small class="status-subline">칭호 <b th:text="${player.title}">칭호</b></small>
-            </div>
-            <div class="status-card date-card">
-                <span>날짜</span>
-                <strong th:text="${player.currentDateText}">1년 1월 1일</strong>
-                <small>정보 확인 중 정지</small>
-            </div>
-        </div>
+    <header class="topbar help-topbar">
+        <div th:replace="~{fragments/workspace-brand :: brand('도움말', '건물주이야기')}"></div>
+        <div class="help-clock"><strong th:text="${player.currentDateText}">1년 1월 1일</strong><span>시간 일시정지</span></div>
     </header>
 
-    <nav class="city-tabs" aria-label="도시 선택">
-        <form method="post" action="/city" th:each="city : ${cities}">
-            <input type="hidden" name="city" th:value="${city}">
-            <button type="submit"
-                    th:disabled="${cityUnlocks.get(city) != true}"
-                    th:classappend="${city == player.currentCity} ? ' active' : (${cityUnlocks.get(city) != true} ? ' locked' : '')">
-                <span th:text="${city}">도시</span>
-                <span th:if="${cityUnlocks.get(city) != true}">잠김</span>
-                <span class="repair-count-badge" th:if="${repairCountsByCity.get(city) != null && repairCountsByCity.get(city) > 0}" th:text="${repairCountsByCity.get(city)}">0</span>
-            </button>
-        </form>
-        <a class="info-tab" th:if="${stockContentUnlocked}" href="/main?view=stocks">주식</a>
-        <span class="info-tab locked" th:if="${!stockContentUnlocked}" th:text="'주식 · ' + ${stockContentStatus}">주식</span>
-        <a class="info-tab active" href="/info">정보</a>
-        <a class="info-tab" th:if="${companyContentUnlocked}" href="/main?view=company">기업</a>
-        <span class="info-tab locked" th:if="${!companyContentUnlocked}" th:text="'기업 · ' + ${companyContentStatus}">기업</span>
-    </nav>
+    <div th:replace="~{fragments/workspace-navigation :: navigation('info')}"></div>
 
-    <main class="info-page">
-        <details class="panel info-section collapsible-panel" data-collapsible-key="info-loan" open>
+    <main class="info-page help-page">
+        <header class="help-index" data-help-index>
+            <div class="help-index-head">
+                <h2>게임 가이드</h2>
+                <label for="help-search">도움말 검색</label>
+                <input id="help-search" type="search" placeholder="예: 월세, 배당, 채용" autocomplete="off">
+            </div>
+            <nav class="help-topics" aria-label="도움말 목차">
+                <a href="#info-property">부동산</a>
+                <a href="#info-loan">대출</a>
+                <a href="#info-secretary">비서</a>
+                <a href="#info-stock-guide">주식·청약</a>
+                <a href="#info-company">기업</a>
+                <a href="#info-ranks">칭호·해금</a>
+                <a href="#info-building-list">건물 목록</a>
+                <a href="#info-stock-list">종목 목록</a>
+            </nav>
+            <p class="help-empty" data-help-empty role="status" hidden>검색과 일치하는 도움말이 없습니다.</p>
+        </header>
+        <details id="info-loan" class="panel info-section collapsible-panel" data-collapsible-key="info-loan">
             <summary class="info-section-summary"><span><b>대출 기본정보</b><small>현재 적용 중인 담보대출 규칙</small></span></summary>
             <dl class="loan-rule-grid">
                 <div><dt>구매 대출액</dt><dd>담보인정 한도와 임대수익 한도 중 작은 금액</dd></div>
                 <div><dt>담보인정 한도</dt><dd>실제 구매가와 시장가 중 낮은 금액의 80%</dd></div>
-                <div><dt>전체 대출 한도</dt><dd>보유 건물 현재 시세의 60% 합계에서 기존 원금 차감</dd></div>
+                <div><dt>전체 대출 한도</dt><dd>현재 보유 건물 시세의 60% 합계에서 기존 원금 차감 (구매 예정 건물은 미포함 · 매각 시 한도 감소, 추가 보유 시 증가)</dd></div>
                 <div><dt>이자</dt><dd>원금의 월 0.4% · 연 4.8% · 원 단위 올림</dd></div>
                 <div><dt>원금</dt><dd>매월 줄지 않음 · 건별 전액 즉시상환만 가능</dd></div>
                 <div><dt>기간</dt><dd>24개월 · 만기 도달 시 별도 조건 없이 24개월 갱신</dd></div>
@@ -85,7 +55,7 @@
             </dl>
         </details>
 
-        <details class="panel info-section collapsible-panel" data-collapsible-key="info-real-estate" open>
+        <details id="info-property" class="panel info-section collapsible-panel" data-collapsible-key="info-real-estate" open>
             <summary class="info-section-summary"><span><b>부동산 기본정보</b><small>매물 평가·거래비용·월세·이벤트·정부지원 안내</small></span></summary>
             <div class="info-guide-block">
                 <h3>가격과 거래</h3>
@@ -104,7 +74,7 @@
                     <div><dt>월세 지급</dt><dd>세입자가 입주한 건물만 매월 1일 정산. 매물의 저평가·시장가·고평가 상태는 월세에 영향 없음</dd></div>
                     <div><dt>운영비</dt><dd>월세의 10%를 운영비로 차감하고 남은 90%를 현금으로 지급</dd></div>
                     <div><dt>월 정산 평판</dt><dd>입주 건물을 정상 운영하면 건물마다 평판 2~4 획득</dd></div>
-                    <div><dt>입주 이벤트</dt><dd>매월 무작위 날짜 두 번 판정. 기본 입주확률 35%, 입주 후 60일 동안 일반 퇴거 보호</dd></div>
+                    <div><dt>입주 이벤트</dt><dd>매월 무작위 날짜 두 번 판정. 기본 입주확률 35%, 입주 후 45일 동안 일반 퇴거 보호</dd></div>
                     <div><dt>퇴거 이벤트</dt><dd>매월 무작위 날짜 두 번 판정. 기본 퇴거확률 18%, 보호기간 중인 세입자는 대상에서 제외</dd></div>
                     <div><dt>수리요청</dt><dd>입주 건물을 대상으로 매월 무작위 날짜 두 번 판정. 기본 발생확률 10%, 수리비는 기준 시장가의 0.1%</dd></div>
                     <div><dt>수리 방치</dt><dd>수리요청을 2개월 이상 방치하고 퇴거 보호가 끝난 경우 세입자가 퇴거</dd></div>
@@ -125,7 +95,7 @@
             </div>
         </details>
 
-        <details class="panel info-section collapsible-panel" data-collapsible-key="info-secretary" open>
+        <details id="info-secretary" class="panel info-section collapsible-panel" data-collapsible-key="info-secretary">
             <summary class="info-section-summary"><span><b>비서 기본정보와 목록</b><small>고용·배치·성장·급여·개별 능력 안내</small></span></summary>
             <dl class="info-rule-grid">
                 <div><dt>영입 절차</dt><dd>도시별 임차인 이벤트 발생 → 부탁 해결 → 고용 이벤트 순서로 진행</dd></div>
@@ -139,15 +109,17 @@
                 <div><dt>배치 평판</dt><dd>도시에 배치된 비서는 매월 1일 관리 평판 1~3을 추가로 획득</dd></div>
             </dl>
             <div class="secretary-list">
-                <article class="secretary-card" th:each="secretary : ${secretarySpecs}">
-                    <button class="image-open-button" type="button" th:attr="data-full-image=${secretary.imagePath()}, data-image-title=${secretary.name()} + ' - ' + ${secretary.origin()}">
-                        <img class="secretary-thumb" th:src="${secretary.imagePath()}" th:alt="${secretary.name()} + ' 비서 이미지'">
+                <article class="secretary-card" th:each="secretary : ${secretarySpecs}"
+                         th:with="profile=${secretaryProfiles[secretary.key()]}">
+                    <button class="image-open-button help-portrait" type="button" th:attr="data-full-image=${profile.imagePath()}, data-image-title=${profile.label()},aria-label=${profile.name() + ' 사진 크게 보기'}">
+                        <img class="secretary-thumb" loading="lazy" th:src="${profile.imagePath()}" th:alt="${profile.name()} + ' 비서 이미지'">
                     </button>
                     <div>
                         <h3>
-                            <span th:text="${secretary.name()} + ' - ' + ${secretary.origin()}">비서명</span>
+                            <span th:text="${profile.name()}">비서명</span>
                             <button class="help-dot" type="button" th:attr="aria-controls='info-secretary-hire-' + ${secretary.key()}">?</button>
                         </h3>
+                        <p class="help-occupation" th:text="${profile.occupation()}">직업</p>
                         <div class="help-detail help-popover" th:id="'info-secretary-hire-' + ${secretary.key()}" hidden>
                             <p th:text="'입주조건: ' + ${@gameService.secretaryMoveInConditionText(secretary)}">입주조건</p>
                             <p th:text="'고용조건: ' + ${@gameService.secretaryHireConditionText(secretary)}">고용조건</p>
@@ -195,7 +167,7 @@
             </div>
         </details>
 
-        <details class="panel info-section collapsible-panel" data-collapsible-key="info-reputation" open>
+        <details id="info-ranks" class="panel info-section collapsible-panel" data-collapsible-key="info-reputation">
             <summary class="info-section-summary"><span><b>칭호와 해금 조건</b><small>평판 달성 시 칭호와 매물 해금 진행</small></span></summary>
             <div class="table-wrap">
                 <table>
@@ -219,7 +191,7 @@
             </div>
         </details>
 
-        <details class="panel info-section collapsible-panel" data-collapsible-key="info-building-table" open>
+        <details id="info-building-list" class="panel info-section collapsible-panel" data-collapsible-key="info-building-table">
             <summary class="info-section-summary"><span><b>건물 가격과 월세</b><small>도시별 기준 시장가·월세·거래 쿨타임</small></span></summary>
             <div class="table-wrap">
                 <table>
@@ -247,7 +219,7 @@
             </div>
         </details>
 
-        <details class="panel info-section collapsible-panel" data-collapsible-key="info-company-guide" open>
+        <details id="info-company" class="panel info-section collapsible-panel" data-collapsible-key="info-company-guide">
             <summary class="info-section-summary">
                 <span><b>기업 경영 기본정보</b><small>조직·제품·시장·인프라·결산·자본조달 안내</small></span>
             </summary>
@@ -317,7 +289,7 @@
                     <div><dt>영업마케팅팀 비서</dt><dd>단계마다 홍보 효과를 5% 높여 최대 25% 증가시킵니다.</dd></div>
                     <div><dt>서비스운영팀 비서</dt><dd>단계마다 서비스 장애 발생률을 4% 낮춰 최대 20% 감소시킵니다.</dd></div>
                     <div><dt>인사조직팀 비서</dt><dd>단계마다 핵심인재 성장속도를 5% 높여 최대 25% 증가시킵니다.</dd></div>
-                    <div><dt>전략재무팀 비서</dt><dd>단계마다 다음 달 재무 전망 오차를 10% 낮춰 최대 50% 감소시킵니다.</dd></div>
+                    <div><dt>전략재무팀 비서</dt><dd>단계마다 다음 달 재무 전망 오차를 10% 낮추고(최대 50%), 분기 법인세를 2% 감면해 최대 10% 절감합니다.</dd></div>
                     <div><dt>총괄비서</dt><dd>대표실에서 전 부서 상태를 확인하고 부서 업무로 이동합니다. 단계마다 모든 부서 처리능력과 핵심인재 성장속도를 3% 높여 최대 15% 증가시킵니다.</dd></div>
                 </dl>
             </div>
@@ -403,7 +375,7 @@
             </div>
         </details>
 
-        <details class="panel info-section collapsible-panel" data-collapsible-key="info-stock-guide" open>
+        <details id="info-stock-guide" class="panel info-section collapsible-panel" data-collapsible-key="info-stock-guide">
             <summary class="info-section-summary"><span><b>주식 기본정보와 용어</b><small>계좌·매매·차트·시장·기업가치·배당 안내</small></span></summary>
             <div class="info-guide-block">
                 <h3>이용 방법</h3>
@@ -486,7 +458,7 @@
             </div>
         </details>
 
-        <details class="panel info-section collapsible-panel" data-collapsible-key="info-stock-list" open>
+        <details id="info-stock-list" class="panel info-section collapsible-panel" data-collapsible-key="info-stock-list">
             <summary class="info-section-summary"><span><b>주식 종목</b><small>상장기업의 업종·위험 성격·기준가</small></span></summary>
             <div class="table-wrap">
                 <table>
@@ -521,6 +493,8 @@
         </section>
     </div>
 </div>
-<script type="module" src="/app.js"></script>
+<dialog th:replace="~{fragments/workspace-navigation :: shortcuts}"></dialog>
+<script type="module" src="/app.js?v=shortcuts-v2"></script>
+<script type="module" src="/help.js?v=1"></script>
 </body>
 </html>

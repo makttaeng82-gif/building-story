@@ -19,6 +19,7 @@ import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.repo.SecretaryTenantEventRepository;
 import com.game.buildingstory.service.time.DailyGameOrchestrator;
+import com.game.buildingstory.service.time.DailyProcessResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,6 +58,7 @@ public class GameService {
     private final NpcIpoSubscriptionService npcIpoSubscriptionService;
     private final CompanyAccessService companyAccessService;
     private final CityMarketIndexService cityMarketIndexService;
+    private final NetWorthService netWorthService;
     private final DailyGameOrchestrator dailyGameOrchestrator;
 
     public GameService(
@@ -80,6 +82,7 @@ public class GameService {
             NpcIpoSubscriptionService npcIpoSubscriptionService,
             CompanyAccessService companyAccessService,
             CityMarketIndexService cityMarketIndexService,
+            NetWorthService netWorthService,
             DailyGameOrchestrator dailyGameOrchestrator
     ) {
         this.playerRepository = playerRepository;
@@ -102,6 +105,7 @@ public class GameService {
         this.npcIpoSubscriptionService = npcIpoSubscriptionService;
         this.companyAccessService = companyAccessService;
         this.cityMarketIndexService = cityMarketIndexService;
+        this.netWorthService = netWorthService;
         this.dailyGameOrchestrator = dailyGameOrchestrator;
     }
 
@@ -132,23 +136,28 @@ public class GameService {
     @Transactional
     public String tick(long playerId, boolean deferCityEvents) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        return processTick(player, deferCityEvents);
+        return processTick(player, deferCityEvents).legacyMessage();
     }
 
     @Transactional
     public String tick(long playerId, boolean deferCityEvents, int expectedElapsedDays) {
+        return tickWithNotices(playerId, deferCityEvents, expectedElapsedDays).legacyMessage();
+    }
+
+    @Transactional
+    public DailyProcessResult tickWithNotices(long playerId, boolean deferCityEvents, int expectedElapsedDays) {
         // 화면이 렌더링될 때 본 elapsedDays와 DB의 최신 값을 비교한다.
         // 다른 탭이 이미 하루를 진행했다면 값이 달라지므로 같은 화면에서 온 오래된 요청은 아무 작업도 하지 않는다.
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         if (player.getElapsedDays() != expectedElapsedDays) {
-            return "";
+            return DailyProcessResult.continueWithoutNotice();
         }
         return processTick(player, deferCityEvents);
     }
 
-    private String processTick(Player player, boolean deferCityEvents) {
+    private DailyProcessResult processTick(Player player, boolean deferCityEvents) {
         if (player.isPaused()) {
-            return "";
+            return DailyProcessResult.continueWithoutNotice();
         }
         /*
          * tick은 브라우저의 자동 시간 루프가 호출하는 "하루 진행" 함수다.
@@ -160,7 +169,7 @@ public class GameService {
          */
         Optional<AuctionEvent> existingAuction = deferCityEvents ? Optional.empty() : activeAuction(player);
         if (existingAuction.isPresent()) {
-            return "AUCTION:" + existingAuction.get().getId();
+            return DailyProcessResult.stop("AUCTION:" + existingAuction.get().getId());
         }
         // 날짜 증가는 이 진입점에서만 수행한다. 각 콘텐츠 프로세서는 이미 증가한 날짜를 읽기만 한다.
         player.advanceDay();
@@ -227,9 +236,34 @@ public class GameService {
         return buildingTradeService.sellBuilding(playerId, buildingId);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<BuildingTradeService.SalePreview> buildingSalePreview(Player player, long buildingId) {
+        return buildingTradeService.salePreview(player, buildingId);
+    }
+
     @Transactional
     public String repairBuilding(long playerId, long buildingId) {
         return buildingTradeService.repairBuilding(playerId, buildingId);
+    }
+
+    @Transactional
+    public String adjustBuildingRent(long playerId, long buildingId, int percent) {
+        return buildingTradeService.adjustBuildingRent(playerId, buildingId, percent);
+    }
+
+    @Transactional
+    public String toggleBuildingDepositMode(long playerId, long buildingId, boolean depositMode) {
+        return buildingTradeService.toggleBuildingDepositMode(playerId, buildingId, depositMode);
+    }
+
+    @Transactional
+    public String remodelBuilding(long playerId, long buildingId) {
+        return buildingTradeService.remodelBuilding(playerId, buildingId);
+    }
+
+    @Transactional(readOnly = true)
+    public long remodelCost(Player player, OwnedBuilding building) {
+        return buildingTradeService.remodelCost(player, building);
     }
 
     @Transactional
@@ -288,6 +322,21 @@ public class GameService {
     @Transactional(readOnly = true)
     public long totalMonthlyRent(Player player) {
         return settlementService.totalMonthlyRent(player);
+    }
+
+    @Transactional(readOnly = true)
+    public SettlementService.MonthlyRentEstimate currentRentEstimate(Player player) {
+        return settlementService.currentRentEstimate(player);
+    }
+
+    public SettlementService.BuildingRentComparison buildingRentComparison(Player player, OwnedBuilding building,
+                                                                           long marketValue, long remodelCost) {
+        return settlementService.buildingRentComparison(player, building, marketValue, remodelCost);
+    }
+
+    @Transactional(readOnly = true)
+    public long personalSecretaryPayroll(Player player) {
+        return secretaryOperationsService.personalMonthlyPayroll(player);
     }
 
     @Transactional(readOnly = true)
@@ -423,6 +472,73 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public int cityMarketIndexPoints(Player player, String city) {
+        return cityMarketIndexService.indexPoints(player, city);
+    }
+
+    @Transactional(readOnly = true)
+    public AssetMixView assetMix(Player player) {
+        long cash = Math.max(0L, player.getCash());
+        var buildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        long realEstate = buildings.stream()
+                .mapToLong(b -> cityMarketIndexService.marketValue(player, b))
+                .sum();
+        long depositLiability = buildings.stream()
+                .mapToLong(OwnedBuilding::getHeldDepositAmount)
+                .sum();
+        long stocks = Math.max(0L, player.getSecuritiesCash());
+        if (stockContentUnlocked(player)) {
+            var quotes = stockListQuotes(player);
+            stocks += stockHoldingSummary(player, quotes).totalValuation();
+        }
+        long debt = loanService.remainingPrincipal(player) + depositLiability;
+        long totalAssets = cash + realEstate + stocks;
+        double denom = Math.max(1.0, totalAssets);
+        double cashPct = (cash * 100.0) / denom;
+        double realEstatePct = (realEstate * 100.0) / denom;
+        double stocksPct = (stocks * 100.0) / denom;
+        double debtRatioPct = (debt * 100.0) / denom;
+
+        double circumference = 2.0 * Math.PI * 42.0; // 263.89
+        double cashLen = circumference * (cashPct / 100.0);
+        double realEstateLen = circumference * (realEstatePct / 100.0);
+        double stocksLen = circumference * (stocksPct / 100.0);
+
+        return new AssetMixView(
+                cash, realEstate, stocks, debt, totalAssets,
+                String.format(java.util.Locale.ROOT, "%.1f%%", cashPct),
+                String.format(java.util.Locale.ROOT, "%.1f%%", realEstatePct),
+                String.format(java.util.Locale.ROOT, "%.1f%%", stocksPct),
+                String.format(java.util.Locale.ROOT, "%.1f%%", debtRatioPct),
+                String.format(java.util.Locale.ROOT, "%.2f %.2f", cashLen, circumference),
+                "0",
+                String.format(java.util.Locale.ROOT, "%.2f %.2f", realEstateLen, circumference),
+                String.format(java.util.Locale.ROOT, "%.2f", -cashLen),
+                String.format(java.util.Locale.ROOT, "%.2f %.2f", stocksLen, circumference),
+                String.format(java.util.Locale.ROOT, "%.2f", -(cashLen + realEstateLen))
+        );
+    }
+
+    public record AssetMixView(
+            long cash,
+            long realEstate,
+            long stocks,
+            long debt,
+            long totalAssets,
+            String cashPctText,
+            String realEstatePctText,
+            String stocksPctText,
+            String debtRatioPctText,
+            String cashDashArray,
+            String cashDashOffset,
+            String realEstateDashArray,
+            String realEstateDashOffset,
+            String stocksDashArray,
+            String stocksDashOffset
+    ) {
+    }
+
+    @Transactional(readOnly = true)
     public String appliedSecretarySpecialEffectSummary(OwnedSecretary secretary) {
         return secretaryOperationsService.appliedSpecialEffectSummary(secretary);
     }
@@ -525,6 +641,11 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public int lastStockMarketUpdateDay(Player player) {
+        return stockService.lastMarketUpdateDay(player);
+    }
+
+    @Transactional(readOnly = true)
     public List<StockTradeHistory> stockTradeHistories(Player player) {
         return stockService.tradeHistories(player);
     }
@@ -546,7 +667,7 @@ public class GameService {
 
     @Transactional
     public String subscribeNpcIpo(long playerId, String stockKey, long quantity) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         return npcIpoSubscriptionService.subscribe(player, stockKey, quantity);
     }
 
@@ -574,38 +695,63 @@ public class GameService {
 
     @Transactional
     public String depositSecuritiesCash(long playerId, long amount) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         return stockService.deposit(player, amount);
     }
 
     @Transactional
     public String withdrawSecuritiesCash(long playerId, long amount) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         return stockService.withdraw(player, amount);
+    }
+
+    @Transactional(readOnly = true)
+    public long stockBuyLimit(Player player, String stockKey) {
+        return stockService.maxAffordableBuyQuantity(player, stockKey);
     }
 
     @Transactional
     public String buyStock(long playerId, String stockKey, long quantity) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
-        return stockService.buyStock(player, stockKey, quantity);
+        return buyStockResult(playerId, stockKey, quantity).message();
+    }
+
+    @Transactional
+    public ActionResult buyStockResult(long playerId, String stockKey, long quantity) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        return stockService.buyStockResult(player, stockKey, quantity);
     }
 
     @Transactional
     public String buyMaxStock(long playerId, String stockKey) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
-        return stockService.buyMaxStock(player, stockKey);
+        return buyMaxStockResult(playerId, stockKey).message();
+    }
+
+    @Transactional
+    public ActionResult buyMaxStockResult(long playerId, String stockKey) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        return stockService.buyMaxStockResult(player, stockKey);
     }
 
     @Transactional
     public String sellStock(long playerId, String stockKey, long quantity) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
-        return stockService.sellStock(player, stockKey, quantity);
+        return sellStockResult(playerId, stockKey, quantity).message();
+    }
+
+    @Transactional
+    public ActionResult sellStockResult(long playerId, String stockKey, long quantity) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        return stockService.sellStockResult(player, stockKey, quantity);
     }
 
     @Transactional
     public String sellAllStock(long playerId, String stockKey) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
-        return stockService.sellAllStock(player, stockKey);
+        return sellAllStockResult(playerId, stockKey).message();
+    }
+
+    @Transactional
+    public ActionResult sellAllStockResult(long playerId, String stockKey) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        return stockService.sellAllStockResult(player, stockKey);
     }
 
     public String stockMoneyText(long amount) {
@@ -699,6 +845,25 @@ public class GameService {
     @Transactional(readOnly = true)
     public boolean isSecretaryAssignedToCompany(Player player, OwnedSecretary secretary) {
         return secretaryOperationsService.isAssignedToCompany(player, secretary);
+    }
+
+    @Transactional(readOnly = true)
+    public long secretaryTrainingCost(OwnedSecretary secretary) {
+        return secretaryOperationsService.trainingCost(secretary);
+    }
+
+    public String trainSecretary(long playerId, long ownedSecretaryId) {
+        return secretaryOperationsService.trainSecretary(playerId, ownedSecretaryId);
+    }
+
+    @Transactional(readOnly = true)
+    public long totalSecretaryMonthlySalary(Player player) {
+        return secretaryOperationsService.totalMonthlySalary(player);
+    }
+
+    @Transactional(readOnly = true)
+    public int readySecretaryCount(Player player) {
+        return secretaryOperationsService.readySecretaryCount(player);
     }
 
     @Transactional(readOnly = true)
@@ -832,6 +997,28 @@ public class GameService {
         return buildingTradeService.isOfferUnlocked(player, offer);
     }
 
+    @Transactional(readOnly = true)
+    public String offerUnlockHint(Player player, BuildingOffer offer) {
+        if (isOfferUnlocked(player, offer)) {
+            return "";
+        }
+        return reputationCatalog.unlockTierForBuilding(offer.getCity(), offer.getBuildingSlot())
+                .map(tier -> {
+                    int remaining = Math.max(0, tier.requiredReputation() - player.getReputation());
+                    String requiredText = String.format("%,d", tier.requiredReputation());
+                    String remainingText = String.format("%,d", remaining);
+                    boolean needsResignation = tier.requiresResignation() && player.isEmployed();
+                    if (needsResignation && remaining > 0) {
+                        return "평판 " + requiredText + " 달성 + 퇴사 필요 (남은 평판 " + remainingText + ")";
+                    }
+                    if (needsResignation) {
+                        return "직장 퇴사 후 해금 (평판 " + requiredText + " 충족)";
+                    }
+                    return "평판 " + requiredText + " 달성 시 해금 (남은 평판 " + remainingText + ")";
+                })
+                .orElse("평판을 올려 해금하세요");
+    }
+
     @Transactional
     public String changeCity(long playerId, String city) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
@@ -843,8 +1030,7 @@ public class GameService {
         }
         player.changeCity(city);
         buildingTradeService.ensureOffers(player);
-        String supportNotice = grantGovernmentCityEntrySupport(player);
-        return city + " 이동 완료" + (supportNotice.isBlank() ? "" : " · " + supportNotice);
+        return grantGovernmentCityEntrySupport(player);
     }
 
     /**
@@ -884,6 +1070,275 @@ public class GameService {
     public void ensureOffers(Player player) {
         buildingTradeService.ensureOffers(player);
     }
+
+    public List<BuildingOffer> allOffers(Player player) {
+        return buildingTradeService.allOffers(player);
+    }
+
+    @Transactional(readOnly = true)
+    public NetWorthTrendView netWorthTrend(Player player) {
+        var snapshot = netWorthService.snapshot(player, ownedBuildingRepository.findByPlayerOrderById(player));
+        long currentNetWorth = snapshot.total();
+
+        record RawPoint(String label, long value) {}
+        java.util.List<RawPoint> rawPoints = new java.util.ArrayList<>();
+        String history = player.getNetWorthHistory();
+        if (history != null && !history.isBlank()) {
+            for (String token : history.split("\\|")) {
+                int idx = token.lastIndexOf(':');
+                if (idx > 0) {
+                    try {
+                        rawPoints.add(new RawPoint(token.substring(0, idx), Long.parseLong(token.substring(idx + 1).trim())));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        if (rawPoints.isEmpty()) {
+            rawPoints.add(new RawPoint("시작", currentNetWorth));
+        }
+        rawPoints.add(new RawPoint("현재", currentNetWorth));
+        while (rawPoints.size() > 13) {
+            rawPoints.remove(0);
+        }
+
+        long min = rawPoints.stream().mapToLong(RawPoint::value).min().orElse(currentNetWorth);
+        long max = rawPoints.stream().mapToLong(RawPoint::value).max().orElse(currentNetWorth);
+        long first = rawPoints.get(0).value();
+        long delta = currentNetWorth - first;
+        String direction = delta > 0 ? "up" : (delta < 0 ? "down" : "flat");
+        String deltaPercentText = first > 0
+                ? String.format(java.util.Locale.ROOT, "%+.1f%%", (delta * 100.0) / first)
+                : "0.0%";
+
+        double width = 360.0;
+        double height = 96.0;
+        double padX = 12.0;
+        double padY = 12.0;
+        double innerW = width - padX * 2;
+        double innerH = height - padY * 2;
+        double span = Math.max(1.0, (double) (max - min));
+
+        StringBuilder line = new StringBuilder();
+        StringBuilder area = new StringBuilder();
+        java.util.List<NetWorthDot> dots = new java.util.ArrayList<>();
+        for (int i = 0; i < rawPoints.size(); i++) {
+            RawPoint p = rawPoints.get(i);
+            double x = padX + (rawPoints.size() == 1 ? innerW / 2.0 : (innerW * i) / (rawPoints.size() - 1));
+            double y = max == min
+                    ? padY + innerH / 2.0
+                    : padY + innerH - ((p.value() - min) / span) * innerH;
+            String coord = String.format(java.util.Locale.ROOT, "%.1f,%.1f", x, y);
+            if (i > 0) line.append(' ');
+            line.append(coord);
+            if (i == 0) {
+                area.append(String.format(java.util.Locale.ROOT, "%.1f,%.1f ", x, height - 2.0));
+            }
+            area.append(coord).append(' ');
+            if (i == rawPoints.size() - 1) {
+                area.append(String.format(java.util.Locale.ROOT, "%.1f,%.1f", x, height - 2.0));
+            }
+            dots.add(new NetWorthDot(
+                    String.format(java.util.Locale.ROOT, "%.1f", x),
+                    String.format(java.util.Locale.ROOT, "%.1f", y),
+                    p.label(),
+                    stockMoneyText(p.value())
+            ));
+        }
+
+        return new NetWorthTrendView(
+                currentNetWorth,
+                delta,
+                deltaPercentText,
+                direction,
+                line.toString(),
+                area.toString(),
+                dots,
+                rawPoints.get(0).label(),
+                rawPoints.get(rawPoints.size() - 1).label(),
+                stockMoneyText(min),
+                stockMoneyText(max),
+                snapshot.buildingAssets(),
+                snapshot.stockAssets(),
+                snapshot.debt(),
+                snapshot.depositLiability()
+        );
+    }
+
+    public record NetWorthDot(String cx, String cy, String label, String valueText) {
+    }
+
+    public record NetWorthTrendView(
+            long currentNetWorth,
+            long deltaAmount,
+            String deltaPercentText,
+            String direction,
+            String polylinePoints,
+            String areaPoints,
+            java.util.List<NetWorthDot> dots,
+            String startLabel,
+            String endLabel,
+            String minText,
+            String maxText,
+            long buildingAssets,
+            long stockAssets,
+            long totalDebt,
+            long depositLiability
+    ) {
+    }
+
+    @Transactional(readOnly = true)
+    public CityMarketIndexService.SparklineView cityMarketIndexSparkline(Player player, String city) {
+        return cityMarketIndexService.sparkline(player, city);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OwnedBuilding> allOwnedBuildings(Player player) {
+        return ownedBuildingRepository.findByPlayerOrderById(player);
+    }
+
+    @Transactional(readOnly = true)
+    public String cityUnlockHint(Player player, String city) {
+        if (reputationCatalog.isCityUnlocked(city, player.getReputation(), !player.isEmployed())) {
+            return "";
+        }
+        return reputationCatalog.all().stream()
+                .filter(tier -> city.equals(tier.unlockCity()) && tier.unlockBuildingSlot() == 1)
+                .findFirst()
+                .map(tier -> {
+                    int remaining = Math.max(0, tier.requiredReputation() - player.getReputation());
+                    if (remaining > 0) {
+                        return "평판 " + String.format("%,d", remaining) + " 남음";
+                    }
+                    if (tier.requiresResignation() && player.isEmployed()) {
+                        return "퇴사 필요";
+                    }
+                    return "잠김";
+                })
+                .orElse("잠김");
+    }
+
+    @Transactional(readOnly = true)
+    public String nextCityUnlockSummary(Player player) {
+        for (String city : buildingCatalog.cities()) {
+            if (!reputationCatalog.isCityUnlocked(city, player.getReputation(), !player.isEmployed())) {
+                String hint = cityUnlockHint(player, city);
+                if (!hint.isBlank()) {
+                    return city + "까지 " + hint;
+                }
+            }
+        }
+        return "";
+    }
+
+    @Transactional(readOnly = true)
+    public String buildingValuationProfitPercentText(Player player, OwnedBuilding building) {
+        long purchasePrice = building.getPurchasePrice();
+        if (purchasePrice <= 0L) {
+            return "0.0%";
+        }
+        long profit = cityMarketIndexService.valuationProfit(player, building);
+        if (profit == 0L) {
+            return "0.0%";
+        }
+        double percent = (profit * 100.0) / purchasePrice;
+        return String.format(java.util.Locale.ROOT, "%+.1f%%", percent);
+    }
+
+    @Transactional(readOnly = true)
+    public AnnualReportView annualReportView(Player player) {
+        return parseAnnualReport(player.getPendingAnnualReport());
+    }
+
+    @Transactional(readOnly = true)
+    public List<AnnualReportView> annualReportHistory(Player player) {
+        String rawHistory = player.getAnnualReportHistory();
+        if (rawHistory == null || rawHistory.isBlank()) {
+            return List.of();
+        }
+        List<AnnualReportView> list = new java.util.ArrayList<>();
+        for (String line : rawHistory.split("\\R")) {
+            AnnualReportView view = parseAnnualReport(line);
+            if (view != null) {
+                list.add(view);
+            }
+        }
+        java.util.Collections.reverse(list);
+        return list;
+    }
+
+    private AnnualReportView parseAnnualReport(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String[] parts = raw.split("\\|", -1);
+        if (parts.length < 9) {
+            return null;
+        }
+        try {
+            int year = Integer.parseInt(parts[0]);
+            String grade = parts[1];
+            long netWorth = Long.parseLong(parts[2]);
+            long growthAmount = Long.parseLong(parts[3]);
+            long growthPct10 = Long.parseLong(parts[4]);
+            int buildingCount = Integer.parseInt(parts[5]);
+            long monthlyRent = Long.parseLong(parts[6]);
+            String topBuildingName = parts[7].isBlank() ? "없음" : parts[7];
+            long topBuildingRent = Long.parseLong(parts[8]);
+            String gradeLabel = switch (grade) {
+                case "S" -> "최우수 경영";
+                case "A" -> "우수 성장";
+                case "B" -> "안정 운영";
+                default -> "재정비 필요";
+            };
+            String comment = switch (grade) {
+                case "S" -> "눈부신 자산 증식을 기록한 최고의 한 해였습니다! 다음 해에도 주도권을 이어가세요.";
+                case "A" -> "탄탄한 임대 수익과 자산 성장이 돋보인 성공적인 한 해였습니다.";
+                case "B" -> "큰 흔들림 없이 안정적으로 포트폴리오를 지켜낸 한 해였습니다.";
+                default -> "시장 변동성이 컸던 한 해였습니다. 올해는 현금흐름과 급매 기회를 노려보세요.";
+            };
+            double pct = growthPct10 / 10.0;
+            String growthPctText = String.format(java.util.Locale.ROOT, "%+.1f%%", pct);
+            String growthAmountText = (growthAmount >= 0 ? "+" : "-") + stockMoneyText(Math.abs(growthAmount));
+            return new AnnualReportView(
+                    year,
+                    grade,
+                    gradeLabel,
+                    stockMoneyText(netWorth),
+                    growthAmountText,
+                    growthPctText,
+                    growthAmount >= 0L,
+                    buildingCount,
+                    stockMoneyText(monthlyRent),
+                    topBuildingName,
+                    topBuildingRent > 0L ? stockMoneyText(topBuildingRent) : "-",
+                    comment
+            );
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    @Transactional
+    public void dismissAnnualReport(long playerId) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        player.clearPendingAnnualReport();
+    }
+
+    public record AnnualReportView(
+            int year,
+            String grade,
+            String gradeLabel,
+            String netWorthText,
+            String growthAmountText,
+            String growthPctText,
+            boolean growthPositive,
+            int buildingCount,
+            String monthlyRentText,
+            String topBuildingName,
+            String topBuildingRentText,
+            String comment
+    ) {}
 
     private String formatPercent(double value) {
         return GameTextFormatter.percent(value);

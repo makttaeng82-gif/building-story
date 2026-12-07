@@ -175,10 +175,13 @@ class StockFinancialDataServiceTests {
     void dividendDecidedOnListingDayIsIncludedOnlyWhenItWasDecidedAfterListing() {
         when(company.getPlayer()).thenReturn(player);
         when(player.getElapsedDays()).thenReturn(100);
+        var issuedShares = new java.util.concurrent.atomic.AtomicLong(1_000_000L);
+        when(company.getIssuedShares()).thenAnswer(invocation -> issuedShares.get());
         CompanyQuarterlyReport beforeListing = report(8, 800_000_000L, 150_000_000L);
         beforeListing.decideDividend(10, 10_000_000L);
         CompanyQuarterlyReport afterListing = report(9, 900_000_000L, 180_000_000L);
         afterListing.decideDividend(10, 12_000_000L);
+        issuedShares.set(2_000_000L);
         CompanyListing listing = mock(CompanyListing.class);
         when(listing.getListedElapsedDay()).thenReturn(100);
         when(listing.getLastDividendQuarterSequenceAtListing()).thenReturn(8);
@@ -191,6 +194,7 @@ class StockFinancialDataServiceTests {
         assertThat(events).singleElement().satisfies(event -> {
             assertThat(event.publishedElapsedDay()).isZero();
             assertThat(event.dividendElapsedDay()).isEqualTo(100);
+            assertThat(event.dividendPerShare()).isEqualTo(12L);
         });
     }
 

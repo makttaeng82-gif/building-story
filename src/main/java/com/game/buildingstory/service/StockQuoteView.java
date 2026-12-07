@@ -41,6 +41,7 @@ public record StockQuoteView(
         long availableBuyQuantity,
         long availableSellQuantity,
         long maxAffordableBuyQuantity,
+        long oneShareBuyPrice,
         String liquidityText,
         boolean hasQuarterlyReport,
         String financialPeriodText,

@@ -162,7 +162,7 @@ public class StockFinancialDataService {
         long netAssets = valuation == null ? 0 : valuation.getAssetValue();
         long ttmNetIncome = reports.stream().limit(4).mapToLong(CompanyQuarterlyReport::getNetIncome).sum();
         int payoutRate = latest == null || !latest.isDividendDecided() ? 0 : latest.getDividendRate();
-        long dividendPerShare = latest == null ? 0 : latest.getDividendAmount() / shares;
+        long dividendPerShare = latest == null ? 0 : latest.getSettledDividendPerShare();
         return new StockFinancialSnapshot(
                 latest != null,
                 latest == null ? "첫 분기 전망" : playerPeriodText(latest, reports, player),
@@ -204,7 +204,7 @@ public class StockFinancialDataService {
         return new StockFinancialSnapshot.Quarter(
                 playerPeriodText(report, reports, player), report.getRevenue(), report.getOperatingProfit(), report.getNetIncome(),
                 change, report.getPublishedElapsedDay(), report.getDividendDecidedElapsedDay(),
-                report.getDividendAmount() / Math.max(1, report.getCompany().getIssuedShares()));
+                report.getSettledDividendPerShare());
     }
 
     /** 상장일과 같은 날 결정된 신규 배당도 표시하되, 상장 전에 이미 결정된 배당은 제외한다. */

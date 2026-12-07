@@ -139,9 +139,9 @@ public class CompanyReportingService {
             CompanyQuarterlyReport report
     ) {
         List<CompanyMonthlySettlement> months =
-                monthlyRepository.findByCompanyAndPeriodIndexBetweenOrderByPeriodIndexAsc(
-                        company, report.getEndingPeriodIndex() - 2, report.getEndingPeriodIndex());
-        long openingCash = months.isEmpty() ? report.getClosingCash() : months.getFirst().getOpeningCash();
+                monthlyRepository.findTop3ByCompanyAndPeriodIndexLessThanEqualOrderByPeriodIndexDesc(
+                        company, report.getEndingPeriodIndex());
+        long openingCash = months.isEmpty() ? report.getClosingCash() : months.getLast().getOpeningCash();
         boolean hasLedgerSnapshot = report.getOperatingCashFlow() != null;
         long operatingCashFlow = hasLedgerSnapshot
                 ? report.getOperatingCashFlow()
@@ -194,6 +194,7 @@ public class CompanyReportingService {
         lines.add(line("사업·계약·장애비", projectCost + contractCost + incidentCost, ""));
         lines.add(line("영업이익", report.getOperatingProfit(),
                 report.getOperatingProfit() >= 0 ? "good" : "danger"));
+        lines.add(line("회사채 이자", sum(months, CompanyMonthlySettlement::getFinancingCost), ""));
         lines.add(line("법인세", report.getCorporateTax(), ""));
         lines.add(line("순이익", report.getNetIncome(),
                 report.getNetIncome() >= 0 ? "good" : "danger"));

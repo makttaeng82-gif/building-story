@@ -19,14 +19,15 @@ class DailyGameOrchestratorTests {
                 processor(200, executedOrders, DailyProcessResult.continueWithoutNotice())
         ));
 
-        String result = orchestrator.process(new Player("tester", "password"), false);
+        DailyProcessResult result = orchestrator.process(new Player("tester", "password"), false);
 
         assertThat(executedOrders).containsExactly(100, 200, 300);
-        assertThat(result).isEqualTo("월세 정산 · 주식 갱신");
+        assertThat(result.notice()).isEqualTo("월세 정산 · 주식 갱신");
+        assertThat(result.shouldStop()).isFalse();
     }
 
     @Test
-    void terminalSignalStopsLaterProcessorsAndOverridesNotice() {
+    void terminalSignalStopsLaterProcessorsButPreservesEarlierNotice() {
         List<Integer> executedOrders = new ArrayList<>();
         DailyGameOrchestrator orchestrator = new DailyGameOrchestrator(List.of(
                 processor(100, executedOrders, DailyProcessResult.continueWith("정산 알림")),
@@ -34,10 +35,11 @@ class DailyGameOrchestratorTests {
                 processor(300, executedOrders, DailyProcessResult.continueWith("실행되면 안 됨"))
         ));
 
-        String result = orchestrator.process(new Player("tester", "password"), false);
+        DailyProcessResult result = orchestrator.process(new Player("tester", "password"), false);
 
         assertThat(executedOrders).containsExactly(100, 200);
-        assertThat(result).isEqualTo("EVENT:15");
+        assertThat(result.terminalSignal()).isEqualTo("EVENT:15");
+        assertThat(result.notice()).isEqualTo("정산 알림");
     }
 
     private DailyGameProcessor processor(

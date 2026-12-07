@@ -9,8 +9,10 @@ import com.game.buildingstory.domain.CompanyGrowthStage;
 import com.game.buildingstory.domain.CompanyMonthlySettlement;
 import com.game.buildingstory.domain.CompanyQuarterlyReport;
 import com.game.buildingstory.domain.CompanyValuationSnapshot;
+import com.game.buildingstory.domain.MonthlyRecord;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.domain.RecordType;
 import com.game.buildingstory.repo.CompanyBondRepository;
 import com.game.buildingstory.repo.CompanyCompetitorRepository;
 import com.game.buildingstory.repo.CompanyComputeConstructionRepository;
@@ -19,6 +21,7 @@ import com.game.buildingstory.repo.CompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.CompanyServiceIncidentRepository;
 import com.game.buildingstory.repo.CompanyValuationSnapshotRepository;
 import com.game.buildingstory.repo.ListedCompanyRepository;
+import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import org.springframework.stereotype.Service;
@@ -42,6 +45,7 @@ public class CompanyFinanceService {
     private final CompanyCustomerContractRepository contractRepository;
     private final CompanyServiceIncidentRepository incidentRepository;
     private final CompanyCashLedgerService cashLedgerService;
+    private final MonthlyRecordRepository monthlyRecords;
     private final PlayerCompanyStockDividendService stockDividendService;
     private final CompanyNewsService newsService;
     private final CompanyListingBenefitService listingBenefitService;
@@ -61,7 +65,8 @@ public class CompanyFinanceService {
             PlayerCompanyStockDividendService stockDividendService,
             CompanyNewsService newsService,
             CompanyListingBenefitService listingBenefitService,
-            ListedCompanyRepository listedCompanyRepository
+            ListedCompanyRepository listedCompanyRepository,
+            MonthlyRecordRepository monthlyRecords
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -77,6 +82,7 @@ public class CompanyFinanceService {
         this.newsService = newsService;
         this.listingBenefitService = listingBenefitService;
         this.listedCompanyRepository = listedCompanyRepository;
+        this.monthlyRecords = monthlyRecords;
     }
 
     @Transactional
@@ -174,6 +180,11 @@ public class CompanyFinanceService {
             return "배당금 지급 처리에 실패했습니다. 거래원장을 확인해 주세요.";
         }
         player.addCash(playerReceipt);
+        if (playerReceipt > 0) {
+            monthlyRecords.save(new MonthlyRecord(
+                    player, RecordType.COMPANY_DIVIDEND, "기업 배당 수령",
+                    playerReceipt, 0, null, company.getCompanyName()));
+        }
         report.decideDividend(rate, dividend);
         stockDividendService.applyExDividend(company, dividend);
         newsService.recordDividendDecision(company, report);
@@ -249,7 +260,7 @@ public class CompanyFinanceService {
         return "회사채 원금 전액 상환 완료";
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public BondObligation prepareMonthlyObligation(PlayerCompany company, int currentPeriodIndex) {
         long interest = 0;
         long principal = 0;
@@ -393,7 +404,10 @@ public class CompanyFinanceService {
                 .map(CompanyValuationSnapshot::getEnterpriseValue)
                 .orElse(Math.max(company.getPaidInCapital(), company.getCorporateCash()));
         long pricePerShare = Math.max(1, referenceValue / Math.max(1, company.getIssuedShares()));
-        long newShares = Math.max(1, amount / pricePerShare);
+        long newShares = amount / pricePerShare;
+        if (newShares <= 0) {
+            return 0;
+        }
         company.contributeCapital(amount, newShares);
         listedCompanyRepository.findByPlayerAndStockKey(
                         company.getPlayer(), CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY)

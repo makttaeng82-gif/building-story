@@ -9,7 +9,6 @@ import com.game.buildingstory.repo.LoanRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.PlayerRepository;
-import com.game.buildingstory.repo.SecretaryTenantEventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +28,7 @@ public class LoanService {
     private final LoanRepository loanRepository;
     private final MonthlyRecordRepository monthlyRecordRepository;
     private final OwnedBuildingRepository ownedBuildingRepository;
-    private final SecretaryTenantEventRepository secretaryTenantEventRepository;
+    private final SecretaryTenantEventService secretaryTenantEventService;
     private final CityMarketIndexService cityMarketIndexService;
 
     public LoanService(
@@ -37,14 +36,14 @@ public class LoanService {
             LoanRepository loanRepository,
             MonthlyRecordRepository monthlyRecordRepository,
             OwnedBuildingRepository ownedBuildingRepository,
-            SecretaryTenantEventRepository secretaryTenantEventRepository,
+            SecretaryTenantEventService secretaryTenantEventService,
             CityMarketIndexService cityMarketIndexService
     ) {
         this.playerRepository = playerRepository;
         this.loanRepository = loanRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
         this.ownedBuildingRepository = ownedBuildingRepository;
-        this.secretaryTenantEventRepository = secretaryTenantEventRepository;
+        this.secretaryTenantEventService = secretaryTenantEventService;
         this.cityMarketIndexService = cityMarketIndexService;
     }
 
@@ -80,12 +79,12 @@ public class LoanService {
     }
 
     public String repayLoan(long playerId, long loanId) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         if (player.isPaused()) {
             return pausedActionMessage();
         }
-        Loan loan = loanRepository.findById(loanId).orElseThrow();
-        if (!loan.getPlayer().getId().equals(player.getId())) {
+        Loan loan = loanRepository.findById(loanId).orElse(null);
+        if (loan == null || !loan.getPlayer().getId().equals(player.getId())) {
             return "잘못된 대출";
         }
         long repayment = loan.getPrincipal();
@@ -121,20 +120,44 @@ public class LoanService {
         return notice;
     }
 
+    public void createEmergencyLoan(Player player, long amount) {
+        if (amount <= 0L) {
+            return;
+        }
+        loanRepository.save(new Loan(player, amount));
+    }
+
     private String foreclose(Player player, Loan loan) {
         OwnedBuilding building = loan.getBuilding();
-        if (building == null || building.isProtectedTenant() || secretaryTenantEventRepository.existsByBuilding(building)) {
+        if (building == null || building.isProtectedTenant() || secretaryTenantEventService.hasActiveTenancy(building)) {
             return "담보 처분 보류";
         }
         long forcedSalePrice = cityMarketIndexService.marketValue(player, building) * 90 / 100;
-        long payout = Math.max(0L, forcedSalePrice - loan.getPrincipal());
+        long remainingProceeds = Math.max(0L, forcedSalePrice - loan.getPrincipal());
+        long deposit = building.getHeldDepositAmount();
+        long leasePenalty = building.specialLeaseSalePenalty();
+        long payout = Math.max(0L, remainingProceeds - deposit - leasePenalty);
+        long shortfall = Math.max(0L, deposit + leasePenalty - remainingProceeds);
+        long paidCash = Math.min(Math.max(0L, player.getCash()), shortfall);
+        long emergencyPrincipal = shortfall - paidCash;
+        if (paidCash > 0 || emergencyPrincipal > 0) {
+            player.spendCash(paidCash);
+            createEmergencyLoan(player, emergencyPrincipal);
+            saveRecord(player, deposit > 0 ? RecordType.TENANT_DEPOSIT : RecordType.BUILDING_SELL,
+                    deposit > 0 ? "강제매각 · 보증금 반환" : "강제매각 · 특수임대 위약금", -paidCash, 0,
+                    building.getName(), "매각 후 부족분 · 긴급 대출 " + emergencyPrincipal + "원");
+        }
         if (payout > 0) {
             player.addCash(payout);
         }
         loanRepository.delete(loan);
+        secretaryTenantEventService.releaseCompletedTenancies(building);
         ownedBuildingRepository.delete(building);
-        saveRecord(player, RecordType.BUILDING_SELL, "담보 강제매각", payout, 0, building.getName(), "감정가 90% · 대출원금 우선상환");
-        return building.getName() + " 담보 강제매각";
+        saveRecord(player, RecordType.BUILDING_SELL, "담보 강제매각", payout, 0, building.getName(),
+                "감정가 90% · 대출원금 우선상환" + (deposit > 0 ? " · 보증금 정산 " + deposit + "원" : "")
+                        + (leasePenalty > 0 ? " · 특수임대 위약금 " + leasePenalty + "원" : ""));
+        return building.getName() + " 담보 강제매각" + (deposit > 0 ? " · 보증금 정산" : "")
+                + (leasePenalty > 0 ? " · 특수임대 위약금 정산" : "");
     }
 
     private String buildingName(Loan loan) {

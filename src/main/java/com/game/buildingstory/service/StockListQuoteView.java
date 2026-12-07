@@ -8,6 +8,7 @@ package com.game.buildingstory.service;
  */
 public record StockListQuoteView(
         StockSpec stock,
+        Double projectedDividendYield,
         long currentPrice,
         long previousPrice,
         long changeAmount,
@@ -27,4 +28,19 @@ public record StockListQuoteView(
         String ownershipPercentText,
         long remainingMarketBuyQuantity
 ) {
+    public String returnPercentText() {
+        if (totalCostBasis <= 0L) {
+            return "0.0%";
+        }
+        double pct = (valuationProfit * 100.0) / totalCostBasis;
+        return String.format(java.util.Locale.ROOT, "%+.1f%%", pct);
+    }
+
+    public int portfolioWeightPercent(long totalStockValuation) {
+        if (totalStockValuation <= 0L || quantity <= 0L) {
+            return 0;
+        }
+        long val = currentPrice * quantity;
+        return (int) Math.max(1, Math.min(100, Math.round(val * 100.0 / totalStockValuation)));
+    }
 }

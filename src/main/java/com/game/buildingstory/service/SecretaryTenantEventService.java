@@ -35,7 +35,6 @@ public class SecretaryTenantEventService {
     static final String HIRE_EFFECT_PREFIX = "SECRETARY_TENANT_HIRE:";
 
     private static final int RECORD_RETENTION_DAYS = 62;
-    private static final String IMAGE_PLACEHOLDER = "EMPTY_SECRETARY_EVENT_IMAGE";
 
     private final OwnedBuildingRepository ownedBuildingRepository;
     private final OwnedSecretaryRepository ownedSecretaryRepository;
@@ -208,6 +207,23 @@ public class SecretaryTenantEventService {
         }
     }
 
+    public boolean hasActiveTenancy(OwnedBuilding building) {
+        return secretaryTenantEventRepository.existsByBuildingAndStatusNot(building, SecretaryTenantEventStatus.COMPLETED);
+    }
+
+    public boolean reservedForSecretary(Player player, OwnedBuilding building) {
+        int slot = buildingSlot(building);
+        String key = "서울".equals(building.getCity()) && slot == 4 ? "secretary-6"
+                : SecretaryTenantScenarioCatalog.findByCityAndSlot(building.getCity(), slot)
+                        .map(SecretaryTenantScenario::secretaryKey).orElse(null);
+        return key != null && ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, key).isEmpty();
+    }
+
+    public void releaseCompletedTenancies(OwnedBuilding building) {
+        secretaryTenantEventRepository.findByBuildingAndStatus(building, SecretaryTenantEventStatus.COMPLETED)
+                .forEach(SecretaryTenantEvent::releaseCompletedBuilding);
+    }
+
     public String statusText(OwnedBuilding building) {
         Optional<SecretaryTenantEvent> event = secretaryTenantEventRepository.findByBuildingAndStatusNot(building, SecretaryTenantEventStatus.COMPLETED);
         if (event.isEmpty() && building.isSecretaryResident()) {
@@ -224,16 +240,24 @@ public class SecretaryTenantEventService {
     }
 
     public boolean isRentWaived(Player player, OwnedBuilding building) {
-        Optional<SecretaryTenantEvent> event = secretaryTenantEventRepository.findByBuildingAndStatusNot(building, SecretaryTenantEventStatus.COMPLETED);
-        if (event.isEmpty()) {
-            return false;
-        }
-        if ("secretary-5".equals(event.get().getSecretaryKey()) && event.get().getStatus() != SecretaryTenantEventStatus.COMPLETED) {
-            return true;
-        }
-        return "secretary-1".equals(event.get().getSecretaryKey())
-                && event.get().getStatus() == SecretaryTenantEventStatus.REQUEST_ACCEPTED
-                && player.getElapsedDays() < event.get().getDueDayCount();
+        return secretaryTenantEventRepository.findByBuildingAndStatusNot(building, SecretaryTenantEventStatus.COMPLETED)
+                .filter(event -> isRentWaived(player, event)).isPresent();
+    }
+
+    java.util.Set<Long> rentWaivedBuildingIds(Player player) {
+        return secretaryTenantEventRepository.findByPlayerAndStatusNot(player, SecretaryTenantEventStatus.COMPLETED).stream()
+                .filter(event -> isRentWaived(player, event))
+                .map(SecretaryTenantEvent::getBuilding)
+                .filter(java.util.Objects::nonNull)
+                .map(OwnedBuilding::getId)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    private boolean isRentWaived(Player player, SecretaryTenantEvent event) {
+        return "secretary-5".equals(event.getSecretaryKey())
+                || ("secretary-1".equals(event.getSecretaryKey())
+                && event.getStatus() == SecretaryTenantEventStatus.REQUEST_ACCEPTED
+                && player.getElapsedDays() < event.getDueDayCount());
     }
 
     private void activateMissingIntro(Player player) {
@@ -264,22 +288,13 @@ public class SecretaryTenantEventService {
         if (gameEventRepository.existsByPlayerIdAndEventKey(player.getId(), eventKey)) {
             return;
         }
-        gameEventRepository.save(new GameEvent(player, eventKey, title, body, secretaryEventImage(eventKey), effectKey, actionLabel));
+        int imagePrefixEnd = eventKey.indexOf('_', "secretary_".length());
+        String key = eventKey.substring(imagePrefixEnd + 1);
+        String image = secretaryCatalog.find(key).orElseThrow().imagePath();
+        gameEventRepository.save(new GameEvent(player, eventKey, title, body, image, effectKey, actionLabel));
         player.pause();
     }
 
-    private String secretaryEventImage(String eventKey) {
-        if (eventKey.startsWith("secretary_intro_")) {
-            return "/assets/events/" + eventKey.replace("secretary_intro_", "") + "-intro.png";
-        }
-        if (eventKey.startsWith("secretary_request_")) {
-            return "/assets/events/" + eventKey.replace("secretary_request_", "") + "-request.png";
-        }
-        if (eventKey.startsWith("secretary_hire_")) {
-            return "/assets/events/" + eventKey.replace("secretary_hire_", "") + "-hire.png";
-        }
-        return IMAGE_PLACEHOLDER;
-    }
 
     private boolean requestConditionMet(Player player, SecretaryTenantScenario scenario) {
         if (player.getCash() < scenario.requiredCash()) {

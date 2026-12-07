@@ -159,6 +159,10 @@ public class QaService {
                     building.moveInSecretaryTenant(secretaryKey);
                     return secretaryTenantEventRepository.save(new SecretaryTenantEvent(player, building, secretaryKey, scenario.city(), player.getElapsedDays()));
                 });
+        if (event.getBuilding() == null && !"COMPLETED".equals(stage)) {
+            building.moveInSecretaryTenant(secretaryKey);
+            event.restoreBuilding(building);
+        }
         gameEventRepository.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).ifPresent(GameEvent::complete);
         resetSecretaryQaGameEvents(player, secretaryKey);
         player.resume();

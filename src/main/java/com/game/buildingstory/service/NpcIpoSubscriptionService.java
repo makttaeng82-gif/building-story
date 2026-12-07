@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigInteger;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -54,7 +55,7 @@ public class NpcIpoSubscriptionService {
     public Optional<NpcIpoSubscriptionView> active(Player player) {
         return listingRepository.findByPlayerAndStage(player, NpcCompanyListingStage.OFFER_CONFIRMED)
                 .stream()
-                .findFirst()
+                .min(Comparator.comparingInt(NpcCompanyListing::getTargetElapsedDay))
                 .map(listing -> view(player, listing));
     }
 
@@ -188,7 +189,7 @@ public class NpcIpoSubscriptionService {
                 + listing.getSubscriptionFee();
         return new NpcIpoAllocationResultView(
                 listing.getStockKey(), stock(listing).name(),
-                com.game.buildingstory.domain.GameCalendar.dateText(listing.getTargetElapsedDay()),
+                com.game.buildingstory.domain.GameCalendar.dateText(listing.getListedElapsedDay()),
                 quantityText(listing.getSubscriptionRequestedQuantity()) + "주",
                 quantityText(listing.getSubscriptionAllocatedQuantity()) + "주",
                 moneyText(listing.getOfferPrice()), moneyText(purchaseAmount),

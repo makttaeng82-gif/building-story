@@ -28,6 +28,7 @@ public class Player {
     private Long securitiesCash = 0L;
     // 스토리를 완료해야 메인 게임이 열린다. 완료 시 초기 현금과 첫 건물이 지급된다.
     private boolean storySeen;
+    private Boolean secretaryProfilesConfigured;
     // 첫 임차인 이벤트는 한 번만 발생해야 하므로 완료 여부를 플레이어 상태에 저장한다.
     private Boolean firstTenantEventDone = false;
     // 이벤트 모달, 일시정지 버튼, 특정 선택지 처리 중에는 자동 날짜 진행을 막는다.
@@ -51,6 +52,7 @@ public class Player {
     private Integer elapsedDays = 1;
     // 다음 부동산 매물 갱신일이다. tick에서 현재 elapsedDays가 이 값 이상이면 새 매물을 만든다.
     private Integer nextOfferRefreshDay = 6;
+    private Integer specialLeaseOfferDay;
     @Column(name = "game_month")
     private int month = 1;
 
@@ -108,6 +110,18 @@ public class Player {
     private String activeStockNewsTrend;
     private Integer activeStockNewsRefreshesLeft = 0;
 
+    @Column(length = 1024)
+    private String netWorthHistory;
+
+    private Integer lastAnnualReportYear;
+    private Long yearStartNetWorth;
+
+    @Column(length = 1000)
+    private String pendingAnnualReport;
+
+    @Column(length = 4000)
+    private String annualReportHistory;
+
     protected Player() {
     }
 
@@ -118,6 +132,82 @@ public class Player {
 
     public Long getId() {
         return id;
+    }
+
+    public String getNetWorthHistory() {
+        return netWorthHistory;
+    }
+
+    public void recordMonthlyNetWorth(String label, long netWorth) {
+        if (label == null || label.isBlank()) {
+            return;
+        }
+        String sanitized = label.replace("|", "").replace(":", "").trim();
+        java.util.List<String> entries = new java.util.ArrayList<>();
+        if (netWorthHistory != null && !netWorthHistory.isBlank()) {
+            for (String token : netWorthHistory.split("\\|")) {
+                if (!token.isBlank() && !token.startsWith(sanitized + ":")) {
+                    entries.add(token);
+                }
+            }
+        }
+        entries.add(sanitized + ":" + netWorth);
+        while (entries.size() > 12) {
+            entries.remove(0);
+        }
+        netWorthHistory = String.join("|", entries);
+    }
+
+    public void recordYearStartNetWorthIfMissing(long netWorth) {
+        if (yearStartNetWorth == null) {
+            yearStartNetWorth = netWorth;
+        }
+    }
+
+    public Long getYearStartNetWorth() {
+        return yearStartNetWorth;
+    }
+
+    public boolean shouldIssueAnnualReport() {
+        int completedYear = getYear() - 1;
+        if (completedYear < 1) {
+            return false;
+        }
+        return lastAnnualReportYear == null || lastAnnualReportYear < completedYear;
+    }
+
+    public void issueAnnualReport(int completedYear, long newYearStartNetWorth, String serializedReport) {
+        this.lastAnnualReportYear = completedYear;
+        this.yearStartNetWorth = newYearStartNetWorth;
+        this.pendingAnnualReport = serializedReport;
+        if (serializedReport != null && !serializedReport.isBlank()) {
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            String yearPrefix = completedYear + "|";
+            if (annualReportHistory != null && !annualReportHistory.isBlank()) {
+                for (String line : annualReportHistory.split("\\R")) {
+                    if (!line.isBlank() && !line.startsWith(yearPrefix)) {
+                        lines.add(line);
+                    }
+                }
+            }
+            lines.add(serializedReport);
+            while (lines.size() > 20) {
+                lines.remove(0);
+            }
+            this.annualReportHistory = String.join("\n", lines);
+        }
+    }
+
+    public String getAnnualReportHistory() {
+        return annualReportHistory;
+    }
+
+    public String getPendingAnnualReport() {
+        return pendingAnnualReport;
+    }
+
+    public void clearPendingAnnualReport() {
+        this.pendingAnnualReport = null;
     }
 
     public String getUsername() {
@@ -169,6 +259,14 @@ public class Player {
 
     public boolean isStorySeen() {
         return storySeen;
+    }
+
+    public boolean isSecretaryProfilesConfigured() {
+        return Boolean.TRUE.equals(secretaryProfilesConfigured);
+    }
+
+    public void completeSecretaryProfileSetup() {
+        secretaryProfilesConfigured = true;
     }
 
     public void completeStory() {
@@ -289,6 +387,16 @@ public class Player {
         return Math.max(0, getNextOfferRefreshDay() - getElapsedDays());
     }
 
+    public void scheduleSpecialLeaseOffer(Integer elapsedDay) {
+        specialLeaseOfferDay = elapsedDay;
+    }
+
+    public boolean takeSpecialLeaseOfferToday() {
+        if (specialLeaseOfferDay == null || specialLeaseOfferDay != getElapsedDays()) return false;
+        specialLeaseOfferDay = null;
+        return true;
+    }
+
     public int offerRefreshProgressPercent() {
         int daysLeft = Math.min(5, offerRefreshDday());
         return Math.max(0, Math.min(100, (5 - daysLeft) * 100 / 5));
@@ -351,6 +459,15 @@ public class Player {
         }
         rewardedBuildingMilestones = claimed + milestone;
         return true;
+    }
+
+    public boolean hasBuildingMilestone(String city, int slot) {
+        return rewardedBuildingMilestones != null && rewardedBuildingMilestones.contains("|" + city + ":" + slot + "|");
+    }
+
+    public int getBuildingMilestoneCount() {
+        if (rewardedBuildingMilestones == null) return 0;
+        return new java.util.StringTokenizer(rewardedBuildingMilestones, "|").countTokens();
     }
 
     public boolean canClaimGovernmentCityGrant(String city) {

@@ -1,0 +1,624 @@
+.special-lease-dialog { width: min(760px, calc(100vw - 24px)); }
+.special-lease-content { display: grid; gap: 14px; min-width: 0; }
+.special-lease-content p { margin: 0; }
+
+/* 1. 대화형 협상 라운지 */
+.lease-negotiation-panel {
+    display: grid;
+    gap: 10px;
+    padding: 13px 14px;
+    border: 1px solid var(--flow-line);
+    border-radius: 10px;
+    background: var(--flow-soft);
+}
+.lease-rep-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.lease-rep-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.lease-rep-avatar {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #1e40af);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+}
+.lease-rep-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.lease-rep-title-row strong { color: var(--flow-ink); font-size: 14px; }
+.lease-rep-profile small { display: block; margin-top: 2px; color: var(--flow-muted); font-size: 11.5px; }
+.lease-type-pill, .lease-renewal-pill {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.lease-type-pill.type-enterprise { background: rgba(59, 130, 246, 0.16); color: #3b82f6; }
+.lease-type-pill.type-consulting { background: rgba(16, 185, 129, 0.16); color: #10b981; }
+.lease-type-pill.type-startup { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+.lease-renewal-pill { background: rgba(168, 85, 247, 0.18); color: #a855f7; }
+.lease-redline-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #ef4444;
+}
+.lease-redline-pill[hidden] { display: none !important; }
+
+.lease-mood-status {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+}
+.lease-mood-pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+    border: 1px solid var(--flow-line);
+}
+.lease-mood-pill.mood-0 { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.45); color: #10b981; }
+.lease-mood-pill.mood-1 { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.45); color: #d97706; }
+.lease-mood-pill.mood-2, .lease-mood-pill.mood-3 { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #ef4444; }
+.lease-mood-status small { color: var(--flow-muted); font-size: 11px; }
+
+/* 비서 조언 카드 */
+.lease-secretary-hint {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.08);
+}
+.lease-secretary-hint img {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: top;
+    border: 1.5px solid rgba(245, 158, 11, 0.6);
+}
+.lease-hint-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 2px;
+}
+.lease-hint-head strong { font-size: 12px; color: var(--flow-ink); }
+.lease-hint-head span {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    color: #10b981;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.lease-secretary-hint p { font-size: 12px; color: var(--flow-muted); line-height: 1.45; }
+
+/* 말풍선 대화 로그 */
+.lease-chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 185px;
+    overflow-y: auto;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--flow-line);
+    background: var(--flow-panel);
+}
+.lease-chat-bubble {
+    max-width: 86%;
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+.lease-chat-sender {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.78;
+}
+.lease-chat-bubble.is-tenant {
+    align-self: flex-start;
+    background: var(--flow-soft);
+    border: 1px solid var(--flow-line);
+    color: var(--flow-ink);
+    border-top-left-radius: 3px;
+}
+.lease-chat-bubble.is-tenant.is-angry {
+    border-color: rgba(239, 68, 68, 0.55);
+    background: rgba(239, 68, 68, 0.1);
+}
+.lease-chat-bubble.is-landlord {
+    align-self: flex-end;
+    background: rgba(37, 99, 235, 0.16);
+    border: 1px solid rgba(59, 130, 246, 0.4);
+    color: var(--flow-ink);
+    border-top-right-radius: 3px;
+}
+.lease-chat-bubble.is-system {
+    align-self: center;
+    max-width: 96%;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-align: center;
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--flow-muted);
+}
+.lease-chat-bubble.is-system.is-good { background: rgba(16, 185, 129, 0.14); color: #10b981; }
+.lease-chat-bubble.is-system.is-warn { background: rgba(245, 158, 11, 0.15); color: #d97706; }
+.lease-chat-bubble.is-system.is-danger { background: rgba(239, 68, 68, 0.16); color: #ef4444; }
+
+/* 역제안 조작 바 */
+.lease-counter-box {
+    display: grid;
+    gap: 8px;
+    padding-top: 4px;
+}
+.lease-counter-row {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+}
+.lease-counter-label { font-size: 11.5px; font-weight: 700; color: var(--flow-muted); }
+.lease-counter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.lease-counter-pills button {
+    min-height: 26px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--flow-line);
+    background: var(--flow-panel);
+    color: var(--flow-ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    box-shadow: none;
+    cursor: pointer;
+}
+.lease-counter-pills button.active {
+    background: var(--flow-blue);
+    border-color: var(--flow-blue);
+    color: #fff;
+}
+.lease-counter-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 4px;
+    border-top: 1px dashed var(--flow-line);
+}
+.lease-chance-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--flow-ink);
+}
+.lease-chance-badge {
+    font-style: normal;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+}
+.lease-chance-badge.is-good { background: rgba(16, 185, 129, 0.16); color: #10b981; }
+.lease-chance-badge.is-warn { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+.lease-chance-badge.is-danger { background: rgba(239, 68, 68, 0.18); color: #ef4444; }
+.lease-counter-submit {
+    min-height: 32px;
+    padding: 0 14px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: none;
+}
+.lease-counter-submit:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* 2. 종이 임대차 계약서 양식 */
+.lease-paper-sheet {
+    display: grid;
+    gap: 12px;
+    padding: 18px 20px;
+    border: 2px solid #c9b99b;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #fdfaf2 0%, #f6efe0 100%);
+    color: #1c1917;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24), inset 0 0 0 4px rgba(180, 155, 115, 0.14);
+}
+.lease-paper-header {
+    text-align: center;
+    padding-bottom: 10px;
+    border-bottom: 2px double #b6a27e;
+}
+.lease-paper-docno {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(120, 95, 55, 0.12);
+    color: #785f37;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.lease-paper-header h3 {
+    margin: 6px 0 3px;
+    color: #1c1917;
+    font-size: 18px;
+    letter-spacing: 0.14em;
+    font-weight: 900;
+}
+.lease-paper-header p { color: #57534e; font-size: 12px; font-weight: 600; }
+
+.lease-paper-prices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #d6c7aa;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.65);
+}
+.lease-paper-prices span { display: block; color: #78716c; font-size: 11.5px; }
+.lease-paper-prices strong { color: #1c1917; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lease-paper-prices .is-contract-rent strong { color: #b45309; }
+
+.lease-paper-clauses { margin: 0; }
+.lease-paper-clauses div {
+    display: grid;
+    grid-template-columns: 106px minmax(0, 1fr);
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid #e5dac3;
+    font-size: 12.5px;
+    color: #292524;
+}
+.lease-paper-clauses dt { color: #78716c; font-weight: 700; }
+.lease-paper-clauses dd { margin: 0; color: #1c1917; }
+.lease-special-clauses { display: flex; flex-wrap: wrap; gap: 5px; }
+.clause-tag {
+    display: inline-flex;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.clause-tag.is-good { background: rgba(16, 185, 129, 0.14); color: #047857; border: 1px solid rgba(16, 185, 129, 0.35); }
+.clause-tag.is-warn { background: rgba(239, 68, 68, 0.12); color: #b91c1c; border: 1px solid rgba(239, 68, 68, 0.35); }
+
+/* 서명 & 인장 도장 */
+.lease-sign-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px;
+    gap: 12px;
+    align-items: stretch;
+    margin-bottom: 12px;
+}
+.special-lease-signature {
+    margin: 0;
+    padding: 9px 10px;
+    min-width: 0;
+    border: 1px solid #cbbba0;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.72);
+}
+.special-lease-signature legend { color: #44403c; font-size: 12px; font-weight: 800; padding: 0 4px; }
+.special-lease-signature canvas {
+    display: block;
+    width: 100%;
+    height: 86px;
+    border: 1px dashed #a8997e;
+    border-radius: 4px;
+    background: #fffdf8;
+    color: #1c1917;
+    touch-action: none;
+    cursor: crosshair;
+}
+.special-lease-signature > div { display: flex; align-items: end; flex-wrap: wrap; gap: 6px 8px; margin-top: 7px; }
+.special-lease-signature label { flex: 1 1 110px; color: #57534e; font-size: 11px; font-weight: 700; }
+.special-lease-signature input {
+    display: block;
+    min-height: 30px;
+    margin-top: 2px;
+    background: #fff;
+    color: #1c1917;
+    border: 1px solid #cbbba0;
+}
+.special-lease-signature .secondary {
+    min-height: 30px;
+    padding: 0 10px;
+    background: #efe6d5;
+    color: #44403c;
+    border: 1px solid #cbbba0;
+}
+
+.lease-seals-col {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    gap: 8px;
+}
+.lease-seal-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid #d6c7aa;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.65);
+}
+.lease-seal-box small { font-size: 10px; color: #78716c; font-weight: 700; }
+.lease-corp-seal {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 2.5px solid #b91c1c;
+    border-radius: 5px;
+    color: #b91c1c;
+    font-size: 10px;
+    font-weight: 900;
+    text-align: center;
+    line-height: 1.15;
+    transform: rotate(-4deg);
+    opacity: 0.88;
+}
+.lease-landlord-stamp {
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    border: 2px dashed rgba(185, 28, 28, 0.35);
+    border-radius: 50%;
+    color: rgba(185, 28, 28, 0.35);
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1.1;
+    text-align: center;
+    transition: all 0.15s ease;
+}
+@keyframes stampSlam {
+    0% { transform: scale(2.1) rotate(-18deg); opacity: 0; }
+    60% { transform: scale(0.92) rotate(-7deg); opacity: 1; }
+    100% { transform: scale(1) rotate(-8deg); opacity: 0.96; }
+}
+.lease-landlord-stamp.is-stamped {
+    border: 3px solid #dc2626;
+    background: rgba(220, 38, 38, 0.1);
+    color: #dc2626;
+    box-shadow: inset 0 0 0 2px rgba(220, 38, 38, 0.35);
+    animation: stampSlam 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.special-lease-actions, .lease-walkout-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.lease-walkout-footer[hidden],
+.lease-counter-box[hidden],
+.lease-result-overlay[hidden] {
+    display: none !important;
+}
+.lease-manager-avatar {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 50%;
+    background: rgba(59, 130, 246, 0.16);
+    border: 1.5px solid rgba(59, 130, 246, 0.45);
+    font-size: 18px;
+}
+.lease-counter-box.is-agreed {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.lease-counter-box.is-agreed .lease-counter-row { display: none; }
+.lease-result-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    background: rgba(9, 12, 18, 0.72);
+    backdrop-filter: blur(4px);
+    padding: 16px;
+}
+.lease-result-card {
+    width: min(440px, 100%);
+    padding: 24px 22px 20px;
+    border-radius: 14px;
+    border: 1px solid var(--flow-line);
+    background: var(--flow-panel);
+    color: var(--flow-ink);
+    text-align: center;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+    display: grid;
+    gap: 12px;
+}
+.lease-result-card.is-success { border-color: rgba(16, 185, 129, 0.65); }
+.lease-result-card.is-fail { border-color: rgba(239, 68, 68, 0.6); }
+.lease-result-icon { font-size: 40px; line-height: 1; }
+.lease-result-card h3 { margin: 0; font-size: 19px; font-weight: 900; }
+.lease-result-desc { margin: 0; font-size: 13px; color: var(--flow-muted); line-height: 1.55; }
+.lease-result-summary {
+    margin: 2px 0 4px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--flow-soft);
+    border: 1px solid var(--flow-line);
+    display: grid;
+    gap: 6px;
+    text-align: left;
+}
+.lease-result-summary div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12.5px;
+}
+.lease-result-summary dt { color: var(--flow-muted); }
+.lease-result-summary dd { margin: 0; font-weight: 700; color: var(--flow-ink); text-align: right; }
+.lease-walkout-footer { justify-content: space-between; padding-top: 6px; border-top: 1px dashed #cbbba0; }
+.lease-walkout-footer p { color: #b91c1c; font-size: 12.5px; font-weight: 700; }
+.lease-confirm-btn {
+    min-height: 36px;
+    padding: 0 18px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    border: 1px solid #991b1b;
+    color: #fff;
+    font-weight: 800;
+    box-shadow: 0 4px 12px rgba(185, 28, 28, 0.3);
+}
+.lease-confirm-btn:disabled { background: #d6ccc2; border-color: #c2b7ab; color: #78716c; box-shadow: none; }
+.lease-paper-sheet .secondary[data-lease-decline] { background: #e7decb; color: #44403c; border-color: #cbbba0; }
+
+@media (max-width: 620px) {
+    .lease-sign-grid { grid-template-columns: 1fr; }
+    .lease-seals-col { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+}
+.lease-status { color: var(--city-warning); font-weight: 700; }
+.lease-status-offer {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #d97706;
+    font-size: 11px;
+}
+:root[data-city-theme="dark"] .lease-status-offer,
+body[data-city-theme="dark"] .lease-status-offer {
+    background: rgba(251, 191, 36, 0.16);
+    border-color: rgba(251, 191, 36, 0.5);
+    color: #fcd34d;
+}
+
+@keyframes leaseOfferGlow {
+    0%, 100% {
+        box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.55), 0 0 18px rgba(245, 158, 11, 0.32);
+    }
+    50% {
+        box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.92), 0 0 28px rgba(251, 191, 36, 0.58);
+    }
+}
+
+.building-slot.owned.has-lease-offer {
+    border-color: #f59e0b !important;
+    animation: leaseOfferGlow 2.1s ease-in-out infinite;
+    position: relative;
+}
+
+.lease-offer-quick-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 4;
+    min-height: 26px;
+    padding: 3px 9px;
+    border: 1px solid #fbbf24;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #1c1917;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.42);
+    cursor: pointer;
+    transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.lease-offer-quick-btn:hover,
+.lease-offer-quick-btn:focus-visible {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+}
+
+.building-slot.owned.needs-repair .lease-offer-quick-btn {
+    top: 38px;
+}
+
+@keyframes cityLeasePulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.65); }
+    50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); }
+}
+
+.city-lease-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 3px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #1c1917;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.25;
+    animation: cityLeasePulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .building-slot.owned.has-lease-offer,
+    .city-lease-badge {
+        animation: none;
+    }
+}
+
+.news-ticker-item form { margin: 0; }
+.news-ticker-item .ticker-action {
+    min-height: 25px;
+    padding: 0 3px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.news-ticker-bar:focus-within .news-ticker-track { animation-play-state: paused; }

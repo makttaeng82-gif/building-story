@@ -9,6 +9,7 @@ import com.game.buildingstory.domain.CompanyProductImprovementType;
 import com.game.buildingstory.domain.CompanyServiceIncidentResolution;
 import com.game.buildingstory.domain.CompanyShortTermProjectRiskResolution;
 import com.game.buildingstory.service.CompanyComputeConstructionService;
+import com.game.buildingstory.service.ActionResult;
 import com.game.buildingstory.service.CompanyCustomerContractService;
 import com.game.buildingstory.service.CompanyDepartmentService;
 import com.game.buildingstory.service.CompanyFinanceService;
@@ -38,6 +39,7 @@ import java.util.Map;
 
 @Controller
 public class CompanyController {
+    private static final String DUPLICATE_COMMAND = "같은 기업 명령의 중복 제출을 차단함";
     private final GameService gameService;
     private final PlayerCompanyService playerCompanyService;
     private final CompanyTutorialService companyTutorialService;
@@ -458,9 +460,10 @@ public class CompanyController {
                 session, "dividend:" + rate, redirectAttributes)) {
             return "redirect:/main?view=company";
         }
-        var company = playerCompanyService.company(gameService.player(playerId)).orElseThrow();
+        var player = gameService.player(playerId);
+        var company = playerCompanyService.company(player).orElseThrow();
         redirectAttributes.addFlashAttribute("notice", companyFinanceService.decideDividend(
-                playerId, rate, companySettlementService.essentialMonthlyCost(company)));
+                playerId, rate, companySettlementService.essentialMonthlyCost(company, player)));
         return "redirect:/main?view=company";
     }
 
@@ -563,12 +566,10 @@ public class CompanyController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        if (rejectDuplicateCompanyCommand(
-                session, "general-hire:" + departmentType + ":" + count, redirectAttributes)) {
-            return "redirect:/main?view=company";
-        }
-        redirectAttributes.addFlashAttribute("notice",
-                companyWorkforceService.requestGeneralHires(playerId, departmentType, count));
+        ActionResult result = isDuplicateCompanyCommand(session, "general-hire:" + departmentType + ":" + count)
+                ? ActionResult.failure(DUPLICATE_COMMAND)
+                : companyWorkforceService.requestGeneralHiresResult(playerId, departmentType, count);
+        InlineActionError.report(session, redirectAttributes, "company", departmentType.name(), "hire", result);
         return "redirect:/main?view=company";
     }
 
@@ -603,6 +604,7 @@ public class CompanyController {
     @PostMapping("/companies/workforce/core-hire")
     public String hireCompanyCoreTalent(
             @RequestParam String candidateKey,
+            @RequestParam(required = false) CompanyDepartmentType departmentType,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
@@ -610,12 +612,11 @@ public class CompanyController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        if (rejectDuplicateCompanyCommand(
-                session, "core-hire:" + candidateKey, redirectAttributes)) {
-            return "redirect:/main?view=company";
-        }
-        redirectAttributes.addFlashAttribute("notice",
-                companyWorkforceService.hireCoreTalent(playerId, candidateKey));
+        ActionResult result = isDuplicateCompanyCommand(session, "core-hire:" + candidateKey)
+                ? ActionResult.failure(DUPLICATE_COMMAND)
+                : companyWorkforceService.hireCoreTalentResult(playerId, candidateKey);
+        InlineActionError.report(session, redirectAttributes, "company",
+                departmentType == null ? "" : departmentType.name(), "core", result);
         return "redirect:/main?view=company";
     }
 
@@ -716,12 +717,17 @@ public class CompanyController {
             String signature,
             RedirectAttributes redirectAttributes
     ) {
+        if (!isDuplicateCompanyCommand(session, signature)) return false;
+        redirectAttributes.addFlashAttribute("notice", DUPLICATE_COMMAND);
+        return true;
+    }
+
+    private boolean isDuplicateCompanyCommand(HttpSession session, String signature) {
         long now = System.currentTimeMillis();
         String previousSignature = (String) session.getAttribute("lastCompanyCommandSignature");
         Object previousTimeValue = session.getAttribute("lastCompanyCommandTime");
         long previousTime = previousTimeValue instanceof Long value ? value : 0L;
         if (signature.equals(previousSignature) && now - previousTime < 3_000L) {
-            redirectAttributes.addFlashAttribute("notice", "같은 기업 명령의 중복 제출을 차단함");
             return true;
         }
         session.setAttribute("lastCompanyCommandSignature", signature);

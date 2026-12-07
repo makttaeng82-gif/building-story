@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>건물주이야기</title>
+    <link rel="stylesheet" href="/title-screen.css?v=3">
+</head>
+<body>
+<div class="title-shell">
+    <aside class="title-sidebar">
+        <div class="title-brand">
+            <div class="title-brand-row">
+                <h1>건물주이야기</h1>
+                <span class="title-version-badge" th:text="'v' + ${appVersion}">v0.1.0</span>
+            </div>
+            <p>청주 원룸 한 채에서 시작해 부동산·주식·AI 기업까지 키우는 자산 경영 시뮬레이션</p>
+        </div>
+
+        <p th:if="${error}" class="title-error" role="alert" th:text="${error}">오류</p>
+
+        <nav class="title-menu" aria-label="타이틀 메뉴">
+            <form th:if="${latestSave != null}" method="post" action="/local-saves/continue">
+                <input type="hidden" name="playerId" th:value="${latestSave.id}">
+                <button type="submit" class="title-btn primary">
+                    <span class="title-btn-copy">
+                        <strong>이어하기</strong>
+                        <small th:text="${latestSave.username + ' · ' + latestSave.currentDateText + ' · ' + @moneyText.format(latestSave.cash)}">최근 저장</small>
+                    </span>
+                    <span class="title-btn-tag">자동 저장</span>
+                </button>
+            </form>
+
+            <button type="button"
+                    class="title-btn"
+                    th:classappend="${latestSave == null} ? ' primary'"
+                    data-open-dialog="newGameDialog">
+                <span class="title-btn-copy">
+                    <strong>새 게임</strong>
+                    <small>새 저장 슬롯으로 청주에서 시작</small>
+                </span>
+                <span class="title-btn-tag">START</span>
+            </button>
+
+            <button type="button"
+                    class="title-btn"
+                    data-open-dialog="loadGameDialog"
+                    th:disabled="${saves.isEmpty()}">
+                <span class="title-btn-copy">
+                    <strong>불러오기</strong>
+                    <small th:text="${saves.isEmpty() ? '저장된 슬롯 없음' : '저장된 게임 목록에서 선택'}">슬롯 선택</small>
+                </span>
+                <span class="title-btn-tag" th:text="'슬롯 ' + ${saves.size()}">슬롯 0</span>
+            </button>
+
+            <div class="title-subgrid">
+                <div class="title-mini-card">
+                    <span>저장 방식</span>
+                    <strong>실시간 자동 저장</strong>
+                </div>
+                <div class="title-mini-card">
+                    <span>저장 위치</span>
+                    <strong>게임 폴더 / data</strong>
+                </div>
+            </div>
+        </nav>
+
+        <footer class="title-footer">
+            <div class="title-footer-row">
+                <span class="title-status-dot">자동 저장 활성</span>
+                <div class="title-footer-chips">
+                    <button type="button" class="title-update-chip title-patch-btn" data-open-dialog="titlePatchHistoryDialog">
+                        <span>패치노트</span>
+                    </button>
+                    <button type="button" class="title-update-chip" data-title-update-check>
+                        <span data-title-update-text th:text="'v' + ${appVersion} + ' · 확인 중'">v0.1.0 · 확인 중</span>
+                    </button>
+                </div>
+            </div>
+            <span>종료·업데이트 전 런처 창의 [게임 종료] 버튼을 눌러 안전하게 닫아 주세요.</span>
+        </footer>
+    </aside>
+
+    <main class="title-stage" aria-label="게임 주요 테마">
+        <div class="title-strips">
+            <figure class="title-strip">
+                <img src="/assets/title/real-estate.jpg?v=2" alt="부동산 성장 스카이라인">
+                <figcaption class="title-strip-label">
+                    <span>REAL ESTATE</span>
+                    <strong>부동산</strong>
+                </figcaption>
+            </figure>
+            <figure class="title-strip">
+                <img src="/assets/title/stocks.jpg?v=2" alt="주식 시장 캔들 차트">
+                <figcaption class="title-strip-label">
+                    <span>STOCK MARKET</span>
+                    <strong>주식</strong>
+                </figcaption>
+            </figure>
+            <figure class="title-strip">
+                <img src="/assets/title/enterprise.jpg?v=2" alt="글로벌 기업 본사">
+                <figcaption class="title-strip-label">
+                    <span>ENTERPRISE</span>
+                    <strong>기업</strong>
+                </figcaption>
+            </figure>
+            <figure class="title-strip">
+                <img src="/assets/title/wealth.jpg?v=2" alt="자산과 현금">
+                <figcaption class="title-strip-label">
+                    <span>WEALTH</span>
+                    <strong>자산</strong>
+                </figcaption>
+            </figure>
+            <figure class="title-strip hero-character">
+                <img src="/assets/secretaries/secretary-6.png" alt="비서">
+                <figcaption class="title-strip-label">
+                    <span>SECRETARY</span>
+                    <strong>비서</strong>
+                </figcaption>
+            </figure>
+        </div>
+
+        <section class="title-recent-card" th:if="${latestSave != null}" aria-label="최근 진행 상태">
+            <p class="title-recent-quote">"오늘도 보유 건물 월세와 시장 흐름부터 점검해 볼까요?"</p>
+            <div class="title-recent-head">
+                <span>최근 진행 · 자동 저장</span>
+                <small th:text="${latestSave.username}">플레이어</small>
+            </div>
+            <div class="title-recent-metrics">
+                <div>
+                    <span>진행 날짜</span>
+                    <strong th:text="${latestSave.currentDateText}">1년 1월 1일</strong>
+                </div>
+                <div>
+                    <span>현재 도시 · 칭호</span>
+                    <strong th:text="${latestSave.currentCity + ' · ' + latestSave.title}">청주 · 첫 건물주</strong>
+                </div>
+                <div>
+                    <span>보유 현금</span>
+                    <strong th:text="${@moneyText.format(latestSave.cash)}">0원</strong>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<dialog id="newGameDialog" class="title-dialog" th:attr="data-auto-open=${error != null}">
+    <div class="title-dialog-head">
+        <h2>새 게임 시작</h2>
+        <button type="button" class="title-dialog-close" data-close-dialog aria-label="닫기">×</button>
+    </div>
+    <form class="title-dialog-body" method="post" action="/local-saves/new">
+        <p th:if="${error}" class="title-error" th:text="${error}">오류</p>
+        <label class="title-field">
+            저장 이름 (2~20자)
+            <input name="username" required minlength="2" maxlength="20" placeholder="예: 청주건물주" autocomplete="off">
+        </label>
+        <div class="title-dialog-actions">
+            <button type="button" class="cancel-btn" data-close-dialog>취소</button>
+            <button type="submit" class="submit-btn">새 게임 시작</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="loadGameDialog" class="title-dialog">
+    <div class="title-dialog-head">
+        <h2>저장 슬롯 불러오기</h2>
+        <button type="button" class="title-dialog-close" data-close-dialog aria-label="닫기">×</button>
+    </div>
+    <div class="title-dialog-body">
+        <div class="title-slot-list">
+            <div class="title-slot-item" th:each="save : ${saves}">
+                <div class="title-slot-info">
+                    <strong th:text="${save.username}">플레이어</strong>
+                    <small th:text="${save.currentDateText + ' · ' + save.currentCity + ' · ' + save.title + ' · 현금 ' + @moneyText.format(save.cash)}">진행 정보</small>
+                </div>
+                <form method="post" action="/local-saves/continue">
+                    <input type="hidden" name="playerId" th:value="${save.id}">
+                    <button type="submit">이어하기</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="titlePatchHistoryDialog" class="title-dialog title-patch-dialog">
+    <div class="title-dialog-head">
+        <h2>버전별 업데이트 기록 (패치노트)</h2>
+        <button type="button" class="title-dialog-close" data-close-dialog aria-label="닫기">×</button>
+    </div>
+    <div class="title-dialog-body title-patch-body">
+        <details class="patch-version-card" open>
+            <summary>
+                <span class="patch-ver-badge is-latest">v0.3.5</span>
+                <strong>차트 기술적 분석 · 주식 뉴스 직관화 · 매매 동선 & UX 개선</strong>
+            </summary>
+            <ul>
+                <li>주식 차트 상단에 기술적 시그널(골든크로스/데드크로스 · RSI 과매수/과매도 · 적정가 이탈 · 1년 신고가/저점권) 및 내 예약 주문 목표가 점선 표시 추가</li>
+                <li>주식 뉴스 목록·상세에 호재(빨강) · 악재(파랑), 확정/관측/미확인 배지, 반영 중 기간 표시 및 종목 차트 상단 연동 뉴스 칩 추가</li>
+                <li>뉴스 후속 보도·경기 국면 기사 문구 현실감 보완 및 뉴스 발행 빈도 완화(시장 4% · 업종 8% · 개별 3%)</li>
+                <li>주식 하단 보유종목 ↔ 거래내역 위치 교체(매매 동선 개선), 공모주 청약 다크모드 입력창 수정</li>
+                <li>건물 월세 조정 선택 비율 날짜 진행 시 유지 수정, 0% 대비 실수령 증감 표기 간결화, 도움말 최신화</li>
+            </ul>
+        </details>
+        <details class="patch-version-card">
+            <summary>
+                <span class="patch-ver-badge">v0.3.4</span>
+                <strong>토스트 알림 개편 · 특수임대 강조 · UI/UX 및 버그 수정</strong>
+            </summary>
+            <ul>
+                <li>토스트 알림을 우측 상단 슬림 스택(최대 3개)으로 개편하고 경고·알림·안내 컬러 분리, 반복 잡음 다이어트, 설정 필터(전체/중요/끄기) 추가</li>
+                <li>기업 숙소 임대 제안(특수임대) 도착 건물 카드 황금빛 펄스 글로우 · 원클릭 계약서 버튼 · 상단 도시 탭 알림 배지 추가</li>
+                <li>건물 판매 확인 모달 엔터키(Enter ↵) 즉시 확정 지원 및 보유 비서 목록 잠금 화면 해금 조건 표시 추가</li>
+                <li>주식 자동 예약 주문 목표가/수량 입력값이 날짜 진행 시 초기화되던 버그 수정 및 뉴스 발행 확률 조정(시장 7% · 업종 15% · 개별 5%)</li>
+                <li>도시 다크모드 중요 일정 바 색상/호버 수정, FHD·배율 환경에서 최근 기록 따라오기 겹침 방지, 업데이터 메인 JAR 우선 탐색 보강</li>
+            </ul>
+        </details>
+        <details class="patch-version-card">
+            <summary>
+                <span class="patch-ver-badge">v0.3.3</span>
+                <strong>비서 6명 밸런스 개편 · 기업 법인세 감면 · 도움말/패치노트 정비</strong>
+            </summary>
+            <ul>
+                <li>부동산 비서 6명 호감도 능력 리밸런싱: 전원 계단식 월세 보너스(+6% ~ +15%) + 고유 유틸리티(수리비·퇴거·입주·쿨타임) 강화로 후반 우상향 밸런스 완성</li>
+                <li>기업 모드 전략재무팀(김채린) 비서에 분기 법인세 감면(단계당 -2%, 최대 -10%) 실전 재무 효과 추가</li>
+                <li>도움말·스포트라이트 튜토리얼·도감 안내 최신화 및 시작 화면 버전별 패치노트 열람 추가</li>
+            </ul>
+        </details>
+        <details class="patch-version-card">
+            <summary>
+                <span class="patch-ver-badge">v0.3.2</span>
+                <strong>전 도시 24채 일러스트 완성 · 실행기 리디자인 · 중복 탭 방지</strong>
+            </summary>
+            <ul>
+                <li>인천 2채 · 서울 4채 신규 일러스트 추가로 6개 도시 24채 전 건물 블루아워 키아트 100% 완성</li>
+                <li>데스크톱 실행기 다크 골드 럭셔리 리디자인 및 공식 브랜드 엠블럼 아이콘 적용</li>
+                <li>브라우저 중복 탭 열림 시 기존 탭의 BGM과 자동 진행을 자동 정지해 소리 겹침 방지</li>
+            </ul>
+        </details>
+        <details class="patch-version-card">
+            <summary>
+                <span class="patch-ver-badge">v0.3.1</span>
+                <strong>로컬 배포본 이어하기 화면 표시 핫픽스</strong>
+            </summary>
+            <ul>
+                <li>로컬 배포본에서 무중단 BGM 외곽 쉘(/play) 내부 프레임이 차단되던 보안 헤더 정책 수정</li>
+                <li>프레임 메시지 경고 및 파비콘 404 경고 정리</li>
+            </ul>
+        </details>
+        <details class="patch-version-card">
+            <summary>
+                <span class="patch-ver-badge">v0.3.0</span>
+                <strong>사운드 · 주식 대폭 강화 · 연간 결산 · 펫 풀 애니메이션 육성</strong>
+            </summary>
+            <ul>
+                <li>무중단 배경음악(BGM 4곡 체크박스 순환 · 상단 원클릭 음소거/다음곡) 및 실제 효과음 11종 추가</li>
+                <li>날짜 진행 · 일시정지/재개 · 도시/탭/종목 전환 무깜빡임 더블 버퍼링 및 LIVE 전광판 연속 흐름 적용</li>
+                <li>주식 예약 주문(저점 매수 · 익절 · 손절), 평단가 점선/미리보기, 급등·급락 정렬 & 업종 필터, 오너 리스크·정치권 드라마 뉴스 추가</li>
+                <li>매년 1월 1일 연간 결산 리포트, 역대 20년 성적표, 자산 구성 도넛 차트 추가</li>
+                <li>펫 3종(렉돌 · 포메라니안 · 아기 돼지) 각 6모션 애니메이션, 1년 장기 애정 육성 카드, LIVE 속보 브리핑 추가</li>
+            </ul>
+        </details>
+        <details class="patch-version-card">
+            <summary>
+                <span class="patch-ver-badge">v0.2.0</span>
+                <strong>대규모 부동산 게임플레이 확장 & 비주얼 리뉴얼</strong>
+            </summary>
+            <ul>
+                <li>건물별 월세 조정(9단계 -20% ~ +20%), 반전세(보증금 15% · 퇴거 예고 D-15), 장기 보유 혜택, 노후화 & 리모델링, 3단계 재개발 추가</li>
+                <li>5% 단위 7단계 시세 평가(85% 급매 ~ 115% 과열), 도시 폭등/폭락 쇼크, 상단 LIVE 속보 전광판 추가</li>
+                <li>계절별 앰비언트 파티클, 통합 게임 설정(화면·연출 / 비주얼 키보드 단축키), 도움말 & 스포트라이트 튜토리얼 개선</li>
+            </ul>
+        </details>
+        <div class="title-dialog-actions">
+            <button type="button" class="cancel-btn" data-close-dialog>닫기</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="titleUpdateDialog" class="title-dialog">
+    <div class="title-dialog-head">
+        <h2 data-title-update-heading>버전 및 업데이트 확인</h2>
+        <button type="button" class="title-dialog-close" data-close-dialog aria-label="닫기">×</button>
+    </div>
+    <div class="title-dialog-body">
+        <div class="title-update-banner" data-title-update-versions>현재 버전 확인 중…</div>
+        <div class="title-update-notes" data-title-update-notes hidden></div>
+        <p class="title-update-status" data-title-update-status>저장 데이터(data 폴더)는 유지되며, 업데이트 후 게임이 자동으로 다시 열립니다.</p>
+        <div class="title-dialog-actions">
+            <button type="button" class="cancel-btn" data-title-recheck>다시 확인</button>
+            <button type="button" class="cancel-btn" data-close-dialog>닫기</button>
+            <button type="button" class="submit-btn" data-title-update-apply hidden>지금 업데이트</button>
+        </div>
+    </div>
+</dialog>
+
+<script>
+    (function () {
+        document.querySelectorAll("[data-open-dialog]").forEach(function (button) {
+            button.addEventListener("click", function () {
+                var dialog = document.getElementById(button.getAttribute("data-open-dialog"));
+                if (dialog && typeof dialog.showModal === "function") {
+                    dialog.showModal();
+                    var input = dialog.querySelector("input[name='username']");
+                    if (input) input.focus();
+                }
+            });
+        });
+        document.querySelectorAll(".title-dialog").forEach(function (dialog) {
+            dialog.addEventListener("click", function (event) {
+                if (event.target === dialog) dialog.close();
+            });
+            dialog.querySelectorAll("[data-close-dialog]").forEach(function (btn) {
+                btn.addEventListener("click", function () { dialog.close(); });
+            });
+            if (dialog.getAttribute("data-auto-open") === "true" && typeof dialog.showModal === "function") {
+                dialog.showModal();
+            }
+        });
+
+        var chip = document.querySelector("[data-title-update-check]");
+        var chipText = document.querySelector("[data-title-update-text]");
+        var updateDialog = document.getElementById("titleUpdateDialog");
+        if (!chip || !updateDialog) return;
+        var heading = updateDialog.querySelector("[data-title-update-heading]");
+        var versions = updateDialog.querySelector("[data-title-update-versions]");
+        var notes = updateDialog.querySelector("[data-title-update-notes]");
+        var status = updateDialog.querySelector("[data-title-update-status]");
+        var link = updateDialog.querySelector("[data-title-update-link]");
+        var applyBtn = updateDialog.querySelector("[data-title-update-apply]");
+        var recheckBtn = updateDialog.querySelector("[data-title-recheck]");
+        var latestData = null;
+
+        function formatPatchNotesHtml(raw) {
+            var text = (raw || "").trim();
+            if (!text) return "<p>등록된 패치노트가 없습니다.</p>";
+            function esc(s) {
+                return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            }
+            function inlineFmt(s) {
+                return esc(s)
+                    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+                    .replace(/`([^`]+)`/g, "<code>$1</code>");
+            }
+            var lines = text.split(/\r?\n/);
+            var html = [];
+            var inList = false;
+            lines.forEach(function (line) {
+                var trimmed = line.trim();
+                if (!trimmed) {
+                    if (inList) { html.push("</ul>"); inList = false; }
+                    return;
+                }
+                if (/^#{1,4}\s+/.test(trimmed)) {
+                    if (inList) { html.push("</ul>"); inList = false; }
+                    html.push("<h4>" + inlineFmt(trimmed.replace(/^#{1,4}\s+/, "")) + "</h4>");
+                } else if (/^[-*•]\s+/.test(trimmed)) {
+                    if (!inList) { html.push("<ul>"); inList = true; }
+                    html.push("<li>" + inlineFmt(trimmed.replace(/^[-*•]\s+/, "")) + "</li>");
+                } else {
+                    if (inList) { html.push("</ul>"); inList = false; }
+                    html.push("<p>" + inlineFmt(trimmed) + "</p>");
+                }
+            });
+            if (inList) html.push("</ul>");
+            return html.join("");
+        }
+
+        function renderStatus(data) {
+            latestData = data;
+            if (!data) {
+                if (chipText) chipText.textContent = "버전 확인 실패";
+                if (versions) versions.textContent = "네트워크 연결을 확인해 주세요.";
+                if (notes) notes.hidden = true;
+                if (applyBtn) applyBtn.hidden = true;
+                return;
+            }
+            if (data.available) {
+                chip.classList.add("has-update");
+                if (chipText) chipText.textContent = data.latestTag + " 업데이트 있음";
+                if (heading) heading.textContent = data.title || (data.latestTag + " 업데이트");
+                if (versions) versions.textContent = "현재 v" + data.currentVersion + " → 최신 " + data.latestTag;
+                if (notes) {
+                    notes.innerHTML = formatPatchNotesHtml(data.notes);
+                    notes.hidden = false;
+                }
+                if (applyBtn) {
+                    applyBtn.hidden = !data.supportsAutoUpdate;
+                    applyBtn.disabled = Boolean(data.updating);
+                    applyBtn.textContent = data.updating ? "업데이트 진행 중…" : "지금 업데이트";
+                }
+            } else {
+                chip.classList.remove("has-update");
+                if (chipText) chipText.textContent = "v" + data.currentVersion + " · 최신 버전";
+                if (heading) heading.textContent = "최신 버전 사용 중" + (data.latestTag ? " (" + data.latestTag + ")" : "");
+                if (versions) versions.textContent = "현재 v" + data.currentVersion + " (최신 버전입니다)";
+                if (notes) {
+                    if (data.notes && data.notes.trim()) {
+                        notes.innerHTML = formatPatchNotesHtml(data.notes);
+                        notes.hidden = false;
+                    } else {
+                        notes.hidden = true;
+                    }
+                }
+                if (applyBtn) applyBtn.hidden = true;
+            }
+        }
+
+        function checkUpdate(force) {
+            if (force && versions) versions.textContent = "최신 버전 확인 중…";
+            return fetch("/local-updates/status" + (force ? "?force=true" : ""), { cache: "no-store" })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(renderStatus)
+                .catch(function () { renderStatus(null); });
+        }
+
+        chip.addEventListener("click", function () {
+            if (typeof updateDialog.showModal === "function") updateDialog.showModal();
+            checkUpdate(true);
+        });
+        recheckBtn.addEventListener("click", function () { checkUpdate(true); });
+        function watchForRestartAndCloseOldTab() {
+            var timer = window.setInterval(function () {
+                fetch("/local-updates/status", { cache: "no-store" })
+                    .then(function (r) { if (!r.ok) throw new Error("down"); })
+                    .catch(function () {
+                        window.clearInterval(timer);
+                        if (status) status.textContent = "업데이트가 완료되어 새 창에서 게임이 실행되었습니다. 이 창은 닫으셔도 됩니다.";
+                        if (applyBtn) {
+                            applyBtn.disabled = false;
+                            applyBtn.textContent = "이 창 닫기";
+                            applyBtn.onclick = function () { window.close(); };
+                        }
+                        window.close();
+                    });
+            }, 1500);
+        }
+
+        applyBtn.addEventListener("click", function () {
+            if (!latestData || !latestData.supportsAutoUpdate) return;
+            applyBtn.disabled = true;
+            applyBtn.textContent = "다운로드 중…";
+            if (status) status.textContent = "새 버전을 다운로드하고 있습니다. 완료되면 게임이 자동으로 재실행됩니다.";
+            fetch("/local-updates/apply", { method: "POST" })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (status) status.textContent = res.message || "업데이트를 시작했습니다.";
+                    if (res.started) {
+                        watchForRestartAndCloseOldTab();
+                    } else {
+                        applyBtn.disabled = false;
+                        applyBtn.textContent = "지금 업데이트";
+                    }
+                })
+                .catch(function () {
+                    applyBtn.disabled = false;
+                    applyBtn.textContent = "지금 업데이트";
+                    if (status) status.textContent = "업데이트 요청에 실패했습니다.";
+                });
+        });
+
+        checkUpdate(false);
+    })();
+</script>
+</body>
+</html>

@@ -119,7 +119,7 @@ class CompanyNewsServiceTests {
         when(report.getQuarterSequence()).thenReturn(4);
         when(report.getDividendAmount()).thenReturn(12_000_000L);
         when(report.getDividendRate()).thenReturn(20);
-        when(company.getIssuedShares()).thenReturn(100_000L);
+        when(report.getSettledDividendPerShare()).thenReturn(120L);
         when(moneyText.format(120L)).thenReturn("120원");
         when(moneyText.format(12_000_000L)).thenReturn("1200만원");
         when(newsRepository.findByCompanyAndEventKey(company, "performance-4"))

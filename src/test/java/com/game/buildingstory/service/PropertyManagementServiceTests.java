@@ -133,6 +133,10 @@ class PropertyManagementServiceTests {
         assertThat(player.getReputation()).isEqualTo(1_000_003);
         assertThat(propertyManagementService.recentRepairCountsByCity(player))
                 .containsEntry(CHEONGJU, 2L);
+
+        ownedBuildingRepository.delete(older);
+        assertThat(propertyManagementService.recentRepairCountsByCity(player))
+                .containsEntry(CHEONGJU, 2L);
     }
 
     @Test

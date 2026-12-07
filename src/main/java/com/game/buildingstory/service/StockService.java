@@ -259,14 +259,9 @@ public class StockService {
         Map<String, OwnedStock> ownedStocks = ownedStockRepository.findByPlayer(player).stream()
                 .collect(Collectors.toMap(OwnedStock::getStockKey, Function.identity()));
         Map<String, ListedCompany> companies = listedCompanyService.companiesByStockKey(player);
-        int latestElapsedDays = stockPriceHistoryRepository.findFirstByPlayerOrderByElapsedDaysDescIdDesc(player)
-                .map(StockPriceHistory::getElapsedDays)
-                .orElse(player.getElapsedDays());
-        List<Integer> quoteDays = new ArrayList<>();
-        quoteDays.add(latestElapsedDays);
-        stockPriceHistoryRepository.findPreviousElapsedDays(player, latestElapsedDays).ifPresent(quoteDays::add);
+        int firstQuoteDay = lastMarketUpdateDay(player) - UPDATE_INTERVAL_DAYS;
         Map<String, List<StockPriceHistory>> pricesByStock = stockPriceHistoryRepository
-                .findByPlayerAndElapsedDaysInOrderByElapsedDaysDescIdDesc(player, quoteDays)
+                .findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(player, firstQuoteDay)
                 .stream()
                 .collect(Collectors.groupingBy(StockPriceHistory::getStockKey));
         return stockUniverseService.stocks(player).stream()
@@ -275,9 +270,37 @@ public class StockService {
                         stock,
                         ownedStocks.get(stock.key()),
                         companies.get(stock.key()),
-                        pricesByStock.getOrDefault(stock.key(), List.of())
+                        recentQuotes(player, stock.key(), pricesByStock)
                 ))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public long heldMarketValue(Player player) {
+        if (!isUnlocked(player)) return 0;
+        var holdings = ownedStockRepository.findByPlayer(player).stream()
+                .filter(position -> position.getQuantity() > 0)
+                .toList();
+        if (holdings.isEmpty()) return 0;
+        var closes = stockPriceHistoryRepository.latestHeldPrices(player.getId()).stream()
+                .collect(Collectors.toMap(StockPriceHistory::getStockKey, StockPriceHistory::getClosePrice));
+        long value = 0;
+        for (var holding : holdings) {
+            Long close = closes.get(holding.getStockKey());
+            if (close == null) {
+                close = stockUniverseService.find(player, holding.getStockKey()).map(StockSpec::basePrice).orElse(0L);
+            }
+            value += holding.getQuantity() * close;
+        }
+        return value;
+    }
+
+    private List<StockPriceHistory> recentQuotes(
+            Player player, String stockKey, Map<String, List<StockPriceHistory>> pricesByStock
+    ) {
+        var rows = pricesByStock.getOrDefault(stockKey, List.of());
+        return rows.size() >= 2 ? rows : stockPriceHistoryRepository
+                .findTop2ByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stockKey);
     }
 
     @Transactional(readOnly = true)
@@ -366,23 +389,30 @@ public class StockService {
     }
 
     public String buyStock(Player player, String stockKey, long quantity) {
+        return buyStockResult(player, stockKey, quantity).message();
+    }
+
+    public ActionResult buyStockResult(Player player, String stockKey, long quantity) {
         // 매수는 현재가 시장가 주문으로 처리한다. 지정가 주문이나 주문 대기열은 없다.
         if (quantity <= 0) {
-            return "매수 수량 오류";
+            return ActionResult.failure("매수 수량 오류");
         }
         if (!player.isStockContentUnlocked()) {
-            return "주식 미개방";
+            return ActionResult.failure("주식 미개방");
         }
         if (player.isPaused()) {
-            return "일시정지 중에는 주식을 거래할 수 없습니다.";
+            return ActionResult.failure("일시정지 중에는 주식을 거래할 수 없습니다.");
         }
         if (stockUniverseService.isPlayerCompany(stockKey)) {
-            return "자기 회사 주식은 현재 거래할 수 없습니다.";
+            return ActionResult.failure("자기 회사 주식은 현재 거래할 수 없습니다.");
+        }
+        StockSpec stock = stockUniverseService.find(player, stockKey).orElse(null);
+        if (stock == null) {
+            return ActionResult.failure("현재 거래할 수 없는 종목입니다.");
         }
         ensureMarketInitialized(player);
-        StockSpec stock = stockCatalog.find(stockKey).orElseThrow();
         if (safeMultiply(currentPrice(player, stock), quantity) == null) {
-            return "매수 수량 오류";
+            return ActionResult.failure("매수 수량 오류");
         }
         ListedCompany company = listedCompanyService.requireCompany(player, stockKey);
         OwnedStock ownedStock = ownedStockRepository.findByPlayerAndStockKey(player, stockKey).orElse(null);
@@ -390,29 +420,29 @@ public class StockService {
         long existingCostBasis = ownedStock == null ? 0 : ownedStock.getTotalCostBasis();
         long remainingMarketQuantity = remainingMarketBuyQuantity(company, ownedQuantity);
         if (quantity > remainingMarketQuantity) {
-            return "일반시장 매집 한도 초과 · 최대 지분 20%";
+            return ActionResult.failure("일반시장 매집 한도 초과 · 최대 지분 20%");
         }
         long availableLiquidity = stockLiquidityService.availableBuyQuantity(player, company);
         if (quantity > availableLiquidity) {
-            return "매수 유동성 부족 · 현재 체결 가능 " + availableLiquidity + "주";
+            return ActionResult.failure("매수 유동성 부족 · 현재 체결 가능 " + availableLiquidity + "주");
         }
         StockLiquidityService.Execution execution = stockLiquidityService.preview(player, stockKey, quantity);
         long price = execution.averagePrice();
         Long grossAmount = safeMultiply(price, quantity);
         if (grossAmount == null) {
-            return "매수 수량 오류";
+            return ActionResult.failure("매수 수량 오류");
         }
         long fee = tradeFee(grossAmount);
         Long totalCost = safeAdd(grossAmount, fee);
         if (totalCost == null) {
-            return "매수 수량 오류";
+            return ActionResult.failure("매수 수량 오류");
         }
         if (safeAdd(ownedQuantity, quantity) == null
                 || safeAdd(existingCostBasis, totalCost) == null) {
-            return "매수 수량 오류";
+            return ActionResult.failure("매수 수량 오류");
         }
         if (!player.spendSecuritiesCash(totalCost)) {
-            return "예수금 부족 · 필요 " + stockPriceText(totalCost) + " / 보유 " + stockPriceText(player.getSecuritiesCash());
+            return ActionResult.failure("예수금 부족 · 필요 " + stockPriceText(totalCost) + " / 보유 " + stockPriceText(player.getSecuritiesCash()));
         }
         if (ownedStock == null) {
             ownedStock = ownedStockRepository.save(new OwnedStock(player, stockKey));
@@ -426,21 +456,28 @@ public class StockService {
                 player, stock.key(), stock.name(), "매수", quantity, price,
                 grossAmount, fee, totalCost, totalCost, 0, execution.averageImpactBasisPoints()
         ));
-        return stock.name() + " " + quantity + "주 매수";
+        return ActionResult.success(stock.name() + " " + quantity + "주 매수");
     }
 
     public String buyMaxStock(Player player, String stockKey) {
+        return buyMaxStockResult(player, stockKey).message();
+    }
+
+    public ActionResult buyMaxStockResult(Player player, String stockKey) {
         if (!player.isStockContentUnlocked()) {
-            return "주식 미개방";
+            return ActionResult.failure("주식 미개방");
         }
         if (player.isPaused()) {
-            return "일시정지 중에는 주식을 거래할 수 없습니다.";
+            return ActionResult.failure("일시정지 중에는 주식을 거래할 수 없습니다.");
         }
         if (stockUniverseService.isPlayerCompany(stockKey)) {
-            return "자기 회사 주식은 현재 거래할 수 없습니다.";
+            return ActionResult.failure("자기 회사 주식은 현재 거래할 수 없습니다.");
+        }
+        StockSpec stock = stockUniverseService.find(player, stockKey).orElse(null);
+        if (stock == null) {
+            return ActionResult.failure("현재 거래할 수 없는 종목입니다.");
         }
         ensureMarketInitialized(player);
-        StockSpec stock = stockCatalog.find(stockKey).orElseThrow();
         long ownedQuantity = ownedStockRepository.findByPlayerAndStockKey(player, stockKey)
                 .map(OwnedStock::getQuantity)
                 .orElse(0L);
@@ -452,50 +489,57 @@ public class StockService {
         long quantity = maxAffordableQuantity(player, stockKey, orderLimit);
         if (quantity <= 0) {
             if (remainingMarketBuyQuantity(company, ownedQuantity) == 0) {
-                return "일반시장 매집 한도 도달 · 최대 지분 20%";
+                return ActionResult.failure("일반시장 매집 한도 도달 · 최대 지분 20%");
             }
             long price = currentPrice(player, stock);
             long minimumCost = price + tradeFee(price);
-            return "예수금 부족 · 필요 " + stockPriceText(minimumCost) + " / 보유 " + stockPriceText(player.getSecuritiesCash());
+            return ActionResult.failure("예수금 부족 · 필요 " + stockPriceText(minimumCost) + " / 보유 " + stockPriceText(player.getSecuritiesCash()));
         }
-        return buyStock(player, stockKey, quantity);
+        return buyStockResult(player, stockKey, quantity);
     }
 
     public String sellStock(Player player, String stockKey, long quantity) {
+        return sellStockResult(player, stockKey, quantity).message();
+    }
+
+    public ActionResult sellStockResult(Player player, String stockKey, long quantity) {
         // 매도도 현재가 시장가 주문이다. 공매도/마진이 없으므로 보유 수량보다 많이 팔 수 없다.
         if (quantity <= 0) {
-            return "매도 수량 오류";
+            return ActionResult.failure("매도 수량 오류");
         }
         if (!player.isStockContentUnlocked()) {
-            return "주식 미개방";
+            return ActionResult.failure("주식 미개방");
         }
         if (player.isPaused()) {
-            return "일시정지 중에는 주식을 거래할 수 없습니다.";
+            return ActionResult.failure("일시정지 중에는 주식을 거래할 수 없습니다.");
         }
         if (stockUniverseService.isPlayerCompany(stockKey)) {
-            return "자기 회사 주식은 현재 거래할 수 없습니다.";
+            return ActionResult.failure("자기 회사 주식은 현재 거래할 수 없습니다.");
+        }
+        StockSpec stock = stockUniverseService.find(player, stockKey).orElse(null);
+        if (stock == null) {
+            return ActionResult.failure("현재 거래할 수 없는 종목입니다.");
         }
         ensureMarketInitialized(player);
-        StockSpec stock = stockCatalog.find(stockKey).orElseThrow();
         OwnedStock ownedStock = ownedStockRepository.findByPlayerAndStockKey(player, stockKey).orElse(null);
         if (ownedStock == null || ownedStock.getQuantity() < quantity) {
             long ownedQuantity = ownedStock == null ? 0 : ownedStock.getQuantity();
-            return "보유 수량 부족 · 보유 " + ownedQuantity + "주 / 매도 요청 " + quantity + "주";
+            return ActionResult.failure("보유 수량 부족 · 보유 " + ownedQuantity + "주 / 매도 요청 " + quantity + "주");
         }
         long availableLiquidity = stockLiquidityService.availableSellQuantity(player, stockKey);
         if (quantity > availableLiquidity) {
-            return "매도 유동성 부족 · 현재 체결 가능 " + availableLiquidity + "주";
+            return ActionResult.failure("매도 유동성 부족 · 현재 체결 가능 " + availableLiquidity + "주");
         }
         StockLiquidityService.Execution execution = stockLiquidityService.preview(player, stockKey, -quantity);
         long price = execution.averagePrice();
         Long grossAmount = safeMultiply(price, quantity);
         if (grossAmount == null) {
-            return "매도 수량 오류";
+            return ActionResult.failure("매도 수량 오류");
         }
         long fee = tradeFee(grossAmount);
         long payout = Math.max(0, grossAmount - fee);
         if (safeAdd(player.getSecuritiesCash(), payout) == null) {
-            return "매도 수량 오류";
+            return ActionResult.failure("매도 수량 오류");
         }
         long soldCostBasis = ownedStock.sell(quantity);
         long realizedProfit = Math.subtractExact(payout, soldCostBasis);
@@ -506,21 +550,31 @@ public class StockService {
                 player, stock.key(), stock.name(), "매도", quantity, price,
                 grossAmount, fee, payout, soldCostBasis, realizedProfit, execution.averageImpactBasisPoints()
         ));
-        return stock.name() + " " + quantity + "주 매도";
+        return ActionResult.success(stock.name() + " " + quantity + "주 매도");
     }
 
     public String sellAllStock(Player player, String stockKey) {
+        return sellAllStockResult(player, stockKey).message();
+    }
+
+    public ActionResult sellAllStockResult(Player player, String stockKey) {
         if (!player.isStockContentUnlocked()) {
-            return "주식 미개방";
+            return ActionResult.failure("주식 미개방");
         }
         if (player.isPaused()) {
-            return "일시정지 중에는 주식을 거래할 수 없습니다.";
+            return ActionResult.failure("일시정지 중에는 주식을 거래할 수 없습니다.");
+        }
+        if (stockUniverseService.isPlayerCompany(stockKey)) {
+            return ActionResult.failure("자기 회사 주식은 현재 거래할 수 없습니다.");
+        }
+        if (stockUniverseService.find(player, stockKey).isEmpty()) {
+            return ActionResult.failure("현재 거래할 수 없는 종목입니다.");
         }
         OwnedStock ownedStock = ownedStockRepository.findByPlayerAndStockKey(player, stockKey).orElse(null);
         if (ownedStock == null || ownedStock.getQuantity() <= 0) {
-            return "보유 수량 부족 · 보유 0주 / 매도 요청 1주";
+            return ActionResult.failure("보유 수량 부족 · 보유 0주 / 매도 요청 1주");
         }
-        return sellStock(player, stockKey, ownedStock.getQuantity());
+        return sellStockResult(player, stockKey, ownedStock.getQuantity());
     }
 
     @Transactional(readOnly = true)
@@ -588,7 +642,7 @@ public class StockService {
     }
 
     /** 동적 신규상장 캔들이 전체 시장의 공통 5일 갱신 기준일을 바꾸지 않도록 고정 종목을 기준으로 삼는다. */
-    private int lastMarketUpdateDay(Player player) {
+    public int lastMarketUpdateDay(Player player) {
         String referenceStockKey = stockCatalog.all().getFirst().key();
         return stockPriceHistoryRepository
                 .findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, referenceStockKey)
@@ -643,7 +697,9 @@ public class StockService {
                 : "flat";
         String dividendPerShareText = !hasQuarterlyReport
                 ? "지급 전"
-                : financial.dividendPerShare() <= 0
+                : financial.dividendPerShare() < 0
+                        ? "주당 금액 기록 없음"
+                        : financial.dividendPerShare() == 0
                         ? "무배당"
                         : stockPriceText(financial.dividendPerShare());
         int earningsDday = Math.max(0, financial.nextEarningsElapsedDay() - player.getElapsedDays());
@@ -680,6 +736,9 @@ public class StockService {
         long maxAffordableBuyQuantity = playerCompanyStock
                 ? 0
                 : maxAffordableQuantity(player, stock.key(), availableBuyQuantity);
+        long oneSharePrice = availableBuyQuantity > 0
+                ? stockLiquidityService.preview(player, stock.key(), 1).averagePrice()
+                : 0;
         long displayedPlayerShares = playerCompanyStock && company != null
                 ? company.getFounderShares()
                 : listQuote.quantity();
@@ -732,6 +791,7 @@ public class StockService {
                 availableBuyQuantity,
                 availableSellQuantity,
                 maxAffordableBuyQuantity,
+                oneSharePrice,
                 stockQuantityText(availableBuyQuantity) + "주",
                 hasQuarterlyReport,
                 financialPeriodText,
@@ -865,8 +925,16 @@ public class StockService {
         long valuationProfit = quantity == 0 ? 0 : currentPrice * quantity - totalCostBasis;
         long issuedShares = company == null ? stock.issuedShares() : company.getIssuedShares();
         long marketParticipantShares = company == null ? issuedShares : company.getMarketParticipantShares();
+        Double projectedDividendYield = null;
+        if (company != null && !stockUniverseService.isPlayerCompany(stock.key())
+                && issuedShares > 0 && currentPrice > 0) {
+            long projectedPerShare = expectedDividendPerShare(company.getExpectedNetIncome(),
+                    company.getDividendPayoutBasisPoints(), company.getCash(), issuedShares);
+            projectedDividendYield = projectedPerShare * 100.0 / currentPrice;
+        }
         return new StockListQuoteView(
                 stock,
+                projectedDividendYield,
                 currentPrice,
                 previousPrice,
                 changeAmount,
@@ -888,6 +956,20 @@ public class StockService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public long currentPriceForKey(Player player, String stockKey) {
+        return stockUniverseService.find(player, stockKey)
+                .map(stock -> currentPrice(player, stock))
+                .orElse(0L);
+    }
+
+    @Transactional(readOnly = true)
+    public long ownedQuantity(Player player, String stockKey) {
+        return ownedStockRepository.findByPlayerAndStockKey(player, stockKey)
+                .map(OwnedStock::getQuantity)
+                .orElse(0L);
+    }
+
     private long currentPrice(Player player, StockSpec stock) {
         return stockPriceHistoryRepository.findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stock.key())
                 .map(StockPriceHistory::getClosePrice)
@@ -903,18 +985,20 @@ public class StockService {
             long issuedShares,
             long quantity
     ) {
-        if (financial.netIncome() <= 0 || financial.dividendPayoutBasisPoints() <= 0 || issuedShares <= 0) {
-            return new ExpectedDividend(0, 0);
+        long dividendPerShare = expectedDividendPerShare(
+                financial.netIncome(), financial.dividendPayoutBasisPoints(), financial.cash(), issuedShares);
+        return new ExpectedDividend(dividendPerShare, Math.multiplyExact(dividendPerShare, quantity));
+    }
+
+    private long expectedDividendPerShare(long netIncome, int payoutBasisPoints, long cash, long issuedShares) {
+        if (netIncome <= 0 || payoutBasisPoints <= 0 || issuedShares <= 0) {
+            return 0;
         }
-        long desiredDividend = BigInteger.valueOf(financial.netIncome())
-                .multiply(BigInteger.valueOf(financial.dividendPayoutBasisPoints()))
+        long desiredDividend = BigInteger.valueOf(netIncome)
+                .multiply(BigInteger.valueOf(payoutBasisPoints))
                 .divide(BigInteger.valueOf(10_000))
                 .longValueExact();
-        long dividendPerShare = Math.min(
-                desiredDividend / issuedShares,
-                financial.cash() / issuedShares
-        );
-        return new ExpectedDividend(dividendPerShare, Math.multiplyExact(dividendPerShare, quantity));
+        return Math.min(desiredDividend / issuedShares, cash / issuedShares);
     }
 
     private String stockQuantityText(long quantity) {
@@ -945,6 +1029,18 @@ public class StockService {
         } catch (ArithmeticException exception) {
             return null;
         }
+    }
+
+    public long maxAffordableBuyQuantity(Player player, String stockKey) {
+        if (!player.isStockContentUnlocked() || stockKey == null || stockUniverseService.isPlayerCompany(stockKey)
+                || stockUniverseService.find(player, stockKey).isEmpty()) {
+            return 0;
+        }
+        long ownedQuantity = ownedStockRepository.findByPlayerAndStockKey(player, stockKey)
+                .map(OwnedStock::getQuantity).orElse(0L);
+        ListedCompany company = listedCompanyService.requireCompany(player, stockKey);
+        return maxAffordableQuantity(player, stockKey, Math.min(remainingMarketBuyQuantity(company, ownedQuantity),
+                stockLiquidityService.availableBuyQuantity(player, company)));
     }
 
     private long maxAffordableQuantity(Player player, String stockKey, long orderLimit) {
@@ -1028,9 +1124,7 @@ public class StockService {
                     signedPercent(changePercent),
                     chartFactorText(row),
                     point.marketIndexBasisPoints(),
-                    point.newsArticleId(),
-                    point.newsTitle(),
-                    point.newsCount(),
+                    point.news(),
                     point.earningsEvent(),
                     point.dividendEvent()
             ));
@@ -1200,7 +1294,7 @@ public class StockService {
 
     private long netWorth(Player player) {
         long buildingValue = ownedBuildingRepository.findByPlayerOrderById(player).stream()
-                .mapToLong(building -> cityMarketIndexService.marketValue(player, building))
+                .mapToLong(building -> cityMarketIndexService.marketValue(player, building) - building.getHeldDepositAmount())
                 .sum();
         long stockValue = stockListQuotes(player).stream()
                 .mapToLong(quote -> quote.currentPrice() * quote.quantity())

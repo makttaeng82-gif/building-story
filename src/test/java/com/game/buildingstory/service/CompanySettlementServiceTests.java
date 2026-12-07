@@ -13,6 +13,10 @@ import com.game.buildingstory.domain.CompanyCustomerContractType;
 import com.game.buildingstory.domain.CompanyCustomerContract;
 import com.game.buildingstory.domain.CompanyCustomerContractStatus;
 import com.game.buildingstory.domain.CompanyQuarterlyReport;
+import com.game.buildingstory.domain.CompanyServiceIncident;
+import com.game.buildingstory.domain.CompanyServiceIncidentResolution;
+import com.game.buildingstory.domain.CompanyServiceIncidentSeverity;
+import com.game.buildingstory.domain.NpcCompanyListingStage;
 import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.repo.CompanyCoreEmployeeRepository;
@@ -22,6 +26,7 @@ import com.game.buildingstory.repo.CompanyCompetitorRepository;
 import com.game.buildingstory.repo.CompanyCustomerContractRepository;
 import com.game.buildingstory.repo.CompanyDepartmentRepository;
 import com.game.buildingstory.repo.CompanyMonthlySettlementRepository;
+import com.game.buildingstory.domain.CompanyMonthlySettlement;
 import com.game.buildingstory.repo.CompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.CompanyShortTermProjectRepository;
 import com.game.buildingstory.repo.CompanyServiceIncidentRepository;
@@ -33,6 +38,7 @@ import com.game.buildingstory.repo.CompanyBondRepository;
 import com.game.buildingstory.repo.CompanyListingRepository;
 import com.game.buildingstory.repo.ListedCompanyRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
+import com.game.buildingstory.repo.NpcCompanyListingRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
@@ -108,6 +114,8 @@ class CompanySettlementServiceTests {
     @Autowired private CompanyIpoQualificationService ipoQualificationService;
     @Autowired private CompanyIpoService ipoService;
     @Autowired private StockService stockService;
+    @Autowired private NpcCompanyListingRepository npcListings;
+    @Autowired private NpcCompanyListingService npcListingService;
 
     @BeforeEach
     void cleanDatabase() {
@@ -130,6 +138,31 @@ class CompanySettlementServiceTests {
         companyRepository.deleteAll();
         ownedSecretaryRepository.deleteAll();
         playerRepository.deleteAll();
+    }
+
+    @Test
+    void quarterlyTaxDeductsCurrentAndPreviousBondInterest() {
+        Player player = launchedCompanyPlayer("quarterly-bond-tax");
+        var company = companyRepository.findByPlayer(player).orElseThrow();
+        long interest = 1_000_000_000L;
+        long operatingProfit = 50_000_000_000L;
+        int firstPeriod = (player.getYear() - 1) * 12 + player.getMonth() - 1;
+        bondRepository.save(new CompanyBond(company, 20_000_000_000L, interest, firstPeriod - 1, firstPeriod + 24));
+        for (int i = 0; i < 2; i++) {
+            monthlyRepository.save(new CompanyMonthlySettlement(company, firstPeriod + i,
+                    player.getYear(), player.getMonth(), operatingProfit, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, operatingProfit, 0, interest, 0,
+                    operatingProfit - interest, company.getCorporateCash(), company.getCorporateCash(), 0));
+            advanceToNextMonth(player);
+        }
+
+        settlementService.processMonthly(player);
+
+        var lastMonth = monthlyRepository.findByCompanyOrderByPeriodIndexDesc(company).getFirst();
+        assertThat(lastMonth.getFinancingCost()).isEqualTo(interest);
+        var quarter = quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company).getFirst();
+        assertThat(quarter.getOperatingProfit()).isGreaterThan(3 * interest);
+        assertThat(quarter.getCorporateTax()).isEqualTo((quarter.getOperatingProfit() - 3 * interest) * 20 / 100);
     }
 
     @Test
@@ -243,21 +276,29 @@ class CompanySettlementServiceTests {
                 30_000_000_000L,
                 company.getPaidUsers()
         ));
+        company.issueExternalShares(company.getIssuedShares() / 4);
         long personalCashBefore = player.getCash();
         var pendingDividend = financeService.view(
-                company, settlementService.essentialMonthlyCost(company));
+                company, settlementService.essentialMonthlyCost(company, player));
         assertThat(pendingDividend.dividendPending()).isTrue();
         assertThat(pendingDividend.dividendPeriod()).isEqualTo("1년 1분기");
         assertThat(pendingDividend.dividendOptions()).extracting(option -> option.rate())
                 .containsExactly(0, 10, 25, 50);
         assertThat(financeService.decideDividend(
-                player.getId(), 10, settlementService.essentialMonthlyCost(company)))
+                player.getId(), 10, settlementService.essentialMonthlyCost(company, player)))
                 .contains("배당 완료");
         assertThat(profitableReport.isDividendDecided()).isTrue();
         assertThat(profitableReport.getDividendDecidedElapsedDay()).isEqualTo(player.getElapsedDays());
         assertThat(player.getCash()).isGreaterThan(personalCashBefore);
+        assertThat(gameService.recentRecords(player))
+                .filteredOn(record -> record.getType() == com.game.buildingstory.domain.RecordType.COMPANY_DIVIDEND)
+                .singleElement().satisfies(record -> {
+                    assertThat(record.getAmount()).isEqualTo(player.getCash() - personalCashBefore);
+                    assertThat(record.getAmount()).isLessThan(profitableReport.getDividendAmount());
+                    assertThat(record.getElapsedDays()).isEqualTo(player.getElapsedDays());
+                });
         var decidedDividend = financeService.view(
-                company, settlementService.essentialMonthlyCost(company));
+                company, settlementService.essentialMonthlyCost(company, player));
         assertThat(decidedDividend.dividendPending()).isFalse();
         assertThat(decidedDividend.dividendStatus()).contains("10%");
 
@@ -291,6 +332,50 @@ class CompanySettlementServiceTests {
     }
 
     @Test
+    void suspendedMonthDoesNotBreakQuarterLedgerOrReportBreakdown() {
+        Player player = launchedCompanyPlayer("quarter-with-gap");
+        var company = companyRepository.findByPlayer(player).orElseThrow();
+        settlementService.processMonthly(player);
+        company.suspendOperations(0);
+        advanceToNextMonth(player);
+        settlementService.processMonthly(player);
+        assertThat(monthlyRepository.countByCompany(company)).isEqualTo(1);
+        assertThat(settlementService.contributeAndResume(player.getId(), 10_000_000_000L))
+                .contains("운영 재개");
+        advanceToNextMonth(player);
+        settlementService.processMonthly(player);
+        advanceToNextMonth(player);
+        settlementService.processMonthly(player);
+
+        var quarter = quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company).getFirst();
+        var months = monthlyRepository.findByCompanyOrderByPeriodIndexDesc(company);
+        long expectedOperatingCash = cashTransactionRepository.findByCompanyAndPeriodIndexBetweenOrderByIdAsc(
+                        company, months.getLast().getPeriodIndex(), quarter.getEndingPeriodIndex()).stream()
+                .filter(entry -> entry.getFlowType() == CompanyCashFlowType.OPERATING)
+                .mapToLong(entry -> entry.getAmount())
+                .sum();
+        assertThat(quarter.getOperatingCashFlow()).isEqualTo(expectedOperatingCash);
+        var detail = companyReportingService.reports(company).getFirst().lines();
+        assertThat(detail.stream().filter(line -> line.label().equals("구독매출")).findFirst().orElseThrow().value())
+                .isEqualTo(detail.stream().filter(line -> line.label().equals("총매출")).findFirst().orElseThrow().value());
+    }
+
+    @Test
+    void contributionBelowOneShareLeavesPersonalAndCompanyBalancesUnchanged() {
+        Player player = launchedCompanyPlayer("company-rights-issue-minimum");
+        var company = companyRepository.findByPlayer(player).orElseThrow();
+        long cash = player.getCash();
+        long corporateCash = company.getCorporateCash();
+        long shares = company.getIssuedShares();
+
+        assertThat(settlementService.contributeAndResume(player.getId(), 1)).contains("최소 1주");
+
+        assertThat(player.getCash()).isEqualTo(cash);
+        assertThat(company.getCorporateCash()).isEqualTo(corporateCash);
+        assertThat(company.getIssuedShares()).isEqualTo(shares);
+    }
+
+    @Test
     void playerContributionWithLegacyExternalSharesIssuesPlayerShares() {
         Player player = launchedCompanyPlayer("company-player-rights-issue");
         var company = companyRepository.findByPlayer(player).orElseThrow();
@@ -319,7 +404,7 @@ class CompanySettlementServiceTests {
                 company.getCorporateCash(), 0, 0));
 
         var valuation = financeService.recordQuarterlyValuation(
-                company, report, List.of(), settlementService.essentialMonthlyCost(company));
+                company, report, List.of(), settlementService.essentialMonthlyCost(company, player));
 
         assertThat(valuation.getTotalDebt()).isEqualTo(principal);
     }
@@ -354,7 +439,7 @@ class CompanySettlementServiceTests {
         ));
 
         var valuation = financeService.recordQuarterlyValuation(
-                company, current, List.of(), settlementService.essentialMonthlyCost(company));
+                company, current, List.of(), settlementService.essentialMonthlyCost(company, player));
 
         assertThat(valuation.getRevenueMultiple()).isEqualTo(7);
         assertThat(valuation.getIncomeValue()).isGreaterThan(valuation.getAssetValue());
@@ -370,7 +455,7 @@ class CompanySettlementServiceTests {
         CompanyBond bond = bondRepository.save(new CompanyBond(company, principal, interest, 0, 24));
         bond.markDefaulted();
         company.suspendOperations(operating, interest, principal);
-        long contribution = operating + interest + principal + settlementService.essentialMonthlyCost(company);
+        long contribution = operating + interest + principal + settlementService.essentialMonthlyCost(company, player);
         player.addCash(contribution);
 
         assertThat(settlementService.contributeAndResume(player.getId(), contribution))
@@ -444,6 +529,46 @@ class CompanySettlementServiceTests {
     }
 
     @Test
+    void essentialMonthlyCostIncludesBondInterestAndActiveContractMaintenance() {
+        Player player = launchedCompanyPlayer("company-essential-cost");
+        var company = companyRepository.findByPlayer(player).orElseThrow();
+        long baseCost = settlementService.essentialMonthlyCost(company, player);
+        int currentPeriod = (player.getYear() - 1) * 12 + player.getMonth() - 1;
+        long interest = 100_000_000L;
+        long monthlyFee = 300_000_000L;
+        bondRepository.save(new CompanyBond(company, 20_000_000_000L, interest,
+                currentPeriod, currentPeriod + 1));
+        var contract = new CompanyCustomerContract(
+                company, "maintenance-contract", "고객사", "테스트 구축",
+                CompanyCustomerContractType.TRIAL, 1, 0, 0, 0, 10, 10,
+                1_000_000_000L, 100_000_000L, monthlyFee, 6, 6);
+        contract.accept(10, 10);
+        assertThat(contract.advanceBuildMonth(true)).isTrue();
+        contract.activate();
+        customerContractRepository.save(contract);
+
+        assertThat(settlementService.essentialMonthlyCost(company, player))
+                .isEqualTo(baseCost + interest + 45_000_000L);
+    }
+
+    @Test
+    void publishesQuarterlyPerformanceWhenCashRunsOutAtQuarterClose() {
+        Player player = launchedCompanyPlayer("company-suspended-quarter-news");
+        var company = companyRepository.findByPlayer(player).orElseThrow();
+        for (int i = 0; i < 2; i++) {
+            settlementService.processMonthly(player);
+            advanceToNextMonth(player);
+        }
+        company.spendCorporateCash(company.getCorporateCash());
+
+        assertThat(settlementService.processMonthly(player)).contains("기업 운영중단");
+        var reports = quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company);
+        assertThat(reports).hasSize(1);
+        assertThat(companyNewsRepository.findByCompanyAndEventKey(
+                company, "performance-" + reports.getFirst().getQuarterSequence())).isPresent();
+    }
+
+    @Test
     void cashShortageSuspendsCompanyAndSufficientContributionResumesIt() {
         Player player = launchedCompanyPlayer("settlement-restart");
         var company = companyRepository.findByPlayer(player).orElseThrow();
@@ -461,14 +586,14 @@ class CompanySettlementServiceTests {
         assertThat(productProjectRepository.findByCompanyOrderByIdDesc(company).getFirst().getStatus())
                 .isEqualTo(com.game.buildingstory.domain.CompanyProductProjectStatus.FAILED);
         assertThat(company.getActiveMajorWorkCount()).isZero();
-        long required = company.getUnpaidSettlementAmount() + settlementService.essentialMonthlyCost(company);
+        long required = company.getUnpaidSettlementAmount() + settlementService.essentialMonthlyCost(company, player);
 
         String resumeNotice = settlementService.contributeAndResume(player.getId(), required);
 
         assertThat(resumeNotice).contains("운영 재개");
         assertThat(company.isOperationsSuspended()).isFalse();
         assertThat(company.getUnpaidSettlementAmount()).isZero();
-        assertThat(company.getCorporateCash()).isEqualTo(settlementService.essentialMonthlyCost(company));
+        assertThat(company.getCorporateCash()).isEqualTo(settlementService.essentialMonthlyCost(company, player));
     }
 
     @Test
@@ -813,6 +938,57 @@ class CompanySettlementServiceTests {
     }
 
     @Test
+    void importantScheduleShowsActionableItemsAcrossViewsAndHidesCompletedOnes() throws Exception {
+        Player player = launchedCompanyPlayer("일정점검");
+        gameService.completeStory(player.getId());
+        player.unlockStockContent();
+        var company = companyRepository.findByPlayer(player).orElseThrow();
+        assertThat(renderScheduleView(player, "city")).doesNotContain("id=\"important-schedule-title\"");
+        settleFirstQuarter(player);
+        assertThat(departmentService.establish(player.getId(), CompanyDepartmentType.STRATEGY_FINANCE))
+                .contains("출범 완료");
+        incidentRepository.deleteAll(incidentRepository.findByCompanyOrderByIdDesc(company));
+
+        npcListingService.process(player);
+        var listing = npcListings.findByPlayerOrderByTargetElapsedDayAsc(player).getFirst();
+        for (int i = 0; i < 370 && listing.getStage() != NpcCompanyListingStage.OFFER_CONFIRMED; i++) {
+            player.advanceDay();
+            npcListingService.process(player);
+        }
+        assertThat(listing.getStage()).isEqualTo(NpcCompanyListingStage.OFFER_CONFIRMED);
+        while (player.getElapsedDays() < listing.getTargetElapsedDay() - 6) {
+            player.advanceDay();
+        }
+        int period = (player.getYear() - 1) * 12 + player.getMonth() - 1;
+        var bond = bondRepository.save(new CompanyBond(company, 20_000_000_000L, 50_000_000L, 0, period + 1));
+        var incident = incidentRepository.save(new CompanyServiceIncident(company,
+                CompanyServiceIncidentSeverity.MAJOR, false, 1, 500, 90_000_000L, 5, 5, 0));
+        player.addSecuritiesCash(1_000_000_000L);
+        player.pause();
+
+        String city = renderScheduleView(player, "city");
+        String stocks = renderScheduleView(player, "stocks");
+        String dashboard = renderScheduleView(player, "company");
+        for (String html : List.of(city, stocks, dashboard)) {
+            assertThat(html).contains("id=\"important-schedule-title\"", "#notice-ipo", "#notice-bond",
+                    "#notice-incident", "상장 D-6");
+        }
+        assertThat(stocks).contains("data-stock-ipo-dialog");
+        assertThat(dashboard).contains("data-schedule-target=\"notice-bond\"", "data-schedule-target=\"notice-incident\"");
+
+        bond.repay();
+        incident.resolveMajor(CompanyServiceIncidentResolution.EMERGENCY_RECOVERY);
+        listing.subscribe(1, listing.getOfferPrice(), 20_000L);
+        assertThat(renderScheduleView(player, "city")).doesNotContain("id=\"important-schedule-title\"");
+    }
+
+    private String renderScheduleView(Player player, String view) throws Exception {
+        return mockMvc.perform(get("/main").param("view", view).session(companySession(player)))
+                .andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
     void launchedCompanyPageRendersAfterServiceTransactionsClose() throws Exception {
@@ -995,7 +1171,7 @@ class CompanySettlementServiceTests {
                             company.getMonthlyRecurringRevenue(),
                             company.getPaidUsers(),
                             settlementService.monthlyPayroll(company),
-                            settlementService.essentialMonthlyCost(company)
+                            settlementService.essentialMonthlyCost(company, player)
                     )
                     .isFalse();
 
@@ -1072,9 +1248,13 @@ class CompanySettlementServiceTests {
         int capacityShortageMonths = 0;
         int firstOwnNetworkMonth = 0;
         int firstCloudUpgradeMonth = 0;
+        int firstProfitableMonth = 0;
 
         for (int month = 0; month < 72; month++) {
             settlementService.processMonthly(player);
+            if (firstProfitableMonth == 0 && settlementService.monthlySettlements(company).getFirst().getNetIncome() >= 0) {
+                firstProfitableMonth = month + 1;
+            }
             assertThat(company.isOperationsSuspended())
                     .as(
                             "month %s must finish without exhausting corporate cash "
@@ -1089,7 +1269,7 @@ class CompanySettlementServiceTests {
                             company.getProductCompleteness(),
                             company.getPrototypeBenchmark(),
                             companyMarketService.snapshot(company).marketBenchmark(),
-                            settlementService.essentialMonthlyCost(company),
+                            settlementService.essentialMonthlyCost(company, player),
                             company.getCloudPlanType()
                     )
                     .isFalse();
@@ -1124,6 +1304,8 @@ class CompanySettlementServiceTests {
         assertThat(company.getPaidUsers()).isGreaterThan(400_000);
         assertThat(infrastructure.network().capacity()).isPositive();
         assertThat(infrastructure.utilizationPercent()).isLessThanOrEqualTo(105);
+        assertThat(firstProfitableMonth).isPositive();
+        System.out.printf("COMPANY_BALANCE firstNonLossMonth=%d minCash=%d%n", firstProfitableMonth, minimumCash);
 
         System.out.printf(
                 "ACTUAL_COMPANY_CAPACITY_SIMULATION months=%d cash=%d marketUsers=%d paidUsers=%d "
@@ -1541,7 +1723,7 @@ class CompanySettlementServiceTests {
                 && snapshot.utilizationPercent() >= 70
                 && opportunity.available()
                 && company.getCorporateCash() - opportunity.step().totalCost()
-                >= settlementService.essentialMonthlyCost(company) * 9) {
+                >= settlementService.essentialMonthlyCost(company, player) * 9) {
             constructionService.startNext(player.getId());
             return;
         }
@@ -1554,7 +1736,7 @@ class CompanySettlementServiceTests {
         }
         long targetCapacity = Math.round(snapshot.demand() * 1.25);
         for (CompanyCloudPlan plan : CompanyCloudPlan.values()) {
-            long projectedEssentialCost = settlementService.essentialMonthlyCost(company)
+            long projectedEssentialCost = settlementService.essentialMonthlyCost(company, player)
                     - infrastructureService.monthlyCloudCost(company)
                     + infrastructureService.monthlyCloudCost(company, plan);
             if (plan.ordinal() > snapshot.plan().ordinal()

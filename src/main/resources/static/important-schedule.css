@@ -1,0 +1,153 @@
+.important-schedule {
+    --schedule-surface: var(--company-surface, var(--stock-surface, var(--panel)));
+    --schedule-tint: var(--company-surface-2, var(--stock-surface-2, #f2f7fb));
+    --schedule-text: var(--company-text, var(--stock-text, var(--ink)));
+    --schedule-muted: var(--company-muted, var(--stock-muted, var(--muted)));
+    --schedule-line: var(--company-line, var(--stock-line, var(--line)));
+    --schedule-blue: #1d59ac;
+    --schedule-amber: #865000;
+    --schedule-red: #ad2d40;
+    display: flex;
+    align-items: stretch;
+    margin: 0 0 12px;
+    overflow: hidden;
+    border: 1px solid var(--schedule-line);
+    border-radius: 6px;
+    background: var(--schedule-surface);
+    color: var(--schedule-text);
+}
+
+html[data-city-theme="dark"] .important-schedule {
+    --schedule-surface: var(--city-surface, #1c1d22);
+    --schedule-tint: var(--city-surface-2, #25272e);
+    --schedule-text: var(--city-text, #f1f5f9);
+    --schedule-muted: var(--city-muted, #9aa4b2);
+    --schedule-line: var(--city-line, rgba(255, 255, 255, 0.12));
+    --schedule-blue: #79b9ff;
+    --schedule-amber: #ffc977;
+    --schedule-red: #ff8b9b;
+}
+
+html[data-stock-theme="dark"] .view-stocks .important-schedule,
+html[data-company-theme="dark"] .view-company .important-schedule {
+    --schedule-blue: #79b9ff;
+    --schedule-amber: #ffc977;
+    --schedule-red: #ff8b9b;
+}
+
+.important-schedule-heading {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 13px;
+    background: var(--schedule-tint);
+    border-right: 1px solid var(--schedule-line);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.important-schedule-heading svg {
+    color: var(--schedule-blue);
+}
+
+.important-schedule-heading span {
+    min-width: 19px;
+    padding: 2px 4px;
+    border: 1px solid var(--schedule-line);
+    border-radius: 4px;
+    color: var(--schedule-muted);
+    font-size: 10px;
+    text-align: center;
+}
+
+.important-schedule > ul {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.important-schedule li {
+    flex: 1 1 220px;
+    min-width: 0;
+}
+
+.important-schedule-item {
+    --schedule-accent: var(--schedule-blue);
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) max-content 15px;
+    align-items: center;
+    gap: 8px;
+    min-height: 54px;
+    height: 100%;
+    padding: 6px 11px;
+    border-right: 1px solid var(--schedule-line);
+    color: var(--schedule-text);
+    text-decoration: none;
+}
+
+.important-schedule li:last-child .important-schedule-item {
+    border-right: 0;
+}
+
+.important-schedule-item[data-tone="soon"] { --schedule-accent: var(--schedule-amber); }
+.important-schedule-item[data-tone="urgent"] { --schedule-accent: var(--schedule-red); }
+
+.important-schedule-item:hover {
+    background: var(--schedule-tint);
+}
+
+.important-schedule-item:focus-visible {
+    outline: 2px solid var(--schedule-blue);
+    outline-offset: -2px;
+}
+
+.important-schedule-icon,
+.important-schedule-timing {
+    color: var(--schedule-accent);
+    background: color-mix(in srgb, var(--schedule-accent) 10%, var(--schedule-surface));
+    border-radius: 4px;
+}
+
+.important-schedule-icon {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+}
+
+.important-schedule-copy {
+    display: grid;
+    gap: 2px;
+    overflow-wrap: anywhere;
+}
+
+.important-schedule-copy strong {
+    color: var(--schedule-text);
+    font-size: 13px;
+    font-weight: 700;
+}
+.important-schedule-copy small { font-size: 11px; color: var(--schedule-muted); }
+
+.important-schedule-timing {
+    padding: 3px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.important-schedule-arrow { color: var(--schedule-muted); }
+
+@media (max-width: 760px) {
+    .important-schedule { display: block; }
+    .important-schedule-heading { border: 0; padding: 7px 10px; }
+    .important-schedule > ul { display: block; }
+    .important-schedule-item {
+        border-right: 0;
+        border-top: 1px solid var(--schedule-line);
+    }
+}

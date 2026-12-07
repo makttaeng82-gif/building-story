@@ -8,8 +8,8 @@ class StockCompanyNewsCatalogTests {
     private final StockCompanyNewsCatalog catalog = new StockCompanyNewsCatalog(new StockCatalog());
 
     @Test
-    void catalogContainsSixDistinctEventsPerCompanyAndThreeVariantsPerEvent() {
-        assertThat(catalog.all()).hasSize(186);
+    void catalogContainsAtLeastSixDistinctEventsPerCompanyAndThreeVariantsPerEvent() {
+        assertThat(catalog.all()).hasSize(351);
         assertThat(catalog.all()).extracting(StockCompanyNewsDefinition::key).doesNotHaveDuplicates();
         assertThat(catalog.all()).allSatisfy(definition -> {
             assertThat(definition.variants()).hasSize(3);
@@ -19,7 +19,8 @@ class StockCompanyNewsCatalogTests {
         });
         assertThat(catalog.all().stream().map(StockCompanyNewsDefinition::stockKey).distinct()).hasSize(31);
         catalog.all().stream().map(StockCompanyNewsDefinition::stockKey).distinct().forEach(stockKey ->
-                assertThat(catalog.all()).filteredOn(event -> event.stockKey().equals(stockKey)).hasSize(6)
+                assertThat(catalog.all().stream().filter(event -> event.stockKey().equals(stockKey)).count())
+                        .isGreaterThanOrEqualTo(11)
         );
     }
 }

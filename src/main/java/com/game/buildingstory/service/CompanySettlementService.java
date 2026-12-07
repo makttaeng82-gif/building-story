@@ -134,8 +134,8 @@ public class CompanySettlementService {
                                 Math.addExact(shortTermFinancials.cost(), contractFinancials.cost()),
                                 incidentFinancials.cost())));
         long operatingProfit = totalRevenue - operatingExpenses;
-        long tax = quarterlyTaxIfDue(company, operatingProfit);
         var bondObligation = companyFinanceService.prepareMonthlyObligation(company, periodIndex);
+        long tax = quarterlyTaxIfDue(company, operatingProfit - bondObligation.interest());
         long operatingCashOut = Math.addExact(operatingExpenses, tax);
         long openingCash = company.getCorporateCash();
 
@@ -226,6 +226,7 @@ public class CompanySettlementService {
                 createQuarterlyReportIfDue(company, settlement);
 
         if (company.isOperationsSuspended()) {
+            quarterlyReport.ifPresent(report -> newsService.recordQuarterlyPerformance(company, report));
             player.pause();
             return "법인현금 고갈 · 기업 운영중단 · 미지급 " + unpaidAmount + "원";
         }
@@ -244,7 +245,7 @@ public class CompanySettlementService {
                 incidentResult.customerImpact());
         var workforceResult = workforceService.processWorkforceMonth(company);
         var organizationResult = companyOrganizationService.processSuccessfulMonth(
-                company, essentialMonthlyCost(company));
+                company, essentialMonthlyCost(company, player));
         companySecretaryService.processSuccessfulMonth(company);
         String ipoNotice = companyIpoService.processSuccessfulMonth(company);
         newsService.recordMonthlyEvents(
@@ -283,11 +284,17 @@ public class CompanySettlementService {
         }
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
-        if (!player.spendCash(amount)) {
+        if (player.getCash() < amount) {
             return "개인 현금이 부족함";
         }
         boolean wasSuspended = company.isOperationsSuspended();
         long issuedPlayerShares = companyFinanceService.applyPlayerContribution(company, amount);
+        if (issuedPlayerShares == 0) {
+            return "유상증자 금액은 최소 1주 발행 가격 이상이어야 합니다.";
+        }
+        if (!player.spendCash(amount)) {
+            throw new IllegalStateException("유상증자 검증 후 개인 현금을 차감할 수 없습니다.");
+        }
         cashLedgerService.recordApplied(
                 company,
                 "capital:" + player.getElapsedDays() + ":" + company.getPaidInCapital(),
@@ -301,7 +308,7 @@ public class CompanySettlementService {
         long unpaidOperating = company.getUnpaidOperatingAmount();
         long unpaidBondInterest = company.getUnpaidBondInterestAmount();
         long unpaidBondPrincipal = company.getUnpaidBondPrincipalAmount();
-        boolean resumed = company.resumeOperations(essentialMonthlyCost(company));
+        boolean resumed = company.resumeOperations(essentialMonthlyCost(company, player));
         if (resumed) {
             companyFinanceService.resolveDefaultedBonds(company);
             recordResumedPayment(company, player.getElapsedDays(), "operating",
@@ -357,12 +364,17 @@ public class CompanySettlementService {
 
     @Transactional(readOnly = true)
     public List<CompanyMonthlySettlement> monthlySettlements(PlayerCompany company) {
-        return monthlyRepository.findByCompanyOrderByPeriodIndexDesc(company);
+        return monthlyRepository.findTop2ByCompanyOrderByPeriodIndexDesc(company);
     }
 
     @Transactional(readOnly = true)
     public List<CompanyQuarterlyReport> quarterlyReports(PlayerCompany company) {
-        return quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company);
+        return quarterlyRepository.findTop2ByCompanyOrderByQuarterSequenceDesc(company);
+    }
+
+    @Transactional(readOnly = true)
+    public long quarterlyReportCount(PlayerCompany company) {
+        return quarterlyRepository.countByCompany(company);
     }
 
     @Transactional(readOnly = true)
@@ -374,14 +386,22 @@ public class CompanySettlementService {
     }
 
     @Transactional(readOnly = true)
-    public long essentialMonthlyCost(PlayerCompany company) {
+    public long essentialMonthlyCost(PlayerCompany company, Player player) {
+        return essentialMonthlyCostForPeriod(company, periodIndex(player) + 1);
+    }
+
+    private long essentialMonthlyCostForPeriod(PlayerCompany company, int nextPeriodIndex) {
         var pendingPlan = company.getPendingCloudPlanType();
         long cloudCost = infrastructureService.monthlyInfrastructureCost(company);
         if (pendingPlan != null) {
             cloudCost = Math.subtractExact(cloudCost, infrastructureService.monthlyCloudCost(company));
             cloudCost = Math.addExact(cloudCost, infrastructureService.monthlyCloudCost(company, pendingPlan));
         }
-        return Math.addExact(monthlyPayroll(company), cloudCost);
+        long nextMonthInterest = companyFinanceService.prepareMonthlyObligation(company,
+                nextPeriodIndex).interest();
+        long maintenanceCost = customerContractService.monthlyMaintenanceCost(company);
+        return Math.addExact(Math.addExact(monthlyPayroll(company), cloudCost),
+                Math.addExact(nextMonthInterest, maintenanceCost));
     }
 
     @Transactional(readOnly = true)
@@ -438,17 +458,21 @@ public class CompanySettlementService {
                         * executionRatio));
     }
 
-    private long quarterlyTaxIfDue(PlayerCompany company, long currentOperatingProfit) {
+    private long quarterlyTaxIfDue(PlayerCompany company, long currentPretaxProfit) {
         long completedMonths = monthlyRepository.countByCompany(company);
         if ((completedMonths + 1) % 3 != 0) {
             return 0;
         }
-        long previousOperatingProfit = monthlyRepository.findTop3ByCompanyOrderByPeriodIndexDesc(company).stream()
+        long previousPretaxProfit = monthlyRepository.findTop3ByCompanyOrderByPeriodIndexDesc(company).stream()
                 .limit(2)
-                .mapToLong(CompanyMonthlySettlement::getOperatingProfit)
+                .mapToLong(month -> month.getOperatingProfit() - month.getFinancingCost())
                 .sum();
-        long quarterProfit = Math.addExact(previousOperatingProfit, currentOperatingProfit);
-        return quarterProfit <= 0 ? 0 : Math.multiplyExact(quarterProfit, CORPORATE_TAX_PERCENT) / 100;
+        long quarterProfit = Math.addExact(previousPretaxProfit, currentPretaxProfit);
+        if (quarterProfit <= 0) {
+            return 0;
+        }
+        long baseTax = Math.multiplyExact(quarterProfit, CORPORATE_TAX_PERCENT) / 100;
+        return Math.max(0L, Math.round(baseTax * companySecretaryService.corporateTaxMultiplier(company)));
     }
 
     private Optional<CompanyQuarterlyReport> createQuarterlyReportIfDue(
@@ -464,7 +488,7 @@ public class CompanySettlementService {
         long operatingProfit = quarter.stream().mapToLong(CompanyMonthlySettlement::getOperatingProfit).sum();
         long tax = quarter.stream().mapToLong(CompanyMonthlySettlement::getCorporateTax).sum();
         long netIncome = quarter.stream().mapToLong(CompanyMonthlySettlement::getNetIncome).sum();
-        int firstPeriodIndex = current.getPeriodIndex() - 2;
+        int firstPeriodIndex = quarter.getLast().getPeriodIndex();
         var cashTransactions = cashTransactionRepository
                 .findByCompanyAndPeriodIndexBetweenOrderByIdAsc(
                         company, firstPeriodIndex, current.getPeriodIndex());
@@ -480,9 +504,16 @@ public class CompanySettlementService {
                 .filter(transaction -> transaction.getFlowType() == CompanyCashFlowType.FINANCING)
                 .mapToLong(transaction -> transaction.getAmount())
                 .sum();
+        List<CompanyQuarterlyReport> existingReports = quarterlyRepository.findTop2ByCompanyOrderByQuarterSequenceDesc(company);
+        if (!existingReports.isEmpty() && existingReports.get(0).getEndingPeriodIndex() == current.getPeriodIndex()) {
+            return Optional.of(existingReports.get(0));
+        }
+        int nextQuarterSequence = existingReports.isEmpty()
+                ? (int) (settledMonths / 3)
+                : Math.max((int) (settledMonths / 3), existingReports.get(0).getQuarterSequence() + 1);
         CompanyQuarterlyReport report = quarterlyRepository.save(new CompanyQuarterlyReport(
                 company,
-                (int) (settledMonths / 3),
+                nextQuarterSequence,
                 current.getPeriodIndex(),
                 revenue,
                 revenue - operatingProfit,
@@ -504,7 +535,7 @@ public class CompanySettlementService {
                 company,
                 report,
                 monthlyRepository.findByCompanyOrderByPeriodIndexDesc(company),
-                essentialMonthlyCost(company)
+                essentialMonthlyCostForPeriod(company, current.getPeriodIndex() + 1)
         );
         companyGrowthService.evaluateAndPromote(company);
         return Optional.of(report);

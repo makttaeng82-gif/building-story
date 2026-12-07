@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="spotlightTutorial"
+     class="spotlight-tutorial-root"
+     id="spotlight-tutorial-root"
+     data-spotlight-tutorial
+     th:attr="data-tutorial-player=${player.id},data-tutorial-auto-eligible=${viewMode == 'city' && player.elapsedDays <= 1 && activeEvent == null && activeAuction == null}"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="spotlight-tutorial-title"
+     hidden>
+    <div class="spotlight-backdrop-shield" data-spotlight-shield aria-hidden="true"></div>
+    <div class="spotlight-highlight-box" data-spotlight-box hidden aria-hidden="true"></div>
+
+    <section class="spotlight-card" data-spotlight-card>
+        <header class="spotlight-card-header">
+            <div class="spotlight-card-meta">
+                <strong data-spotlight-mode>튜토리얼</strong>
+                <span>시간 멈춤 중</span>
+            </div>
+            <button type="button" class="spotlight-close-btn" data-spotlight-close aria-label="튜토리얼 닫기">닫기 ×</button>
+        </header>
+
+        <div class="spotlight-step-counter" data-spotlight-counter>1 / 8</div>
+        <h3 class="spotlight-title" id="spotlight-tutorial-title" data-spotlight-title>시간 진행과 일시정지</h3>
+        <p class="spotlight-desc" data-spotlight-desc></p>
+        <p class="spotlight-note">이 안내를 보는 동안에는 시간이 멈춥니다. 강조된 버튼을 대신 눌러 주지는 않습니다.</p>
+
+        <dl class="spotlight-rows" data-spotlight-rows></dl>
+
+        <div class="spotlight-options">
+            <label class="spotlight-checkbox">
+                <input type="checkbox" data-spotlight-no-auto>
+                <span>부동산 튜토리얼 자동으로 열지 않기</span>
+            </label>
+            <label class="spotlight-checkbox">
+                <input type="checkbox" data-spotlight-feature-tips>
+                <span>기능별 첫 사용 안내 (주식·기업 화면 첫 진입 시)</span>
+            </label>
+            <button type="button" class="spotlight-reset-tips-btn" data-spotlight-reset-tips>기능 안내 기록 초기화</button>
+        </div>
+
+        <footer class="spotlight-footer">
+            <button type="button" class="spotlight-prev-btn" data-spotlight-prev>이전</button>
+            <button type="button" class="spotlight-next-btn" data-spotlight-next>다음</button>
+        </footer>
+    </section>
+</div>
+</body>
+</html>

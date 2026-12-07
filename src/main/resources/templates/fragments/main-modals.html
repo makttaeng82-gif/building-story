@@ -11,81 +11,92 @@
             <div class="section-head">
                 <div>
                     <h2>보유 비서 목록</h2>
-                    <p>고용 조건을 달성한 비서는 여기서 고용 가능</p>
+                    <p>모달이 열린 동안 시간이 자동 정지됩니다 · 일시정지 중에도 배치·선물·교육 가능</p>
                 </div>
                 <button id="secretaryModalClose" type="button">닫기</button>
             </div>
+            <div class="secretary-readiness-banner"
+                 th:with="readyCount=${@gameService.readySecretaryCount(player)}, totalSalary=${@gameService.totalSecretaryMonthlySalary(player)}">
+                <div class="secretary-readiness-col">
+                    <div class="secretary-readiness-head">
+                        <strong>🏢 기업 설립 준비 · 비서 육성 <span th:text="${readyCount} + ' / 6명'">0 / 6명</span></strong>
+                        <span class="secretary-readiness-pct" th:text="${readyCount * 100 / 6} + '%'">0%</span>
+                    </div>
+                    <div class="skill-meter"><span th:style="'width:' + ${readyCount * 100 / 6} + '%'"></span></div>
+                    <small>비서 6명 전원 <b>숙련도 30 · 호감도 30</b> 달성 시 기업 설립 가능 · 배치 도시 매월 1일 +1 및 15일마다 실무 교육으로 숙련도 성장</small>
+                </div>
+                <div class="secretary-salary-summary">
+                    <span>월 총 비서 급여</span>
+                    <strong th:text="${@moneyText.format(totalSalary)}">0원</strong>
+                    <small>미배치(대기) 중에도 매월 15일 정상 지급</small>
+                </div>
+            </div>
             <div class="secretary-list">
                 <article class="secretary-card" th:each="secretary : ${secretarySpecs}"
-                         th:with="owned=${@gameService.ownedSecretary(player, secretary).orElse(null)}, secretaryOwned=${owned != null}, secretaryHireable=${@gameService.canHireSecretary(player, secretary)}, companyAssigned=${secretaryOwned && @gameService.isSecretaryAssignedToCompany(player, owned)}"
+                         th:with="profile=${@secretaryDisplay.profile(player, secretary.key())}, owned=${@gameService.ownedSecretary(player, secretary).orElse(null)}, secretaryOwned=${owned != null}, secretaryHireable=${@gameService.canHireSecretary(player, secretary)}, companyAssigned=${secretaryOwned && @gameService.isSecretaryAssignedToCompany(player, owned)}"
+                         th:attr="data-secretary-card-id=${owned != null ? owned.id : secretary.key()}"
                          th:classappend="${!secretaryOwned && !secretaryHireable} ? ' locked-secretary'">
-                    <img class="secretary-thumb" th:src="${secretary.imagePath()}" th:alt="${secretary.name()} + ' 비서 이미지'">
-                    <div>
+                    <img class="secretary-thumb" th:src="${profile.imagePath()}" th:alt="${profile.name()} + ' 비서 이미지'">
+                    <div class="secretary-card-body">
                         <div class="secretary-status-row">
-                            <span class="badge" th:classappend="${secretaryOwned} ? ' good'"
-                                  th:text="${secretaryOwned ? (companyAssigned ? '기업배치' : (owned.assignedCity == null ? '보유중 · 미배치' : '보유중 · ' + owned.assignedCity + ' 배치')) : (secretaryHireable ? '고용 가능' : '조건 미달')}">상태</span>
+                            <span class="badge"
+                                  th:classappend="${secretaryOwned ? (companyAssigned ? ' good' : (owned.assignedCity == null ? ' warn' : ' good')) : ''}"
+                                  th:text="${secretaryOwned ? (companyAssigned ? '기업근무' : (owned.assignedCity == null ? '⚠️ 대기 중 · 월급 유지 (성장 정지)' : '보유중 · ' + owned.assignedCity + ' 배치')) : (secretaryHireable ? '고용 가능' : '조건 미달')}">상태</span>
+                            <span class="badge secretary-ready-pill" th:if="${secretaryOwned && owned.proficiency >= 30 && owned.affinity >= 30}">육성 완료 ✓</span>
                             <span class="badge" th:text="'숙련도 ' + ${secretaryOwned ? owned.proficiency : secretary.baseProficiency()} + '/30 · 호감도 ' + ${secretaryOwned ? owned.affinity : 1} + '/30'">숙련도</span>
                         </div>
                         <h3>
-                            <span th:text="${secretary.name()} + ' - ' + ${secretary.origin()}">비서명</span>
-                            <button class="help-dot" type="button" th:attr="aria-controls='main-secretary-hire-' + ${secretary.key()}">?</button>
+                            <span th:text="${profile.label()}">비서명</span>
                         </h3>
-                        <div class="help-detail help-popover" th:id="'main-secretary-hire-' + ${secretary.key()}" hidden>
-                            <p th:text="'입주조건: ' + ${@gameService.secretaryMoveInConditionText(secretary)}">입주조건</p>
-                            <p th:text="'고용조건: ' + ${@gameService.secretaryHireConditionText(secretary)}">고용조건</p>
-                        </div>
-                        <dl>
+                        <dl class="secretary-spec-list">
                             <div>
-                                <dt>월급 <button class="help-dot" type="button" th:attr="aria-controls='main-secretary-salary-' + ${secretary.key()}">?</button></dt>
+                                <dt>월급</dt>
                                 <dd th:text="${@moneyText.format(secretary.monthlySalaryForProficiency(secretaryOwned ? owned.proficiency : secretary.baseProficiency()))}">월급</dd>
                             </div>
-                            <div class="help-detail help-popover dl-detail" th:id="'main-secretary-salary-' + ${secretary.key()}" hidden>
-                                <p th:text="${secretary.salaryDetail()}">월급 상세</p>
-                            </div>
-                            <div><dt>기본 효과</dt><dd th:text="${secretary.effect()}">효과</dd></div>
-                            <div><dt>특수효과</dt><dd th:text="${secretary.specialEffectSummary()}">특수효과</dd></div>
                             <div>
-                                <dt>숙련도 <button class="help-dot" type="button" th:attr="aria-controls='main-secretary-growth-' + ${secretary.key()}">?</button></dt>
-                                <dd th:text="${secretaryOwned ? owned.proficiency : secretary.baseProficiency()} + '/30'">숙련도</dd>
+                                <dt>특수효과</dt>
+                                <dd th:text="${secretaryOwned ? @gameService.appliedSecretarySpecialEffectSummary(owned) : secretary.specialEffectSummary()}">특수효과</dd>
                             </div>
-                            <div class="help-detail help-popover dl-detail" th:id="'main-secretary-growth-' + ${secretary.key()}" hidden>
-                                <p th:text="${secretary.growthDetail()}">숙련도 상세</p>
-                            </div>
-                            <div>
-                                <dt>호감도 <button class="help-dot" type="button" th:attr="aria-controls='main-secretary-affinity-' + ${secretary.key()}">?</button></dt>
-                                <dd th:text="${secretaryOwned ? owned.affinity : 1} + '/30'">1/30</dd>
-                            </div>
-                            <div class="help-detail help-popover dl-detail" th:id="'main-secretary-affinity-' + ${secretary.key()}" hidden>
-                                <p th:text="${secretary.specialEffectDetail()}">호감도 상세</p>
+                            <div th:if="${!companyAssigned}">
+                                <dt>기본 효과</dt>
+                                <dd th:text="${secretary.effect()}">효과</dd>
                             </div>
                         </dl>
                         <form method="post" th:action="@{/secretaries/{key}/hire(key=${secretary.key()})}" th:if="${!secretaryOwned}">
-                            <button type="submit" th:disabled="${player.paused || !secretaryHireable}" th:text="${player.paused ? '일시정지' : '고용'}">고용</button>
+                            <button type="submit" th:disabled="${!secretaryHireable}">고용</button>
                         </form>
                         <div class="secretary-assignment" th:if="${secretaryOwned}">
                             <div class="secretary-action-row">
-                                <form method="post" th:action="@{/owned-secretaries/{id}/assign(id=${owned.id})}">
+                                <form th:if="${!companyAssigned}" method="post" th:action="@{/owned-secretaries/{id}/assign(id=${owned.id})}" class="secretary-city-assign-form">
                                     <select name="city">
                                         <option th:each="city : ${cities}" th:if="${cityUnlocks.get(city) == true}" th:value="${city}" th:text="${city}" th:selected="${owned.assignedCity == city}" th:disabled="${!@gameService.canAssignSecretaryToCity(player, owned, city)}">도시</option>
                                     </select>
-                                    <button class="secondary" type="submit" th:disabled="${player.paused}" th:text="${player.paused ? '일시정지' : '배치'}">배치</button>
+                                    <button class="secondary" type="submit">배치</button>
                                 </form>
-                                <button class="secondary gift-modal-open" type="button" th:disabled="${player.paused}" th:attr="data-gift-modal='gift-modal-' + ${owned.id}">선물</button>
+                                <button class="secondary gift-modal-open" type="button" th:attr="data-gift-modal='gift-modal-' + ${owned.id}">선물</button>
+                                <form method="post" th:action="@{/owned-secretaries/{id}/train(id=${owned.id})}"
+                                      th:with="trainCost=${@gameService.secretaryTrainingCost(owned)}, trainDaysLeft=${owned.trainCooldownDaysLeft(player.elapsedDays)}, canTrain=${owned.proficiency < 30 && trainDaysLeft == 0 && player.cash >= trainCost}">
+                                    <button class="secondary secretary-train-btn" type="submit"
+                                            th:disabled="${!canTrain}"
+                                            th:title="'15일 쿨타임 · 숙련도 경험치 +2 (비용 ' + ${@moneyText.format(trainCost)} + ')'"
+                                            th:text="${owned.proficiency >= 30 ? '숙련도 MAX' : (trainDaysLeft > 0 ? '교육 D-' + trainDaysLeft : '📚 교육 · ' + @moneyText.format(trainCost))}">📚 교육</button>
+                                </form>
                             </div>
                             <form method="post" th:action="@{/owned-secretaries/{id}/unassign(id=${owned.id})}" th:if="${owned.assignedCity != null}">
-                                <button class="secondary" type="submit" th:disabled="${player.paused}" th:text="${player.paused ? '일시정지' : '배치 제외'}">배치 제외</button>
+                                <button class="secondary" type="submit"
+                                        th:text="${playerCompany != null ? '기업 근무로 전환' : '대기 전환 (월급 유지)'}">대기 전환 (월급 유지)</button>
                             </form>
                         </div>
                         <div class="gift-select-popover" th:if="${secretaryOwned}" th:id="'gift-modal-' + ${owned.id}" hidden>
                             <div class="section-head">
                                 <div>
-                                    <h3 th:text="${secretary.name()} + ' 선물'">선물</h3>
+                                    <h3 th:text="${profile.name()} + ' 선물'">선물</h3>
                                     <p th:text="'현재 호감도 ' + ${owned.affinity} + '/30'">호감도</p>
                                     <p th:text="'호감도 경험치 ' + ${owned.affinityExperience} + '/' + ${owned.requiredAffinityExperience}">호감도 경험치</p>
                                 </div>
                                 <button class="secondary gift-modal-close" type="button">닫기</button>
                             </div>
-                            <form class="gift-give-row confirm-form" method="post" th:each="gift : ${giftItems}" th:action="@{/owned-secretaries/{id}/gifts(id=${owned.id})}" th:with="ownedQuantity=${@gameService.ownedGiftQuantity(player, gift)}, maxGiftQuantity=${@gameService.maxGiftQuantityForSecretary(player, owned, gift)}, giftUsable=${maxGiftQuantity > 0}" th:attr="data-confirm-title='선물 확인', data-confirm-message=${secretary.name()} + '에게 ' + ${gift.name()} + ' 선물?'">
+                            <form class="gift-give-row confirm-form" method="post" th:each="gift : ${giftItems}" th:action="@{/owned-secretaries/{id}/gifts(id=${owned.id})}" th:with="ownedQuantity=${@gameService.ownedGiftQuantity(player, gift)}, maxGiftQuantity=${@gameService.maxGiftQuantityForSecretary(player, owned, gift)}, giftUsable=${maxGiftQuantity > 0}" th:attr="data-confirm-title='선물 확인', data-confirm-message=${profile.name()} + '에게 ' + ${gift.name()} + ' 선물?'">
                                 <img class="shop-image gift-image" th:src="${gift.imagePath()}" th:alt="${gift.name()} + ' 이미지'">
                                 <strong th:text="${gift.name()}">선물</strong>
                                 <span th:text="'보유 ' + ${ownedQuantity}">보유</span>
@@ -99,6 +110,8 @@
                     <div class="secretary-lock-overlay" th:if="${!secretaryOwned && !secretaryHireable}">
                         <span class="lock-icon" aria-hidden="true"></span>
                         <strong>해금 필요</strong>
+                        <small class="secretary-lock-condition"
+                               th:text="'평판 ' + ${#numbers.formatInteger(secretary.requiredReputation(), 1, 'COMMA')} + ' 이상 · ' + ${secretary.unlockNote()}">해금 조건</small>
                     </div>
                 </article>
             </div>
@@ -116,12 +129,13 @@
         </section>
     </div>
 
-    <div th:if="${secretaryOffer != null && activeEvent == null && activeAuction == null}" class="event-modal-backdrop">
+    <div th:if="${secretaryOffer != null && activeEvent == null && activeAuction == null}" class="event-modal-backdrop"
+         th:with="offerProfile=${@secretaryDisplay.profile(player, secretaryOffer.key())}">
         <section class="event-modal">
-            <img class="event-image" th:src="${secretaryOffer.imagePath()}" alt="비서 이미지">
+            <img class="event-image" th:src="${offerProfile.imagePath()}" alt="비서 이미지">
             <div class="event-copy">
                 <span class="badge good">비서 고용 제안</span>
-                <h2 th:text="${secretaryOffer.name()} + ' 고용 가능'">비서 고용 가능</h2>
+                <h2 th:text="${offerProfile.label()} + ' 고용 가능'">비서 고용 가능</h2>
                 <p th:text="${secretaryOffer.effect()} + ' · ' + ${secretaryOffer.specialEffectSummary()} + ' · 월급 ' + ${@moneyText.format(secretaryOffer.monthlySalaryForProficiency(secretaryOffer.baseProficiency()))}">비서 정보</p>
                 <form method="post" th:action="@{/secretaries/{key}/hire(key=${secretaryOffer.key()})}">
                     <button type="submit" th:disabled="${player.paused}" th:text="${player.paused ? '일시정지' : '고용하기'}">고용하기</button>
@@ -192,24 +206,74 @@
         </section>
     </div>
 
-    <div th:if="${activeEvent != null}" class="event-modal-backdrop">
+    <div th:if="${activeEvent != null}" class="event-modal-backdrop"
+         th:with="eventProfile=${@secretaryDisplay.eventProfile(player, activeEvent)}, eventImage=${eventProfile != null ? eventProfile.imagePath() : activeEvent.imageLabel}">
         <section class="event-modal">
-            <img th:if="${#strings.startsWith(activeEvent.imageLabel, '/')}" class="event-image" th:src="${activeEvent.imageLabel}" alt="이벤트 이미지">
-            <div th:if="${activeEvent.imageLabel == 'EMPTY_SECRETARY_EVENT_IMAGE'}" class="event-image event-image-empty"></div>
-            <div th:if="${!#strings.startsWith(activeEvent.imageLabel, '/') && activeEvent.imageLabel != 'EMPTY_SECRETARY_EVENT_IMAGE'}" class="event-image" th:text="${activeEvent.imageLabel}">AI 이벤트 이미지</div>
+            <img th:if="${#strings.startsWith(eventImage, '/')}" class="event-image" th:src="${eventImage}" alt="이벤트 이미지">
+            <div th:if="${eventImage == 'EMPTY_SECRETARY_EVENT_IMAGE'}" class="event-image event-image-empty"></div>
+            <div th:if="${!#strings.startsWith(eventImage, '/') && eventImage != 'EMPTY_SECRETARY_EVENT_IMAGE'}" class="event-image" th:text="${eventImage}">AI 이벤트 이미지</div>
             <div class="event-copy">
-                <span class="badge good">이벤트</span>
-                <h2 th:text="${activeEvent.title}">이벤트 제목</h2>
+                <span class="badge good" th:text="${eventProfile == null ? '이벤트' : eventProfile.label()}">이벤트</span>
+                <h2 th:text="${eventProfile != null && #strings.startsWith(activeEvent.effectKey, 'SECRETARY_TENANT_HIRE:') ? eventProfile.name() + ' 고용 가능' : activeEvent.title}">이벤트 제목</h2>
                 <p th:text="${activeEvent.body}">이벤트 내용</p>
                 <div class="event-button-row" th:classappend="${activeEvent.effectKey == 'RESIGN_CONFIRM'} ? ' split'">
                     <form method="post" th:action="@{/events/{id}/complete(id=${activeEvent.id})}">
                         <button type="submit" th:text="${activeEvent.actionLabel}">계속 진행하기</button>
                     </form>
                     <form method="post" th:if="${activeEvent.effectKey == 'RESIGN_CONFIRM'}" th:action="@{/events/{id}/cancel(id=${activeEvent.id})}">
-                        <button type="submit" class="secondary-button">아직.. 아니야..</button>
+                        <button type="submit" class="secondary-button">직장 계속 다니기</button>
                     </form>
                 </div>
             </div>
+        </section>
+    </div>
+
+    <div th:if="${annualReport != null && activeEvent == null && activeAuction == null}"
+         class="event-modal-backdrop annual-report-backdrop"
+         data-annual-report-modal>
+        <section class="annual-report-modal">
+            <div class="annual-report-head">
+                <div>
+                    <span class="annual-report-eyebrow">ANNUAL PERFORMANCE REPORT</span>
+                    <h2 th:text="${annualReport.year()} + '년차 연간 결산 리포트'">1년차 연간 결산 리포트</h2>
+                </div>
+                <div class="annual-grade-badge" th:classappend="'grade-' + ${#strings.toLowerCase(annualReport.grade())}">
+                    <strong th:text="${annualReport.grade()}">A</strong>
+                    <span th:text="${annualReport.gradeLabel()}">우수 성장</span>
+                </div>
+            </div>
+
+            <p class="annual-report-comment" th:text="${annualReport.comment()}">성과 요약</p>
+
+            <div class="annual-kpi-grid">
+                <article class="annual-kpi-card">
+                    <span>연말 순자산</span>
+                    <strong th:text="${annualReport.netWorthText()}">0원</strong>
+                </article>
+                <article class="annual-kpi-card">
+                    <span>연간 순자산 증감</span>
+                    <strong th:classappend="${annualReport.growthPositive()} ? 'is-pos' : 'is-neg'"
+                            th:text="${annualReport.growthAmountText()} + ' (' + ${annualReport.growthPctText()} + ')'">+0원 (+0.0%)</strong>
+                </article>
+                <article class="annual-kpi-card">
+                    <span>보유 건물</span>
+                    <strong th:text="${annualReport.buildingCount()} + '채'">1채</strong>
+                </article>
+                <article class="annual-kpi-card">
+                    <span>1월 순월세 정산</span>
+                    <strong th:text="${annualReport.monthlyRentText()}">0원</strong>
+                </article>
+            </div>
+
+            <div class="annual-mvp-banner">
+                <span class="annual-mvp-tag">올해의 효자 건물</span>
+                <strong th:text="${annualReport.topBuildingName()}">건물명</strong>
+                <span class="annual-mvp-rent" th:text="'월세 ' + ${annualReport.topBuildingRentText()}">월세 0원</span>
+            </div>
+
+            <form method="post" th:action="@{/annual-report/dismiss}" class="annual-report-actions">
+                <button type="submit" class="annual-report-submit" th:text="${annualReport.year() + 1} + '년차 시작하기'">2년차 시작하기</button>
+            </form>
         </section>
     </div>
 </div>

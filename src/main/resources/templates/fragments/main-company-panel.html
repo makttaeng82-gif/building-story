@@ -179,13 +179,13 @@
                     <div><span>최근 월매출</span><strong th:text="${@moneyText.format(companyLatestSettlement.totalRevenue)}">0원</strong></div>
                     <div><span>최근 순손익</span><strong th:text="${@moneyText.format(companyLatestSettlement.netIncome)}">0원</strong></div>
                     <div><span>월 인건비</span><strong th:text="${@moneyText.format(companyLatestSettlement.payrollCost)}">0원</strong></div>
-                    <div><span>확정 분기</span><strong th:text="${companyQuarterlyReports.size()} + '개'">0개</strong></div>
+                    <div><span>확정 분기</span><strong th:text="${companyQuarterlyReportCount} + '개'">0개</strong></div>
                 </div>
                 <p class="company-project-note danger" th:if="${playerCompany.operationsSuspended}"
                    th:text="'기업 운영중단 · 미지급 ' + ${@moneyText.format(playerCompany.unpaidSettlementAmount)}">운영중단</p>
                 <p class="company-project-note" th:unless="${playerCompany.operationsSuspended}">매월 1일 실제 매출과 비용을 한 번만 정산합니다.</p>
                 <form method="post" action="/companies/funding" class="company-funding-form">
-                    <input type="number" name="amount" min="1" step="100000000" value="10000000000" aria-label="유상증자 금액">
+                    <input type="number" name="amount" min="1" step="1" value="10000000000" aria-label="유상증자 금액">
                     <button class="company-foundation-submit" type="submit" th:text="${playerCompany.operationsSuspended} ? '유상증자 및 재가동' : '개인 유상증자'">유상증자</button>
                 </form>
             </section>
@@ -246,6 +246,26 @@
             <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingPaidUsers}">남은 이용자</small>
         </div>
         <p th:text="${companyGrowthProgress.unlockText}" th:title="${companyGrowthProgress.unlockText}">다음 단계 개방 기능</p>
+    </section>
+
+    <section class="company-secretary-strip"
+             th:with="secOverview=${@companySecretaryService.overview(playerCompany)}"
+             th:if="${secOverview != null && !secOverview.items.isEmpty()}"
+             th:classappend="${secOverview.unpaidCount > 0} ? ' has-unpaid'">
+        <div class="company-sec-strip-head">
+            <strong th:if="${secOverview.unpaidCount == 0}">👩‍💼 임원 비서 실시간 기여도</strong>
+            <strong th:if="${secOverview.unpaidCount > 0}" class="is-danger"
+                    th:text="'⚠️ 비서 급여 체불 (' + ${secOverview.unpaidCount} + '명) — 패시브 중단 · 부서 효율 -15% · 장애 급증!'">비서 급여 체불 경고</strong>
+            <span class="company-sec-residence-pill" th:if="${secOverview.chiefResidenceActive && secOverview.chiefResidenceBonusPercent > 0}">
+                👑 서울 사택 특전 적용 중 (총괄 효율 +5%)
+            </span>
+        </div>
+        <div class="company-sec-contrib-grid">
+            <span class="company-sec-chip" th:each="item : ${secOverview.items}" th:classappend="${item.unpaid} ? ' is-unpaid'">
+                <b th:text="${item.role} + ' · ' + ${item.name} + ' Lv.' + ${item.level}">역할</b>
+                <em th:text="${item.effectText}">효과</em>
+            </span>
+        </div>
     </section>
 
     <section class="company-workspace">
@@ -342,7 +362,9 @@
                             <small th:text="${metric.note}" th:title="${metric.note}">설명</small>
                         </div>
                     </dl>
-                    <th:block th:with="workforce=${companyWorkforceByKey == null ? null : companyWorkforceByKey[item.key]}">
+                    <th:block th:with="workforce=${companyWorkforceByKey == null ? null : companyWorkforceByKey[item.key]},
+                                       talent=${companyCoreTalentByKey == null ? null : companyCoreTalentByKey[item.key]},
+                                       hireError=${session.companyActionError}">
                     <section class="company-workforce-control" data-company-detail-section="인력" th:if="${workforce != null}">
                         <header>
                             <div><span>WORKFORCE</span><strong>일반인력 채용</strong></div>
@@ -364,11 +386,16 @@
                             <button type="submit"
                                     th:disabled="${playerCompany.operationsSuspended || workforce.availableToHire == 0}">채용 승인</button>
                         </form>
+                        <p class="workspace-action-error" role="alert" tabindex="-1"
+                           th:if="${hireError != null && hireError.target == workforce.departmentType && hireError.action == 'hire'}"
+                           th:attr="data-fresh-hire-error=${freshActionError == true ? 'true' : null}"
+                           th:text="${hireError.message}">채용 실패</p>
+                        <p th:if="${workforce.availableToHire == 0 && !(hireError != null && hireError.target == workforce.departmentType && hireError.action == 'hire')}">
+                            현재 승인 가능한 인원이 없습니다.
+                        </p>
                         <p th:text="'1인 채용비 ' + ${workforce.hiringFeePerPerson} + ' · 다음 월 정산 입사 · 첫 달 처리능력 70%'">채용 안내</p>
                         <p th:text="'지난달 퇴사율 ' + ${workforce.lastResignationRate} + ' · ' + ${workforce.lastResignations} + '명 퇴사'">퇴사 현황</p>
                     </section>
-                    </th:block>
-                    <th:block th:with="talent=${companyCoreTalentByKey == null ? null : companyCoreTalentByKey[item.key]}">
                     <section class="company-core-talent" data-company-detail-section="핵심인재" th:if="${talent != null}">
                         <header>
                             <div><span>CORE TALENT</span><strong>핵심인재</strong></div>
@@ -406,6 +433,10 @@
                                 </form>
                             </article>
                         </div>
+                        <p class="workspace-action-error" role="alert" tabindex="-1"
+                           th:if="${hireError != null && workforce != null && hireError.target == workforce.departmentType && hireError.action == 'core'}"
+                           th:attr="data-fresh-hire-error=${freshActionError == true ? 'true' : null}"
+                           th:text="${hireError.message}">핵심인재 채용 실패</p>
                         <div class="company-core-candidate-list" th:if="${talent.occupiedSlots < talent.maximumSlots && !talent.candidates.isEmpty()}">
                             <span>채용 후보</span>
                             <article th:each="candidate : ${talent.candidates}">
@@ -415,6 +446,7 @@
                                 <small th:text="'연봉 ' + ${candidate.annualSalary} + ' · 계약금 ' + ${candidate.signingBonus}">계약조건</small>
                                 <form method="post" action="/companies/workforce/core-hire">
                                     <input type="hidden" name="candidateKey" th:value="${candidate.key}">
+                                    <input type="hidden" name="departmentType" th:if="${workforce != null}" th:value="${workforce.departmentType}">
                                     <button type="submit"
                                             th:disabled="${playerCompany.operationsSuspended}">채용 승인</button>
                                 </form>
@@ -532,7 +564,8 @@
                                 </form>
                             </div>
 
-                            <div class="company-core-employee-list" th:if="${!companyFinance.bonds.isEmpty()}">
+                            <div class="company-core-employee-list" data-schedule-target="notice-bond" tabindex="-1"
+                                 th:if="${!companyFinance.bonds.isEmpty()}">
                                 <article th:each="bond : ${companyFinance.bonds}">
                                     <div>
                                         <strong>회사채</strong>
@@ -852,21 +885,23 @@
                                     <div><dt>납기</dt><dd th:text="${offer.deadline}">6개월</dd></div>
                                 </dl>
                                 <small class="company-contract-risk" th:text="${offer.risk}">계약 위험</small>
-                                <form method="post" action="/companies/contracts/customer"
-                                      data-company-departments="AI개발팀 · 서비스운영팀"
-                                      th:attr="data-company-period=${offer.deadline + ' 구축 · ' + offer.duration + ' 계약'},
-                                               data-company-cost=${offer.constructionFee},
-                                               data-company-monthly-cost=${offer.monthlyFee},
-                                               data-company-risk=${offer.risk}">
-                                    <input type="hidden" name="contractId" th:value="${offer.id}">
-                                    <button type="submit"
-                                            th:disabled="${playerCompany.operationsSuspended || !offer.available}"
-                                            th:text="${offer.available ? offer.type + ' 수락' : offer.availabilityReason}">계약 수락</button>
-                                </form>
-                                <form method="post" action="/companies/contracts/customer/reject">
-                                    <input type="hidden" name="contractId" th:value="${offer.id}">
-                                    <button class="secondary" type="submit">거절</button>
-                                </form>
+                                <div class="company-offer-actions">
+                                    <form method="post" action="/companies/contracts/customer"
+                                          data-company-departments="AI개발팀 · 서비스운영팀"
+                                          th:attr="data-company-period=${offer.deadline + ' 구축 · ' + offer.duration + ' 계약'},
+                                                   data-company-cost=${offer.constructionFee},
+                                                   data-company-monthly-cost=${offer.monthlyFee},
+                                                   data-company-risk=${offer.risk}">
+                                        <input type="hidden" name="contractId" th:value="${offer.id}">
+                                        <button type="submit"
+                                                th:disabled="${playerCompany.operationsSuspended || !offer.available}"
+                                                th:text="${offer.available ? offer.type + ' 수락' : offer.availabilityReason}">계약 수락</button>
+                                    </form>
+                                    <form method="post" action="/companies/contracts/customer/reject">
+                                        <input type="hidden" name="contractId" th:value="${offer.id}">
+                                        <button class="secondary" type="submit">거절</button>
+                                    </form>
+                                </div>
                             </article>
                         </div>
                         <p class="company-product-project-note" th:if="${companyRecentContractResult != ''}"
@@ -891,6 +926,7 @@
                         </div>
                     </section>
                     <section class="company-incident-control" data-company-detail-section="장애"
+                             data-schedule-target="notice-incident" tabindex="-1"
                              th:if="${item.key == 'core-product' and companyServiceIncident != null}">
                         <header>
                             <div><span>OPERATIONAL RISK</span><strong>서비스 장애 대응</strong></div>

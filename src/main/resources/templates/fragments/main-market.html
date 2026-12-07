@@ -29,21 +29,31 @@
     <div class="market-list">
         <article class="market-card" th:each="offer : ${offers}"
                  th:with="offerUnlocked=${@gameService.isOfferUnlocked(player, offer)}, purchaseCooldown=${@gameService.purchaseCooldownDaysLeft(player, offer)}, purchaseWaiting=${purchaseCooldown > 0}"
-                 th:classappend="${!offerUnlocked} ? ' locked-offer' : (${purchaseWaiting} ? ' waiting-offer' : (${offer.valuationStatus.name() == 'UNDER'} ? ' low' : (${offer.valuationStatus.name() == 'OVER'} ? ' high' : ' normal')))">
+                 th:classappend="${!offerUnlocked} ? ' locked-offer' : (${purchaseWaiting} ? ' waiting-offer' : (${offer.valuationStatus.isBargain()} ? ' low bargain' : (${offer.valuationStatus.isDiscounted()} ? ' low' : (${offer.valuationStatus.isOverheat()} ? ' high overheat' : (${offer.valuationStatus.isPremium()} ? ' high' : ' normal')))))">
             <img class="market-image" th:src="${@gameService.buildingImagePath(offer)}" th:alt="${offer.name} + ' 이미지'">
-            <span class="badge" th:classappend="${offer.valuationStatus.name() == 'UNDER'} ? ' good' : (${offer.valuationStatus.name() == 'OVER'} ? ' danger' : '')" th:text="${offer.valuationStatus.label()} + ' ' + ${offer.valuationStatus.rate()} + '%'">상태</span>
+            <span class="badge"
+                  th:classappend="${offer.valuationStatus.isBargain()} ? ' good bargain-badge' : (${offer.valuationStatus.isDiscounted()} ? ' good' : (${offer.valuationStatus.isOverheat()} ? ' danger overheat-badge' : (${offer.valuationStatus.isPremium()} ? ' danger' : '')))"
+                  th:text="${offer.valuationStatus.label()} + ' ' + ${offer.valuationStatus.rate()} + '%'">상태</span>
             <h3 th:text="${offer.name}">매물명</h3>
-            <p th:text="'시장가 ' + ${@moneyText.format(offer.marketPrice)}">시장가</p>
+            <p th:text="'현재 시세 ' + ${@moneyText.format(offer.marketPrice)}">현재 시세</p>
             <div class="market-price-row">
-                <strong class="money" th:text="${@moneyText.format(offer.effectivePurchasePrice(player))}">가격</strong>
+                <div class="market-buy-price"><span>매입가</span><strong class="money" th:text="${@moneyText.format(offer.effectivePurchasePrice(player))}">가격</strong></div>
                 <small th:text="'(부대비용 ' + ${@moneyText.format(offer.purchaseFee(player))} + ')'">(부대비용)</small>
             </div>
+            <small class="market-valuation-hint"
+                   th:if="${offer.valuationStatus.isDiscounted()}"
+                   th:text="${offer.valuationStatus.hintText()}">매입 한정 할인</small>
+            <small class="market-valuation-hint over"
+                   th:if="${offer.valuationStatus.isPremium()}"
+                   th:text="${offer.valuationStatus.hintText()}">매입 한정 할증</small>
             <small th:text="'월세 ' + ${@moneyText.format(offer.monthlyRent)} + ' · 판매쿨타임 ' + ${offer.tradeCooldownDays} + '일'">월세</small>
             <small th:if="${!offerUnlocked}">해금 전 · 구매 불가</small>
             <small th:if="${purchaseCooldown > 0}" th:text="'구매쿨타임 ' + ${player.ddayText(purchaseCooldown)}">구매쿨타임</small>
             <div class="market-lock-overlay" th:if="${!offerUnlocked}">
                 <span class="lock-icon" aria-hidden="true"></span>
                 <strong>해금 필요</strong>
+                <span class="market-lock-condition" th:text="${@gameService.offerUnlockHint(player, offer)}">평판 조건</span>
+                <small class="market-lock-tip">수리 · 기부 · 사치품 구매로 평판 획득</small>
             </div>
             <div class="market-lock-overlay waiting" th:if="${offerUnlocked && purchaseWaiting}">
                 <span class="lock-icon" aria-hidden="true"></span>
@@ -53,14 +63,17 @@
             <div class="buy-actions">
                 <form method="post" th:action="@{/offers/{id}/buy(id=${offer.id})}">
                     <input type="hidden" name="mode" value="cash">
-                    <button type="submit" th:disabled="${player.paused || !offerUnlocked || purchaseWaiting || player.cash < offer.cashForPurchase(player)}" th:text="${player.paused ? '일시정지' : (!offerUnlocked ? '해금 전' : (purchaseWaiting ? '쿨타임' : (player.cash < offer.cashForPurchase(player) ? '현금부족' : '현금구매')))}">현금구매</button>
+                    <button type="submit" th:disabled="${player.paused || !offerUnlocked || purchaseWaiting || player.cash < offer.cashForPurchase(player)}" th:text="${!offerUnlocked ? '해금 전' : (purchaseWaiting ? '쿨타임' : (player.cash < offer.cashForPurchase(player) ? '현금부족' : '현금구매'))}">현금구매</button>
                 </form>
                 <form method="post" th:action="@{/offers/{id}/buy(id=${offer.id})}">
                     <input type="hidden" name="mode" value="loan">
-                    <button class="secondary" type="submit" th:disabled="${player.paused || !offerUnlocked || purchaseWaiting || player.cash < offer.cashForLoanPurchase(player) || availableLoanLimit < offer.loanAmount(player)}" th:text="${player.paused ? '일시정지' : (!offerUnlocked ? '해금 전' : (purchaseWaiting ? '쿨타임' : (player.cash < offer.cashForLoanPurchase(player) ? '현금부족' : (availableLoanLimit < offer.loanAmount(player) ? '한도초과' : '대출구매'))))}">대출구매</button>
+                    <button class="secondary" type="submit" th:disabled="${player.paused || !offerUnlocked || purchaseWaiting || player.cash < offer.cashForLoanPurchase(player) || availableLoanLimit < offer.loanAmount(player)}" th:text="${!offerUnlocked ? '해금 전' : (purchaseWaiting ? '쿨타임' : (player.cash < offer.cashForLoanPurchase(player) ? '현금부족' : (availableLoanLimit < offer.loanAmount(player) ? '한도초과' : '대출구매')))}">대출구매</button>
                 </form>
             </div>
             <small th:text="'대출구매: 대출 ' + ${@moneyText.format(offer.loanAmount(player))} + ' · 현금 ' + ${@moneyText.format(offer.cashForLoanPurchase(player))}">대출구매</small>
+            <small class="market-loan-shortage"
+                   th:if="${offerUnlocked && !purchaseWaiting && availableLoanLimit < offer.loanAmount(player)}"
+                   th:text="'한도 부족 ' + ${@moneyText.format(offer.loanAmount(player) - availableLoanLimit)} + ' (현재 가용 ' + ${@moneyText.format(availableLoanLimit)} + ')'">한도 부족</small>
         </article>
     </div>
 </section>

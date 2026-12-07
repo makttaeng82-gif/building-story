@@ -1,0 +1,65 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="launcher">
+    <button type="button" class="asset-flow-open" data-report-url="/achievements" aria-haspopup="dialog" aria-controls="achievement-dialog">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 21h8m-4-4v4M7 4h10v8a5 5 0 0 1-10 0V4Zm0 2H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4"></path>
+        </svg>
+        <span>업적</span>
+    </button>
+</th:block>
+
+<dialog xmlns:th="http://www.thymeleaf.org" th:fragment="report" class="asset-flow-dialog achievement-dialog"
+        id="achievement-dialog" data-main-report aria-labelledby="achievement-title">
+    <header class="asset-flow-header">
+        <h2 id="achievement-title">업적 기록</h2>
+        <form method="dialog">
+            <button type="submit" class="asset-flow-close" aria-label="닫기" autofocus>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18"></path>
+                </svg>
+            </button>
+        </form>
+    </header>
+    <div class="asset-flow-body" data-report-slot></div>
+</dialog>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content" data-report-content>
+    <div class="achievement-overview">
+        <div>
+            <strong>전체 달성</strong>
+            <span class="achievement-count" data-achievement-total th:text="${earned + ' / ' + total}">0</span>
+        </div>
+        <progress aria-label="전체 업적 진행률" th:attr="value=${earned},max=${total}"></progress>
+    </div>
+    <div class="achievement-filters" role="group" aria-label="업적 분야">
+        <button type="button" th:each="category, loop : ${categories}"
+                th:attr="data-achievement-filter=${category.key},aria-pressed=${loop.first}">
+            <span th:text="${category.title}">부동산</span>
+            <span th:text="${category.completed() + ' / ' + category.entries.size()}">0</span>
+        </button>
+    </div>
+    <div class="achievement-groups">
+        <section class="achievement-group" th:each="category, loop : ${categories}"
+                 th:attr="data-achievement-group=${category.key},aria-label=${category.title}" th:hidden="${!loop.first}">
+            <ul>
+                <li th:each="entry : ${category.entries}" th:classappend="${entry.earned()} ? 'earned'">
+                    <div class="achievement-mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round">
+                            <path th:if="${entry.earned()}" d="m5 12 4 4L19 6"></path>
+                            <path th:unless="${entry.earned()}" d="M12 4l8 8-8 8-8-8 8-8Z"></path>
+                        </svg>
+                    </div>
+                    <div class="achievement-entry">
+                        <div>
+                            <strong th:text="${entry.title}">업적명</strong>
+                            <span class="achievement-state" th:text="${entry.earned() ? '달성' : (entry.target > 1 ? #numbers.formatInteger(entry.progress, 1, 'COMMA') + ' / ' + #numbers.formatInteger(entry.target, 1, 'COMMA') : '미달성')}">미달성</span>
+                        </div>
+                        <p th:text="${entry.condition}">달성 조건</p>
+                    </div>
+                </li>
+            </ul>
+        </section>
+    </div>
+</div>

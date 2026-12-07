@@ -6,12 +6,18 @@
     도시 보유 건물 패널이다.
     buildings는 OwnedBuilding 목록이며 입주, 수리, 매각 가능 상태는 엔티티 상태와 서비스 계산값으로 표시된다.
     -->
-    <div class="section-head">
+    <div class="section-head city-hero-header"
+         th:classappend="' city-hero-' + ${@gameService.cityBackgroundClass(player.currentCity)} + (${player.hasActiveMarketNewsForCity(player.currentCity)} ? (${player.activeMarketNewsTrend == 'RISE'} ? ' hero-news-rise' : ' hero-news-fall') : '')">
+        <canvas class="city-season-canvas" data-season-canvas th:attr="data-game-month=${player.month}" aria-hidden="true"></canvas>
         <div>
-            <h2 th:text="${player.currentCity}">청주</h2>
-            <p>
-                보유 건물 <span th:text="${buildings.size()}">0</span>/8 ·
-                지수 <span th:text="${@gameService.cityMarketIndexText(player, player.currentCity)}">100.00</span> ·
+            <div class="city-hero-title-row">
+                <h2 th:text="${player.currentCity}">청주</h2>
+                <span class="city-hero-news-pill"
+                      th:if="${player.hasActiveMarketNewsForCity(player.currentCity)}"
+                      th:classappend="${player.activeMarketNewsTrend == 'RISE'} ? ' rise' : ' fall'"
+                      th:text="${player.activeMarketNewsTrend == 'RISE'} ? '▲ 폭등장 진행중' : '▼ 폭락장 진행중'">폭등장</span>
+            </div>
+            <p class="city-secondary-indicators">
                 입주 <span th:text="${@gameService.effectiveMoveInChancePercentText(player, player.currentCity)}">35%</span> ·
                 퇴거 <span th:text="${@gameService.effectiveMoveOutChancePercentText(player, player.currentCity)}">25%</span> ·
                 수리 <span th:text="${@gameService.effectiveRepairRequestChancePercentText(player, player.currentCity)}">35%</span>
@@ -21,27 +27,312 @@
             </p>
         </div>
         <div class="quick-actions">
+            <button class="secondary buildings-overview-open" type="button"
+                    th:if="${!allOwnedBuildings.isEmpty()}"
+                    data-buildings-overview-open aria-haspopup="dialog" aria-controls="buildings-overview-dialog">보유 건물 비교</button>
             <form method="post" action="/resign" th:if="${player.employed}">
-                <button class="danger-button" type="submit" th:disabled="${player.paused || !player.canResign()}" th:text="${player.paused ? '일시정지' : (player.canResign() ? '퇴사' : '퇴사 ' + player.ddayText(player.daysUntilResignAvailable()))}">퇴사</button>
+                <button class="danger-button" type="submit" th:disabled="${!player.canResign()}" th:text="${player.canResign() ? '퇴사' : '퇴사 ' + player.ddayText(player.daysUntilResignAvailable())}">퇴사</button>
             </form>
         </div>
     </div>
+    <dl class="city-summary" aria-label="도시 운영 현황">
+        <div><dt>보유 건물</dt><dd th:text="${buildings.size()} + ' / 8채'">0 / 8채</dd></div>
+        <div><dt>수리 대기</dt><dd th:classappend="${repairCountsByCity.getOrDefault(player.currentCity, 0) > 0} ? 'city-needs-action'"
+                                th:text="${repairCountsByCity.getOrDefault(player.currentCity, 0)} + '건'">0건</dd></div>
+        <div>
+            <dt>부동산 지수</dt>
+            <dd class="city-index-cell" th:with="spark=${@gameService.cityMarketIndexSparkline(player, player.currentCity)}">
+                <span th:text="${@gameService.cityMarketIndexText(player, player.currentCity)}">100.00</span>
+                <svg class="city-index-sparkline" viewBox="0 0 76 22" width="76" height="22"
+                     th:classappend="' ' + ${spark.direction()}"
+                     th:attr="aria-label=${spark.rangeText()}">
+                    <title th:text="${spark.rangeText()}">최근 지수 추이</title>
+                    <polyline fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                              th:attr="points=${spark.polylinePoints()}"></polyline>
+                </svg>
+            </dd>
+        </div>
+    </dl>
 
     <div class="skyline" th:classappend="' city-bg-' + ${@gameService.cityBackgroundClass(player.currentCity)}">
         <div class="sun"></div>
         <div class="cloud cloud-a"></div>
         <div class="cloud cloud-b"></div>
 
-        <article th:each="building : ${buildings}" class="building-slot owned" th:classappend="${buildingStat.index == 0} ? ' selected'" th:attr="data-building=${building.name}, data-building-id=${building.id}">
-            <span th:if="${building.secretaryResident}" class="sale-lock-badge">판매불가</span>
-            <span th:if="${building.tenantProtectedDaysLeft(player.elapsedDays) > 0}" class="protection" th:text="'보호 D-' + ${building.tenantProtectedDaysLeft(player.elapsedDays)}">보호</span>
+        <article th:each="building : ${buildings}" class="building-slot owned"
+                 th:classappend="${(building.repairRequested ? ' needs-repair' : '') + (building.hasSpecialLeaseOffer(player.elapsedDays) ? ' has-lease-offer' : '')}"
+                 tabindex="0" role="button" aria-expanded="false"
+                 th:attr="data-building=${building.name}, data-building-id=${building.id}">
+            <span th:if="${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'}" class="chief-residence-badge" title="총괄비서 전용 사택 · 수리 완전 면제 · 기업 총괄 효율 +5%">👑 총괄비서 전용 사택</span>
+            <span th:if="${building.secretaryResident && building.residentSecretaryKey != 'secretary-6'}" class="sale-lock-badge">판매불가</span>
+            <span th:if="${building.hasMoveOutNotice()}" class="moveout-notice-badge" th:text="'퇴거예고 D-' + ${building.moveOutNoticeDaysLeft}">퇴거예고 D-15</span>
+            <span th:if="${!building.hasMoveOutNotice() && building.tenantProtectedDaysLeft(player.elapsedDays) > 0}" class="protection" th:text="'보호 D-' + ${building.tenantProtectedDaysLeft(player.elapsedDays)}">보호</span>
+            <span th:if="${building.remodelLevel > 0}" class="remodel-level-badge" th:text="'Lv.' + ${building.remodelLevel}">Lv.1</span>
+            <button th:if="${building.hasSpecialLeaseOffer(player.elapsedDays)}"
+                    type="button"
+                    class="lease-offer-quick-btn"
+                    aria-haspopup="dialog"
+                    aria-controls="special-lease-dialog"
+                    th:attr="data-report-url=@{/buildings/{id}/special-lease(id=${building.id})}"
+                    th:text="'📄 임대 제안 · D-' + ${building.specialLease.expiresDay - player.elapsedDays}">📄 임대 제안 · D-15</button>
+            <small th:if="${building.hasSpecialLeaseOffer(player.elapsedDays)}" class="lease-status lease-status-offer">기업 숙소 제안 도착 · 클릭해 계약서 확인</small>
+            <small th:if="${building.hasActiveSpecialLease()}" class="lease-status"
+                   th:text="${building.specialLease.remainingPayments > 0 ? '특수임대 · 잔여 ' + building.specialLease.remainingPayments + '회' : '특수임대 · 종료 예정'}">특수임대</small>
+            <span th:if="${building.hasReconstructionHistory()}" class="recon-card-badge"
+                  th:classappend="${building.reconstructionValueBonusPercent >= 0} ? ' positive' : ' negative'"
+                  th:text="${building.reconstructionBadgeLabel()}">재개발 추진위</span>
             <form th:if="${building.repairRequested}" method="post" th:action="@{/buildings/{id}/repair(id=${building.id})}">
-                <button class="repair" type="submit" th:disabled="${player.paused || player.cash < building.repairCost()}" th:text="${player.paused ? '일시정지' : (player.cash < building.repairCost() ? '수리비 부족' : '수리요청')}">수리요청</button>
+                <button class="repair" type="submit" th:disabled="${player.paused || player.cash < building.repairCost(player.elapsedDays)}" th:text="${player.paused ? '일시정지' : (player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족' : '수리요청')}">수리요청</button>
             </form>
             <img class="building-image" th:src="${@gameService.buildingImagePath(building)}" th:alt="${building.name} + ' 이미지'">
             <strong th:text="${building.name} + ' #' + ${buildingStat.count}">건물명</strong>
             <span th:text="${(@gameService.secretaryTenantStatusText(building).isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : '입주중') : '공실') : @gameService.secretaryTenantStatusText(building)) + ' · ' + (@gameService.rentWaivedBySecretaryEvent(player, building) ? '월세 감면' : '월세 ' + @moneyText.format(@gameService.effectiveMonthlyRent(player, building)))}">상태</span>
+            <small class="slot-profit"
+                   th:with="profit=${@gameService.buildingValuationProfit(player, building)}, profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
+                   th:classappend="${profit > 0 ? ' money-in' : (profit < 0 ? ' money-out' : '')}"
+                   th:text="'구매가 대비 ' + (${profit > 0 ? '+' : ''}) + ${@moneyText.format(profit)} + ' (' + ${profitPct} + ')'">구매가 대비 0원 (0.0%)</small>
+            <div class="slot-footer-row">
+                <span class="slot-toggle-hint" data-slot-toggle-hint>정보 펼치기 ∨</span>
+                <span th:if="${building.rentAdjustmentPercent != 0}" class="rent-adjust-card-badge"
+                      th:classappend="${building.rentAdjustmentPercent < 0} ? ' discount' : ' premium'"
+                      th:text="'월세 ' + (${building.rentAdjustmentPercent > 0 ? '+' : ''}) + ${building.rentAdjustmentPercent} + '%'">월세 -10%</span>
+            </div>
         </article>
+
+        <div class="building-inline-drawer" data-building-inline-drawer hidden th:if="${!buildings.isEmpty()}">
+            <article class="building-detail building-inline-detail"
+                     th:each="building : ${buildings}"
+                     th:attr="data-building-detail-id=${building.id}"
+                     th:with="currentVal=${@gameService.currentBuildingValue(player, building)},
+                              profit=${@gameService.buildingValuationProfit(player, building)},
+                              protectedDays=${building.tenantProtectedDaysLeft(player.elapsedDays)},
+                              secretaryStatus=${@gameService.secretaryTenantStatusText(building)},
+                              tenantShort=${secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : '입주중') : '공실') : secretaryStatus},
+                              tenantFull=${secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : (protectedDays > 0 ? '입주중 · 퇴거보호 ' + player.ddayText(protectedDays) : '입주중')) : '공실') : secretaryStatus}">
+                <div class="drawer-header">
+                    <div class="drawer-thumb-box">
+                        <img class="drawer-thumb" th:src="${@gameService.buildingImagePath(building)}" th:alt="${building.name} + ' 이미지'">
+                    </div>
+                    <div class="drawer-identity">
+                        <div class="drawer-badges">
+                            <span class="drawer-badge owned">보유중</span>
+                            <span class="drawer-badge tenant" th:classappend="${!building.occupied} ? ' vacant'" th:text="${tenantShort}">입주중</span>
+                            <span class="drawer-badge protect" th:if="${protectedDays > 0}" th:text="'퇴거보호 ' + ${player.ddayText(protectedDays)}">퇴거보호 D-9</span>
+                            <span class="drawer-badge repair" th:if="${building.hasMoveOutNotice()}"
+                                  th:text="'퇴거예고 D-' + ${building.moveOutNoticeDaysLeft} + ${building.heldDepositAmount > 0 ? ' · 보증금 반환 예정' : ''}">퇴거예고 D-15</span>
+                            <span class="drawer-badge repair" th:if="${building.repairRequested}">수리 요청중</span>
+                            <span class="drawer-badge chief-residence" th:if="${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'}">👑 총괄비서 전용 사택 · 수리 면제 · 기업 총괄 효율 +5%</span>
+                            <span class="drawer-badge locked" th:if="${building.secretaryResident && building.residentSecretaryKey != 'secretary-6'}">비서 이벤트 거주중 · 판매불가</span>
+                            <span class="drawer-badge long-term"
+                                  th:if="${!building.longTermBadgeLabel(player.elapsedDays).isBlank()}"
+                                  th:title="${building.longTermBenefitSummary(player.elapsedDays)}"
+                                  th:text="${building.longTermBadgeLabel(player.elapsedDays)}">안정 임대 1년+</span>
+                            <span class="drawer-badge remodel" th:if="${building.remodelLevel > 0}" th:text="'리모델링 Lv.' + ${building.remodelLevel}">리모델링 Lv.1</span>
+                            <span class="drawer-badge aging" th:if="${building.agingStage(player.elapsedDays) > 0}" th:text="'상태: ' + ${building.agingLabel(player.elapsedDays)}">상태: 보통</span>
+                            <span class="drawer-badge deposit" th:if="${building.depositMode}" th:text="${building.heldDepositAmount > 0 ? '반전세 · 보증금 ' + @moneyText.format(building.heldDepositAmount) : '반전세 설정'}">반전세</span>
+                            <span class="drawer-badge recon"
+                                  th:if="${building.hasReconstructionHistory()}"
+                                  th:classappend="${building.reconstructionValueBonusPercent >= 0} ? ' positive' : ' negative'"
+                                  th:text="${building.reconstructionBadgeLabel() + (building.isReconstructionActive() ? ' · 다음 발표 D-' + building.reconstructionDaysUntilNext(player.elapsedDays) : '')}">재개발</span>
+                        </div>
+                        <h3 class="drawer-title" th:text="${building.name} + ' #' + ${buildingStat.count}">건물명 #1</h3>
+                        <p class="drawer-subtitle" th:text="${tenantFull}">입주중</p>
+                    </div>
+                    <button class="drawer-close" type="button" data-building-drawer-close aria-label="건물 상세 닫기">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                            <path d="m6 6 12 12M18 6 6 18"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <dl class="drawer-metrics">
+                    <div class="drawer-metric-card">
+                        <dt>구매가</dt>
+                        <dd th:text="${@moneyText.format(building.purchasePrice)}">0원</dd>
+                    </div>
+                    <div class="drawer-metric-card">
+                        <dt>현재 시세</dt>
+                        <dd th:text="${@moneyText.format(currentVal)}">0원</dd>
+                    </div>
+                    <div class="drawer-metric-card">
+                        <dt>구매가 대비 시세 변화</dt>
+                        <dd th:with="profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
+                            th:classappend="${profit > 0 ? 'money-in' : (profit < 0 ? 'money-out' : '')}"
+                            th:text="${profit > 0 ? '+' : ''} + ${@moneyText.format(profit)} + ' (' + ${profitPct} + ')'">0원 (0.0%)</dd>
+                    </div>
+                    <div class="drawer-metric-card">
+                        <dt>월세</dt>
+                        <dd th:text="${@gameService.rentWaivedBySecretaryEvent(player, building) ? '월세 감면' : @moneyText.format(@gameService.effectiveMonthlyRent(player, building))}">0원</dd>
+                    </div>
+                </dl>
+                <p class="drawer-valuation-note">시세 변화는 현재 시세에서 구매가를 뺀 금액입니다. 판매 후 입금액과는 다릅니다.</p>
+
+                <div class="drawer-lower">
+                    <section class="drawer-status-col">
+                        <h4>상태</h4>
+                        <dl class="drawer-status-list">
+                            <div>
+                                <dt>입주</dt>
+                                <dd th:text="${tenantFull}">입주중</dd>
+                            </div>
+                            <div>
+                                <dt>수리</dt>
+                                <dd th:text="${building.repairRequested ? '요청중 · 비용 ' + @moneyText.format(building.repairCost(player.elapsedDays)) : '요청 없음 · 상태 ' + building.agingLabel(player.elapsedDays)}">요청 없음</dd>
+                            </div>
+                            <div>
+                                <dt>장기보유</dt>
+                                <dd th:text="${building.longTermBenefitSummary(player.elapsedDays)}">보유 0일</dd>
+                            </div>
+                            <div>
+                                <dt>판매 가능</dt>
+                                <dd th:text="${@gameService.sellAvailabilityText(player, building)}">판매 가능</dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <section class="drawer-records-col">
+                        <h4>이 건물 최근 기록</h4>
+                        <ul class="drawer-records-list" data-drawer-records-list>
+                            <li th:each="record : ${records}" th:if="${record.buildingName != null and record.buildingName == building.name}">
+                                <span class="drawer-record-date" th:text="${record.dateText}">1년 1월 1일</span>
+                                <span class="drawer-record-body">
+                                    <span th:text="${record.title}">기록</span>
+                                    <span th:if="${record.amount != null}"
+                                          th:classappend="${record.amount > 0} ? ' money-in' : ' money-out'"
+                                          th:text="' ' + ${record.amount > 0 ? '+' : '-'} + ${@moneyText.format(record.amount < 0 ? -record.amount : record.amount)}">금액</span>
+                                    <span th:if="${record.amount == null and record.memo != null}" th:text="' · ' + ${record.memo}">메모</span>
+                                </span>
+                            </li>
+                        </ul>
+                        <p class="drawer-records-empty" data-drawer-records-empty hidden>이 건물의 최근 기록이 없습니다.</p>
+                    </section>
+                </div>
+
+                <section class="drawer-ops-panel"
+                         th:with="remodelCost=${@gameService.remodelCost(player, building)},
+                                  rentComparison=${@gameService.buildingRentComparison(player, building, currentVal, remodelCost)},
+                                  agingStage=${building.agingStage(player.elapsedDays)},
+                                  agingProgress=${building.agingProgressPercent(player.elapsedDays)},
+                                  daysToAge=${building.daysUntilNextAging(player.elapsedDays)},
+                                  rentCooldown=${building.rentAdjustCooldownDaysLeft(player.elapsedDays)},
+                                  leaseOffer=${building.hasSpecialLeaseOffer(player.elapsedDays)},
+                                  leaseLocked=${leaseOffer || building.hasActiveSpecialLease()},
+                                  lockedSpecial=${building.protectedTenant || building.secretaryResident},
+                                  rentLocked=${player.paused || leaseLocked || lockedSpecial || protectedDays > 0 || rentCooldown > 0}">
+                    <div class="drawer-ops-row" th:if="${leaseOffer}">
+                        <div class="drawer-ops-head">
+                            <strong>기업 숙소 임대 제안</strong><small th:text="'일반 입주 보류 · 응답 ' + ${player.ddayText(building.specialLease.expiresDay - player.elapsedDays)}">응답 기한</small>
+                        </div>
+                        <button type="button" class="secondary" aria-haspopup="dialog" aria-controls="special-lease-dialog"
+                                th:attr="data-report-url=@{/buildings/{id}/special-lease(id=${building.id})}">계약서 확인</button>
+                    </div>
+                    <div class="drawer-ops-row" th:if="${building.hasActiveSpecialLease()}">
+                        <div class="drawer-ops-head">
+                            <strong>특수임대 계약 중</strong>
+                            <small th:text="${'계약 월세 ' + @gameService.stockMoneyText(building.specialLease.monthlyRent) + ' · 지급 ' + building.specialLease.remainingPayments + '회 남음'}">계약 월세</small>
+                        </div>
+                    </div>
+                    <div class="drawer-ops-row" data-rent-adjust-box
+                         th:attr="data-building-id=${building.id},
+                                  data-current-pct=${building.rentAdjustmentPercent},
+                                  data-contract-pct=${building.tenantContractRentPercent},
+                                  data-current-net=${@moneyText.format(rentComparison.currentNet())},
+                                  data-base-net-amount=${rentComparison.byAdjustment().get(0)},
+                                  data-has-deposit=${building.heldDepositAmount > 0},
+                                  data-occupied=${building.occupied},
+                                  data-city-movein=${@gameService.effectiveMoveInChancePercentText(player, player.currentCity)},
+                                  data-city-moveout=${@gameService.effectiveMoveOutChancePercentText(player, player.currentCity)}">
+                        <div class="drawer-ops-head">
+                            <strong>월세 조정 <span class="ops-current-pill" th:text="'현재 ' + (${building.rentAdjustmentPercent > 0 ? '+' : ''}) + ${building.rentAdjustmentPercent} + '%'">현재 0%</span></strong>
+                            <small th:text="${leaseLocked ? '특수임대 제안·계약 중 조정 불가' : (lockedSpecial ? '특수 임차인 건물은 조정 불가' : (protectedDays > 0 ? '입주자 보호기간(D-' + protectedDays + ')에는 월세를 조정할 수 없습니다' : (rentCooldown > 0 ? '입주 중 월세 조정 쿨타임 D-' + rentCooldown : '원하는 비율을 고른 뒤 [적용]을 누르세요')))}">안내</small>
+                        </div>
+                        <div class="rent-adjust-pills">
+                            <button th:each="pct : ${new int[]{-20, -15, -10, -5, 0, 5, 10, 15, 20}}"
+                                    type="button" class="rent-pill-btn"
+                                    th:classappend="${building.rentAdjustmentPercent == pct} ? ' active'"
+                                    th:disabled="${rentLocked}"
+                                    th:attr="data-rent-pill-value=${pct},data-net-rent=${@moneyText.format(rentComparison.byAdjustment().get(pct))},data-net-amount=${rentComparison.byAdjustment().get(pct)}"
+                                    th:text="${(pct > 0 ? '+' : '') + pct + '%'}">0%</button>
+                        </div>
+                        <form class="rent-apply-bar" method="post" th:action="@{/buildings/{id}/rent-adjust(id=${building.id})}">
+                            <input type="hidden" name="percent" th:value="${building.rentAdjustmentPercent}" data-rent-hidden-input>
+                            <span class="rent-preview-text" data-rent-preview
+                                  th:text="'적용 중 · 입주 보정 ' + (${building.rentMoveInModifierPercent() > 0 ? '+' : ''}) + ${building.rentMoveInModifierPercent()} + '%p · 퇴거 보정 ' + (${building.rentMoveOutModifierPercent() > 0 ? '+' : ''}) + ${building.rentMoveOutModifierPercent()} + '%p'">적용 중</span>
+                            <button type="submit" class="rent-apply-btn" data-rent-apply-btn disabled>적용</button>
+                        </form>
+                    </div>
+
+                    <div class="drawer-ops-grid">
+                        <div class="drawer-ops-card">
+                            <div class="drawer-ops-head">
+                                <strong>계약 방식</strong>
+                                <small th:text="${building.occupied ? (building.heldDepositAmount > 0 ? '반전세 · 보증금 ' + @moneyText.format(building.heldDepositAmount) : '일반 월세형 · 공실 시 변경 가능') : '입주 시 시세 15% 보증금 · 월세 40% 감면'}">계약 방식</small>
+                            </div>
+                            <dl class="drawer-operation-comparison" th:if="${!building.occupied && !lockedSpecial && !leaseLocked}">
+                                <div><dt>월세형 실수령</dt><dd th:text="${@moneyText.format(rentComparison.standardNet())}">0원</dd></div>
+                                <div><dt>반전세형 실수령</dt><dd th:text="${@moneyText.format(rentComparison.depositNet())}">0원</dd></div>
+                                <div><dt>입주 시 보증금</dt><dd th:text="${@moneyText.format(rentComparison.nextTenantDeposit())}">0원</dd></div>
+                            </dl>
+                            <div class="deposit-mode-actions">
+                                <form method="post" th:action="@{/buildings/{id}/deposit-mode(id=${building.id})}">
+                                    <input type="hidden" name="depositMode" value="false">
+                                    <button type="submit" class="ops-toggle-btn"
+                                            th:classappend="${!building.depositMode} ? ' active'"
+                                            th:disabled="${player.paused || building.occupied || lockedSpecial || leaseLocked || !building.depositMode}">월세형</button>
+                                </form>
+                                <form method="post" th:action="@{/buildings/{id}/deposit-mode(id=${building.id})}">
+                                    <input type="hidden" name="depositMode" value="true">
+                                    <button type="submit" class="ops-toggle-btn"
+                                            th:classappend="${building.depositMode} ? ' active'"
+                                            th:disabled="${player.paused || building.occupied || lockedSpecial || leaseLocked || building.depositMode}">반전세형</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="drawer-ops-card">
+                            <div class="drawer-ops-head">
+                                <strong th:text="${building.remodelLevel < 3 ? '리모델링 (Lv.' + building.remodelLevel + '/3)' : '유지보수 공사 (Lv.3 완료)'}">리모델링</strong>
+                                <small th:text="${building.agingLabel(player.elapsedDays) + ' (' + agingStage + '/3단계)' + (daysToAge > 0 ? ' · 다음 노후 D-' + daysToAge : ' · 최대 노후')}">상태</small>
+                            </div>
+                            <div class="aging-meter-wrap" th:title="'노후도 진행률 ' + ${agingProgress} + '% (1년마다 단계 상승 · 단계당 수리확률 +3%p, 수리비 +10%)'">
+                                <div class="aging-meter-bar">
+                                    <span class="aging-meter-fill" th:classappend="' stage-' + ${agingStage}" th:style="'width:' + ${agingProgress} + '%'"></span>
+                                </div>
+                                <small th:text="${agingStage == 0 ? '신축 (' + agingProgress + '%)' : '수리확률 +' + building.agingRepairChanceBonusPercent(player.elapsedDays) + '%p · 수리비 +' + (agingStage * 10) + '%'}">신축</small>
+                            </div>
+                            <dl class="drawer-operation-comparison">
+                                <div><dt>공사비</dt><dd th:text="${@moneyText.format(remodelCost)}">0원</dd></div>
+                                <div><dt th:text="${building.occupied ? '입주 유지 시 월 실수령' : '입주 시 월 실수령'}">월 실수령</dt>
+                                    <dd th:text="${@moneyText.format(rentComparison.currentNet()) + ' → ' + @moneyText.format(rentComparison.remodeledNet())}">0원</dd></div>
+                                <div th:if="${rentComparison.paybackMonths() > 0}">
+                                    <dt>월세 증가분으로 공사비 회수</dt><dd th:text="${rentComparison.paybackMonths()} + '개월'">0개월</dd>
+                                </div>
+                                <div th:if="${rentComparison.paybackMonths() == 0}"><dt>월세 증가분</dt><dd>없음</dd></div>
+                            </dl>
+                            <form method="post" th:action="@{/buildings/{id}/remodel(id=${building.id})}">
+                                <button type="submit" class="ops-remodel-btn"
+                                        th:disabled="${player.paused || agingStage < 1 || player.cash < remodelCost}"
+                                        th:text="${agingStage < 1 ? '노후 1단계부터 가능 (D-' + daysToAge + ')' : ((building.remodelLevel < 3 ? '리모델링 · ' : '유지보수 공사 · ') + @moneyText.format(remodelCost))}">리모델링</button>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="drawer-actions">
+                    <form method="post" th:action="@{/buildings/{id}/repair(id=${building.id})}">
+                        <button type="submit"
+                                th:disabled="${player.paused || !building.repairRequested || player.cash < building.repairCost(player.elapsedDays)}"
+                                th:text="${player.paused ? '일시정지' : (!building.repairRequested ? '수리요청 없음' : (player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족 · ' + @moneyText.format(building.repairCost(player.elapsedDays)) : '수리 처리 · ' + @moneyText.format(building.repairCost(player.elapsedDays))))}">수리 처리</button>
+                    </form>
+                    <div>
+                        <button class="secondary" type="button" aria-haspopup="dialog" aria-controls="building-sale-dialog"
+                                th:attr="data-report-url=@{/buildings/{id}/sale-preview(id=${building.id})}"
+                                th:disabled="${player.paused || !@gameService.canSell(player, building)}"
+                                th:text="${player.paused ? '일시정지' : '판매 확인'}">판매 확인</button>
+                    </div>
+                </div>
+            </article>
+        </div>
 
         <button th:each="slot : ${#numbers.sequence(1, 8 - buildings.size())}" class="building-slot empty" th:if="${buildings.size() < 8}">
             <div class="empty-plus">+</div>
@@ -49,6 +340,99 @@
             <span>매물 구매 가능</span>
         </button>
     </div>
+
+    <dialog class="asset-flow-dialog buildings-overview-dialog"
+            id="buildings-overview-dialog"
+            data-buildings-overview-dialog
+            th:attr="data-current-city=${player.currentCity}"
+            th:if="${!allOwnedBuildings.isEmpty()}"
+            aria-labelledby="buildings-overview-title">
+        <header class="asset-flow-header">
+            <div>
+                <span>PORTFOLIO OVERVIEW · 시간 일시정지</span>
+                <h2 id="buildings-overview-title" th:text="'보유 건물 한눈에 보기 (전체 ' + ${allOwnedBuildings.size()} + '채)'">보유 건물 한눈에 보기</h2>
+            </div>
+            <form method="dialog">
+                <button type="submit" class="asset-flow-close" aria-label="닫기" autofocus>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                        <path d="m6 6 12 12M18 6 6 18"></path>
+                    </svg>
+                </button>
+            </form>
+        </header>
+        <div class="asset-flow-body buildings-overview-body">
+            <div class="buildings-overview-toolbar">
+                <div class="buildings-overview-tabs" role="tablist" aria-label="도시별 조회">
+                    <button type="button" role="tab" class="overview-scope-btn" data-overview-scope="all" aria-selected="false"
+                            th:text="'전체 (' + ${allOwnedBuildings.size()} + ')'">전체</button>
+                    <button type="button" role="tab" class="overview-scope-btn"
+                            th:each="city : ${cities}"
+                            th:attr="data-overview-scope=${city},data-overview-city-tab=${city}"
+                            aria-selected="false"
+                            th:text="${city}">도시</button>
+                </div>
+                <button type="button" class="secondary overview-action-filter" data-overview-action-filter aria-pressed="false">조치 필요</button>
+                <p class="buildings-overview-hint">창이 열려 있는 동안 시간과 시세가 멈춥니다.</p>
+            </div>
+            <dl class="buildings-overview-summary" data-overview-summary>
+                <div><dt>총 구매가</dt><dd data-summary-purchase>0원</dd></div>
+                <div><dt>총 현재 시세</dt><dd data-summary-market>0원</dd></div>
+                <div><dt>총 평가손익</dt><dd data-summary-profit>0원</dd></div>
+                <div><dt>총 월세</dt><dd data-summary-rent>0원</dd></div>
+            </dl>
+            <div class="buildings-overview-list" data-overview-list>
+                <article class="buildings-overview-row" th:each="building : ${allOwnedBuildings}"
+                         th:with="currentVal=${@gameService.currentBuildingValue(player, building)},
+                                  profit=${@gameService.buildingValuationProfit(player, building)},
+                                  effectiveRent=${@gameService.rentWaivedBySecretaryEvent(player, building) ? 0L : @gameService.effectiveMonthlyRent(player, building)}"
+                         th:attr="data-overview-city=${building.city},data-overview-needs-action=${building.hasMoveOutNotice() || building.repairRequested || building.hasSpecialLeaseOffer(player.elapsedDays)},
+                                  data-purchase=${building.purchasePrice},data-market=${currentVal},data-profit=${profit},data-rent=${building.occupied ? effectiveRent : 0L}">
+                    <div class="buildings-overview-identity">
+                        <img class="buildings-overview-thumb" th:src="${@gameService.buildingImagePath(building)}" th:alt="${building.name}">
+                        <div>
+                            <div class="overview-title-row">
+                                <span class="overview-city-tag" th:text="${building.city}">청주</span>
+                                <strong th:text="${building.name}">건물명</strong>
+                            </div>
+                            <small th:text="${(@gameService.secretaryTenantStatusText(building).isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : '입주중') : '공실') : @gameService.secretaryTenantStatusText(building)) + ' · 판매 ' + @gameService.sellAvailabilityText(player, building)}">상태</small>
+                            <small class="overview-action-note" th:if="${building.hasMoveOutNotice()}"
+                                   th:text="${'퇴거 ' + player.ddayText(building.moveOutNoticeDaysLeft) + (building.heldDepositAmount > 0 ? ' · 보증금 반환 ' + @moneyText.format(building.heldDepositAmount) : '')}">퇴거 예정</small>
+                            <small class="overview-action-note" th:if="${building.repairRequested}"
+                                   th:text="'수리 대기 · ' + ${@moneyText.format(building.repairCost(player.elapsedDays))}">수리 대기</small>
+                            <small class="overview-action-note" th:if="${building.hasSpecialLeaseOffer(player.elapsedDays)}"
+                                   th:text="'특수임대 제안 · 응답 D-' + ${building.specialLease.expiresDay - player.elapsedDays}">특수임대 제안</small>
+                        </div>
+                    </div>
+                    <dl class="buildings-overview-metrics">
+                        <div><dt>구매가</dt><dd th:text="${@moneyText.format(building.purchasePrice)}">0원</dd></div>
+                        <div><dt>현재 시세</dt><dd th:text="${@moneyText.format(currentVal)}">0원</dd></div>
+                        <div>
+                            <dt>구매가 대비 시세 변화</dt>
+                            <dd th:with="profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
+                                th:classappend="${profit > 0 ? 'money-in' : (profit < 0 ? 'money-out' : '')}"
+                                th:text="${profit > 0 ? '+' : ''} + ${@moneyText.format(profit)} + ' (' + ${profitPct} + ')'">0원 (0.0%)</dd>
+                        </div>
+                        <div><dt>월세</dt><dd th:text="${@gameService.rentWaivedBySecretaryEvent(player, building) ? '감면' : @moneyText.format(@gameService.effectiveMonthlyRent(player, building))}">0원</dd></div>
+                    </dl>
+                    <div class="buildings-overview-actions">
+                        <button th:if="${building.hasSpecialLeaseOffer(player.elapsedDays)}" type="button" class="secondary"
+                                aria-haspopup="dialog" aria-controls="special-lease-dialog"
+                                th:attr="data-report-url=@{/buildings/{id}/special-lease(id=${building.id})}">계약서 확인</button>
+                        <form th:if="${building.repairRequested}" method="post" th:action="@{/buildings/{id}/repair(id=${building.id})}">
+                            <button type="submit" th:disabled="${player.paused || player.cash < building.repairCost(player.elapsedDays)}" th:text="${player.paused ? '일시정지' : (player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족' : '수리')}">수리</button>
+                        </form>
+                        <button class="secondary" type="button" aria-haspopup="dialog" aria-controls="building-sale-dialog"
+                                th:attr="data-report-url=@{/buildings/{id}/sale-preview(id=${building.id})}"
+                                th:disabled="${player.paused || !@gameService.canSell(player, building)}"
+                                th:text="${player.paused ? '일시정지' : (@gameService.canSell(player, building) ? '판매 확인' : @gameService.sellAvailabilityText(player, building))}">판매 확인</button>
+                    </div>
+                </article>
+            </div>
+            <p class="buildings-overview-empty" data-overview-empty hidden>현재 도시에 보유 중인 건물이 없습니다. 「전체 도시」 탭에서 다른 도시 건물을 확인해 보세요.</p>
+        </div>
+    </dialog>
+    <dialog th:replace="~{fragments/building-sale :: dialog}"></dialog>
 </section>
 </body>
 </html>

@@ -37,7 +37,7 @@ public class DailySettlementProcessor implements DailyGameProcessor {
         notice = appendNotice(notice, eventFlowService.processAutoResignation(player));
 
         if (player.getElapsedDays() >= player.getNextOfferRefreshDay()) {
-            buildingTradeService.refreshOffers(player);
+            buildingTradeService.refreshUnlockedOffers(player);
             player.scheduleNextOfferRefresh();
         }
 

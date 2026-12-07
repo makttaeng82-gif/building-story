@@ -1,7 +1,9 @@
 package com.game.buildingstory.service;
 
+import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.NpcCompanyListingStage;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.repo.ListedCompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.ListedCompanyRepository;
 import com.game.buildingstory.repo.NpcCompanyListingRepository;
@@ -46,6 +48,28 @@ class NpcCompanyListingServiceIntegrationTests {
     @Autowired private MockMvc mockMvc;
 
     @Test
+    void quoteListKeepsThePreviousMarketCandleWhenAnotherStockListsBetweenUpdates() {
+        Player player = new Player("off-cycle-quote-test", "hash");
+        player.scheduleStockUnlock(1);
+        player.unlockStockContent();
+        playerRepository.save(player);
+        priceRepository.save(new StockPriceHistory(player, "bytecore", 100, 100, 100, 100, 1));
+        for (int i = 0; i < 5; i++) {
+            player.advanceDay();
+        }
+        priceRepository.save(new StockPriceHistory(player, "bytecore", 125, 125, 125, 125, 1));
+        player.advanceDay();
+        priceRepository.save(new StockPriceHistory(
+                player, CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY, 500, 500, 500, 500, 1));
+
+        assertThat(stockService.stockListQuotes(player)).filteredOn(quote -> quote.stock().key().equals("bytecore"))
+                .singleElement().satisfies(quote -> {
+                    assertThat(quote.currentPrice()).isEqualTo(125);
+                    assertThat(quote.previousPrice()).isEqualTo(100);
+                });
+    }
+
+    @Test
     void firstCandidateAnnouncementCreatesFinancialHistoryWithoutListingTheStock() {
         Player player = new Player("npc-listing-test", "hash");
         player.scheduleStockUnlock(1);
@@ -62,6 +86,10 @@ class NpcCompanyListingServiceIntegrationTests {
         listingService.process(player);
 
         assertThat(first.getStage()).isEqualTo(NpcCompanyListingStage.ANNOUNCED);
+        assertThat(stockService.buyStock(player, first.getStockKey(), 1)).contains("거래할 수 없는");
+        assertThat(stockService.buyMaxStock(player, first.getStockKey())).contains("거래할 수 없는");
+        assertThat(stockService.sellStock(player, first.getStockKey(), 1)).contains("거래할 수 없는");
+        assertThat(stockService.sellAllStock(player, first.getStockKey())).contains("거래할 수 없는");
         var company = companyRepository.findByPlayerAndStockKey(player, first.getStockKey()).orElseThrow();
         assertThat(reportRepository.findByListedCompanyOrderByFiscalPeriodIndexDesc(company)).hasSize(4);
         assertThat(newsRepository.existsByPlayerAndEventKey(
@@ -121,6 +149,10 @@ class NpcCompanyListingServiceIntegrationTests {
                 cashBefore - first.getOfferPrice() * 100 - NpcIpoSubscriptionService.SUBSCRIPTION_FEE
         );
 
+        while (player.getElapsedDays() < first.getTargetElapsedDay() - 1) {
+            player.advanceDay();
+        }
+        stockService.processPriceUpdates(player);
         while (!first.isListed()) {
             player.advanceDay();
             listingService.process(player);
@@ -139,7 +171,10 @@ class NpcCompanyListingServiceIntegrationTests {
                         - first.getSubscriptionAllocatedQuantity() * first.getOfferPrice()
                         - NpcIpoSubscriptionService.SUBSCRIPTION_FEE
         );
-        assertThat(subscriptionService.pendingResult(player)).isPresent();
+        assertThat(first.getListedElapsedDay()).isGreaterThan(first.getTargetElapsedDay());
+        assertThat(subscriptionService.pendingResult(player)).get()
+                .extracting(NpcIpoAllocationResultView::listingDateText)
+                .isEqualTo(GameCalendar.dateText(first.getListedElapsedDay()));
         assertThat(subscriptionService.acknowledgeResult(player, first.getStockKey())).isTrue();
         assertThat(subscriptionService.pendingResult(player)).isEmpty();
     }

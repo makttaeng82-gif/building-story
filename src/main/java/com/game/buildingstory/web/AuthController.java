@@ -4,13 +4,14 @@ import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.service.AuthService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
+@Profile("!local-game")
 public class AuthController {
     /*
      * 로그인, 회원가입, 로그아웃 요청을 처리한다.
@@ -55,8 +56,9 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public String logout(HttpSession session) {
+    public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
         session.invalidate();
+        redirectAttributes.addFlashAttribute("loggedOut", true);
         return "redirect:/login";
     }
 }

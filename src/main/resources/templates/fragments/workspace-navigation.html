@@ -1,0 +1,291 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="navigation(mode)" class="city-tabs workspace-nav">
+    <nav class="workspace-destinations" aria-label="게임 화면">
+        <div class="workspace-cities" role="group" aria-label="도시">
+            <form method="post" action="/city" th:each="city, loop : ${cities}">
+                <input type="hidden" name="city" th:value="${city}">
+                <button type="submit" th:disabled="${cityUnlocks.get(city) != true}"
+                        th:classappend="${cityUnlocks.get(city) != true ? 'locked' : (mode == 'city' && city == player.currentCity ? 'active' : '')}"
+                        th:title="${cityUnlocks.get(city) != true ? @gameService.cityUnlockHint(player, city) : (player.hasActiveMarketNewsForCity(city) ? (player.activeMarketNewsTrend == 'RISE' ? city + ' 부동산 폭등 뉴스 적용 중' : city + ' 부동산 폭락 뉴스 적용 중') : '')}"
+                        th:attr="data-shortcut-id=${'city-' + city},data-shortcut-label=${city},
+                                 data-shortcut-default=${'Digit' + loop.count},aria-current=${mode == 'city' && city == player.currentCity ? 'page' : null}">
+                    <span th:text="${city}">도시</span>
+                    <svg class="nav-lock-icon" th:if="${cityUnlocks.get(city) != true}" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+                    <span class="city-news-badge"
+                          th:if="${cityUnlocks.get(city) == true && player.hasActiveMarketNewsForCity(city)}"
+                          th:classappend="${player.activeMarketNewsTrend == 'RISE' ? ' rise' : ' fall'}"
+                          th:text="${player.activeMarketNewsTrend == 'RISE' ? '▲' : '▼'}"
+                          th:attr="aria-label=${player.activeMarketNewsTrend == 'RISE' ? '폭등 뉴스' : '폭락 뉴스'}">▲</span>
+                    <span class="repair-count-badge" th:if="${repairCountsByCity.get(city) != null && repairCountsByCity.get(city) > 0}"
+                          th:text="${repairCountsByCity.get(city)}">0</span>
+                    <span class="city-lease-badge"
+                          th:if="${specialLeaseOfferCities != null && specialLeaseOfferCities.contains(city)}"
+                          title="기업 숙소 임대 제안 도착" aria-label="기업 숙소 임대 제안">임대</span>
+                </button>
+            </form>
+        </div>
+        <div class="workspace-sections" role="group" aria-label="콘텐츠">
+            <a class="info-tab" th:if="${stockContentUnlocked}" href="/main?view=stocks" data-shortcut-id="stocks"
+               data-shortcut-label="주식" data-shortcut-default="Digit7"
+               th:classappend="${mode == 'stocks' ? 'active' : ''}" th:attr="aria-current=${mode == 'stocks' ? 'page' : null}">주식</a>
+            <span class="info-tab locked" th:if="${!stockContentUnlocked}" aria-disabled="true"
+                  data-shortcut-id="stocks" data-shortcut-label="주식" data-shortcut-default="Digit7"
+                  th:title="${stockContentStatus}" th:attr="aria-label='주식 잠김 · ' + ${stockContentStatus}">주식 <svg class="nav-lock-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
+            <a class="info-tab" th:if="${companyContentUnlocked}" href="/main?view=company" data-shortcut-id="company"
+               data-shortcut-label="기업" data-shortcut-default="Digit8"
+               th:classappend="${mode == 'company' ? 'active' : ''}" th:attr="aria-current=${mode == 'company' ? 'page' : null}">기업</a>
+            <span class="info-tab locked" th:if="${!companyContentUnlocked}" aria-disabled="true"
+                  data-shortcut-id="company" data-shortcut-label="기업" data-shortcut-default="Digit8"
+                  th:title="${companyContentStatus}" th:attr="aria-label='기업 잠김 · ' + ${companyContentStatus}">기업 <svg class="nav-lock-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
+            <button type="button" class="info-tab" th:if="${mode != 'info'}"
+                    data-help-modal-open aria-haspopup="dialog" aria-controls="help-modal-dialog"
+                    data-shortcut-id="help" data-shortcut-label="도움말" data-shortcut-default="Digit9">도움말</button>
+            <a class="info-tab active" th:if="${mode == 'info'}" href="/info" data-shortcut-id="help"
+               data-shortcut-label="도움말" data-shortcut-default="Digit9" aria-current="page">도움말</a>
+        </div>
+    </nav>
+    <div class="workspace-controls" role="group" aria-label="게임 조작">
+        <div class="workspace-reports" role="group" aria-label="게임 기록" th:hidden="${mode == 'info'}">
+            <th:block th:replace="~{fragments/main-asset-flow :: launcher(${mode != 'info'})}"></th:block>
+            <th:block th:if="${mode != 'info'}">
+                <th:block th:replace="~{fragments/main-achievements :: launcher}"></th:block>
+            </th:block>
+        </div>
+        <th:block th:if="${mode != 'info'}">
+            <form class="tab-pause-form" method="post" action="/pause/toggle">
+                <input type="hidden" name="redirectView" th:value="${mode}">
+                <input type="hidden" name="selectedStockKey" th:if="${mode == 'stocks'}" th:value="${selectedStockKey}">
+                <button class="tab-pause-button" type="submit" title="일시정지 전환 (Space)" th:text="${player.paused ? '진행 재개' : '일시정지'}">일시정지</button>
+            </form>
+            <div class="game-speed-switch" role="group" aria-label="진행 속도">
+                <button type="button" data-game-speed="1" aria-pressed="true" title="기본 속도 (5초 = 1일)">1x</button>
+                <button type="button" data-game-speed="2" aria-pressed="false" title="2배속 (2.5초 = 1일)">2x</button>
+            </div>
+            <div class="workspace-theme-switch" role="group" aria-label="화면 테마">
+                <button type="button" aria-label="라이트 모드" title="라이트 모드" aria-pressed="false"
+                        th:attr="data-city-theme-option=${mode == 'city' ? 'light' : null},
+                                 data-stock-theme-option=${mode == 'stocks' ? 'light' : null},
+                                 data-company-theme-option=${mode == 'company' ? 'light' : null}">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+                </button>
+                <button type="button" aria-label="다크 모드" title="다크 모드" aria-pressed="true"
+                        th:attr="data-city-theme-option=${mode == 'city' ? 'dark' : null},
+                                 data-stock-theme-option=${mode == 'stocks' ? 'dark' : null},
+                                 data-company-theme-option=${mode == 'company' ? 'dark' : null}">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z"></path></svg>
+                </button>
+            </div>
+            <div class="bgm-mini-control" role="group" aria-label="배경음악 빠른 조작">
+                <button type="button" class="bgm-mini-btn" data-bgm-mini-toggle aria-label="배경음악 음소거 전환" title="배경음악 켜짐/꺼짐">
+                    <svg class="bgm-icon-on" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                    <svg class="bgm-icon-off" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><line x1="2" y1="2" x2="22" y2="22"></line></svg>
+                </button>
+                <button type="button" class="bgm-mini-btn" data-bgm-mini-next aria-label="다음 배경음악" title="다음 곡으로 넘기기">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+                </button>
+            </div>
+        </th:block>
+        <button type="button" class="workspace-update-pill" data-local-update-open
+                th:if="${mode != 'info'}" aria-haspopup="dialog" aria-controls="local-update-dialog" hidden>
+            <span class="update-dot" aria-hidden="true"></span>
+            <span data-local-update-label>새 업데이트</span>
+        </button>
+        <details class="workspace-settings">
+            <summary>설정</summary>
+            <div>
+                <div class="workspace-bgm-now" th:if="${mode != 'info'}">
+                    <span>♪</span>
+                    <strong data-bgm-now-playing>배경음악</strong>
+                </div>
+                <button type="button" data-shortcut-open aria-haspopup="dialog">설정하기</button>
+                <button type="button" data-local-update-check th:if="${mode != 'info'}" aria-haspopup="dialog" hidden>버전 확인</button>
+                <form method="post" action="/logout"><button type="submit">로그아웃</button></form>
+            </div>
+        </details>
+    </div>
+</div>
+
+<dialog xmlns:th="http://www.thymeleaf.org" th:fragment="shortcuts" class="asset-flow-dialog shortcut-dialog game-settings-dialog"
+        data-shortcut-dialog aria-labelledby="shortcut-title">
+    <header class="asset-flow-header">
+        <div class="shortcut-header-title">
+            <span class="shortcut-kicker">GAME SETTINGS</span>
+            <h2 id="shortcut-title">게임 설정</h2>
+        </div>
+        <form method="dialog">
+            <button type="submit" class="asset-flow-close" aria-label="닫기" autofocus>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+            </button>
+        </form>
+    </header>
+    <div class="settings-modal-tabs" role="tablist" aria-label="설정 분류">
+        <button type="button" role="tab" class="settings-modal-tab active" data-settings-tab="display" aria-selected="true">화면 · 연출</button>
+        <button type="button" role="tab" class="settings-modal-tab" data-settings-tab="shortcuts" aria-selected="false">단축키</button>
+    </div>
+    <section class="settings-tab-panel" data-settings-panel="display">
+        <div class="settings-option-list">
+            <label class="settings-option-row">
+                <span class="settings-option-copy">
+                    <strong>배경 계절 파티클 효과</strong>
+                    <small>도시 상단 배너와 화면 좌우 여백에 흐르는 계절별 파티클(눈·벚꽃·빛망울·단풍)을 표시합니다.</small>
+                </span>
+                <span class="settings-switch">
+                    <input type="checkbox" data-pref-toggle="buildingStory.pref.seasonBackdrop" checked>
+                    <span class="settings-switch-slider" aria-hidden="true"></span>
+                </span>
+            </label>
+            <label class="settings-option-row">
+                <span class="settings-option-copy">
+                    <strong>현금 변동 연출</strong>
+                    <small>월세 정산이나 매매로 현금이 변할 때 숫자 롤업, 팝업 배지, 반짝임 효과를 표시합니다.</small>
+                </span>
+                <span class="settings-switch">
+                    <input type="checkbox" data-pref-toggle="buildingStory.pref.cashFx" checked>
+                    <span class="settings-switch-slider" aria-hidden="true"></span>
+                </span>
+            </label>
+            <label class="settings-option-row">
+                <span class="settings-option-copy">
+                    <strong>부동산 · 경제 속보 전광판</strong>
+                    <small>상단 네비게이션 아래에 폭등·폭락 속보, 85% 급매 포착, 시세 동향 티커를 표시합니다.</small>
+                </span>
+                <span class="settings-switch">
+                    <input type="checkbox" data-pref-toggle="buildingStory.pref.newsTicker" checked>
+                    <span class="settings-switch-slider" aria-hidden="true"></span>
+                </span>
+            </label>
+            <div class="settings-option-row">
+                <span class="settings-option-copy">
+                    <strong>우측 상단 토스트 알림</strong>
+                    <small><b>중요 알림</b>: 퇴거·연체·폭락 경고, 월간 정산, 특수임대 제안, 매매·재개발·급매만 표시합니다.</small>
+                </span>
+                <select class="settings-pet-select" data-pref-select="buildingStory.pref.toastMode" aria-label="토스트 알림 표시 수준">
+                    <option value="all">전체 보기 (반복 잡음 제외)</option>
+                    <option value="important">중요 알림만 (경고·정산·제안·매매)</option>
+                    <option value="off">끄기</option>
+                </select>
+            </div>
+            <div class="settings-option-row settings-option-pet">
+                <span class="settings-option-copy">
+                    <strong>화면 펫 표시</strong>
+                    <small>화면 하단을 산책하는 펫을 표시합니다. 클릭하면 쓰다듬고 친밀도가 오릅니다.</small>
+                </span>
+                <div class="settings-pet-controls">
+                    <select class="settings-pet-select" data-pref-select="buildingStory.pref.petType" aria-label="펫 종류 선택">
+                        <option value="ragdoll">렉돌 고양이</option>
+                        <option value="pomeranian">포메라니안</option>
+                        <option value="piglet">아기 돼지</option>
+                    </select>
+                    <label class="settings-switch">
+                        <input type="checkbox" data-pref-toggle="buildingStory.pref.screenPet" checked>
+                        <span class="settings-switch-slider" aria-hidden="true"></span>
+                    </label>
+                </div>
+            </div>
+            <div class="settings-option-row settings-option-bgm">
+                <div class="settings-bgm-head">
+                    <span class="settings-option-copy">
+                        <strong>배경음악 (BGM)</strong>
+                        <small>체크한 곡들만 끊김 없이 자동 재생됩니다. ▶ 버튼으로 바로 들을 수 있습니다.</small>
+                    </span>
+                    <div class="settings-sound-controls">
+                        <input type="range" class="settings-volume-range" min="5" max="100" step="5" value="40"
+                               data-pref-range="buildingStory.pref.bgmVolume" aria-label="배경음악 볼륨">
+                        <label class="settings-switch">
+                            <input type="checkbox" data-pref-toggle="buildingStory.pref.bgm" checked>
+                            <span class="settings-switch-slider" aria-hidden="true"></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="settings-bgm-toolbar">
+                    <span class="settings-bgm-count" data-bgm-count>10곡 중 10곡 선택</span>
+                    <div class="settings-bgm-actions">
+                        <button type="button" class="settings-bgm-tool-btn" data-bgm-shuffle aria-pressed="false">🔁 순차 재생</button>
+                        <button type="button" class="settings-bgm-tool-btn" data-bgm-select-all>전체 선택</button>
+                        <button type="button" class="settings-bgm-tool-btn" data-bgm-only-current>현재곡만</button>
+                    </div>
+                </div>
+                <div class="settings-bgm-playlist" data-bgm-playlist role="group" aria-label="순환할 배경음악 선택"></div>
+            </div>
+            <div class="settings-option-row settings-option-sound">
+                <span class="settings-option-copy">
+                    <strong>효과음</strong>
+                    <small>월세 정산, 매매, 펫 쓰다듬기, 연간 결산 시 부드러운 어쿠스틱 효과음을 재생합니다.</small>
+                    <span class="settings-sound-preview-group" role="group" aria-label="효과음 미리 듣기">
+                        <button type="button" class="settings-preview-btn" data-sound-preview="gain">입금</button>
+                        <button type="button" class="settings-preview-btn" data-sound-preview="loss">지출</button>
+                        <button type="button" class="settings-preview-btn" data-sound-preview="auction">경매</button>
+                        <button type="button" class="settings-preview-btn" data-sound-preview="pet">펫</button>
+                        <button type="button" class="settings-preview-btn" data-sound-preview="annual">연간 결산</button>
+                    </span>
+                </span>
+                <div class="settings-sound-controls">
+                    <input type="range" class="settings-volume-range" min="10" max="100" step="5" value="65"
+                           data-pref-range="buildingStory.pref.soundVolume" aria-label="효과음 볼륨">
+                    <label class="settings-switch">
+                        <input type="checkbox" data-pref-toggle="buildingStory.pref.soundFx" checked>
+                        <span class="settings-switch-slider" aria-hidden="true"></span>
+                    </label>
+                </div>
+            </div>
+            <div class="settings-option-row">
+                <span class="settings-option-copy">
+                    <strong>인물 · 비서 외형 설정</strong>
+                    <small>게임 내 캐릭터와 비서 프로필 외형을 변경합니다.</small>
+                </span>
+                <a class="settings-link-btn" th:href="@{/character-settings(from=${viewMode != null ? viewMode : 'city'})}">인물 설정 ↗</a>
+            </div>
+        </div>
+        <footer class="settings-display-footer">
+            <span class="settings-autosave-hint">변경 사항은 즉시 자동 저장됩니다.</span>
+            <button type="button" data-settings-close>닫기</button>
+        </footer>
+    </section>
+    <section class="settings-tab-panel" data-settings-panel="shortcuts" hidden>
+        <form class="shortcut-form" data-shortcut-form>
+            <p class="shortcut-guide" data-shortcut-guide>
+                아래에서 기능을 선택한 뒤 <strong>키보드를 누르거나</strong> 키캡을 클릭해 바로 지정하세요.
+            </p>
+            <div class="shortcut-actions-bar" data-shortcut-list></div>
+            <div class="shortcut-keyboard-shell" data-shortcut-keyboard aria-label="가상 키보드 단축키 배치"></div>
+            <div class="shortcut-status-row">
+                <p class="shortcut-error" data-shortcut-error role="status"></p>
+                <button type="button" class="shortcut-unbind-btn" data-shortcut-unbind hidden>선택 키 해제</button>
+            </div>
+            <footer>
+                <button type="button" class="secondary" data-shortcut-reset>기본값 복원</button>
+                <button type="submit">저장</button>
+            </footer>
+        </form>
+    </section>
+</dialog>
+
+<dialog xmlns:th="http://www.thymeleaf.org" th:fragment="localUpdate" class="asset-flow-dialog local-update-dialog"
+        id="local-update-dialog" data-local-update-dialog aria-labelledby="local-update-title">
+    <header class="asset-flow-header">
+        <div>
+            <span>UPDATE AVAILABLE · 패치노트</span>
+            <h2 id="local-update-title" data-update-title>새 버전 업데이트</h2>
+        </div>
+        <form method="dialog">
+            <button type="submit" class="asset-flow-close" aria-label="닫기" autofocus>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+                     stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+            </button>
+        </form>
+    </header>
+    <div class="asset-flow-body local-update-body">
+        <div class="local-update-versions" data-update-versions>현재 버전 → 최신 버전</div>
+        <div class="local-update-notes-box">
+            <strong>변경 사항 (패치노트)</strong>
+            <div class="local-update-notes" data-update-notes>패치노트가 없습니다.</div>
+        </div>
+        <p class="local-update-status" data-update-status role="status">현재까지의 진행 상황은 자동 저장되며, 업데이트 후 게임이 자동으로 다시 열립니다.</p>
+        <footer class="local-update-footer">
+            <div class="local-update-footer-actions">
+                <button type="button" class="secondary" data-local-update-close>나중에</button>
+                <button type="button" data-local-update-apply>지금 업데이트</button>
+            </div>
+        </footer>
+    </div>
+</dialog>

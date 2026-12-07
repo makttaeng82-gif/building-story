@@ -1,5 +1,11 @@
 # Current Handoff
 
+## 최신 인수인계
+
+- 먼저 [전체 작업 인수인계](docs/GAMEPLAY_AND_UI_HANDOFF.md)를 읽는다. 아래 영문 내용은 이전 스냅샷이다.
+- 2026-12-07 점검 기준 브랜치는 `codex/economy-rebalance`, 로컬 `/login` 응답은 HTTP 200이다. 작업 트리에 미커밋 변경이 있으므로 원격과 같다고 가정하지 않는다.
+- 서버 상태, 주식 수수료, 로컬판 저장·실행 방식 등은 아래 스냅샷보다 현재 코드와 최신 문서를 우선한다.
+
 ## Project
 
 - Path: `D:\codex\gameproject`

@@ -1,4 +1,17 @@
+import { setupStockChart } from "./stock-chart.js?v=2";
+import { setupStockChartDetach } from "./stock-chart-window.js?v=1";
+import { setupStockEnhancements } from "./stock-enhancements.js?v=3";
 import { setupUiInteractions } from "./app-ui.js";
+import { setupAchievements } from "./achievements.js";
+import { setupGameToasts } from "./game-toasts.js?v=2";
+import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=10";
+import { setupHelpModal } from "./help-modal.js?v=v032";
+import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
+import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=10";
+import { setupScreenPet } from "./screen-pet.js?v=12";
+import { setupSpecialLeaseSignature } from "./special-lease.js?v=2";
+import { playAnnualFanfareSound, playAuctionSound, setupBackgroundMusic } from "./game-audio.js?v=6";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=1";
 
 /*
  * app.js는 서버가 렌더링한 HTML 위에 상호작용을 붙이는 파일이다.
@@ -11,25 +24,38 @@ import { setupUiInteractions } from "./app-ui.js";
 
 const buildingSlots = document.querySelectorAll(".building-slot[data-building]");
 const buildingDetails = document.querySelectorAll(".building-detail[data-building-detail-id]");
-const toast = document.querySelector("#toast");
-const flashToast = document.querySelector("#flashToast");
+const gameToasts = setupGameToasts(document.getElementById("toast"), hasBlockingOverlay);
+const workspaceSettings = document.querySelector(".workspace-settings");
+if (workspaceSettings) {
+    document.addEventListener("click", (event) => {
+        if (workspaceSettings.open && !workspaceSettings.contains(event.target)) workspaceSettings.open = false;
+    });
+    workspaceSettings.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && workspaceSettings.open) {
+            workspaceSettings.open = false;
+            workspaceSettings.querySelector("summary").focus();
+        }
+    });
+}
 const cashValue = document.querySelector("#cashValue");
 const securitiesCashValue = document.querySelector("#securitiesCashValue");
 const totalMonthlyRentValue = document.querySelector("#totalMonthlyRentValue");
 const dayProgress = document.querySelector("#dayProgress");
 const dayProgressText = document.querySelector("#dayProgressText");
 const auctionTimer = document.querySelector(".auction-timer[data-auction-seconds]");
-const TICK_DURATION_MS = 5000;
+const BASE_TICK_DURATION_MS = 5000;
+const GAME_SPEED_KEY = "buildingStory.gameSpeed";
+let gameSpeedMultiplier = readStorage(window.localStorage, GAME_SPEED_KEY) === "2" ? 2 : 1;
+const tickDurationMs = () => BASE_TICK_DURATION_MS / gameSpeedMultiplier;
 const STOCK_FEE_RATE = 0.0025;
 const SCROLL_RESTORE_KEY = "buildingStory.scrollY";
 const SELECTED_BUILDING_KEY = "buildingStory.selectedBuildingId";
-const SELECTED_STOCK_KEY = "buildingStory.selectedStockKey";
+const STOCK_SEARCH_KEY = `buildingStory.stockSearch.${document.body.dataset.achievementPlayer}`;
+const STOCK_SEARCH_FOCUS_KEY = `${STOCK_SEARCH_KEY}.focus`;
+let stockSearchComposing = false;
 const STOCK_LIST_SCROLL_KEY = "buildingStory.stockListScrollTop";
 const STOCK_ORDER_PERCENT_KEY = "buildingStory.stockOrderPercents";
 const STOCK_EXCHANGE_QUANTITY_KEY = "buildingStory.stockExchangeQuantities";
-const STOCK_CHART_PERIOD_KEY = "buildingStory.stockChartPeriod";
-const STOCK_CHART_TOGGLES_KEY = "buildingStory.stockChartToggles";
-const STOCK_CHART_LATEST_CANDLE_KEY = "buildingStory.stockChartLatestCandle";
 const WATCHED_STOCKS_KEY = "buildingStory.watchedStocks";
 const STOCK_THEME_KEY = "buildingStory.stockTheme";
 const COMPANY_THEME_KEY = "buildingStory.companyTheme";
@@ -37,14 +63,48 @@ const STOCK_SUMMARY_MORE_KEY = "buildingStory.stockSummaryMoreOpen";
 const RECORD_PANEL_DOCKED_KEY = "buildingStory.recordPanelDocked";
 const COLLAPSIBLE_PANEL_STATE_KEY = "buildingStory.collapsiblePanels";
 const GAME_TICK_PROGRESS_KEY = "buildingStory.gameTickProgress";
-const PENDING_TICK_TOAST_KEY = "buildingStory.pendingTickToast";
+
+function pulseFocusElement(el) {
+    if (!el) return;
+    el.classList.remove("is-focus-pulse");
+    void el.offsetWidth;
+    el.classList.add("is-focus-pulse");
+    window.clearTimeout(el._focusPulseTimer);
+    el._focusPulseTimer = window.setTimeout(() => {
+        el.classList.remove("is-focus-pulse");
+    }, 1900);
+}
+
+function readStorage(storage, key) {
+    try {
+        return storage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+function writeStorage(storage, key, value) {
+    try {
+        storage.setItem(key, value);
+    } catch {
+        // 저장소가 제한된 브라우저에서도 화면 상호작용이 중단되지 않도록 무시한다.
+    }
+}
+
+function removeStorage(storage, key) {
+    try {
+        storage.removeItem(key);
+    } catch {
+        // 저장소가 제한된 브라우저에서도 화면 상호작용이 중단되지 않도록 무시한다.
+    }
+}
 
 function restoredTickProgress() {
     try {
-        const saved = JSON.parse(window.sessionStorage.getItem(GAME_TICK_PROGRESS_KEY) || "null");
+        const saved = JSON.parse(readStorage(window.sessionStorage, GAME_TICK_PROGRESS_KEY) || "null");
         const elapsedDays = Number(document.body.dataset.elapsedDays);
         if (saved?.elapsedDays === elapsedDays) {
-            return Math.max(0, Math.min(TICK_DURATION_MS, Number(saved.progressMs) || 0));
+            return Math.max(0, Math.min(tickDurationMs(), Number(saved.progressMs) || 0));
         }
     } catch {
         // 손상된 브라우저 임시값은 버리고 현재 날짜를 0%부터 시작한다.
@@ -76,7 +136,7 @@ function setupStockTheme() {
             button.setAttribute("aria-pressed", String(selected));
         });
         if (persist) {
-            window.localStorage.setItem(STOCK_THEME_KEY, selectedTheme);
+            writeStorage(window.localStorage, STOCK_THEME_KEY, selectedTheme);
         }
     }
 
@@ -103,7 +163,7 @@ function setupCompanyTheme() {
             button.setAttribute("aria-pressed", String(selected));
         });
         if (persist) {
-            window.localStorage.setItem(COMPANY_THEME_KEY, selectedTheme);
+            writeStorage(window.localStorage, COMPANY_THEME_KEY, selectedTheme);
         }
     }
 
@@ -115,22 +175,45 @@ function setupCompanyTheme() {
 
 setupCompanyTheme();
 
+function setupCityTheme() {
+    const buttons = document.querySelectorAll("[data-city-theme-option]");
+    if (!buttons.length) return;
+    const root = document.documentElement;
+    function apply(theme) {
+        root.dataset.cityTheme = theme;
+        buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.cityThemeOption === theme)));
+    }
+    apply(root.dataset.cityTheme === "dark" ? "dark" : "light");
+    buttons.forEach((button) => button.addEventListener("click", () => {
+        apply(button.dataset.cityThemeOption);
+        writeStorage(window.localStorage, "buildingStory.cityTheme", button.dataset.cityThemeOption);
+    }));
+}
+
+setupCityTheme();
+
 function setupStockSummaryMore() {
     const details = document.querySelector(".stock-summary-more");
     if (!details) {
         return;
     }
-    details.open = window.sessionStorage.getItem(STOCK_SUMMARY_MORE_KEY) === "true";
+    details.open = readStorage(window.sessionStorage, STOCK_SUMMARY_MORE_KEY) === "true";
     details.addEventListener("toggle", () => {
-        window.sessionStorage.setItem(STOCK_SUMMARY_MORE_KEY, String(details.open));
+        writeStorage(window.sessionStorage, STOCK_SUMMARY_MORE_KEY, String(details.open));
     });
 }
 
 setupStockSummaryMore();
 
+const tickerTrack = document.querySelector(".news-ticker-track");
+if (tickerTrack) {
+    const phaseSec = (Date.now() / 1000) % 34;
+    tickerTrack.style.animationDelay = `-${phaseSec.toFixed(3)}s`;
+}
+
 const pauseForm = document.querySelector(".tab-pause-form");
 if (pauseForm) {
-    pauseForm.addEventListener("submit", () => {
+    pauseForm.addEventListener("submit", async (event) => {
         // 서버가 일시정지 상태를 저장하고 화면을 다시 그리는 동안 자동 날짜 진행 요청이 끼어들지 못하게 한다.
         navigating = true;
         document.body.classList.add("game-paused");
@@ -138,52 +221,252 @@ if (pauseForm) {
         if (submitButton) {
             submitButton.disabled = true;
         }
+        if (window.top !== window) {
+            event.preventDefault();
+            persistTickProgress(currentTickProgressMs(), true);
+            saveScrollPosition();
+            try {
+                await fetch(pauseForm.action, {
+                    method: "POST",
+                    body: new FormData(pauseForm)
+                });
+            } catch {}
+            window.top.postMessage({
+                type: "buildingStory:softReload",
+                url: window.location.pathname + window.location.search
+            }, window.location.origin);
+        }
     });
 }
+
+// 도시 전환 및 콘텐츠 탭(주식·기업) 이동도 /play 외곽 쉘 내부에서는 무깜빡임 더블 버퍼링으로 전환한다.
+if (window.top !== window) {
+    let softNavigating = false;
+    document.querySelectorAll('.workspace-cities form[action="/city"]').forEach((cityForm) => {
+        cityForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (softNavigating) return;
+            softNavigating = true;
+            navigating = true;
+            persistTickProgress(currentTickProgressMs(), true);
+            try {
+                await fetch(cityForm.action, {
+                    method: "POST",
+                    body: new FormData(cityForm)
+                });
+            } catch {}
+            window.top.postMessage({
+                type: "buildingStory:softReload",
+                url: "/main"
+            }, window.location.origin);
+        });
+    });
+
+    document.querySelectorAll('.workspace-sections a[href^="/main"]').forEach((tabLink) => {
+        tabLink.addEventListener("click", (event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+                return;
+            }
+            event.preventDefault();
+            if (softNavigating) return;
+            softNavigating = true;
+            navigating = true;
+            persistTickProgress(currentTickProgressMs(), true);
+            window.top.postMessage({
+                type: "buildingStory:softReload",
+                url: tabLink.getAttribute("href")
+            }, window.location.origin);
+        });
+    });
+}
+
+document.addEventListener("submit", (event) => {
+    if (event.defaultPrevented) {
+        return;
+    }
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) {
+        return;
+    }
+    if (form.method === "dialog" || form.hasAttribute("data-stock-exchange-form") || form.hasAttribute("data-shortcut-form")) {
+        return;
+    }
+    // 일반 폼 제출 직전에 5초 자동 리로드(/tick)가 끼어들어 요청이 취소되는 경합을 막는다.
+    navigating = true;
+});
+
+window.addEventListener("pageshow", () => {
+    navigating = false;
+});
 
 if ("scrollRestoration" in window.history) {
     window.history.scrollRestoration = "manual";
 }
 
 function saveScrollPosition() {
-    window.sessionStorage.setItem(SCROLL_RESTORE_KEY, String(window.scrollY));
+    writeStorage(window.sessionStorage, SCROLL_RESTORE_KEY, String(window.scrollY));
+}
+
+function notifyShellFrameReady() {
+    if (window.top !== window) {
+        try {
+            window.top.postMessage({ type: "buildingStory:frameReady", frameName: window.name }, window.location.origin);
+        } catch {}
+    }
 }
 
 function restoreScrollPosition() {
-    const savedY = window.sessionStorage.getItem(SCROLL_RESTORE_KEY);
+    const savedY = readStorage(window.sessionStorage, SCROLL_RESTORE_KEY);
     if (savedY === null) {
         document.documentElement.classList.remove("restore-scroll-pending");
+        window.requestAnimationFrame(notifyShellFrameReady);
         return;
     }
-    window.sessionStorage.removeItem(SCROLL_RESTORE_KEY);
+    removeStorage(window.sessionStorage, SCROLL_RESTORE_KEY);
     window.requestAnimationFrame(() => {
         window.scrollTo(0, Number(savedY) || 0);
         document.documentElement.classList.remove("restore-scroll-pending");
+        notifyShellFrameReady();
     });
 }
 
 restoreScrollPosition();
 
-function selectBuilding(buildingId) {
-    const targetSlot = Array.from(buildingSlots).find((slot) => slot.dataset.buildingId === buildingId) || buildingSlots[0];
-    if (!targetSlot) {
-        return;
-    }
-    const selectedId = targetSlot.dataset.buildingId;
-    window.localStorage.setItem(SELECTED_BUILDING_KEY, selectedId);
+const skyline = document.querySelector(".skyline");
+const buildingInlineDrawer = document.querySelector("[data-building-inline-drawer]");
+let activeBuildingId = null;
 
-    buildingSlots.forEach((item) => item.classList.toggle("selected", item.dataset.buildingId === selectedId));
-    buildingDetails.forEach((detail) => {
-        detail.classList.toggle("active", detail.dataset.buildingDetailId === selectedId);
+function updateSlotToggleHints(selectedId) {
+    buildingSlots.forEach((item) => {
+        const isSelected = selectedId !== null && item.dataset.buildingId === selectedId;
+        item.classList.toggle("selected", isSelected);
+        item.setAttribute("aria-expanded", String(isSelected));
+        const hint = item.querySelector("[data-slot-toggle-hint]");
+        if (hint) {
+            hint.textContent = isSelected ? "접기 ∧" : "정보 펼치기 ∨";
+        }
     });
 }
 
+function positionBuildingDrawer(targetSlot) {
+    if (!skyline || !buildingInlineDrawer || !targetSlot) {
+        return;
+    }
+    const drawerTop = targetSlot.offsetTop + targetSlot.offsetHeight + 12;
+    buildingInlineDrawer.style.setProperty("--drawer-top", `${drawerTop}px`);
+    buildingInlineDrawer.hidden = false;
+
+    const slotRect = targetSlot.getBoundingClientRect();
+    const drawerRect = buildingInlineDrawer.getBoundingClientRect();
+    if (drawerRect.width > 0) {
+        const centerOffset = (slotRect.left + slotRect.width / 2) - drawerRect.left;
+        const clamped = Math.max(24, Math.min(drawerRect.width - 24, centerOffset));
+        buildingInlineDrawer.style.setProperty("--caret-left", `${Math.round(clamped)}px`);
+    } else {
+        buildingInlineDrawer.style.setProperty("--caret-left", "50%");
+    }
+}
+
+function closeBuildingDrawer() {
+    activeBuildingId = null;
+    removeStorage(window.sessionStorage, SELECTED_BUILDING_KEY);
+    updateSlotToggleHints(null);
+    buildingDetails.forEach((detail) => detail.classList.remove("active"));
+    if (buildingInlineDrawer) {
+        buildingInlineDrawer.hidden = true;
+    }
+}
+
+function openBuildingDrawer(buildingId) {
+    const targetSlot = Array.from(buildingSlots).find((slot) => slot.dataset.buildingId === buildingId);
+    if (!targetSlot) {
+        closeBuildingDrawer();
+        return;
+    }
+    const selectedId = targetSlot.dataset.buildingId;
+    activeBuildingId = selectedId;
+    writeStorage(window.sessionStorage, SELECTED_BUILDING_KEY, selectedId);
+
+    updateSlotToggleHints(selectedId);
+    buildingDetails.forEach((detail) => {
+        const active = detail.dataset.buildingDetailId === selectedId;
+        detail.classList.toggle("active", active);
+        if (active) {
+            const list = detail.querySelector("[data-drawer-records-list]");
+            const empty = detail.querySelector("[data-drawer-records-empty]");
+            if (list && empty) {
+                const hasItems = list.children.length > 0;
+                list.hidden = !hasItems;
+                empty.hidden = hasItems;
+            }
+        }
+    });
+    positionBuildingDrawer(targetSlot);
+}
+
 buildingSlots.forEach((slot) => {
-    slot.addEventListener("click", () => selectBuilding(slot.dataset.buildingId));
+    slot.addEventListener("click", (event) => {
+        if (event.target.closest("form, button, a, input")) {
+            return;
+        }
+        const id = slot.dataset.buildingId;
+        if (activeBuildingId === id) {
+            closeBuildingDrawer();
+        } else {
+            openBuildingDrawer(id);
+            pulseFocusElement(buildingInlineDrawer);
+        }
+    });
+    slot.addEventListener("keydown", (event) => {
+        if (event.target !== slot) {
+            return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            const id = slot.dataset.buildingId;
+            if (activeBuildingId === id) {
+                closeBuildingDrawer();
+            } else {
+                openBuildingDrawer(id);
+            }
+        }
+    });
 });
 
-if (buildingSlots.length > 0) {
-    selectBuilding(window.localStorage.getItem(SELECTED_BUILDING_KEY));
+document.querySelectorAll("[data-building-drawer-close]").forEach((button) => {
+    button.addEventListener("click", () => closeBuildingDrawer());
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && activeBuildingId !== null && !hasBlockingOverlay()) {
+        closeBuildingDrawer();
+    }
+});
+
+document.addEventListener("click", (event) => {
+    if (activeBuildingId === null || !buildingInlineDrawer) {
+        return;
+    }
+    if (buildingInlineDrawer.contains(event.target) || event.target.closest(".building-slot.owned")) {
+        return;
+    }
+    closeBuildingDrawer();
+});
+
+window.addEventListener("resize", () => {
+    if (activeBuildingId !== null) {
+        const targetSlot = Array.from(buildingSlots).find((slot) => slot.dataset.buildingId === activeBuildingId);
+        if (targetSlot) {
+            positionBuildingDrawer(targetSlot);
+        }
+    }
+});
+
+if (buildingSlots.length > 0 && buildingInlineDrawer) {
+    const savedBuildingId = readStorage(window.sessionStorage, SELECTED_BUILDING_KEY);
+    if (savedBuildingId) {
+        window.requestAnimationFrame(() => openBuildingDrawer(savedBuildingId));
+    }
 }
 
 function setupRecordPanel() {
@@ -192,15 +475,32 @@ function setupRecordPanel() {
     if (!panel || !toggle) {
         return;
     }
+    const homeContainer = panel.parentElement;
+    const appRoot = document.querySelector(".app");
 
     function applyRecordPanelMode(docked) {
         panel.classList.toggle("docked", docked);
         toggle.textContent = docked ? "따라오기" : "고정";
         toggle.setAttribute("aria-pressed", String(docked));
-        window.localStorage.setItem(RECORD_PANEL_DOCKED_KEY, docked ? "true" : "false");
+        if (homeContainer && appRoot) {
+            if (docked) {
+                if (panel.parentElement !== homeContainer) {
+                    homeContainer.appendChild(panel);
+                }
+                homeContainer.classList.remove("single-col");
+            } else {
+                // 따라오기 모드에서는 하단 탭과 무관하게 항상 떠 있도록 .app 직하위로 이동한다.
+                if (panel.parentElement !== appRoot) {
+                    appRoot.appendChild(panel);
+                }
+                homeContainer.classList.add("single-col");
+            }
+        }
+        writeStorage(window.localStorage, RECORD_PANEL_DOCKED_KEY, docked ? "true" : "false");
     }
 
-    applyRecordPanelMode(window.localStorage.getItem(RECORD_PANEL_DOCKED_KEY) === "true");
+    // 넓은 화면(1700px 초과)에서 우측 패널·버튼을 가리지 않도록 기본값은 고정(docked)으로 둔다.
+    applyRecordPanelMode(readStorage(window.localStorage, RECORD_PANEL_DOCKED_KEY) !== "false");
     toggle.addEventListener("click", () => {
         applyRecordPanelMode(!panel.classList.contains("docked"));
     });
@@ -228,7 +528,7 @@ function setupCollapsiblePanels() {
         }
         panel.addEventListener("toggle", () => {
             savedState[key] = panel.open;
-            window.localStorage.setItem(COLLAPSIBLE_PANEL_STATE_KEY, JSON.stringify(savedState));
+            writeStorage(window.localStorage, COLLAPSIBLE_PANEL_STATE_KEY, JSON.stringify(savedState));
         });
     });
 }
@@ -247,13 +547,15 @@ function setupStockPanel() {
     const list = document.querySelector(".stock-company-list");
     const filterButtons = document.querySelectorAll("[data-stock-filter]");
     const searchInput = document.querySelector("[data-stock-search]");
+    const sortSelect = document.querySelector("[data-stock-sort]");
+    const industrySelect = document.querySelector("[data-stock-industry-filter]");
     const watchButtons = document.querySelectorAll("[data-stock-watch]");
     const emptyMessage = document.querySelector(".stock-empty-message");
     if (!panel || buttons.length === 0) {
         return;
     }
 
-    let currentFilter = window.sessionStorage.getItem("buildingStory.stockFilter") || "all";
+    let currentFilter = readStorage(window.sessionStorage, "buildingStory.stockFilter") || "all";
     let watchedStocks = new Set();
     try {
         watchedStocks = new Set(JSON.parse(window.localStorage.getItem(WATCHED_STOCKS_KEY) || "[]"));
@@ -267,30 +569,40 @@ function setupStockPanel() {
             return;
         }
         const selectedKey = target.dataset.stockKey;
-        window.localStorage.setItem(SELECTED_STOCK_KEY, selectedKey);
         buttons.forEach((item) => item.classList.toggle("selected", item.dataset.stockKey === selectedKey));
         if (selectedKey !== panel.dataset.selectedStockKey) {
             saveScrollPosition();
             const url = new URL(window.location.href);
             url.searchParams.set("view", "stocks");
             url.searchParams.set("stockKey", selectedKey);
-            window.location.assign(url);
+            if (window.top !== window) {
+                navigating = true;
+                persistTickProgress(currentTickProgressMs(), true);
+                window.top.postMessage({
+                    type: "buildingStory:softReload",
+                    url: url.pathname + url.search
+                }, window.location.origin);
+            } else {
+                window.location.assign(url);
+            }
         }
     }
 
     function applyFilter(filter) {
         currentFilter = ["owned", "watched"].includes(filter) ? filter : "all";
-        window.sessionStorage.setItem("buildingStory.stockFilter", currentFilter);
+        writeStorage(window.sessionStorage, "buildingStory.stockFilter", currentFilter);
         filterButtons.forEach((button) => {
             button.classList.toggle("active", button.dataset.stockFilter === currentFilter);
         });
         const keyword = (searchInput?.value || "").trim().toLocaleLowerCase("ko-KR");
+        const selectedIndustry = industrySelect?.value || "all";
         rows.forEach((row) => {
             const owned = Number(row.dataset.ownedQuantity || 0) > 0;
             const watched = watchedStocks.has(row.dataset.stockRow);
             const filterMatches = currentFilter === "all" || (currentFilter === "owned" && owned) || (currentFilter === "watched" && watched);
             const searchMatches = !keyword || (row.dataset.stockName || "").toLocaleLowerCase("ko-KR").includes(keyword);
-            row.hidden = !(filterMatches && searchMatches);
+            const industryMatches = selectedIndustry === "all" || row.dataset.stockIndustry === selectedIndustry;
+            row.hidden = !(filterMatches && searchMatches && industryMatches);
         });
         const hasVisibleStock = Array.from(rows).some((row) => !row.hidden);
         if (emptyMessage) {
@@ -301,16 +613,55 @@ function setupStockPanel() {
     buttons.forEach((button) => {
         button.addEventListener("click", () => selectStock(button.dataset.stockKey));
     });
+    const PULSE_STOCK_ORDER_KEY = "buildingStory.pulseStockOrder";
+    function pulseStockOrderPanel() {
+        const orderTarget = document.querySelector(".stock-order-card, .stock-trade-panel, [data-stock-order-form]")?.closest("section, article");
+        if (orderTarget) {
+            orderTarget.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            pulseFocusElement(orderTarget);
+        }
+    }
+    if (readStorage(window.sessionStorage, PULSE_STOCK_ORDER_KEY) === "1") {
+        removeStorage(window.sessionStorage, PULSE_STOCK_ORDER_KEY);
+        window.requestAnimationFrame(() => window.setTimeout(pulseStockOrderPanel, 120));
+    }
+
     holdingButtons.forEach((button) => {
         button.addEventListener("click", () => {
+            const targetKey = button.dataset.stockHoldingKey;
             applyFilter("all");
-            selectStock(button.dataset.stockHoldingKey);
+            if (targetKey && targetKey !== panel.dataset.selectedStockKey) {
+                writeStorage(window.sessionStorage, PULSE_STOCK_ORDER_KEY, "1");
+                selectStock(targetKey);
+            } else {
+                selectStock(targetKey);
+                pulseStockOrderPanel();
+            }
         });
     });
     filterButtons.forEach((button) => {
         button.addEventListener("click", () => applyFilter(button.dataset.stockFilter));
     });
-    searchInput?.addEventListener("input", () => applyFilter(currentFilter));
+    if (searchInput) {
+        searchInput.value = readStorage(window.sessionStorage, STOCK_SEARCH_KEY) || "";
+        const restoreSearchFocus = readStorage(window.sessionStorage, STOCK_SEARCH_FOCUS_KEY) === "true";
+        removeStorage(window.sessionStorage, STOCK_SEARCH_FOCUS_KEY);
+        if (restoreSearchFocus) {
+            const cursor = Number(readStorage(window.sessionStorage, `${STOCK_SEARCH_FOCUS_KEY}.cursor`));
+            removeStorage(window.sessionStorage, `${STOCK_SEARCH_FOCUS_KEY}.cursor`);
+            requestAnimationFrame(() => {
+                searchInput.focus({ preventScroll: true });
+                searchInput.setSelectionRange(cursor, cursor);
+            });
+        }
+        searchInput.addEventListener("compositionstart", () => { stockSearchComposing = true; });
+        searchInput.addEventListener("compositionend", () => { stockSearchComposing = false; });
+        searchInput.addEventListener("blur", () => { stockSearchComposing = false; });
+        searchInput.addEventListener("input", () => {
+            writeStorage(window.sessionStorage, STOCK_SEARCH_KEY, searchInput.value);
+            applyFilter(currentFilter);
+        });
+    }
     watchButtons.forEach((button) => {
         const key = button.dataset.stockWatchKey;
         const applyWatchState = () => {
@@ -326,620 +677,97 @@ function setupStockPanel() {
             } else {
                 watchedStocks.add(key);
             }
-            window.localStorage.setItem(WATCHED_STOCKS_KEY, JSON.stringify(Array.from(watchedStocks)));
+            writeStorage(window.localStorage, WATCHED_STOCKS_KEY, JSON.stringify(Array.from(watchedStocks)));
             applyWatchState();
             applyFilter(currentFilter);
         });
     });
-    window.localStorage.setItem(SELECTED_STOCK_KEY, panel.dataset.selectedStockKey);
+    if (industrySelect) {
+        const industryKey = "buildingStory.stockIndustryFilter";
+        const industries = Array.from(new Set(Array.from(rows).map((r) => r.dataset.stockIndustry).filter(Boolean)));
+        industries.forEach((ind) => {
+            const opt = document.createElement("option");
+            opt.value = ind;
+            opt.textContent = ind;
+            industrySelect.append(opt);
+        });
+        const savedIndustry = readStorage(window.sessionStorage, industryKey) || "all";
+        if ([...industrySelect.options].some((o) => o.value === savedIndustry)) {
+            industrySelect.value = savedIndustry;
+        }
+        industrySelect.addEventListener("change", () => {
+            writeStorage(window.sessionStorage, industryKey, industrySelect.value);
+            applyFilter(currentFilter);
+            if (list) list.scrollTop = 0;
+        });
+    }
+    if (list && sortSelect) {
+        const sortKey = "buildingStory.stockSort";
+        const applySort = () => {
+            const ordered = Array.from(rows);
+            if (sortSelect.value === "changeDesc") {
+                ordered.sort((a, b) => Number(b.dataset.stockChange || 0) - Number(a.dataset.stockChange || 0));
+            } else if (sortSelect.value === "changeAsc") {
+                ordered.sort((a, b) => Number(a.dataset.stockChange || 0) - Number(b.dataset.stockChange || 0));
+            } else if (sortSelect.value === "capDesc") {
+                ordered.sort((a, b) => Number(b.dataset.stockCap || 0) - Number(a.dataset.stockCap || 0));
+            } else if (sortSelect.value === "volatility") {
+                ordered.sort((a, b) => Number(a.dataset.stockVolatility) - Number(b.dataset.stockVolatility));
+            } else if (sortSelect.value === "dividend") {
+                ordered.sort((a, b) => Number(b.dataset.stockDividend ?? -1) - Number(a.dataset.stockDividend ?? -1));
+            } else {
+                return;
+            }
+            list.append(...ordered);
+        };
+        sortSelect.value = readStorage(window.sessionStorage, sortKey) || "default";
+        applySort();
+        sortSelect.addEventListener("change", () => {
+            writeStorage(window.sessionStorage, sortKey, sortSelect.value);
+            if (sortSelect.value === "default") list.append(...rows);
+            else applySort();
+            list.scrollTop = 0;
+        });
+    }
     applyFilter(currentFilter);
     if (list) {
-        list.scrollTop = Number(window.sessionStorage.getItem(STOCK_LIST_SCROLL_KEY)) || 0;
+        list.scrollTop = Number(readStorage(window.sessionStorage, STOCK_LIST_SCROLL_KEY)) || 0;
         list.addEventListener("scroll", () => {
-            window.sessionStorage.setItem(STOCK_LIST_SCROLL_KEY, String(list.scrollTop));
+            writeStorage(window.sessionStorage, STOCK_LIST_SCROLL_KEY, String(list.scrollTop));
         }, { passive: true });
     }
 }
 
 setupStockPanel();
 
-function setupStockChart() {
-    const shell = document.querySelector("[data-stock-chart]");
-    const chart = shell?.querySelector(".stock-candle-chart");
-    const detail = shell?.closest(".stock-detail");
-    const candleElements = chart ? Array.from(chart.querySelectorAll(".chart-candle")) : [];
-    if (!shell || !chart || !detail || candleElements.length === 0) {
-        return;
-    }
-
-    const points = candleElements.map((element) => ({
-        element,
-        elapsedDays: Number(element.dataset.elapsedDays),
-        date: element.dataset.date || "",
-        open: Number(element.dataset.open),
-        high: Number(element.dataset.high),
-        low: Number(element.dataset.low),
-        close: Number(element.dataset.close),
-        openText: element.dataset.openText || "0원",
-        highText: element.dataset.highText || "0원",
-        lowText: element.dataset.lowText || "0원",
-        closeText: element.dataset.closeText || "0원",
-        changeText: element.dataset.changeText || "0%",
-        factorText: element.dataset.factorText || "",
-        index: Number(element.dataset.index),
-        newsId: element.dataset.newsId || "",
-        newsTitle: element.dataset.newsTitle || "",
-        newsCount: Number(element.dataset.newsCount || 0),
-        earnings: element.dataset.earnings === "true",
-        dividend: element.dataset.dividend === "true",
-        x: 0,
-        closeY: 0,
-        highY: 0
-    }));
-    const periodButtons = detail.querySelectorAll("[data-chart-period]");
-    const toggleButtons = detail.querySelectorAll("[data-chart-toggle]");
-    const rangeLabel = detail.querySelector("[data-chart-range-label]");
-    const inspector = shell.querySelector("[data-chart-inspector]");
-    const eventLayer = chart.querySelector(".chart-event-layer");
-    const fairBand = chart.querySelector(".chart-fair-value-band");
-    const indexLine = chart.querySelector(".chart-index-line");
-    const shortAverageLine = chart.querySelector(".chart-average-short");
-    const longAverageLine = chart.querySelector(".chart-average-long");
-    const hoverBand = chart.querySelector(".chart-hover-band");
-    const gridLayer = chart.querySelector(".chart-grid-layer");
-    const axisLayer = chart.querySelector(".chart-axis-layer");
-    const dateAxisLayer = chart.querySelector(".chart-date-axis-layer");
-    const currentPriceLine = chart.querySelector(".current-price-line");
-    const currentPriceLabel = chart.querySelector(".chart-price-label");
-    const highLine = chart.querySelector(".chart-high-line");
-    const lowLine = chart.querySelector(".chart-low-line");
-    const highAxisLabel = chart.querySelector(".chart-high-axis-label");
-    const lowAxisLabel = chart.querySelector(".chart-low-axis-label");
-    const fairUpperIndicator = chart.querySelector(".chart-fair-upper");
-    const fairLowerIndicator = chart.querySelector(".chart-fair-lower");
-    const crosshairX = chart.querySelector(".chart-crosshair-x");
-    const crosshairY = chart.querySelector(".chart-crosshair-y");
-    const crosshairPriceBackground = chart.querySelector(".chart-crosshair-price-bg");
-    const crosshairPrice = chart.querySelector(".chart-crosshair-price");
-    const crosshairDate = chart.querySelector(".chart-crosshair-date");
-    const legend = shell.querySelector("[data-chart-legend]");
-    const fairLegend = legend?.querySelector("[data-chart-legend-fair]");
-    const indexLegend = legend?.querySelector("[data-chart-legend-index]");
-    const shortLegend = legend?.querySelector("[data-chart-legend-short]");
-    const longLegend = legend?.querySelector("[data-chart-legend-long]");
-    const fairLow = Number(shell.dataset.fairLow || 0);
-    const fairHigh = Number(shell.dataset.fairHigh || 0);
-    const validPeriods = new Set(["18", "73", "219", "all"]);
-    const validToggles = new Set(["events", "fair", "index", "average"]);
-    let period = "73";
-    const enabled = new Set(["events"]);
-    let visiblePoints = [];
-    let currentScale = { min: 0, max: 1 };
-    let visibleSpacing = 0;
-    let selectedCandle = null;
-
-    try {
-        const savedPeriod = window.localStorage.getItem(STOCK_CHART_PERIOD_KEY);
-        if (validPeriods.has(savedPeriod)) {
-            period = savedPeriod;
-        }
-        const savedToggles = JSON.parse(window.localStorage.getItem(STOCK_CHART_TOGGLES_KEY) || "null");
-        if (Array.isArray(savedToggles)) {
-            enabled.clear();
-            savedToggles.filter((key) => validToggles.has(key)).forEach((key) => enabled.add(key));
-        }
-    } catch {
-        // 저장소를 사용할 수 없는 환경에서는 기본 차트 설정을 사용한다.
-    }
-
-    periodButtons.forEach((button) => button.classList.toggle("active", button.dataset.chartPeriod === period));
-    toggleButtons.forEach((button) => {
-        const active = enabled.has(button.dataset.chartToggle);
-        button.classList.toggle("active", active);
-        button.setAttribute("aria-pressed", String(active));
-    });
-
-    function setSvgHidden(element, hidden) {
-        element?.toggleAttribute("hidden", hidden);
-    }
-
-    function formatChartPrice(value) {
-        const amount = Math.max(0, Math.round(value));
-        const jo = Math.floor(amount / 1_000_000_000_000);
-        const eok = Math.floor((amount % 1_000_000_000_000) / 100_000_000);
-        const man = Math.floor((amount % 100_000_000) / 10_000);
-        const won = amount % 10_000;
-        if (jo > 0) return `${jo}조${eok > 0 ? ` ${eok}억` : ""}원`;
-        if (eok > 0) return `${eok}억${man > 0 ? ` ${man}만` : ""}원`;
-        if (man > 0) return `${man}만${won > 0 ? won : ""}원`;
-        return `${won}원`;
-    }
-
-    function formatPercent(value) {
-        const rounded = Math.round(value * 100) / 100;
-        return `${rounded > 0 ? "+" : ""}${rounded.toFixed(2)}%`;
-    }
-
-    const chartY = (value, min, max) => 24 + (max - value) * 220 / Math.max(1, max - min);
-    const clippedChartY = (value, min, max) => Math.max(24, Math.min(244, chartY(value, min, max)));
-
-    function aggregateMonthly(source) {
-        const grouped = [];
-        let previousMonth = null;
-        let yearOffset = 0;
-        source.forEach((point) => {
-            const month = Number(point.date.split("/")[0]);
-            if (previousMonth !== null && month < previousMonth) yearOffset += 1;
-            previousMonth = month;
-            const key = `${yearOffset}-${month}`;
-            let group = grouped[grouped.length - 1];
-            if (!group || group.key !== key) {
-                group = { key, points: [] };
-                grouped.push(group);
-            }
-            group.points.push(point);
-        });
-        return grouped.map((group) => {
-            const first = group.points[0];
-            const last = group.points[group.points.length - 1];
-            const high = Math.max(...group.points.map((point) => point.high));
-            const low = Math.min(...group.points.map((point) => point.low));
-            const headline = [...group.points].reverse().find((point) => point.newsId);
-            return {
-                ...last,
-                open: first.open,
-                high,
-                low,
-                openText: formatChartPrice(first.open),
-                highText: formatChartPrice(high),
-                lowText: formatChartPrice(low),
-                closeText: formatChartPrice(last.close),
-                changeText: formatPercent(first.open === 0 ? 0 : (last.close - first.open) * 100 / first.open),
-                newsId: headline?.newsId || "",
-                newsTitle: headline?.newsTitle || "",
-                newsCount: group.points.reduce((sum, point) => sum + point.newsCount, 0),
-                earnings: group.points.some((point) => point.earnings),
-                dividend: group.points.some((point) => point.dividend)
-            };
-        });
-    }
-
-    function selectedSeries() {
-        if (period === "18" || period === "73") {
-            const count = Number(period);
-            return {
-                calculationPoints: points,
-                points: points.slice(Math.max(0, points.length - count)),
-                interval: "5일봉"
-            };
-        }
-        const monthlyPoints = aggregateMonthly(points);
-        return {
-            calculationPoints: monthlyPoints,
-            points: period === "all" ? monthlyPoints : monthlyPoints.slice(Math.max(0, monthlyPoints.length - 36)),
-            interval: "월봉"
-        };
-    }
-
-    function priceScale(source) {
-        const rawMin = Math.min(...source.map((point) => point.low));
-        const rawMax = Math.max(...source.map((point) => point.high));
-        const latest = source[source.length - 1];
-        const paddingRatio = period === "18" ? 0.10 : period === "73" ? 0.08 : 0.05;
-        const minimumSpanRatio = period === "18" ? 0.025 : period === "73" ? 0.06 : 0.12;
-        const rawSpan = Math.max(1, rawMax - rawMin);
-        const targetSpan = Math.max(rawSpan * (1 + paddingRatio * 2), latest.close * minimumSpanRatio, 1);
-        const midpoint = (rawMin + rawMax) / 2;
-        const preliminaryMin = Math.max(0, midpoint - targetSpan / 2);
-        const preliminaryMax = midpoint + targetSpan / 2;
-        const step = nicePriceStep((preliminaryMax - preliminaryMin) / 4);
-        let max = Math.ceil(preliminaryMax / step) * step;
-        let min = max - step * 4;
-        if (min > preliminaryMin) {
-            min = Math.floor(preliminaryMin / step) * step;
-            max = min + step * 4;
-        }
-        if (min < 0) {
-            min = 0;
-            max = step * 4;
-        }
-        return { min, max, step };
-    }
-
-    function nicePriceStep(rawStep) {
-        const safeStep = Math.max(1, rawStep);
-        const magnitude = 10 ** Math.floor(Math.log10(safeStep));
-        const fraction = safeStep / magnitude;
-        const niceFraction = fraction <= 1 ? 1
-                : fraction <= 2 ? 2
-                : fraction <= 2.5 ? 2.5
-                : fraction <= 5 ? 5 : 10;
-        return niceFraction * magnitude;
-    }
-
-    function averageValues(source, windowSize) {
-        let sum = 0;
-        source.forEach((point, index) => {
-            sum += point.close;
-            if (index >= windowSize) sum -= source[index - windowSize].close;
-            point[`average${windowSize}`] = index >= windowSize - 1 ? sum / windowSize : null;
-        });
-    }
-
-    function averagePoints(source, windowSize, min, max) {
-        return source.filter((point) => point[`average${windowSize}`] !== null)
-                .map((point) => `${point.x},${clippedChartY(point[`average${windowSize}`], min, max).toFixed(1)}`)
-                .join(" ");
-    }
-
-    function updateLegend(point) {
-        if (!legend || !point) return;
-        const baseIndex = Math.max(1, visiblePoints[0].index);
-        const monthly = period === "219" || period === "all";
-        const showShort = enabled.has("average") && point.average5 !== null;
-        const showLong = enabled.has("average") && point.average20 !== null;
-        fairLegend.toggleAttribute("hidden", !enabled.has("fair"));
-        indexLegend.toggleAttribute("hidden", !enabled.has("index"));
-        shortLegend.toggleAttribute("hidden", !showShort);
-        longLegend.toggleAttribute("hidden", !showLong);
-        fairLegend.textContent = `적정가 ${formatChartPrice(fairLow)} - ${formatChartPrice(fairHigh)}`;
-        indexLegend.textContent = `시장 ${formatPercent((point.index - baseIndex) * 100 / baseIndex)}`;
-        shortLegend.textContent = `MA5${monthly ? "월" : ""} ${formatChartPrice(point.average5 || 0)}`;
-        longLegend.textContent = `MA20${monthly ? "월" : ""} ${formatChartPrice(point.average20 || 0)}`;
-        legend.toggleAttribute("hidden", !enabled.has("fair") && !enabled.has("index") && !showShort && !showLong);
-    }
-
-    function updateInspector(point) {
-        if (!inspector || !point) return;
-        inspector.querySelector("[data-chart-date]").textContent = point.date;
-        const change = inspector.querySelector("[data-chart-change]");
-        change.textContent = point.changeText;
-        change.className = point.close > point.open ? "up" : point.close < point.open ? "down" : "flat";
-        inspector.querySelector("[data-chart-open]").textContent = point.openText;
-        inspector.querySelector("[data-chart-high]").textContent = point.highText;
-        inspector.querySelector("[data-chart-low]").textContent = point.lowText;
-        inspector.querySelector("[data-chart-close]").textContent = point.closeText;
-        inspector.querySelector("[data-chart-factors]").textContent = point.factorText;
-        const newsButton = inspector.querySelector("[data-chart-news-open]");
-        newsButton.hidden = !point.newsId;
-        newsButton.dataset.newsId = point.newsId;
-        newsButton.textContent = point.newsCount > 1 ? `연결 뉴스 ${point.newsCount}건 보기` : "연결 뉴스 보기";
-        newsButton.title = point.newsTitle;
-        updateLegend(point);
-    }
-
-    function openLinkedNews(newsId) {
-        if (!newsId) return;
-        const newsItem = document.querySelector(`[data-stock-news-open="${CSS.escape(newsId)}"]`);
-        newsItem?.click();
-    }
-
-    function selectCandle(point) {
-        selectedCandle?.element.classList.remove("chart-candle-selected");
-        selectedCandle = point || null;
-        selectedCandle?.element.classList.add("chart-candle-selected");
-        if (!hoverBand || !point) {
-            setSvgHidden(hoverBand, true);
-            return;
-        }
-        const width = Math.max(10, Math.min(34, visibleSpacing * 0.86));
-        hoverBand.setAttribute("x", (point.x - width / 2).toFixed(1));
-        hoverBand.setAttribute("width", width.toFixed(1));
-        setSvgHidden(hoverBand, false);
-    }
-
-    function drawEvents() {
-        eventLayer.replaceChildren();
-        if (!enabled.has("events")) return;
-        const namespace = "http://www.w3.org/2000/svg";
-        visiblePoints.forEach((point) => {
-            const eventCodes = [];
-            if (point.newsCount > 0) eventCodes.push("N");
-            if (point.earnings) eventCodes.push("E");
-            if (point.dividend) eventCodes.push("D");
-            if (eventCodes.length === 0) return;
-            const primaryCode = eventCodes[0];
-            const marker = document.createElementNS(namespace, "g");
-            marker.classList.add("chart-event-marker", `chart-event-${primaryCode.toLowerCase()}`);
-            if (eventCodes.length > 1) marker.classList.add("chart-event-multiple");
-            marker.setAttribute("transform", `translate(${point.x},${Math.max(16, point.highY - 13)})`);
-            const circle = document.createElementNS(namespace, "circle");
-            circle.setAttribute("r", eventCodes.length > 1 ? "7" : "6");
-            const text = document.createElementNS(namespace, "text");
-            text.setAttribute("y", "3");
-            text.textContent = eventCodes.length > 1 ? `${primaryCode}·${eventCodes.length}` : primaryCode;
-            const title = document.createElementNS(namespace, "title");
-            const descriptions = [];
-            if (point.newsCount > 0) descriptions.push(point.newsTitle || `뉴스 ${point.newsCount}건`);
-            if (point.earnings) descriptions.push("분기 실적 발표");
-            if (point.dividend) descriptions.push("배당 지급");
-            title.textContent = descriptions.join(" · ");
-            marker.append(title, circle, text);
-            marker.addEventListener("mouseenter", () => {
-                selectCandle(point);
-                updateInspector(point);
-            });
-            marker.addEventListener("click", (event) => {
-                event.stopPropagation();
-                selectCandle(point);
-                updateInspector(point);
-                if (point.newsCount > 0) openLinkedNews(point.newsId);
-            });
-            eventLayer.append(marker);
-        });
-    }
-
-    function drawAxes(min, max, occupiedLabelYs) {
-        const namespace = "http://www.w3.org/2000/svg";
-        gridLayer.replaceChildren();
-        axisLayer.replaceChildren();
-        for (let index = 0; index < 5; index += 1) {
-            const ratio = index / 4;
-            const y = 24 + ratio * 220;
-            const value = max - (max - min) * ratio;
-            const line = document.createElementNS(namespace, "line");
-            line.classList.add("chart-grid-line");
-            line.setAttribute("x1", "20");
-            line.setAttribute("x2", "700");
-            line.setAttribute("y1", y.toFixed(1));
-            line.setAttribute("y2", y.toFixed(1));
-            gridLayer.append(line);
-            if (!occupiedLabelYs.some((occupiedY) => Math.abs(occupiedY - y) < 13)) {
-                const label = document.createElementNS(namespace, "text");
-                label.classList.add("chart-axis-label");
-                label.setAttribute("x", "710");
-                label.setAttribute("y", (y + 4).toFixed(1));
-                label.textContent = formatChartPrice(value);
-                axisLayer.append(label);
-            }
-        }
-    }
-
-    function drawDateAxis(source) {
-        const namespace = "http://www.w3.org/2000/svg";
-        const tickCount = period === "18" ? 4 : 5;
-        const indices = new Set();
-        for (let index = 0; index < tickCount; index += 1) {
-            indices.add(Math.round(index * (source.length - 1) / Math.max(1, tickCount - 1)));
-        }
-        dateAxisLayer.replaceChildren();
-        indices.forEach((index) => {
-            const point = source[index];
-            const label = document.createElementNS(namespace, "text");
-            label.classList.add("chart-date-label");
-            label.setAttribute("x", point.x.toFixed(1));
-            label.setAttribute("y", "274");
-            label.setAttribute("text-anchor", "middle");
-            if (period === "219" || period === "all") {
-                const daysAgo = source[source.length - 1].elapsedDays - point.elapsedDays;
-                const month = point.date.split("/")[0];
-                label.textContent = daysAgo >= 330 ? `${Math.round(daysAgo / 365)}년 전` : `${month}월`;
-            } else {
-                label.textContent = point.date;
-            }
-            dateAxisLayer.append(label);
-        });
-    }
-
-    function drawExtremes(source, currentY) {
-        const highest = source.reduce((result, point) => point.high > result.high ? point : result, source[0]);
-        const lowest = source.reduce((result, point) => point.low < result.low ? point : result, source[0]);
-        const highY = clippedChartY(highest.high, currentScale.min, currentScale.max);
-        const lowY = clippedChartY(lowest.low, currentScale.min, currentScale.max);
-        highLine.setAttribute("y1", highY.toFixed(1));
-        highLine.setAttribute("y2", highY.toFixed(1));
-        lowLine.setAttribute("y1", lowY.toFixed(1));
-        lowLine.setAttribute("y2", lowY.toFixed(1));
-
-        const occupied = [currentY];
-        const place = (group, valueY, value, prefix, collisionDirection) => {
-            let labelY = Math.max(24, Math.min(244, valueY));
-            while (occupied.some((occupiedY) => Math.abs(labelY - occupiedY) < 17)) {
-                labelY = Math.max(24, Math.min(244, labelY + collisionDirection * 18));
-                if (labelY === 24 || labelY === 244) break;
-            }
-            const background = group.querySelector("rect");
-            const text = group.querySelector("text");
-            background.setAttribute("y", (labelY - 8).toFixed(1));
-            text.setAttribute("y", (labelY + 4).toFixed(1));
-            text.textContent = `${prefix} ${formatChartPrice(value)}`;
-            occupied.push(labelY);
-            return labelY;
-        };
-        const highLabelY = place(highAxisLabel, highY, highest.high, "고", 1);
-        const lowLabelY = place(lowAxisLabel, lowY, lowest.low, "저", -1);
-        return { highLabelY, lowLabelY };
-    }
-
-    function render() {
-        const selection = selectedSeries();
-        visiblePoints = selection.points;
-        currentScale = priceScale(visiblePoints);
-        const { min, max } = currentScale;
-        averageValues(selection.calculationPoints, 5);
-        averageValues(selection.calculationPoints, 20);
-        visibleSpacing = visiblePoints.length <= 1 ? 0 : 630 / (visiblePoints.length - 1);
-        const candleWidth = Math.max(2, Math.min(8, visibleSpacing * 0.55));
-        const visibleElements = new Set(visiblePoints.map((point) => point.element));
-        points.forEach((point) => point.element.classList.toggle("chart-candle-hidden", !visibleElements.has(point.element)));
-        visiblePoints.forEach((point, index) => {
-            point.element.classList.toggle("candle-up", point.close >= point.open);
-            point.element.classList.toggle("candle-down", point.close < point.open);
-            point.x = 36 + visibleSpacing * index;
-            point.highY = chartY(point.high, min, max);
-            const lowY = chartY(point.low, min, max);
-            const openY = chartY(point.open, min, max);
-            point.closeY = chartY(point.close, min, max);
-            const wick = point.element.querySelector(".candle-wick");
-            const body = point.element.querySelector(".candle-body");
-            wick.setAttribute("x1", point.x.toFixed(1));
-            wick.setAttribute("x2", point.x.toFixed(1));
-            wick.setAttribute("y1", point.highY.toFixed(1));
-            wick.setAttribute("y2", lowY.toFixed(1));
-            body.setAttribute("x", (point.x - candleWidth / 2).toFixed(1));
-            body.setAttribute("width", candleWidth.toFixed(1));
-            body.setAttribute("y", Math.min(openY, point.closeY).toFixed(1));
-            body.setAttribute("height", Math.max(2, Math.abs(openY - point.closeY)).toFixed(1));
-        });
-
-        const latest = visiblePoints[visiblePoints.length - 1];
-        const currentY = chartY(latest.close, min, max);
-        currentPriceLine.setAttribute("y1", currentY.toFixed(1));
-        currentPriceLine.setAttribute("y2", currentY.toFixed(1));
-        currentPriceLabel.setAttribute("y", currentY.toFixed(1));
-        currentPriceLabel.textContent = latest.closeText;
-        rangeLabel.textContent = `최근 ${visiblePoints.length}개 · ${selection.interval}`;
-        drawDateAxis(visiblePoints);
-        const extremeLabels = drawExtremes(visiblePoints, currentY);
-        drawAxes(min, max, [currentY, extremeLabels.highLabelY, extremeLabels.lowLabelY]);
-
-        if (enabled.has("fair") && fairLow > 0 && fairHigh > 0) {
-            const visibleFairLow = Math.max(min, fairLow);
-            const visibleFairHigh = Math.min(max, fairHigh);
-            const intersects = visibleFairLow <= visibleFairHigh;
-            setSvgHidden(fairBand, !intersects);
-            if (intersects) {
-                const top = chartY(visibleFairHigh, min, max);
-                const bottom = chartY(visibleFairLow, min, max);
-                fairBand.setAttribute("y", top.toFixed(1));
-                fairBand.setAttribute("height", Math.max(1, bottom - top).toFixed(1));
-            }
-            setSvgHidden(fairUpperIndicator, fairHigh <= max);
-            setSvgHidden(fairLowerIndicator, fairLow >= min);
-            fairUpperIndicator.textContent = `적정가 상단 ${formatChartPrice(fairHigh)} ↑`;
-            fairLowerIndicator.textContent = `적정가 하단 ${formatChartPrice(fairLow)} ↓`;
-        } else {
-            setSvgHidden(fairBand, true);
-            setSvgHidden(fairUpperIndicator, true);
-            setSvgHidden(fairLowerIndicator, true);
-        }
-
-        if (enabled.has("index") && visiblePoints.length > 1) {
-            const baseClose = visiblePoints[0].close;
-            const baseIndex = Math.max(1, visiblePoints[0].index);
-            setSvgHidden(indexLine, false);
-            indexLine.setAttribute("points", visiblePoints.map((point) => {
-                const comparablePrice = baseClose * point.index / baseIndex;
-                return `${point.x.toFixed(1)},${clippedChartY(comparablePrice, min, max).toFixed(1)}`;
-            }).join(" "));
-        } else {
-            setSvgHidden(indexLine, true);
-        }
-
-        const averagesVisible = enabled.has("average");
-        setSvgHidden(shortAverageLine, !averagesVisible);
-        setSvgHidden(longAverageLine, !averagesVisible);
-        if (averagesVisible) {
-            shortAverageLine.setAttribute("points", averagePoints(visiblePoints, 5, min, max));
-            longAverageLine.setAttribute("points", averagePoints(visiblePoints, 20, min, max));
-        }
-        drawEvents();
-        updateInspector(latest);
-    }
-
-    function saveChartSettings() {
-        try {
-            window.localStorage.setItem(STOCK_CHART_PERIOD_KEY, period);
-            window.localStorage.setItem(STOCK_CHART_TOGGLES_KEY, JSON.stringify([...enabled]));
-        } catch {
-            // 저장 실패는 현재 화면의 차트 조작을 막지 않는다.
-        }
-    }
-
-    function animateNewCandle() {
-        const stockKey = detail.dataset.stockDetail;
-        const latest = points[points.length - 1];
-        if (!stockKey || !latest) return;
-        try {
-            const saved = JSON.parse(window.sessionStorage.getItem(STOCK_CHART_LATEST_CANDLE_KEY) || "{}");
-            const previousDay = Number(saved[stockKey]);
-            if (previousDay > 0 && latest.elapsedDays > previousDay) {
-                chart.classList.add("chart-candles-shift");
-                latest.element.classList.add("chart-candle-new");
-                currentPriceLabel.classList.add("chart-price-updated");
-                window.setTimeout(() => {
-                    chart.classList.remove("chart-candles-shift");
-                    latest.element.classList.remove("chart-candle-new");
-                    currentPriceLabel.classList.remove("chart-price-updated");
-                }, 440);
-            }
-            saved[stockKey] = latest.elapsedDays;
-            window.sessionStorage.setItem(STOCK_CHART_LATEST_CANDLE_KEY, JSON.stringify(saved));
-        } catch {
-            // 저장소를 사용할 수 없으면 등장 효과만 생략한다.
-        }
-    }
-
-    periodButtons.forEach((button) => {
-        button.addEventListener("click", () => {
-            period = button.dataset.chartPeriod;
-            periodButtons.forEach((item) => item.classList.toggle("active", item === button));
-            saveChartSettings();
-            render();
-        });
-    });
-    toggleButtons.forEach((button) => {
-        button.addEventListener("click", () => {
-            const key = button.dataset.chartToggle;
-            if (enabled.has(key)) enabled.delete(key); else enabled.add(key);
-            const active = enabled.has(key);
-            button.classList.toggle("active", active);
-            button.setAttribute("aria-pressed", String(active));
-            saveChartSettings();
-            render();
-        });
-    });
-    inspector?.querySelector("[data-chart-news-open]")?.addEventListener("click", (event) => openLinkedNews(event.currentTarget.dataset.newsId));
-    chart.addEventListener("mousemove", (event) => {
-        const bounds = chart.getBoundingClientRect();
-        const chartX = (event.clientX - bounds.left) * 860 / Math.max(1, bounds.width);
-        const pointerY = Math.max(24, Math.min(244, (event.clientY - bounds.top) * 300 / Math.max(1, bounds.height)));
-        const nearest = visiblePoints.reduce((best, point) =>
-            Math.abs(point.x - chartX) < Math.abs(best.x - chartX) ? point : best, visiblePoints[0]);
-        selectCandle(nearest);
-        updateInspector(nearest);
-        setSvgHidden(crosshairX, false);
-        setSvgHidden(crosshairY, false);
-        setSvgHidden(crosshairPriceBackground, false);
-        setSvgHidden(crosshairPrice, false);
-        setSvgHidden(crosshairDate, false);
-        crosshairX.setAttribute("y1", pointerY.toFixed(1));
-        crosshairX.setAttribute("y2", pointerY.toFixed(1));
-        crosshairY.setAttribute("x1", nearest.x.toFixed(1));
-        crosshairY.setAttribute("x2", nearest.x.toFixed(1));
-        const pointerPrice = currentScale.max - (pointerY - 24) * (currentScale.max - currentScale.min) / 220;
-        crosshairPriceBackground.setAttribute("y", (pointerY - 8).toFixed(1));
-        crosshairPrice.setAttribute("y", (pointerY + 4).toFixed(1));
-        crosshairPrice.textContent = formatChartPrice(pointerPrice);
-        crosshairDate.setAttribute("x", nearest.x.toFixed(1));
-        crosshairDate.textContent = nearest.date;
-    });
-    chart.addEventListener("mouseleave", () => {
-        selectCandle(null);
-        setSvgHidden(crosshairX, true);
-        setSvgHidden(crosshairY, true);
-        setSvgHidden(crosshairPriceBackground, true);
-        setSvgHidden(crosshairPrice, true);
-        setSvgHidden(crosshairDate, true);
-        updateInspector(visiblePoints[visiblePoints.length - 1]);
-    });
-    render();
-    animateNewCandle();
-}
-
-setupStockChart();
+setupStockChart({ onNewsOpen: syncGamePauseState });
+setupStockChartDetach();
 
 function setupStockOrderTabs() {
     document.querySelectorAll("[data-stock-order-context]").forEach((context) => {
         const tabs = context.querySelectorAll("[data-stock-order-tab]");
         const forms = context.querySelectorAll("[data-stock-order-form]");
-        tabs.forEach((tab) => {
-            tab.addEventListener("click", () => {
+        function select(tab) {
+            if (tab) {
                 const selectedSide = tab.dataset.stockOrderTab;
-                tabs.forEach((item) => item.classList.toggle("active", item === tab));
+                tabs.forEach((item) => {
+                    item.classList.toggle("active", item === tab);
+                    item.setAttribute("aria-selected", String(item === tab));
+                });
                 forms.forEach((form) => {
                     form.classList.toggle("active", form.dataset.stockOrderForm === selectedSide);
                 });
+            }
+        }
+        const failedSide = context.querySelector("[data-fresh-stock-error]")?.closest("form")?.dataset.stockOrderForm;
+        const activeSideKey = `${STOCK_SEARCH_KEY}.orderSide`;
+        if (failedSide) writeStorage(window.sessionStorage, activeSideKey, failedSide);
+        const activeSide = failedSide || readStorage(window.sessionStorage, activeSideKey);
+        select([...tabs].find((tab) => tab.dataset.stockOrderTab === activeSide) || tabs[0]);
+        tabs.forEach((tab) => {
+            tab.addEventListener("click", () => {
+                select(tab);
+                writeStorage(window.sessionStorage, activeSideKey, tab.dataset.stockOrderTab);
             });
         });
     });
@@ -949,15 +777,24 @@ setupStockOrderTabs();
 
 function setupStockAccountDialog() {
     const dialog = document.querySelector("[data-stock-account-dialog]");
-    const openButton = document.querySelector("[data-stock-account-open]");
     const closeButton = dialog?.querySelector("[data-stock-account-close]");
-    if (!dialog || !openButton || !closeButton) {
+    if (!dialog || !closeButton) {
         return;
     }
 
-    openButton.addEventListener("click", () => {
-        dialog.showModal();
-        syncGamePauseState();
+    document.querySelectorAll("[data-stock-account-open]").forEach((button) => {
+        button.addEventListener("click", () => {
+            dialog.showModal();
+            if (button.dataset.depositAmount) {
+                dialog.querySelector('[data-stock-exchange-tab="deposit"]')?.click();
+                const input = dialog.querySelector('[data-exchange-type="deposit"] input[name="amount"]');
+                input.value = button.dataset.depositAmount;
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+                input.focus();
+                input.select();
+            }
+            syncGamePauseState();
+        });
     });
     closeButton.addEventListener("click", () => dialog.close());
     dialog.addEventListener("click", (event) => {
@@ -1002,6 +839,11 @@ function setupStockIpoDialog() {
         updatePreview();
         syncGamePauseState();
     });
+    followScheduleLink((target) => {
+        if (target !== "notice-ipo") return false;
+        if (!dialog.open) openButton.click();
+        return true;
+    });
     closeButtons.forEach((button) => button.addEventListener("click", () => dialog.close()));
     dialog.addEventListener("click", (event) => {
         if (event.target === dialog) dialog.close();
@@ -1018,6 +860,16 @@ function setupStockIpoDialog() {
 
 setupStockIpoDialog();
 
+function followScheduleLink(open) {
+    const follow = () => {
+        const target = window.location.hash.slice(1);
+        if (!target.startsWith("notice-") || !open(target)) return;
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    };
+    window.addEventListener("hashchange", follow);
+    follow();
+}
+
 function setupStockIpoResultDialog() {
     const dialog = document.querySelector("[data-stock-ipo-result-dialog]");
     if (!dialog) {
@@ -1033,6 +885,20 @@ function setupStockIpoResultDialog() {
     };
     dialog.querySelectorAll("[data-stock-ipo-result-close]").forEach((button) => {
         button.addEventListener("click", closeResult);
+    });
+    dialog.querySelectorAll("[data-stock-ipo-result-go]").forEach((link) => {
+        link.addEventListener("click", async (event) => {
+            event.preventDefault();
+            const href = link.getAttribute("href");
+            if (!acknowledged && dialog.dataset.resultReadUrl) {
+                acknowledged = true;
+                try {
+                    await fetch(dialog.dataset.resultReadUrl, { method: "POST" });
+                } catch {}
+            }
+            dialog.close();
+            if (href) window.location.href = href;
+        });
     });
     dialog.addEventListener("cancel", (event) => {
         event.preventDefault();
@@ -1056,29 +922,43 @@ function setupStockNewsPanel() {
     const emptyMessage = panel.querySelector(".stock-news-empty");
     const detailArticles = dialog.querySelectorAll("[data-stock-news-detail]");
     const closeButtons = dialog.querySelectorAll("[data-stock-news-close]");
+    const heading = dialog.querySelector("[data-stock-news-heading]");
+    const linkedNewsList = dialog.querySelector("[data-stock-chart-news-list]");
+    const backButton = dialog.querySelector("[data-stock-news-back]");
+    let returnToList = null;
+
+    const NEWS_FILTER_KEY = "buildingStory.stockNewsFilter";
 
     function applyNewsFilter(filter) {
+        const safeFilter = filter || "all";
         let visibleCount = 0;
         newsItems.forEach((item) => {
-            const visible = filter === "all" || item.dataset.stockNewsCategory === filter;
+            const visible = safeFilter === "all" || item.dataset.stockNewsCategory === safeFilter;
             item.hidden = !visible;
             if (visible) {
                 visibleCount++;
             }
         });
         filterButtons.forEach((button) => {
-            const selected = button.dataset.stockNewsFilter === filter;
+            const selected = button.dataset.stockNewsFilter === safeFilter;
             button.classList.toggle("active", selected);
             button.setAttribute("aria-selected", String(selected));
         });
         if (emptyMessage) {
             emptyMessage.hidden = visibleCount > 0;
         }
+        try { window.sessionStorage.setItem(NEWS_FILTER_KEY, safeFilter); } catch {}
     }
 
     filterButtons.forEach((button) => {
         button.addEventListener("click", () => applyNewsFilter(button.dataset.stockNewsFilter));
     });
+    try {
+        const savedNewsFilter = window.sessionStorage.getItem(NEWS_FILTER_KEY);
+        if (savedNewsFilter && savedNewsFilter !== "all") {
+            applyNewsFilter(savedNewsFilter);
+        }
+    } catch {}
 
     newsItems.forEach((item) => {
         item.addEventListener("click", () => {
@@ -1102,10 +982,28 @@ function setupStockNewsPanel() {
                     }
                 }).catch(() => {});
             }
-            dialog.showModal();
+            returnToList = dialog.open && !linkedNewsList.hidden ? {
+                scrollTop: linkedNewsList.scrollTop,
+                headline: linkedNewsList.querySelector(`[data-article-id="${CSS.escape(detailKey)}"]`)
+            } : null;
+            backButton.hidden = !returnToList;
+            linkedNewsList.hidden = true;
+            heading.textContent = "뉴스 상세";
+            if (!dialog.open) dialog.showModal();
             syncGamePauseState();
-            dialog.querySelector("[data-stock-news-close]")?.focus();
+            (returnToList ? backButton : closeButtons[0])?.focus();
         });
+    });
+
+    backButton.addEventListener("click", () => {
+        if (!returnToList) return;
+        detailArticles.forEach((article) => { article.hidden = true; });
+        heading.textContent = `연결 뉴스 ${linkedNewsList.children.length}건`;
+        linkedNewsList.hidden = false;
+        linkedNewsList.scrollTop = returnToList.scrollTop;
+        (returnToList.headline || closeButtons[0])?.focus({ preventScroll: true });
+        backButton.hidden = true;
+        returnToList = null;
     });
 
     closeButtons.forEach((button) => button.addEventListener("click", () => dialog.close()));
@@ -1245,7 +1143,7 @@ function playerCashBalance() {
     return Number(stockPanelRoot()?.dataset.playerCash || 0);
 }
 
-function readStockOrderPercents() {
+function readStockOrderChoices() {
     try {
         return JSON.parse(window.sessionStorage.getItem(STOCK_ORDER_PERCENT_KEY) || "{}");
     } catch {
@@ -1262,23 +1160,26 @@ function stockOrderQuantityKey(form) {
     return `${context.dataset.stockOrderContext}:${side}`;
 }
 
-function saveStockOrderPercent(form, value) {
+function saveStockOrderChoice(form, value) {
     const key = stockOrderQuantityKey(form);
     if (!key) {
         return;
     }
-    const saved = readStockOrderPercents();
-    saved[key] = String(Math.max(1, Math.min(100, Math.trunc(Number(value) || 50))));
-    window.sessionStorage.setItem(STOCK_ORDER_PERCENT_KEY, JSON.stringify(saved));
+    const saved = readStockOrderChoices();
+    saved[key] = value;
+    writeStorage(window.sessionStorage, STOCK_ORDER_PERCENT_KEY, JSON.stringify(saved));
 }
 
-function restoreStockOrderPercents() {
-    const saved = readStockOrderPercents();
+function restoreStockOrderChoices() {
+    const saved = readStockOrderChoices();
     document.querySelectorAll(".stock-order-form").forEach((form) => {
         const key = stockOrderQuantityKey(form);
-        const range = form.querySelector("[data-stock-order-percent]");
-        if (key && range && saved[key]) {
-            range.value = saved[key];
+        const choice = saved[key];
+        if (typeof choice === "string") {
+            form.dataset.orderMode = "percent";
+            form.querySelector("[data-stock-order-percent]").value = choice;
+        } else if (choice && typeof choice.quantity === "string") {
+            form.querySelector("[data-stock-order-quantity]").value = choice.quantity;
         }
     });
 }
@@ -1297,7 +1198,7 @@ function saveStockExchangeQuantity(form, value) {
     }
     const saved = readStockExchangeQuantities();
     saved[form.dataset.exchangeType] = String(Math.max(1, Math.trunc(Number(value) || 1)));
-    window.sessionStorage.setItem(STOCK_EXCHANGE_QUANTITY_KEY, JSON.stringify(saved));
+    writeStorage(window.sessionStorage, STOCK_EXCHANGE_QUANTITY_KEY, JSON.stringify(saved));
 }
 
 function restoreStockExchangeQuantities() {
@@ -1318,34 +1219,62 @@ function updateStockTradeEstimates() {
         const ownedQuantity = Number(context.dataset.ownedQuantity || 0);
         const marketBuyLimit = Number(context.dataset.marketBuyLimit || 0);
         const marketSellLimit = Number(context.dataset.marketSellLimit || 0);
-        const maxBuyQuantity = marketBuyLimit;
+        const availableBuy = Number(context.dataset.marketBuyAvailable || 0);
+        const oneShareBuyPrice = Number(context.dataset.stockOneShareBuyPrice || 0);
+        const oneShareCost = oneShareBuyPrice + stockTradeFee(oneShareBuyPrice);
+        const cash = playerSecuritiesCashBalance();
         context.querySelectorAll(".stock-order-form").forEach((form) => {
             const isBuy = form.hasAttribute("data-stock-buy-form");
-            const maximum = isBuy ? maxBuyQuantity : Math.min(ownedQuantity, marketSellLimit);
+            const maximum = isBuy ? marketBuyLimit : Math.min(ownedQuantity, marketSellLimit);
             const range = form.querySelector("[data-stock-order-percent]");
             const quantityInput = form.querySelector("[data-stock-order-quantity]");
             if (!range || !quantityInput) {
                 return;
             }
-            const percent = Math.max(1, Math.min(100, Number(range.value || 50)));
-            const quantity = maximum <= 0 ? 0 : (percent >= 100 ? maximum : Math.max(1, Math.floor(maximum * percent / 100)));
-            const grossAmount = price * quantity;
+            const byPercent = form.dataset.orderMode === "percent";
+            const percent = Number(range.value);
+            if (byPercent) {
+                quantityInput.value = maximum > 0 ? String(Math.max(1, Math.floor(maximum * percent / 100))) : "1";
+            }
+            const quantity = quantityInput.valueAsNumber;
+            const validQuantity = Number.isSafeInteger(quantity) && quantity > 0;
+            const orderable = validQuantity && quantity <= maximum;
+            const singleBuy = isBuy && quantity === 1 && oneShareBuyPrice > 0;
+            const grossAmount = orderable ? (singleBuy ? oneShareBuyPrice : price * quantity) : 0;
             const fee = stockTradeFee(grossAmount);
             const netAmount = isBuy ? grossAmount + fee : Math.max(0, grossAmount - fee);
-            quantityInput.value = String(Math.max(1, quantity));
-            form.querySelector("[data-stock-order-percent-output]").textContent = `${percent}%`;
-            form.querySelector("[data-stock-order-quantity-output]").textContent = `${quantity}주`;
-            form.querySelector("[data-stock-order-gross-output]").textContent = formatStockAmount(grossAmount, "원");
-            form.querySelector("[data-stock-order-fee-output]").textContent = formatStockAmount(fee, "원");
-            form.querySelector("[data-stock-order-net-output]").textContent = formatStockAmount(netAmount, "원");
+            form.querySelector("[data-stock-order-percent-output]").textContent = byPercent ? `${percent}%` : "직접 입력";
+            form.querySelector("[data-stock-order-gross-output]").textContent = orderable ? formatStockAmount(grossAmount, "원") : "—";
+            form.querySelector("[data-stock-order-fee-output]").textContent = orderable ? formatStockAmount(fee, "원") : "—";
+            form.querySelector("[data-stock-order-net-output]").textContent = orderable ? formatStockAmount(netAmount, "원") : "—";
+            const needsDeposit = isBuy && maximum === 0 && availableBuy > 0 && cash < oneShareCost;
+            const hint = form.querySelector("[data-stock-order-hint]");
+            const deposit = form.querySelector("[data-stock-account-open]");
+            let message = "";
+            if (needsDeposit) {
+                message = `1주 매수에 필요한 예수금: ${formatCashAmount(oneShareCost)} (수수료 포함)`;
+            } else if (maximum === 0) {
+                message = !isBuy && ownedQuantity === 0 ? "보유한 주식이 없습니다."
+                    : isBuy && availableBuy > 0 ? "현재 예수금으로 주문할 수 있는 수량이 없습니다."
+                    : "현재 시장에서 주문할 수 있는 수량이 없습니다.";
+            } else if (!orderable) {
+                message = `1~${maximum.toLocaleString("ko-KR")}주까지 주문할 수 있습니다.`;
+            }
+            hint.textContent = message;
+            hint.hidden = !message;
+            if (deposit) {
+                deposit.hidden = !needsDeposit;
+                deposit.dataset.depositAmount = needsDeposit ? String(oneShareCost - cash) : "";
+            }
             const submit = form.querySelector("[data-stock-order-submit]");
             if (submit) {
-                const paused = document.body.classList.contains("game-paused");
-                submit.textContent = paused ? "일시정지" : `${percent}% ${isBuy ? "매수" : "매도"}`;
-                submit.disabled = paused || maximum <= 0;
+                const paused = document.body.dataset.playerPaused === "true";
+                const side = isBuy ? "매수" : "매도";
+                submit.textContent = paused ? "일시정지" : orderable ? `${quantity.toLocaleString("ko-KR")}주 ${side}` : side;
+                submit.disabled = paused || !orderable;
             }
             form.querySelectorAll("[data-order-percent]").forEach((button) => {
-                button.classList.toggle("active", Number(button.dataset.orderPercent) === percent);
+                button.classList.toggle("active", byPercent && Number(button.dataset.orderPercent) === percent);
             });
         });
     });
@@ -1376,12 +1305,30 @@ function updateStockExchangeEstimates() {
 }
 
 function setupStockEstimateInputs() {
-    restoreStockOrderPercents();
+    restoreStockOrderChoices();
     restoreStockExchangeQuantities();
-    document.querySelectorAll("[data-stock-order-percent]").forEach((range) => {
+    document.querySelectorAll(".stock-order-form").forEach((form) => {
+        const range = form.querySelector("[data-stock-order-percent]");
+        const input = form.querySelector("[data-stock-order-quantity]");
         range.addEventListener("input", () => {
-            saveStockOrderPercent(range.closest(".stock-order-form"), range.value);
+            form.dataset.orderMode = "percent";
+            saveStockOrderChoice(form, range.value);
             updateStockTradeEstimates();
+        });
+        input.addEventListener("input", () => {
+            form.dataset.orderMode = "quantity";
+            saveStockOrderChoice(form, { quantity: input.value });
+            updateStockTradeEstimates();
+        });
+        form.querySelector("[data-order-one]").addEventListener("click", () => {
+            input.value = "1";
+            input.dispatchEvent(new Event("input"));
+        });
+        form.querySelectorAll("[data-order-percent]").forEach((button) => {
+            button.addEventListener("click", () => {
+                range.value = button.dataset.orderPercent;
+                range.dispatchEvent(new Event("input"));
+            });
         });
     });
     document.querySelectorAll("[data-stock-exchange-form] input[name='amount']").forEach((input) => {
@@ -1395,24 +1342,6 @@ function setupStockEstimateInputs() {
 }
 
 setupStockEstimateInputs();
-
-document.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-order-percent]");
-    if (!button) {
-        return;
-    }
-    const form = button.closest(".stock-order-form");
-    const range = form?.querySelector("[data-stock-order-percent]");
-    if (!form || !range) {
-        return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    range.value = button.dataset.orderPercent;
-    saveStockOrderPercent(form, range.value);
-    range.dispatchEvent(new Event("input", { bubbles: true }));
-    updateStockTradeEstimates();
-}, true);
 
 document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-exchange-action]");
@@ -1451,7 +1380,18 @@ function setupStockTradeHistoryFilters() {
     const stockSelect = panel.querySelector("[data-trade-stock-filter]");
     const rows = panel.querySelectorAll(".stock-trade-history li[data-trade-type]");
     const emptyMessage = panel.querySelector(".stock-trade-empty-message");
+    const TRADE_TYPE_KEY = "buildingStory.stockTradeTypeFilter";
+    const TRADE_STOCK_KEY = "buildingStory.stockTradeStockFilter";
     let currentType = "all";
+    try {
+        const savedType = window.sessionStorage.getItem(TRADE_TYPE_KEY);
+        if (savedType) currentType = savedType;
+        const savedStock = window.sessionStorage.getItem(TRADE_STOCK_KEY);
+        if (savedStock && stockSelect && [...stockSelect.options].some((o) => o.value === savedStock)) {
+            stockSelect.value = savedStock;
+        }
+    } catch {}
+    typeButtons.forEach((item) => item.classList.toggle("active", (item.dataset.tradeFilter || "all") === currentType));
 
     function applyHistoryFilter() {
         const stockKey = stockSelect?.value || "all";
@@ -1468,6 +1408,10 @@ function setupStockTradeHistoryFilters() {
         if (emptyMessage) {
             emptyMessage.hidden = visibleCount > 0 || rows.length === 0;
         }
+        try {
+            window.sessionStorage.setItem(TRADE_TYPE_KEY, currentType);
+            window.sessionStorage.setItem(TRADE_STOCK_KEY, stockKey);
+        } catch {}
     }
 
     typeButtons.forEach((button) => {
@@ -1493,9 +1437,12 @@ function setupStockExchangeForms() {
                 button.disabled = true;
             }
             try {
+                const context = document.querySelector("[data-stock-order-context]");
+                const body = new FormData(form);
+                if (context) body.set("stockKey", context.dataset.stockOrderContext);
                 const response = await fetch(form.action, {
                     method: "POST",
-                    body: new FormData(form)
+                    body
                 });
                 const result = await response.json();
                 if (result.redirect) {
@@ -1527,12 +1474,15 @@ function setupStockExchangeForms() {
                 if (result.securitiesCashRaw && stockPanelRoot()) {
                     stockPanelRoot().dataset.securitiesCash = result.securitiesCashRaw;
                 }
+                if (context && result.buyLimit != null) {
+                    context.dataset.marketBuyLimit = result.buyLimit;
+                }
                 updateStockTradeEstimates();
                 updateStockExchangeEstimates();
-                showToast(result.notice);
+                gameToasts.push(result.notice);
             } catch (error) {
                 console.warn("stock exchange failed", error);
-                showToast("교환 처리 실패");
+                gameToasts.push("교환 처리 실패");
             } finally {
                 if (button) {
                     button.disabled = false;
@@ -1544,75 +1494,584 @@ function setupStockExchangeForms() {
 
 setupStockExchangeForms();
 
-function showToast(message, durationMs = 8000) {
-    if (!message || !toast) {
-        return;
-    }
-    const item = document.createElement("div");
-    item.className = "toast-item show";
-    item.textContent = message;
-    toast.prepend(item);
-    while (toast.children.length > 5) {
-        toast.lastElementChild.remove();
-    }
-    toast.classList.add("show");
-    window.setTimeout(() => {
-        item.classList.remove("show");
-        window.setTimeout(() => {
-            item.remove();
-            if (toast.children.length === 0) {
-                toast.classList.remove("show");
-            }
-        }, 300);
-    }, Math.max(1000, durationMs));
-}
-
-function restorePendingTickToast() {
-    try {
-        const pending = JSON.parse(window.sessionStorage.getItem(PENDING_TICK_TOAST_KEY) || "null");
-        window.sessionStorage.removeItem(PENDING_TICK_TOAST_KEY);
-        if (pending?.message && pending.expiresAt > Date.now()) {
-            showToast(pending.message, pending.expiresAt - Date.now());
-        }
-    } catch {
-        window.sessionStorage.removeItem(PENDING_TICK_TOAST_KEY);
-    }
-}
-
-if (flashToast) {
-    window.setTimeout(() => {
-        flashToast.classList.remove("show");
-        window.setTimeout(() => flashToast.remove(), 300);
-    }, 8000);
-}
-
-restorePendingTickToast();
-
-function shouldKeepGamePaused() {
-    return document.body.dataset.playerPaused === "true"
-        || !!document.querySelector(".event-modal-backdrop:not([hidden])")
+function hasBlockingOverlay() {
+    return !!document.querySelector(".event-modal-backdrop:not([hidden])")
         || !!document.querySelector("#secretaryModal:not([hidden])")
         || !!document.querySelector("#confirmModal:not([hidden])")
         || !!document.querySelector(".ability-modal-backdrop:not([hidden])")
         || !!document.querySelector(".gift-select-popover:not([hidden])")
+        || !!document.querySelector("[data-main-report][open]")
+        || !!document.querySelector("[data-shortcut-dialog][open], #imageModal:not([hidden])")
         || !!document.querySelector("[data-stock-account-dialog][open]")
         || !!document.querySelector("[data-stock-news-dialog][open]")
         || !!document.querySelector("[data-stock-ipo-dialog][open]")
         || !!document.querySelector("[data-stock-ipo-result-dialog][open]")
         || !!document.querySelector("[data-company-news-dialog][open]")
         || !!document.querySelector("[data-company-report-dialog][open]")
-        || !!document.querySelector("[data-company-command-dialog][open]");
+        || !!document.querySelector("[data-company-command-dialog][open]")
+        || !!document.querySelector("[data-loan-help-dialog][open]")
+        || !!document.querySelector("[data-beginner-guide-dialog][open]")
+        || !!document.querySelector("[data-buildings-overview-dialog][open]")
+        || !!document.querySelector("[data-local-update-dialog][open]")
+        || !!document.querySelector("[data-help-modal-dialog][open]")
+        || !!document.querySelector("[data-spotlight-tutorial]:not([hidden])")
+        || !!document.querySelector("[data-annual-report-modal]");
 }
 
+function setupLocalUpdateNotifier() {
+    const pill = document.querySelector("[data-local-update-open]");
+    const menuCheckButton = document.querySelector("[data-local-update-check]");
+    const dialog = document.querySelector("[data-local-update-dialog]");
+    if (!pill || !dialog) {
+        return;
+    }
+    const label = pill.querySelector("[data-local-update-label]");
+    const title = dialog.querySelector("[data-update-title]");
+    const versions = dialog.querySelector("[data-update-versions]");
+    const notesBox = dialog.querySelector(".local-update-notes-box");
+    const notes = dialog.querySelector("[data-update-notes]");
+    const status = dialog.querySelector("[data-update-status]");
+    const link = dialog.querySelector("[data-local-update-link]");
+    const applyButton = dialog.querySelector("[data-local-update-apply]");
+    const closeButton = dialog.querySelector("[data-local-update-close]");
+    let latestUpdate = null;
+
+    function formatPatchNotesHtml(raw) {
+        const text = (raw || "").trim();
+        if (!text) return "<p>이번 업데이트의 상세 패치노트가 등록되지 않았습니다.</p>";
+        const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const inlineFmt = (s) => esc(s)
+            .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+            .replace(/`([^`]+)`/g, "<code>$1</code>");
+        const html = [];
+        let inList = false;
+        text.split(/\r?\n/).forEach((line) => {
+            const trimmed = line.trim();
+            if (!trimmed) {
+                if (inList) { html.push("</ul>"); inList = false; }
+                return;
+            }
+            if (/^#{1,4}\s+/.test(trimmed)) {
+                if (inList) { html.push("</ul>"); inList = false; }
+                html.push(`<h4>${inlineFmt(trimmed.replace(/^#{1,4}\s+/, ""))}</h4>`);
+            } else if (/^[-*•]\s+/.test(trimmed)) {
+                if (!inList) { html.push("<ul>"); inList = true; }
+                html.push(`<li>${inlineFmt(trimmed.replace(/^[-*•]\s+/, ""))}</li>`);
+            } else {
+                if (inList) { html.push("</ul>"); inList = false; }
+                html.push(`<p>${inlineFmt(trimmed)}</p>`);
+            }
+        });
+        if (inList) html.push("</ul>");
+        return html.join("");
+    }
+
+    function renderUpdate(data) {
+        latestUpdate = data;
+        if (menuCheckButton && data?.currentVersion) {
+            menuCheckButton.hidden = false;
+            menuCheckButton.textContent = data.available
+                ? `업데이트 (${data.latestTag})`
+                : `버전 확인 (v${data.currentVersion})`;
+        }
+        if (!data) {
+            if (title) title.textContent = "버전 확인 실패";
+            if (versions) versions.textContent = "최신 버전을 확인하지 못했습니다.";
+            if (notesBox) notesBox.hidden = true;
+            if (applyButton) applyButton.hidden = true;
+            return;
+        }
+        if (data.available) {
+            if (label) label.textContent = `${data.latestTag} 업데이트`;
+            if (title) title.textContent = data.title || `${data.latestTag} 업데이트`;
+            if (versions) versions.textContent = `현재 v${data.currentVersion} → 최신 ${data.latestTag}`;
+            if (notes) {
+                notes.innerHTML = formatPatchNotesHtml(data.notes);
+            }
+            if (notesBox) notesBox.hidden = false;
+            if (applyButton) {
+                applyButton.hidden = !data.supportsAutoUpdate;
+                applyButton.disabled = Boolean(data.updating);
+                applyButton.textContent = data.updating ? "업데이트 진행 중…" : "지금 업데이트";
+            }
+            if (status) {
+                status.textContent = "현재까지의 진행 상황은 자동 저장되며, 업데이트 후 게임이 자동으로 다시 열립니다.";
+            }
+            pill.hidden = false;
+        } else {
+            pill.hidden = true;
+            if (title) title.textContent = "최신 버전 사용 중" + (data.latestTag ? ` (${data.latestTag})` : "");
+            if (versions) versions.textContent = `현재 v${data.currentVersion} (최신 버전입니다)`;
+            if (notes && notesBox) {
+                if (data.notes && data.notes.trim()) {
+                    notes.innerHTML = formatPatchNotesHtml(data.notes);
+                    notesBox.hidden = false;
+                } else {
+                    notesBox.hidden = true;
+                }
+            }
+            if (applyButton) applyButton.hidden = true;
+            if (status) status.textContent = "이미 가장 최신 버전의 건물주이야기를 사용 중입니다.";
+        }
+    }
+
+    function fetchStatus(force) {
+        return fetch(`/local-updates/status${force ? "?force=true" : ""}`, { cache: "no-store" })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((data) => {
+                if (data) renderUpdate(data);
+                return data;
+            })
+            .catch(() => null);
+    }
+
+    pill.addEventListener("click", () => {
+        if (!latestUpdate) return;
+        dialog.showModal();
+        syncGamePauseState();
+    });
+    menuCheckButton?.addEventListener("click", () => {
+        const parentDetails = menuCheckButton.closest("details");
+        if (parentDetails) parentDetails.open = false;
+        if (versions) versions.textContent = "최신 버전 확인 중…";
+        dialog.showModal();
+        syncGamePauseState();
+        fetchStatus(true);
+    });
+    closeButton?.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+    dialog.addEventListener("close", syncGamePauseState);
+
+    applyButton?.addEventListener("click", async () => {
+        if (!latestUpdate || !latestUpdate.supportsAutoUpdate) {
+            return;
+        }
+        applyButton.disabled = true;
+        applyButton.textContent = "다운로드 중…";
+        if (status) {
+            status.textContent = "새 버전을 다운로드하고 있습니다. 잠시 후 게임이 자동으로 재실행됩니다.";
+        }
+        try {
+            const response = await fetch("/local-updates/apply", { method: "POST" });
+            const result = await response.json();
+            if (result.started) {
+                navigating = true;
+                if (status) {
+                    status.textContent = result.message;
+                }
+                const restartWatcher = window.setInterval(() => {
+                    fetch("/local-updates/status", { cache: "no-store" })
+                        .then((res) => { if (!res.ok) throw new Error("down"); })
+                        .catch(() => {
+                            window.clearInterval(restartWatcher);
+                            if (status) {
+                                status.textContent = "업데이트가 완료되어 새 창에서 게임이 실행되었습니다. 이 창은 닫으셔도 됩니다.";
+                            }
+                            if (applyButton) {
+                                applyButton.disabled = false;
+                                applyButton.textContent = "이 창 닫기";
+                                applyButton.onclick = () => window.close();
+                            }
+                            window.close();
+                        });
+                }, 1500);
+            } else {
+                applyButton.disabled = false;
+                applyButton.textContent = "지금 업데이트";
+                if (status) {
+                    status.textContent = result.message || "자동 업데이트를 시작하지 못했습니다.";
+                }
+            }
+        } catch {
+            applyButton.disabled = false;
+            applyButton.textContent = "지금 업데이트";
+            if (status) {
+                status.textContent = "업데이트 요청에 실패했습니다. 릴리스 페이지에서 직접 확인해 주세요.";
+            }
+        }
+    });
+
+    fetchStatus(false);
+}
+
+function setupCityOpsDock() {
+    const dock = document.querySelector("[data-city-ops-dock]");
+    if (!dock) {
+        return;
+    }
+    const tabs = dock.querySelectorAll("[data-ops-tab]");
+    const panes = dock.querySelectorAll("[data-ops-pane]");
+    const STORAGE_KEY = "buildingStory.cityOpsTab";
+
+    function activate(tabName, persist) {
+        const valid = Array.from(tabs).some((tab) => tab.dataset.opsTab === tabName) ? tabName : "market";
+        tabs.forEach((tab) => {
+            const active = tab.dataset.opsTab === valid;
+            tab.classList.toggle("active", active);
+            tab.setAttribute("aria-selected", String(active));
+        });
+        panes.forEach((pane) => {
+            pane.hidden = pane.dataset.opsPane !== valid;
+        });
+        if (persist) {
+            writeStorage(window.sessionStorage, STORAGE_KEY, valid);
+        }
+    }
+
+    tabs.forEach((tab) => {
+        tab.addEventListener("click", () => activate(tab.dataset.opsTab, true));
+    });
+    activate(readStorage(window.sessionStorage, STORAGE_KEY) || "market", false);
+}
+
+setupCityOpsDock();
+setupSeasonAmbientCanvas();
+setupCashDeltaFeedback();
+setupBackgroundMusic();
+if (document.querySelector("[data-annual-report-modal]")) {
+    playAnnualFanfareSound();
+}
+if (document.querySelector(".auction-modal")) {
+    playAuctionSound();
+}
+setupScreenPet();
+setupStockEnhancements();
+setupLocalUpdateNotifier();
+const spotlightTutorial = setupSpotlightTutorial({ syncGamePauseState });
+setupHelpModal({
+    onStartTutorial: (startIndex) => spotlightTutorial.open(startIndex),
+    syncGamePauseState
+});
+
+function setupBuildingsOverviewDialog() {
+    const dialog = document.querySelector("[data-buildings-overview-dialog]");
+    const openButton = document.querySelector("[data-buildings-overview-open]");
+    if (!dialog || !openButton) {
+        return;
+    }
+    const currentCity = dialog.dataset.currentCity || "";
+    const scopeButtons = dialog.querySelectorAll("[data-overview-scope]");
+    const rows = Array.from(dialog.querySelectorAll(".buildings-overview-row[data-overview-city]"));
+    const emptyMsg = dialog.querySelector("[data-overview-empty]");
+    const actionFilter = dialog.querySelector("[data-overview-action-filter]");
+    let activeScope = "all";
+    let needsActionOnly = false;
+    const purchaseEl = dialog.querySelector("[data-summary-purchase]");
+    const marketEl = dialog.querySelector("[data-summary-market]");
+    const profitEl = dialog.querySelector("[data-summary-profit]");
+    const rentEl = dialog.querySelector("[data-summary-rent]");
+
+    function formatKoreanWon(amount) {
+        const sign = amount < 0 ? "-" : "";
+        const abs = Math.abs(Math.trunc(amount));
+        const eok = Math.floor(abs / 100000000);
+        const man = Math.floor((abs % 100000000) / 10000);
+        if (eok > 0 && man > 0) return `${sign}${eok.toLocaleString("ko-KR")}억 ${man.toLocaleString("ko-KR")}만원`;
+        if (eok > 0) return `${sign}${eok.toLocaleString("ko-KR")}억원`;
+        if (man > 0) return `${sign}${man.toLocaleString("ko-KR")}만원`;
+        return `${sign}${abs.toLocaleString("ko-KR")}원`;
+    }
+
+    function initCityTabCounts() {
+        const counts = new Map();
+        rows.forEach((row) => {
+            const c = row.dataset.overviewCity || "";
+            counts.set(c, (counts.get(c) || 0) + 1);
+        });
+        scopeButtons.forEach((btn) => {
+            const cityName = btn.dataset.overviewCityTab;
+            if (!cityName) return;
+            const count = counts.get(cityName) || 0;
+            btn.hidden = count === 0;
+            btn.textContent = `${cityName} (${count})`;
+        });
+    }
+
+    function applyScope(scope) {
+        activeScope = scope;
+        scopeButtons.forEach((btn) => {
+            const active = btn.dataset.overviewScope === scope;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-selected", String(active));
+        });
+        let purchaseSum = 0;
+        let marketSum = 0;
+        let profitSum = 0;
+        let rentSum = 0;
+        let visibleCount = 0;
+        rows.forEach((row) => {
+            const visible = (scope === "all" || row.dataset.overviewCity === scope)
+                    && (!needsActionOnly || row.dataset.overviewNeedsAction === "true");
+            row.hidden = !visible;
+            if (visible) {
+                visibleCount += 1;
+                purchaseSum += Number(row.dataset.purchase || 0);
+                marketSum += Number(row.dataset.market || 0);
+                profitSum += Number(row.dataset.profit || 0);
+                rentSum += Number(row.dataset.rent || 0);
+            }
+        });
+        if (emptyMsg) {
+            emptyMsg.hidden = visibleCount > 0;
+            emptyMsg.textContent = needsActionOnly ? "조치가 필요한 건물이 없습니다." : "이 도시에 보유 중인 건물이 없습니다.";
+        }
+        if (purchaseEl) purchaseEl.textContent = formatKoreanWon(purchaseSum);
+        if (marketEl) marketEl.textContent = formatKoreanWon(marketSum);
+        if (profitEl) {
+            const pct = purchaseSum > 0 ? ((profitSum * 100) / purchaseSum) : 0;
+            const prefix = profitSum > 0 ? "+" : "";
+            const pctText = profitSum === 0 ? "0.0%" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
+            profitEl.textContent = `${prefix}${formatKoreanWon(profitSum)} (${pctText})`;
+            profitEl.classList.toggle("money-in", profitSum > 0);
+            profitEl.classList.toggle("money-out", profitSum < 0);
+        }
+        if (rentEl) rentEl.textContent = formatKoreanWon(rentSum);
+    }
+
+    initCityTabCounts();
+    scopeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => applyScope(btn.dataset.overviewScope));
+    });
+    actionFilter?.addEventListener("click", () => {
+        needsActionOnly = !needsActionOnly;
+        actionFilter.setAttribute("aria-pressed", String(needsActionOnly));
+        applyScope(activeScope);
+    });
+
+    openButton.addEventListener("click", () => {
+        const hasCurrentCity = rows.some((row) => row.dataset.overviewCity === currentCity);
+        applyScope(hasCurrentCity ? currentCity : "all");
+        dialog.showModal();
+        syncGamePauseState();
+    });
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+    dialog.addEventListener("close", syncGamePauseState);
+}
+
+setupBuildingsOverviewDialog();
+
+function setupLoanHelpDialog() {
+    const dialog = document.querySelector("[data-loan-help-dialog]");
+    const openButton = document.querySelector("[data-loan-help-open]");
+    if (!dialog || !openButton) {
+        return;
+    }
+    openButton.addEventListener("click", () => {
+        dialog.showModal();
+        syncGamePauseState();
+    });
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+    dialog.addEventListener("close", syncGamePauseState);
+}
+
+setupLoanHelpDialog();
+
+function setupBeginnerGuide() {
+    const dialog = document.querySelector("[data-beginner-guide-dialog]");
+    const bar = document.querySelector("[data-beginner-guide-bar]");
+    if (!dialog) {
+        return;
+    }
+
+    const playerId = dialog.dataset.guidePlayer || "default";
+    const seenKey = `buildingStory.beginnerGuideSeen.${playerId}`;
+    const dismissedKey = `buildingStory.beginnerGuideBarDismissed.${playerId}`;
+    const tabs = [...dialog.querySelectorAll("[data-guide-tab]")];
+    const panes = [...dialog.querySelectorAll("[data-guide-pane]")];
+    const prevButton = dialog.querySelector("[data-guide-prev]");
+    const nextButton = dialog.querySelector("[data-guide-next]");
+    const closeButton = dialog.querySelector("[data-guide-close]");
+    const indicator = dialog.querySelector("[data-guide-indicator]");
+    let currentIndex = 0;
+
+    function selectTab(index) {
+        currentIndex = Math.max(0, Math.min(tabs.length - 1, index));
+        const activeKey = tabs[currentIndex]?.dataset.guideTab;
+        tabs.forEach((tab, idx) => {
+            tab.setAttribute("aria-selected", String(idx === currentIndex));
+        });
+        panes.forEach((pane) => {
+            pane.hidden = pane.dataset.guidePane !== activeKey;
+        });
+        if (indicator) {
+            indicator.textContent = `${currentIndex + 1} / ${tabs.length}`;
+        }
+        if (prevButton) {
+            prevButton.disabled = currentIndex === 0;
+        }
+        if (nextButton) {
+            nextButton.hidden = currentIndex >= tabs.length - 1;
+        }
+    }
+
+    function openGuide(tabKey) {
+        const requestedIndex = tabs.findIndex((tab) => tab.dataset.guideTab === tabKey);
+        selectTab(requestedIndex >= 0 ? requestedIndex : 0);
+        if (!dialog.open) {
+            dialog.showModal();
+            syncGamePauseState();
+        }
+    }
+
+    tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => selectTab(index));
+    });
+    prevButton?.addEventListener("click", () => selectTab(currentIndex - 1));
+    nextButton?.addEventListener("click", () => selectTab(currentIndex + 1));
+    closeButton?.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+    dialog.addEventListener("close", () => {
+        writeStorage(window.localStorage, seenKey, "true");
+        syncGamePauseState();
+    });
+
+    document.querySelectorAll("[data-beginner-guide-open]").forEach((button) => {
+        button.addEventListener("click", () => {
+            const parentDetails = button.closest("details");
+            if (parentDetails) {
+                parentDetails.open = false;
+            }
+            openGuide(button.dataset.beginnerGuideOpen || "basics");
+        });
+    });
+
+    window.addEventListener("buildingStory:openBeginnerGuide", (event) => {
+        openGuide(event.detail?.topic || "basics");
+    });
+
+    if (bar) {
+        if (readStorage(window.localStorage, dismissedKey) === "true") {
+            bar.hidden = true;
+        }
+        bar.querySelector("[data-beginner-guide-dismiss]")?.addEventListener("click", () => {
+            bar.hidden = true;
+            writeStorage(window.localStorage, dismissedKey, "true");
+        });
+        bar.querySelector("[data-beginner-step-action]")?.addEventListener("click", (event) => {
+            const button = event.currentTarget;
+            const actionType = button.dataset.actionType;
+            const target = button.dataset.actionTarget;
+            if (actionType === "guide") {
+                openGuide(target || "basics");
+                return;
+            }
+            if (actionType === "scroll" && target) {
+                const element = document.querySelector(target);
+                if (!element) {
+                    return;
+                }
+                if (element instanceof HTMLDetailsElement) {
+                    element.open = true;
+                }
+                element.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+        });
+    }
+
+    selectTab(0);
+    if (dialog.dataset.autoOpen === "true"
+            && readStorage(window.localStorage, seenKey) !== "true"
+            && !hasBlockingOverlay()) {
+        openGuide("basics");
+    }
+}
+
+setupBeginnerGuide();
+
 function syncGamePauseState() {
-    if (shouldKeepGamePaused()) {
+    if (document.body.dataset.playerPaused === "true" || hasBlockingOverlay()) {
         document.body.classList.add("game-paused");
     } else {
         document.body.classList.remove("game-paused");
     }
+    gameToasts.refresh();
 }
 
 setupUiInteractions({ syncGamePauseState });
+setupAchievements();
+setupNavigationShortcuts({
+    isBlocked: hasBlockingOverlay,
+    syncGamePauseState,
+    onNavigate: () => { navigating = true; }
+});
+
+const reportButtons = [...document.querySelectorAll("[data-report-url]")];
+new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).forEach((id) => {
+    const dialog = document.getElementById(id);
+    const slot = dialog.querySelector("[data-report-slot]");
+    const date = dialog.querySelector("[data-asset-flow-date]");
+    let pending;
+    const openReport = async (event) => {
+        const button = event.currentTarget;
+        pending?.abort();
+        const controller = new AbortController();
+        pending = controller;
+        const status = document.createElement("p");
+        status.className = "asset-flow-status";
+        status.setAttribute("role", "status");
+        status.textContent = "불러오는 중…";
+        if (date) date.hidden = true;
+        slot.replaceChildren(status);
+        dialog.showModal();
+        syncGamePauseState();
+        try {
+            const response = await fetch(button.dataset.reportUrl, { cache: "no-store", signal: controller.signal });
+            if (!response.ok) throw new Error();
+            const html = new DOMParser().parseFromString(await response.text(), "text/html");
+            const content = html.querySelector("[data-report-content]");
+            if (!content) throw new Error();
+            if (controller.signal.aborted) return;
+            if (date) {
+                date.textContent = content.dataset.assetFlowPeriod;
+                date.hidden = false;
+            }
+            slot.replaceChildren(content);
+            setupSpecialLeaseSignature(content);
+            if (id === "building-sale-dialog") {
+                const confirmBtn = content.querySelector("[data-sale-confirm-btn]:not(:disabled)");
+                confirmBtn?.focus({ preventScroll: true });
+            }
+        } catch {
+            if (!controller.signal.aborted) status.textContent = "불러오지 못했습니다. 닫고 다시 열어 주세요.";
+        }
+    };
+    reportButtons.filter((button) => button.getAttribute("aria-controls") === id)
+        .forEach((button) => button.addEventListener("click", openReport));
+    if (id === "building-sale-dialog") {
+        dialog.addEventListener("keydown", (event) => {
+            if (event.key !== "Enter" || event.isComposing || event.repeat) return;
+            if (event.target?.closest?.('form[method="dialog"]')) return;
+            const confirmBtn = dialog.querySelector("[data-sale-confirm-btn]:not(:disabled)");
+            if (!confirmBtn) return;
+            event.preventDefault();
+            confirmBtn.click();
+        });
+    }
+    dialog.addEventListener("close", () => {
+        if (dialog.open) return;
+        pending?.abort();
+        syncGamePauseState();
+    });
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+});
 
 if (auctionTimer) {
     const timerValue = auctionTimer.querySelector("strong");
@@ -1685,7 +2144,7 @@ function setupCompanyDashboard() {
         if (!view) {
             return;
         }
-        const saved = Number(sessionStorage.getItem(scrollKey(prefix, key))) || 0;
+        const saved = Number(readStorage(window.sessionStorage, scrollKey(prefix, key))) || 0;
         window.requestAnimationFrame(() => {
             view.scrollTop = saved;
         });
@@ -1710,7 +2169,7 @@ function setupCompanyDashboard() {
         const highlight = view.querySelector(":scope > .company-detail-highlight");
         highlight?.insertAdjacentElement("afterend", navigation);
         detailSectionControllers.set(view, { sections, buttons });
-        const savedIndex = Number(sessionStorage.getItem(scrollKey(
+        const savedIndex = Number(readStorage(window.sessionStorage, scrollKey(
             detailSectionStorageKey,
             view.dataset.companyDetailKey
         )));
@@ -1731,7 +2190,7 @@ function setupCompanyDashboard() {
             button.classList.toggle("active", selected);
             button.setAttribute("aria-pressed", String(selected));
         });
-        sessionStorage.setItem(scrollKey(detailSectionStorageKey, view.dataset.companyDetailKey), String(index));
+        writeStorage(window.sessionStorage, scrollKey(detailSectionStorageKey, view.dataset.companyDetailKey), String(index));
         if (focusNavigation) {
             controller.buttons[index].focus({ preventScroll: true });
         }
@@ -1775,7 +2234,7 @@ function setupCompanyDashboard() {
             secretaryName.textContent = selectedSecretary.dataset.companySecretaryName;
         }
         dashboard.dataset.selectedCompanyKey = key;
-        sessionStorage.setItem(selectionStorageKey, key);
+        writeStorage(window.sessionStorage, selectionStorageKey, key);
         restorePanelScroll(selectedDetail, detailScrollStorageKey, key);
         restorePanelScroll(selectedSecretary, secretaryScrollStorageKey, key);
         if (actionBar && actionLabel && actionButton) {
@@ -1821,12 +2280,12 @@ function setupCompanyDashboard() {
 
     detailViews.forEach((view) => {
         view.addEventListener("scroll", () => {
-            sessionStorage.setItem(scrollKey(detailScrollStorageKey, view.dataset.companyDetailKey), String(view.scrollTop));
+            writeStorage(window.sessionStorage, scrollKey(detailScrollStorageKey, view.dataset.companyDetailKey), String(view.scrollTop));
         });
     });
     secretaryViews.forEach((view) => {
         view.addEventListener("scroll", () => {
-            sessionStorage.setItem(scrollKey(secretaryScrollStorageKey, view.dataset.companySecretaryKey), String(view.scrollTop));
+            writeStorage(window.sessionStorage, scrollKey(secretaryScrollStorageKey, view.dataset.companySecretaryKey), String(view.scrollTop));
         });
     });
     operationButtons.forEach((button) => {
@@ -1835,9 +2294,36 @@ function setupCompanyDashboard() {
     workQueueButtons.forEach((button) => {
         button.addEventListener("click", () => {
             const targetKey = button.dataset.companyWorkTarget;
+            const titleText = button.querySelector("strong")?.textContent || "";
             selectCompanyItem(targetKey);
-            dashboard.querySelector(`[data-company-operation-key="${targetKey}"]`)
-                ?.scrollIntoView({ block: "center", behavior: "smooth" });
+            const opRow = dashboard.querySelector(`[data-company-operation-key="${targetKey}"]`);
+            opRow?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            pulseFocusElement(opRow);
+
+            window.requestAnimationFrame(() => {
+                const targetDetail = detailViews.find((view) => view.dataset.companyDetailKey === targetKey);
+                if (!targetDetail) return;
+                let focusTarget = null;
+                if (titleText.includes("배당")) {
+                    focusTarget = targetDetail.querySelector(".company-dividend-policy");
+                } else if (targetKey === "contracts" || targetKey === "projects") {
+                    focusTarget = targetDetail.querySelector(".company-product-project");
+                } else if (titleText.includes("장애") || titleText.includes("인시던트")) {
+                    focusTarget = targetDetail.querySelector(".company-incident-summary") || targetDetail.querySelector('[data-company-detail-section]');
+                } else if (targetKey === "compute") {
+                    focusTarget = targetDetail.querySelector('[data-company-detail-section]') || targetDetail;
+                }
+                if (!focusTarget) {
+                    focusTarget = targetDetail.querySelector('form button[type="submit"]:not(:disabled)')?.closest("section, article") || targetDetail;
+                }
+                if (focusTarget) {
+                    revealActionSection(focusTarget);
+                    window.requestAnimationFrame(() => {
+                        focusTarget.scrollIntoView({ block: "center", behavior: "smooth" });
+                        pulseFocusElement(focusTarget);
+                    });
+                }
+            });
         });
     });
     executiveCommandButtons.forEach((button) => {
@@ -1848,11 +2334,17 @@ function setupCompanyDashboard() {
                 const targetDetail = detailViews.find((view) => view.dataset.companyDetailKey === targetKey);
                 const firstCommand = targetDetail?.querySelector('form button[type="submit"]:not(:disabled)');
                 if (firstCommand) {
-                    firstCommand.scrollIntoView({ block: "center", behavior: "smooth" });
-                    firstCommand.focus({ preventScroll: true });
+                    revealActionSection(firstCommand);
+                    const card = firstCommand.closest("section, article") || firstCommand;
+                    window.requestAnimationFrame(() => {
+                        card.scrollIntoView({ block: "center", behavior: "smooth" });
+                        pulseFocusElement(card);
+                        firstCommand.focus({ preventScroll: true });
+                    });
                     return;
                 }
                 targetDetail?.scrollTo({ top: 0, behavior: "smooth" });
+                pulseFocusElement(targetDetail);
                 targetDetail?.focus({ preventScroll: true });
             });
         });
@@ -1865,8 +2357,10 @@ function setupCompanyDashboard() {
         const selectedAction = selectedPrimaryActions[Number(actionSelect?.value) || 0];
         if (selectedAction) {
             revealActionSection(selectedAction);
+            const card = selectedAction.closest("section, article") || selectedAction;
             window.requestAnimationFrame(() => {
                 selectedAction.scrollIntoView({ block: "center", behavior: "smooth" });
+                pulseFocusElement(card);
                 selectedAction.focus({ preventScroll: true });
             });
         }
@@ -1920,8 +2414,29 @@ function setupCompanyDashboard() {
         developmentSelect?.addEventListener("change", updateBudgetPreview);
         marketingSelect?.addEventListener("change", updateBudgetPreview);
     }
-    const storedSelection = sessionStorage.getItem(selectionStorageKey);
+    const storedSelection = readStorage(window.sessionStorage, selectionStorageKey);
     selectCompanyItem(availableKeys.has(storedSelection) ? storedSelection : dashboard.dataset.selectedCompanyKey);
+    const hireError = dashboard.querySelector("[data-fresh-hire-error]");
+    if (hireError) {
+        selectCompanyItem(hireError.closest("[data-company-detail-key]").dataset.companyDetailKey);
+        revealActionSection(hireError.closest("[data-company-detail-section]"));
+        requestAnimationFrame(() => {
+            hireError.scrollIntoView({ block: "nearest" });
+            hireError.focus({ preventScroll: true });
+        });
+    }
+    followScheduleLink((target) => {
+        const section = dashboard.querySelector(`[data-schedule-target="${CSS.escape(target)}"]`);
+        const detail = section?.closest("[data-company-detail-key]");
+        if (!detail) return false;
+        selectCompanyItem(detail.dataset.companyDetailKey);
+        revealActionSection(section);
+        window.requestAnimationFrame(() => {
+            section.scrollIntoView({ block: "nearest" });
+            section.focus({ preventScroll: true });
+        });
+        return true;
+    });
 }
 
 function setupCompanyPreparation() {
@@ -2125,10 +2640,14 @@ function setupCompanyCommandConfirmation() {
         pendingSubmitter = null;
         confirmedForms.add(form);
         dialog.close();
-        if (submitter) {
-            form.requestSubmit(submitter);
+        if (typeof form.requestSubmit === "function") {
+            if (submitter) {
+                form.requestSubmit(submitter);
+            } else {
+                form.requestSubmit();
+            }
         } else {
-            form.requestSubmit();
+            form.submit();
         }
     });
 
@@ -2177,7 +2696,7 @@ async function advanceDay() {
      * 주식 화면이면 view=stocks를 보내 서버가 도시 이벤트 표시만 지연시키고,
      * 날짜/정산/주가 갱신은 그대로 진행한다.
      */
-    if (navigating || ticking || document.body.classList.contains("game-paused")) {
+    if (navigating || ticking || stockSearchComposing || document.body.classList.contains("game-paused")) {
         return;
     }
     ticking = true;
@@ -2185,29 +2704,33 @@ async function advanceDay() {
         const view = document.body.dataset.viewMode || "city";
         const expectedElapsedDays = Number(document.body.dataset.elapsedDays);
         const response = await fetch(`/tick?view=${view}&expectedElapsedDays=${expectedElapsedDays}`, { method: "POST" });
+        if (!response.ok) {
+            throw new Error(`tick HTTP ${response.status}`);
+        }
         const result = await response.json();
+        if (navigating) {
+            gameToasts.push(result.notice, { defer: true });
+            return;
+        }
         if (result.redirect) {
             navigating = true;
             window.location.href = result.redirect;
             return;
         }
-        if (result.event || result.auction) {
-            saveScrollPosition();
-            navigating = true;
-            window.location.reload();
-            return;
+        gameToasts.push(result.notice, { defer: true });
+        const active = document.activeElement;
+        if (active?.matches("[data-stock-search]")) {
+            writeStorage(window.sessionStorage, STOCK_SEARCH_FOCUS_KEY, "true");
+            writeStorage(window.sessionStorage, `${STOCK_SEARCH_FOCUS_KEY}.cursor`, String(active.selectionStart ?? 0));
         }
-        if (result.notice) {
-            window.sessionStorage.setItem(PENDING_TICK_TOAST_KEY, JSON.stringify({
-                message: result.notice,
-                expiresAt: Date.now() + 8000
-            }));
-            saveScrollPosition();
-            navigating = true;
-            window.location.reload();
+        saveScrollPosition();
+        navigating = true;
+        if (window.top !== window) {
+            window.top.postMessage({
+                type: "buildingStory:softReload",
+                url: window.location.pathname + window.location.search
+            }, window.location.origin);
         } else {
-            saveScrollPosition();
-            navigating = true;
             window.location.reload();
         }
     } catch (error) {
@@ -2220,17 +2743,64 @@ async function advanceDay() {
     }
 }
 
+function setupGameSpeedControls() {
+    const buttons = document.querySelectorAll("[data-game-speed]");
+    if (buttons.length === 0) {
+        return;
+    }
+    function applySpeed(multiplier, persist) {
+        const next = multiplier === 2 ? 2 : 1;
+        const prevDuration = tickDurationMs();
+        const ratio = prevDuration > 0 ? Math.min(1, currentTickProgressMs() / prevDuration) : 0;
+        gameSpeedMultiplier = next;
+        accumulatedTickMs = ratio * tickDurationMs();
+        tickSegmentStartedAt = Date.now();
+        buttons.forEach((btn) => {
+            const active = Number(btn.dataset.gameSpeed) === next;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-pressed", String(active));
+        });
+        if (persist) {
+            writeStorage(window.localStorage, GAME_SPEED_KEY, String(next));
+        }
+    }
+    applySpeed(gameSpeedMultiplier, false);
+    buttons.forEach((btn) => {
+        btn.addEventListener("click", () => applySpeed(Number(btn.dataset.gameSpeed), true));
+    });
+}
+
+setupGameSpeedControls();
+
+if (pauseForm) {
+    document.addEventListener("keydown", (event) => {
+        if (event.code !== "Space" || event.repeat || event.isComposing
+                || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+        if (hasBlockingOverlay() || event.target.closest?.("input, textarea, select, button, a, summary, [contenteditable]")) {
+            return;
+        }
+        event.preventDefault();
+        if (typeof pauseForm.requestSubmit === "function") {
+            pauseForm.requestSubmit();
+        } else {
+            pauseForm.submit();
+        }
+    });
+}
+
 function currentTickProgressMs() {
     if (tickWasPaused) {
         return accumulatedTickMs;
     }
-    return Math.min(TICK_DURATION_MS, accumulatedTickMs + Date.now() - tickSegmentStartedAt);
+    return Math.min(tickDurationMs(), accumulatedTickMs + Date.now() - tickSegmentStartedAt);
 }
 
 function persistTickProgress(progressMs = currentTickProgressMs()) {
-    window.sessionStorage.setItem(GAME_TICK_PROGRESS_KEY, JSON.stringify({
+    writeStorage(window.sessionStorage, GAME_TICK_PROGRESS_KEY, JSON.stringify({
         elapsedDays: Number(document.body.dataset.elapsedDays),
-        progressMs: Math.max(0, Math.min(TICK_DURATION_MS, progressMs))
+        progressMs: Math.max(0, Math.min(tickDurationMs(), progressMs))
     }));
 }
 
@@ -2262,14 +2832,15 @@ function updateDayProgress() {
         return;
     }
     const elapsed = currentTickProgressMs();
-    const percent = Math.min(100, Math.floor((elapsed / TICK_DURATION_MS) * 100));
+    const duration = tickDurationMs();
+    const percent = Math.min(100, Math.floor((elapsed / duration) * 100));
     dayProgress.style.width = `${percent}%`;
-    dayProgressText.textContent = `다음 날 ${percent}%`;
+    dayProgressText.textContent = `다음 날 ${percent}%${gameSpeedMultiplier === 2 ? " (2x)" : ""}`;
     if (Date.now() - lastTickProgressSaveAt >= 500) {
         persistTickProgress(elapsed);
         lastTickProgressSaveAt = Date.now();
     }
-    if (elapsed >= TICK_DURATION_MS) {
+    if (elapsed >= duration) {
         advanceDay();
     }
 }
@@ -2277,4 +2848,5 @@ function updateDayProgress() {
 if (document.querySelector(".city-panel") || document.querySelector(".stock-panel") || document.body.classList.contains("view-company")) {
     window.setInterval(updateDayProgress, 100);
     window.addEventListener("pagehide", () => persistTickProgress());
+    setupPatchNotesModal();
 }

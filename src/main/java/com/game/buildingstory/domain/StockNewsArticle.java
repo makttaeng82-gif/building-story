@@ -268,18 +268,24 @@ public class StockNewsArticle {
             case COMPANY, IPO -> original.companyName;
         };
         if (confirmed) {
+            String second = original.direction == StockNewsDirection.POSITIVE
+                    ? "불확실성이 걷히면서 기관·개인 매수세가 유입되고 있으며, 해당 호재가 " + target + " 주가와 향후 실적 전망에 본격 반영된다."
+                    : "시장 우려가 현실화되면서 투자심리가 빠르게 식고 있으며, 매도 압력과 함께 " + target + "의 향후 실적 눈높이도 하향 조정되는 분위기다.";
             return new StockNewsArticle(
                     player, original, true, 0,
-                    original.title + " · 사실로 확인",
-                    "앞서 제기된 " + target + " 관련 관측이 공식 자료를 통해 확인됐다.",
-                    "최초 보도에서 예상한 방향의 변화가 다음 실적 전망에 반영될 예정이다."
+                    "[확정] " + original.title,
+                    "시장 안팎에서 거론되던 " + target + " 관련 관측이 공식 발표와 공시를 통해 사실로 최종 확인됐다.",
+                    second
             );
         }
+        String second = original.direction == StockNewsDirection.NEGATIVE
+                ? "악재 우려가 해소되면서 과도하게 빠졌던 " + target + " 주가에 저가 매수세가 유입돼 반등(되돌림) 흐름이 나타나고 있다."
+                : "기대감만으로 선반영됐던 매수세가 빠져나가며 " + target + " 중심으로 단기 차익실현과 주가 되돌림 하락이 이어지고 있다.";
         return new StockNewsArticle(
                 player, original, false, Math.max(20, Math.abs(original.priceImpactBasisPoints)),
-                original.title + " · 근거 부족으로 판명",
-                "앞서 시장에 알려진 " + target + " 관련 내용은 확인 결과 뚜렷한 근거가 없는 것으로 나타났다.",
-                "실적 전망은 변경되지 않으며, 소문으로 움직였던 투자 심리는 일부 되돌아갈 가능성이 있다."
+                "[사실무근] " + original.title,
+                "최근 " + target + " 주가를 흔들었던 관련 소문은 관계기관·기업 측 확인 결과 뚜렷한 근거가 없는 해프닝으로 판명됐다.",
+                second
         );
     }
 

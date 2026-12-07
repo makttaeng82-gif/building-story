@@ -5,12 +5,17 @@ import com.game.buildingstory.domain.AuctionStatus;
 import com.game.buildingstory.domain.BuildingOffer;
 import com.game.buildingstory.domain.GameEvent;
 import com.game.buildingstory.domain.Loan;
+import com.game.buildingstory.domain.MonthlyRecord;
 import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.OwnedBuilding;
+import com.game.buildingstory.domain.OwnedStock;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.PlayerAchievementState;
+import com.game.buildingstory.domain.RecordType;
 import com.game.buildingstory.domain.SecretaryTenantEvent;
 import com.game.buildingstory.domain.SecretaryTenantEventStatus;
 import com.game.buildingstory.domain.StockPriceHistory;
+import com.game.buildingstory.domain.StockTradeHistory;
 import com.game.buildingstory.domain.StockMarketRegimeState;
 import com.game.buildingstory.domain.ValuationStatus;
 import com.game.buildingstory.repo.AuctionEventRepository;
@@ -28,6 +33,7 @@ import com.game.buildingstory.repo.OwnedPropertyManagerRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.OwnedStockRepository;
 import com.game.buildingstory.repo.PlayerRepository;
+import com.game.buildingstory.repo.PlayerAchievementStateRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedGiftItemRepository;
 import com.game.buildingstory.repo.SecretaryTenantEventRepository;
@@ -42,6 +48,7 @@ import com.game.buildingstory.service.QaService;
 import com.game.buildingstory.service.SecretaryCatalog;
 import com.game.buildingstory.service.SecretaryOperationsService;
 import com.game.buildingstory.service.SettlementService;
+import com.game.buildingstory.service.SpecialLeaseService;
 import com.game.buildingstory.service.StockService;
 import com.game.buildingstory.service.StockCompanyNewsService;
 import com.game.buildingstory.service.StockIndustryNewsService;
@@ -59,10 +66,20 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -86,6 +103,12 @@ class BuildingStoryApplicationTests {
 	private BuildingTradeService buildingTradeService;
 
 	@Autowired
+	private SpecialLeaseService specialLeaseService;
+
+	@Autowired
+	private SettlementService settlementService;
+
+	@Autowired
 	private QaService qaService;
 
 	@Autowired
@@ -105,6 +128,9 @@ class BuildingStoryApplicationTests {
 
 	@Autowired
 	private PlayerRepository playerRepository;
+
+	@Autowired
+	private PlayerAchievementStateRepository playerAchievementStates;
 
 	@Autowired
 	private OwnedSecretaryRepository ownedSecretaryRepository;
@@ -190,6 +216,9 @@ class BuildingStoryApplicationTests {
 	@Autowired
 	private MockMvc mockMvc;
 
+	@Autowired
+	private PlatformTransactionManager transactionManager;
+
 	@BeforeEach
 	void cleanDatabase() {
 		// 테스트는 실행 순서에 의존하면 안 된다. 각 테스트 전에 모든 테이블을 비워 독립성을 보장한다.
@@ -232,8 +261,13 @@ class BuildingStoryApplicationTests {
 		MockHttpSession session = new MockHttpSession();
 		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
 
-		mockMvc.perform(get("/main").param("view", "city").session(session))
-				.andExpect(status().isOk());
+		String cityHtml = mockMvc.perform(get("/main").param("view", "city").session(session))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		assertThat(cityHtml).contains(
+				"data-city-theme-option=\"light\"", "data-city-theme-option=\"dark\"",
+				"추가 대출 가능액", "남은 원금", "월 이자", "data-loan-help-open",
+				"호감도 경험치 +", "name=\"multiplier\" value=\"1000\"");
 		String stockHtml = mockMvc.perform(get("/main").param("view", "stocks").session(session))
 				.andExpect(status().isOk())
 				.andReturn()
@@ -253,8 +287,11 @@ class BuildingStoryApplicationTests {
 				"data-stock-chart", "data-chart-period=\"18\"", "data-chart-period=\"all\"",
 				"data-chart-toggle=\"events\"", "data-chart-toggle=\"fair\"",
 				"data-chart-toggle=\"index\"", "data-chart-toggle=\"average\"",
-				"data-chart-inspector", "data-factor-text");
+				"data-chart-inspector", "data-factor-text", "data-month-index=\"0\"");
 		assertThat(stockHtml).contains("data-stock-theme-option=\"light\"", "data-stock-theme-option=\"dark\"");
+		assertThat(stockHtml).contains("data-stock-chart-detach", "data-stock-chart-region");
+		assertThat(stockHtml).contains("data-stock-sort", "data-stock-volatility", "data-stock-dividend",
+				"data-order-one", "data-stock-order-quantity", "예수금 입금", "data-market-buy-limit=\"0\"");
 		assertThat(stockHtml).containsOnlyOnce("class=\"stock-candle-chart\"");
 		assertThat(stockHtml).containsOnlyOnce("data-stock-order-context");
 		var selectedQuote = gameService.selectedStockQuote(player, "bytecore");
@@ -279,6 +316,448 @@ class BuildingStoryApplicationTests {
 				"data-stock-detail=\"neonsoft\"",
 				"action=\"/stocks/neonsoft/buy\"");
 		assertThat(selectedStockHtml).doesNotContain("data-stock-detail=\"bytecore\"");
+		mockMvc.perform(get("/main").param("view", "city").session(session)).andExpect(status().isOk());
+		mockMvc.perform(get("/main").param("view", "stocks").session(session)).andExpect(status().isOk())
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("data-selected-stock-key=\"neonsoft\"")));
+
+		var failure = mockMvc.perform(post("/stocks/neonsoft/sell").session(session))
+				.andExpect(status().is3xxRedirection()).andReturn();
+		assertThat(failure.getFlashMap().containsKey("notice")).isFalse();
+		String afterFailure = mockMvc.perform(get("/main").param("view", "stocks")
+						.flashAttrs(failure.getFlashMap()).session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(afterFailure).contains("data-fresh-stock-error=\"true\"", "보유 수량 부족", "설정");
+		String afterReload = mockMvc.perform(get("/main").param("view", "stocks").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(afterReload).contains("보유 수량 부족").doesNotContain("data-fresh-stock-error");
+		var firstShare = gameService.selectedStockQuote(player, "neonsoft").oneShareBuyPrice();
+		long firstShareCost = firstShare + (long) Math.ceil(firstShare * 0.0025);
+		player.addCash(firstShareCost);
+		mockMvc.perform(post("/stocks/account/deposit").param("stockKey", "neonsoft")
+						.param("amount", Long.toString(firstShareCost)).session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.buyLimit").value("1"));
+		mockMvc.perform(post("/stocks/account/withdraw").param("stockKey", "neonsoft")
+						.param("amount", "1").session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.buyLimit").value("0"));
+		mockMvc.perform(post("/stocks/account/deposit").param("stockKey", "neonsoft")
+						.param("amount", "1").session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.buyLimit").value("1"));
+		var success = mockMvc.perform(post("/stocks/neonsoft/buy").session(session))
+				.andExpect(status().is3xxRedirection()).andReturn();
+		assertThat(success.getFlashMap().get("notice")).isEqualTo("네온소프트 1주 매수");
+		assertThat(session.getAttribute("stockActionError")).isNull();
+	}
+
+	@Test
+	@Transactional
+	void detachedStockChartIsReadOnlyAndRefreshesWhenMarketDayChanges() throws Exception {
+		Player player = playerRepository.save(new Player("detached-chart-test", "hash"));
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		mockMvc.perform(get("/stocks/chart-window").param("stockKey", "bytecore"))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/stocks/chart-window").param("stockKey", "bytecore").session(session))
+				.andExpect(status().isNotFound());
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		int marketDay = gameService.lastStockMarketUpdateDay(player);
+
+		String original = mockMvc.perform(get("/stocks/chart-window").param("stockKey", "bytecore").session(session))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		assertThat(original).contains("data-stock-detail=\"bytecore\"", "data-market-day=\"" + marketDay + "\"",
+				"data-stock-chart-return", "stock-chart-window.js", "class=\"stock-candle-chart\"")
+				.doesNotContain("/app.js", "action=\"/pause/toggle\"", "action=\"/stocks/bytecore/buy\"");
+		assertThat(gameService.lastStockMarketUpdateDay(player)).isEqualTo(marketDay);
+		mockMvc.perform(get("/stocks/chart-window").param("stockKey", "bytecore")
+						.param("knownMarketDay", Integer.toString(marketDay)).session(session))
+				.andExpect(status().isNoContent());
+		mockMvc.perform(get("/stocks/chart-window").param("stockKey", "invalid").session(session))
+				.andExpect(status().isNotFound());
+
+		for (int i = 0; i < 5; i++) player.advanceDay();
+		stockService.processPriceUpdates(player);
+		int refreshedMarketDay = gameService.lastStockMarketUpdateDay(player);
+		assertThat(refreshedMarketDay).isGreaterThan(marketDay);
+		String refreshed = mockMvc.perform(get("/stocks/chart-window").param("stockKey", "bytecore")
+						.param("knownMarketDay", Integer.toString(marketDay)).session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat(refreshed).contains("data-market-day=\"" + refreshedMarketDay + "\"",
+				"data-elapsed-days=\"" + refreshedMarketDay + "\"");
+	}
+
+	@Autowired
+	private com.game.buildingstory.repo.PlayerCompanyRepository workspaceCompanyRepository;
+
+	@Autowired
+	private com.game.buildingstory.repo.CompanyDepartmentRepository workspaceDepartmentRepository;
+
+	@Test
+	@Transactional
+	void companyHiringFailureStaysInTheDepartmentInsteadOfAToast() throws Exception {
+		Player player = playerRepository.save(new Player("hiring-feedback-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockCompanyContent();
+		var company = new com.game.buildingstory.domain.PlayerCompany(player, "채용 검증", "테스트 AI", 0, 0, 10_000_000, 1);
+		company.completeFoundingHire();
+		company.startCommercialization();
+		for (int month = 0; month < 4; month++) company.advanceCommercializationMonth(0);
+		company.launchFirstProduct();
+		workspaceCompanyRepository.save(company);
+		var departmentType = com.game.buildingstory.domain.CompanyDepartmentType.AI_DEVELOPMENT;
+		var department = new com.game.buildingstory.domain.CompanyDepartment(company, departmentType);
+		department.assignFoundingWorkforce(8);
+		workspaceDepartmentRepository.save(department);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		var failure = mockMvc.perform(post("/companies/workforce/hire").param("departmentType", departmentType.name())
+						.param("count", "1").session(session))
+				.andExpect(status().is3xxRedirection()).andReturn();
+		assertThat(failure.getFlashMap().containsKey("notice")).isFalse();
+		String html = mockMvc.perform(get("/main").param("view", "company").flashAttrs(failure.getFlashMap()).session(session))
+				.andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("data-fresh-hire-error=\"true\"", "부서 승인 정원이 부족함");
+	}
+
+	@Test
+	@Transactional
+	void salePreviewSeparatesValueGainFromCashAfterFeesAndDebt() throws Exception {
+		Player player = playerRepository.save(new Player("sale-preview-test", "hash"));
+		gameService.completeStory(player.getId());
+		var building = ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", "테스트", "예상 매각 대상", 100_000_000L, 90_000_000L, 500_000L, 0));
+		loanRepository.save(new Loan(player, building, 30_000_000L));
+		player.advanceDay();
+		long cash = player.getCash();
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String url = "/buildings/" + building.getId() + "/sale-preview";
+		mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
+		var other = new MockHttpSession();
+		other.setAttribute(SessionKeys.PLAYER_ID, playerRepository.save(new Player("sale-preview-other", "hash")).getId());
+		mockMvc.perform(get(url).session(other)).andExpect(status().isNotFound());
+		String html = mockMvc.perform(get(url).session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("내 현금에 들어올 금액", "+1000만원", "5415만원 ~ 8385만원", "6900만원", "판매 확정");
+		building.holdDeposit(15_000_000L);
+		String depositPreview = mockMvc.perform(get(url).session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(depositPreview).contains("남은 담보대출", "3000만원", "반환할 보증금", "1500만원", "3915만원 ~ 6885만원");
+		building.releaseDeposit();
+		assertThat(player.getCash()).isEqualTo(cash);
+		assertThat(ownedBuildingRepository.findById(building.getId())).isPresent();
+		var sold = mockMvc.perform(post("/buildings/" + building.getId() + "/sell").session(session))
+				.andExpect(status().is3xxRedirection()).andReturn();
+		long received = player.getCash() - cash;
+		assertThat(received).isIn(
+				54_150_000L, 59_100_000L, 64_050_000L, 69_000_000L,
+				73_950_000L, 78_900_000L, 83_850_000L);
+		assertThat(String.valueOf(sold.getFlashMap().get("notice")))
+				.startsWith("건물 판매 완료 · ")
+				.endsWith(" · 현금 입금 " + String.format("%,d원", received));
+	}
+
+	@Test
+	@Transactional
+	void specialLeaseOfferExpiresAndSignedLeasePaysExactlyItsTerm() throws Exception {
+		Player player = playerRepository.save(new Player("special-lease-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.addReputation(375);
+		var building = ownedBuildingRepository.save(new OwnedBuilding(player, "세종", 1, "오피스텔", "계약 테스트",
+				50_000_000L, 50_000_000L, 370_000L, 0));
+		var session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		while (player.getDay() != 1 || player.getMonth() < 2) player.advanceDay();
+		settlementService.runDailySettlement(player);
+		assertThat(building.hasSpecialLeaseOffer(player.getElapsedDays())).isFalse();
+		player.scheduleSpecialLeaseOffer(player.getElapsedDays() + 4);
+		while (player.getDay() < 4) player.advanceDay();
+		assertThat(specialLeaseService.offerOnScheduledDay(player, ignored -> 370_000L)).isEmpty();
+		player.advanceDay();
+		settlementService.runDailySettlement(player);
+		player.resume();
+		int expiresDay = building.getSpecialLease().getExpiresDay();
+		int term = building.getSpecialLease().getTermMonths();
+		long contractRent = building.getSpecialLease().getMonthlyRent();
+		assertThat(expiresDay - player.getElapsedDays()).isEqualTo(15);
+		assertThat(term).isBetween(6, 18);
+		assertThat(building.isOccupied()).isFalse();
+		assertThat(buildingTradeService.adjustBuildingRent(player.getId(), building.getId(), 10)).contains("조정할 수 없습니다");
+
+		String main = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk()).andReturn()
+				.getResponse().getContentAsString();
+		assertThat(main).contains("특수임대 제안", "세종 계약 테스트", "응답 D-15", "data-overview-needs-action=\"true\"");
+		String url = "/buildings/" + building.getId() + "/special-lease";
+		mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
+		String contract = mockMvc.perform(get(url).session(session)).andExpect(status().isOk()).andReturn()
+				.getResponse().getContentAsString();
+		assertThat(contract).contains("일반 월세", "37만원", "data-lease-signature", "최소 1개월분");
+		assertThat(specialLeaseService.respond(player.getId(), building.getId(), expiresDay, true, false)).contains("서명");
+		assertThat(specialLeaseService.respond(player.getId(), building.getId(), expiresDay + 1, true, true)).contains("제안이 없습니다");
+		mockMvc.perform(post(url).session(session).param("expiresDay", String.valueOf(expiresDay))
+						.param("accept", "true").param("signed", "true"))
+				.andExpect(status().is3xxRedirection());
+		assertThat(building.isOccupied()).isTrue();
+		assertThat(building.canTenantMoveOut(player.getElapsedDays() + 150)).isFalse();
+		assertThat(gameService.effectiveMonthlyRent(player, building)).isEqualTo(contractRent);
+		assertThat(buildingTradeService.toggleBuildingDepositMode(player.getId(), building.getId(), true)).contains("바꿀 수 없습니다");
+		assertThat(building.specialLeaseSalePenalty()).isEqualTo(Math.max(contractRent, Math.ceilDiv(contractRent * term, 2)));
+		assertThat(gameService.buildingSalePreview(player, building.getId()).orElseThrow().leasePenalty())
+				.isEqualTo(building.specialLeaseSalePenalty());
+
+		for (int remaining = term - 1; remaining >= 0; remaining--) {
+			do { player.advanceDay(); } while (player.getDay() != 1);
+			settlementService.runDailySettlement(player);
+			assertThat(building.getSpecialLease().getRemainingPayments()).isEqualTo(remaining);
+			assertThat(building.isOccupied()).isTrue();
+		}
+		assertThat(building.specialLeaseSalePenalty()).isEqualTo(contractRent);
+		assertThat(building.canReceiveNextMonthlyRent()).isFalse();
+		do { player.advanceDay(); } while (player.getDay() != 1);
+		settlementService.runDailySettlement(player);
+		assertThat(building.isOccupied()).isFalse();
+		assertThat(building.hasActiveSpecialLease()).isFalse();
+		if (building.getSpecialLease() != null) {
+			assertThat(building.getSpecialLease().isRenewalOffer()).isTrue();
+			building.declineSpecialLease();
+		}
+
+		building.offerSpecialLease(player.getElapsedDays() + 15, 370_000L, 3);
+		int deadline = building.getSpecialLease().getExpiresDay();
+		assertThat(specialLeaseService.respond(player.getId(), building.getId(), deadline, false, false)).contains("일반 입주 재개");
+		assertThat(building.hasSpecialLeaseOffer(player.getElapsedDays())).isFalse();
+		building.offerSpecialLease(deadline, 370_000L, 3);
+		while (player.getElapsedDays() < deadline) player.advanceDay();
+		assertThat(building.hasSpecialLeaseOffer(player.getElapsedDays())).isFalse();
+		assertThat(specialLeaseService.respond(player.getId(), building.getId(), deadline, true, true)).contains("제안이 없습니다");
+	}
+
+	@Test
+	@Transactional
+	void scheduledSpecialLeaseOfferIsNotRetriedWhenNoVacancyIsAvailable() {
+		Player player = playerRepository.save(new Player("no-lease-vacancy", "hash"));
+		gameService.completeStory(player.getId());
+		player.addReputation(375);
+		var building = ownedBuildingRepository.save(new OwnedBuilding(player, "세종", 1, "오피스텔", "입주 중",
+				50_000_000L, 50_000_000L, 370_000L, 0));
+		building.moveIn();
+		while (player.getDay() < 20) player.advanceDay();
+		player.scheduleSpecialLeaseOffer(player.getElapsedDays());
+
+		assertThat(specialLeaseService.offerOnScheduledDay(player, ignored -> 370_000L)).isEmpty();
+		building.moveOut();
+		assertThat(specialLeaseService.offerOnScheduledDay(player, ignored -> 370_000L)).isEmpty();
+		player.advanceDay();
+		assertThat(specialLeaseService.offerOnScheduledDay(player, ignored -> 370_000L)).isEmpty();
+		assertThat(building.getSpecialLease()).isNull();
+	}
+
+	@Test
+	@Transactional
+	void offerRefreshIncludesOnlyUnlockedCitiesAndKeepsSelectedCity() {
+		Player player = playerRepository.save(new Player("all-city-offer-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.addReputation(375);
+		buildingTradeService.refreshUnlockedOffers(player);
+		assertThat(gameService.allOffers(player)).extracting(offer -> offer.getCity())
+				.contains("청주", "세종").doesNotContain("대전", "서울");
+		assertThat(player.getCurrentCity()).isEqualTo("청주");
+	}
+
+	@Test
+	@Transactional
+	void monthlyAssetFlowSeparatesRealizedResultsFromMarketValuationAndPriorMonths() throws Exception {
+		Player player = playerRepository.save(new Player("자산점검", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		player.unlockCompanyContent();
+		while (player.getElapsedDays() < 365) player.advanceDay();
+		monthlyRecordRepository.save(new MonthlyRecord(player, RecordType.RENT_INCOME, "이전 월세", 9_000_000_000L, 0, null, null));
+		stockTradeHistoryRepository.save(new StockTradeHistory(player, "bytecore", "바이트코어", "배당",
+				1, 5_000_000L, 5_000_000L, 0, 5_000_000L, 0, 0));
+		while (player.getElapsedDays() < 377) player.advanceDay();
+		player.addCash(325_000_000L);
+		player.addSecuritiesCash(58_000_000L);
+		var newlyOccupied = new OwnedBuilding(player, "청주", "테스트", "입주 검증", 100_000_000L,
+				100_000_000L, 10_000_000L, 0);
+		newlyOccupied.moveIn(player.getElapsedDays());
+		ownedBuildingRepository.save(newlyOccupied);
+		var rentComparison = gameService.buildingRentComparison(player, newlyOccupied, 100_000_000L, 8_000_000L);
+		assertThat(rentComparison.standardNet()).isEqualTo(9_000_000L);
+		assertThat(rentComparison.depositNet()).isEqualTo(5_400_000L);
+		assertThat(rentComparison.remodeledNet()).isEqualTo(9_450_000L);
+		assertThat(rentComparison.nextTenantDeposit()).isEqualTo(15_000_000L);
+		assertThat(rentComparison.paybackMonths()).isEqualTo(18);
+		monthlyRecordRepository.saveAll(java.util.List.of(
+				new MonthlyRecord(player, RecordType.RENT_INCOME, "월세", 48_300_000L, 0, null, "운영비 차감"),
+				new MonthlyRecord(player, RecordType.RENT_INCOME, "반전세 보증금 수령", 10_000_000L, 0, null, null),
+				new MonthlyRecord(player, RecordType.TENANT_DEPOSIT, "반전세 보증금 수령", 5_000_000L, 0, null, null),
+				new MonthlyRecord(player, RecordType.MOVE_OUT, "퇴거 · 보증금 반환", -2_000_000L, 0, null, null),
+				new MonthlyRecord(player, RecordType.TENANT_DEPOSIT, "퇴거 · 보증금 반환", -1_000_000L, 0, null, null),
+				new MonthlyRecord(player, RecordType.LOAN_PAYMENT, "대출이자", -6_200_000L, 0, null, null),
+				new MonthlyRecord(player, RecordType.LOAN_PAYMENT, "대출상환", -500_000_000L, 0, null, null),
+				new MonthlyRecord(player, RecordType.PROPERTY_MANAGER, "관리직원 월급", -2_000_000L, 0, null, null),
+				new MonthlyRecord(player, RecordType.REPAIR_COMPLETE, "수리 완료", -300_000L, 0, null, null),
+				new MonthlyRecord(player, RecordType.SECRETARY_SALARY, "비서 월급", -1_500_000L, 0, null, "개인 지급"),
+				new MonthlyRecord(player, RecordType.SECRETARY_SALARY, "비서 월급", -800_000_000L, 0, null, "비서 · 법인 지급"),
+				new MonthlyRecord(player, RecordType.COMPANY_DIVIDEND, "기업 배당 수령", 92_000_000L, 0, null, "검증 기업")
+		));
+		stockTradeHistoryRepository.saveAll(java.util.List.of(
+				new StockTradeHistory(player, "bytecore", "바이트코어", "매도",
+						100, 100_000L, 10_000_000L, 25_000L, 9_975_000L, 14_475_000L, -4_500_000L),
+				new StockTradeHistory(player, "bytecore", "바이트코어", "배당",
+						100, 23_000L, 2_300_000L, 0, 2_300_000L, 0, 0)
+		));
+		var holding = new OwnedStock(player, "bytecore");
+		holding.buy(500, 41_400_000L);
+		ownedStockRepository.save(holding);
+		stockPriceHistoryRepository.save(new StockPriceHistory(player, "bytecore", 90_000, 90_000, 90_000, 90_000, 1));
+		stockPriceHistoryRepository.save(new StockPriceHistory(player, "bytecore", 100_000, 100_000, 100_000, 100_000, 1));
+		long beforeDeposit = gameService.netWorthTrend(player).currentNetWorth();
+		newlyOccupied.holdDeposit(15_000_000L);
+		newlyOccupied.startMoveOutNotice(15);
+		player.addCash(15_000_000L);
+		assertThat(gameService.netWorthTrend(player).currentNetWorth()).isEqualTo(beforeDeposit);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String mainHtml = mockMvc.perform(get("/main").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(mainHtml).contains("이번 달 자산 흐름", "data-report-slot", "현재 월세 합계", "운영비 차감 전", "1000만원",
+						"data-shortcut-id=\"asset-flow\"", "data-shortcut-default=\"Digit0\"", "data-report-url=\"/asset-flow\"",
+						"data-overview-action-filter", "data-overview-needs-action=\"true\"", "보증금 반환 1500만원",
+						"월세형 실수령", "반전세형 실수령", "월세 증가분으로 공사비 회수", "data-net-rent=")
+				.doesNotContain("data-asset-flow-total", "data-asset-flow-unrealized");
+		String infoHtml = mockMvc.perform(get("/info").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat(infoHtml).contains("data-shortcut-id=\"asset-flow\"").doesNotContain("data-report-url=\"/asset-flow\"");
+		mockMvc.perform(get("/asset-flow")).andExpect(status().isUnauthorized());
+		String report = mockMvc.perform(get("/asset-flow").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(report).contains("2년 1월 · 12일 기준", "+1억2810만원",
+				"+3830만원", "-220만원", "+9200만원", "+860만원", "이달 합계 제외",
+				"매입원가", "4140만원", "현재 평가금액", "5000만원", "(+20.8%)",
+				"이번 달 1일 월세 실수령", "+4830만원", "현재 입주 기준 예상 월세 실수령", "+900만원",
+				"월세 비교", "운영비 차감 (10%)", "-100만원", "이번 달 1일 실제 입금",
+				"이번 달 별도 현금 이동", "매도비용·담보대출·보증금·위약금 반영",
+				"반전세 보증금 수령", "+1500만원", "보증금 반환 · 별도 현금 지출", "-300만원",
+				"반환할 보증금 1500만원 차감");
+	}
+
+	@Test
+	@Transactional
+	void monthlyNetWorthUsesSameAssetsAndLiabilitiesAsCurrentValue() {
+		Player player = playerRepository.save(new Player("net-worth-monthly-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		player.addCash(20_000_000L);
+		player.addSecuritiesCash(2_000_000L);
+		player.recordMonthlyNetWorth("1년 1월", 12_345L);
+		var building = ownedBuildingRepository.save(new OwnedBuilding(player, "청주", "원룸", "순자산 검증",
+				50_000_000L, 50_000_000L, 300_000L, 0));
+		building.holdDeposit(7_500_000L);
+		building.setDepositMode(true);
+		building.moveIn();
+		loanRepository.save(new Loan(player, building, 10_000_000L));
+
+		var holding = new OwnedStock(player, "bytecore");
+		holding.buy(50, 3_000_000L);
+		ownedStockRepository.save(holding);
+		stockPriceHistoryRepository.save(new StockPriceHistory(player, "bytecore", 90_000, 90_000, 90_000, 90_000, 1));
+		stockPriceHistoryRepository.save(new StockPriceHistory(player, "bytecore", 100_000, 100_000, 100_000, 100_000, 1));
+
+		while (player.getMonth() == 1) player.advanceDay();
+		settlementService.runDailySettlement(player);
+		long property = ownedBuildingRepository.findByPlayerOrderById(player).stream()
+				.mapToLong(b -> gameService.currentBuildingValue(player, b)).sum();
+		long expected = player.getCash() + 2_000_000L + property + 5_000_000L - 10_000_000L - 7_500_000L;
+
+		assertThat(gameService.netWorthTrend(player).currentNetWorth()).isEqualTo(expected);
+		assertThat(player.getNetWorthHistory()).isEqualTo("1년 1월:12345|1년 2월:" + expected);
+	}
+
+	@Test
+	@Transactional
+	void achievementsReflectExistingRecordsWithoutChangingTheSave() throws Exception {
+		Player player = playerRepository.save(new Player("achievement-regression", "hash"));
+		gameService.completeStory(player.getId());
+		player.claimBuildingMilestone("청주", 1);
+		player.unlockStockContent();
+		stockTradeHistoryRepository.save(new StockTradeHistory(player, "bytecore", "바이트코어", "매도",
+				1, 10_000L, 10_000L, 25L, 9_975L, 11_000L, -1_025L));
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		mockMvc.perform(get("/achievements")).andExpect(status().isUnauthorized());
+		String shell = mockMvc.perform(get("/main").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(shell).contains("data-report-url=\"/achievements\"").doesNotContain("data-achievement-total");
+		String initial = mockMvc.perform(get("/achievements").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(initial).contains("data-achievement-total", "2 / 100", "이익 실현", "미달성",
+				"0 / 24", "2 / 25", "0 / 27");
+
+		player.claimBuildingMilestone("서울", 4);
+		player.hireFirstSecretary();
+		stockTradeHistoryRepository.save(new StockTradeHistory(player, "bytecore", "바이트코어", "매도",
+				1, 20_000_000L, 20_000_000L, 50_000L, 19_950_000L, 9_950_000L, 10_000_000L));
+		long cash = player.getCash();
+		int reputation = player.getReputation();
+		String earned = mockMvc.perform(get("/achievements").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(earned).contains("data-achievement-total", "6 / 100", "1 / 24", "서울의 랜드마크");
+		stockTradeHistoryRepository.save(new StockTradeHistory(player, "bytecore", "바이트코어", "매도",
+				1, 20_000L, 20_000L, 50L, 19_950L, 18_925L, 1_025L));
+		mockMvc.perform(get("/achievements").session(session)).andExpect(status().isOk())
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("7 / 100")));
+		assertThat(player.getCash()).isEqualTo(cash);
+		assertThat(player.getReputation()).isEqualTo(reputation);
+	}
+
+	@Test
+	@Transactional
+	void achievementNotificationsSkipTheBaselineAndReportARealActionOnlyOnce() throws Exception {
+		Player player = playerRepository.save(new Player("achievement-notice-regression", "hash"));
+		gameService.completeStory(player.getId());
+		player.addCash(400_000_000L);
+		OwnedSecretary existing = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 30));
+		playerAchievementStates.save(new PlayerAchievementState(
+				player.getId(), "secretary-first proficiency-15 proficiency-30"));
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		mockMvc.perform(post("/achievements/check")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/main").session(session)).andExpect(status().isOk());
+		mockMvc.perform(post("/achievements/check").session(session))
+				.andExpect(status().isOk()).andExpect(content().json("[]"));
+		ownedSecretaryRepository.delete(existing);
+		String tab = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(tab).contains("data-check-achievements=\"false\"");
+
+		mockMvc.perform(post("/donations").param("multiplier", "1000").session(session))
+				.andExpect(status().is3xxRedirection());
+		String redirectPage = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(redirectPage).contains("data-check-achievements=\"true\"");
+		mockMvc.perform(post("/achievements/check").session(session))
+				.andExpect(status().isOk()).andExpect(content().json("[\"되돌려주기\"]"));
+		mockMvc.perform(post("/achievements/check").session(session))
+				.andExpect(status().isOk()).andExpect(content().json("[]"));
+		String report = mockMvc.perform(get("/achievements").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(report).contains("5 / 100", "일의 달인", "되돌려주기", "손에 익기 시작한 일");
 	}
 
 	@Test
@@ -298,7 +777,7 @@ class BuildingStoryApplicationTests {
 				.getContentAsString();
 
 		assertThat(html).contains(
-				"company.css?v=company-theme-v7",
+				"href=\"/company.css",
 				"1년 1월 1일",
 				"data-view-mode=\"company\"",
 				"data-company-theme-option=\"light\"",
@@ -330,7 +809,10 @@ class BuildingStoryApplicationTests {
 				.getResponse()
 				.getContentAsString();
 
-		assertThat(html).contains("(부대비용 ", "누적 기부액", "30만원당 평판 1", "순자산 30억원 · 평판 8,250 필요", "대출현황", "월 이자 합계", "대출 원금은 매월 줄지 않으며", "대출 담보 원룸", "두 번째 대출 담보", "세 번째 대출 담보", "원금 전액 상환", "사치품", "30만원당 평판 1.5", "구입 후 보유 비서에게 선물 가능");
+		assertThat(html).contains("(부대비용 ", "누적 기부액", "30만원당 평판 1", "순자산 30억원 · 평판 8,250 필요",
+				"대출 현황", "추가 대출 가능액", "월 이자", "대출 원금은 매월 줄지 않으며",
+				"대출 담보 원룸", "두 번째 대출 담보", "세 번째 대출 담보", "원금 전액 상환",
+				"사치품", "품목당 1회 구매", "보유 비서에게 선물하면 호감도 경험치 상승");
 	}
 
 	@Test
@@ -428,6 +910,43 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
+	void sameDayRepairNoticeCountsOnlyRequestsStillPending() {
+		Player player = playerRepository.save(new Player("repair-notice-test", "hash"));
+		player.addCash(10_000_000L);
+		player.updateTestChances(0, 0, 100);
+		player.scheduleMonthlyRandomEvents(0, 0, 0, 0, 2, 0);
+		OwnedBuilding managed = new OwnedBuilding(player, "청주", "원룸", "수리관리", 30_000_000L, 0L, 200_000L, 4);
+		OwnedBuilding unmanaged = new OwnedBuilding(player, "세종", "원룸", "수리대기", 30_000_000L, 0L, 200_000L, 4);
+		managed.moveIn();
+		unmanaged.moveIn();
+		ownedBuildingRepository.saveAll(java.util.List.of(managed, unmanaged));
+		ownedPropertyManagerRepository.save(new com.game.buildingstory.domain.OwnedPropertyManager(player, "청주"));
+
+		String notice = gameService.tick(player.getId(), true);
+
+		assertThat(notice).contains("청주 관리직원 자동수리 1건", "새 수리 대기 1건").doesNotContain("수리요청 발생");
+		assertThat(managed.isRepairRequested()).isFalse();
+		assertThat(unmanaged.isRepairRequested()).isTrue();
+	}
+
+	@Test
+	@Transactional
+	void cityNavigationAnnouncesOnlyTheFirstVisitGrant() throws Exception {
+		Player player = playerRepository.save(new Player("city-notice-test", "hash"));
+		gameService.completeStory(player.getId());
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		var firstVisit = mockMvc.perform(post("/city").param("city", "청주").session(session))
+				.andExpect(status().is3xxRedirection()).andReturn();
+		assertThat(firstVisit.getFlashMap().get("notice")).isEqualTo("청주 정부지원금 30,000,000원 지급");
+		var secondVisit = mockMvc.perform(post("/city").param("city", "청주").session(session))
+				.andExpect(status().is3xxRedirection()).andReturn();
+		assertThat(secondVisit.getFlashMap().containsKey("notice")).isFalse();
+	}
+
+	@Test
+	@Transactional
 	void lowProficiencySecretaryAutoRepairsOnlyFirstTwoManagedBuildings() {
 		Player player = playerRepository.save(new Player("managed-repair-limit-test", "hash"));
 		player.addCash(1_000_000L);
@@ -488,11 +1007,11 @@ class BuildingStoryApplicationTests {
 
 		secretaryOperationsService.processAutoRepairs(player);
 
-		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isEqualTo(973_000L);
+		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isEqualTo(974_500L);
 		assertThat(monthlyRecordRepository.findAll())
 				.anySatisfy(record -> {
 					assertThat(record.getTitle()).isEqualTo("비서수리");
-					assertThat(record.getAmount()).isEqualTo(-27_000L);
+					assertThat(record.getAmount()).isEqualTo(-25_500L);
 				});
 	}
 
@@ -507,7 +1026,7 @@ class BuildingStoryApplicationTests {
 
 		assertThat(gameService.activeSecretaryAbilitySummaries(secretary))
 				.contains(
-						"자동수리 수리비 감소 17%",
+						"월세 증가 · 자동수리 수리비 감소 3.4% · 25.5%",
 						"관리 가능 건물 8채",
 						"쿨타임 내 자동수리 최대 2건",
 						"자동수리 시 평판 +1 추가 증가",
@@ -541,7 +1060,7 @@ class BuildingStoryApplicationTests {
 		assertThat(gameService.baseMoveInChancePercent(player)).isEqualTo(35);
 		assertThat(gameService.baseMoveOutChancePercent(player)).isEqualTo(18);
 		assertThat(gameService.baseRepairRequestChancePercent(player)).isEqualTo(10);
-		assertThat(secretaryCatalog.find("secretary-2").orElseThrow().specialEffectSummary()).isEqualTo("퇴거확률 감소 0.3%");
+		assertThat(secretaryCatalog.find("secretary-2").orElseThrow().specialEffectSummary()).isEqualTo("월세 증가 · 퇴거확률 감소 0.25% · 0.4%");
 	}
 
 	@Test
@@ -860,14 +1379,15 @@ class BuildingStoryApplicationTests {
 		player.changeCity("세종");
 
 		assertThat(qaService.activateMarketNewsEvent(player.getId(), SettlementService.MARKET_NEWS_FALL))
-				.isEqualTo("세종 부동산 폭락 뉴스");
+				.startsWith("세종 부동산 폭락 속보 (-");
 
 		assertThat(playerRepository.findById(player.getId()).orElseThrow().hasActiveMarketNewsForCity("세종")).isTrue();
 		assertThat(gameEventRepository.findFirstByPlayerAndStatus(player, com.game.buildingstory.domain.GameEventStatus.ACTIVE))
 				.isPresent()
 				.get()
 				.extracting(GameEvent::getTitle)
-				.isEqualTo("세종 부동산 폭락 뉴스");
+				.asString()
+				.startsWith("세종 부동산 폭락 속보 (-");
 	}
 
 	@Test
@@ -1045,6 +1565,25 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
+	void discountNewsRaisesRevenueButLowersExpectedProfitAndPrice() {
+		Player player = playerRepository.save(new Player("stock-discount-news", "hash"));
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		var company = listedCompanyRepository.findByPlayerAndStockKey(player, "marketway").orElseThrow();
+		long previousRevenue = company.getExpectedRevenue();
+		long previousProfit = company.getExpectedNetIncome();
+
+		var news = stockCompanyNewsService.publish(player, "marketway-discount-margin", 0);
+
+		assertThat(news.getTitle()).contains("판매 마진 하락");
+		assertThat(company.getExpectedRevenue()).isGreaterThan(previousRevenue);
+		assertThat(company.getExpectedNetIncome()).isLessThan(previousProfit);
+		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "marketway")).isEqualTo(-0.65);
+		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "quickbox")).isZero();
+	}
+
+	@Test
+	@Transactional
 	void confirmedCompanyNewsAffectsOnlyTargetCompanyFinanceAndPrice() {
 		Player player = playerRepository.save(new Player("stock-company-news-test", "hash"));
 		player.unlockStockContent();
@@ -1212,6 +1751,24 @@ class BuildingStoryApplicationTests {
 
 		assertThat(gameService.buyStock(player.getId(), "bytecore", Long.MAX_VALUE)).isEqualTo("매수 수량 오류");
 		assertThat(player.getSecuritiesCash()).isEqualTo(Long.MAX_VALUE);
+	}
+
+	@Test
+	void securitiesWithdrawalWaitsForThePlayerLockAndReadsTheCommittedBalance() throws Exception {
+		Player player = new Player("stock-concurrent-withdrawal-test", "hash");
+		player.addSecuritiesCash(1_000);
+		playerRepository.save(player);
+		long playerId = player.getId();
+		CompletableFuture<String> second = new TransactionTemplate(transactionManager).execute(status -> {
+			assertThat(gameService.withdrawSecuritiesCash(playerId, 1_000)).contains("출금");
+			var competing = CompletableFuture.supplyAsync(() -> gameService.withdrawSecuritiesCash(playerId, 1_000));
+			assertThatThrownBy(() -> competing.get(300, TimeUnit.MILLISECONDS))
+					.isInstanceOf(TimeoutException.class);
+			return competing;
+		});
+
+		assertThat(second.get(5, TimeUnit.SECONDS)).contains("예수금 부족");
+		assertThat(playerRepository.findById(playerId).orElseThrow().getSecuritiesCash()).isZero();
 	}
 
 	@Test
@@ -1678,7 +2235,7 @@ class BuildingStoryApplicationTests {
 		OwnedSecretary secretary = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-4", 15));
 		secretary.assignTo("test-city");
 
-		assertThat(gameService.effectiveMonthlyRent(player, assignedCityBuilding)).isEqualTo(1_005_000L);
+		assertThat(gameService.effectiveMonthlyRent(player, assignedCityBuilding)).isEqualTo(1_004_000L);
 		assertThat(gameService.effectiveMonthlyRent(player, otherCityBuilding)).isEqualTo(1_000_000L);
 	}
 
@@ -1689,7 +2246,7 @@ class BuildingStoryApplicationTests {
 		OwnedSecretary secretary = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-3", 20));
 		secretary.assignTo("test-city");
 
-		assertThat(gameService.effectiveMoveInChancePercentText(player, "test-city")).isEqualTo("35.5%");
+		assertThat(gameService.effectiveMoveInChancePercentText(player, "test-city")).isEqualTo("35.6%");
 		assertThat(gameService.effectiveMoveInChancePercentText(player, "other-city")).isEqualTo("35%");
 		assertThat(gameService.effectiveMoveOutChancePercentText(player, "test-city")).isEqualTo("18%");
 		assertThat(gameService.effectiveRepairRequestChancePercentText(player, "test-city")).isEqualTo("10%");
@@ -1734,10 +2291,10 @@ class BuildingStoryApplicationTests {
 		OwnedSecretary secretary = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-5", 20));
 		secretary.assignTo("test-city");
 
-		assertThat(gameService.rentBonusPercent(player, "test-city")).isEqualTo(0.25);
-		assertThat(gameService.rentBonusPercentText(player, "test-city")).isEqualTo("0.25%");
-		assertThat(gameService.buildingWaitReductionPercent(player, "test-city")).isEqualTo(0.5);
-		assertThat(gameService.buildingWaitReductionPercentText(player, "test-city")).isEqualTo("0.5%");
+		assertThat(gameService.rentBonusPercent(player, "test-city")).isEqualTo(0.45);
+		assertThat(gameService.rentBonusPercentText(player, "test-city")).isEqualTo("0.45%");
+		assertThat(gameService.buildingWaitReductionPercent(player, "test-city")).isEqualTo(0.6);
+		assertThat(gameService.buildingWaitReductionPercentText(player, "test-city")).isEqualTo("0.6%");
 		assertThat(gameService.rentBonusPercent(player, "other-city")).isZero();
 		assertThat(gameService.buildingWaitReductionPercent(player, "other-city")).isZero();
 	}
@@ -1955,6 +2512,50 @@ class BuildingStoryApplicationTests {
 	}
 
 	@Test
+	void completedSecretaryTenancyDoesNotBlockSaleOrEraseProgress() {
+		Player player = playerRepository.save(new Player("retired-tenant-sale-test", "hash"));
+		OwnedBuilding building = ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", 1, "원룸", "퇴거 완료 원룸", 30_000_000L, 30_000_000L, 0L, 5));
+		SecretaryTenantEvent event = new SecretaryTenantEvent(player, building, "secretary-1", "청주", player.getElapsedDays());
+		event.complete();
+		secretaryTenantEventRepository.save(event);
+		for (int i = 0; i < 30; i++) {
+			player.advanceDay();
+		}
+		playerRepository.save(player);
+
+		assertThat(buildingTradeService.sellBuilding(player.getId(), building.getId())).contains("건물 판매 완료");
+		assertThat(ownedBuildingRepository.findById(building.getId())).isEmpty();
+		var retainedEvent = secretaryTenantEventRepository.findById(event.getId()).orElseThrow();
+		assertThat(retainedEvent.isActiveTenant()).isFalse();
+		assertThat(retainedEvent.getBuilding()).isNull();
+	}
+
+	@Test
+	void concurrentLoanRepaymentsCannotSpendTheSameCashTwice() throws Exception {
+		Player player = new Player("concurrent-loan-repayment-test", "hash");
+		player.addCash(18_000_000L);
+		playerRepository.save(player);
+		OwnedBuilding firstBuilding = ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", 1, "원룸", "첫 담보", 30_000_000L, 30_000_000L, 0L, 5));
+		OwnedBuilding secondBuilding = ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", 2, "오피스텔", "둘째 담보", 30_000_000L, 30_000_000L, 0L, 5));
+		Loan first = loanRepository.save(new Loan(player, firstBuilding, 18_000_000L));
+		Loan second = loanRepository.save(new Loan(player, secondBuilding, 18_000_000L));
+		CompletableFuture<String> competing = new TransactionTemplate(transactionManager).execute(status -> {
+			assertThat(loanService.repayLoan(player.getId(), first.getId())).contains("대출상환 완료");
+			var pending = CompletableFuture.supplyAsync(() -> loanService.repayLoan(player.getId(), second.getId()));
+			assertThatThrownBy(() -> pending.get(300, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+			return pending;
+		});
+
+		assertThat(competing.get(5, TimeUnit.SECONDS)).contains("상환금 부족");
+		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isZero();
+		assertThat(loanRepository.findById(first.getId())).isEmpty();
+		assertThat(loanRepository.findById(second.getId())).isPresent();
+	}
+
+	@Test
 	@Transactional
 	void securedLoanChargesMonthlyInterestAndResetsDelinquency() {
 		Player player = playerRepository.save(new Player("loan-interest-test", "hash"));
@@ -1984,6 +2585,50 @@ class BuildingStoryApplicationTests {
 		assertThat(loanRepository.findByPlayer(player)).isEmpty();
 		assertThat(ownedBuildingRepository.findById(building.getId())).isEmpty();
 		assertThat(player.getCash()).isEqualTo(9_000_000L);
+	}
+
+	@Test
+	@Transactional
+	void foreclosureSettlesTenantDepositBeforeRemovingBuilding() {
+		Player player = playerRepository.save(new Player("deposit-foreclose", "hash"));
+		var building = new OwnedBuilding(player, "청주", "원룸", "반전세 원룸", 30_000_000L,
+				30_000_000L, 250_000L, 0);
+		building.setDepositMode(true);
+		building.moveIn();
+		building.holdDeposit(4_500_000L);
+		ownedBuildingRepository.save(building);
+		var loan = new Loan(player, building, 26_000_000L);
+		loan.recordDelinquency();
+		loanRepository.save(loan);
+
+		assertThat(loanService.processMaturity(player)).contains("보증금 정산");
+		assertThat(ownedBuildingRepository.findById(building.getId())).isEmpty();
+		assertThat(player.getCash()).isZero();
+		assertThat(loanRepository.findByPlayer(player)).singleElement().satisfies(remaining -> {
+			assertThat(remaining.getBuilding()).isNull();
+			assertThat(remaining.getPrincipal()).isEqualTo(3_500_000L);
+		});
+	}
+
+	@Test
+	void completedSecretaryTenancyDoesNotDeferForeclosure() {
+		Player player = playerRepository.save(new Player("retired-tenant-foreclosure-test", "hash"));
+		OwnedBuilding building = ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", 1, "원룸", "퇴거 완료 담보 원룸", 30_000_000L, 30_000_000L, 0L, 5));
+		SecretaryTenantEvent event = new SecretaryTenantEvent(player, building, "secretary-1", "청주", player.getElapsedDays());
+		event.complete();
+		secretaryTenantEventRepository.save(event);
+		Loan loan = new Loan(player, building, 18_000_000L);
+		loan.recordDelinquency();
+		loanRepository.save(loan);
+
+		String notice = new TransactionTemplate(transactionManager).execute(status ->
+				loanService.processMaturity(playerRepository.findByIdForUpdate(player.getId()).orElseThrow()));
+
+		assertThat(notice).contains("담보 강제매각");
+		assertThat(ownedBuildingRepository.findById(building.getId())).isEmpty();
+		assertThat(loanRepository.findById(loan.getId())).isEmpty();
+		assertThat(secretaryTenantEventRepository.findById(event.getId()).orElseThrow().getBuilding()).isNull();
 	}
 
 	@Test

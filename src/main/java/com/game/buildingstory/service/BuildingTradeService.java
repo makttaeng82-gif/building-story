@@ -87,13 +87,18 @@ public class BuildingTradeService {
     }
 
     @Transactional(readOnly = true)
+    public List<BuildingOffer> allOffers(Player player) {
+        return offerRepository.findByPlayerOrderByCityAscIdAsc(player);
+    }
+
+    @Transactional(readOnly = true)
     public List<OwnedBuilding> ownedBuildings(Player player) {
         return ownedBuildingRepository.findByPlayerAndCityOrderById(player, player.getCurrentCity());
     }
 
     public String buyOffer(long playerId, long offerId, boolean loanPurchase) {
         // 구매 요청은 현금구매와 대출구매를 같은 흐름으로 처리한다. 차이는 cashCost와 Loan 생성 여부다.
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         if (player.isPaused()) {
             return pausedActionMessage();
         }
@@ -147,7 +152,7 @@ public class BuildingTradeService {
 
     public String sellBuilding(long playerId, long buildingId) {
         // 판매가는 매각 시점에 무작위 평가 상태를 뽑아 결정한다. 그래서 같은 건물도 매각 타이밍마다 가격이 달라질 수 있다.
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         if (player.isPaused()) {
             return pausedActionMessage();
         }
@@ -156,7 +161,7 @@ public class BuildingTradeService {
             return "잘못된 건물";
         }
         OwnedBuilding building = buildingOptional.get();
-        if (building.isProtectedTenant()) {
+        if (building.isProtectedTenant() || secretaryTenantEventService.hasActiveTenancy(building)) {
             return building.isSecretaryResident() ? "비서 거주중 건물은 판매 불가" : "거주 이벤트 진행 중인 건물은 판매 불가";
         }
         if (!canSell(player, building)) {
@@ -164,24 +169,65 @@ public class BuildingTradeService {
         }
         ValuationStatus valuationStatus = randomValuation();
         long currentMarketValue = cityMarketIndexService.marketValue(player, building);
-        long sellPrice = currentMarketValue * valuationStatus.rate() / 100;
-        long sellFee = EconomyBalanceRules.sellFee(sellPrice);
-        long payoutBeforeDebt = sellPrice - sellFee;
         Optional<Loan> securedLoan = loanRepository.findByBuilding(building);
         long debt = securedLoan.map(Loan::getPrincipal).orElse(0L);
-        if (payoutBeforeDebt < debt) {
-            return "매각대금으로 담보대출을 상환할 수 없음";
+        long deposit = building.getHeldDepositAmount();
+        long leasePenalty = building.specialLeaseSalePenalty();
+        int feeDiscountPct = building.longTermSellFeeDiscountPercent(player.getElapsedDays());
+        SaleEstimate estimate = estimateSale(valuationStatus, currentMarketValue, debt + deposit + leasePenalty, feeDiscountPct);
+        if (estimate.payout() < 0) {
+            if (leasePenalty > 0L) return "매각대금으로 대출 및 특수임대 위약금을 정산할 수 없음";
+            return deposit > 0L ? "매각대금으로 담보대출 및 보증금을 정산할 수 없음" : "매각대금으로 담보대출을 상환할 수 없음";
         }
-        long payout = payoutBeforeDebt - debt;
+        long payout = estimate.payout();
         securedLoan.ifPresent(loanRepository::delete);
         player.addCash(payout);
-        saveRecord(player, RecordType.BUILDING_SELL, "건물 판매", payout, 0, building.getName(), valuationStatus.label() + " · 매도비용 " + sellFee + "원 · 대출상환 " + debt + "원");
+        String memo = valuationStatus.label() + " · 매도비용 " + estimate.fee() + "원 · 대출상환 " + debt + "원"
+                + (deposit > 0L ? " · 보증금반환 " + deposit + "원" : "")
+                + (leasePenalty > 0L ? " · 특수임대 위약금 " + leasePenalty + "원" : "")
+                + (feeDiscountPct > 0 ? " · 장기보유 수수료 -" + feeDiscountPct + "%" : "");
+        saveRecord(player, RecordType.BUILDING_SELL, "건물 판매", payout, 0, building.getName(), memo);
+        secretaryTenantEventService.releaseCompletedTenancies(building);
         ownedBuildingRepository.delete(building);
-        return "건물 판매 완료 · " + valuationStatus.label() + " " + payout + "원";
+        return "건물 판매 완료 · " + valuationStatus.label() + " · 현금 입금 " + String.format("%,d원", payout);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<SalePreview> salePreview(Player player, long buildingId) {
+        return ownedBuildingRepository.findById(buildingId)
+                .filter(building -> building.getPlayer().getId().equals(player.getId()))
+                .map(building -> {
+                    long marketValue = cityMarketIndexService.marketValue(player, building);
+                    long debt = loanRepository.findByBuilding(building).map(Loan::getPrincipal).orElse(0L);
+                    long deposit = building.getHeldDepositAmount();
+                    long leasePenalty = building.specialLeaseSalePenalty();
+                    int feeDiscountPct = building.longTermSellFeeDiscountPercent(player.getElapsedDays());
+                    List<SaleEstimate> estimates = java.util.Arrays.stream(ValuationStatus.values())
+                            .map(status -> estimateSale(status, marketValue, debt + deposit + leasePenalty, feeDiscountPct)).toList();
+                    long min = estimates.stream().mapToLong(SaleEstimate::payout).filter(payout -> payout >= 0).min().orElse(-1);
+                    long max = estimates.stream().mapToLong(SaleEstimate::payout).max().orElseThrow();
+                    return new SalePreview(building.getId(), building.getName(), building.getPurchasePrice(), marketValue,
+                            debt, deposit, leasePenalty, estimates, min, max, !player.isPaused() && canSell(player, building)
+                                    && !secretaryTenantEventService.hasActiveTenancy(building) && min >= 0);
+                });
+    }
+
+    private SaleEstimate estimateSale(ValuationStatus status, long marketValue, long totalDeductions, int feeDiscountPercent) {
+        long price = marketValue * status.rate() / 100;
+        long baseFee = EconomyBalanceRules.sellFee(price);
+        long fee = feeDiscountPercent > 0 ? Math.round(baseFee * (100.0 - feeDiscountPercent) / 100.0) : baseFee;
+        return new SaleEstimate(status.label(), status.rate(), price, fee, price - fee - totalDeductions);
+    }
+
+    public record SalePreview(long buildingId, String name, long purchasePrice, long marketValue, long debt, long deposit,
+                              long leasePenalty, List<SaleEstimate> estimates, long minPayout, long maxPayout, boolean sellable) {
+        public long valueChange() { return marketValue - purchasePrice; }
+    }
+
+    public record SaleEstimate(String label, int rate, long price, long fee, long payout) {}
+
     public String repairBuilding(long playerId, long buildingId) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         if (player.isPaused()) {
             return pausedActionMessage();
         }
@@ -193,7 +239,7 @@ public class BuildingTradeService {
         if (!building.isRepairRequested()) {
             return "수리요청 없음";
         }
-        long repairCost = building.repairCost();
+        long repairCost = building.repairCost(player.getElapsedDays());
         if (!player.spendCash(repairCost)) {
             return "수리비 부족 · 필요 금액 " + repairCost + "원";
         }
@@ -207,6 +253,120 @@ public class BuildingTradeService {
         return repairedWithinOneMonth ? "수리 완료 · 평판 +" + REPAIR_REPUTATION_REWARD : "수리 완료";
     }
 
+    public String adjustBuildingRent(long playerId, long buildingId, int targetPercent) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        if (player.isPaused()) {
+            return pausedActionMessage();
+        }
+        Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
+        if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
+            return "잘못된 건물";
+        }
+        OwnedBuilding building = buildingOptional.get();
+        if (building.hasActiveSpecialLease() || building.hasSpecialLeaseOffer(player.getElapsedDays())) {
+            return "특수임대 제안 또는 계약 중에는 월세를 조정할 수 없습니다";
+        }
+        if (building.isProtectedTenant() || building.isSecretaryResident()) {
+            return "특수 임차인 거주 건물은 월세를 조정할 수 없습니다";
+        }
+        int protectedDays = building.tenantProtectedDaysLeft(player.getElapsedDays());
+        if (protectedDays > 0) {
+            return "입주자 보호기간(D-" + protectedDays + ")에는 월세를 조정할 수 없습니다";
+        }
+        int cooldownDays = building.rentAdjustCooldownDaysLeft(player.getElapsedDays());
+        if (cooldownDays > 0) {
+            return "입주 중 월세 조정 쿨타임 D-" + cooldownDays;
+        }
+        int previous = building.getRentAdjustmentPercent();
+        int contractBaseline = building.getTenantContractRentPercent();
+        building.setRentAdjustmentPercent(targetPercent);
+        int updated = building.getRentAdjustmentPercent();
+        if (previous == updated) {
+            return "월세 조정률 변동 없음 (" + (updated > 0 ? "+" : "") + updated + "%)";
+        }
+        building.markRentAdjusted(player.getElapsedDays());
+        int delta = updated - previous;
+        int cumulativeRise = updated - contractBaseline;
+        int effectiveRise = Math.max(delta, cumulativeRise);
+        String label = (updated > 0 ? "+" : "") + updated + "%";
+        if (building.isOccupied() && delta > 0 && effectiveRise >= 10) {
+            int moveOutChance = effectiveRise >= 20 ? 65 : (effectiveRise >= 15 ? 45 : 25);
+            if (random.nextInt(100) < moveOutChance) {
+                if (building.getHeldDepositAmount() > 0L) {
+                    building.startMoveOutNotice(15);
+                    saveRecord(player, RecordType.MOVE_OUT, "월세 급인상 퇴거 예고", null, 0, building.getName(), "D-15 보증금 반환 예정");
+                    return building.getName() + " 월세 " + label + " 조정 · 인상 반발로 세입자 퇴거 예고(D-15)!";
+                }
+                building.moveOut();
+                saveRecord(player, RecordType.MOVE_OUT, "월세 급인상 즉시 퇴거", null, 0, building.getName(), "누적 인상 +" + effectiveRise + "%p");
+                return building.getName() + " 월세 " + label + " 조정 · 인상 반발로 세입자가 즉시 퇴거했습니다!";
+            }
+        }
+        return building.getName() + " 월세 기준 대비 " + label + "로 조정했습니다";
+    }
+
+    public String toggleBuildingDepositMode(long playerId, long buildingId, boolean depositMode) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        if (player.isPaused()) {
+            return pausedActionMessage();
+        }
+        Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
+        if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
+            return "잘못된 건물";
+        }
+        OwnedBuilding building = buildingOptional.get();
+        if (building.hasActiveSpecialLease() || building.hasSpecialLeaseOffer(player.getElapsedDays())) {
+            return "특수임대 제안 또는 계약 중에는 계약 방식을 바꿀 수 없습니다";
+        }
+        if (building.isProtectedTenant() || building.isSecretaryResident()) {
+            return "특수 임차인 거주 건물은 계약 방식을 바꿀 수 없습니다";
+        }
+        if (building.isOccupied()) {
+            return "공실 상태에서만 계약 방식(월세/반전세)을 변경할 수 있습니다";
+        }
+        building.setDepositMode(depositMode);
+        return depositMode
+                ? building.getName() + " 반전세형 전환 · 다음 입주 시 시세 15% 보증금 수령 (월세 40% 감면)"
+                : building.getName() + " 일반 월세형으로 전환했습니다";
+    }
+
+    @Transactional(readOnly = true)
+    public long remodelCost(Player player, OwnedBuilding building) {
+        long marketValue = cityMarketIndexService.marketValue(player, building);
+        double rate = building.getRemodelLevel() >= 3 ? 0.04 : 0.08;
+        return OwnedBuilding.roundRent(Math.round(marketValue * rate));
+    }
+
+    public String remodelBuilding(long playerId, long buildingId) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        if (player.isPaused()) {
+            return pausedActionMessage();
+        }
+        Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
+        if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
+            return "잘못된 건물";
+        }
+        OwnedBuilding building = buildingOptional.get();
+        int agingStage = building.agingStage(player.getElapsedDays());
+        boolean isMaintenanceOnly = building.getRemodelLevel() >= 3;
+        if (agingStage < 1) {
+            int daysLeft = building.daysUntilNextAging(player.getElapsedDays());
+            return "신축 상태입니다 · 노후도 1단계(보통) 도달 후 가능 (D-" + daysLeft + ")";
+        }
+        long cost = remodelCost(player, building);
+        if (!player.spendCash(cost)) {
+            return (isMaintenanceOnly ? "유지보수 공사비 부족 · " : "리모델링 비용 부족 · ") + String.format("%,d원", cost);
+        }
+        boolean upgraded = building.applyRemodel(player.getElapsedDays());
+        if (upgraded) {
+            saveRecord(player, RecordType.REPAIR_COMPLETE, "리모델링 Lv." + building.getRemodelLevel(), -cost, 0,
+                    building.getName(), "시세·월세 +5% 영구 상승 · 노후도 초기화");
+            return building.getName() + " 리모델링 Lv." + building.getRemodelLevel() + " 완료! 시세·월세 +5% 상승";
+        }
+        saveRecord(player, RecordType.REPAIR_COMPLETE, "유지보수 공사", -cost, 0, building.getName(), "노후도 신축 컨디션 복원");
+        return building.getName() + " 유지보수 공사 완료 · 신축 컨디션 복원";
+    }
+
     public void ensureOffers(Player player) {
         if (!offerRepository.existsByPlayerAndCity(player, player.getCurrentCity())
                 && !purchaseCooldownRepository.existsByPlayerAndCity(player, player.getCurrentCity())) {
@@ -215,9 +375,20 @@ public class BuildingTradeService {
     }
 
     public void refreshOffers(Player player) {
-        String city = player.getCurrentCity();
-        offerRepository.deleteByPlayerAndCity(player, player.getCurrentCity());
-        buildingCatalog.byCity(player.getCurrentCity()).stream()
+        refreshCityOffers(player, player.getCurrentCity());
+    }
+
+    public void refreshUnlockedOffers(Player player) {
+        for (String city : buildingCatalog.cities()) {
+            if (reputationCatalog.isCityUnlocked(city, player.getReputation(), !player.isEmployed())) {
+                refreshCityOffers(player, city);
+            }
+        }
+    }
+
+    private void refreshCityOffers(Player player, String city) {
+        offerRepository.deleteByPlayerAndCity(player, city);
+        buildingCatalog.byCity(city).stream()
                 .map(spec -> new BuildingOffer(
                         player,
                         spec.city(),
@@ -325,13 +496,25 @@ public class BuildingTradeService {
 
     private ValuationStatus randomValuation() {
         int roll = random.nextInt(100);
-        if (roll < 25) {
+        if (roll < 5) {
+            return ValuationStatus.BARGAIN;
+        }
+        if (roll < 17) {
             return ValuationStatus.UNDER;
         }
-        if (roll < 75) {
+        if (roll < 35) {
+            return ValuationStatus.UNDER_5;
+        }
+        if (roll < 65) {
             return ValuationStatus.FAIR;
         }
-        return ValuationStatus.OVER;
+        if (roll < 83) {
+            return ValuationStatus.OVER_5;
+        }
+        if (roll < 95) {
+            return ValuationStatus.OVER;
+        }
+        return ValuationStatus.OVERHEAT;
     }
 
     private ValuationStatus randomOfferValuation(Player player, String city) {
@@ -340,21 +523,33 @@ public class BuildingTradeService {
         }
         int roll = random.nextInt(100);
         if (SettlementService.MARKET_NEWS_RISE.equals(player.getActiveMarketNewsTrend())) {
-            if (roll < 10) {
-                return ValuationStatus.UNDER;
+            if (roll < 5) {
+                return ValuationStatus.UNDER_5;
             }
-            if (roll < 30) {
+            if (roll < 18) {
                 return ValuationStatus.FAIR;
             }
-            return ValuationStatus.OVER;
+            if (roll < 42) {
+                return ValuationStatus.OVER_5;
+            }
+            if (roll < 74) {
+                return ValuationStatus.OVER;
+            }
+            return ValuationStatus.OVERHEAT;
         }
-        if (roll < 70) {
+        if (roll < 28) {
+            return ValuationStatus.BARGAIN;
+        }
+        if (roll < 62) {
             return ValuationStatus.UNDER;
         }
-        if (roll < 90) {
+        if (roll < 84) {
+            return ValuationStatus.UNDER_5;
+        }
+        if (roll < 95) {
             return ValuationStatus.FAIR;
         }
-        return ValuationStatus.OVER;
+        return ValuationStatus.OVER_5;
     }
 
     public double buildingWaitReductionPercent(Player player, String city) {
@@ -362,7 +557,7 @@ public class BuildingTradeService {
                 .filter(secretary -> secretary.isAssignedTo(city))
                 .findFirst()
                 .map(secretary -> switch (secretary.getSecretaryKey()) {
-                    case "secretary-5" -> 0.5 * secretary.getAffinity();
+                    case "secretary-5" -> 0.6 * secretary.getAffinity();
                     case "secretary-6" -> 1.0 * secretary.getAffinity();
                     default -> 0.0;
                 })

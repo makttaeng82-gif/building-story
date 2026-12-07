@@ -1,0 +1,33 @@
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="schedule"
+         class="important-schedule" th:if="${!importantSchedule.isEmpty()}" aria-labelledby="important-schedule-title">
+    <header class="important-schedule-heading">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>
+        </svg>
+        <strong id="important-schedule-title">중요 일정</strong>
+        <span th:text="${importantSchedule.size()}">3</span>
+    </header>
+    <ul>
+        <li th:each="item : ${importantSchedule}">
+            <a class="important-schedule-item" th:href="${item.href}" th:attr="data-tone=${item.tone}">
+                <span class="important-schedule-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" th:switch="${item.kind}">
+                        <path th:case="'incident'" d="M3 12h4l3-7 4 14 3-7h4"></path>
+                        <path th:case="'bond'" d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h5"></path>
+                        <path th:case="'ipo'" d="M3 18h18M5 15l5-5 4 3 6-7m-5 0h5v5"></path>
+                    </svg>
+                </span>
+                <span class="important-schedule-copy">
+                    <strong th:text="${item.title}">서비스 장애 대응</strong>
+                    <small th:text="${item.area + ' · ' + item.detail}">기업 · 중대 장애</small>
+                </span>
+                <span class="important-schedule-timing" th:text="${item.timing}">오늘</span>
+                <svg class="important-schedule-arrow" viewBox="0 0 24 24" width="15" height="15"
+                     fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                     aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+            </a>
+        </li>
+    </ul>
+</section>

@@ -9,9 +9,9 @@ class StockMarketNewsCatalogTests {
 
     @Test
     void catalogContainsTwelveRandomEventsAndThreeRegimeArticles() {
-        assertThat(catalog.all()).hasSize(15);
+        assertThat(catalog.all()).hasSize(21);
         assertThat(catalog.all()).extracting(StockMarketNewsDefinition::key).doesNotHaveDuplicates();
-        assertThat(catalog.all()).filteredOn(StockMarketNewsDefinition::randomPublication).hasSize(12);
+        assertThat(catalog.all()).filteredOn(StockMarketNewsDefinition::randomPublication).hasSize(18);
         assertThat(catalog.all()).filteredOn(event -> !event.randomPublication()).hasSize(3)
                 .allSatisfy(event -> {
                     assertThat(event.priceImpactBasisPoints()).isZero();

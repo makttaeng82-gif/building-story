@@ -346,6 +346,13 @@ public class CompanyCustomerContractService {
     }
 
     @Transactional(readOnly = true)
+    public long monthlyMaintenanceCost(PlayerCompany company) {
+        return activeContracts(company).stream()
+                .mapToLong(CompanyCustomerContract::currentCost)
+                .sum();
+    }
+
+    @Transactional(readOnly = true)
     public long processingDemand(PlayerCompany company) {
         return activeMonthlyFee(company) / 20_000L;
     }

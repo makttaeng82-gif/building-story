@@ -106,11 +106,16 @@
 }
 
 .view-company .city-tabs {
+    align-items: center;
     min-height: 54px;
     margin: 0 -24px 12px;
     padding: 9px 24px;
     border-bottom: 1px solid var(--company-line-soft);
     background: var(--company-bg);
+}
+
+.view-company .city-tabs > * {
+    flex-shrink: 0;
 }
 
 .view-company .city-tabs button,
@@ -150,31 +155,6 @@
 .view-company.game-paused .tab-pause-button {
     border-color: var(--company-orange);
     color: var(--company-orange);
-}
-
-.view-company .company-theme-switch {
-    display: grid;
-    grid-template-columns: repeat(2, 58px);
-    gap: 4px;
-    margin-left: 4px;
-}
-
-.view-company .company-theme-switch button {
-    min-width: 0;
-    min-height: 36px;
-    padding: 0 8px;
-    border: 1px solid var(--company-line);
-    border-radius: 5px;
-    background: var(--company-surface-2);
-    color: var(--company-muted);
-    font-size: 10px;
-    font-weight: 800;
-}
-
-.view-company .company-theme-switch button.active {
-    border-color: var(--company-blue);
-    background: var(--company-blue-soft);
-    color: var(--company-blue);
 }
 
 .company-dashboard {
@@ -1552,55 +1532,112 @@
 }
 
 .company-product-options {
-    display: grid;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 8px;
     border-top: 1px solid var(--company-line);
 }
 
 .company-product-options article {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 5px 10px;
-    padding: 9px 6px;
-    border-bottom: 1px solid var(--company-line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--company-line);
+    border-radius: 10px;
+    background: var(--company-surface-2, rgba(255, 255, 255, 0.03));
 }
 
-.company-product-options article > div,
+.company-product-options article > div:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.company-product-options article > div:first-child strong {
+    font-size: 13.5px;
+    line-height: 1.3;
+}
+
+.company-product-options article > div:first-child span {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--company-line);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--company-muted);
+}
+
 .company-product-options article > p {
-    grid-column: 1;
     margin: 0;
-}
-
-.company-product-options article > p {
-    display: grid;
-    gap: 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
 }
 
 .company-project-offer-metrics {
-    grid-column: 1;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
     margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--company-line-soft, var(--company-line));
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.14);
 }
 
 .company-project-offer-metrics div {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 2px;
+    min-width: 0;
 }
 
 .company-project-offer-metrics dt {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 10px;
 }
 
 .company-project-offer-metrics dd {
     margin: 0;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
+    white-space: nowrap;
 }
 
 .company-contract-risk {
-    grid-column: 1;
+    display: block;
+    font-size: 11px;
+    color: var(--company-muted);
+}
+
+.company-offer-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.company-offer-actions form {
+    margin: 0;
+    flex: 1 1 0;
+}
+
+.company-offer-actions form:last-child {
+    flex: 0 0 auto;
+}
+
+.company-offer-actions button {
+    width: 100%;
+    min-width: 72px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: none;
 }
 
 .company-incident-summary {
@@ -1746,12 +1783,10 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
-.company-product-options article form {
-    grid-column: 2;
-    grid-row: 1 / span 5;
-    display: grid;
+.company-product-options article > form {
+    display: flex;
+    justify-content: flex-end;
     gap: 6px;
-    align-self: center;
 }
 
 .company-product-options article button {

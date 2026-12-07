@@ -105,23 +105,21 @@ public class EventFlowService {
 
     public String resign(long playerId) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return "일시정지 중에는 경제 행동을 할 수 없음";
-        }
         if (!player.isEmployed()) {
             return "이미 퇴사 상태";
         }
         if (!player.canResign()) {
             return "가입 후 한 달간 퇴사 불가 · D-" + player.daysUntilResignAvailable();
         }
+        long severance = severanceAmount(player);
         gameEventRepository.save(new GameEvent(
                 player,
                 "resign_confirm_" + player.getId() + "_" + player.getElapsedDays(),
                 "퇴사 고민",
-                "정말 회사를 그만두시겠습니까?",
+                "정말 회사를 그만두시겠습니까? 지금 퇴사하면 퇴직금 " + String.format("%,d", severance) + "원을 수령합니다.",
                 RESIGN_THINK_IMAGE,
                 RESIGN_CONFIRM_EFFECT,
-                "그래! 퇴사하자"
+                "퇴사하고 전업 건물주 되기"
         ));
         player.pause();
         return "퇴사 여부를 선택하세요.";
@@ -131,8 +129,22 @@ public class EventFlowService {
         if (!player.isEmployed() || player.getElapsedDays() < AUTO_RESIGN_DAY) {
             return "";
         }
-        long severance = completeResignation(player, "자동 퇴사");
-        return "6개월 경과로 자동 퇴사 처리 · 퇴직금 " + String.format("%,d", severance) + "원 지급";
+        String offerKey = "resign_offer_181_" + player.getId();
+        if (gameEventRepository.existsByPlayerAndEventKey(player, offerKey) || activeEvent(player).isPresent()) {
+            return "";
+        }
+        long severance = severanceAmount(player);
+        gameEventRepository.save(new GameEvent(
+                player,
+                offerKey,
+                "6개월 근속 달성 · 퇴사 선택",
+                "입사 6개월을 달성했습니다! 지금 퇴사하면 퇴직금 " + String.format("%,d", severance) + "원을 받고 전업 건물주로 전환할 수 있습니다. 직장을 계속 다니며 원할 때 상단 직장 카드에서 퇴사할 수도 있습니다.",
+                RESIGN_THINK_IMAGE,
+                RESIGN_CONFIRM_EFFECT,
+                "퇴사하고 전업 건물주 되기"
+        ));
+        player.pause();
+        return "6개월 근속 달성! 퇴사 여부를 선택해 주세요.";
     }
 
     private void applyEventEffect(Player player, GameEvent event) {

@@ -15,6 +15,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 
@@ -38,6 +39,7 @@ public class SettlementService {
     private final OwnedBuildingRepository ownedBuildingRepository;
     private final MonthlyRecordRepository monthlyRecordRepository;
     private final GameEventRepository gameEventRepository;
+    private final BuildingCatalog buildingCatalog;
     private final ReputationCatalog reputationCatalog;
     private final SecretaryTenantEventService secretaryTenantEventService;
     private final SecretaryOperationsService secretaryOperationsService;
@@ -46,11 +48,14 @@ public class SettlementService {
     private final CityMarketIndexService cityMarketIndexService;
     private final CompanyTutorialService companyTutorialService;
     private final CompanySettlementService companySettlementService;
+    private final SpecialLeaseService specialLeaseService;
+    private final NetWorthService netWorthService;
 
     public SettlementService(
             OwnedBuildingRepository ownedBuildingRepository,
             MonthlyRecordRepository monthlyRecordRepository,
             GameEventRepository gameEventRepository,
+            BuildingCatalog buildingCatalog,
             ReputationCatalog reputationCatalog,
             SecretaryTenantEventService secretaryTenantEventService,
             SecretaryOperationsService secretaryOperationsService,
@@ -58,11 +63,14 @@ public class SettlementService {
             LoanService loanService,
             CityMarketIndexService cityMarketIndexService,
             CompanyTutorialService companyTutorialService,
-            CompanySettlementService companySettlementService
+            CompanySettlementService companySettlementService,
+            SpecialLeaseService specialLeaseService,
+            NetWorthService netWorthService
     ) {
         this.ownedBuildingRepository = ownedBuildingRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
         this.gameEventRepository = gameEventRepository;
+        this.buildingCatalog = buildingCatalog;
         this.reputationCatalog = reputationCatalog;
         this.secretaryTenantEventService = secretaryTenantEventService;
         this.secretaryOperationsService = secretaryOperationsService;
@@ -71,16 +79,22 @@ public class SettlementService {
         this.cityMarketIndexService = cityMarketIndexService;
         this.companyTutorialService = companyTutorialService;
         this.companySettlementService = companySettlementService;
+        this.specialLeaseService = specialLeaseService;
+        this.netWorthService = netWorthService;
     }
 
     public String runDailySettlement(Player player) {
         // 랜덤 입주/퇴거/수리 이벤트 날짜는 매달 한 번만 확정한다.
         ensureMonthlyEventSchedule(player);
-        String notice = "";
+        String notice = processMoveOutNotices(player);
+        notice = appendNotice(notice, processReconstructionEvents(player));
         if (player.getDay() == 1) {
+            var portfolio = ownedBuildingRepository.findByPlayerOrderById(player);
+            specialLeaseService.scheduleMonthlyOffer(player);
+            notice = appendNotice(notice, specialLeaseService.closeEndedLeases(player, portfolio));
             // 월초에는 지난 달 누적 상태를 기록하고, 이번 달 고정 수입/지출을 반영한다.
             cityMarketIndexService.updateMonthlyIndexes(player);
-            notice = processRepairNeglect(player);
+            notice = appendNotice(notice, processRepairNeglect(player));
             notice = appendNotice(notice, companyTutorialService.processMonthly(player));
             notice = appendNotice(notice, companySettlementService.processMonthly(player));
             if (player.isEmployed()) {
@@ -88,28 +102,82 @@ public class SettlementService {
                 saveRecord(player, RecordType.SALARY_INCOME, "직장 월급", MONTHLY_JOB_SALARY, 0, null, null);
             }
             int oldReputation = player.getReputation();
-            ownedBuildingRepository.findByPlayerOrderById(player).stream()
+            long[] monthlyRentSummary = {0L, 0L};
+            portfolio.stream()
                     .filter(OwnedBuilding::isOccupied)
                     .forEach(building -> {
-                        if (secretaryTenantEventService.isRentWaived(player, building)) {
+                        if (!building.hasActiveSpecialLease() && secretaryTenantEventService.isRentWaived(player, building)) {
                             saveRecord(player, RecordType.RENT_INCOME, "월세 감면", 0L, 0, building.getName(), secretaryTenantEventService.statusText(building));
+                            return;
+                        }
+                        boolean special = building.hasActiveSpecialLease();
+                        if (special && !building.getSpecialLease().recordPayment()) {
+                            int reputationChange = random.nextInt(3) + 2;
+                            player.addReputation(reputationChange);
+                            monthlyRentSummary[1] += reputationChange;
+                            saveRecord(player, RecordType.RENT_INCOME, "특수임대 선지급 적용", 0L,
+                                    reputationChange, building.getName(), "계약금 선지급 구간");
                             return;
                         }
                         long rent = effectiveMonthlyRent(player, building);
                         long operatingCost = EconomyBalanceRules.rentOperatingCost(rent);
                         long netRent = rent - operatingCost;
                         player.addMonthlyRentIncome(netRent);
+                        monthlyRentSummary[0] += netRent;
                         // 임차인이 있는 건물을 한 달간 정상 운영하면 2~4의 평판을 얻는다.
                         // nextInt(3)은 0, 1, 2 중 하나를 반환하므로 2를 더해 실제 범위를 만든다.
                         int reputationChange = random.nextInt(3) + 2;
                         player.addReputation(reputationChange);
-                        saveRecord(player, RecordType.RENT_INCOME, "월세", netRent, reputationChange, building.getName(), "운영비 " + operatingCost + "원 차감");
+                        monthlyRentSummary[1] += reputationChange;
+                        saveRecord(player, RecordType.RENT_INCOME, special ? "특수임대 월세" : "월세", netRent,
+                                reputationChange, building.getName(), "운영비 " + String.format("%,d", operatingCost) + "원 차감");
                     });
+            if (monthlyRentSummary[0] > 0L || player.isEmployed()) {
+                StringBuilder summary = new StringBuilder("월간 정산");
+                if (monthlyRentSummary[0] > 0L) {
+                    summary.append(" · 월세 +").append(compactKoreanMoney(monthlyRentSummary[0]));
+                }
+                if (player.isEmployed()) {
+                    summary.append(" · 월급 +300만원");
+                }
+                if (monthlyRentSummary[1] > 0L) {
+                    summary.append(" · 평판 +").append(monthlyRentSummary[1]);
+                }
+                notice = appendNotice(notice, summary.toString());
+            }
             String secretaryReputationNotice = secretaryOperationsService.processMonthlyReputation(player);
             notice = appendNotice(notice, secretaryReputationNotice);
             reputationCatalog.newlyUnlocked(oldReputation, player.getReputation(), !player.isEmployed()).stream()
                     .findFirst()
                     .ifPresent(tier -> activateUnlockEvent(player, tier));
+            var snapshot = netWorthService.snapshot(player, portfolio);
+            String monthLabel = player.getCurrentDateText().replaceAll("\\s*\\d+일$", "");
+            player.recordMonthlyNetWorth(monthLabel, snapshot.total());
+            player.recordYearStartNetWorthIfMissing(snapshot.total());
+            if (player.getMonth() == 1 && player.shouldIssueAnnualReport()) {
+                int completedYear = player.getYear() - 1;
+                long startNetWorth = player.getYearStartNetWorth() == null ? snapshot.total() : player.getYearStartNetWorth();
+                long growthAmount = snapshot.total() - startNetWorth;
+                double growthPct = startNetWorth > 0L
+                        ? (growthAmount * 100.0) / startNetWorth
+                        : (growthAmount > 0L ? 100.0 : 0.0);
+                long growthPct10 = Math.round(growthPct * 10.0);
+                String grade = annualReportGrade(growthPct, portfolio.size());
+                OwnedBuilding topBuilding = null;
+                long topRent = 0L;
+                for (OwnedBuilding b : portfolio) {
+                    long bRent = b.isOccupied() ? effectiveMonthlyRent(player, b) : 0L;
+                    if (topBuilding == null || bRent > topRent) {
+                        topBuilding = b;
+                        topRent = bRent;
+                    }
+                }
+                String topName = topBuilding == null ? "없음" : topBuilding.getName().replace("|", " ").trim();
+                String serialized = completedYear + "|" + grade + "|" + snapshot.total() + "|"
+                        + growthAmount + "|" + growthPct10 + "|" + portfolio.size() + "|"
+                        + monthlyRentSummary[0] + "|" + topName + "|" + topRent;
+                player.issueAnnualReport(completedYear, snapshot.total(), serialized);
+            }
         }
         if (player.getDay() == 15) {
             secretaryOperationsService.processSalaries(player);
@@ -119,15 +187,22 @@ public class SettlementService {
             String loanNotice = loanService.processMaturity(player);
             notice = appendNotice(notice, loanNotice);
         }
+        notice = appendNotice(notice, specialLeaseService.offerOnScheduledDay(player,
+                building -> effectiveMonthlyRent(player, building)));
         String eventNotice = runMonthlyRandomBuildingEvent(player);
         if (!eventNotice.isBlank()) {
             notice = notice.isBlank() ? eventNotice : notice + " · " + eventNotice;
         }
+        List<OwnedBuilding> newRepairRequests = player.isRepairEventDay() ? attemptRepairRequest(player) : List.of();
         String managerNotice = propertyManagementService.processAutoRepairs(player);
         notice = appendNotice(notice, managerNotice);
         String secretaryNotice = secretaryOperationsService.processAutoRepairs(
                 player, propertyManagementService.managedCities(player));
         notice = appendNotice(notice, secretaryNotice);
+        long pendingRepairs = newRepairRequests.stream().filter(OwnedBuilding::isRepairRequested).count();
+        if (pendingRepairs > 0) {
+            notice = appendNotice(notice, "새 수리 대기 " + pendingRepairs + "건");
+        }
         return notice;
     }
 
@@ -141,18 +216,89 @@ public class SettlementService {
     @Transactional(readOnly = true)
     public long totalMonthlyRent(Player player) {
         return ownedBuildingRepository.findByPlayerOrderById(player).stream()
-                .filter(OwnedBuilding::isOccupied)
+                .filter(OwnedBuilding::canReceiveNextMonthlyRent)
                 .mapToLong(building -> effectiveMonthlyRent(player, building))
                 .sum();
     }
 
     @Transactional(readOnly = true)
+    public MonthlyRentEstimate currentRentEstimate(Player player) {
+        var waived = secretaryTenantEventService.rentWaivedBuildingIds(player);
+        var bonuses = secretaryOperationsService.rentBonusesByCity(player);
+        long gross = 0;
+        long operatingCost = 0;
+        for (var building : ownedBuildingRepository.findByPlayerOrderById(player)) {
+            if (!building.canReceiveNextMonthlyRent() || waived.contains(building.getId())) continue;
+            long rent = calculateBuildingMonthlyRent(player, building, bonuses.getOrDefault(building.getCity(), 0.0));
+            gross += rent;
+            operatingCost += EconomyBalanceRules.rentOperatingCost(rent);
+        }
+        return new MonthlyRentEstimate(gross, operatingCost);
+    }
+
+    public record MonthlyRentEstimate(long gross, long operatingCost) {
+        public long net() {
+            return gross - operatingCost;
+        }
+    }
+
+    @Transactional(readOnly = true)
     public long effectiveMonthlyRent(Player player, OwnedBuilding building) {
+        if (building.hasActiveSpecialLease()) return building.getSpecialLease().getMonthlyRent();
         if (secretaryTenantEventService.isRentWaived(player, building)) {
             return 0;
         }
-        return applyPercentBonus(building.getMonthlyRent(), secretaryOperationsService.rentBonusPercent(player, building.getCity()));
+        return calculateBuildingMonthlyRent(player, building, secretaryOperationsService.rentBonusPercent(player, building.getCity()));
     }
+
+    private long calculateBuildingMonthlyRent(Player player, OwnedBuilding building, double citySecretaryBonus) {
+        if (building.hasActiveSpecialLease()) return building.getSpecialLease().getMonthlyRent();
+        boolean depositDiscount = building.isDepositMode() && (building.getHeldDepositAmount() > 0L || !building.isOccupied());
+        int buildingBonus = building.longTermRentBonusPercent(player.getElapsedDays()) + building.getReconstructionRentBonusPercent();
+        return calculateBuildingRent(building.getMonthlyRent(), citySecretaryBonus, buildingBonus,
+                building.getRentAdjustmentPercent(), depositDiscount);
+    }
+
+    private long calculateBuildingRent(long base, double cityBonus, int buildingBonus, int rentAdjustment, boolean depositDiscount) {
+        long baseWithBonus = applyPercentBonus(base, cityBonus + buildingBonus);
+        if (rentAdjustment == 0 && buildingBonus == 0 && !depositDiscount) return baseWithBonus;
+        double adjusted = baseWithBonus * (100.0 + rentAdjustment) / 100.0;
+        if (depositDiscount) {
+            adjusted *= 0.60;
+        }
+        return OwnedBuilding.roundRent(Math.round(adjusted));
+    }
+
+    @Transactional(readOnly = true)
+    public BuildingRentComparison buildingRentComparison(Player player, OwnedBuilding building, long marketValue, long remodelCost) {
+        double cityBonus = secretaryOperationsService.rentBonusPercent(player, building.getCity());
+        int buildingBonus = building.longTermRentBonusPercent(player.getElapsedDays()) + building.getReconstructionRentBonusPercent();
+        int adjustment = building.getRentAdjustmentPercent();
+        boolean waived = secretaryTenantEventService.isRentWaived(player, building);
+        boolean depositDiscount = building.isDepositMode() && (building.getHeldDepositAmount() > 0L || !building.isOccupied());
+        long base = building.getMonthlyRent();
+        var byAdjustment = new java.util.LinkedHashMap<Integer, Long>();
+        for (int percent = -20; percent <= 20; percent += 5) {
+            byAdjustment.put(percent, waived ? 0L
+                    : netRent(calculateBuildingRent(base, cityBonus, buildingBonus, percent, depositDiscount)));
+        }
+        long standard = netRent(calculateBuildingRent(base, cityBonus, buildingBonus, adjustment, false));
+        long deposit = netRent(calculateBuildingRent(base, cityBonus, buildingBonus, adjustment, true));
+        long current = building.hasActiveSpecialLease() ? netRent(building.getSpecialLease().getMonthlyRent()) : byAdjustment.get(adjustment);
+        long remodeled = building.getRemodelLevel() >= 3 || waived || building.hasActiveSpecialLease() ? current
+                : netRent(calculateBuildingRent(building.remodeledMonthlyRent(), cityBonus, buildingBonus, adjustment, depositDiscount));
+        long increase = remodeled - current;
+        long paybackMonths = increase > 0 ? Math.ceilDiv(remodelCost, increase) : 0;
+        return new BuildingRentComparison(byAdjustment, standard, deposit, OwnedBuilding.depositForMarketValue(marketValue),
+                current, remodeled, paybackMonths);
+    }
+
+    private long netRent(long rent) {
+        return rent - EconomyBalanceRules.rentOperatingCost(rent);
+    }
+
+    public record BuildingRentComparison(java.util.Map<Integer, Long> byAdjustment, long standardNet, long depositNet,
+                                         long nextTenantDeposit, long currentNet, long remodeledNet, long paybackMonths) {}
 
     @Transactional(readOnly = true)
     public double moveInChancePercent(Player player, String city) {
@@ -193,7 +339,18 @@ public class SettlementService {
             return;
         }
         String trend = random.nextBoolean() ? MARKET_NEWS_RISE : MARKET_NEWS_FALL;
-        player.scheduleMonthlyMarketNews(randomEventDay(player), player.getCurrentCity(), trend);
+        String targetCity = pickMarketNewsCity(player);
+        player.scheduleMonthlyMarketNews(randomEventDay(player), targetCity, trend);
+    }
+
+    private String pickMarketNewsCity(Player player) {
+        List<String> unlockedCities = buildingCatalog.cities().stream()
+                .filter(city -> reputationCatalog.isCityUnlocked(city, player.getReputation(), !player.isEmployed()))
+                .toList();
+        if (unlockedCities.isEmpty()) {
+            return player.getCurrentCity();
+        }
+        return unlockedCities.get(random.nextInt(unlockedCities.size()));
     }
 
     private int randomEventDay(Player player) {
@@ -220,10 +377,6 @@ public class SettlementService {
             String moveOutNotice = attemptMoveOut(player);
             notice = appendNotice(notice, moveOutNotice);
         }
-        if (player.isRepairEventDay()) {
-            String repairNotice = attemptRepairRequest(player);
-            notice = appendNotice(notice, repairNotice);
-        }
         return notice;
     }
 
@@ -234,22 +387,23 @@ public class SettlementService {
         String trend = player.getMarketNewsEventTrend();
         String city = player.getMarketNewsEventCity();
         player.activateMarketNews();
-        cityMarketIndexService.recordNewsImpact(player, city, trend);
+        int appliedShockBps = cityMarketIndexService.recordNewsImpact(player, city, trend);
+        String shockPercentText = String.format(java.util.Locale.ROOT, "%+.1f%%", appliedShockBps / 100.0);
         String trendLabel = MARKET_NEWS_RISE.equals(trend) ? "폭등" : "폭락";
-        saveRecord(player, RecordType.BUILDING_BUY, "부동산 " + trendLabel + " 뉴스", null, 0, city, "다음 매물갱신 2회 적용");
+        saveRecord(player, RecordType.BUILDING_BUY, "부동산 " + trendLabel + " 뉴스", null, 0, city, "지수 즉시 " + shockPercentText + " · 다음 매물갱신 2회 적용");
         gameEventRepository.save(new GameEvent(
                 player,
                 "market_news_" + player.getId() + "_" + player.getElapsedDays() + "_" + trend,
-                city + " 부동산 " + trendLabel + " 뉴스",
+                city + " 부동산 " + trendLabel + " 속보 (" + shockPercentText + ")",
                 MARKET_NEWS_RISE.equals(trend)
-                        ? "투자 수요가 몰리며 매물 평가가 2회 동안 고평가 쪽으로 기웁니다."
-                        : "시장 불안이 커지며 매물 평가가 2회 동안 저평가 쪽으로 기웁니다.",
+                        ? "투자 수요가 폭주하며 " + city + " 부동산 지수가 즉시 " + shockPercentText + " 급등했습니다! 다음 매물 갱신 2회 동안 고평가·과열 매물이 대거 등장합니다."
+                        : "패닉 매도가 쏟아지며 " + city + " 부동산 지수가 즉시 " + shockPercentText + " 급락했습니다! 다음 매물 갱신 2회 동안 급매(85%)·저평가 매물이 대거 등장합니다.",
                 marketNewsImagePath(city, trend),
                 "NONE",
                 "확인"
         ));
         player.pause();
-        return city + " 부동산 " + trendLabel + " 뉴스";
+        return city + " 부동산 " + trendLabel + " 속보 (" + shockPercentText + ")";
     }
 
     public String activateMarketNewsForTest(Player player, String trend) {
@@ -260,31 +414,59 @@ public class SettlementService {
     private String attemptMoveIn(Player player) {
         var movedInBuildings = ownedBuildingRepository.findByPlayerOrderById(player).stream()
                 .filter(building -> !building.isOccupied())
-                .filter(building -> rollPercent(moveInChancePercent(player, building.getCity())))
+                .filter(building -> !building.hasSpecialLeaseOffer(player.getElapsedDays()))
+                .filter(building -> rollPercent(clampPercent(
+                        moveInChancePercent(player, building.getCity()) + building.rentMoveInModifierPercent())))
                 .toList();
         if (movedInBuildings.isEmpty()) {
             return "";
         }
+        long[] totalDeposits = {0L};
         movedInBuildings.forEach(building -> {
             building.moveIn(player.getElapsedDays());
-            saveRecord(player, RecordType.MOVE_IN, "세입자 입주", null, 0, building.getName(), "60일 퇴거보호");
+            if (building.isDepositMode()) {
+                long deposit = OwnedBuilding.depositForMarketValue(cityMarketIndexService.marketValue(player, building));
+                building.holdDeposit(deposit);
+                player.addCash(deposit);
+                totalDeposits[0] += deposit;
+                saveRecord(player, RecordType.TENANT_DEPOSIT, "반전세 보증금 수령", deposit, 0, building.getName(), "45일 퇴거보호 · 월세 40% 감면");
+            } else {
+                saveRecord(player, RecordType.MOVE_IN, "세입자 입주", null, 0, building.getName(), "45일 퇴거보호");
+            }
         });
-        return movedInBuildings.size() + "채 입주 완료";
+        String result = movedInBuildings.size() + "채 입주 완료";
+        if (totalDeposits[0] > 0L) {
+            result += " · 보증금 +" + compactKoreanMoney(totalDeposits[0]);
+        }
+        return result;
     }
 
     private String attemptMoveOut(Player player) {
         var movedOutBuildings = ownedBuildingRepository.findByPlayerOrderById(player).stream()
                 .filter(building -> building.canTenantMoveOut(player.getElapsedDays()))
-                .filter(building -> rollPercent(moveOutChancePercent(player, building.getCity())))
+                .filter(building -> !building.hasMoveOutNotice())
+                .filter(building -> rollPercent(clampPercent(
+                        moveOutChancePercent(player, building.getCity())
+                                + building.rentMoveOutModifierPercent()
+                                - building.longTermMoveOutReductionPercent(player.getElapsedDays())
+                                - (building.getHeldDepositAmount() > 0L ? 5.0 : 0.0))))
                 .toList();
         if (movedOutBuildings.isEmpty()) {
             return "";
         }
         int defendedCount = 0;
         int movedOutCount = 0;
+        int noticeCount = 0;
         for (OwnedBuilding building : movedOutBuildings) {
             if (secretaryOperationsService.defendMoveOut(player, building)) {
                 defendedCount++;
+                continue;
+            }
+            if (building.getHeldDepositAmount() > 0L) {
+                building.startMoveOutNotice(15);
+                saveRecord(player, RecordType.MOVE_OUT, "퇴거 예고 (D-15)", null, 0, building.getName(),
+                        "보증금 " + compactKoreanMoney(building.getHeldDepositAmount()) + " 반환 예정");
+                noticeCount++;
                 continue;
             }
             building.moveOut();
@@ -292,26 +474,133 @@ public class SettlementService {
             movedOutCount++;
         }
         String notice = movedOutCount == 0 ? "" : movedOutCount + "채 세입자 퇴거";
+        if (noticeCount > 0) {
+            notice = appendNotice(notice, "퇴거 예고 D-15 " + noticeCount + "건 (보증금 준비)");
+        }
         if (defendedCount > 0) {
             notice = appendNotice(notice, defendedCount + "채 퇴거방어");
         }
         return notice;
     }
 
-    private String attemptRepairRequest(Player player) {
+    private String processMoveOutNotices(Player player) {
+        String notice = "";
+        for (OwnedBuilding building : ownedBuildingRepository.findByPlayerOrderById(player)) {
+            if (!building.hasMoveOutNotice()) {
+                continue;
+            }
+            if (!building.decrementMoveOutNoticeAndCheckDue()) {
+                continue;
+            }
+            long deposit = building.releaseDeposit();
+            building.moveOut();
+            if (deposit > 0L) {
+                if (player.spendCash(deposit)) {
+                    saveRecord(player, RecordType.TENANT_DEPOSIT, "퇴거 · 보증금 반환", -deposit, 0, building.getName(), "현금 반환 완료");
+                    notice = appendNotice(notice, building.getName() + " 퇴거 · 보증금 -" + compactKoreanMoney(deposit));
+                } else {
+                    long paidCash = Math.max(0L, player.getCash());
+                    if (paidCash > 0L) {
+                        player.spendCash(paidCash);
+                    }
+                    long shortfall = deposit - paidCash;
+                    loanService.createEmergencyLoan(player, shortfall);
+                    saveRecord(player, RecordType.TENANT_DEPOSIT, "퇴거 · 보증금 반환", -paidCash, 0, building.getName(),
+                            "부족분 " + compactKoreanMoney(shortfall) + " 대출 전환");
+                    notice = appendNotice(notice, building.getName() + " 보증금 반환 (부족분 " + compactKoreanMoney(shortfall) + " 대출)");
+                }
+            } else {
+                saveRecord(player, RecordType.MOVE_OUT, "세입자 퇴거", null, 0, building.getName(), null);
+            }
+        }
+        return notice;
+    }
+
+    private String processReconstructionEvents(Player player) {
+        String notice = "";
+        var allBuildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        int today = player.getElapsedDays();
+
+        for (OwnedBuilding building : allBuildings) {
+            if (!building.isReconstructionActive()) {
+                continue;
+            }
+            Integer nextDay = building.getReconstructionNextEventDay();
+            if (nextDay == null || today < nextDay) {
+                continue;
+            }
+            String stage = building.getReconstructionStage();
+            int nextDelay = 35 + random.nextInt(21);
+            if ("COMMITTEE".equals(stage)) {
+                if (random.nextInt(100) < 58) {
+                    building.updateReconstruction("BUILDER_WON", 20, 0, today + nextDelay);
+                    saveRecord(player, RecordType.BUILDING_BUY, "재개발 대기업 건설사 수주", null, 0, building.getName(), "시세 +20% 상승");
+                    notice = appendNotice(notice, building.getName() + " 재개발 대기업 건설사 수주 (+20%)");
+                } else {
+                    building.updateReconstruction("SAFETY_HOLD", -15, 0, today + nextDelay);
+                    saveRecord(player, RecordType.BUILDING_BUY, "재개발 안전진단 보류", null, 0, building.getName(), "시세 -15% 하락");
+                    notice = appendNotice(notice, building.getName() + " 재개발 안전진단 보류 (-15%)");
+                }
+            } else if ("BUILDER_WON".equals(stage)) {
+                if (random.nextInt(100) < 68) {
+                    building.updateReconstruction("APPROVED", 30, 15, null);
+                    saveRecord(player, RecordType.BUILDING_BUY, "재개발 사업시행인가 확정", null, 0, building.getName(), "시세 +30% · 월세 +15% 영구 상승");
+                    notice = appendNotice(notice, building.getName() + " 재개발 사업시행인가 확정 (+30% · 월세 +15%)!");
+                } else {
+                    building.updateReconstruction("CANCELLED", -40, 0, null);
+                    saveRecord(player, RecordType.BUILDING_BUY, "재개발 전면 백지화", null, 0, building.getName(), "시세 -40% 급락");
+                    notice = appendNotice(notice, building.getName() + " 재개발 전면 백지화 (-40%)!");
+                }
+            } else if ("SAFETY_HOLD".equals(stage)) {
+                if (random.nextInt(100) < 45) {
+                    building.updateReconstruction("APPROVED", 25, 15, null);
+                    saveRecord(player, RecordType.BUILDING_BUY, "재개발 안전진단 통과 · 확정", null, 0, building.getName(), "시세 +25% · 월세 +15% 영구 상승");
+                    notice = appendNotice(notice, building.getName() + " 재개발 극적 통과! (+25% · 월세 +15%)");
+                } else {
+                    building.updateReconstruction("CANCELLED", -40, 0, null);
+                    saveRecord(player, RecordType.BUILDING_BUY, "재개발 전면 백지화", null, 0, building.getName(), "시세 -40% 급락");
+                    notice = appendNotice(notice, building.getName() + " 재개발 전면 백지화 (-40%)!");
+                }
+            }
+        }
+
+        boolean hasActive = allBuildings.stream().anyMatch(OwnedBuilding::isReconstructionActive);
+        if (!hasActive && player.getDay() == 1 && rollPercent(8)) {
+            var candidates = allBuildings.stream()
+                    .filter(b -> !b.hasReconstructionHistory())
+                    .filter(b -> !b.isProtectedTenant() && !b.isSecretaryResident())
+                    .toList();
+            if (!candidates.isEmpty()) {
+                OwnedBuilding target = candidates.get(random.nextInt(candidates.size()));
+                int nextDelay = 35 + random.nextInt(21);
+                target.updateReconstruction("COMMITTEE", 10, 0, today + nextDelay);
+                saveRecord(player, RecordType.BUILDING_BUY, "재개발 추진위 구성", null, 0, target.getName(), "기대심리 시세 +10% 상승");
+                notice = appendNotice(notice, target.getName() + " 재개발 추진위 구성 (+10%)!");
+            }
+        }
+        return notice;
+    }
+
+    private List<OwnedBuilding> attemptRepairRequest(Player player) {
         var repairRequestedBuildings = ownedBuildingRepository.findByPlayerOrderById(player).stream()
                 .filter(OwnedBuilding::isOccupied)
                 .filter(building -> !building.isRepairRequested())
-                .filter(building -> rollPercent(repairRequestChancePercent(player, building.getCity())))
+                .filter(building -> !(building.hasActiveSpecialLease() && building.getSpecialLease().isRepairExempt()))
+                .filter(building -> !(building.isSecretaryResident() && "secretary-6".equals(building.getResidentSecretaryKey())))
+                .filter(building -> {
+                    double baseChance = repairRequestChancePercent(player, building.getCity())
+                            + building.agingRepairChanceBonusPercent(player.getElapsedDays());
+                    if (building.hasActiveSpecialLease() && building.getSpecialLease().isDoubleRepairRisk()) {
+                        baseChance *= 2.0;
+                    }
+                    return rollPercent(clampPercent(baseChance));
+                })
                 .toList();
-        if (repairRequestedBuildings.isEmpty()) {
-            return "";
-        }
         repairRequestedBuildings.forEach(building -> {
             building.requestRepair();
             saveRecord(player, RecordType.REPAIR_REQUEST, "수리요청 발생", null, 0, building.getName(), null);
         });
-        return repairRequestedBuildings.size() + "채 수리요청 발생";
+        return repairRequestedBuildings;
     }
 
     private String processRepairNeglect(Player player) {
@@ -365,6 +654,21 @@ public class SettlementService {
         return Math.max(0.0, Math.min(100.0, value));
     }
 
+    private String compactKoreanMoney(long amount) {
+        long eok = amount / 100_000_000L;
+        long man = (amount % 100_000_000L) / 10_000L;
+        if (eok > 0 && man > 0) {
+            return String.format("%,d억 %,d만원", eok, man);
+        }
+        if (eok > 0) {
+            return String.format("%,d억원", eok);
+        }
+        if (man > 0) {
+            return String.format("%,d만원", man);
+        }
+        return String.format("%,d원", amount);
+    }
+
     private String marketNewsImagePath(String city, String trend) {
         return "/assets/news/" + citySlug(city) + "-" + (MARKET_NEWS_RISE.equals(trend) ? "rise" : "fall") + ".jpg";
     }
@@ -389,6 +693,19 @@ public class SettlementService {
             return addition;
         }
         return base + " · " + addition;
+    }
+
+    private String annualReportGrade(double growthPct, int buildingCount) {
+        if (growthPct >= 35.0 || (growthPct >= 20.0 && buildingCount >= 4)) {
+            return "S";
+        }
+        if (growthPct >= 15.0 || (growthPct >= 8.0 && buildingCount >= 2)) {
+            return "A";
+        }
+        if (growthPct >= 0.0) {
+            return "B";
+        }
+        return "C";
     }
 
     private void saveRecord(Player player, RecordType type, String title, Long amount, int reputationChange, String buildingName, String memo) {

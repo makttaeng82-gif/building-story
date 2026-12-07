@@ -5,6 +5,7 @@ import com.game.buildingstory.service.StockCompanyNewsDefinition;
 import com.game.buildingstory.service.StockCatalog;
 import com.game.buildingstory.service.StockIndustryNewsCatalog;
 import com.game.buildingstory.service.StockIndustryNewsDefinition;
+import com.game.buildingstory.service.StockIndustryNewsService;
 import com.game.buildingstory.service.StockMarketNewsCatalog;
 import com.game.buildingstory.service.StockMarketNewsDefinition;
 import com.game.buildingstory.service.StockNewsCertainty;
@@ -77,18 +78,20 @@ final class StockNewsProcess {
     void afterUpdate(
             int update,
             boolean regimeChanged,
-            Map<String, StockFundamentalProcess> fundamentals
+            Map<String, StockFundamentalProcess> fundamentals,
+            java.util.Set<String> listedKeys
     ) {
         consumeActiveEffects();
         resolveDue(update, fundamentals);
         if (!regimeChanged && activeCount(Category.MARKET) < 1 && random.nextInt(100) < 8) {
             publishMarket(update);
         }
-        if (activeCount(Category.INDUSTRY) < 2 && random.nextInt(100) < 35) {
+        if (activeCount(Category.INDUSTRY) < 2
+                && random.nextInt(100) < StockIndustryNewsService.PUBLICATION_CHANCE_PERCENT) {
             publishIndustry(update, fundamentals);
         }
         if (activeCount(Category.COMPANY) < 2 && random.nextInt(100) < 6) {
-            publishCompany(update, fundamentals);
+            publishCompany(update, fundamentals, listedKeys);
         }
     }
 
@@ -149,8 +152,10 @@ final class StockNewsProcess {
         industryArticleCount++;
     }
 
-    private void publishCompany(int update, Map<String, StockFundamentalProcess> fundamentals) {
+    private void publishCompany(int update, Map<String, StockFundamentalProcess> fundamentals,
+                                java.util.Set<String> listedKeys) {
         List<StockCompanyNewsDefinition> candidates = companyDefinitions.stream()
+                .filter(definition -> listedKeys.contains(definition.stockKey()))
                 .filter(definition -> allowed(
                         Category.COMPANY, definition.key(), definition.family(), definition.stockKey(),
                         definition.direction(), update, COMPANY_COOLDOWN_UPDATES

@@ -66,6 +66,12 @@ public class ReputationCatalog {
         return isBuildingUnlocked(city, 1, reputation, resigned);
     }
 
+    public java.util.Optional<ReputationTier> unlockTierForBuilding(String city, int slot) {
+        return tiers.stream()
+                .filter(tier -> city.equals(tier.unlockCity()) && slot <= tier.unlockBuildingSlot())
+                .min(Comparator.comparingInt(ReputationTier::requiredReputation));
+    }
+
     public List<ReputationTier> newlyUnlocked(int oldReputation, int newReputation, boolean resigned) {
         return tiers.stream()
                 .filter(tier -> tier.unlockCity() != null)

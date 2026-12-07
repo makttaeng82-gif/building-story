@@ -7,6 +7,7 @@ public record StockNewsArticleView(
         String categoryText,
         String scopeText,
         String directionClass,
+        String directionLabel,
         String title,
         String source,
         String dateText,
@@ -14,6 +15,11 @@ public record StockNewsArticleView(
         String secondParagraph,
         String certaintyText,
         String effectText,
-        boolean unread
+        boolean unread,
+        boolean active,
+        String activeBadgeText,
+        String impactShortText,
+        String stockKey,
+        String industry
 ) {
 }

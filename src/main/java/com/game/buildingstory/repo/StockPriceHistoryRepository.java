@@ -48,4 +48,21 @@ public interface StockPriceHistoryRepository extends JpaRepository<StockPriceHis
             Player player,
             List<Integer> elapsedDays
     );
+
+    List<StockPriceHistory> findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(
+            Player player, int elapsedDays);
+
+    List<StockPriceHistory> findByPlayerAndStockKeyInAndElapsedDaysInOrderByElapsedDaysAscIdAsc(
+            Player player, List<String> stockKeys, List<Integer> elapsedDays);
+
+    @Query(value = """
+            select price.* from stock_price_history price where price.id in (
+                select (select candle.id from stock_price_history candle
+                        where candle.player_id = holding.player_id and candle.stock_key = holding.stock_key
+                        order by candle.player_id, candle.stock_key, candle.elapsed_days desc, candle.id desc
+                        fetch first 1 row only)
+                from owned_stock holding where holding.player_id = :playerId and holding.quantity > 0
+            )
+            """, nativeQuery = true)
+    List<StockPriceHistory> latestHeldPrices(@Param("playerId") long playerId);
 }

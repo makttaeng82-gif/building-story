@@ -1,5 +1,6 @@
 package com.game.buildingstory.domain;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -8,6 +9,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(name = "uk_city_market_index_player_city", columnNames = {"player_id", "city"}))
@@ -18,8 +23,8 @@ public class CityMarketIndex {
      * 건물마다 시장가를 직접 덮어쓰지 않고 이 값 하나를 움직여 같은 도시의 모든 자산을 일관되게 평가한다.
      */
     public static final int BASE_INDEX = 10_000;
-    private static final int MIN_INDEX = 7_000;
-    private static final int MAX_INDEX = 16_000;
+    private static final int MIN_INDEX = 5_500;
+    private static final int MAX_INDEX = 20_000;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -35,6 +40,9 @@ public class CityMarketIndex {
     private int pendingNewsBasisPoints;
     // 같은 게임 날짜에 정산이 중복 호출되어도 지수를 두 번 변경하지 않기 위한 기준값이다.
     private Integer lastUpdatedElapsedDays;
+    // 최근 12개월 지수 이력을 쉼표로 저장해 미니 스파크라인에 사용한다.
+    @Column(length = 256)
+    private String recentIndexHistory;
 
     protected CityMarketIndex() {
     }
@@ -57,20 +65,73 @@ public class CityMarketIndex {
     }
 
     public void recordNewsImpact(int basisPoints) {
-        // 뉴스 한 건의 영향은 설계 상 최대 ±1.5%이므로 입력 단계에서 범위를 제한한다.
-        pendingNewsBasisPoints = Math.max(-150, Math.min(150, basisPoints));
+        // 월간 여진 충격은 최대 ±5%까지 허용한다.
+        pendingNewsBasisPoints = Math.max(-500, Math.min(500, basisPoints));
+    }
+
+    /**
+     * 폭등/폭락 뉴스 발생 시 즉시 도시 부동산 지수에 충격을 반영하고 이력에 기록한다.
+     */
+    public int applyImmediateNewsShock(int basisPoints) {
+        int clamped = Math.max(-2_000, Math.min(2_000, basisPoints));
+        int previousIndex = indexPoints;
+        long nextIndex = Math.round(indexPoints * (10_000.0 + clamped) / 10_000.0);
+        indexPoints = (int) Math.max(MIN_INDEX, Math.min(MAX_INDEX, nextIndex));
+        appendHistoryPoint(previousIndex, indexPoints);
+        return clamped;
+    }
+
+    public List<Integer> recentHistoryPoints() {
+        List<Integer> points = new ArrayList<>();
+        if (recentIndexHistory != null && !recentIndexHistory.isBlank()) {
+            for (String token : recentIndexHistory.split(",")) {
+                try {
+                    points.add(Integer.parseInt(token.trim()));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        if (points.isEmpty()) {
+            points.add(BASE_INDEX);
+            points.add(indexPoints);
+        } else if (points.size() == 1) {
+            points.add(indexPoints);
+        }
+        return points;
     }
 
     public boolean updateMonthly(int elapsedDays, int ordinaryBasisPoints) {
         if (lastUpdatedElapsedDays != null && lastUpdatedElapsedDays == elapsedDays) {
             return false;
         }
+        int previousIndex = indexPoints;
         // 일반 변동과 뉴스 충격을 합쳐도 한 달 전체 변동은 ±2%를 넘을 수 없다.
         int totalBasisPoints = Math.max(-200, Math.min(200, ordinaryBasisPoints + pendingNewsBasisPoints));
         long nextIndex = Math.round(indexPoints * (10_000.0 + totalBasisPoints) / 10_000.0);
         indexPoints = (int) Math.max(MIN_INDEX, Math.min(MAX_INDEX, nextIndex));
         pendingNewsBasisPoints = 0;
         lastUpdatedElapsedDays = elapsedDays;
+        appendHistoryPoint(previousIndex, indexPoints);
         return true;
+    }
+
+    private void appendHistoryPoint(int previousIndex, int currentIndex) {
+        List<Integer> points = new ArrayList<>();
+        if (recentIndexHistory != null && !recentIndexHistory.isBlank()) {
+            for (String token : recentIndexHistory.split(",")) {
+                try {
+                    points.add(Integer.parseInt(token.trim()));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        if (points.isEmpty()) {
+            points.add(previousIndex);
+        }
+        points.add(currentIndex);
+        while (points.size() > 12) {
+            points.remove(0);
+        }
+        recentIndexHistory = points.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 }

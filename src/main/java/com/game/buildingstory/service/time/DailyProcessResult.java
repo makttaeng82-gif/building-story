@@ -22,4 +22,8 @@ public record DailyProcessResult(String notice, String terminalSignal) {
     public boolean shouldStop() {
         return terminalSignal != null && !terminalSignal.isBlank();
     }
+
+    public String legacyMessage() {
+        return shouldStop() ? terminalSignal : notice;
+    }
 }

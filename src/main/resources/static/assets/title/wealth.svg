@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#140f0c"/>
+      <stop offset="45%" stop-color="#241a12"/>
+      <stop offset="100%" stop-color="#0c0a09"/>
+    </linearGradient>
+    <radialGradient id="goldGlow" cx="50%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.38"/>
+      <stop offset="55%" stop-color="#d97706" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0c0a09" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+    <filter id="softGlow">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="450" height="900" fill="url(#bg)"/>
+  <rect width="450" height="900" fill="url(#goldGlow)"/>
+
+  <!-- Bokeh city night lights -->
+  <g fill="#fde68a">
+    <circle cx="80" cy="190" r="18" fill-opacity="0.10"/>
+    <circle cx="355" cy="240" r="26" fill-opacity="0.11"/>
+    <circle cx="130" cy="640" r="22" fill-opacity="0.12"/>
+    <circle cx="330" cy="690" r="30" fill-opacity="0.10"/>
+    <circle cx="240" cy="140" r="14" fill-opacity="0.14"/>
+  </g>
+
+  <!-- Penthouse window mullions -->
+  <g stroke="#3d2c1e" stroke-width="4" opacity="0.65">
+    <line x1="150" y1="0" x2="150" y2="900"/>
+    <line x1="300" y1="0" x2="300" y2="900"/>
+    <line x1="0" y1="620" x2="450" y2="620"/>
+  </g>
+
+  <!-- Luxury Wealth Emblem (Coin / Crown Geometry) -->
+  <g transform="translate(225 415)" filter="url(#softGlow)">
+    <circle r="118" fill="none" stroke="url(#goldMetal)" stroke-width="3" stroke-opacity="0.75"/>
+    <circle r="96" fill="#1c140d" fill-opacity="0.82" stroke="url(#goldMetal)" stroke-width="2"/>
+    <circle r="82" fill="none" stroke="#fde68a" stroke-width="1" stroke-dasharray="5 5" stroke-opacity="0.65"/>
+    <!-- Diamond & Won emblem -->
+    <polygon points="0,-46 38,0 0,46 -38,0" fill="none" stroke="url(#goldMetal)" stroke-width="3"/>
+    <polygon points="0,-24 20,0 0,24 -20,0" fill="url(#goldMetal)" fill-opacity="0.88"/>
+  </g>
+
+  <!-- Distant golden skyline -->
+  <g fill="#19120c" opacity="0.9">
+    <rect x="0" y="670" width="60" height="230"/>
+    <rect x="55" y="630" width="75" height="270"/>
+    <rect x="135" y="690" width="80" height="210"/>
+    <rect x="225" y="645" width="90" height="255"/>
+    <rect x="320" y="675" width="70" height="225"/>
+    <rect x="385" y="635" width="65" height="265"/>
+  </g>
+
+  <!-- Golden horizon line -->
+  <line x1="0" y1="765" x2="450" y2="765" stroke="url(#goldMetal)" stroke-width="1.6" stroke-opacity="0.5"/>
+</svg>

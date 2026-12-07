@@ -1,0 +1,336 @@
+/* 인게임 도움말 모달 (다크 차콜 + 앰버 포인트, 라이트/다크 모든 테마에서 높은 가독성 유지) */
+.help-modal-dialog {
+    width: min(980px, calc(100vw - 28px));
+    max-width: none;
+    max-height: min(760px, calc(100dvh - 28px));
+    padding: 0;
+    border: 1px solid #35302a;
+    border-radius: 14px;
+    background: #171512;
+    color: #f3efe8;
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.58);
+    overflow: hidden;
+}
+
+.help-modal-dialog::backdrop {
+    background: rgba(8, 10, 14, 0.68);
+    backdrop-filter: blur(2px);
+}
+
+.help-modal-shell {
+    display: grid;
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    height: min(720px, calc(100dvh - 30px));
+    background: #171512;
+}
+
+.help-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid #2b2722;
+    background: #1d1a16;
+}
+
+.help-modal-header h2 {
+    margin: 0;
+    color: #f8f4ed;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.help-modal-close {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid #443e36;
+    border-radius: 8px;
+    background: #23201b;
+    color: #efeae0;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.help-modal-close:hover {
+    border-color: #6b6154;
+    background: #2d2923;
+}
+
+.help-modal-subhint {
+    margin: 0;
+    padding: 10px 18px 6px;
+    color: #b7afa3;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.help-modal-search-wrap {
+    padding: 4px 18px 8px;
+}
+
+.help-modal-search {
+    width: 100%;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid #38332c;
+    border-radius: 8px;
+    background: #11100e;
+    color: #f6f2ea;
+    font-size: 13px;
+}
+
+.help-modal-search::placeholder {
+    color: #7d7569;
+}
+
+.help-modal-search:focus {
+    outline: none;
+    border-color: #f2b938;
+    box-shadow: 0 0 0 2px rgba(242, 185, 56, 0.2);
+}
+
+.help-modal-categories {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 2px 18px 10px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.help-modal-cat-btn {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 0 13px;
+    border: 1px solid #353029;
+    border-radius: 8px;
+    background: #23201b;
+    color: #d7d0c5;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.help-modal-cat-btn:hover {
+    border-color: #5c5346;
+    background: #2c2822;
+    color: #fff;
+}
+
+.help-modal-cat-btn.active {
+    border-color: #f2b938;
+    background: #f2b938;
+    color: #19140b;
+    font-weight: 800;
+}
+
+.help-modal-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 0 18px 12px;
+    border-bottom: 1px solid #2b2722;
+}
+
+.help-modal-toolbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.help-modal-tutorial-btn,
+.help-modal-guide-btn {
+    min-height: 38px;
+    padding: 0 14px;
+    border: 1px solid #d49c24;
+    border-radius: 9px;
+    background: rgba(242, 185, 56, 0.08);
+    color: #f6e7c1;
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.help-modal-guide-btn {
+    border-color: #4f7ec2;
+    background: rgba(79, 126, 194, 0.12);
+    color: #dbeafe;
+}
+
+.help-modal-guide-btn:hover {
+    border-color: #7ca7e8;
+    background: rgba(79, 126, 194, 0.22);
+}
+    cursor: pointer;
+}
+
+.help-modal-tutorial-btn:hover {
+    background: rgba(242, 185, 56, 0.18);
+    border-color: #f2b938;
+    color: #fff;
+}
+
+.help-modal-full-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid #38332c;
+    border-radius: 9px;
+    background: #221f1a;
+    color: #cfc7ba;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.help-modal-full-link:hover {
+    border-color: #5d5448;
+    color: #fff;
+}
+
+.help-modal-body {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden;
+}
+
+.help-modal-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 10px 16px 14px;
+    border-right: 1px solid #2b2722;
+    overflow-y: auto;
+    background: #141210;
+}
+
+.help-modal-topic-btn {
+    width: 100%;
+    min-height: 36px;
+    padding: 8px 11px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #cfc8bc;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+    line-height: 1.35;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.help-modal-topic-btn:hover {
+    background: #23201b;
+    color: #fff;
+}
+
+.help-modal-topic-btn.active {
+    border-color: #544b3f;
+    background: #332f29;
+    color: #ffffff;
+}
+
+.help-modal-topic-cat {
+    display: block;
+    margin-bottom: 2px;
+    color: #d49c24;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.help-modal-content {
+    padding: 18px 22px 24px;
+    overflow-y: auto;
+    color: #e7e1d7;
+}
+
+.help-modal-content:focus {
+    outline: none;
+}
+
+.help-modal-kicker {
+    display: block;
+    color: #a99f90;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.help-modal-content h3 {
+    margin: 4px 0 14px;
+    color: #ffffff;
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.help-modal-content p {
+    margin: 0 0 12px;
+    color: #ded8cd;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.help-modal-list {
+    display: grid;
+    gap: 8px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.help-modal-list li {
+    display: grid;
+    grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #2b2722;
+    border-radius: 9px;
+    background: #1d1a16;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.help-modal-list li strong {
+    color: #f2c357;
+    font-weight: 800;
+}
+
+.help-modal-list li span {
+    color: #e5dfd5;
+}
+
+.help-modal-empty {
+    margin: 24px 0;
+    color: #9e9689;
+    font-size: 13px;
+    text-align: center;
+}
+
+@media (max-width: 760px) {
+    .help-modal-toolbar {
+        grid-template-columns: 1fr;
+    }
+    .help-modal-body {
+        grid-template-columns: 1fr;
+        grid-template-rows: 150px minmax(0, 1fr);
+    }
+    .help-modal-sidebar {
+        border-right: 0;
+        border-bottom: 1px solid #2b2722;
+    }
+    .help-modal-list li {
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
+}

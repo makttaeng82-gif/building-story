@@ -9,6 +9,7 @@ import java.util.Optional;
 
 public interface StockMarketIndexHistoryRepository extends JpaRepository<StockMarketIndexHistory, Long> {
     Optional<StockMarketIndexHistory> findFirstByPlayerOrderByElapsedDaysDescIdDesc(Player player);
-    List<StockMarketIndexHistory> findByPlayerOrderByElapsedDaysAscIdAsc(Player player);
+    List<StockMarketIndexHistory> findByPlayerAndElapsedDaysBetweenOrderByElapsedDaysAscIdAsc(
+            Player player, int firstDay, int lastDay);
     boolean existsByPlayerAndElapsedDays(Player player, int elapsedDays);
 }

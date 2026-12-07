@@ -9,8 +9,21 @@
                 <h2>종목 탐색</h2>
                 <label class="stock-search">
                     <span aria-hidden="true">⌕</span>
-                    <input type="search" data-stock-search placeholder="기업명 검색" autocomplete="off">
+                    <input type="search" data-stock-search aria-label="기업명 검색" placeholder="기업명 검색" autocomplete="off">
                 </label>
+                <div class="stock-sort-row">
+                    <select class="stock-sort" data-stock-sort aria-label="종목 정렬">
+                        <option value="default">기본 순서</option>
+                        <option value="changeDesc">급등 순 (등락률↑)</option>
+                        <option value="changeAsc">급락 순 (등락률↓)</option>
+                        <option value="capDesc">시가총액 큰 순</option>
+                        <option value="volatility">변동성 낮은 순</option>
+                        <option value="dividend">배당수익률 높은 순</option>
+                    </select>
+                    <select class="stock-sort" data-stock-industry-filter aria-label="업종 필터">
+                        <option value="all">전체 업종</option>
+                    </select>
+                </div>
             </div>
             <div class="stock-filter-tabs" role="tablist" aria-label="종목 필터">
                 <button type="button" class="active" data-stock-filter="all">전체</button>
@@ -23,7 +36,10 @@
             <p class="stock-empty-message" hidden>조건에 맞는 종목 없음</p>
             <div class="stock-company-list">
                 <div th:each="quote : ${stockQuotes}" th:with="stock=${quote.stock()}" class="stock-company-row"
-                     th:attr="data-stock-row=${stock.key()},data-stock-name=${stock.name()},data-owned-quantity=${quote.quantity()}">
+                     th:attr="data-stock-row=${stock.key()},data-stock-name=${stock.name()},data-owned-quantity=${quote.quantity()},
+                              data-stock-volatility=${stock.idiosyncraticVolatilityPercent()},data-stock-dividend=${quote.projectedDividendYield()},
+                              data-stock-change=${quote.changePercent()},data-stock-cap=${quote.currentPrice() * stock.issuedShares()},
+                              data-stock-industry=${stock.industry()},data-stock-price=${quote.currentPrice()}">
                     <button class="stock-watch-button" type="button" data-stock-watch
                             th:attr="data-stock-watch-key=${stock.key()},aria-label=${stock.name()} + ' 관심종목 추가'">☆</button>
                     <a class="stock-company-button" th:if="${stock.key() == 'player-company'}"
@@ -59,98 +75,24 @@
         <section class="stock-detail-list">
             <article th:with="quote=${selectedStockQuote},stock=${quote.stock()}" class="stock-detail active"
                      th:attr="data-stock-detail=${stock.key()}">
-                <header class="stock-detail-head">
-                    <div class="stock-company-identity">
-                        <span th:text="${stock.industry()} + ' · ' + ${stock.riskType().label()} + ' · β ' + ${stock.betaText()}">업종 · 위험도 · β 1.00</span>
-                        <div class="stock-detail-company-title">
-                            <h2 th:text="${stock.name()}">회사명</h2>
-                            <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
-                        </div>
-                        <p th:text="${stock.description()}">회사 설명</p>
-                    </div>
-                    <div class="stock-quote-heading">
-                        <strong th:text="${quote.currentPriceText()}">현재가</strong>
-                        <span th:class="${quote.changeDirection()}"
-                              th:text="${quote.changePercentText()} + ' · ' + ${quote.changeAmountText()}">0%</span>
-                    </div>
-                </header>
-
-                <div class="stock-chart-toolbar">
-                    <div><strong>주가 흐름</strong><span data-chart-range-label>최근 73개 · 5일봉</span></div>
-                    <div class="stock-chart-controls">
-                        <div class="stock-chart-toggles" aria-label="차트 표시 항목">
-                            <button type="button" class="active" data-chart-toggle="events" aria-pressed="true">사건</button>
-                            <button type="button" data-chart-toggle="fair" aria-pressed="false">적정가치</button>
-                            <button type="button" data-chart-toggle="index" aria-pressed="false">시장 비교</button>
-                            <button type="button" data-chart-toggle="average" aria-pressed="false">이동평균</button>
-                        </div>
-                        <div class="stock-period-tabs" aria-label="차트 기간">
-                            <button type="button" data-chart-period="18">3개월</button>
-                            <button type="button" class="active" data-chart-period="73">1년</button>
-                            <button type="button" data-chart-period="219">3년</button>
-                            <button type="button" data-chart-period="all">전체</button>
-                        </div>
-                    </div>
+                <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${stock})}"></header>
+                <div class="stock-active-news-strip" th:if="${selectedStockActiveNews != null && !selectedStockActiveNews.isEmpty()}" aria-label="이 종목에 현재 반영 중인 뉴스">
+                    <button th:each="activeNews : ${selectedStockActiveNews}" type="button"
+                            class="stock-active-news-chip"
+                            th:classappend="' tone-' + ${activeNews.directionClass()}"
+                            th:attr="data-stock-news-open=${activeNews.id()},data-stock-news-read-url=@{/stocks/news/{id}/read(id=${activeNews.id()})}">
+                        <span class="stock-news-dir-pill" th:classappend="' ' + ${activeNews.directionClass()}" th:text="${activeNews.directionLabel()}">▲ 호재</span>
+                        <strong th:text="${activeNews.categoryText()} + ' · ' + ${activeNews.title()}">뉴스 제목</strong>
+                        <em th:text="${activeNews.impactShortText()} + ' (' + ${activeNews.activeBadgeText()} + ')'">+2.0%/5일</em>
+                    </button>
                 </div>
-                <div class="stock-chart-shell" data-stock-chart
-                     th:attr="data-fair-low=${quote.fairValueLower()},data-fair-high=${quote.fairValueUpper()}">
-                    <svg class="stock-candle-chart" viewBox="0 0 860 300" preserveAspectRatio="none" aria-label="주가 차트">
-                        <g class="chart-grid-layer"></g>
-                        <rect class="chart-fair-value-band" x="20" width="680" hidden></rect>
-                        <polyline class="chart-index-line" points="" hidden></polyline>
-                        <polyline class="chart-average-line chart-average-short" points="" hidden></polyline>
-                        <polyline class="chart-average-line chart-average-long" points="" hidden></polyline>
-                        <rect class="chart-hover-band" y="24" height="220" hidden></rect>
-                        <g th:each="candle : ${quote.candles()}" class="chart-candle"
-                           th:classappend="(${candle.rising()} ? ' candle-up' : ' candle-down') + (${candle.visible()} ? '' : ' chart-candle-hidden')"
-                           th:attr="data-elapsed-days=${candle.elapsedDays()},data-date=${candle.dateText()},data-open=${candle.openPrice()},data-high=${candle.highPrice()},data-low=${candle.lowPrice()},data-close=${candle.closePrice()},data-open-text=${candle.openPriceText()},data-high-text=${candle.highPriceText()},data-low-text=${candle.lowPriceText()},data-close-text=${candle.closePriceText()},data-change-text=${candle.changePercentText()},data-factor-text=${candle.factorText()},data-index=${candle.marketIndexBasisPoints()},data-news-id=${candle.newsArticleId()},data-news-title=${candle.newsTitle()},data-news-count=${candle.newsCount()},data-earnings=${candle.earningsEvent()},data-dividend=${candle.dividendEvent()}">
-                            <line class="candle-wick"
-                                  th:attr="x1=${candle.x()},x2=${candle.x()},y1=${candle.highY()},y2=${candle.lowY()}"></line>
-                            <rect class="candle-body" width="7"
-                                  th:attr="x=${candle.x() - 3},y=${candle.bodyY()},height=${candle.bodyHeight()}"></rect>
-                        </g>
-                        <g class="chart-event-layer"></g>
-                        <line class="current-price-line" x1="20" x2="700"
-                              th:attr="y1=${quote.currentPriceY()},y2=${quote.currentPriceY()}"></line>
-                        <line class="chart-extreme-line chart-high-line" x1="20" x2="700"></line>
-                        <line class="chart-extreme-line chart-low-line" x1="20" x2="700"></line>
-                        <line class="chart-crosshair chart-crosshair-x" x1="20" x2="700" hidden></line>
-                        <line class="chart-crosshair chart-crosshair-y" y1="24" y2="244" hidden></line>
-                        <g class="chart-axis-layer"></g>
-                        <g class="chart-date-axis-layer"></g>
-                        <g class="chart-extreme-axis-label chart-high-axis-label">
-                            <rect x="704" width="146" height="16" rx="2"></rect>
-                            <text x="710"></text>
-                        </g>
-                        <g class="chart-extreme-axis-label chart-low-axis-label">
-                            <rect x="704" width="146" height="16" rx="2"></rect>
-                            <text x="710"></text>
-                        </g>
-                        <text class="chart-fair-indicator chart-fair-upper" x="28" y="38" hidden></text>
-                        <text class="chart-fair-indicator chart-fair-lower" x="28" y="238" hidden></text>
-                        <text class="chart-price-label" x="710" th:attr="y=${quote.currentPriceY()}" th:text="${quote.currentChartPriceText()}">0원</text>
-                        <rect class="chart-crosshair-price-bg" x="704" width="146" height="16" rx="2" hidden></rect>
-                        <text class="chart-crosshair-label chart-crosshair-price" x="710" hidden></text>
-                        <text class="chart-crosshair-label chart-crosshair-date" y="274" text-anchor="middle" hidden></text>
-                    </svg>
-                    <div class="stock-chart-legend" data-chart-legend hidden>
-                        <span class="fair" data-chart-legend-fair hidden></span>
-                        <span class="index" data-chart-legend-index hidden></span>
-                        <span class="average-short" data-chart-legend-short hidden></span>
-                        <span class="average-long" data-chart-legend-long hidden></span>
-                    </div>
-                    <div class="stock-chart-inspector" data-chart-inspector>
-                        <div><strong data-chart-date>날짜</strong><span data-chart-change>0%</span></div>
-                        <dl>
-                            <div><dt>시가</dt><dd data-chart-open>0원</dd></div>
-                            <div><dt>고가</dt><dd data-chart-high>0원</dd></div>
-                            <div><dt>저가</dt><dd data-chart-low>0원</dd></div>
-                            <div><dt>종가</dt><dd data-chart-close>0원</dd></div>
-                        </dl>
-                        <p data-chart-factors>시장 0% · 업종 0% · 실적 0% · 가치 0% · 기타 0%</p>
-                        <button type="button" data-chart-news-open hidden>연결 뉴스 보기</button>
-                    </div>
+                <div class="stock-chart-window-tools">
+                    <button type="button" class="secondary" data-stock-chart-detach title="차트 분리" aria-label="차트 분리">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-8 8M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+                    </button>
+                    <span data-stock-chart-window-status role="status"></span>
                 </div>
+                <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
 
                 <dl class="stock-company-metrics">
                     <div><dt>시가총액</dt><dd th:text="${quote.marketCapText()}">0원</dd></div>
@@ -217,12 +159,12 @@
                             <div><dt>현금</dt><dd th:text="${quote.companyDetail().cashText()}">0원</dd></div>
                             <div><dt>부채</dt><dd th:text="${quote.companyDetail().debtText()}">0원</dd></div>
                             <div><dt>순자산</dt><dd th:text="${quote.companyDetail().netAssetsText()}">0원</dd></div>
-                            <div><dt>부채비율</dt><dd th:text="${quote.companyDetail().debtRatioText()}">0%</dd></div>
-                            <div><dt>EPS</dt><dd th:text="${quote.companyDetail().earningsPerShareText()}">0원</dd></div>
-                            <div><dt>BPS</dt><dd th:text="${quote.companyDetail().bookValuePerShareText()}">0원</dd></div>
-                            <div><dt>PER</dt><dd th:text="${quote.companyDetail().priceEarningsRatioText()}">0배</dd></div>
-                            <div><dt>PBR</dt><dd th:text="${quote.companyDetail().priceBookRatioText()}">0배</dd></div>
-                            <div><dt>배당성향</dt><dd th:text="${quote.dividendPayoutRatioText()}">0%</dd></div>
+                            <div><dt title="부채 ÷ 순자산 · 낮을수록 재무 안정성이 높음">부채비율</dt><dd th:text="${quote.companyDetail().debtRatioText()}">0%</dd></div>
+                            <div><dt title="주당순이익(Earnings Per Share) · 1주당 벌어들이는 순이익">EPS</dt><dd th:text="${quote.companyDetail().earningsPerShareText()}">0원</dd></div>
+                            <div><dt title="주당순자산(Book Value Per Share) · 1주당 순자산 가치">BPS</dt><dd th:text="${quote.companyDetail().bookValuePerShareText()}">0원</dd></div>
+                            <div><dt title="주가수익비율(현재가 ÷ EPS) · 낮을수록 수익 대비 저평가">PER</dt><dd th:text="${quote.companyDetail().priceEarningsRatioText()}">0배</dd></div>
+                            <div><dt title="주가순자산비율(현재가 ÷ BPS) · 1배 미만이면 자산 대비 저평가">PBR</dt><dd th:text="${quote.companyDetail().priceBookRatioText()}">0배</dd></div>
+                            <div><dt title="순이익 중 배당으로 지급하는 비율">배당성향</dt><dd th:text="${quote.dividendPayoutRatioText()}">0%</dd></div>
                             <div><dt>최근 주당배당</dt><dd th:text="${quote.dividendPerShareText()}">지급 전</dd></div>
                             <div><dt>예상 주당배당</dt><dd th:text="${quote.expectedDividendPerShareText()}">무배당 예상</dd></div>
                             <div><dt>내 예상배당금</dt><dd th:text="${quote.expectedDividendText()}">0원</dd></div>
@@ -234,54 +176,6 @@
     </div>
 
     <div class="stock-bottom-grid">
-        <article class="stock-portfolio-panel">
-            <div class="stock-panel-heading"><h3>보유종목</h3><span th:text="${stockHoldingSummary.holdingCount()} + '개 종목'">0개 종목</span></div>
-            <div class="stock-holdings-table" th:if="${stockHoldingSummary.holdingCount() > 0}">
-                <div class="stock-holdings-row stock-holdings-header" aria-hidden="true">
-                    <span>종목</span><span>수량</span><span>평가손익</span><span>평가금액</span>
-                </div>
-                <button th:each="quote : ${stockQuotes}" th:if="${quote.quantity() > 0}" type="button"
-                        class="stock-holdings-row" th:attr="data-stock-holding-key=${quote.stock().key()}">
-                    <strong th:text="${quote.stock().name()}">종목</strong>
-                    <span th:text="${quote.quantity()} + '주'">0주</span>
-                    <span th:class="${quote.valuationProfit() > 0 ? 'up' : (quote.valuationProfit() < 0 ? 'down' : 'flat')}"
-                          th:text="${quote.valuationProfitText()}">0원</span>
-                    <span th:text="${quote.valuationText()}">0원</span>
-                </button>
-            </div>
-            <p class="stock-section-empty" th:if="${stockHoldingSummary.holdingCount() == 0}">보유중인 종목 없음</p>
-        </article>
-
-        <article class="stock-news-panel" data-stock-news-panel>
-            <div class="stock-news-panel-head">
-                <h3>시장 뉴스</h3>
-                <div class="stock-news-panel-actions">
-                    <button th:if="${activeNpcIpo != null}" type="button" class="stock-ipo-open" data-stock-ipo-open>공모주 청약</button>
-                    <span th:text="${stockNewsArticles.size()} + '건'">0건</span>
-                </div>
-            </div>
-            <div class="stock-news-filter-tabs" role="tablist" aria-label="뉴스 유형 필터">
-                <button type="button" class="active" data-stock-news-filter="all">전체</button>
-                <button type="button" data-stock-news-filter="market">시장</button>
-                <button type="button" data-stock-news-filter="industry">업종</button>
-                <button type="button" data-stock-news-filter="company">기업</button>
-                <button type="button" data-stock-news-filter="ipo">IPO</button>
-            </div>
-            <div class="stock-market-news-list">
-                <button th:each="article : ${stockNewsArticles}" type="button" class="stock-market-news-item"
-                        th:classappend="${article.unread()} ? ' unread'"
-                        th:attr="data-stock-news-category=${article.category()},data-stock-news-open=${article.id()},data-stock-news-read-url=@{/stocks/news/{id}/read(id=${article.id()})}">
-                    <span th:class="'stock-news-kind ' + ${article.category()}" th:text="${article.categoryText()}">업종</span>
-                    <span class="stock-news-copy">
-                        <strong><span class="stock-news-new" th:if="${article.unread()}">NEW</span><span th:text="${article.title()}">뉴스 제목</span></strong>
-                        <small th:text="${article.source()} + ' · ' + ${article.scopeText()}">출처 · 범위</small>
-                    </span>
-                    <time th:text="${article.dateText()}">오늘</time>
-                </button>
-            </div>
-            <p class="stock-news-empty" th:hidden="${!stockNewsArticles.isEmpty()}">아직 발행된 시장 뉴스가 없습니다.</p>
-        </article>
-
         <article class="stock-history-panel" data-stock-history-panel>
             <div class="stock-history-head">
                 <h3>거래내역 <small>최근 90일</small></h3>
@@ -298,7 +192,20 @@
                 </select></label>
             </div>
             <div class="stock-trade-history-head" aria-hidden="true"><span>일자</span><span>구분</span><span>종목</span><span>수량</span><span>거래금액</span></div>
-            <ul class="stock-trade-history" th:if="${!stockTradeHistories.isEmpty()}">
+            <ul class="stock-trade-history" th:if="${!stockTradeHistories.isEmpty() || (activeNpcIpo != null && activeNpcIpo.subscribed())}">
+                <li th:if="${activeNpcIpo != null && activeNpcIpo.subscribed()}"
+                    class="stock-ipo-pending-row"
+                    data-trade-type="청약"
+                    th:attr="data-trade-stock-key=${activeNpcIpo.stockKey()}">
+                    <b th:text="${activeNpcIpo.listingDateText()} + ' 예정'">상장 예정</b>
+                    <span class="up">청약대기</span>
+                    <strong th:text="${activeNpcIpo.companyName()}">공모주</strong>
+                    <span th:text="${#numbers.formatInteger(activeNpcIpo.requestedQuantity(), 1, 'COMMA')} + '주 신청'">0주 신청</span>
+                    <span class="stock-trade-amount">
+                        <strong th:text="${activeNpcIpo.reservedAmountText()}">예약금</strong>
+                        <small th:text="'예상 ' + ${#numbers.formatInteger(activeNpcIpo.expectedAllocationQuantity(), 1, 'COMMA')} + '주 배정 · 상장 시 자동 정산'">배정 예정</small>
+                    </span>
+                </li>
                 <li th:each="trade : ${stockTradeHistories}"
                     th:attr="data-trade-type=${trade.tradeType},data-trade-stock-key=${trade.stockKey}">
                     <b th:text="${trade.dateText}">1년 1월 1일</b>
@@ -322,19 +229,99 @@
                 </li>
             </ul>
             <p class="stock-trade-empty-message" hidden>조건에 맞는 거래내역 없음</p>
-            <p class="stock-section-empty" th:if="${stockTradeHistories.isEmpty()}">거래내역 없음</p>
+            <p class="stock-section-empty" th:if="${stockTradeHistories.isEmpty() && (activeNpcIpo == null || !activeNpcIpo.subscribed())}">거래내역 없음</p>
+        </article>
+
+        <article class="stock-news-panel" data-stock-news-panel>
+            <div class="stock-news-panel-head">
+                <h3>시장 뉴스</h3>
+                <div class="stock-news-panel-actions">
+                    <button th:if="${activeNpcIpo != null}" type="button" class="stock-ipo-open"
+                            th:classappend="${activeNpcIpo.subscribed()} ? ' is-subscribed'"
+                            data-stock-ipo-open
+                            th:text="${activeNpcIpo.subscribed() ? '청약 완료 · 확인' : '공모주 청약'}">공모주 청약</button>
+                    <span th:text="${stockNewsArticles.size()} + '건'">0건</span>
+                </div>
+            </div>
+            <div class="stock-news-filter-tabs" role="tablist" aria-label="뉴스 유형 필터">
+                <button type="button" class="active" data-stock-news-filter="all">전체</button>
+                <button type="button" data-stock-news-filter="market">시장</button>
+                <button type="button" data-stock-news-filter="industry">업종</button>
+                <button type="button" data-stock-news-filter="company">기업</button>
+                <button type="button" data-stock-news-filter="ipo">IPO</button>
+            </div>
+            <div class="stock-market-news-list">
+                <button th:each="article : ${stockNewsArticles}" type="button" class="stock-market-news-item"
+                        th:classappend="(${article.unread()} ? ' unread' : '') + ' tone-' + ${article.directionClass()} + (${article.active()} ? ' is-active-impact' : '')"
+                        th:attr="data-stock-news-category=${article.category()},data-stock-news-open=${article.id()},data-stock-news-read-url=@{/stocks/news/{id}/read(id=${article.id()})}">
+                    <span th:class="'stock-news-kind ' + ${article.category()}" th:text="${article.categoryText()}">업종</span>
+                    <span class="stock-news-copy">
+                        <strong>
+                            <span class="stock-news-new" th:if="${article.unread()}">NEW</span>
+                            <span class="stock-news-dir-pill" th:classappend="' ' + ${article.directionClass()}" th:text="${article.directionLabel()}">▲ 호재</span>
+                            <span class="stock-news-certainty-pill"
+                                  th:classappend="${article.certaintyText() == '확정' ? ' confirmed' : (article.certaintyText() == '미확인' ? ' rumor' : ' outlook')}"
+                                  th:text="${article.certaintyText()}">확정</span>
+                            <span th:text="${article.title()}">뉴스 제목</span>
+                        </strong>
+                        <small class="stock-news-submeta">
+                            <span th:text="${article.scopeText()} + ' · ' + ${article.source()}">범위 · 출처</span>
+                            <span class="stock-news-active-pill" th:if="${article.active()}" th:classappend="' ' + ${article.directionClass()}"
+                                  th:text="${article.impactShortText()} + ' · ' + ${article.activeBadgeText()}">반영 중</span>
+                        </small>
+                    </span>
+                    <time th:text="${article.dateText()}">오늘</time>
+                </button>
+            </div>
+            <p class="stock-news-empty" th:hidden="${!stockNewsArticles.isEmpty()}">아직 발행된 시장 뉴스가 없습니다.</p>
+        </article>
+
+        <article class="stock-portfolio-panel">
+            <div class="stock-panel-heading"><h3>보유종목</h3><span th:text="${stockHoldingSummary.holdingCount()} + '개 종목'">0개 종목</span></div>
+            <div class="stock-holdings-table" data-stock-holdings-table th:if="${stockHoldingSummary.holdingCount() > 0}">
+                <div class="stock-holdings-row stock-holdings-header">
+                    <button type="button" class="holding-sort-btn" data-holding-sort="weight">종목 · 비중</button>
+                    <button type="button" class="holding-sort-btn" data-holding-sort="qty">수량</button>
+                    <button type="button" class="holding-sort-btn" data-holding-sort="profit">평가손익</button>
+                    <button type="button" class="holding-sort-btn" data-holding-sort="valuation">평가금액</button>
+                </div>
+                <button th:each="quote : ${stockQuotes}" th:if="${quote.quantity() > 0}" type="button"
+                        class="stock-holdings-row"
+                        th:with="weight=${quote.portfolioWeightPercent(stockHoldingSummary.totalValuation())}"
+                        th:attr="data-stock-holding-key=${quote.stock().key()},
+                                 data-holding-weight=${weight},
+                                 data-holding-qty=${quote.quantity()},
+                                 data-holding-profit=${quote.valuationProfit()},
+                                 data-holding-valuation=${quote.currentPrice() * quote.quantity()}">
+                    <span class="holding-name-cell">
+                        <strong th:text="${quote.stock().name()}">종목</strong>
+                        <span class="holding-weight-wrap">
+                            <span class="holding-weight-bar"><i th:style="'width:' + ${weight} + '%'"></i></span>
+                            <small th:text="'비중 ' + ${weight} + '%'">비중 0%</small>
+                        </span>
+                    </span>
+                    <span th:text="${quote.quantity()} + '주'">0주</span>
+                    <span th:class="${quote.valuationProfit() > 0 ? 'up' : (quote.valuationProfit() < 0 ? 'down' : 'flat')}"
+                          th:text="${quote.valuationProfitText()}">0원</span>
+                    <span th:text="${quote.valuationText()}">0원</span>
+                </button>
+            </div>
+            <p class="stock-section-empty" th:if="${stockHoldingSummary.holdingCount() == 0}">보유중인 종목 없음</p>
         </article>
     </div>
 
     <dialog class="stock-news-dialog" data-stock-news-dialog>
         <div class="stock-news-dialog-head">
-            <div><span>MARKET NEWS</span><h2>뉴스 상세</h2></div>
+            <div><span>MARKET NEWS</span><h2 data-stock-news-heading>뉴스 상세</h2></div>
             <div class="stock-news-dialog-actions"><span>Ⅱ 일시정지</span><button class="stock-dialog-close" type="button" data-stock-news-close aria-label="닫기">×</button></div>
         </div>
+        <ul class="stock-news-detail stock-chart-news-list" data-stock-chart-news-list hidden></ul>
         <article th:each="article : ${stockNewsArticles}" class="stock-news-detail"
                  th:attr="data-stock-news-detail=${article.id()}" hidden>
             <div class="stock-news-detail-meta">
                 <span th:class="'stock-news-kind ' + ${article.category()}" th:text="${article.categoryText()}">업종</span>
+                <span class="stock-news-dir-pill" th:classappend="' ' + ${article.directionClass()}" th:text="${article.directionLabel()}">▲ 호재</span>
+                <span class="stock-news-active-pill" th:if="${article.active()}" th:classappend="' ' + ${article.directionClass()}" th:text="${article.activeBadgeText()}">반영 중</span>
                 <span th:text="${article.dateText()}">오늘</span>
                 <span th:text="${article.source()}">출처</span>
             </div>
@@ -347,7 +334,10 @@
                 <div><dt>시장 반영</dt><dd th:class="${article.directionClass()}" th:text="${article.effectText()}">반영 상태</dd></div>
             </dl>
         </article>
-        <div class="stock-news-dialog-footer"><button type="button" data-stock-news-close>닫기</button></div>
+        <div class="stock-news-dialog-footer">
+            <button type="button" data-stock-news-back hidden>목록으로</button>
+            <button type="button" data-stock-news-close>닫기</button>
+        </div>
     </dialog>
 
     <dialog class="stock-account-dialog" data-stock-account-dialog>
@@ -456,32 +446,10 @@
                 <div><dt>예상 환불</dt><dd data-stock-ipo-refund>0원</dd></div>
                 <div><dt>수수료</dt><dd th:text="${activeNpcIpo.subscriptionFeeText()}">2만원</dd></div>
             </dl>
-            <p>배정 수량과 환불액은 상장일에 확정됩니다. 청약 후에는 취소할 수 없습니다.</p>
+            <p>예정일 이후 첫 시세 갱신일에 상장되며 배정과 환불이 확정됩니다. 신청 후 취소할 수 없습니다.</p>
             <button type="submit" th:disabled="${activeNpcIpo.maximumRequestQuantity() <= 0}">청약하기</button>
         </form>
         <div class="stock-ipo-dialog-footer"><button type="button" data-stock-ipo-close>닫기</button></div>
-    </dialog>
-
-    <dialog th:if="${pendingNpcIpoResult != null}" class="stock-ipo-dialog stock-ipo-result-dialog"
-            data-stock-ipo-result-dialog
-            th:attr="data-result-read-url=@{/stocks/ipo/{key}/result/read(key=${pendingNpcIpoResult.stockKey()})}">
-        <div class="stock-ipo-dialog-head">
-            <div><span>ALLOCATION RESULT</span><h2>공모주 배정 결과</h2></div>
-            <div class="stock-ipo-dialog-actions"><span>Ⅱ 일시정지</span><button class="stock-dialog-close" type="button" data-stock-ipo-result-close aria-label="닫기">×</button></div>
-        </div>
-        <div class="stock-ipo-result-title">
-            <span th:text="${pendingNpcIpoResult.listingDateText()} + ' 상장'">상장일</span>
-            <h3 th:text="${pendingNpcIpoResult.companyName()}">기업명</h3>
-        </div>
-        <dl class="stock-ipo-summary">
-            <div><dt>청약 수량</dt><dd th:text="${pendingNpcIpoResult.requestedQuantityText()}">0주</dd></div>
-            <div><dt>배정 수량</dt><dd th:text="${pendingNpcIpoResult.allocatedQuantityText()}">0주</dd></div>
-            <div><dt>공모가</dt><dd th:text="${pendingNpcIpoResult.offerPriceText()}">0원</dd></div>
-            <div><dt>최종 매입금</dt><dd th:text="${pendingNpcIpoResult.purchaseAmountText()}">0원</dd></div>
-            <div><dt>예수금 환불</dt><dd class="up" th:text="${pendingNpcIpoResult.refundAmountText()}">0원</dd></div>
-        </dl>
-        <p class="stock-ipo-result-note">배정 주식은 보유종목에 반영됐으며, 미배정 금액은 증권 예수금으로 환불됐습니다.</p>
-        <div class="stock-ipo-dialog-footer"><button type="button" data-stock-ipo-result-close>확인</button></div>
     </dialog>
 </section>
 
@@ -501,14 +469,16 @@
             <dl>
                 <div><dt>실현손익</dt><dd th:class="${stockHoldingSummary.realizedProfitDirection()}" th:text="${stockHoldingSummary.totalRealizedProfitText()}">0원</dd></div>
                 <div><dt>누적배당</dt><dd class="up" th:text="${stockHoldingSummary.totalDividendIncomeText()}">0원</dd></div>
+                <div><dt>예상 분기배당</dt><dd class="up" data-stock-expected-dividend-total>0원</dd></div>
                 <div><dt>누적수수료</dt><dd th:text="${stockHoldingSummary.totalFeesText()}">0원</dd></div>
             </dl>
+            <div class="stock-sector-mix" data-stock-sector-mix hidden></div>
         </details>
     </section>
 
     <section class="stock-side-order-list">
-        <article th:with="quote=${selectedStockQuote},stock=${quote.stock()}" class="stock-side-detail active"
-                 th:attr="data-stock-side-detail=${stock.key()},data-stock-order-context=${stock.key()},data-stock-price=${quote.currentPrice()},data-owned-quantity=${quote.quantity()},data-market-buy-limit=${quote.maxAffordableBuyQuantity()},data-market-sell-limit=${quote.availableSellQuantity()}">
+        <article th:with="quote=${selectedStockQuote},stock=${quote.stock()},orderError=${session.stockActionError}" class="stock-side-detail active"
+                 th:attr="data-stock-side-detail=${stock.key()},data-stock-order-context=${stock.key()},data-stock-price=${quote.currentPrice()},data-owned-quantity=${quote.quantity()},data-owned-avg-price=${quote.averagePrice()},data-market-buy-limit=${quote.maxAffordableBuyQuantity()},data-market-buy-available=${quote.availableBuyQuantity()},data-stock-one-share-buy-price=${quote.oneShareBuyPrice()},data-market-sell-limit=${quote.availableSellQuantity()}">
             <header class="stock-side-detail-head">
                 <div><span th:text="${stock.industry()}">업종</span><h3 th:text="${stock.name()}">회사</h3></div>
                 <strong th:text="${quote.currentPriceText()}">0원</strong>
@@ -521,41 +491,119 @@
             <div class="stock-order-tabs" role="tablist" aria-label="주문 유형" th:unless="${stock.key() == 'player-company'}">
                 <button type="button" class="active" data-stock-order-tab="buy">매수</button>
                 <button type="button" data-stock-order-tab="sell">매도</button>
+                <button type="button" data-stock-order-tab="limit">
+                    <span>예약</span>
+                    <em class="limit-tab-count" th:if="${stockLimitOrders != null && !stockLimitOrders.isEmpty()}" th:text="${stockLimitOrders.size()}">0</em>
+                </button>
             </div>
             <form class="stock-order-form active" data-stock-order-form="buy" data-stock-buy-form method="post" th:action="@{/stocks/{key}/buy(key=${stock.key()})}" th:unless="${stock.key() == 'player-company'}">
-                <input type="hidden" name="quantity" value="1" data-stock-order-quantity>
-                <div class="stock-order-percent-head"><span>투자 비율</span><output data-stock-order-percent-output>50%</output></div>
+                <div class="stock-order-shares">
+                    <label>매수 수량 <input type="number" name="quantity" value="1" min="1" step="1" inputmode="numeric" required data-stock-order-quantity></label>
+                    <button type="button" class="secondary" data-order-one>1주</button>
+                </div>
+                <div class="stock-order-percent-head"><span>최대 매수 가능 수량 대비</span><output data-stock-order-percent-output>직접 입력</output></div>
                 <input class="stock-order-range" type="range" min="1" max="100" value="50" data-stock-order-percent aria-label="매수 비율">
                 <div class="stock-percent-presets">
                     <button type="button" data-order-percent="10">10%</button><button type="button" data-order-percent="25">25%</button>
-                    <button class="active" type="button" data-order-percent="50">50%</button><button type="button" data-order-percent="75">75%</button>
+                    <button type="button" data-order-percent="50">50%</button><button type="button" data-order-percent="75">75%</button>
                     <button type="button" data-order-percent="100">100%</button>
                 </div>
                 <dl class="stock-order-breakdown">
-                    <div><dt>계산 수량</dt><dd data-stock-order-quantity-output>0주</dd></div>
                     <div><dt>주문금액</dt><dd data-stock-order-gross-output>0원</dd></div>
                     <div><dt>수수료</dt><dd data-stock-order-fee-output>0원</dd></div>
-                    <div><dt>총 결제금액</dt><dd data-stock-order-net-output>0원</dd></div>
+                    <div><dt>예상 결제금액</dt><dd data-stock-order-net-output>0원</dd></div>
                 </dl>
-                <button type="submit" data-stock-order-submit th:disabled="${screenPaused}">50% 매수</button>
+                <div class="stock-avg-preview" data-stock-avg-preview hidden></div>
+                <p class="stock-order-hint" data-stock-order-hint hidden></p>
+                <button class="stock-account-open" type="button" data-stock-account-open hidden>예수금 입금</button>
+                <button type="submit" data-stock-order-submit disabled>1주 매수</button>
+                <p class="workspace-action-error" role="alert"
+                   th:attr="data-fresh-stock-error=${freshActionError == true ? 'true' : null}"
+                   th:if="${orderError != null && orderError.target == stock.key() && orderError.action == 'buy'}"
+                   th:text="${orderError.message}">매수 실패</p>
             </form>
             <form class="stock-order-form" data-stock-order-form="sell" data-stock-sell-form method="post" th:action="@{/stocks/{key}/sell(key=${stock.key()})}" th:unless="${stock.key() == 'player-company'}">
-                <input type="hidden" name="quantity" value="1" data-stock-order-quantity>
-                <div class="stock-order-percent-head"><span>매도 비율</span><output data-stock-order-percent-output>50%</output></div>
+                <div class="stock-order-shares">
+                    <label>매도 수량 <input type="number" name="quantity" value="1" min="1" step="1" inputmode="numeric" required data-stock-order-quantity></label>
+                    <button type="button" class="secondary" data-order-one>1주</button>
+                </div>
+                <div class="stock-order-percent-head"><span>최대 매도 가능 수량 대비</span><output data-stock-order-percent-output>직접 입력</output></div>
                 <input class="stock-order-range" type="range" min="1" max="100" value="50" data-stock-order-percent aria-label="매도 비율">
                 <div class="stock-percent-presets">
                     <button type="button" data-order-percent="10">10%</button><button type="button" data-order-percent="25">25%</button>
-                    <button class="active" type="button" data-order-percent="50">50%</button><button type="button" data-order-percent="75">75%</button>
+                    <button type="button" data-order-percent="50">50%</button><button type="button" data-order-percent="75">75%</button>
                     <button type="button" data-order-percent="100">100%</button>
                 </div>
                 <dl class="stock-order-breakdown">
-                    <div><dt>계산 수량</dt><dd data-stock-order-quantity-output>0주</dd></div>
                     <div><dt>매도금액</dt><dd data-stock-order-gross-output>0원</dd></div>
                     <div><dt>수수료</dt><dd data-stock-order-fee-output>0원</dd></div>
                     <div><dt>예상 수령액</dt><dd data-stock-order-net-output>0원</dd></div>
                 </dl>
-                <button type="submit" data-stock-order-submit th:disabled="${screenPaused || quote.quantity() <= 0}">50% 매도</button>
+                <p class="stock-order-hint" data-stock-order-hint hidden></p>
+                <button type="submit" data-stock-order-submit disabled>1주 매도</button>
+                <p class="workspace-action-error" role="alert"
+                   th:attr="data-fresh-stock-error=${freshActionError == true ? 'true' : null}"
+                   th:if="${orderError != null && orderError.target == stock.key() && orderError.action == 'sell'}"
+                   th:text="${orderError.message}">매도 실패</p>
             </form>
+            <section class="stock-limit-box" data-stock-order-form="limit" th:unless="${stock.key() == 'player-company'}"
+                     data-stock-limit-box th:attr="data-current-price=${quote.currentPrice()},data-owned-qty=${quote.quantity()}">
+                <div class="stock-limit-head">
+                    <strong>자동 예약 주문 (지정가 · 익절 · 손절)</strong>
+                    <small>다른 화면에 있어도 목표가 도달 시 자동 체결</small>
+                </div>
+                <div class="stock-limit-presets">
+                    <button type="button" class="preset-buy" data-limit-preset="BUY_LIMIT:-5">-5% 매수</button>
+                    <button type="button" class="preset-buy" data-limit-preset="BUY_LIMIT:-10">-10% 매수</button>
+                    <button type="button" class="preset-profit" data-limit-preset="TAKE_PROFIT:10" th:disabled="${quote.quantity() <= 0}">+10% 익절</button>
+                    <button type="button" class="preset-loss" data-limit-preset="STOP_LOSS:-7" th:disabled="${quote.quantity() <= 0}">-7% 손절</button>
+                </div>
+                <form class="stock-limit-form" method="post" th:action="@{/stocks/{key}/limit-orders(key=${stock.key()})}">
+                    <label class="stock-limit-field">
+                        <span>예약 유형</span>
+                        <select name="orderType" data-limit-type>
+                            <option value="BUY_LIMIT">저점 매수 (목표가 이하)</option>
+                            <option value="TAKE_PROFIT" th:disabled="${quote.quantity() <= 0}">익절 매도 (목표가 이상)</option>
+                            <option value="STOP_LOSS" th:disabled="${quote.quantity() <= 0}">손절 매도 (목표가 이하)</option>
+                        </select>
+                    </label>
+                    <div class="stock-limit-fields-pair">
+                        <label class="stock-limit-field">
+                            <span>목표가 (원)</span>
+                            <input type="number" name="targetPrice" min="1" step="100"
+                                   th:value="${T(java.lang.Math).max(100L, quote.currentPrice() * 95 / 100)}"
+                                   placeholder="목표 주가" data-limit-price required>
+                        </label>
+                        <label class="stock-limit-field">
+                            <span class="stock-limit-qty-head">
+                                <span>수량 (주)</span>
+                                <span class="stock-limit-qty-micros">
+                                    <button type="button" class="limit-qty-micro-btn" data-limit-qty-preset="50">50%</button>
+                                    <button type="button" class="limit-qty-micro-btn" data-limit-qty-preset="100">전량</button>
+                                </span>
+                            </span>
+                            <input type="number" name="quantity" min="1" step="1"
+                                   th:value="${quote.quantity() > 0 ? quote.quantity() : 1}"
+                                   placeholder="주 수량" data-limit-qty required>
+                        </label>
+                    </div>
+                    <p class="stock-limit-summary" data-limit-summary></p>
+                    <button type="submit" class="stock-limit-submit">예약 주문 등록</button>
+                </form>
+                <ul class="stock-limit-list" th:if="${stockLimitOrders != null && !stockLimitOrders.isEmpty()}">
+                    <li th:each="order : ${stockLimitOrders}" th:classappend="' tone-' + ${order.cssTone()}">
+                        <span class="limit-order-info">
+                            <em th:text="${order.typeLabel()}">저점 매수</em>
+                            <strong th:text="${order.stockName}">종목</strong>
+                            <small th:text="${#numbers.formatInteger(order.targetPrice, 1, 'COMMA')} + '원 ' + ${order.conditionLabel()} + ' · ' + ${order.quantity} + '주'">목표가</small>
+                        </span>
+                        <form method="post" th:action="@{/stocks/limit-orders/{id}/cancel(id=${order.id})}">
+                            <input type="hidden" name="stockKey" th:value="${stock.key()}">
+                            <button type="submit" class="limit-cancel-btn">취소</button>
+                        </form>
+                    </li>
+                </ul>
+            </section>
             <p class="stock-order-note" th:unless="${stock.key() == 'player-company'}" th:text="'즉시 매수 가능 ' + ${quote.liquidityText()} + ' · 대량 주문 가격 영향 · 수수료 0.25%'">유동성 안내</p>
             <section class="stock-owner-company-action" th:if="${stock.key() == 'player-company'}">
                 <span>FOUNDER POSITION</span>

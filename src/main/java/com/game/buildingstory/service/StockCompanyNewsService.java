@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class StockCompanyNewsService {
-    private static final int PUBLICATION_CHANCE_PERCENT = 6;
+    private static final int PUBLICATION_CHANCE_PERCENT = 3;
     private static final int EVENT_COOLDOWN_DAYS = 365;
     private static final int FAMILY_COOLDOWN_DAYS = 60;
     private static final int COMPANY_COOLDOWN_DAYS = 30;

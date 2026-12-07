@@ -5,10 +5,13 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Column;
+import jakarta.persistence.Table;
 
 @Entity
+@Table(indexes = @Index(name = "idx_stock_price_latest", columnList = "player_id, stock_key, elapsed_days DESC, id DESC"))
 public class StockPriceHistory {
     /*
      * 종목별 가격 캔들 이력이다.

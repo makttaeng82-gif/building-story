@@ -36,6 +36,7 @@ public class OwnedSecretary {
     private Integer nextAutoRepairDay = 1;
     private Integer autoRepairsUsedInCooldown = 0;
     private Integer companyCareerMonths = 0;
+    private Integer nextTrainDay = 1;
 
     protected OwnedSecretary() {
     }
@@ -121,6 +122,23 @@ public class OwnedSecretary {
 
     public int getAutoRepairsUsedInCooldown() {
         return autoRepairsUsedInCooldown == null ? 0 : autoRepairsUsedInCooldown;
+    }
+
+    public int getNextTrainDay() {
+        return nextTrainDay == null ? 1 : nextTrainDay;
+    }
+
+    public boolean canTrain(int elapsedDays) {
+        return proficiency < 30 && elapsedDays >= getNextTrainDay();
+    }
+
+    public int trainCooldownDaysLeft(int elapsedDays) {
+        return Math.max(0, getNextTrainDay() - elapsedDays);
+    }
+
+    public void recordTraining(int currentDay, int cooldownDays, int xpGain) {
+        addProficiencyExperience(xpGain);
+        this.nextTrainDay = currentDay + Math.max(1, cooldownDays);
     }
 
     public int getCompanyCareerMonths() {

@@ -74,6 +74,7 @@ public class CompanyPageModelAssembler {
     private final CompanyFinanceService companyFinanceService;
     private final CompanyIpoService companyIpoService;
     private final CompanyFoundationEligibilityService foundationEligibilityService;
+    private final SecretaryDisplay secretaryDisplay;
 
     public CompanyPageModelAssembler(
             GameService gameService,
@@ -96,7 +97,8 @@ public class CompanyPageModelAssembler {
             CompanyOrganizationService companyOrganizationService,
             CompanyFinanceService companyFinanceService,
             CompanyIpoService companyIpoService,
-            CompanyFoundationEligibilityService foundationEligibilityService
+            CompanyFoundationEligibilityService foundationEligibilityService,
+            SecretaryDisplay secretaryDisplay
     ) {
         this.gameService = gameService;
         this.playerCompanyService = playerCompanyService;
@@ -119,6 +121,7 @@ public class CompanyPageModelAssembler {
         this.companyFinanceService = companyFinanceService;
         this.companyIpoService = companyIpoService;
         this.foundationEligibilityService = foundationEligibilityService;
+        this.secretaryDisplay = secretaryDisplay;
     }
 
     public void addCompanyPageAttributes(Player player, Model model) {
@@ -130,7 +133,7 @@ public class CompanyPageModelAssembler {
         CompanyPreparationView preparation = preparation(player);
         model.addAttribute("companyPreparation", preparation);
         model.addAttribute("playerCompany", null);
-        model.addAttribute("companyDashboard", previewDashboard());
+        model.addAttribute("companyDashboard", previewDashboard(player));
         model.addAttribute("companyNews", List.of());
         model.addAttribute("companyManagementReports", List.of());
         model.addAttribute("companyFinancialForecast",
@@ -180,12 +183,14 @@ public class CompanyPageModelAssembler {
                         : List.of());
         model.addAttribute("companyMonthlyTutorialCost", companyTutorialService.monthlyCommercializationCost(company));
         model.addAttribute("companyCommercializationProgress", company.getCommercializationMonthsCompleted() * 25);
-        var monthlySettlements = companySettlementService.monthlySettlements(company);
+        var monthlySettlements = operational ? companySettlementService.monthlySettlements(company)
+                : List.<com.game.buildingstory.domain.CompanyMonthlySettlement>of();
+        long essentialMonthlyCost = companySettlementService.essentialMonthlyCost(company, player);
         CompanyDashboardView dashboard = operational
-                ? liveDashboard(player, company, monthlySettlements)
-                : previewDashboard();
+                ? liveDashboard(player, company, monthlySettlements, essentialMonthlyCost)
+                : previewDashboard(player);
         var financeView = operational
-                ? companyFinanceService.view(company, companySettlementService.essentialMonthlyCost(company))
+                ? companyFinanceService.view(company, essentialMonthlyCost)
                 : null;
         var ipoOverview = operational ? companyIpoService.overview(company) : null;
         model.addAttribute("companyDashboard", dashboard);
@@ -199,7 +204,6 @@ public class CompanyPageModelAssembler {
         model.addAttribute("companyCoreTalentByKey", operational
                 ? coreTalentViews(company, player.getElapsedDays())
                 : Map.of());
-        model.addAttribute("companyMonthlySettlements", monthlySettlements);
         model.addAttribute("companyDevelopmentBudgetPolicies", CompanyDevelopmentBudgetPolicy.values());
         model.addAttribute("companyMarketingBudgetPolicies", CompanyMarketingBudgetPolicy.values());
         model.addAttribute("companyBudget",
@@ -212,7 +216,8 @@ public class CompanyPageModelAssembler {
                         ? companyOrganizationService.view(company)
                         : null);
         model.addAttribute("companyLatestSettlement", monthlySettlements.isEmpty() ? null : monthlySettlements.getFirst());
-        model.addAttribute("companyQuarterlyReports", companySettlementService.quarterlyReports(company));
+        model.addAttribute("companyQuarterlyReportCount",
+                operational ? companySettlementService.quarterlyReportCount(company) : 0);
         model.addAttribute("companyFinance",
                 financeView);
         model.addAttribute("companyIpo",
@@ -237,7 +242,7 @@ public class CompanyPageModelAssembler {
             model.addAttribute("companyRecentContractResult", recentContractResult(company));
         }
         model.addAttribute("companyResumeRequiredAmount", Math.addExact(
-                company.getUnpaidSettlementAmount(), companySettlementService.essentialMonthlyCost(company)));
+                company.getUnpaidSettlementAmount(), essentialMonthlyCost));
         var highestLoad = companyTutorialService.departments(company).stream()
                 .map(department -> companyWorkforceService.departmentLoad(company, department))
                 .max(java.util.Comparator.comparingDouble(CompanyWorkforceService.DepartmentLoad::utilizationPercent));
@@ -409,7 +414,8 @@ public class CompanyPageModelAssembler {
         return slots;
     }
 
-    private CompanyDashboardView liveDashboard(Player player, PlayerCompany company, List<com.game.buildingstory.domain.CompanyMonthlySettlement> settlements) {
+    private CompanyDashboardView liveDashboard(Player player, PlayerCompany company,
+            List<com.game.buildingstory.domain.CompanyMonthlySettlement> settlements, long essentialMonthlyCost) {
         var growthStage = companyGrowthService.stage(company);
         var market = companyMarketService.snapshot(company);
         var infrastructure = companyInfrastructureService.snapshot(company, player.getElapsedDays());
@@ -437,11 +443,13 @@ public class CompanyPageModelAssembler {
         var activeProductProject = companyProductProjectService.activeProject(company);
         var activeShortTermProject = companyShortTermProjectService.activeProject(company);
         var earningShortTermProject = companyShortTermProjectService.earningProject(company);
-        int offeredShortTermProjects = companyShortTermProjectService.offeredProjects(company).size();
+        var offeredShortTermProjectList = companyShortTermProjectService.offeredProjects(company);
+        int offeredShortTermProjects = offeredShortTermProjectList.size();
         var buildingCustomerContract = companyCustomerContractService.buildingContract(company);
         var activeCustomerContracts = companyCustomerContractService.activeContracts(company);
         var renewalCustomerContracts = companyCustomerContractService.renewalContracts(company);
-        int offeredCustomerContracts = companyCustomerContractService.offeredContracts(company).size();
+        var offeredCustomerContractList = companyCustomerContractService.offeredContracts(company);
+        int offeredCustomerContracts = offeredCustomerContractList.size();
         var activeConstruction = companyComputeConstructionService.activeConstruction(company);
         var activeIncident = companyServiceIncidentService.activeIncident(company);
         String productStatus = company.isOperationsSuspended()
@@ -561,7 +569,6 @@ public class CompanyPageModelAssembler {
         );
 
         List<CompanyDashboardView.WorkItem> workQueue = new java.util.ArrayList<>();
-        long essentialMonthlyCost = companySettlementService.essentialMonthlyCost(company);
         if (essentialMonthlyCost > 0 && company.getCorporateCash() < essentialMonthlyCost * 3) {
             long runway = company.getCorporateCash() / essentialMonthlyCost;
             workQueue.add(new CompanyDashboardView.WorkItem(
@@ -670,25 +677,38 @@ public class CompanyPageModelAssembler {
             ));
         }
         if (offeredCustomerContracts > 0) {
+            int minExpiresMonth = offeredCustomerContractList.stream()
+                    .mapToInt(com.game.buildingstory.domain.CompanyCustomerContract::getExpiresMarketMonth)
+                    .min().orElse(company.getMarketMonthsProcessed() + 3);
+            int remainingMonths = Math.max(1, minExpiresMonth - company.getMarketMonthsProcessed());
+            int daysLeft = Math.max(1, (remainingMonths - 1) * 30 + (player.getDaysInCurrentMonth() - player.getDay() + 1));
             workQueue.add(new CompanyDashboardView.WorkItem(
                     "보통", "warn", "신규 기업계약 검토",
-                    "영업마케팅팀", "유효기간 3개월",
+                    "영업마케팅팀", "D-" + daysLeft,
                     offeredCustomerContracts + "건 제안", "contracts"
             ));
         }
         if (offeredShortTermProjects > 0) {
+            int minExpiresMonth = offeredShortTermProjectList.stream()
+                    .mapToInt(com.game.buildingstory.domain.CompanyShortTermProject::getExpiresMarketMonth)
+                    .min().orElse(company.getMarketMonthsProcessed() + 2);
+            int remainingMonths = Math.max(1, minExpiresMonth - company.getMarketMonthsProcessed());
+            int daysLeft = Math.max(1, (remainingMonths - 1) * 30 + (player.getDaysInCurrentMonth() - player.getDay() + 1));
             workQueue.add(new CompanyDashboardView.WorkItem(
                     "보통", "warn", "신규 단기 프로젝트 검토",
-                    "영업마케팅팀", "유효기간 2개월",
+                    "영업마케팅팀", "D-" + daysLeft,
                     offeredShortTermProjects + "건 제안", "projects"
             ));
         }
         var financeView = companyFinanceService.view(company, essentialMonthlyCost);
         if (financeView.dividendPending()) {
+            String dividendStatus = financeView.maximumDividend() > 0
+                    ? "배당 가능 " + moneyText.format(financeView.maximumDividend())
+                    : "배당 가능 0원 · 사유 확인";
             workQueue.add(new CompanyDashboardView.WorkItem(
                     "높음", "warn", "분기 배당 결정",
                     "전략재무팀", "결정 필요",
-                    "배당 가능 " + moneyText.format(financeView.maximumDividend()), "finance"
+                    dividendStatus, "finance"
             ));
         }
         workQueue.sort(java.util.Comparator.comparingInt(item -> switch (item.priority()) {
@@ -1447,9 +1467,9 @@ public class CompanyPageModelAssembler {
         var owned = gameService.ownedSecretaries(player).stream()
                 .filter(secretary -> secretary.getSecretaryKey().equals(key))
                 .findFirst();
-        var spec = gameService.secretarySpec(key);
+        var profile = secretaryDisplay.profile(player, key);
         if (owned.isEmpty()) {
-            return secretary("미배치", type.displayName(), spec.imagePath(), "미배치", "효과 없음", "담당 비서를 배치하면 부서 고유 효과가 적용됩니다.");
+            return secretary("미배치", type.displayName(), profile.imagePath(), "미배치", "효과 없음", "담당 비서를 배치하면 부서 고유 효과가 적용됩니다.");
         }
         int effectPercent = companySecretaryService.effectPercent(company, type);
         String effect = switch (type) {
@@ -1457,9 +1477,10 @@ public class CompanyPageModelAssembler {
             case SALES_MARKETING -> "홍보 효과 " + effectPercent + "% 증가";
             case SERVICE_OPERATIONS -> "장애 발생률 " + effectPercent + "% 감소";
             case HR_ORGANIZATION -> "핵심인재 성장속도 " + effectPercent + "% 증가";
-            case STRATEGY_FINANCE -> "재무 전망 오차 " + effectPercent + "% 감소";
+            case STRATEGY_FINANCE -> "재무 전망 오차 " + effectPercent + "% 감소 · 법인세 "
+                    + companySecretaryService.corporateTaxReductionPercent(company) + "% 감면";
         };
-        return secretary(spec.name(), type.displayName(), spec.imagePath(),
+        return secretary(profile.label(), type.displayName(), profile.imagePath(),
                 companyProficiencyText(owned.get()), effect, companyProficiencyAdvice(owned.get()));
     }
 
@@ -1571,15 +1592,15 @@ public class CompanyPageModelAssembler {
         var owned = gameService.ownedSecretaries(player).stream()
                 .filter(secretary -> key.equals(secretary.getSecretaryKey()))
                 .findFirst();
-        var spec = gameService.secretarySpec(key);
+        var profile = secretaryDisplay.profile(player, key);
         if (owned.isEmpty()) {
-            return secretary("미배치", "대표실·총괄", spec.imagePath(), "미배치",
+            return secretary("미배치", "대표실·총괄", profile.imagePath(), "미배치",
                     "효과 없음", "총괄비서가 기업에 합류하면 전사 조정 효과가 적용됩니다.");
         }
         return secretary(
-                spec.name(),
+                profile.label(),
                 "대표실·총괄",
-                spec.imagePath(),
+                profile.imagePath(),
                 companyProficiencyText(owned.get()),
                 "전체 부서 처리능력·핵심인재 성장속도 " + effectPercent + "% 증가",
                 companyProficiencyAdvice(owned.get()) + " " + advice
@@ -1670,69 +1691,74 @@ public class CompanyPageModelAssembler {
         );
     }
 
-    private CompanyDashboardView previewDashboard() {
+    private CompanyDashboardView previewDashboard(Player player) {
+        var development = secretaryDisplay.profile(player, "secretary-2");
+        var sales = secretaryDisplay.profile(player, "secretary-3");
+        var operations = secretaryDisplay.profile(player, "secretary-1");
+        var hr = secretaryDisplay.profile(player, "secretary-4");
+        var finance = secretaryDisplay.profile(player, "secretary-5");
         var developmentSecretary = secretary(
-                "설하은",
+                development.label(),
                 "AI개발팀",
-                "/assets/secretaries/secretary-2.png",
+                development.imagePath(),
                 "기업 숙련도 1단계",
                 "제품·연구 프로젝트 시간 4% 감소",
                 "차세대 모델 연구보다 현재 플랫폼의 안정성과 처리효율을 먼저 보완하는 편이 안전합니다."
         );
         var salesSecretary = secretary(
-                "이다은",
+                sales.label(),
                 "영업마케팅팀",
-                "/assets/secretaries/secretary-3.png",
+                sales.imagePath(),
                 "기업 숙련도 1단계",
                 "같은 홍보비의 마케팅 효과 5% 증가",
                 "프로 요금제 개방 전에는 일반 이용자 유지율과 첫 기업계약 확보가 우선입니다."
         );
         var operationsSecretary = secretary(
-                "설아름",
+                operations.label(),
                 "서비스운영팀",
-                "/assets/secretaries/secretary-1.png",
+                operations.imagePath(),
                 "기업 숙련도 1단계",
                 "장애·서비스 결함 발생률 4% 감소",
                 "가동률이 80%를 넘었습니다. 다음 이용자 증가 전에 처리용량 확보가 필요합니다."
         );
         var hrSecretary = secretary(
-                "한아리",
+                hr.label(),
                 "인사조직팀",
-                "/assets/secretaries/secretary-4.png",
+                hr.imagePath(),
                 "부서 출범 준비",
                 "핵심 직원 성장속도 5% 증가",
                 "개발팀의 업무 여유가 낮습니다. 핵심 인재와 일반 실무인력 채용을 함께 검토해야 합니다."
         );
         var financeSecretary = secretary(
-                "김채린",
+                finance.label(),
                 "전략재무팀",
-                "/assets/secretaries/secretary-5.png",
+                finance.imagePath(),
                 "부서 출범 준비",
                 "재무 전망의 예측 오차 10% 감소",
                 "현재 투자계획을 반영해도 필수 고정비 18개월분을 보유하고 있습니다."
         );
 
         List<CompanyDashboardView.OperationItem> departments = List.of(
-                operation("development", "부서", "AI개발팀", "모델 성능·제품 개발", "우수", "good", "이준호 · 설하은", "2,156 / 2,500명", "AI 성능 +18.7%", 78,
+                operation("development", "부서", "AI개발팀", "모델 성능·제품 개발", "우수", "good", "이준호 · " + development.name(), "2,156 / 2,500명", "AI 성능 +18.7%", 78,
                         metrics(metric("부서 전문성", "82", "핵심 인재 4명", "good"), metric("업무 가동률", "78%", "정상 범위", ""), metric("기술부채", "12", "낮음", "good"), metric("진행 업무", "2 / 3", "1개 여유", "")), developmentSecretary),
-                operation("sales", "부서", "영업마케팅팀", "이용자·기업계약 확보", "우수", "good", "최민수 · 이다은", "2,340 / 2,800명", "매출 성장 +15.3%", 72,
+                operation("sales", "부서", "영업마케팅팀", "이용자·기업계약 확보", "우수", "good", "최민수 · " + sales.name(), "2,340 / 2,800명", "매출 성장 +15.3%", 72,
                         metrics(metric("부서 전문성", "76", "핵심 인재 3명", "good"), metric("업무 가동률", "72%", "정상 범위", ""), metric("브랜드", "68", "상승 중", "good"), metric("계약 파이프라인", "4건", "검토 2건", "")), salesSecretary),
-                operation("operations", "부서", "서비스운영팀", "서비스 안정성·고객지원", "양호", "good", "박지은 · 설아름", "2,987 / 3,200명", "서비스 안정성 +12.3%", 81,
+                operation("operations", "부서", "서비스운영팀", "서비스 안정성·고객지원", "양호", "good", "박지은 · " + operations.name(), "2,987 / 3,200명", "서비스 안정성 +12.3%", 81,
                         metrics(metric("부서 전문성", "73", "핵심 인재 3명", ""), metric("업무 가동률", "81%", "증원 검토", "warn"), metric("서비스 안정성", "94", "양호", "good"), metric("미처리 장애", "0건", "정상", "good")), operationsSecretary),
-                operation("hr", "부서", "인사조직팀", "채용·성장·조직 관리", "출범 준비", "muted", "정우혁 · 한아리", "1,245 / 1,500명", "조직 효율 +10.4%", 67,
+                operation("hr", "부서", "인사조직팀", "채용·성장·조직 관리", "출범 준비", "muted", "정우혁 · " + hr.name(), "1,245 / 1,500명", "조직 효율 +10.4%", 67,
                         metrics(metric("부서 전문성", "58", "출범 준비", "warn"), metric("업무 가동률", "67%", "정상 범위", ""), metric("채용 여력", "255명", "이번 달", ""), metric("이직 위험", "낮음", "핵심 인재 1명 주의", "good")), hrSecretary),
-                operation("finance", "부서", "전략재무팀", "재무·법무·경영 분석", "출범 준비", "muted", "강이든 · 김채린", "1,114 / 1,500명", "재무 건전성 +14.2%", 75,
+                operation("finance", "부서", "전략재무팀", "재무·법무·경영 분석", "출범 준비", "muted", "강이든 · " + finance.name(), "1,114 / 1,500명", "재무 건전성 +14.2%", 75,
                         metrics(metric("부서 전문성", "64", "출범 준비", ""), metric("업무 가동률", "75%", "정상 범위", ""), metric("현금 소진기간", "18개월", "안정", "good"), metric("예측 신뢰도", "보통", "오차 ±12%", "warn")), financeSecretary)
         );
 
         List<CompanyDashboardView.OperationItem> businesses = List.of(
-                operation("core-product", "사업", "핵심제품", "생성형 AI 플랫폼 · 일반 요금제", "정상 운영", "good", "AI개발팀 · 설하은", "상시 배치", "시장점유율 24.7%", 82,
+                operation("core-product", "사업", "핵심제품", "생성형 AI 플랫폼 · 일반 요금제", "정상 운영", "good", "AI개발팀 · " + development.name(), "상시 배치", "시장점유율 24.7%", 82,
                         metrics(metric("AI 벤치마크", "182점", "경쟁사 평균 176점", "good"), metric("유료 이용자", "186만명", "전월 +4.3%", "good"), metric("월 반복매출", "372억원", "일반 요금제", "good"), metric("처리용량", "82.3%", "증설 검토", "warn"), metric("서비스 안정성", "94", "치명 장애 없음", "good"), metric("다음 목표", "프로 요금제", "성장기업에서 개방", "")), developmentSecretary),
-                operation("short-project", "사업", "단기프로젝트", "차세대 추론모델 최적화", "진행 중", "warn", "AI개발팀 · 설하은", "856 / 1,200명", "개발 진행도 63%", 63,
+                operation("short-project", "사업", "단기프로젝트", "차세대 추론모델 최적화", "진행 중", "warn", "AI개발팀 · " + development.name(), "856 / 1,200명", "개발 진행도 63%", 63,
                         metrics(metric("예상 완료", "2개월 후", "일정 정상", ""), metric("누적 개발비", "46억원", "예산의 58%", ""), metric("예상 품질", "74~82", "현재 조직 기준", "good"), metric("완료 후 수익", "3개월", "월 42~58억원", "good")), developmentSecretary),
-                operation("contract", "사업", "기업계약", "엔터프라이즈 지식검색 구축", "협상 중", "warn", "영업마케팅팀 · 이다은", "623 / 800명", "계약 성사율 78.4%", 74,
+                operation("contract", "사업", "기업계약", "엔터프라이즈 지식검색 구축", "협상 중", "warn", "영업마케팅팀 · " + sales.name(), "623 / 800명", "계약 성사율 78.4%", 74,
                         metrics(metric("계약금", "180억원", "체결 시 수령", "good"), metric("월 이용료", "24억원", "계약기간 24개월", "good"), metric("필요 처리용량", "8.4%", "현재 수용 가능", ""), metric("위약 위험", "보통", "납기 지연 주의", "warn")), salesSecretary),
-                operation("compute", "설비", "연산센터", "외부 클라우드 · 스타터 계약", "정상", "good", "서비스운영팀 · 설아름", "914 / 1,000명", "인프라 가동률 82%", 82,
+                operation("compute", "설비", "연산센터", "외부 클라우드 · 스타터 계약", "정상", "good", "서비스운영팀 · " + operations.name(), "914 / 1,000명", "인프라 가동률 82%", 82,
                         metrics(metric("처리용량", "200 PFLOPS", "가동률 82.3%", "warn"), metric("월 운영비", "90억원", "외부 클라우드", ""), metric("서비스 안정성", "92", "정상", "good"), metric("자체 연산망", "미보유", "건설 검토 가능", "")), operationsSecretary)
         );
 

@@ -18,6 +18,23 @@ public interface StockTradeHistoryRepository extends JpaRepository<StockTradeHis
 
     List<StockTradeHistory> findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(Player player, int elapsedDays);
 
+    interface AchievementTradeStats {
+        String getKind();
+        long getTradeCount();
+        long getStockCount();
+        Long getBestProfit();
+        long getTotalNetAmount();
+        long getTotalProfit();
+    }
+
+    @Query("""
+            select trade.tradeType as kind, count(trade) as tradeCount, count(distinct trade.stockKey) as stockCount,
+                   max(trade.realizedProfit) as bestProfit, sum(trade.netAmount) as totalNetAmount,
+                   coalesce(sum(trade.realizedProfit), 0) as totalProfit
+            from StockTradeHistory trade where trade.player = :player group by trade.tradeType
+            """)
+    List<AchievementTradeStats> achievementStats(@Param("player") Player player);
+
     @Query("select coalesce(sum(history.realizedProfit), 0) from StockTradeHistory history where history.player = :player")
     Long sumRealizedProfitByPlayer(@Param("player") Player player);
 

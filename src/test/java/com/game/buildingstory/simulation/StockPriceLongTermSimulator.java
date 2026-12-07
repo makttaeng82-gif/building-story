@@ -1,5 +1,8 @@
 package com.game.buildingstory.simulation;
 
+import com.game.buildingstory.service.NpcIpoCandidateCatalog;
+import com.game.buildingstory.service.NpcIpoFirstCandleModel;
+
 import com.game.buildingstory.service.ListedCompanyFinancialCatalog;
 import com.game.buildingstory.service.ListedCompanyValuationCatalog;
 import com.game.buildingstory.service.StockCatalog;
@@ -36,6 +39,9 @@ public final class StockPriceLongTermSimulator {
     private final ListedCompanyFinancialCatalog financialCatalog;
     private final ListedCompanyValuationCatalog valuationCatalog;
     private final Map<String, Double> indexWeights;
+    private final Map<String, Integer> listingUpdates;
+    private final Map<String, Integer> offerDiscounts;
+    private final List<StockSpec> initialStocks;
 
     public StockPriceLongTermSimulator() {
         this(
@@ -56,7 +62,14 @@ public final class StockPriceLongTermSimulator {
         this.stocks = List.copyOf(stocks);
         this.financialCatalog = financialCatalog;
         this.valuationCatalog = valuationCatalog;
-        this.indexWeights = cappedIndexWeights(this.stocks);
+        var ipoCatalog = new NpcIpoCandidateCatalog();
+        this.listingUpdates = ipoCatalog.all().stream().collect(java.util.stream.Collectors.toMap(
+                candidate -> candidate.stockKey(),
+                candidate -> (ipoCatalog.targetElapsedDay(1, candidate) - 1 + 4) / 5));
+        this.offerDiscounts = ipoCatalog.all().stream().collect(java.util.stream.Collectors.toMap(
+                candidate -> candidate.stockKey(), candidate -> candidate.offerDiscountBasisPoints()));
+        this.initialStocks = this.stocks.stream().filter(stock -> !listingUpdates.containsKey(stock.key())).toList();
+        this.indexWeights = cappedIndexWeights(initialStocks);
     }
 
     public Report simulate() {
@@ -76,15 +89,18 @@ public final class StockPriceLongTermSimulator {
 
     private CandidateResult simulateCandidate(double reversion, int seedCount, int years, long seed) {
         StockPriceModel.Parameters parameters = parameters(reversion);
-        Metrics metrics = new Metrics(seedCount * stocks.size(), seedCount);
         int updates = years * UPDATES_PER_YEAR;
+        var participating = stocks.stream().filter(stock -> listingUpdates.getOrDefault(stock.key(), 0) < updates).toList();
+        Metrics metrics = new Metrics(seedCount * participating.size(), seedCount);
+        var firstCandleModel = new NpcIpoFirstCandleModel();
 
         for (int run = 0; run < seedCount; run++) {
             long runSeed = seed + run * 104_729L;
             Random random = new Random(runSeed);
             MarketProcess market = new MarketProcess(random);
-            List<StockState> states = stocks.stream().map(StockState::new).toList();
-            Map<String, StockFundamentalProcess> fundamentals = stocks.stream().collect(java.util.stream.Collectors.toMap(
+            List<StockState> states = participating.stream().map(StockState::new).toList();
+            List<StockState> indexStates = states.stream().filter(state -> indexWeights.containsKey(state.spec.key())).toList();
+            Map<String, StockFundamentalProcess> fundamentals = participating.stream().collect(java.util.stream.Collectors.toMap(
                     StockSpec::key,
                     stock -> new StockFundamentalProcess(
                             stock, financialCatalog, valuationCatalog,
@@ -92,7 +108,8 @@ public final class StockPriceLongTermSimulator {
                     )
             ));
             StockNewsProcess news = new StockNewsProcess(runSeed);
-            RunDiagnostics diagnostics = new RunDiagnostics(stocks, indexWeights);
+            RunDiagnostics diagnostics = new RunDiagnostics(initialStocks, indexWeights);
+            java.util.Set<String> listedKeys = new java.util.HashSet<>(indexWeights.keySet());
 
             for (int update = 1; update <= updates; update++) {
                 StockMarketRegime currentRegime = market.currentRegime();
@@ -102,14 +119,32 @@ public final class StockPriceLongTermSimulator {
                 }
                 double marketPercent = market.nextPulse() + news.marketEffectPercent();
                 for (StockState state : states) {
+                    int listingUpdate = listingUpdates.getOrDefault(state.spec.key(), 0);
+                    if (update < listingUpdate) {
+                        continue;
+                    }
                     StockFundamentalProcess fundamental = fundamentals.get(state.spec.key());
                     long fairValue = fundamental.fairValue();
                     double industryPercent = news.industryEffectPercent(state.spec.industry())
                             * state.spec.industryBeta();
+                    if (update == listingUpdate) {
+                        long offer = Math.max(1L, Math.round(fairValue
+                                * (1.0 - offerDiscounts.get(state.spec.key()) / 10_000.0)));
+                        var first = firstCandleModel.calculate(new NpcIpoFirstCandleModel.Input(
+                                offer, fairValue, 0, marketPercent * state.spec.beta(), industryPercent,
+                                state.spec.idiosyncraticVolatilityPercent(), state.spec.riskType()), random);
+                        state.price = first.close();
+                        state.peakPrice = first.close();
+                        state.startPrice = first.close();
+                        state.startFairValue = fairValue;
+                        fundamental.consumeEarningsBasisPoints();
+                        listedKeys.add(state.spec.key());
+                        continue;
+                    }
                     StockPriceModel.Result result = priceModel.calculate(new StockPriceModel.Input(
                             state.price,
                             fairValue,
-                            marketPercent,
+                            marketPercent * state.spec.beta(),
                             industryPercent,
                             news.companyEffectPercent(state.spec.key()),
                             state.trendPercent(),
@@ -120,18 +155,19 @@ public final class StockPriceLongTermSimulator {
                     state.record(result);
                     metrics.recordPoint(state.spec.riskType(), result, fairValue);
                 }
-                diagnostics.record(currentRegime, states);
+                diagnostics.record(currentRegime, indexStates);
                 boolean regimeChanged = market.advance();
-                news.afterUpdate(update, regimeChanged, fundamentals);
+                news.afterUpdate(update, regimeChanged, fundamentals, listedKeys);
             }
             for (StockState state : states) {
                 metrics.recordTerminal(
-                        state.spec,
+                        state.startPrice,
                         state.price,
                         fundamentals.get(state.spec.key()).fairValue(),
-                        fundamentals.get(state.spec.key()).initialFairValue(),
+                        state.startFairValue > 0 ? state.startFairValue
+                                : fundamentals.get(state.spec.key()).initialFairValue(),
                         state.maxDrawdownPercent,
-                        years
+                        (updates - listingUpdates.getOrDefault(state.spec.key(), 0)) / (double) UPDATES_PER_YEAR
                 );
             }
             metrics.recordNewsCounts(news, years);
@@ -264,6 +300,8 @@ public final class StockPriceLongTermSimulator {
         private int directionCursor;
         private long price;
         private long peakPrice;
+        private long startPrice;
+        private long startFairValue;
         private double maxDrawdownPercent;
         private double lastReturn;
 
@@ -271,6 +309,7 @@ public final class StockPriceLongTermSimulator {
             this.spec = spec;
             this.price = spec.basePrice();
             this.peakPrice = price;
+            this.startPrice = price;
         }
 
         private double trendPercent() {
@@ -501,15 +540,15 @@ public final class StockPriceLongTermSimulator {
         }
 
         private void recordTerminal(
-                StockSpec stock,
+                long startPrice,
                 long price,
                 long fairValue,
                 long initialFairValue,
                 double maxDrawdownPercent,
-                int years
+                double years
         ) {
             terminalRatios[terminalIndex] = price / (double) fairValue;
-            terminalCagrs[terminalIndex] = Math.pow(price / (double) stock.basePrice(), 1.0 / years) - 1.0;
+            terminalCagrs[terminalIndex] = Math.pow(price / (double) startPrice, 1.0 / years) - 1.0;
             terminalFundamentalCagrs[terminalIndex] = Math.pow(
                     fairValue / (double) Math.max(1L, initialFairValue), 1.0 / years
             ) - 1.0;
@@ -721,7 +760,8 @@ public final class StockPriceLongTermSimulator {
             markdown.append("# Stock Price Long-Term Simulation\n\n")
                     .append("- Seeds: ").append(seedCount).append('\n')
                     .append("- Years per seed: ").append(years).append('\n')
-                    .append("- Stocks: 15\n")
+                    .append("- Initial stocks plus scheduled NPC IPOs; the diagnostic index tracks initial stocks only\n")
+                    .append("- IPO model uses catalog dates, offer discounts and neutral demand; no postponements\n")
                     .append("- Refresh interval: 5 game days\n")
                     .append("- Base seed: ").append(seed).append("\n\n")
                     .append("|Reversion|25% shock half-life median / P90|100% shock half-life median / P90|Abs gap P50 / P90 / P99|Gap >25%|Terminal price/fair P10 / P50 / P90|Median CAGR|Path limit hits|Invalid prices|\n")

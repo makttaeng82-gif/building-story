@@ -1,0 +1,64 @@
+<dialog xmlns:th="http://www.thymeleaf.org" th:fragment="dialog" id="building-sale-dialog"
+        class="asset-flow-dialog building-sale-dialog" data-main-report aria-labelledby="building-sale-title">
+    <header class="asset-flow-header">
+        <h2 id="building-sale-title">건물 판매 확인</h2>
+        <form method="dialog">
+            <button type="submit" class="asset-flow-close" aria-label="닫기" autofocus>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+            </button>
+        </form>
+    </header>
+    <div class="asset-flow-body" data-report-slot></div>
+</dialog>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content" data-report-content>
+    <div class="building-sale-estimate">
+        <div>
+            <span>내 현금에 들어올 금액</span>
+            <strong th:text="${sale.minPayout < 0 ? '판매 불가' : (sale.minPayout == sale.maxPayout ? @moneyText.format(sale.maxPayout) : @moneyText.format(sale.minPayout) + ' ~ ' + @moneyText.format(sale.maxPayout))}">입금 예상 범위</strong>
+        </div>
+        <small>판매 시 평가율이 정해지며 수수료와 해당 건물의 정산 금액을 뺀 금액이 입금됩니다.</small>
+    </div>
+    <h3 class="building-sale-name" th:text="${sale.name}">건물 이름</h3>
+    <dl class="building-sale-summary">
+        <div><dt>구매가</dt><dd th:text="${@moneyText.format(sale.purchasePrice)}">0원</dd></div>
+        <div><dt>현재 시세</dt><dd th:text="${@moneyText.format(sale.marketValue)}">0원</dd></div>
+        <div th:with="delta=${sale.valueChange()}, pct=${sale.purchasePrice > 0 ? (delta * 100.0 / sale.purchasePrice) : 0.0}">
+            <dt>구매가 대비 시세 변화</dt>
+            <dd class="sale-delta"
+                th:classappend="${delta > 0 ? ' up' : (delta < 0 ? ' down' : '')}"
+                th:text="${@gameService.stockSignedMoneyText(delta)} + ' (' + (${delta > 0 ? '+' : ''}) + ${#numbers.formatDecimal(pct, 1, 1)} + '%)'">0원 (0.0%)</dd>
+        </div>
+        <div><dt>남은 담보대출</dt><dd th:text="${@moneyText.format(sale.debt)}">0원</dd></div>
+        <div th:if="${sale.deposit > 0}"><dt>반환할 보증금</dt><dd th:text="${@moneyText.format(sale.deposit)}">0원</dd></div>
+        <div th:if="${sale.leasePenalty > 0}"><dt>특수임대 중도 매각 위약금</dt><dd th:text="${@gameService.stockMoneyText(sale.leasePenalty)}">0원</dd></div>
+    </dl>
+    <table class="building-sale-table">
+        <colgroup>
+            <col style="width: 24%">
+            <col style="width: 25%">
+            <col style="width: 21%">
+            <col style="width: 30%">
+        </colgroup>
+        <thead><tr><th scope="col">평가율</th><th scope="col">판매가</th><th scope="col">수수료</th><th scope="col">현금 입금</th></tr></thead>
+        <tbody>
+        <tr th:each="estimate : ${sale.estimates}">
+            <th scope="row" th:text="${estimate.label + ' ' + estimate.rate + '%'}">시장가 100%</th>
+            <td th:text="${@moneyText.format(estimate.price)}">0원</td>
+            <td th:text="${@moneyText.format(estimate.fee)}">0원</td>
+            <td th:text="${estimate.payout < 0 ? '상환액 부족' : @moneyText.format(estimate.payout)}">0원</td>
+        </tr>
+        </tbody>
+    </table>
+    <p class="asset-flow-note" th:if="${!sale.sellable}">현재 이 건물을 판매할 수 없습니다.</p>
+    <div class="building-sale-footer">
+        <form method="dialog"><button class="secondary" type="submit">취소</button></form>
+        <form method="post" th:action="@{/buildings/{id}/sell(id=${sale.buildingId})}">
+            <button class="danger-button sale-confirm-enter-btn" type="submit" data-sale-confirm-btn th:disabled="${!sale.sellable}">
+                <span>판매 확정</span>
+                <kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd>
+            </button>
+        </form>
+    </div>
+</div>

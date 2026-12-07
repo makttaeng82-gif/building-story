@@ -14,6 +14,7 @@ import java.util.List;
  */
 public interface BuildingOfferRepository extends JpaRepository<BuildingOffer, Long> {
     List<BuildingOffer> findByPlayerAndCityOrderById(Player player, String city);
+    List<BuildingOffer> findByPlayerOrderByCityAscIdAsc(Player player);
 
     boolean existsByPlayerAndCity(Player player, String city);
 

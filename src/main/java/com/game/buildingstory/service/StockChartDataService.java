@@ -69,7 +69,7 @@ public class StockChartDataService {
     public List<StockChartPoint> points(Player player, StockSpec stock, ListedCompany company) {
         List<StockPriceHistory> selectedHistory = priceRepository
                 .findByPlayerAndStockKeyOrderByElapsedDaysAscIdAsc(player, stock.key());
-        Map<Integer, Long> indexByDay = marketIndexByDay(player);
+        Map<Integer, Long> indexByDay = marketIndexByDay(player, selectedHistory);
         int firstChartDay = selectedHistory.isEmpty()
                 ? player.getElapsedDays()
                 : selectedHistory.getFirst().getElapsedDays();
@@ -77,7 +77,6 @@ public class StockChartDataService {
                 .findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
                         player, firstChartDay).stream()
                 .filter(article -> appliesTo(article, stock))
-                .sorted(Comparator.comparingInt(StockNewsArticle::getPublishedElapsedDays))
                 .toList();
         List<StockFinancialSnapshot.Quarter> reports = financialDataService
                 .reportEvents(player, stock, company).stream()
@@ -89,26 +88,25 @@ public class StockChartDataService {
         int previousDay = Integer.MIN_VALUE;
         for (StockPriceHistory price : selectedHistory) {
             int startDay = previousDay;
-            List<StockNewsArticle> candleNews = relevantNews.stream()
+            List<StockChartPoint.News> candleNews = relevantNews.stream()
                     .filter(article -> article.getPublishedElapsedDays() > startDay
                             && article.getPublishedElapsedDays() <= price.getElapsedDays())
+                    .map(article -> new StockChartPoint.News(article.getId(), article.getTitle(), article.getCategory(),
+                            article.getPublishedMonth() + "/" + article.getPublishedDay()))
                     .toList();
             List<StockFinancialSnapshot.Quarter> candleReports = reports.stream()
                     .filter(report -> report.publishedElapsedDay() > startDay
                             && report.publishedElapsedDay() <= price.getElapsedDays())
                     .toList();
             List<StockFinancialSnapshot.Quarter> candleDividends = reports.stream()
-                    .filter(report -> report.dividendPerShare() > 0
+                    .filter(report -> report.dividendPerShare() != 0
                             && report.dividendElapsedDay() > startDay
                             && report.dividendElapsedDay() <= price.getElapsedDays())
                     .toList();
-            StockNewsArticle headline = candleNews.isEmpty() ? null : candleNews.get(candleNews.size() - 1);
             result.add(new StockChartPoint(
                     price,
                     indexByDay.getOrDefault(price.getElapsedDays(), StockMarketIndexCalculator.BASE_INDEX_BASIS_POINTS),
-                    headline == null ? null : headline.getId(),
-                    headline == null ? "" : headline.getTitle(),
-                    candleNews.size(),
+                    candleNews,
                     !candleReports.isEmpty(),
                     !candleDividends.isEmpty()
             ));
@@ -177,8 +175,25 @@ public class StockChartDataService {
         return result;
     }
 
-    private Map<Integer, Long> marketIndexByDay(Player player) {
-        Map<Integer, Map<String, Long>> pricesByDay = priceRepository.findByPlayerOrderByElapsedDaysAscIdAsc(player).stream()
+    private Map<Integer, Long> marketIndexByDay(Player player, List<StockPriceHistory> selectedHistory) {
+        Map<Integer, Long> result = new HashMap<>();
+        if (selectedHistory.isEmpty()) {
+            return result;
+        }
+        indexRepository.findByPlayerAndElapsedDaysBetweenOrderByElapsedDaysAscIdAsc(
+                        player, selectedHistory.getFirst().getElapsedDays(), selectedHistory.getLast().getElapsedDays())
+                .forEach(history -> result.put(history.getElapsedDays(), history.getIndexBasisPoints()));
+        List<Integer> missingDays = selectedHistory.stream()
+                .map(StockPriceHistory::getElapsedDays).distinct()
+                .filter(day -> !result.containsKey(day)).toList();
+        if (missingDays.isEmpty()) {
+            return result;
+        }
+        // Only synthetic or legacy dates without a recorded index need reconstruction.
+        var initialStocks = stockCatalog.initial();
+        var initialKeys = initialStocks.stream().map(StockSpec::key).toList();
+        Map<Integer, Map<String, Long>> pricesByDay = priceRepository
+                .findByPlayerAndStockKeyInAndElapsedDaysInOrderByElapsedDaysAscIdAsc(player, initialKeys, missingDays).stream()
                 .collect(Collectors.groupingBy(
                         StockPriceHistory::getElapsedDays,
                         LinkedHashMap::new,
@@ -189,15 +204,7 @@ public class StockChartDataService {
                                 HashMap::new
                         )
                 ));
-        Map<Integer, Long> result = pricesByDay.entrySet().stream().collect(Collectors.toMap(
-                Map.Entry::getKey,
-                entry -> marketIndexCalculator.calculate(stockCatalog.initial(), entry.getValue()),
-                (first, ignored) -> first,
-                LinkedHashMap::new
-        ));
-        // 시장 개방 전 합성 구간은 초기 종목으로 계산하고, 실제 플레이 구간은 저장된 체인링크 지수를 사용한다.
-        indexRepository.findByPlayerOrderByElapsedDaysAscIdAsc(player)
-                .forEach(history -> result.put(history.getElapsedDays(), history.getIndexBasisPoints()));
+        pricesByDay.forEach((day, prices) -> result.put(day, marketIndexCalculator.calculate(initialStocks, prices)));
         return result;
     }
 

@@ -1,0 +1,73 @@
+.topbar.help-topbar { grid-template-columns: minmax(0, 1fr) auto; }
+.help-topbar .workspace-brand { justify-self: start; min-width: 165px; }
+.help-clock { display: grid; gap: 3px; text-align: right; }
+.help-clock strong { font-size: 14px; }
+.help-clock span { font-size: 11px; }
+
+.help-page { max-width: 1160px; margin-inline: auto; }
+.help-index {
+    padding: 14px 0 16px;
+    border-bottom: 1px solid var(--line);
+}
+.help-index-head {
+    display: grid;
+    grid-template-columns: 1fr auto minmax(145px, 260px);
+    gap: 10px;
+    align-items: center;
+}
+.help-index-head h2 { font-size: 19px; }
+.help-index-head label { color: var(--muted); font-size: 12px; font-weight: 700; }
+.help-index-head input {
+    width: 100%;
+    min-height: 37px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--ink);
+}
+.help-topics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.help-topics a {
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 13px;
+    text-decoration: none;
+}
+.help-topics a:hover, .help-topics a:focus-visible { border-color: var(--blue); color: #1e5da8; }
+.help-empty { margin-top: 10px; font-size: 13px; }
+.help-page .info-section { scroll-margin-top: 105px; }
+.help-page .info-section[hidden] { display: none; }
+.help-page .info-section:target > .info-section-summary { color: #1e5da8; }
+.help-page .secretary-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.help-page .secretary-card { grid-template-columns: minmax(78px, 106px) minmax(0, 1fr); }
+.help-page .help-portrait {
+    align-self: start;
+    display: grid;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    overflow: hidden;
+    background: #edf4fa;
+}
+.help-page img.secretary-thumb {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 86 / 100;
+    object-fit: contain;
+    border: 0;
+    border-radius: 0;
+}
+.help-occupation { margin: 4px 0 7px; color: var(--muted); font-size: 12px; }
+
+@media (max-width: 790px) {
+    .help-page .secretary-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+    .help-index-head { grid-template-columns: auto minmax(0, 1fr); gap: 7px; }
+    .help-index-head h2 { grid-column: 1 / -1; }
+    .help-page .secretary-card { grid-template-columns: 76px minmax(0, 1fr); gap: 8px; padding: 8px; }
+}

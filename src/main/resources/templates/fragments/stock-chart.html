@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header class="stock-detail-head" th:fragment="quoteHead(quote, stock)">
+    <div class="stock-company-identity">
+        <span th:text="${stock.industry()} + ' · ' + ${stock.riskType().label()} + ' · β ' + ${stock.betaText()}">업종 · 위험도 · β 1.00</span>
+        <div class="stock-detail-company-title">
+            <h2 th:text="${stock.name()}">회사명</h2>
+            <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
+        </div>
+        <p th:text="${stock.description()}">회사 설명</p>
+    </div>
+    <div class="stock-quote-heading">
+        <strong th:text="${quote.currentPriceText()}">현재가</strong>
+        <span th:class="${quote.changeDirection()}"
+              th:text="${quote.changePercentText()} + ' · ' + ${quote.changeAmountText()}">0%</span>
+    </div>
+</header>
+
+<div th:fragment="plot(quote)" data-stock-chart-region>
+    <div class="stock-chart-toolbar">
+        <div><strong>주가 흐름</strong><span data-chart-range-label>최근 73개 · 5일봉</span></div>
+        <div class="stock-chart-controls">
+            <div class="stock-chart-toggles" aria-label="차트 표시 항목">
+                <button type="button" class="active" data-chart-toggle="events" aria-pressed="true">사건</button>
+                <button type="button" data-chart-toggle="fair" aria-pressed="false">적정가치</button>
+                <button type="button" data-chart-toggle="index" aria-pressed="false">시장 비교</button>
+                <button type="button" data-chart-toggle="average" aria-pressed="false">이동평균</button>
+            </div>
+            <div class="stock-period-tabs" aria-label="차트 기간">
+                <button type="button" data-chart-period="18">3개월</button>
+                <button type="button" class="active" data-chart-period="73">1년</button>
+                <button type="button" data-chart-period="219">3년</button>
+                <button type="button" data-chart-period="all">전체</button>
+            </div>
+        </div>
+    </div>
+    <div class="stock-chart-signals" data-chart-signals aria-label="차트 기술적 분석 시그널"></div>
+    <div class="stock-chart-shell" data-stock-chart
+         th:attr="data-fair-low=${quote.fairValueLower()},data-fair-high=${quote.fairValueUpper()},data-avg-buy-price=${quote.quantity() > 0 ? quote.averagePrice() : 0}">
+        <div class="chart-limit-orders-data" hidden th:if="${selectedStockLimitOrders != null}">
+            <span th:each="order : ${selectedStockLimitOrders}"
+                  th:attr="data-limit-price=${order.targetPrice},data-limit-type=${order.orderType.name()},data-limit-label=${order.typeLabel()},data-limit-qty=${order.quantity}"></span>
+        </div>
+        <svg class="stock-candle-chart" viewBox="0 0 860 300" preserveAspectRatio="none" aria-label="주가 차트" tabindex="0">
+            <g class="chart-grid-layer"></g>
+            <rect class="chart-fair-value-band" x="20" width="680" hidden></rect>
+            <polyline class="chart-index-line" points="" hidden></polyline>
+            <polyline class="chart-average-line chart-average-short" points="" hidden></polyline>
+            <polyline class="chart-average-line chart-average-long" points="" hidden></polyline>
+            <rect class="chart-hover-band" y="24" height="220" hidden></rect>
+            <g th:each="candle : ${quote.candles()}" class="chart-candle"
+               th:classappend="(${candle.rising()} ? ' candle-up' : ' candle-down') + (${candle.visible()} ? '' : ' chart-candle-hidden')"
+               th:attr="data-elapsed-days=${candle.elapsedDays()},data-date=${candle.dateText()},data-month-index=${candle.monthIndex()},data-open=${candle.openPrice()},data-high=${candle.highPrice()},data-low=${candle.lowPrice()},data-close=${candle.closePrice()},data-open-text=${candle.openPriceText()},data-high-text=${candle.highPriceText()},data-low-text=${candle.lowPriceText()},data-close-text=${candle.closePriceText()},data-change-text=${candle.changePercentText()},data-factor-text=${candle.factorText()},data-index=${candle.marketIndexBasisPoints()},data-earnings=${candle.earningsEvent()},data-dividend=${candle.dividendEvent()}">
+                <desc th:each="news : ${candle.news()}" class="chart-linked-news"
+                      th:attr="data-id=${news.id()},data-category=${news.category().label()},data-kind=${news.category().cssClass()},data-date=${news.date()}"
+                      th:text="${news.title()}"></desc>
+                <line class="candle-wick"
+                      th:attr="x1=${candle.x()},x2=${candle.x()},y1=${candle.highY()},y2=${candle.lowY()}"></line>
+                <rect class="candle-body" width="7"
+                      th:attr="x=${candle.x() - 3},y=${candle.bodyY()},height=${candle.bodyHeight()}"></rect>
+            </g>
+            <g class="chart-event-layer"></g>
+            <line class="current-price-line" x1="20" x2="700"
+                  th:attr="y1=${quote.currentPriceY()},y2=${quote.currentPriceY()}"></line>
+            <line class="chart-avg-price-line" x1="20" x2="700" hidden></line>
+            <g class="chart-avg-price-tag" hidden>
+                <rect x="24" width="152" height="17" rx="4"></rect>
+                <text x="31"></text>
+            </g>
+            <g class="chart-limit-orders-layer"></g>
+            <line class="chart-extreme-line chart-high-line" x1="20" x2="700"></line>
+            <line class="chart-extreme-line chart-low-line" x1="20" x2="700"></line>
+            <line class="chart-crosshair chart-crosshair-x" x1="20" x2="700" hidden></line>
+            <line class="chart-crosshair chart-crosshair-y" y1="24" y2="244" hidden></line>
+            <g class="chart-axis-layer"></g>
+            <g class="chart-date-axis-layer"></g>
+            <g class="chart-extreme-axis-label chart-high-axis-label">
+                <rect x="704" width="146" height="16" rx="2"></rect>
+                <text x="710"></text>
+            </g>
+            <g class="chart-extreme-axis-label chart-low-axis-label">
+                <rect x="704" width="146" height="16" rx="2"></rect>
+                <text x="710"></text>
+            </g>
+            <text class="chart-fair-indicator chart-fair-upper" x="28" y="38" hidden></text>
+            <text class="chart-fair-indicator chart-fair-lower" x="28" y="238" hidden></text>
+            <text class="chart-price-label" x="710" th:attr="y=${quote.currentPriceY()}" th:text="${quote.currentChartPriceText()}">0원</text>
+            <rect class="chart-crosshair-price-bg" x="704" width="146" height="16" rx="2" hidden></rect>
+            <text class="chart-crosshair-label chart-crosshair-price" x="710" hidden></text>
+            <text class="chart-crosshair-label chart-crosshair-date" y="262" text-anchor="middle" hidden></text>
+        </svg>
+        <div class="stock-chart-legend" data-chart-legend hidden>
+            <span class="fair" data-chart-legend-fair hidden></span>
+            <span class="index" data-chart-legend-index hidden></span>
+            <span class="average-short" data-chart-legend-short hidden></span>
+            <span class="average-long" data-chart-legend-long hidden></span>
+        </div>
+        <div class="stock-chart-inspector" data-chart-inspector>
+            <div>
+                <strong data-chart-date>날짜</strong><span data-chart-change>0%</span>
+                <button type="button" data-chart-latest hidden>최신 봉</button>
+            </div>
+            <dl>
+                <div><dt>시가</dt><dd data-chart-open>0원</dd></div>
+                <div><dt>고가</dt><dd data-chart-high>0원</dd></div>
+                <div><dt>저가</dt><dd data-chart-low>0원</dd></div>
+                <div><dt>종가</dt><dd data-chart-close>0원</dd></div>
+            </dl>
+            <p data-chart-factors>시장 0% · 업종 0% · 실적 0% · 가치 0% · 기타 0%</p>
+            <button type="button" data-chart-news-open hidden>대표 기사 보기</button>
+        </div>
+    </div>
+</div>
+</body>
+</html>

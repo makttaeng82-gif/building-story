@@ -121,7 +121,12 @@ public class CompanyNewsService {
                     true
             ));
         }
-        quarterlyReport.ifPresent(report -> createPerformanceArticle(company, report, month, true));
+        quarterlyReport.ifPresent(report -> recordQuarterlyPerformance(company, report));
+    }
+
+    @Transactional
+    public void recordQuarterlyPerformance(PlayerCompany company, CompanyQuarterlyReport report) {
+        createPerformanceArticle(company, report, company.getMarketMonthsProcessed(), true);
     }
 
     @Transactional(readOnly = true)
@@ -161,8 +166,7 @@ public class CompanyNewsService {
         Optional<CompanyNewsArticle> performanceArticle = newsRepository.findByCompanyAndEventKey(
                 company, "performance-" + report.getQuarterSequence());
         if (performanceArticle.isPresent()) {
-            long dividendPerShare = report.getDividendAmount()
-                    / Math.max(1, company.getIssuedShares());
+            long dividendPerShare = report.getSettledDividendPerShare();
             String mergedDecision = report.getDividendAmount() <= 0
                     ? "무배당으로 확정됐다."
                     : "배당성향 " + report.getDividendRate() + "% · 주당 "
@@ -171,8 +175,7 @@ public class CompanyNewsService {
                     mergedDecision + " 배당총액은 " + moneyText.format(report.getDividendAmount()) + "이다.");
             return;
         }
-        long dividendPerShare = report.getDividendAmount()
-                / Math.max(1, company.getIssuedShares());
+        long dividendPerShare = report.getSettledDividendPerShare();
         String decision = report.getDividendAmount() <= 0
                 ? "무배당"
                 : "배당성향 " + report.getDividendRate() + "% · 주당 "

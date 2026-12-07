@@ -118,8 +118,8 @@ class CompanyControllerTests {
 
     @Test
     void coreTalentCommandBindsCandidateKey() throws Exception {
-        when(companyWorkforceService.hireCoreTalent(PLAYER_ID, "candidate-3"))
-                .thenReturn("핵심인재 채용 완료");
+        when(companyWorkforceService.hireCoreTalentResult(PLAYER_ID, "candidate-3"))
+                .thenReturn(com.game.buildingstory.service.ActionResult.success("핵심인재 채용 완료"));
 
         mockMvc.perform(post("/companies/workforce/core-hire")
                         .session(authenticatedSession())
@@ -127,7 +127,7 @@ class CompanyControllerTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("notice", "핵심인재 채용 완료"));
 
-        verify(companyWorkforceService).hireCoreTalent(PLAYER_ID, "candidate-3");
+        verify(companyWorkforceService).hireCoreTalentResult(PLAYER_ID, "candidate-3");
     }
 
     @Test

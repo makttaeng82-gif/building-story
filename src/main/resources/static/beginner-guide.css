@@ -1,0 +1,349 @@
+.beginner-guide-bar {
+    display: grid;
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 13px 16px;
+    border: 1px solid #c5daf0;
+    border-left: 4px solid var(--blue);
+    border-radius: 10px;
+    background: linear-gradient(180deg, #ffffff 0%, #f5faff 100%);
+    box-shadow: 0 6px 18px rgba(46, 74, 95, 0.08);
+}
+
+.beginner-guide-bar[hidden] {
+    display: none;
+}
+
+.beginner-guide-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.beginner-guide-copy {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.beginner-guide-kicker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.beginner-guide-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e6f0fd;
+    color: #1d59ac;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.beginner-guide-progress {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.beginner-guide-copy strong {
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.3;
+}
+
+.beginner-guide-copy p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.beginner-guide-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+.beginner-guide-actions button {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.beginner-guide-actions .beginner-guide-dismiss {
+    display: grid;
+    width: 32px;
+    min-height: 32px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    box-shadow: none;
+}
+
+.beginner-guide-actions .beginner-guide-dismiss:hover {
+    color: var(--ink);
+    background: #eef4fa;
+}
+
+.beginner-guide-steps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 10px 0 0;
+    border-top: 1px solid #e1ebf4;
+    list-style: none;
+}
+
+.beginner-guide-steps li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 5px 8px;
+    border: 1px solid #e2ebf3;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.8);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.beginner-guide-steps li .step-index {
+    display: grid;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    place-items: center;
+    border-radius: 50%;
+    background: #e6eef5;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.beginner-guide-steps li .step-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.beginner-guide-steps li.current {
+    border-color: var(--blue);
+    background: #eef6ff;
+    color: #1d59ac;
+}
+
+.beginner-guide-steps li.current .step-index {
+    background: var(--blue);
+    color: white;
+}
+
+.beginner-guide-steps li.done {
+    border-color: #bfe6d0;
+    background: #eefaf3;
+    color: #176b3e;
+}
+
+.beginner-guide-steps li.done .step-index {
+    background: var(--green);
+    color: white;
+}
+
+/* 핵심 가이드 모달 */
+.asset-flow-dialog.beginner-guide-dialog {
+    width: min(700px, calc(100vw - 26px));
+}
+
+.beginner-guide-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--flow-line);
+    background: var(--flow-soft);
+}
+
+.beginner-guide-tabs button {
+    min-height: 36px;
+    padding: 0 8px;
+    border: 1px solid var(--flow-line);
+    border-radius: 6px;
+    background: var(--flow-panel);
+    color: var(--flow-muted);
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: none;
+}
+
+.beginner-guide-tabs button[aria-selected="true"] {
+    border-color: var(--flow-blue);
+    background: color-mix(in srgb, var(--flow-blue) 12%, var(--flow-panel));
+    color: var(--flow-blue);
+}
+
+.beginner-guide-body {
+    padding: 18px 22px;
+}
+
+.guide-pane {
+    display: grid;
+    gap: 14px;
+}
+
+.guide-pane[hidden] {
+    display: none;
+}
+
+.guide-callout {
+    display: grid;
+    gap: 5px;
+    padding: 14px 16px;
+    border-left: 3px solid var(--flow-blue);
+    border-radius: 6px;
+    background: var(--flow-soft);
+}
+
+.guide-callout span {
+    color: var(--flow-blue);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.guide-callout strong {
+    color: var(--flow-ink);
+    font-size: 16px;
+    line-height: 1.35;
+}
+
+.guide-callout p {
+    margin: 0;
+    color: var(--flow-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.guide-callout b {
+    color: var(--flow-ink);
+}
+
+.guide-grid-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.guide-card {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    padding: 13px 14px;
+    border: 1px solid var(--flow-line);
+    border-radius: 8px;
+    background: var(--flow-panel);
+}
+
+.guide-card.accent-blue { border-top: 3px solid var(--flow-blue); }
+.guide-card.accent-green { border-top: 3px solid var(--flow-green); }
+.guide-card.accent-red { border-top: 3px solid var(--flow-red); }
+
+.guide-card strong {
+    color: var(--flow-ink);
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.guide-card p {
+    margin: 0;
+    color: var(--flow-muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.guide-card b {
+    color: var(--flow-ink);
+}
+
+.guide-checklist {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 12px 14px 12px 28px;
+    border-radius: 8px;
+    background: var(--flow-soft);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.guide-checklist li {
+    color: var(--flow-muted);
+}
+
+.guide-checklist b {
+    color: var(--flow-ink);
+}
+
+.beginner-guide-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 22px 16px;
+    border-top: 1px solid var(--flow-line);
+}
+
+.beginner-guide-footer button {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 12px;
+}
+
+.beginner-guide-step-indicator {
+    color: var(--flow-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.beginner-guide-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+@media (max-width: 900px) {
+    .beginner-guide-main {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .beginner-guide-actions {
+        justify-content: flex-end;
+    }
+    .beginner-guide-steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .beginner-guide-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 10px 14px;
+    }
+    .beginner-guide-body {
+        padding: 14px;
+    }
+    .guide-grid-two {
+        grid-template-columns: 1fr;
+    }
+    .beginner-guide-footer {
+        padding: 10px 14px 14px;
+    }
+}

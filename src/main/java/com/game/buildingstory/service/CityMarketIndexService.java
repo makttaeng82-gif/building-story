@@ -37,10 +37,15 @@ public class CityMarketIndexService {
                 .forEach(index -> index.updateMonthly(player.getElapsedDays(), random.nextInt(121) - 60));
     }
 
-    public void recordNewsImpact(Player player, String city, String trend) {
-        // 0.5~1.5% 충격의 방향은 뉴스 종류가 결정하고 크기만 무작위로 정한다.
-        int magnitude = random.nextInt(101) + 50;
-        index(player, city).recordNewsImpact(SettlementService.MARKET_NEWS_RISE.equals(trend) ? magnitude : -magnitude);
+    public int recordNewsImpact(Player player, String city, String trend) {
+        // 폭등/폭락 체감을 확실히 주기 위해 즉시 12.0~18.0% 충격을 반영하고, 월말 여진(1.5~3.0%)도 예약한다.
+        boolean rise = SettlementService.MARKET_NEWS_RISE.equals(trend);
+        int immediateMagnitude = random.nextInt(601) + 1_200; // 12.0% ~ 18.0%
+        int aftershockMagnitude = random.nextInt(151) + 150;  // 1.5% ~ 3.0%
+        CityMarketIndex cityIndex = index(player, city);
+        int applied = cityIndex.applyImmediateNewsShock(rise ? immediateMagnitude : -immediateMagnitude);
+        cityIndex.recordNewsImpact(rise ? aftershockMagnitude : -aftershockMagnitude);
+        return applied;
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +68,13 @@ public class CityMarketIndexService {
 
     @Transactional(readOnly = true)
     public long marketValue(Player player, OwnedBuilding building) {
-        return marketValue(player, building.getCity(), building.getBuildingSlot(), building.getMarketPrice());
+        long base = marketValue(player, building.getCity(), building.getBuildingSlot(), building.getMarketPrice());
+        int totalBonus = building.remodelValueBonusPercent() + building.getReconstructionValueBonusPercent();
+        if (totalBonus == 0) {
+            return base;
+        }
+        double factor = Math.max(0.30, (100.0 + totalBonus) / 100.0);
+        return Math.round(base * factor);
     }
 
     @Transactional(readOnly = true)
@@ -74,6 +85,39 @@ public class CityMarketIndexService {
     @Transactional(readOnly = true)
     public String indexText(Player player, String city) {
         return String.format(Locale.ROOT, "%.2f", indexPoints(player, city) / 100.0);
+    }
+
+    @Transactional(readOnly = true)
+    public SparklineView sparkline(Player player, String city) {
+        var points = cityMarketIndexRepository.findByPlayerAndCity(player, city)
+                .map(CityMarketIndex::recentHistoryPoints)
+                .orElseGet(() -> java.util.List.of(CityMarketIndex.BASE_INDEX, CityMarketIndex.BASE_INDEX));
+        int min = points.stream().mapToInt(Integer::intValue).min().orElse(CityMarketIndex.BASE_INDEX);
+        int max = points.stream().mapToInt(Integer::intValue).max().orElse(CityMarketIndex.BASE_INDEX);
+        int first = points.get(0);
+        int last = points.get(points.size() - 1);
+        String direction = last > first ? "up" : (last < first ? "down" : "flat");
+
+        double width = 72.0;
+        double height = 18.0;
+        double padX = 2.0;
+        double padY = 2.0;
+        double span = Math.max(1.0, max - min);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < points.size(); i++) {
+            double x = padX + (points.size() == 1 ? width / 2.0 : (width * i) / (points.size() - 1));
+            double y = max == min
+                    ? padY + height / 2.0
+                    : padY + height - ((points.get(i) - min) / span) * height;
+            if (i > 0) sb.append(' ');
+            sb.append(String.format(Locale.ROOT, "%.1f,%.1f", x, y));
+        }
+        String rangeText = String.format(Locale.ROOT, "최근 %d개월 추이 · 최저 %.2f ~ 최고 %.2f",
+                points.size(), min / 100.0, max / 100.0);
+        return new SparklineView(sb.toString(), direction, rangeText);
+    }
+
+    public record SparklineView(String polylinePoints, String direction, String rangeText) {
     }
 
     private CityMarketIndex index(Player player, String city) {

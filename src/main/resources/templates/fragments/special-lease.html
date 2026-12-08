@@ -15,23 +15,18 @@
 <section xmlns:th="http://www.thymeleaf.org" th:fragment="content" data-report-content class="special-lease-content"
          th:with="offer=${leaseOffer},terms=${offer.terms()},hint=${offer.secretaryHint()}"
          th:attr="data-negotiate-url=@{/buildings/{id}/special-lease/negotiate(id=${offer.buildingId()})},
+                  data-negotiation-preview-url=@{/buildings/{id}/special-lease/negotiation-preview(id=${offer.buildingId()})},
                   data-accept-url=@{/buildings/{id}/special-lease/accept(id=${offer.buildingId()})},
                   data-decline-url=@{/buildings/{id}/special-lease/decline(id=${offer.buildingId()})},
                   data-expires-day=${terms.expiresDay},
                   data-normal-rent=${terms.normalRent},
                   data-current-rate=${terms.rentRatePercent},
-                  data-initial-rate=${terms.initialRentRatePercent},
                   data-current-term=${terms.termMonths},
-                  data-initial-term=${terms.initialTermMonths},
-                  data-tenant-type=${terms.tenantType},
                   data-mood-level=${terms.moodLevel},
                   data-remaining-rounds=${terms.remainingNegotiationRounds},
                   data-negotiation-agreed=${terms.negotiationAgreed},
                   data-last-proposed-rate=${terms.lastProposedRentRate},
-                  data-red-line-declared=${terms.redLineDeclared},
-                  data-countered-by-tenant=${terms.counteredByTenant},
-                  data-building-rent-adj=${offer.buildingRentAdj()},
-                  data-player-bonus=${offer.negotiationBonusPercent()}">
+                  data-countered-by-tenant=${terms.counteredByTenant}">
 
     <!-- 1. 상단: 기업 담당자 대화형 협상 라운지 -->
     <div class="lease-negotiation-panel">
@@ -111,7 +106,7 @@
             <div class="lease-counter-footer">
                 <div class="lease-chance-preview">
                     <span data-counter-summary>원하는 조건을 골라 역제안해 보세요</span>
-                    <em class="lease-chance-badge" data-counter-chance hidden>수락률 75%</em>
+                    <em class="lease-chance-badge" data-counter-chance role="status" hidden></em>
                 </div>
                 <button type="button" class="lease-counter-submit" data-counter-submit disabled>💬 역제안 보내기</button>
             </div>

@@ -22,7 +22,9 @@ import java.util.HashSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -103,6 +105,9 @@ class NpcCompanyListingServiceIntegrationTests {
 
         assertThat(first.isListed()).isTrue();
         assertThat(first.getOfferPrice()).isPositive();
+        var listedQuote = stockService.selectedStockQuote(player, first.getStockKey());
+        assertThat(listedQuote.listingDateText()).isEqualTo(GameCalendar.dateText(first.getListedElapsedDay()));
+        assertThat(listedQuote.companyDetail().foundedText()).doesNotStartWith("1년차");
         var firstCandle = priceRepository
                 .findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, first.getStockKey())
                 .orElseThrow();
@@ -119,7 +124,7 @@ class NpcCompanyListingServiceIntegrationTests {
         player.completeStory();
         player.scheduleStockUnlock(1);
         player.unlockStockContent();
-        player.addSecuritiesCash(10_000_000_000L);
+        player.addCash(10_000_000_000L);
         playerRepository.save(player);
 
         listingService.process(player);
@@ -134,7 +139,19 @@ class NpcCompanyListingServiceIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("data-stock-ipo-dialog")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("청약 판단 지표")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("최근 4개 분기")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("최근 4개 분기")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-stock-ipo-maximum>0주")));
+
+        long oneShareCost = first.getOfferPrice() + NpcIpoSubscriptionService.SUBSCRIPTION_FEE;
+        mockMvc.perform(post("/stocks/account/deposit").sessionAttr("PLAYER_ID", player.getId())
+                        .param("ipoStockKey", first.getStockKey()).param("amount", Long.toString(oneShareCost)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ipoLimit").value("1"));
+        mockMvc.perform(post("/stocks/account/withdraw").sessionAttr("PLAYER_ID", player.getId())
+                        .param("ipoStockKey", first.getStockKey()).param("amount", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ipoLimit").value("0"));
+        mockMvc.perform(post("/stocks/account/deposit").sessionAttr("PLAYER_ID", player.getId())
+                        .param("ipoStockKey", first.getStockKey()).param("amount", "1000000000"))
+                .andExpect(status().isOk());
 
         long cashBefore = player.getSecuritiesCash();
         var subscriptionView = subscriptionService.active(player).orElseThrow();

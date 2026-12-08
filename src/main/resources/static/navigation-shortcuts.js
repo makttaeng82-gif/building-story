@@ -8,11 +8,13 @@ import {
 import {
     BGM_CATALOG,
     PREF_BGM_PLAYLIST,
+    PREF_BGM_VOL,
+    getBgmVolume,
     isBgmShuffle,
     setBgmShuffle,
     getBgmPlaylist,
     saveBgmPlaylist
-} from "./bgm-tracks.js?v=2";
+} from "./bgm-tracks.js?v=3";
 
 const CODE_PATTERN = /^(Key[A-Z]|Digit[0-9])$/;
 const labelFor = (code) => code?.slice(-1) || "";
@@ -240,6 +242,10 @@ export function setupNavigationShortcuts({ isBlocked, syncGamePauseState, onNavi
         });
         prefRanges.forEach((range) => {
             const prefKey = range.dataset.prefRange;
+            if (prefKey === PREF_BGM_VOL) {
+                range.value = String(Math.round(getBgmVolume() * 100));
+                return;
+            }
             try {
                 const saved = Number(window.localStorage.getItem(prefKey));
                 if (Number.isFinite(saved) && saved >= Number(range.min) && saved <= Number(range.max)) {

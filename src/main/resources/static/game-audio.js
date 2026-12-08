@@ -7,7 +7,7 @@ import {
     isBgmShuffle,
     getBgmVolume,
     getBgmPlaylist
-} from "./bgm-tracks.js?v=2";
+} from "./bgm-tracks.js?v=3";
 
 /*
  * 건물주이야기 사운드 엔진.

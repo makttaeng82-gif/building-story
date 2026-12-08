@@ -2,6 +2,8 @@ const STOCK_CHART_PERIOD_KEY = "buildingStory.stockChartPeriod";
 const STOCK_CHART_TOGGLES_KEY = "buildingStory.stockChartToggles";
 const STOCK_CHART_LATEST_CANDLE_KEY = "buildingStory.stockChartLatestCandle";
 const STOCK_CHART_PIN_KEY = "buildingStory.stockChartPin";
+const STOCK_CHART_VIEWPORT_KEY = "buildingStory.stockChartViewport";
+const MIN_ZOOM_BARS = 8;
 
 export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}) {
     const shell = document.querySelector("[data-stock-chart]");
@@ -41,6 +43,9 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     const periodButtons = detail.querySelectorAll("[data-chart-period]");
     const toggleButtons = detail.querySelectorAll("[data-chart-toggle]");
     const rangeLabel = detail.querySelector("[data-chart-range-label]");
+    const dateRangeLabel = detail.querySelector("[data-chart-date-range]");
+    const currentMonth = Number(shell.dataset.currentMonth ?? points.at(-1).monthIndex);
+    detail.querySelector(".stock-chart-gesture-hint").hidden = false;
     const inspector = shell.querySelector("[data-chart-inspector]");
     const latestButton = inspector.querySelector("[data-chart-latest]");
     const newsButton = inspector.querySelector("[data-chart-news-open]");
@@ -49,6 +54,10 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     const newsDialog = document.querySelector("[data-stock-news-dialog]");
     const linkedNewsList = newsDialog.querySelector("[data-stock-chart-news-list]");
     const newsBackButton = newsDialog.querySelector("[data-stock-news-back]");
+    const loadedNewsDetail = newsDialog.querySelector("[data-stock-chart-loaded-detail]");
+    const dialogListeners = new AbortController();
+    let newsRequest;
+    let newsListPosition;
     const eventLayer = chart.querySelector(".chart-event-layer");
     const fairBand = chart.querySelector(".chart-fair-value-band");
     const indexLine = chart.querySelector(".chart-index-line");
@@ -59,6 +68,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     const axisLayer = chart.querySelector(".chart-axis-layer");
     const dateAxisLayer = chart.querySelector(".chart-date-axis-layer");
     const currentPriceLine = chart.querySelector(".current-price-line");
+    const currentAxisLabel = chart.querySelector(".chart-current-axis-label");
     const currentPriceLabel = chart.querySelector(".chart-price-label");
     const avgPriceLine = chart.querySelector(".chart-avg-price-line");
     const avgPriceTag = chart.querySelector(".chart-avg-price-tag");
@@ -82,6 +92,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     const crosshairPriceBackground = chart.querySelector(".chart-crosshair-price-bg");
     const crosshairPrice = chart.querySelector(".chart-crosshair-price");
     const crosshairDate = chart.querySelector(".chart-crosshair-date");
+    const plotClip = chart.querySelector(".chart-plot-clip");
     const legend = shell.querySelector("[data-chart-legend]");
     const fairLegend = legend?.querySelector("[data-chart-legend-fair]");
     const indexLegend = legend?.querySelector("[data-chart-legend-index]");
@@ -95,11 +106,25 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     let period = "73";
     const enabled = new Set(["events"]);
     let visiblePoints = [];
+    let marketReference;
+    let marketOverflow = "";
     let currentScale = { min: 0, max: 1 };
+    let priceLabelYs = [];
     let visibleSpacing = 0;
+    let chartWidth = 860;
+    const plotLeft = 16;
+    let plotRight = 700;
     let selectedCandle = null;
     let pinnedKey = null;
     let inspectedPoint = null;
+    const viewportKey = detached ? STOCK_CHART_VIEWPORT_KEY + ".window" : STOCK_CHART_VIEWPORT_KEY;
+    let monthlyPoints;
+    let viewport = { count: null, end: null, reference: null };
+    let visibleEnd;
+    let drag;
+    let suppressClick = false;
+    let panFrame = 0;
+    let pendingEnd;
 
     try {
         const savedPeriod = settingsStorage.getItem(STOCK_CHART_PERIOD_KEY);
@@ -115,11 +140,15 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         if (pin?.stock === detail.dataset.stockDetail && pin.period === period) {
             pinnedKey = pin.key;
         }
+        const savedViewport = JSON.parse(window.sessionStorage.getItem(viewportKey) || "null");
+        if (savedViewport?.stock === detail.dataset.stockDetail && savedViewport.period === period) {
+            viewport = { count: savedViewport.count, end: savedViewport.end, reference: savedViewport.reference ?? null };
+        }
     } catch {
         // 저장소를 사용할 수 없는 환경에서는 기본 차트 설정을 사용한다.
     }
 
-    periodButtons.forEach((button) => button.classList.toggle("active", button.dataset.chartPeriod === period));
+    updatePeriodButtons();
     toggleButtons.forEach((button) => {
         const active = enabled.has(button.dataset.chartToggle);
         button.classList.toggle("active", active);
@@ -187,21 +216,34 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         });
     }
 
-    function selectedSeries() {
-        if (period === "18" || period === "73") {
-            const count = Number(period);
-            return {
-                calculationPoints: points,
-                points: points.slice(Math.max(0, points.length - count)),
-                interval: "5일봉"
-            };
-        }
-        const monthlyPoints = aggregateMonthly(points);
-        return {
-            calculationPoints: monthlyPoints,
-            points: period === "all" ? monthlyPoints : monthlyPoints.slice(Math.max(0, monthlyPoints.length - 36)),
-            interval: "월봉"
+    const isMonthly = () => period === "219" || period === "all";
+    const activeSeries = () => isMonthly() ? (monthlyPoints ??= aggregateMonthly(points)) : points;
+    const defaultCount = (series) => Math.min(series.length, period === "all" ? series.length : period === "219" ? 36 : Number(period));
+    const minCount = (series) => Math.min(MIN_ZOOM_BARS, defaultCount(series));
+    const candleSpacing = (count) => (plotRight - plotLeft) / Math.max(MIN_ZOOM_BARS, count);
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+    function saveViewport(count, end, series) {
+        viewport = {
+            count: count === defaultCount(series) ? null : count,
+            end: end === series.length ? null : candleKey(series[end - 1]),
+            reference: end === series.length ? null : candleKey(marketReference)
         };
+        try {
+            window.sessionStorage.setItem(viewportKey, JSON.stringify({
+                stock: detail.dataset.stockDetail, period, ...viewport
+            }));
+        } catch {
+            // The viewport still works without session storage.
+        }
+    }
+
+    function updatePeriodButtons() {
+        periodButtons.forEach((button) => {
+            const active = button.dataset.chartPeriod === period;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
+        });
     }
 
     function priceScale(source) {
@@ -209,24 +251,13 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         const rawMax = Math.max(...source.map((point) => point.high));
         const latest = source[source.length - 1];
         const paddingRatio = period === "18" ? 0.10 : period === "73" ? 0.08 : 0.05;
-        const minimumSpanRatio = period === "18" ? 0.025 : period === "73" ? 0.06 : 0.12;
+        const minimumSpanRatio = period === "18" ? 0.025 : period === "73" ? 0.05 : 0.12;
         const rawSpan = Math.max(1, rawMax - rawMin);
         const targetSpan = Math.max(rawSpan * (1 + paddingRatio * 2), latest.close * minimumSpanRatio, 1);
         const midpoint = (rawMin + rawMax) / 2;
-        const preliminaryMin = Math.max(0, midpoint - targetSpan / 2);
-        const preliminaryMax = midpoint + targetSpan / 2;
-        const step = nicePriceStep((preliminaryMax - preliminaryMin) / 4);
-        let max = Math.ceil(preliminaryMax / step) * step;
-        let min = max - step * 4;
-        if (min > preliminaryMin) {
-            min = Math.floor(preliminaryMin / step) * step;
-            max = min + step * 4;
-        }
-        if (min < 0) {
-            min = 0;
-            max = step * 4;
-        }
-        return { min, max, step };
+        const min = Math.max(0, midpoint - targetSpan / 2);
+        const max = min + targetSpan;
+        return { min, max, step: nicePriceStep((max - min) / 6) };
     }
 
     function nicePriceStep(rawStep) {
@@ -251,13 +282,16 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
 
     function averagePoints(source, windowSize, min, max) {
         return source.filter((point) => point[`average${windowSize}`] !== null)
-                .map((point) => `${point.x},${clippedChartY(point[`average${windowSize}`], min, max).toFixed(1)}`)
+                .map((point) => `${point.x},${chartY(point[`average${windowSize}`], min, max).toFixed(1)}`)
                 .join(" ");
+    }
+
+    function marketRatio(point) {
+        return point.index / Math.max(1, marketReference.index);
     }
 
     function updateLegend(point) {
         if (!legend || !point) return;
-        const baseIndex = Math.max(1, visiblePoints[0].index);
         const monthly = period === "219" || period === "all";
         const showShort = enabled.has("average") && point.average5 !== null;
         const showLong = enabled.has("average") && point.average20 !== null;
@@ -266,7 +300,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         shortLegend.toggleAttribute("hidden", !showShort);
         longLegend.toggleAttribute("hidden", !showLong);
         fairLegend.textContent = `적정가 ${formatChartPrice(fairLow)} - ${formatChartPrice(fairHigh)}`;
-        indexLegend.textContent = `시장 ${formatPercent((point.index - baseIndex) * 100 / baseIndex)}`;
+        indexLegend.textContent = `시장 환산 ${formatPercent((marketRatio(point) - 1) * 100)} · ${marketReference.date} 기준${marketOverflow}`;
         shortLegend.textContent = `MA5${monthly ? "월" : ""} ${formatChartPrice(point.average5 || 0)}`;
         longLegend.textContent = `MA20${monthly ? "월" : ""} ${formatChartPrice(point.average20 || 0)}`;
         legend.toggleAttribute("hidden", !enabled.has("fair") && !enabled.has("index") && !showShort && !showLong);
@@ -275,9 +309,9 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     function updateInspector(point) {
         if (!inspector || !point) return;
         inspectedPoint = point;
-        inspector.querySelector("[data-chart-date]").textContent = point.date;
+        inspector.querySelector("[data-chart-date]").textContent = inspectorDate(point);
         const change = inspector.querySelector("[data-chart-change]");
-        change.textContent = point.changeText;
+        change.textContent = isMonthly() ? point.changeText : `시가 대비 ${point.changeText}`;
         change.className = point.changeDirection ?? (point.close > point.open ? "up" : point.close < point.open ? "down" : "flat");
         inspector.querySelector("[data-chart-open]").textContent = point.openText;
         inspector.querySelector("[data-chart-high]").textContent = point.highText;
@@ -287,22 +321,98 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         factors.textContent = point.factorText;
         factors.hidden = !point.factorText;
         const title = point.news.length === 1 ? point.news[0].title : "";
-        newsButton.hidden = point.news.length === 0;
-        newsButton.textContent = title || `연결 뉴스 ${point.news.length}건`;
+        const events = candleEventLabels(point);
+        newsButton.hidden = point.news.length === 0 && !events.length;
+        newsButton.textContent = events.length ? "봉 사건 보기" : title || `연결 뉴스 ${point.news.length}건`;
         newsButton.title = title;
         updateLegend(point);
     }
 
+    function candleEventLabels(point) {
+        return [point.earnings ? "분기 실적 발표" : "", point.dividend ? "배당 지급" : ""].filter(Boolean);
+    }
+
+    function newsText(tag, value) {
+        const element = document.createElement(tag);
+        element.textContent = value;
+        return element;
+    }
+
+    async function openStoredNews(article, button) {
+        newsRequest?.abort();
+        const request = new AbortController();
+        newsRequest = request;
+        const heading = newsDialog.querySelector("[data-stock-news-heading]");
+        newsListPosition = { top: linkedNewsList.scrollTop, button, heading: heading.textContent };
+        heading.textContent = "뉴스 상세";
+        linkedNewsList.hidden = true;
+        loadedNewsDetail.replaceChildren(newsText("h3", article.title), newsText("p", "본문을 불러오는 중입니다."));
+        loadedNewsDetail.hidden = false;
+        newsBackButton.hidden = false;
+        newsBackButton.focus();
+        try {
+            const response = await fetch(`/stocks/news/${encodeURIComponent(article.id)}`, { signal: request.signal });
+            if (response.status === 404) {
+                loadedNewsDetail.replaceChildren(newsText("h3", article.title), newsText("p", "보관된 본문이 없습니다."));
+                return;
+            }
+            if (!response.ok) throw new Error("News detail request failed");
+            const story = await response.json();
+            if (request.signal.aborted) return;
+            const meta = newsText("div", [story.categoryText, story.directionLabel, story.scopeText, story.source]
+                .filter(Boolean).join(" · "));
+            meta.className = "stock-news-detail-meta";
+            loadedNewsDetail.replaceChildren(meta, newsText("h3", story.title),
+                newsText("p", story.firstParagraph), newsText("p", story.secondParagraph),
+                newsText("p", story.effectText));
+        } catch {
+            if (!request.signal.aborted) {
+                loadedNewsDetail.replaceChildren(newsText("h3", article.title), newsText("p", "본문을 불러오지 못했습니다."));
+            }
+        }
+    }
+
+    newsBackButton.addEventListener("click", () => {
+        if (!newsListPosition || loadedNewsDetail.hidden) return;
+        newsRequest?.abort();
+        newsDialog.querySelector("[data-stock-news-heading]").textContent = newsListPosition.heading;
+        linkedNewsList.hidden = false;
+        linkedNewsList.scrollTop = newsListPosition.top;
+        newsListPosition.button.focus({ preventScroll: true });
+        newsListPosition = null;
+        loadedNewsDetail.hidden = true;
+        newsBackButton.hidden = true;
+    }, { signal: dialogListeners.signal });
+    newsDialog.addEventListener("close", () => {
+        newsRequest?.abort();
+        newsListPosition = null;
+        loadedNewsDetail.hidden = true;
+    }, { signal: dialogListeners.signal });
+
     function openLinkedNews(point) {
-        if (!point?.news.length) return;
-        const single = point.news.length === 1 && newsItems.get(point.news[0].id);
+        if (!point) return;
+        const events = candleEventLabels(point);
+        if (!point.news.length && !events.length) return;
+        const single = !events.length && point.news.length === 1 && newsItems.get(point.news[0].id);
         if (single) {
             single.click();
             return;
         }
+        loadedNewsDetail.hidden = true;
         newsDialog.querySelectorAll("[data-stock-news-detail]").forEach((article) => { article.hidden = true; });
-        newsDialog.querySelector("[data-stock-news-heading]").textContent = `연결 뉴스 ${point.news.length}건`;
-        linkedNewsList.replaceChildren(...point.news.map((article) => {
+        newsDialog.querySelector("[data-stock-news-heading]").textContent = events.length
+            ? "봉 사건" : `연결 뉴스 ${point.news.length}건`;
+        const eventRows = events.map((label) => {
+            const row = document.createElement("li");
+            const category = document.createElement("span");
+            category.className = "stock-news-kind";
+            category.textContent = "사건";
+            const summary = document.createElement("span");
+            summary.textContent = label;
+            row.append(category, document.createElement("span"), summary);
+            return row;
+        });
+        linkedNewsList.replaceChildren(...eventRows, ...point.news.map((article) => {
             const row = document.createElement("li");
             const badge = document.createElement("span");
             badge.className = `stock-news-kind ${article.kind}`;
@@ -310,13 +420,11 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const date = document.createElement("span");
             date.textContent = article.date;
             const feedItem = newsItems.get(article.id);
-            const headline = document.createElement(feedItem ? "button" : "span");
+            const headline = document.createElement("button");
             headline.textContent = article.title;
-            if (feedItem) {
-                headline.type = "button";
-                headline.dataset.articleId = article.id;
-                headline.addEventListener("click", () => feedItem.click());
-            }
+            headline.type = "button";
+            headline.dataset.articleId = article.id;
+            headline.addEventListener("click", () => feedItem ? feedItem.click() : openStoredNews(article, headline));
             row.append(badge, date, headline);
             return row;
         }));
@@ -326,6 +434,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         newsDialog.showModal();
         onNewsOpen();
         newsDialog.querySelector("[data-stock-news-close]")?.focus();
+        if (!events.length && point.news.length === 1) linkedNewsList.querySelector("button")?.click();
     }
 
     function selectCandle(point) {
@@ -361,7 +470,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     }
 
     function showPinnedCandle(point) {
-        latestButton.hidden = !point;
+        latestButton.hidden = !point && viewport.end === null;
         hideCrosshair();
         selectCandle(point);
         updateInspector(point ?? visiblePoints.at(-1));
@@ -371,6 +480,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         eventLayer.replaceChildren();
         if (!enabled.has("events")) return;
         const namespace = "http://www.w3.org/2000/svg";
+        let lastBadge;
         visiblePoints.forEach((point) => {
             const eventCodes = [];
             if (point.news.length > 0) eventCodes.push("N");
@@ -378,23 +488,27 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             if (point.dividend) eventCodes.push("D");
             if (eventCodes.length === 0) return;
             const primaryCode = eventCodes[0];
+            const eventCount = point.news.length + Number(point.earnings) + Number(point.dividend);
+            const markerY = Math.max(14, point.highY - 13);
+            const compact = lastBadge && point.x - lastBadge.x < 25 && Math.abs(markerY - lastBadge.y) < 15;
+            if (!compact) lastBadge = { x: point.x, y: markerY };
             const marker = document.createElementNS(namespace, "g");
             marker.classList.add("chart-event-marker", `chart-event-${primaryCode.toLowerCase()}`);
-            if (eventCodes.length > 1) marker.classList.add("chart-event-multiple");
-            marker.setAttribute("transform", `translate(${point.x},${Math.max(16, point.highY - 13)})`);
+            if (eventCount > 1 && !compact) marker.classList.add("chart-event-multiple");
+            marker.setAttribute("transform", `translate(${point.x},${compact ? Math.max(24, point.highY - 4) : markerY})`);
             const circle = document.createElementNS(namespace, "circle");
-            circle.setAttribute("r", eventCodes.length > 1 ? "7" : "6");
+            circle.setAttribute("r", compact ? "3" : eventCount > 1 ? "9" : "6");
             const text = document.createElementNS(namespace, "text");
             text.setAttribute("y", "3");
-            text.textContent = eventCodes.length > 1 ? `${primaryCode}·${eventCodes.length}` : primaryCode;
+            text.textContent = eventCount > 1 ? `${primaryCode}·${Math.min(99, eventCount)}` : primaryCode;
             const title = document.createElementNS(namespace, "title");
             const descriptions = [];
             if (point.news.length > 0) descriptions.push(
                 point.news.length === 1 ? point.news[0].title : `연결 뉴스 ${point.news.length}건`);
-            if (point.earnings) descriptions.push("분기 실적 발표");
-            if (point.dividend) descriptions.push("배당 지급");
+            descriptions.push(...candleEventLabels(point));
             title.textContent = descriptions.join(" · ");
-            marker.append(title, circle, text);
+            marker.append(title, circle);
+            if (!compact) marker.append(text);
             marker.addEventListener("mouseenter", () => {
                 if (pinnedKey !== null) return;
                 selectCandle(point);
@@ -409,25 +523,23 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         });
     }
 
-    function drawAxes(min, max, occupiedLabelYs) {
+    function drawAxes({ min, max, step }, occupiedLabelYs) {
         const namespace = "http://www.w3.org/2000/svg";
         gridLayer.replaceChildren();
         axisLayer.replaceChildren();
-        for (let index = 0; index < 5; index += 1) {
-            const ratio = index / 4;
-            const y = 24 + ratio * 220;
-            const value = max - (max - min) * ratio;
+        for (let value = Math.ceil(min / step) * step; value <= max; value += step) {
+            const y = chartY(value, min, max);
             const line = document.createElementNS(namespace, "line");
             line.classList.add("chart-grid-line");
-            line.setAttribute("x1", "20");
-            line.setAttribute("x2", "700");
+            line.setAttribute("x1", plotLeft);
+            line.setAttribute("x2", plotRight);
             line.setAttribute("y1", y.toFixed(1));
             line.setAttribute("y2", y.toFixed(1));
             gridLayer.append(line);
             if (!occupiedLabelYs.some((occupiedY) => Math.abs(occupiedY - y) < 13)) {
                 const label = document.createElementNS(namespace, "text");
                 label.classList.add("chart-axis-label");
-                label.setAttribute("x", "710");
+                label.setAttribute("x", plotRight + 10);
                 label.setAttribute("y", (y + 4).toFixed(1));
                 label.textContent = formatChartPrice(value);
                 axisLayer.append(label);
@@ -437,7 +549,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
 
     function drawDateAxis(source) {
         const namespace = "http://www.w3.org/2000/svg";
-        const tickCount = period === "18" ? 4 : 5;
+        const tickCount = Math.max(2, Math.min(8, Math.floor((plotRight - plotLeft) / 110)));
         const indices = new Set();
         for (let index = 0; index < tickCount; index += 1) {
             indices.add(Math.round(index * (source.length - 1) / Math.max(1, tickCount - 1)));
@@ -447,21 +559,37 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const point = source[index];
             const label = document.createElementNS(namespace, "text");
             label.classList.add("chart-date-label");
-            label.setAttribute("x", Math.max(46, point.x).toFixed(1));
+            label.setAttribute("x", dateLabelX(point.x));
             label.setAttribute("y", "282");
             label.setAttribute("text-anchor", "middle");
-            if (period === "219" || period === "all") {
-                const daysAgo = source[source.length - 1].elapsedDays - point.elapsedDays;
-                const month = ((point.monthIndex % 12) + 12) % 12 + 1;
-                label.textContent = daysAgo >= 330 ? `${Math.round(daysAgo / 365)}년 전` : `${month}월`;
-            } else {
-                label.textContent = point.date;
-            }
+            label.textContent = axisDate(point);
             dateAxisLayer.append(label);
+            const line = document.createElementNS(namespace, "line");
+            line.classList.add("chart-grid-line", "chart-grid-date");
+            line.setAttribute("x1", point.x);
+            line.setAttribute("x2", point.x);
+            line.setAttribute("y1", "24");
+            line.setAttribute("y2", "244");
+            gridLayer.append(line);
         });
     }
 
-    function drawExtremes(source, currentY) {
+    function axisDate(point) {
+        if (!isMonthly()) return point.date;
+        const month = ((point.monthIndex % 12) + 12) % 12 + 1;
+        const year = Math.floor(point.monthIndex / 12) + 1;
+        return year > 0 ? `${year}년 ${month}월` : `시작 전 ${-point.monthIndex}개월`;
+    }
+
+    function inspectorDate(point) {
+        return axisDate(point) + (isMonthly() && point.monthIndex === currentMonth ? " · 진행 중" : "");
+    }
+
+    function dateLabelX(x) {
+        return Math.max(plotLeft + 40, Math.min(plotRight - 40, x)).toFixed(1);
+    }
+
+    function drawPriceMarkers(source) {
         const highest = source.reduce((result, point) => point.high > result.high ? point : result, source[0]);
         const lowest = source.reduce((result, point) => point.low < result.low ? point : result, source[0]);
         const highY = clippedChartY(highest.high, currentScale.min, currentScale.max);
@@ -471,41 +599,103 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         lowLine.setAttribute("y1", lowY.toFixed(1));
         lowLine.setAttribute("y2", lowY.toFixed(1));
 
-        const occupied = [currentY];
+        const close = points.at(-1).close;
+        const { min, max } = currentScale;
+        const above = close > max;
+        const below = close < min;
+        const currentY = clippedChartY(close, min, max);
+        currentPriceLine.setAttribute("y1", currentY.toFixed(1));
+        currentPriceLine.setAttribute("y2", currentY.toFixed(1));
+        setSvgHidden(currentPriceLine, above || below);
+        const sameHigh = close === highest.high;
+        const sameLow = close === lowest.low;
+        const occupied = [];
         const place = (group, valueY, value, prefix, collisionDirection) => {
             let labelY = Math.max(24, Math.min(244, valueY));
             while (occupied.some((occupiedY) => Math.abs(labelY - occupiedY) < 17)) {
-                labelY = Math.max(24, Math.min(244, labelY + collisionDirection * 18));
-                if (labelY === 24 || labelY === 244) break;
+                const nextY = labelY + collisionDirection * 18;
+                if (nextY < 24 || nextY > 244) collisionDirection *= -1;
+                labelY += collisionDirection * 18;
             }
             const background = group.querySelector("rect");
             const text = group.querySelector("text");
+            const leader = group.querySelector("path");
+            leader.setAttribute("d", `M${plotRight} ${valueY}h2L${plotRight + 6} ${labelY}`);
             background.setAttribute("y", (labelY - 8).toFixed(1));
             text.setAttribute("y", (labelY + 4).toFixed(1));
             text.textContent = `${prefix} ${formatChartPrice(value)}`;
+            text.style.removeProperty("font-size");
+            const available = chartWidth - plotRight - 24;
+            const textWidth = text.getComputedTextLength();
+            if (textWidth > available) {
+                text.style.fontSize = `${parseFloat(getComputedStyle(text).fontSize) * available / textWidth}px`;
+            }
+            background.setAttribute("width", Math.min(available, Math.ceil(textWidth)) + 12);
             occupied.push(labelY);
             return labelY;
         };
-        const highLabelY = place(highAxisLabel, highY, highest.high, "고", 1);
-        const lowLabelY = place(lowAxisLabel, lowY, lowest.low, "저", -1);
-        return { highLabelY, lowLabelY };
+        const currentPrefix = above ? "↑ 현재가" : below ? "↓ 현재가"
+            : sameHigh && !sameLow ? "현재가·고가" : sameLow && !sameHigh ? "현재가·저가" : "현재가";
+        place(currentAxisLabel, currentY, close, currentPrefix, 1);
+        setSvgHidden(highAxisLabel, sameHigh);
+        setSvgHidden(highLine, sameHigh);
+        if (!sameHigh) place(highAxisLabel, highY, highest.high, "고가", 1);
+        const showLow = !sameLow && highest.high !== lowest.low;
+        setSvgHidden(lowAxisLabel, !showLow);
+        setSvgHidden(lowLine, !showLow);
+        if (showLow) place(lowAxisLabel, lowY, lowest.low, "저가", -1);
+        return occupied;
+    }
+
+    function layoutPlot() {
+        chartWidth = chart.clientWidth || chartWidth;
+        plotRight = chartWidth - (chartWidth < 500 ? 98 : 118);
+        chart.setAttribute("viewBox", `0 0 ${chartWidth} 300`);
+        [plotClip, fairBand].forEach((rect) => {
+            rect.setAttribute("x", plotLeft);
+            rect.setAttribute("width", plotRight - plotLeft);
+        });
+        [currentPriceLine, avgPriceLine, highLine, lowLine, crosshairX].forEach((line) => {
+            line.setAttribute("x1", plotLeft);
+            line.setAttribute("x2", plotRight);
+        });
+        [highAxisLabel, lowAxisLabel, currentAxisLabel].forEach((group) => {
+            group.querySelector("rect").setAttribute("x", plotRight + 6);
+            group.querySelector("text").setAttribute("x", plotRight + 12);
+        });
+        crosshairPriceBackground.setAttribute("x", plotRight + 4);
+        crosshairPriceBackground.setAttribute("width", chartWidth - plotRight - 8);
+        crosshairPrice.setAttribute("x", plotRight + 10);
     }
 
     function render() {
-        const selection = selectedSeries();
-        visiblePoints = selection.points;
+        layoutPlot();
+        hideCrosshair();
+        const series = activeSeries();
+        const count = clamp(viewport.count ?? defaultCount(series), minCount(series), defaultCount(series));
+        const savedEnd = viewport.end === null ? 0 : series.findIndex((point) => candleKey(point) === viewport.end) + 1;
+        visibleEnd = clamp(savedEnd || series.length, count, series.length);
+        marketReference = (visibleEnd < series.length && viewport.reference !== null
+            ? series.find((point) => candleKey(point) === viewport.reference) : null)
+            ?? series[series.length - defaultCount(series)];
+        if (viewport.end !== null && (visibleEnd === series.length || viewport.reference === null)) {
+            saveViewport(count, visibleEnd, series);
+        }
+        visiblePoints = series.slice(visibleEnd - count, visibleEnd);
         currentScale = priceScale(visiblePoints);
         const { min, max } = currentScale;
-        averageValues(selection.calculationPoints, 5);
-        averageValues(selection.calculationPoints, 20);
-        visibleSpacing = visiblePoints.length <= 1 ? 0 : 630 / (visiblePoints.length - 1);
-        const candleWidth = Math.max(2, Math.min(8, visibleSpacing * 0.55));
+        if (series[0].average5 === undefined) {
+            averageValues(series, 5);
+            averageValues(series, 20);
+        }
+        visibleSpacing = candleSpacing(visiblePoints.length);
+        const candleWidth = Math.min(viewport.count !== null || period === "18" ? 30 : period === "73" ? 14 : 24, visibleSpacing * 0.62);
         const visibleElements = new Set(visiblePoints.map((point) => point.element));
         points.forEach((point) => point.element.classList.toggle("chart-candle-hidden", !visibleElements.has(point.element)));
         visiblePoints.forEach((point, index) => {
             point.element.classList.toggle("candle-up", point.close >= point.open);
             point.element.classList.toggle("candle-down", point.close < point.open);
-            point.x = 36 + visibleSpacing * index;
+            point.x = plotRight - visibleSpacing * (visiblePoints.length - index - 0.5);
             point.highY = chartY(point.high, min, max);
             const lowY = chartY(point.low, min, max);
             const openY = chartY(point.open, min, max);
@@ -519,15 +709,11 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             body.setAttribute("x", (point.x - candleWidth / 2).toFixed(1));
             body.setAttribute("width", candleWidth.toFixed(1));
             body.setAttribute("y", Math.min(openY, point.closeY).toFixed(1));
-            body.setAttribute("height", Math.max(2, Math.abs(openY - point.closeY)).toFixed(1));
+            body.setAttribute("height", Math.max(1, Math.abs(openY - point.closeY)).toFixed(1));
         });
 
         const latest = visiblePoints[visiblePoints.length - 1];
-        const currentY = chartY(latest.close, min, max);
-        currentPriceLine.setAttribute("y1", currentY.toFixed(1));
-        currentPriceLine.setAttribute("y2", currentY.toFixed(1));
-        currentPriceLabel.setAttribute("y", currentY.toFixed(1));
-        currentPriceLabel.textContent = latest.closeText;
+        const atLatest = visibleEnd === series.length;
         if (avgPriceLine && avgPriceTag && avgBuyPrice > 0) {
             const inRange = avgBuyPrice >= min && avgBuyPrice <= max;
             setSvgHidden(avgPriceLine, !inRange);
@@ -554,11 +740,15 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             if (avgPriceTag) setSvgHidden(avgPriceTag, true);
         }
         drawLimitOrderLines(min, max);
-        renderTechnicalSignals();
-        rangeLabel.textContent = `최근 ${visiblePoints.length}개 · ${selection.interval}`;
+        const minBars = minCount(series);
+        const maxBars = defaultCount(series);
+        const zoomRange = minBars === maxBars ? "확대 범위 없음" : `확대 범위 ${minBars}~${maxBars}봉`;
+        rangeLabel.textContent = `현재 ${count}봉 · ${isMonthly() ? "월봉" : "5일봉"} · ${zoomRange}${atLatest ? "" : " · 과거 구간"}`;
+        dateRangeLabel.textContent = count > 1
+            ? `${axisDate(visiblePoints[0])} ~ ${inspectorDate(latest)}` : inspectorDate(latest);
+        priceLabelYs = drawPriceMarkers(visiblePoints);
+        drawAxes(currentScale, priceLabelYs);
         drawDateAxis(visiblePoints);
-        const extremeLabels = drawExtremes(visiblePoints, currentY);
-        drawAxes(min, max, [currentY, extremeLabels.highLabelY, extremeLabels.lowLabelY]);
 
         if (enabled.has("fair") && fairLow > 0 && fairHigh > 0) {
             const visibleFairLow = Math.max(min, fairLow);
@@ -581,13 +771,16 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             setSvgHidden(fairLowerIndicator, true);
         }
 
+        marketOverflow = "";
         if (enabled.has("index") && visiblePoints.length > 1) {
-            const baseClose = visiblePoints[0].close;
-            const baseIndex = Math.max(1, visiblePoints[0].index);
             setSvgHidden(indexLine, false);
-            indexLine.setAttribute("points", visiblePoints.map((point) => {
-                const comparablePrice = baseClose * point.index / baseIndex;
-                return `${point.x.toFixed(1)},${clippedChartY(comparablePrice, min, max).toFixed(1)}`;
+            const marketPrices = visiblePoints.map((point) => marketReference.close * marketRatio(point));
+            const outside = (marketPrices.some((price) => price > max) ? "↑" : "")
+                + (marketPrices.some((price) => price < min) ? "↓" : "");
+            if (outside) marketOverflow = ` · 시장선 축 밖 ${outside}`;
+            indexLine.setAttribute("points", visiblePoints.map((point, index) => {
+                const comparablePrice = marketPrices[index];
+                return `${point.x.toFixed(1)},${chartY(comparablePrice, min, max).toFixed(1)}`;
             }).join(" "));
         } else {
             setSvgHidden(indexLine, true);
@@ -611,68 +804,88 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         limitOrdersLayer.replaceChildren();
         if (!limitOrders.length) return;
         const svgNs = "http://www.w3.org/2000/svg";
-        limitOrders.forEach((order, idx) => {
-            const cls = order.type === "TAKE_PROFIT" ? "limit-profit"
-                    : order.type === "STOP_LOSS" ? "limit-loss" : "limit-buy";
-            const inRange = order.price >= min && order.price <= max;
-            const g = document.createElementNS(svgNs, "g");
-            g.setAttribute("class", `chart-limit-order ${cls}`);
-            const textLabel = `${inRange ? "" : (order.price > max ? "↑ " : "↓ ")}${order.label} ${formatChartPrice(order.price)}`;
-            if (inRange) {
-                const y = chartY(order.price, min, max);
-                const line = document.createElementNS(svgNs, "line");
-                line.setAttribute("x1", "20");
-                line.setAttribute("x2", "700");
-                line.setAttribute("y1", y.toFixed(1));
-                line.setAttribute("y2", y.toFixed(1));
-                g.appendChild(line);
-
-                const rectY = Math.max(24, Math.min(226, y - 18));
-                const rect = document.createElementNS(svgNs, "rect");
-                rect.setAttribute("x", "528");
-                rect.setAttribute("y", rectY.toFixed(1));
-                rect.setAttribute("width", "168");
-                rect.setAttribute("height", "16");
-                rect.setAttribute("rx", "4");
-                const text = document.createElementNS(svgNs, "text");
-                text.setAttribute("x", "690");
-                text.setAttribute("y", (rectY + 11.5).toFixed(1));
-                text.setAttribute("text-anchor", "end");
-                text.textContent = textLabel;
-                g.append(rect, text);
-            } else {
-                const isAbove = order.price > max;
-                const rectY = isAbove ? (26 + idx * 19) : (226 - idx * 19);
-                const rect = document.createElementNS(svgNs, "rect");
-                rect.setAttribute("x", "528");
-                rect.setAttribute("y", String(rectY));
-                rect.setAttribute("width", "168");
-                rect.setAttribute("height", "16");
-                rect.setAttribute("rx", "4");
-                const text = document.createElementNS(svgNs, "text");
-                text.setAttribute("x", "690");
-                text.setAttribute("y", String(rectY + 11.5));
-                text.setAttribute("text-anchor", "end");
-                text.textContent = textLabel;
-                g.append(rect, text);
+        const orderText = (order) => `${order.label} ${formatChartPrice(order.price)}`;
+        const above = [];
+        const below = [];
+        const byPrice = new Map();
+        limitOrders.forEach((order) => {
+            if (order.price > max) above.push(order);
+            else if (order.price < min) below.push(order);
+            else {
+                if (!byPrice.has(order.price)) byPrice.set(order.price, []);
+                byPrice.get(order.price).push(order);
             }
+        });
+        const orderClass = (orders) => orders.every(({ type }) => type === "TAKE_PROFIT") ? "limit-profit"
+            : orders.every(({ type }) => type === "STOP_LOSS") ? "limit-loss" : "limit-buy";
+        const group = (orders) => {
+            const g = document.createElementNS(svgNs, "g");
+            g.setAttribute("class", `chart-limit-order ${orderClass(orders)}`);
             limitOrdersLayer.appendChild(g);
+            return g;
+        };
+        const labels = [...byPrice].sort(([left], [right]) => right - left).map(([price, orders]) => {
+            const y = chartY(price, min, max);
+            const line = document.createElementNS(svgNs, "line");
+            line.setAttribute("x1", plotLeft);
+            line.setAttribute("x2", plotRight);
+            line.setAttribute("y1", y.toFixed(1));
+            line.setAttribute("y2", y.toFixed(1));
+            group(orders).append(line);
+            return { y, orders, text: orders.length === 1 ? orderText(orders[0]) : `예약 ${orders.length}건 · ${formatChartPrice(price)}` };
+        });
+        if (above.length) labels.unshift({ y: 24, orders: above, text: `↑ 범위 밖 예약 ${above.length}건` });
+        if (below.length) labels.push({ y: 226, orders: below, text: `↓ 범위 밖 예약 ${below.length}건` });
+        const labelGap = 18;
+        const maxLabels = Math.floor((226 - 24) / labelGap) + 1;
+        if (labels.length > maxLabels) {
+            const end = below.length ? 1 : 0;
+            const folded = labels.splice(maxLabels - 1 - end, labels.length - maxLabels + 1);
+            const orders = folded.flatMap((label) => label.orders);
+            labels.splice(maxLabels - 1 - end, 0, { y: folded[0].y, orders, text: `다른 예약 ${orders.length}건` });
+        }
+        let nextY = 24;
+        labels.forEach((label, index) => {
+            const y = clamp(label.y - 17, nextY, 226 - (labels.length - index - 1) * labelGap);
+            nextY = y + labelGap;
+            const g = group(label.orders);
+            const title = document.createElementNS(svgNs, "title");
+            title.textContent = label.orders.map(orderText).join(" · ");
+            const rect = document.createElementNS(svgNs, "rect");
+            rect.setAttribute("x", plotRight - Math.min(plotRight - plotLeft, 168));
+            rect.setAttribute("y", y);
+            rect.setAttribute("width", Math.min(plotRight - plotLeft, 168) - 4);
+            rect.setAttribute("height", "16");
+            rect.setAttribute("rx", "4");
+            const text = document.createElementNS(svgNs, "text");
+            text.setAttribute("x", plotRight - 10);
+            text.setAttribute("y", y + 11.5);
+            text.setAttribute("text-anchor", "end");
+            text.textContent = label.text;
+            g.append(title, rect, text);
         });
     }
 
     function computeRsi(source, windowSize = 14) {
         if (source.length <= windowSize) return null;
-        let gains = 0;
-        let losses = 0;
-        const start = source.length - windowSize;
-        for (let i = start; i < source.length; i++) {
+        let averageGain = 0;
+        let averageLoss = 0;
+        for (let i = 1; i <= windowSize; i++) {
             const diff = source[i].close - source[i - 1].close;
-            if (diff > 0) gains += diff;
-            else losses -= diff;
+            averageGain += Math.max(diff, 0);
+            averageLoss += Math.max(-diff, 0);
         }
-        if (gains === 0 && losses === 0) return 50;
-        if (losses === 0) return 100;
-        const rs = (gains / windowSize) / (losses / windowSize);
+        averageGain /= windowSize;
+        averageLoss /= windowSize;
+        // Seed Wilder's averages with the first window, then smooth each new change.
+        for (let i = windowSize + 1; i < source.length; i++) {
+            const diff = source[i].close - source[i - 1].close;
+            averageGain += (Math.max(diff, 0) - averageGain) / windowSize;
+            averageLoss += (Math.max(-diff, 0) - averageLoss) / windowSize;
+        }
+        if (averageGain === 0 && averageLoss === 0) return 50;
+        if (averageLoss === 0) return 100;
+        const rs = averageGain / averageLoss;
         return Math.round(100 - (100 / (1 + rs)));
     }
 
@@ -723,25 +936,12 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         // 2. RSI (14봉)
         const rsi = computeRsi(points, 14);
         if (rsi !== null) {
-            if (rsi <= 30) {
-                signals.push({
-                    label: `💧 과매도 RSI ${rsi}`,
-                    tone: "buy",
-                    title: "최근 단기 낙폭이 과도한 구간입니다 · 적정가 대비 저평가라면 기술적 반등을 노려볼 수 있습니다"
-                });
-            } else if (rsi >= 70) {
-                signals.push({
-                    label: `🔥 과매수 RSI ${rsi}`,
-                    tone: "hot",
-                    title: "최근 단기 상승이 가파른 과열 구간입니다 · 분할 익절이나 추격 매수 주의가 필요합니다"
-                });
-            } else {
-                signals.push({
-                    label: `RSI ${rsi}`,
-                    tone: "neutral",
-                    title: "최근 14봉 상대강도지수입니다 (30 이하 과매도 · 70 이상 과매수)"
-                });
-            }
+            const zone = rsi <= 30 ? "과매도" : rsi >= 70 ? "과매수" : "";
+            signals.push({
+                label: `RSI(14) ${rsi}${zone ? ` · ${zone}` : ""}`,
+                tone: zone ? "hot" : "neutral",
+                title: "와일더 방식으로 상승·하락의 강도를 계산합니다. 과매수·과매도는 추세 반전을 뜻하지 않습니다."
+            });
         }
 
         // 3. 적정가 밴드 대비 위치
@@ -763,14 +963,20 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
 
         // 4. 최근 1년(73봉) 신고가 / 저점권
         const yearSlice = points.slice(-73);
-        if (yearSlice.length >= 10) {
+        if (yearSlice.length === 73) {
             const periodHigh = Math.max(...yearSlice.map((p) => p.high));
             const periodLow = Math.min(...yearSlice.map((p) => p.low));
-            if (lastClose >= periodHigh * 0.995) {
+            if (last.high > Math.max(...yearSlice.slice(0, -1).map((p) => p.high))) {
                 signals.push({
                     label: "🏆 1년 신고가",
                     tone: "up",
-                    title: "최근 1년 구간 최고가 수준을 돌파·유지하고 있습니다"
+                    title: "최신 5일봉 고가가 최근 1년의 이전 고가를 넘어섰습니다"
+                });
+            } else if (lastClose >= periodHigh * 0.995) {
+                signals.push({
+                    label: "1년 고점권",
+                    tone: "up-soft",
+                    title: "현재가가 최근 1년 최고가의 0.5% 이내에 있습니다"
                 });
             } else if (periodHigh > periodLow * 1.08 && lastClose <= periodLow * 1.03) {
                 signals.push({
@@ -781,11 +987,14 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             }
         }
 
-        signalsContainer.replaceChildren(...signals.map((sig) => {
+        const heading = document.createElement("span");
+        heading.className = "chart-signals-heading";
+        heading.textContent = "최신 5일봉 신호";
+        signalsContainer.replaceChildren(...(signals.length ? [heading] : []), ...signals.map((sig) => {
             const chip = document.createElement("span");
             chip.className = `chart-signal-chip tone-${sig.tone}`;
             chip.textContent = sig.label;
-            chip.title = sig.title;
+            chip.title = `5일봉 기준 · ${sig.title}`;
             return chip;
         }));
     }
@@ -825,9 +1034,11 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
 
     periodButtons.forEach((button) => {
         button.addEventListener("click", () => {
-            if (period !== button.dataset.chartPeriod && pinnedKey !== null) setPinnedCandle(null);
+            if (pinnedKey !== null) setPinnedCandle(null);
             period = button.dataset.chartPeriod;
-            periodButtons.forEach((item) => item.classList.toggle("active", item === button));
+            const series = activeSeries();
+            saveViewport(defaultCount(series), series.length, series);
+            updatePeriodButtons();
             saveChartSettings();
             render();
         });
@@ -849,12 +1060,14 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     });
     latestButton.addEventListener("click", () => {
         setPinnedCandle(null);
+        const series = activeSeries();
+        if (visibleEnd !== series.length) setVisibleWindow(visiblePoints.length, series.length, series);
         chart.focus();
     });
     function chartPointer(event) {
         const bounds = chart.getBoundingClientRect();
         return {
-            x: (event.clientX - bounds.left) * 860 / Math.max(1, bounds.width),
+            x: (event.clientX - bounds.left) * chartWidth / Math.max(1, bounds.width),
             y: (event.clientY - bounds.top) * 300 / Math.max(1, bounds.height)
         };
     }
@@ -862,27 +1075,118 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         return visiblePoints.reduce((best, point) =>
             Math.abs(point.x - x) < Math.abs(best.x - x) ? point : best, visiblePoints[0]);
     }
+
+    function insidePlot({ x, y }) {
+        return x >= plotLeft && x <= plotRight && y >= 12 && y <= 244;
+    }
+
+    function setVisibleWindow(count, end, series) {
+        const nextEnd = clamp(end, count, series.length);
+        if (count === visiblePoints.length && nextEnd === visibleEnd) return false;
+        saveViewport(count, nextEnd, series);
+        render();
+        return true;
+    }
+
+    function zoom(direction, x) {
+        const series = activeSeries();
+        const oldCount = visiblePoints.length;
+        const step = Math.max(1, Math.round(oldCount * 0.18));
+        const count = clamp(oldCount + step * direction, minCount(series), defaultCount(series));
+        if (count === oldCount) return false;
+        // Keep the candle under the pointer at the same horizontal position.
+        const fromRight = (plotRight - x) / visibleSpacing;
+        const newSpacing = candleSpacing(count);
+        const end = visibleEnd + Math.round((plotRight - x) / newSpacing - fromRight);
+        return setVisibleWindow(count, end, series);
+    }
+
+    chart.addEventListener("wheel", (event) => {
+        if (event.ctrlKey || event.metaKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        event.preventDefault();
+        if (drag) return;
+        const position = chartPointer(event);
+        if (insidePlot(position)) zoom(Math.sign(event.deltaY), position.x);
+    }, { passive: false });
+
+    chart.addEventListener("pointerdown", (event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        suppressClick = false;
+        if (!insidePlot(chartPointer(event)) || visiblePoints.length === activeSeries().length) return;
+        drag = { id: event.pointerId, x: event.clientX, end: visibleEnd, spacing: visibleSpacing, moved: false };
+    });
+    chart.addEventListener("pointermove", (event) => {
+        if (drag?.id !== event.pointerId) return;
+        const distance = event.clientX - drag.x;
+        if (!drag.moved) {
+            if (Math.abs(distance) < 6) return;
+            drag.moved = true;
+            suppressClick = true;
+            chart.setPointerCapture(event.pointerId);
+            chart.classList.add("chart-panning");
+            hideCrosshair();
+        }
+        pendingEnd = drag.end - Math.round(distance / drag.spacing);
+        if (!panFrame) {
+            panFrame = requestAnimationFrame(() => {
+                panFrame = 0;
+                setVisibleWindow(visiblePoints.length, pendingEnd, activeSeries());
+            });
+        }
+    });
+    function finishDrag(event) {
+        if (drag?.id !== event.pointerId) return;
+        if (panFrame) {
+            cancelAnimationFrame(panFrame);
+            panFrame = 0;
+            if (event.type !== "pointercancel") setVisibleWindow(visiblePoints.length, pendingEnd, activeSeries());
+        }
+        drag = null;
+        chart.classList.remove("chart-panning");
+    }
+    chart.addEventListener("pointerup", finishDrag);
+    chart.addEventListener("pointercancel", finishDrag);
+    chart.addEventListener("lostpointercapture", finishDrag);
+    chart.addEventListener("pointerleave", (event) => {
+        if (drag && !drag.moved) finishDrag(event);
+    });
     chart.addEventListener("click", (event) => {
-        const { x, y } = chartPointer(event);
-        if (x < 20 || x > 700 || y < 12 || y > 244) return;
-        const point = nearestCandle(x);
+        if (!suppressClick) return;
+        suppressClick = false;
+        event.stopImmediatePropagation();
+    }, true);
+    chart.addEventListener("click", (event) => {
+        const position = chartPointer(event);
+        if (!insidePlot(position)) return;
+        const point = nearestCandle(position.x);
         setPinnedCandle(candleKey(point) === pinnedKey ? null : point);
     });
     chart.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && pinnedKey !== null) {
+        if (event.key === "+" || event.key === "=" || event.key === "-") {
+            event.preventDefault();
+            zoom(event.key === "-" ? 1 : -1, (plotLeft + plotRight) / 2);
+        } else if (event.key === "Escape" && pinnedKey !== null) {
             setPinnedCandle(null);
         } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
             event.preventDefault();
+            const direction = event.key === "ArrowLeft" ? -1 : 1;
+            if (event.shiftKey) {
+                setVisibleWindow(visiblePoints.length, visibleEnd + direction * Math.max(1, Math.round(visiblePoints.length / 4)), activeSeries());
+                return;
+            }
             const currentIndex = pinnedKey === null ? visiblePoints.length - 1 :
                 visiblePoints.findIndex((point) => candleKey(point) === pinnedKey);
-            const direction = event.key === "ArrowLeft" ? -1 : 1;
             const index = Math.max(0, Math.min(visiblePoints.length - 1, currentIndex + direction));
             setPinnedCandle(visiblePoints[index]);
         }
     });
     chart.addEventListener("mousemove", (event) => {
-        if (pinnedKey !== null) return;
+        if (pinnedKey !== null || drag?.moved) return;
         const { x, y } = chartPointer(event);
+        if (x < plotLeft || x > plotRight || y < 12 || y > 244) {
+            if (selectedCandle) showPinnedCandle(null);
+            return;
+        }
         const pointerY = Math.max(24, Math.min(244, y));
         const nearest = nearestCandle(x);
         selectCandle(nearest);
@@ -897,11 +1201,16 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         crosshairY.setAttribute("x1", nearest.x.toFixed(1));
         crosshairY.setAttribute("x2", nearest.x.toFixed(1));
         const pointerPrice = currentScale.max - (pointerY - 24) * (currentScale.max - currentScale.min) / 220;
+        const priceBadgeWidth = chartWidth - plotRight - 8;
+        const priceBadgeX = priceLabelYs.some((labelY) => Math.abs(labelY - pointerY) < 17)
+            ? plotRight - priceBadgeWidth - 6 : plotRight + 4;
+        crosshairPriceBackground.setAttribute("x", priceBadgeX);
+        crosshairPrice.setAttribute("x", priceBadgeX + 6);
         crosshairPriceBackground.setAttribute("y", (pointerY - 8).toFixed(1));
         crosshairPrice.setAttribute("y", (pointerY + 4).toFixed(1));
         crosshairPrice.textContent = formatChartPrice(pointerPrice);
-        crosshairDate.setAttribute("x", Math.max(46, nearest.x).toFixed(1));
-        crosshairDate.textContent = nearest.date;
+        crosshairDate.setAttribute("x", dateLabelX(nearest.x));
+        crosshairDate.textContent = inspectorDate(nearest);
     });
     function hideCrosshair() {
         setSvgHidden(crosshairX, true);
@@ -914,5 +1223,16 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         if (pinnedKey === null) showPinnedCandle(null);
     });
     render();
+    renderTechnicalSignals();
     animateNewCandle();
+    const resizeObserver = new ResizeObserver(() => {
+        if (chart.clientWidth && chart.clientWidth !== chartWidth) render();
+    });
+    resizeObserver.observe(chart);
+    return () => {
+        resizeObserver.disconnect();
+        dialogListeners.abort();
+        newsRequest?.abort();
+        if (panFrame) cancelAnimationFrame(panFrame);
+    };
 }

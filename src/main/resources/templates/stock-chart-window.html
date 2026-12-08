@@ -12,7 +12,7 @@
         }
     </script>
     <link rel="stylesheet" href="/styles.css?v=workspace-v9">
-    <link rel="stylesheet" href="/stock.css?v=stock-chart-window-v1">
+    <link rel="stylesheet" href="/stock.css?v=stock-ux-v14">
 </head>
 <body class="view-stocks stock-chart-window" th:attr="data-stock-chart-player=${playerId}">
 <main class="app">
@@ -20,7 +20,7 @@
         <span data-stock-chart-connection>보조 차트</span>
         <button class="secondary" type="button" data-stock-chart-return>본 창으로 돌려놓기</button>
     </header>
-    <article class="stock-detail active" th:attr="data-stock-detail=${quote.stock().key()},data-market-day=${marketDay}">
+    <article class="stock-detail active" th:attr="data-stock-detail=${quote.stock().key()},data-market-day=${marketDay},data-chart-revision=${chartRevision}">
         <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${quote.stock()})}"></header>
         <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
     </article>
@@ -30,9 +30,12 @@
             <form method="dialog"><button class="stock-dialog-close" type="submit" data-stock-news-close aria-label="닫기">×</button></form>
         </div>
         <ul class="stock-news-detail stock-chart-news-list" data-stock-chart-news-list hidden></ul>
-        <button type="button" data-stock-news-back hidden>목록으로</button>
+        <article class="stock-news-detail" data-stock-chart-loaded-detail hidden></article>
+        <div class="stock-news-dialog-footer">
+            <button type="button" data-stock-news-back hidden>목록으로</button>
+        </div>
     </dialog>
 </main>
-<script type="module" src="/stock-chart-window.js?v=1"></script>
+<script type="module" src="/stock-chart-window.js?v=11"></script>
 </body>
 </html>

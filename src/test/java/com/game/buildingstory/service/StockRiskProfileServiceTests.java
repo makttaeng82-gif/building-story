@@ -74,6 +74,8 @@ class StockRiskProfileServiceTests {
 
         assertThat(adjusted.beta()).isEqualTo(1.45);
         assertThat(adjusted.idiosyncraticVolatilityPercent()).isEqualTo(3.10);
+        assertThat(adjusted.currentVolatilityLabel()).isEqualTo("높음");
+        assertThat(adjusted.volatilityReason()).isEqualTo("상장 초기");
     }
 
     @Test
@@ -106,12 +108,16 @@ class StockRiskProfileServiceTests {
         when(listedCompany.getDebt()).thenReturn(60L);
         when(listedCompany.getAnnualGrowthBasisPoints()).thenReturn(1_300);
         when(listedReportRepository.findTop4ByListedCompanyOrderByFiscalPeriodIndexDesc(listedCompany))
-                .thenReturn(List.of(listedReport));
+                .thenReturn(List.of(), List.of(listedReport));
         when(listedReport.getNetIncome()).thenReturn(-1L);
 
+        assertThat(service.currentSpec(player, base).currentVolatilityLabel()).isEqualTo("보통");
         StockSpec adjusted = service.currentSpec(player, base);
 
         assertThat(adjusted.beta()).isEqualTo(1.30);
         assertThat(adjusted.idiosyncraticVolatilityPercent()).isEqualTo(2.65);
+        assertThat(adjusted.currentVolatilityLabel()).isEqualTo("높음");
+        assertThat(adjusted.riskType()).isEqualTo(StockRiskType.NORMAL);
+        assertThat(adjusted.volatilityReason()).isEqualTo("최근 분기 적자");
     }
 }

@@ -249,13 +249,13 @@
     </section>
 
     <section class="company-secretary-strip"
-             th:with="secOverview=${@companySecretaryService.overview(playerCompany)}"
-             th:if="${secOverview != null && !secOverview.items.isEmpty()}"
+             th:if="${companySecretaryOverview != null && !companySecretaryOverview.items.isEmpty()}"
+             th:with="secOverview=${companySecretaryOverview}"
              th:classappend="${secOverview.unpaidCount > 0} ? ' has-unpaid'">
         <div class="company-sec-strip-head">
             <strong th:if="${secOverview.unpaidCount == 0}">👩‍💼 임원 비서 실시간 기여도</strong>
             <strong th:if="${secOverview.unpaidCount > 0}" class="is-danger"
-                    th:text="'⚠️ 비서 급여 체불 (' + ${secOverview.unpaidCount} + '명) — 패시브 중단 · 부서 효율 -15% · 장애 급증!'">비서 급여 체불 경고</strong>
+                    th:text="'⚠️ 비서 급여 체불 (' + ${secOverview.unpaidCount} + '명) · 해당 비서 효과 중단, 역할별 불이익 적용'">비서 급여 체불 경고</strong>
             <span class="company-sec-residence-pill" th:if="${secOverview.chiefResidenceActive && secOverview.chiefResidenceBonusPercent > 0}">
                 👑 서울 사택 특전 적용 중 (총괄 효율 +5%)
             </span>
@@ -683,7 +683,7 @@
                         </div>
                     </dl>
                     <section class="company-product-project company-budget-policy" data-company-detail-section="비용"
-                             data-company-budget-policy
+                             data-company-budget-policy data-schedule-target="notice-company-cash" tabindex="-1"
                              th:if="${item.key == 'core-product' and companyBudget != null}"
                              th:attr="data-standard-development-cost=${companyBudget.standardDevelopmentCost},
                                       data-standard-marketing-cost=${companyBudget.standardMarketingCost}">

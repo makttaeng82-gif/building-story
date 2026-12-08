@@ -229,7 +229,8 @@ public class StockNewsArticle {
             Player player,
             StockNewsArticle original,
             boolean confirmed,
-            int priceCorrectionBasisPoints,
+            int priceImpactBasisPoints,
+            int financialImpactBasisPoints,
             String title,
             String firstParagraph,
             String secondParagraph
@@ -250,12 +251,8 @@ public class StockNewsArticle {
         this.publishedMonth = player.getMonth();
         this.publishedDay = player.getDay();
         this.publishedElapsedDays = player.getElapsedDays();
-        this.priceImpactBasisPoints = confirmed
-                ? (original.getCategory() == StockNewsCategory.INDUSTRY
-                        ? original.financialImpactBasisPoints
-                        : original.priceImpactBasisPoints)
-                : opposite(original.direction).signed(priceCorrectionBasisPoints);
-        this.financialImpactBasisPoints = confirmed ? original.financialImpactBasisPoints : 0;
+        this.priceImpactBasisPoints = priceImpactBasisPoints;
+        this.financialImpactBasisPoints = financialImpactBasisPoints;
         this.remainingPriceRefreshes = 1;
         this.resolved = true;
         this.parentArticleId = original.id;
@@ -272,7 +269,10 @@ public class StockNewsArticle {
                     ? "불확실성이 걷히면서 기관·개인 매수세가 유입되고 있으며, 해당 호재가 " + target + " 주가와 향후 실적 전망에 본격 반영된다."
                     : "시장 우려가 현실화되면서 투자심리가 빠르게 식고 있으며, 매도 압력과 함께 " + target + "의 향후 실적 눈높이도 하향 조정되는 분위기다.";
             return new StockNewsArticle(
-                    player, original, true, 0,
+                    player, original, true,
+                    original.getCategory() == StockNewsCategory.INDUSTRY
+                            ? original.financialImpactBasisPoints : original.priceImpactBasisPoints,
+                    original.financialImpactBasisPoints,
                     "[확정] " + original.title,
                     "시장 안팎에서 거론되던 " + target + " 관련 관측이 공식 발표와 공시를 통해 사실로 최종 확인됐다.",
                     second
@@ -282,11 +282,19 @@ public class StockNewsArticle {
                 ? "악재 우려가 해소되면서 과도하게 빠졌던 " + target + " 주가에 저가 매수세가 유입돼 반등(되돌림) 흐름이 나타나고 있다."
                 : "기대감만으로 선반영됐던 매수세가 빠져나가며 " + target + " 중심으로 단기 차익실현과 주가 되돌림 하락이 이어지고 있다.";
         return new StockNewsArticle(
-                player, original, false, Math.max(20, Math.abs(original.priceImpactBasisPoints)),
+                player, original, false, opposite(original.direction).signed(Math.max(20, Math.abs(original.priceImpactBasisPoints))), 0,
                 "[사실무근] " + original.title,
                 "최근 " + target + " 주가를 흔들었던 관련 소문은 관계기관·기업 측 확인 결과 뚜렷한 근거가 없는 해프닝으로 판명됐다.",
                 second
         );
+    }
+
+    public static StockNewsArticle confirmedCompanyFollowUp(
+            Player player, StockNewsArticle original, int priceImpactBasisPoints, int revenueImpactBasisPoints,
+            String title, String firstParagraph, String secondParagraph
+    ) {
+        return new StockNewsArticle(player, original, true, priceImpactBasisPoints, revenueImpactBasisPoints,
+                title, firstParagraph, secondParagraph);
     }
 
     public void consumePriceRefresh() {

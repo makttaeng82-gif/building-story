@@ -1,8 +1,10 @@
 package com.game.buildingstory.web;
 
+import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.service.GameService;
+import com.game.buildingstory.service.StockNewsArticleView;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
@@ -145,6 +147,7 @@ public class GameController {
     @GetMapping("/stocks/chart-window")
     public String stockChartWindow(@RequestParam String stockKey,
                                    @RequestParam(required = false) Integer knownMarketDay,
+                                   @RequestParam(required = false) String knownRevision,
                                    HttpSession session, HttpServletResponse response, Model model) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
@@ -156,7 +159,10 @@ public class GameController {
         }
         response.setHeader("Cache-Control", "no-store");
         int marketDay = gameService.lastStockMarketUpdateDay(player);
-        if (knownMarketDay != null && knownMarketDay == marketDay) {
+        int chartMonth = GameCalendar.monthIndex(player.getElapsedDays());
+        String revision = gameService.stockChartRevision(player, stockKey);
+        if (revision != null && knownMarketDay != null && knownMarketDay == marketDay
+                && revision.equals(knownRevision)) {
             response.setStatus(HttpServletResponse.SC_NO_CONTENT);
             return null;
         }
@@ -166,6 +172,8 @@ public class GameController {
         }
         model.addAttribute("quote", quote);
         model.addAttribute("marketDay", marketDay);
+        model.addAttribute("chartRevision", revision);
+        model.addAttribute("stockChartMonth", chartMonth);
         model.addAttribute("playerId", playerId);
         return "stock-chart-window";
     }
@@ -410,28 +418,30 @@ public class GameController {
     @PostMapping("/stocks/account/deposit")
     @ResponseBody
     public Map<String, String> depositSecuritiesCash(@RequestParam long amount, @RequestParam(required = false) String stockKey,
+                                                     @RequestParam(required = false) String ipoStockKey,
                                                      HttpSession session) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return Map.of("redirect", "/login");
         }
         String notice = gameService.depositSecuritiesCash(playerId, amount);
-        return securitiesCashResponse(playerId, stockKey, notice);
+        return securitiesCashResponse(playerId, stockKey, ipoStockKey, notice);
     }
 
     @PostMapping("/stocks/account/withdraw")
     @ResponseBody
     public Map<String, String> withdrawSecuritiesCash(@RequestParam long amount, @RequestParam(required = false) String stockKey,
+                                                      @RequestParam(required = false) String ipoStockKey,
                                                       HttpSession session) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return Map.of("redirect", "/login");
         }
         String notice = gameService.withdrawSecuritiesCash(playerId, amount);
-        return securitiesCashResponse(playerId, stockKey, notice);
+        return securitiesCashResponse(playerId, stockKey, ipoStockKey, notice);
     }
 
-    private Map<String, String> securitiesCashResponse(long playerId, String stockKey, String notice) {
+    private Map<String, String> securitiesCashResponse(long playerId, String stockKey, String ipoStockKey, String notice) {
         Player player = gameService.player(playerId);
         return Map.of(
                 "notice", notice,
@@ -439,7 +449,8 @@ public class GameController {
                 "cashRaw", String.valueOf(player.getCash()),
                 "securitiesCash", gameService.stockMoneyText(player.getSecuritiesCash()),
                 "securitiesCashRaw", String.valueOf(player.getSecuritiesCash()),
-                "buyLimit", String.valueOf(gameService.stockBuyLimit(player, stockKey))
+                "buyLimit", String.valueOf(gameService.stockBuyLimit(player, stockKey)),
+                "ipoLimit", String.valueOf(gameService.npcIpoRequestLimit(player, ipoStockKey))
         );
     }
 
@@ -540,6 +551,18 @@ public class GameController {
     public Map<String, Boolean> acknowledgeNpcIpoResult(@PathVariable String stockKey, HttpSession session) {
         Long playerId = currentPlayerId(session);
         return Map.of("acknowledged", playerId != null && gameService.acknowledgeNpcIpoResult(playerId, stockKey));
+    }
+
+    @GetMapping("/stocks/news/{articleId}")
+    @ResponseBody
+    public StockNewsArticleView stockNewsDetail(@PathVariable long articleId, HttpSession session, HttpServletResponse response) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        Player player = gameService.player(playerId);
+        if (!gameService.stockContentUnlocked(player)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        response.setHeader("Cache-Control", "no-store");
+        return gameService.stockNewsArticle(player, articleId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     @PostMapping("/stocks/news/{articleId}/read")

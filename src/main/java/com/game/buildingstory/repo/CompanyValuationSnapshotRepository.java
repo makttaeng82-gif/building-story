@@ -9,5 +9,6 @@ import java.util.Optional;
 
 public interface CompanyValuationSnapshotRepository extends JpaRepository<CompanyValuationSnapshot, Long> {
     Optional<CompanyValuationSnapshot> findFirstByCompanyOrderByQuarterSequenceDesc(PlayerCompany company);
+    Optional<CompanyValuationSnapshot> findByCompanyAndQuarterSequence(PlayerCompany company, int quarterSequence);
     List<CompanyValuationSnapshot> findByCompanyOrderByQuarterSequenceDesc(PlayerCompany company);
 }

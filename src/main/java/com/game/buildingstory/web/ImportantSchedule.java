@@ -2,13 +2,17 @@ package com.game.buildingstory.web;
 
 import com.game.buildingstory.domain.CompanyBond;
 import com.game.buildingstory.domain.CompanyBondStatus;
+import com.game.buildingstory.domain.CompanyMonthlySettlement;
 import com.game.buildingstory.domain.CompanyServiceIncidentStatus;
 import com.game.buildingstory.domain.GameCalendar;
+import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.NpcCompanyListing;
 import com.game.buildingstory.domain.NpcCompanyListingStage;
+import com.game.buildingstory.domain.OwnedBuilding;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
 import com.game.buildingstory.repo.CompanyBondRepository;
+import com.game.buildingstory.repo.CompanyMonthlySettlementRepository;
 import com.game.buildingstory.repo.NpcCompanyListingRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.service.CompanyServiceIncidentService;
@@ -19,33 +23,45 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class ImportantSchedule {
+    private static final int UPCOMING_WARNING_DAYS = 5;
+    private static final int INTEREST_PAYMENT_DAY = 20;
     private final NpcCompanyListingRepository listings;
     private final StockCatalog stocks;
     private final PlayerCompanyRepository companies;
     private final CompanyBondRepository bonds;
+    private final CompanyMonthlySettlementRepository settlements;
     private final CompanyServiceIncidentService incidents;
     private final MoneyText money;
 
     public ImportantSchedule(NpcCompanyListingRepository listings, StockCatalog stocks,
                              PlayerCompanyRepository companies, CompanyBondRepository bonds,
+                             CompanyMonthlySettlementRepository settlements,
                              CompanyServiceIncidentService incidents, MoneyText money) {
         this.listings = listings;
         this.stocks = stocks;
         this.companies = companies;
         this.bonds = bonds;
+        this.settlements = settlements;
         this.incidents = incidents;
         this.money = money;
     }
 
     @Transactional(readOnly = true)
-    public List<Item> items(Player player, boolean stockUnlocked, boolean companyUnlocked) {
-        List<Item> items = new ArrayList<>(3);
+    public List<Item> items(Player player, boolean stockUnlocked, boolean companyUnlocked,
+                            List<OwnedBuilding> buildings, List<Loan> loans, Map<String, Boolean> cityUnlocks) {
+        List<Item> items = new ArrayList<>();
+        addLeaseDeadline(player.getElapsedDays(), buildings, cityUnlocks, items);
+        addLoanInterestWarning(player, loans, items);
         if (companyUnlocked) {
             companies.findByPlayer(player).filter(company -> company.getTutorialStage().isOperational())
-                    .ifPresent(company -> addCompanyItems(player.getElapsedDays(), company, items));
+                    .ifPresent(company -> {
+                        addCompanyItems(player.getElapsedDays(), company, items);
+                        addCompanyCashWarning(player, company, items);
+                    });
         }
         if (stockUnlocked) {
             listings.findByPlayerAndStage(player, NpcCompanyListingStage.OFFER_CONFIRMED).stream()
@@ -61,6 +77,46 @@ public class ImportantSchedule {
                     });
         }
         return items;
+    }
+
+    private void addLeaseDeadline(int today, List<OwnedBuilding> buildings,
+                                  Map<String, Boolean> cityUnlocks, List<Item> items) {
+        buildings.stream()
+                .filter(building -> Boolean.TRUE.equals(cityUnlocks.get(building.getCity())))
+                .filter(building -> building.hasSpecialLeaseOffer(today)
+                        && building.getSpecialLease().getExpiresDay() - today <= UPCOMING_WARNING_DAYS)
+                .sorted(Comparator.comparingInt(building -> building.getSpecialLease().getExpiresDay()))
+                .forEach(building -> {
+                    int days = building.getSpecialLease().getExpiresDay() - today;
+                    items.add(new Item("lease", "부동산",
+                            building.getSpecialLease().isRenewalOffer() ? "특수임대 재계약 마감" : "특수임대 제안 마감",
+                            building.getCity() + " " + building.getName(), countdown(days),
+                            days == 1 ? "urgent" : "soon", "/buildings/" + building.getId() + "/special-lease"));
+                });
+    }
+
+    private void addLoanInterestWarning(Player player, List<Loan> loans, List<Item> items) {
+        int days = INTEREST_PAYMENT_DAY - player.getDay();
+        if (days < 1 || days > UPCOMING_WARNING_DAYS || loans.isEmpty()) return;
+        long shortfall = loans.stream().mapToLong(Loan::getMonthlyPayment).sum() - player.getCash();
+        if (shortfall > 0) {
+            items.add(new Item("loan-interest", "부동산", "대출 이자 자금 부족",
+                    "현재 현금 기준 " + money.format(shortfall) + " 부족", countdown(days),
+                    days == 1 ? "urgent" : "soon", "/main?view=city#notice-loan-interest"));
+        }
+    }
+
+    private void addCompanyCashWarning(Player player, PlayerCompany company, List<Item> items) {
+        int days = player.getDaysInCurrentMonth() - player.getDay() + 1;
+        if (days > UPCOMING_WARNING_DAYS || company.isOperationsSuspended()) return;
+        long averageNetIncome = Math.round(settlements.findTop3ByCompanyOrderByPeriodIndexDesc(company).stream()
+                .mapToLong(CompanyMonthlySettlement::getNetIncome).average().orElse(0));
+        long shortfall = -averageNetIncome - company.getCorporateCash();
+        if (shortfall > 0) {
+            items.add(new Item("company-cash", "기업", "다음 결산 자금 부족 예상",
+                    "최근 결산 기준 " + money.format(shortfall) + " 부족 예상", countdown(days),
+                    days == 1 ? "urgent" : "soon", "/main?view=company#notice-company-cash"));
+        }
     }
 
     private void addCompanyItems(int today, PlayerCompany company, List<Item> items) {

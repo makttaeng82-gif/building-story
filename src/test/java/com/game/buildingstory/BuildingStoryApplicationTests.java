@@ -267,7 +267,8 @@ class BuildingStoryApplicationTests {
 		assertThat(cityHtml).contains(
 				"data-city-theme-option=\"light\"", "data-city-theme-option=\"dark\"",
 				"추가 대출 가능액", "남은 원금", "월 이자", "data-loan-help-open",
-				"호감도 경험치 +", "name=\"multiplier\" value=\"1000\"");
+				"호감도 경험치 +", "name=\"multiplier\" value=\"1000\"",
+				"보호 D-45 (입주 보호)", "도움말 → 초보자 가이드").doesNotContain("보호 D-60", "입주 보호 60일");
 		String stockHtml = mockMvc.perform(get("/main").param("view", "stocks").session(session))
 				.andExpect(status().isOk())
 				.andReturn()
@@ -283,13 +284,15 @@ class BuildingStoryApplicationTests {
 				"배당성향", "최근 주당배당", "예상 주당배당", "내 예상배당금", "stock-news-new", "NEW",
 				"주가 갱신", "stock-update-status", "공공 클라우드 전환 예산 확정",
 				"정부가 공공 정보시스템의 클라우드 전환 예산을 확정했다.",
-				"실적 전망 반영", "수수료 0.25%",
+				"stock-news-active-pill", "수수료 0.25%",
 				"data-stock-chart", "data-chart-period=\"18\"", "data-chart-period=\"all\"",
 				"data-chart-toggle=\"events\"", "data-chart-toggle=\"fair\"",
 				"data-chart-toggle=\"index\"", "data-chart-toggle=\"average\"",
 				"data-chart-inspector", "data-factor-text", "data-month-index=\"0\"");
 		assertThat(stockHtml).contains("data-stock-theme-option=\"light\"", "data-stock-theme-option=\"dark\"");
 		assertThat(stockHtml).contains("data-stock-chart-detach", "data-stock-chart-region");
+		assertThat(stockHtml).contains("name=\"targetPrice\" min=\"1\" step=\"1\"",
+				"예수금과 주식은 미리 묶이지 않습니다.");
 		assertThat(stockHtml).contains("data-stock-sort", "data-stock-volatility", "data-stock-dividend",
 				"data-order-one", "data-stock-order-quantity", "예수금 입금", "data-market-buy-limit=\"0\"");
 		assertThat(stockHtml).containsOnlyOnce("class=\"stock-candle-chart\"");
@@ -366,17 +369,29 @@ class BuildingStoryApplicationTests {
 		player.unlockStockContent();
 		stockService.ensureMarketInitialized(player);
 		int marketDay = gameService.lastStockMarketUpdateDay(player);
+		String revision = gameService.stockChartRevision(player, "bytecore");
 
 		String original = mockMvc.perform(get("/stocks/chart-window").param("stockKey", "bytecore").session(session))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();
 		assertThat(original).contains("data-stock-detail=\"bytecore\"", "data-market-day=\"" + marketDay + "\"",
+				"data-chart-revision=\"" + revision + "\"",
 				"data-stock-chart-return", "stock-chart-window.js", "class=\"stock-candle-chart\"")
 				.doesNotContain("/app.js", "action=\"/pause/toggle\"", "action=\"/stocks/bytecore/buy\"");
 		assertThat(gameService.lastStockMarketUpdateDay(player)).isEqualTo(marketDay);
 		mockMvc.perform(get("/stocks/chart-window").param("stockKey", "bytecore")
-						.param("knownMarketDay", Integer.toString(marketDay)).session(session))
+						.param("knownMarketDay", Integer.toString(marketDay)).param("knownRevision", revision).session(session))
 				.andExpect(status().isNoContent());
+		var latest = stockPriceHistoryRepository.findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, "bytecore")
+				.orElseThrow();
+		long tradedPrice = latest.getClosePrice() + 100;
+		latest.applyTradePrice(tradedPrice);
+		stockPriceHistoryRepository.flush();
+		String sameDay = mockMvc.perform(get("/stocks/chart-window").param("stockKey", "bytecore")
+						.param("knownMarketDay", Integer.toString(marketDay)).param("knownRevision", revision).session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat(sameDay).contains("data-market-day=\"" + marketDay + "\"", "data-close=\"" + tradedPrice + "\"")
+				.doesNotContain("data-chart-revision=\"" + revision + "\"");
 		mockMvc.perform(get("/stocks/chart-window").param("stockKey", "invalid").session(session))
 				.andExpect(status().isNotFound());
 
@@ -393,6 +408,39 @@ class BuildingStoryApplicationTests {
 
 	@Autowired
 	private com.game.buildingstory.repo.PlayerCompanyRepository workspaceCompanyRepository;
+
+	@Autowired
+	private com.game.buildingstory.repo.CompanyListingRepository companyListingRepository;
+	@Test
+	@Transactional
+	void chartNewsDetailCanReadOwnedArticleOutsideLatestFeed() throws Exception {
+		Player owner = playerRepository.save(new Player("chart-news-owner", "hash"));
+		Player other = playerRepository.save(new Player("chart-news-other", "hash"));
+		owner.unlockStockContent();
+		other.unlockStockContent();
+		long archivedId = 0L;
+		for (int i = 0; i < 21; i++) {
+			var article = stockNewsArticleRepository.save(new com.game.buildingstory.domain.StockNewsArticle(
+					owner, "chart-news-" + i, "chart", "IT", "bytecore", "ByteCore",
+					com.game.buildingstory.service.StockNewsDirection.NEUTRAL, "Test Desk", "Headline " + i,
+					"Article body " + i, "Second paragraph", 0, 0));
+			if (i == 0) archivedId = article.getId();
+		}
+		var remainingId = archivedId;
+		assertThat(stockService.newsArticles(owner)).noneMatch(article -> article.id() == remainingId);
+
+		MockHttpSession ownerSession = new MockHttpSession();
+		ownerSession.setAttribute(SessionKeys.PLAYER_ID, owner.getId());
+		MockHttpSession otherSession = new MockHttpSession();
+		otherSession.setAttribute(SessionKeys.PLAYER_ID, other.getId());
+		mockMvc.perform(get("/stocks/news/{id}", archivedId)).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/stocks/news/{id}", archivedId).session(otherSession)).andExpect(status().isNotFound());
+		mockMvc.perform(get("/stocks/news/{id}", archivedId).session(ownerSession)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.firstParagraph").value("Article body 0"))
+				.andExpect(jsonPath("$.unread").value(true));
+		stockNewsArticleRepository.deleteById(archivedId);
+		mockMvc.perform(get("/stocks/news/{id}", archivedId).session(ownerSession)).andExpect(status().isNotFound());
+	}
 
 	@Autowired
 	private com.game.buildingstory.repo.CompanyDepartmentRepository workspaceDepartmentRepository;
@@ -537,6 +585,75 @@ class BuildingStoryApplicationTests {
 		while (player.getElapsedDays() < deadline) player.advanceDay();
 		assertThat(building.hasSpecialLeaseOffer(player.getElapsedDays())).isFalse();
 		assertThat(specialLeaseService.respond(player.getId(), building.getId(), deadline, true, true)).contains("제안이 없습니다");
+	}
+
+	@Test
+	@Transactional
+	void specialLeaseRiskPreviewMatchesWalkoutWithoutRevealingTheLimit() throws Exception {
+		Player player = playerRepository.save(new Player("lease-risk-preview", "hash"));
+		player.addReputation(500);
+		var building = ownedBuildingRepository.save(new OwnedBuilding(player, "세종", 1, "오피스텔", "협상 테스트",
+				50_000_000L, 50_000_000L, 370_000L, 0));
+		int deadline = player.getElapsedDays() + 15;
+		building.offerSpecialLease(deadline, 370_000L, 12,
+				com.game.buildingstory.domain.SpecialLease.TYPE_ENTERPRISE, 88, 0, false);
+		var session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String contractUrl = "/buildings/" + building.getId() + "/special-lease";
+		String previewUrl = contractUrl + "/negotiation-preview";
+		mockMvc.perform(get(contractUrl).session(session)).andExpect(status().isOk())
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("data-negotiation-preview-url")));
+		mockMvc.perform(get(previewUrl).session(session).param("expiresDay", Integer.toString(deadline - 1))
+						.param("proposedRentRate", "96").param("proposedTermMonths", "12"))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(get(previewUrl).session(session).param("expiresDay", Integer.toString(deadline))
+						.param("proposedRentRate", "96").param("proposedTermMonths", "12"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.risk").value("IMMEDIATE_WALKOUT"))
+				.andExpect(jsonPath("$.maxAcceptableRate").doesNotExist())
+				.andExpect(jsonPath("$.acceptanceChance").doesNotExist());
+		assertThat(building.getSpecialLease().getRemainingNegotiationRounds()).isEqualTo(3);
+		assertThat(player.getReputation()).isEqualTo(500);
+		mockMvc.perform(post(contractUrl + "/negotiate").session(session).param("expiresDay", Integer.toString(deadline))
+						.param("proposedRentRate", "96").param("proposedTermMonths", "12"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WALKOUT"));
+		assertThat(player.getReputation()).isBetween(485, 492);
+		assertThat(building.hasSpecialLeaseOffer(player.getElapsedDays())).isFalse();
+		building.moveIn(player.getElapsedDays());
+		assertThat(building.canTenantMoveOut(player.getElapsedDays() + 44)).isFalse();
+		assertThat(building.canTenantMoveOut(player.getElapsedDays() + 45)).isTrue();
+	}
+
+	@Test
+	@Transactional
+	void importantScheduleShowsOnlyImminentLeaseAndUnfundedInterest() throws Exception {
+		Player player = playerRepository.save(new Player("schedule-lease-interest", "hash"));
+		gameService.completeStory(player.getId());
+		player.claimGovernmentCityGrant("청주");
+		player.addReputation(500);
+		player.spendCash(player.getCash());
+		while (player.getDay() < 14) player.advanceDay();
+		var building = ownedBuildingRepository.save(new OwnedBuilding(player, "세종", 1, "오피스텔", "일정 테스트",
+				50_000_000L, 50_000_000L, 370_000L, 0));
+		building.offerSpecialLease(player.getElapsedDays() + 6, 370_000L, 12);
+		var loan = loanRepository.save(new Loan(player, 10_000_000L));
+		var session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String early = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		assertThat(early).doesNotContain("특수임대 제안 마감", "대출 이자 자금 부족");
+
+		player.advanceDay();
+		String upcoming = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		assertThat(upcoming).contains("특수임대 제안 마감", "대출 이자 자금 부족", "D-5",
+				"/main?view=city#notice-loan-interest", "data-report-url=\"/buildings/" + building.getId() + "/special-lease\"");
+
+		player.addCash(loan.getMonthlyPayment());
+		building.declineSpecialLease();
+		String resolved = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		assertThat(resolved).doesNotContain("특수임대 제안 마감", "대출 이자 자금 부족");
 	}
 
 	@Test
@@ -2019,6 +2136,70 @@ class BuildingStoryApplicationTests {
 			assertThat(quote.companyDetail().earningsPerShareText()).isNotBlank();
 			assertThat(quote.companyDetail().priceEarningsRatioText()).isNotBlank();
 		});
+	}
+
+	@Test
+	@Transactional
+	void appointedExecutivePersistsAndAppearsInStockOverview() throws Exception {
+		Player player = playerRepository.save(new Player("stock-appointed-executive", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		var company = listedCompanyRepository.findByPlayerAndStockKey(player, "bytecore").orElseThrow();
+		company.appointChiefExecutive("권유정");
+		listedCompanyRepository.saveAndFlush(company);
+		assertThat(jdbcTemplate.queryForObject("select chief_executive_override from listed_company where id = ?",
+				String.class, company.getId())).isEqualTo("권유정");
+
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String html = mockMvc.perform(get("/main").param("view", "stocks").param("stockKey", "bytecore").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat(html).contains("권유정").doesNotContain("한도윤");
+	}
+
+	@Test
+	@Transactional
+	void npcCompanyAgeAdvancesAndDividendForecastMatchesStockList() {
+		Player player = playerRepository.save(new Player("stock-finance-outlook", "hash"));
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		var company = listedCompanyRepository.findByPlayerAndStockKey(player, "bytecore").orElseThrow();
+		var initial = stockService.selectedStockQuote(player, "bytecore");
+		assertThat(initial.companyDetail().foundedText()).isEqualTo("22년차");
+		assertThat(initial.companyDetail().valuationBasisText()).isEqualTo("초기 기준 실적");
+		assertThat(initial.companyDetail().balanceComparisonPeriod()).isNotBlank();
+
+		company.reviseExpectedResults(company.getExpectedRevenue(), -1);
+		var negativeForecast = stockService.selectedStockQuote(player, "bytecore");
+		assertThat(negativeForecast.companyDetail().forecastNetIncomeText()).isEqualTo("-1원");
+		assertThat(negativeForecast.expectedDividendPerShareText()).isEqualTo("무배당 예상");
+		var negativeListQuote = stockService.stockListQuotes(player).stream()
+				.filter(quote -> quote.stock().key().equals("bytecore")).findFirst().orElseThrow();
+		assertThat(negativeListQuote.projectedDividendYield()).isZero();
+
+		for (int day = 0; day < 365; day++) player.advanceDay();
+		assertThat(stockService.selectedStockQuote(player, "bytecore").companyDetail().foundedText()).isEqualTo("23년차");
+	}
+
+	@Test
+	@Transactional
+	void playerCompanyAgeUsesFoundingAnniversaryNotListingDate() {
+		Player player = playerRepository.save(new Player("stock-player-company-age", "hash"));
+		player.unlockStockContent();
+		var company = workspaceCompanyRepository.save(new com.game.buildingstory.domain.PlayerCompany(
+				player, "Age Test", "AI Test", 100_000_000L, 100_000_000L, 10_000L, 40));
+		var listing = new com.game.buildingstory.domain.CompanyListing(company, "player-company", 25, 180, 1_000L);
+		listing.advancePreparationMonth(1);
+		listing.completeListing(100_000_000L, 10_000L, 2_500L, 25_000_000L, 210, 0, -1);
+		companyListingRepository.save(listing);
+		while (player.getElapsedDays() < 404) player.advanceDay();
+
+		var before = stockService.selectedStockQuote(player, "player-company");
+		assertThat(before.companyDetail().foundedText()).startsWith("1년차");
+		assertThat(before.listingDateText()).isEqualTo(com.game.buildingstory.domain.GameCalendar.dateText(210));
+		player.advanceDay();
+		assertThat(stockService.selectedStockQuote(player, "player-company").companyDetail().foundedText()).startsWith("2년차");
 	}
 
 	@Test

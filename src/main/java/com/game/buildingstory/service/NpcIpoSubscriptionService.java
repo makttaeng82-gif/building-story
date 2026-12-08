@@ -60,6 +60,16 @@ public class NpcIpoSubscriptionService {
     }
 
     @Transactional(readOnly = true)
+    public long requestLimit(Player player, String stockKey) {
+        if (stockKey == null || !player.isStockContentUnlocked()) return 0;
+        return listingRepository.findByPlayerAndStockKey(player, stockKey)
+                .filter(listing -> listing.getStage() == NpcCompanyListingStage.OFFER_CONFIRMED
+                        && !listing.hasSubscription())
+                .map(listing -> maximumRequestQuantity(player, listing))
+                .orElse(0L);
+    }
+
+    @Transactional(readOnly = true)
     public Optional<NpcIpoAllocationResultView> pendingResult(Player player) {
         return listingRepository.findByPlayerOrderByTargetElapsedDayAsc(player).stream()
                 .filter(NpcCompanyListing::isSubscriptionSettled)

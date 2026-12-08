@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -161,21 +162,29 @@ public class CompanySecretaryService {
         List<OwnedSecretary> all = secretaryRepository.findByPlayerOrderById(company.getPlayer());
         int unpaidCount = (int) all.stream().filter(s -> s.getUnpaidSalaryMonths() > 0).count();
         boolean residenceActive = hasChiefResidenceBonus(company);
-        int residenceBonus = chiefResidenceBonusPercent(company);
-        int chiefTotal = chiefEffectPercent(company);
+        Optional<OwnedSecretary> chief = all.stream()
+                .filter(s -> CHIEF_SECRETARY_KEY.equals(s.getSecretaryKey())).findFirst();
+        boolean chiefPaid = chief.isPresent() && !isUnpaid(chief);
+        int residenceBonus = residenceActive && chiefPaid ? CHIEF_RESIDENCE_BONUS_PERCENT : 0;
+        int chiefTotal = chiefPaid ? chief.get().getCompanyProficiencyLevel() * CHIEF_EFFECT_PERCENT_PER_LEVEL + residenceBonus : 0;
+        var departments = EnumSet.noneOf(CompanyDepartmentType.class);
+        departmentRepository.findByCompanyOrderById(company)
+                .forEach(department -> departments.add(department.getDepartmentType()));
 
         List<SecretaryContribution> items = new ArrayList<>();
-        chiefSecretary(company).ifPresent(chief -> {
-            String name = secretaryCatalog.find(chief.getSecretaryKey()).map(SecretarySpec::name).orElse("총괄비서");
-            boolean unpaid = chief.getUnpaidSalaryMonths() > 0;
+        chief.ifPresent(secretary -> {
+            String name = secretaryCatalog.find(secretary.getSecretaryKey()).map(SecretarySpec::name).orElse("총괄비서");
+            boolean unpaid = secretary.getUnpaidSalaryMonths() > 0;
             String text = unpaid
                     ? "급여 체불 · 전사 효율 -10%"
                     : ("전사 효율 +" + chiefTotal + "%" + (residenceBonus > 0 ? " (사택 +" + residenceBonus + "%)" : ""));
-            items.add(new SecretaryContribution("총괄", name, chief.getCompanyProficiencyLevel(), text, unpaid));
+            items.add(new SecretaryContribution("총괄", name, secretary.getCompanyProficiencyLevel(), text, unpaid));
         });
 
         for (CompanyDepartmentType type : CompanyDepartmentType.values()) {
-            secretary(company, type).ifPresent(sec -> {
+            if (!departments.contains(type)) continue;
+            String key = secretaryKey(type);
+            all.stream().filter(s -> key.equals(s.getSecretaryKey())).findFirst().ifPresent(sec -> {
                 String name = secretaryCatalog.find(sec.getSecretaryKey()).map(SecretarySpec::name).orElse("비서");
                 boolean unpaid = sec.getUnpaidSalaryMonths() > 0;
                 int lv = sec.getCompanyProficiencyLevel();
@@ -184,7 +193,7 @@ public class CompanySecretaryService {
                     case SALES_MARKETING -> unpaid ? "체불 · 마케팅 -15%" : "마케팅 효율 +" + (lv * 5) + "%";
                     case SERVICE_OPERATIONS -> unpaid ? "체불 · 장애 +" + (sec.getUnpaidSalaryMonths() >= 2 ? 50 : 25) + "%" : "장애 확률 -" + (lv * 4) + "%";
                     case HR_ORGANIZATION -> unpaid ? "체불 · 성장 -15%" : "직원 성장 +" + (lv * 5) + "%";
-                    case STRATEGY_FINANCE -> unpaid ? "체불 · 절세 중단" : "법인세 -" + (lv * 2) + "% · 오차 -" + (lv * 10) + "%";
+                    case STRATEGY_FINANCE -> unpaid ? "체불 · 절세 중단 · 전망 오차 +20%" : "법인세 -" + (lv * 2) + "% · 오차 -" + (lv * 10) + "%";
                 };
                 items.add(new SecretaryContribution(type.displayName(), name, lv, text, unpaid));
             });

@@ -1,17 +1,17 @@
-import { setupStockChart } from "./stock-chart.js?v=2";
-import { setupStockChartDetach } from "./stock-chart-window.js?v=1";
-import { setupStockEnhancements } from "./stock-enhancements.js?v=3";
+import { setupStockChart } from "./stock-chart.js?v=11";
+import { setupStockChartDetach } from "./stock-chart-window.js?v=11";
+import { setupStockEnhancements } from "./stock-enhancements.js?v=4";
 import { setupUiInteractions } from "./app-ui.js";
 import { setupAchievements } from "./achievements.js";
 import { setupGameToasts } from "./game-toasts.js?v=2";
-import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=10";
-import { setupHelpModal } from "./help-modal.js?v=v032";
+import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=11";
+import { setupHelpModal } from "./help-modal.js?v=important-schedule-v2";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=10";
 import { setupScreenPet } from "./screen-pet.js?v=12";
-import { setupSpecialLeaseSignature } from "./special-lease.js?v=2";
-import { playAnnualFanfareSound, playAuctionSound, setupBackgroundMusic } from "./game-audio.js?v=6";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=1";
+import { setupSpecialLeaseSignature } from "./special-lease.js?v=important-schedule-v2";
+import { playAnnualFanfareSound, playAuctionSound, setupBackgroundMusic } from "./game-audio.js?v=7";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.3.7";
 
 /*
  * app.js는 서버가 렌더링한 HTML 위에 상호작용을 붙이는 파일이다.
@@ -817,23 +817,35 @@ function setupStockIpoDialog() {
     }
     const closeButtons = dialog.querySelectorAll("[data-stock-ipo-close]");
     const quantityInput = dialog.querySelector("[data-stock-ipo-quantity]");
+    const quickButtons = dialog.querySelectorAll("[data-stock-ipo-percent]");
+    const submit = dialog.querySelector("[data-stock-ipo-submit]");
     const offerPrice = Number(dialog.dataset.offerPrice) || 0;
     const allocationPercent = Number(dialog.dataset.allocationPercent) || 0;
     const fee = Number(dialog.dataset.subscriptionFee) || 0;
-    const maximum = Number(quantityInput?.max) || 0;
+    let maximum = Number(quantityInput?.max) || 0;
 
     const updatePreview = () => {
         if (!quantityInput) return;
-        const quantity = Math.max(1, Math.min(maximum, Number(quantityInput.value) || 1));
+        const quantity = maximum > 0 ? Math.max(1, Math.min(maximum, Math.trunc(Number(quantityInput.value)) || 1)) : 0;
         quantityInput.value = String(quantity);
-        const allocated = Math.max(1, Math.floor(quantity * allocationPercent / 100));
-        const reserved = quantity * offerPrice + fee;
+        const allocated = quantity > 0 ? Math.max(1, Math.floor(quantity * allocationPercent / 100)) : 0;
+        const reserved = quantity > 0 ? quantity * offerPrice + fee : 0;
         const refund = (quantity - allocated) * offerPrice;
         dialog.querySelector("[data-stock-ipo-reserved]").textContent = formatStockAmount(reserved, "원");
         dialog.querySelector("[data-stock-ipo-allocation]").textContent = `${allocated.toLocaleString("ko-KR")}주`;
         dialog.querySelector("[data-stock-ipo-refund]").textContent = formatStockAmount(refund, "원");
     };
 
+    dialog.addEventListener("stock-ipo-limit-updated", (event) => {
+        if (!quantityInput) return;
+        maximum = Math.max(0, Number(event.detail) || 0);
+        quantityInput.max = String(maximum);
+        quantityInput.disabled = maximum === 0;
+        quickButtons.forEach((button) => { button.disabled = maximum === 0; });
+        submit.disabled = maximum === 0;
+        dialog.querySelector("[data-stock-ipo-maximum]").textContent = formatStockAmount(maximum, "주");
+        updatePreview();
+    });
     openButton.addEventListener("click", () => {
         dialog.showModal();
         updatePreview();
@@ -850,7 +862,7 @@ function setupStockIpoDialog() {
     });
     dialog.addEventListener("close", syncGamePauseState);
     quantityInput?.addEventListener("input", updatePreview);
-    dialog.querySelectorAll("[data-stock-ipo-percent]").forEach((button) => {
+    quickButtons.forEach((button) => {
         button.addEventListener("click", () => {
             quantityInput.value = String(Math.max(1, Math.floor(maximum * Number(button.dataset.stockIpoPercent) / 100)));
             updatePreview();
@@ -953,12 +965,7 @@ function setupStockNewsPanel() {
     filterButtons.forEach((button) => {
         button.addEventListener("click", () => applyNewsFilter(button.dataset.stockNewsFilter));
     });
-    try {
-        const savedNewsFilter = window.sessionStorage.getItem(NEWS_FILTER_KEY);
-        if (savedNewsFilter && savedNewsFilter !== "all") {
-            applyNewsFilter(savedNewsFilter);
-        }
-    } catch {}
+    const savedNewsFilter = readStorage(window.sessionStorage, NEWS_FILTER_KEY);
 
     newsItems.forEach((item) => {
         item.addEventListener("click", () => {
@@ -984,6 +991,7 @@ function setupStockNewsPanel() {
             }
             returnToList = dialog.open && !linkedNewsList.hidden ? {
                 scrollTop: linkedNewsList.scrollTop,
+                heading: heading.textContent,
                 headline: linkedNewsList.querySelector(`[data-article-id="${CSS.escape(detailKey)}"]`)
             } : null;
             backButton.hidden = !returnToList;
@@ -998,7 +1006,7 @@ function setupStockNewsPanel() {
     backButton.addEventListener("click", () => {
         if (!returnToList) return;
         detailArticles.forEach((article) => { article.hidden = true; });
-        heading.textContent = `연결 뉴스 ${linkedNewsList.children.length}건`;
+        heading.textContent = returnToList.heading;
         linkedNewsList.hidden = false;
         linkedNewsList.scrollTop = returnToList.scrollTop;
         (returnToList.headline || closeButtons[0])?.focus({ preventScroll: true });
@@ -1012,8 +1020,12 @@ function setupStockNewsPanel() {
             dialog.close();
         }
     });
-    dialog.addEventListener("close", syncGamePauseState);
-    applyNewsFilter("all");
+    dialog.addEventListener("close", () => {
+        returnToList = null;
+        syncGamePauseState();
+    });
+    applyNewsFilter(Array.from(filterButtons).some((button) => button.dataset.stockNewsFilter === savedNewsFilter)
+        ? savedNewsFilter : "all");
 }
 
 setupStockNewsPanel();
@@ -1438,8 +1450,10 @@ function setupStockExchangeForms() {
             }
             try {
                 const context = document.querySelector("[data-stock-order-context]");
+                const ipoDialog = document.querySelector("[data-stock-ipo-dialog][data-ipo-stock-key]");
                 const body = new FormData(form);
                 if (context) body.set("stockKey", context.dataset.stockOrderContext);
+                if (ipoDialog) body.set("ipoStockKey", ipoDialog.dataset.ipoStockKey);
                 const response = await fetch(form.action, {
                     method: "POST",
                     body
@@ -1476,6 +1490,9 @@ function setupStockExchangeForms() {
                 }
                 if (context && result.buyLimit != null) {
                     context.dataset.marketBuyLimit = result.buyLimit;
+                }
+                if (ipoDialog && result.ipoLimit != null) {
+                    ipoDialog.dispatchEvent(new CustomEvent("stock-ipo-limit-updated", { detail: result.ipoLimit }));
                 }
                 updateStockTradeEstimates();
                 updateStockExchangeEstimates();
@@ -2011,6 +2028,18 @@ setupNavigationShortcuts({
     onNavigate: () => { navigating = true; }
 });
 
+followScheduleLink((target) => {
+    if (target !== "notice-loan-interest") return false;
+    const loanPanel = document.querySelector('[data-schedule-target="notice-loan-interest"]');
+    if (!loanPanel) return false;
+    requestAnimationFrame(() => {
+        loanPanel.scrollIntoView({ block: "nearest" });
+        loanPanel.focus({ preventScroll: true });
+        pulseFocusElement(loanPanel);
+    });
+    return true;
+});
+
 const reportButtons = [...document.querySelectorAll("[data-report-url]")];
 new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).forEach((id) => {
     const dialog = document.getElementById(id);
@@ -2018,6 +2047,7 @@ new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).for
     const date = dialog.querySelector("[data-asset-flow-date]");
     let pending;
     const openReport = async (event) => {
+        event.preventDefault();
         const button = event.currentTarget;
         pending?.abort();
         const controller = new AbortController();
@@ -2434,6 +2464,7 @@ function setupCompanyDashboard() {
         window.requestAnimationFrame(() => {
             section.scrollIntoView({ block: "nearest" });
             section.focus({ preventScroll: true });
+            if (target === "notice-company-cash") pulseFocusElement(section);
         });
         return true;
     });

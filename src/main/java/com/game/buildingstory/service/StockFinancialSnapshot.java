@@ -21,7 +21,10 @@ public record StockFinancialSnapshot(
         long netAssets,
         long earningsPerShare,
         long bookValuePerShare,
-        List<Quarter> recentQuarters
+        List<Quarter> recentQuarters,
+        String valuationBasisText,
+        BalanceReference priorBalance,
+        Long forecastNetIncome
 ) {
     public StockFinancialSnapshot {
         recentQuarters = List.copyOf(recentQuarters);
@@ -37,5 +40,8 @@ public record StockFinancialSnapshot(
             int dividendElapsedDay,
             long dividendPerShare
     ) {
+    }
+
+    public record BalanceReference(String periodText, long cash, Long debt, Long netAssets) {
     }
 }

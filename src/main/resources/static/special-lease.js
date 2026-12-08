@@ -3,7 +3,8 @@ const SOUND_VOL_KEY = "buildingStory.pref.soundVolume";
 
 function readSfxVolume() {
     try {
-        if (window.localStorage.getItem(SOUND_PREF_KEY) === "false") return 0;
+        const enabled = window.localStorage.getItem(SOUND_PREF_KEY);
+        if (enabled === "off" || enabled === "false") return 0;
         const raw = Number(window.localStorage.getItem(SOUND_VOL_KEY) || 65);
         const normalized = raw > 1 ? raw / 100 : raw;
         return Math.max(0, Math.min(1, Number.isFinite(normalized) ? normalized : 0.65));
@@ -288,18 +289,12 @@ function setupNegotiator(content) {
     if (!counterBox || !chatLog) return;
 
     const negotiateUrl = content.dataset.negotiateUrl;
+    const previewUrl = content.dataset.negotiationPreviewUrl;
     const expiresDay = Number(content.dataset.expiresDay || 0);
     const normalRent = Number(content.dataset.normalRent || 0);
-    const initialRate = Number(content.dataset.initialRate || 85);
-    const initialTerm = Number(content.dataset.initialTerm || 6);
-    const tenantType = content.dataset.tenantType || "ENTERPRISE";
-    const playerBonus = Number(content.dataset.playerBonus || 0);
-    const buildingRentAdj = Number(content.dataset.buildingRentAdj || 0);
-
-    let currentRate = Number(content.dataset.currentRate || initialRate);
-    let currentTerm = Number(content.dataset.currentTerm || initialTerm);
+    let currentRate = Number(content.dataset.currentRate);
+    let currentTerm = Number(content.dataset.currentTerm);
     let lastProposedRate = Number(content.dataset.lastProposedRate || currentRate);
-    let redLineDeclared = content.dataset.redLineDeclared === "true";
     let counteredByTenant = content.dataset.counteredByTenant === "true";
     let moodLevel = Number(content.dataset.moodLevel || 0);
     let remainingRounds = Number(content.dataset.remainingRounds || 0);
@@ -307,6 +302,7 @@ function setupNegotiator(content) {
     let selectedTermDelta = 0;
     let agreed = content.dataset.negotiationAgreed === "true";
     let busy = false;
+    let previewRequest;
 
     const rentPills = [...counterBox.querySelectorAll("[data-rent-delta]")];
     const termPills = [...counterBox.querySelectorAll("[data-term-delta]")];
@@ -332,43 +328,48 @@ function setupNegotiator(content) {
         return counteredByTenant && proposedRate === lastProposedRate && proposedRate > currentRate;
     }
 
-    function isEscalatedAfterCounter(proposedRate) {
-        return counteredByTenant && proposedRate > lastProposedRate;
-    }
-
     function isConcession(proposedRate) {
         return isMeetInMiddle(proposedRate) || (moodLevel > 0 && (proposedRate <= lastProposedRate - 2 || proposedRate < currentRate));
     }
 
-    function estimateChance(proposedRate, proposedTerm) {
-        const rateDeltaFromInitial = proposedRate - initialRate;
-        const termDeltaFromInitial = proposedTerm - initialTerm;
-        const meetInMiddle = isMeetInMiddle(proposedRate);
-        const stubbornHold = isStubbornHold(proposedRate);
-        const conceded = isConcession(proposedRate);
-        let chance = 68.0;
-        if (rateDeltaFromInitial > 0) {
-            const mild = Math.min(6, rateDeltaFromInitial);
-            const steep = Math.max(0, rateDeltaFromInitial - 6);
-            chance -= mild * 5.5 + steep * 8.0;
-        } else if (rateDeltaFromInitial < 0) {
-            chance += Math.min(18.0, -rateDeltaFromInitial * 3.0);
+
+    const riskMessages = {
+        IMMEDIATE_WALKOUT: ["is-danger", "이 조건을 보내면 즉시 결렬되고 평판이 하락합니다."],
+        WARNING: ["is-warn", "상대가 거절하고 마지노선을 선언합니다."],
+        RED_LINE_RISK: ["is-danger", "마지노선 돌파 시도 · 결렬 위험 높음"],
+        REPUTATION_RISK: ["is-danger", "거절 시 결렬과 평판 하락 가능"],
+        LIKELY: ["is-good", "수락 가능성 높음"],
+        UNCERTAIN: ["is-warn", "수락 여부 불확실"],
+        DIFFICULT: ["is-danger", "거절 가능성 높음"]
+    };
+
+    async function showNegotiationRisk(rate, term) {
+        const request = new AbortController();
+        previewRequest = request;
+        if (chanceBadge) {
+            chanceBadge.hidden = false;
+            chanceBadge.className = "lease-chance-badge";
+            chanceBadge.textContent = "협상 위험 확인 중…";
         }
-
-        if (buildingRentAdj > 0) chance -= buildingRentAdj * 1.6;
-        else if (buildingRentAdj < 0) chance += Math.min(12.0, -buildingRentAdj * 0.6);
-
-        if (tenantType === "ENTERPRISE") chance += (termDeltaFromInitial / 3.0) * 4.0;
-        else if (tenantType === "STARTUP") chance -= Math.abs(termDeltaFromInitial / 3.0) * 3.5;
-        else chance += termDeltaFromInitial >= 0 ? (termDeltaFromInitial / 3.0) * 2.0 : (termDeltaFromInitial / 3.0) * 3.5;
-
-        const effectiveMood = conceded ? Math.max(0, moodLevel - 1) : moodLevel;
-        chance -= effectiveMood * 13.0;
-        if (meetInMiddle) chance += 10.0;
-        else if (conceded) chance += 6.0;
-        if (stubbornHold) chance -= 6.0;
-        chance += playerBonus;
-        return Math.max(5, Math.min(90, Math.round(chance)));
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            const query = new URLSearchParams({ expiresDay, proposedRentRate: rate, proposedTermMonths: term });
+            const response = await fetch(`${previewUrl}?${query}`, { signal: request.signal, cache: "no-store" });
+            if (!response.ok) throw new Error();
+            const { risk } = await response.json();
+            const message = riskMessages[risk];
+            if (!message) throw new Error();
+            if (request.signal.aborted || !content.isConnected) return;
+            if (chanceBadge) {
+                chanceBadge.className = `lease-chance-badge ${message[0]}`;
+                chanceBadge.textContent = message[1];
+            }
+            if (submitBtn) submitBtn.disabled = busy;
+        } catch {
+            if (request.signal.aborted || !content.isConnected || !chanceBadge) return;
+            chanceBadge.className = "lease-chance-badge is-warn";
+            chanceBadge.textContent = "위험을 확인하지 못했습니다. 조건을 다시 선택하거나 계약서를 다시 열어 주세요.";
+        }
     }
 
     function appendBubble(kind, sender, text) {
@@ -390,6 +391,7 @@ function setupNegotiator(content) {
     content._appendLeaseChatBubble = appendBubble;
 
     function syncCounterUi() {
+        previewRequest?.abort();
         const proposedRate = Math.max(60, Math.min(130, currentRate + selectedRentDelta));
         const proposedTerm = Math.max(3, Math.min(24, currentTerm + selectedTermDelta));
         const changed = proposedRate !== currentRate || proposedTerm !== currentTerm;
@@ -420,15 +422,9 @@ function setupNegotiator(content) {
             return;
         }
 
-        const chance = estimateChance(proposedRate, proposedTerm);
-        const jump = proposedRate - currentRate;
-        const escalated = isEscalatedAfterCounter(proposedRate);
         const meetInMiddle = isMeetInMiddle(proposedRate);
         const stubbornHold = isStubbornHold(proposedRate);
         const conceded = isConcession(proposedRate);
-        const redLinePush = redLineDeclared && proposedRate > currentRate;
-        const highRentGreedy = (buildingRentAdj >= 15 && jump >= 6) || (buildingRentAdj >= 10 && jump >= 10);
-        const instantRisk = escalated || (redLinePush && jump >= 3) || (!conceded && (jump >= 14 || highRentGreedy || chance < 16));
         const nextRent = Math.round(normalRent * proposedRate / 100);
 
         if (summaryEl) {
@@ -442,31 +438,7 @@ function setupNegotiator(content) {
                 summaryEl.textContent = `역제안: 월세 ${proposedRate}% (${formatWon(nextRent)}) · ${proposedTerm}개월`;
             }
         }
-        if (chanceBadge) {
-            chanceBadge.hidden = false;
-            if (escalated) {
-                chanceBadge.className = "lease-chance-badge is-danger";
-                chanceBadge.textContent = "🔴 절충안 무시 도발 · 즉시 결렬·평판 하락 위험";
-            } else if (redLinePush) {
-                chanceBadge.className = "lease-chance-badge is-danger";
-                chanceBadge.textContent = jump >= 3
-                    ? "🔴 마지노선 크게 초과 · 즉시 결렬 위험"
-                    : "🟠 마지노선 돌파 시도 · 결렬 위험 높음";
-            } else if (instantRisk) {
-                chanceBadge.className = "lease-chance-badge is-danger";
-                chanceBadge.textContent = "🔴 매우 무리 · 즉시 결렬·평판 하락 위험";
-            } else if (chance >= 68) {
-                chanceBadge.className = "lease-chance-badge is-good";
-                chanceBadge.textContent = "🟢 수락 유력";
-            } else if (chance >= 45) {
-                chanceBadge.className = "lease-chance-badge is-warn";
-                chanceBadge.textContent = "🟡 고민 · 절충 가능";
-            } else {
-                chanceBadge.className = "lease-chance-badge is-danger";
-                chanceBadge.textContent = "🟠 까다로움 · 거절 위험";
-            }
-        }
-        if (submitBtn) submitBtn.disabled = busy;
+        if (!busy) void showNegotiationRisk(proposedRate, proposedTerm);
     }
 
     rentPills.forEach((btn) => {
@@ -537,7 +509,6 @@ function setupNegotiator(content) {
             remainingRounds = reply.remainingRounds;
             if (reply.status === "COMPROMISE") counteredByTenant = true;
             if (reply.redLineDeclared) {
-                redLineDeclared = true;
                 if (redlinePill) {
                     redlinePill.hidden = false;
                     redlinePill.textContent = `⚠️ 마지노선 ${currentRate}%`;

@@ -7,7 +7,7 @@ import {
     isBgmShuffle,
     getBgmVolume,
     getBgmPlaylist
-} from "./bgm-tracks.js?v=2";
+} from "./bgm-tracks.js?v=3";
 
 /*
  * 무중단 배경음악(BGM) + 더블 버퍼링(깜빡임 없는) 프레임 스왑 호스트 (/play 외곽 쉘 전용).

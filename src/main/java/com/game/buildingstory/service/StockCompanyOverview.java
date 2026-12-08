@@ -4,7 +4,7 @@ package com.game.buildingstory.service;
 public record StockCompanyOverview(
         String stockKey,
         String chiefExecutive,
-        String foundedText,
+        int startingAgeYears,
         String headquarters,
         String mainRevenueSource,
         String keyRisk,

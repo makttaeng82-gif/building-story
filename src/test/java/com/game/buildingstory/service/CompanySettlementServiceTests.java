@@ -1001,6 +1001,7 @@ class CompanySettlementServiceTests {
         settlementService.processMonthly(player);
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+        OwnedSecretary chief = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-6", 30));
 
         String html = mockMvc.perform(get("/main").param("view", "company").session(session))
                 .andExpect(status().isOk())
@@ -1010,6 +1011,8 @@ class CompanySettlementServiceTests {
 
         assertThat(html).contains(
                 "data-company-dashboard",
+                "임원 비서 실시간 기여도",
+                "전사 효율 +3%",
                 "data-company-operation-key=\"contracts\"",
                 "ENTERPRISE CONTRACT",
                 "data-company-news-open",
@@ -1040,6 +1043,42 @@ class CompanySettlementServiceTests {
                 "업무 현황",
                 "분기 경영보고"
         );
+        chief.recordUnpaidSalary();
+        ownedSecretaryRepository.save(chief);
+        String unpaidHtml = mockMvc.perform(get("/main").param("view", "company").session(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(unpaidHtml).contains("비서 급여 체불 (1명)", "전사 효율 -10%")
+                .doesNotContain("임원 비서 실시간 기여도");
+    }
+
+    @Test
+    void importantScheduleLinksToBudgetWhenRecentLossExceedsCashNearSettlement() throws Exception {
+        Player player = launchedCompanyPlayer("company-cash-schedule");
+        gameService.completeStory(player.getId());
+        var company = companyRepository.findByPlayer(player).orElseThrow();
+        company.spendCorporateCash(company.getCorporateCash());
+        companyRepository.save(company);
+        long loss = 100_000_000L;
+        int period = (player.getYear() - 1) * 12 + player.getMonth() - 1;
+        monthlyRepository.save(new CompanyMonthlySettlement(company, period, player.getYear(), player.getMonth(),
+                0, 0, 0, loss, 0, 0, 0, 0, 0, 0, 0, -loss, 0, 0, 0, -loss, 0, 0, 0));
+        MockHttpSession session = companySession(player);
+        String early = mockMvc.perform(get("/main").param("view", "company").session(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(early).doesNotContain("다음 결산 자금 부족 예상");
+
+        while (player.getDaysInCurrentMonth() != player.getDay()) player.advanceDay();
+        playerRepository.save(player);
+        String due = mockMvc.perform(get("/main").param("view", "company").session(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(due).contains("다음 결산 자금 부족 예상", "최근 결산 기준 1억원 부족 예상",
+                "/main?view=company#notice-company-cash", "data-schedule-target=\"notice-company-cash\"");
+
+        company.addCorporateCash(loss);
+        companyRepository.save(company);
+        String funded = mockMvc.perform(get("/main").param("view", "company").session(session))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(funded).doesNotContain("다음 결산 자금 부족 예상");
     }
 
     @Test

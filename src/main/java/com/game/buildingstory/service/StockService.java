@@ -1,5 +1,6 @@
 package com.game.buildingstory.service;
 
+import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.GameEvent;
 import com.game.buildingstory.domain.GameEventStatus;
 import com.game.buildingstory.domain.ListedCompany;
@@ -23,6 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -323,6 +325,10 @@ public class StockService {
     @Transactional(readOnly = true)
     public List<StockNewsArticleView> newsArticles(Player player) {
         return stockNewsFeedService.latestArticles(player);
+    }
+
+    public Optional<StockNewsArticleView> newsArticle(Player player, long articleId) {
+        return stockNewsFeedService.article(player, articleId);
     }
 
     public boolean markNewsRead(Player player, long articleId) {
@@ -641,6 +647,19 @@ public class StockService {
         ));
     }
 
+    public String chartRevision(Player player, String stockKey) {
+        var candle = stockPriceHistoryRepository
+                .findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stockKey).orElse(null);
+        if (candle == null) return null;
+        var holding = ownedStockRepository.findByPlayerAndStockKey(player, stockKey).orElse(null);
+        long average = holding == null ? 0L : holding.getAveragePrice();
+        String risk = stockUniverseService.find(player, stockKey)
+                .map(stock -> stock.betaText() + ":" + stock.currentVolatilityLabel() + ":" + stock.volatilityReason())
+                .orElse("");
+        return GameCalendar.monthIndex(player.getElapsedDays()) + ":" + candle.getElapsedDays() + ":" + candle.getOpenPrice() + ":" + candle.getHighPrice()
+                + ":" + candle.getLowPrice() + ":" + candle.getClosePrice() + ":" + average + ":" + risk;
+    }
+
     /** 동적 신규상장 캔들이 전체 시장의 공통 5일 갱신 기준일을 바꾸지 않도록 고정 종목을 기준으로 삼는다. */
     public int lastMarketUpdateDay(Player player) {
         String referenceStockKey = stockCatalog.all().getFirst().key();
@@ -723,7 +742,7 @@ public class StockService {
                 history.size()
         );
         ChartScale scale = chartScale(defaultHistory, currentPrice);
-        StockCompanyDetailView companyDetail = companyDetail(player, stock, currentPrice, financial);
+        StockCompanyDetailView companyDetail = companyDetail(player, stock, company, currentPrice, financial);
         boolean playerCompanyStock = stockUniverseService.isPlayerCompany(stock.key());
         long availableBuyQuantity = company == null || playerCompanyStock ? 0 : Math.min(
                 listQuote.remainingMarketBuyQuantity(),
@@ -745,13 +764,19 @@ public class StockService {
         String displayedOwnership = playerCompanyStock && company != null
                 ? ownershipPercentText(company.getFounderShares(), company.getIssuedShares())
                 : listQuote.ownershipPercentText();
-        ExpectedDividend expectedDividend = expectedDividend(
-                financial, stock.issuedShares(), displayedPlayerShares);
+        long dividendEstimatePerShare = playerCompanyStock
+                ? expectedDividendPerShare(financial.netIncome(), financial.dividendPayoutBasisPoints(),
+                        financial.cash(), stock.issuedShares())
+                : projectedNpcDividendPerShare(company);
+        long dividendEstimateForHolding = Math.multiplyExact(dividendEstimatePerShare, displayedPlayerShares);
         var listing = playerCompanyStock
                 ? companyListingRepository.findByCompany_Player(player).orElse(null)
                 : null;
-        StockPriceHistory listingCandle = playerCompanyStock && !history.isEmpty() ? history.getFirst() : null;
-        String listingDateText = listingCandle == null ? "-" : listingCandle.getDateText();
+        int listedDay = playerCompanyStock
+                ? Optional.ofNullable(listing).map(value -> value.getListedElapsedDay())
+                        .orElseGet(() -> history.isEmpty() ? 0 : history.getFirst().getElapsedDays())
+                : stockUniverseService.npcListingDay(player, stock.key());
+        String listingDateText = listedDay <= 0 ? "-" : GameCalendar.dateText(listedDay);
         String offerPriceText = listing == null ? "-" : stockPriceText(listing.getOfferPrice());
         String founderSharesText = company == null ? "-" : stockQuantityText(company.getFounderShares()) + "주";
         String founderMarketValueText = company == null
@@ -782,8 +807,8 @@ public class StockService {
                 valuationStatusText,
                 valuationDirection,
                 displayedOwnership,
-                stockPriceText(expectedDividend.total()),
-                expectedDividend.perShare() <= 0 ? "무배당 예상" : stockPriceText(expectedDividend.perShare()),
+                stockPriceText(dividendEstimateForHolding),
+                dividendEstimatePerShare <= 0 ? "무배당 예상" : stockPriceText(dividendEstimatePerShare),
                 financial.hasReport()
                         ? String.format(Locale.ROOT, "%.1f%%", financial.dividendPayoutBasisPoints() / 100.0)
                         : "산정 전",
@@ -819,10 +844,20 @@ public class StockService {
     private StockCompanyDetailView companyDetail(
             Player player,
             StockSpec stock,
+            ListedCompany company,
             long currentPrice,
             StockFinancialSnapshot financial
     ) {
-        StockCompanyOverview overview = companyOverview(player, stock);
+        boolean playerCompany = stockUniverseService.isPlayerCompany(stock.key());
+        StockCompanyOverview overview = companyOverview(stock, playerCompany);
+        String foundedText;
+        if (playerCompany) {
+            int establishedDay = stockUniverseService.playerCompanyEstablishedDay(player);
+            int age = Math.max(0, player.getElapsedDays() - establishedDay) / GameCalendar.DAYS_PER_YEAR + 1;
+            foundedText = age + "년차 · " + GameCalendar.dateText(establishedDay);
+        } else {
+            foundedText = (overview.startingAgeYears() + player.getYear() - 1) + "년차";
+        }
         List<StockQuarterSummaryView> recentQuarters = financial.recentQuarters().stream()
                 .map(quarter -> new StockQuarterSummaryView(
                         quarter.periodText(),
@@ -843,10 +878,13 @@ public class StockService {
                 : "보통".equals(financialHealth) ? "flat" : "down";
         long earningsPerShare = financial.earningsPerShare();
         long bookValuePerShare = financial.bookValuePerShare();
+        var prior = financial.priorBalance();
+        Long forecastNetIncome = financial.forecastNetIncome();
 
         return new StockCompanyDetailView(
-                overview.chiefExecutive(),
-                overview.foundedText(),
+                company != null && company.getChiefExecutiveOverride() != null
+                        ? company.getChiefExecutiveOverride() : overview.chiefExecutive(),
+                foundedText,
                 overview.headquarters(),
                 stock.description(),
                 overview.mainRevenueSource(),
@@ -862,18 +900,25 @@ public class StockService {
                 perShareText(bookValuePerShare),
                 ratioText(currentPrice, earningsPerShare),
                 ratioText(currentPrice, bookValuePerShare),
-                recentQuarters
+                recentQuarters,
+                financial.valuationBasisText(),
+                prior == null ? "" : prior.periodText().replace(" 확정", ""),
+                prior == null ? "" : financialChangeText(cash - prior.cash()),
+                prior == null || prior.debt() == null ? "" : financialChangeText(debt - prior.debt()),
+                prior == null || prior.netAssets() == null ? "" : financialChangeText(netAssets - prior.netAssets()),
+                forecastNetIncome == null ? "" : financialMoneyText(forecastNetIncome),
+                forecastNetIncome == null || !financial.hasReport() ? "" : financialChangeText(forecastNetIncome - financial.netIncome())
         );
     }
 
-    private StockCompanyOverview companyOverview(Player player, StockSpec stock) {
-        if (!stockUniverseService.isPlayerCompany(stock.key())) {
+    private StockCompanyOverview companyOverview(StockSpec stock, boolean playerCompany) {
+        if (!playerCompany) {
             return stockCompanyOverviewCatalog.require(stock.key());
         }
         return new StockCompanyOverview(
                 stock.key(),
                 "플레이어",
-                "플레이어 설립기업",
+                1,
                 "서울",
                 "AI 플랫폼 구독·기업계약",
                 "기술 경쟁·연산비·서비스 장애",
@@ -928,8 +973,7 @@ public class StockService {
         Double projectedDividendYield = null;
         if (company != null && !stockUniverseService.isPlayerCompany(stock.key())
                 && issuedShares > 0 && currentPrice > 0) {
-            long projectedPerShare = expectedDividendPerShare(company.getExpectedNetIncome(),
-                    company.getDividendPayoutBasisPoints(), company.getCash(), issuedShares);
+            long projectedPerShare = projectedNpcDividendPerShare(company);
             projectedDividendYield = projectedPerShare * 100.0 / currentPrice;
         }
         return new StockListQuoteView(
@@ -980,14 +1024,9 @@ public class StockService {
         return (long) Math.ceil(grossAmount * TRADE_FEE_RATE);
     }
 
-    private ExpectedDividend expectedDividend(
-            StockFinancialSnapshot financial,
-            long issuedShares,
-            long quantity
-    ) {
-        long dividendPerShare = expectedDividendPerShare(
-                financial.netIncome(), financial.dividendPayoutBasisPoints(), financial.cash(), issuedShares);
-        return new ExpectedDividend(dividendPerShare, Math.multiplyExact(dividendPerShare, quantity));
+    private long projectedNpcDividendPerShare(ListedCompany company) {
+        return company == null ? 0L : expectedDividendPerShare(company.getExpectedNetIncome(),
+                company.getDividendPayoutBasisPoints(), company.getCash(), company.getIssuedShares());
     }
 
     private long expectedDividendPerShare(long netIncome, int payoutBasisPoints, long cash, long issuedShares) {
@@ -1280,6 +1319,11 @@ public class StockService {
         return signedFinancialAmount(amount, builder.append("원").toString());
     }
 
+    private String financialChangeText(long amount) {
+        if (amount == 0) return "변동 없음";
+        return (amount > 0 ? "+" : "") + financialMoneyText(amount);
+    }
+
     private String signedFinancialAmount(long amount, String absoluteText) {
         return amount < 0 ? "-" + absoluteText : absoluteText;
     }
@@ -1306,7 +1350,5 @@ public class StockService {
     private record ChartScale(long minPrice, long maxPrice) {
     }
 
-    private record ExpectedDividend(long perShare, long total) {
-    }
 
 }

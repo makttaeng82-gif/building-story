@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.Map;
+
 @Controller
 public class SpecialLeaseController {
     private final SpecialLeaseService leases;
@@ -47,6 +49,22 @@ public class SpecialLeaseController {
         Long playerId = (Long) session.getAttribute(SessionKeys.PLAYER_ID);
         if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         return leases.negotiate(playerId, id, expiresDay, proposedRentRate, proposedTermMonths);
+    }
+
+    @GetMapping("/buildings/{id}/special-lease/negotiation-preview")
+    @ResponseBody
+    public Map<String, String> previewNegotiation(
+            @PathVariable long id,
+            @RequestParam int expiresDay,
+            @RequestParam int proposedRentRate,
+            @RequestParam int proposedTermMonths,
+            HttpSession session
+    ) {
+        Long playerId = (Long) session.getAttribute(SessionKeys.PLAYER_ID);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        String risk = leases.previewNegotiation(game.player(playerId), id, expiresDay, proposedRentRate, proposedTermMonths)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return Map.of("risk", risk);
     }
 
     @PostMapping("/buildings/{id}/special-lease/accept")

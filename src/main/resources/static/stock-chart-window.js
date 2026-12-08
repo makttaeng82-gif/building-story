@@ -1,6 +1,10 @@
-import { setupStockChart } from "./stock-chart.js?v=1";
+import { setupStockChart } from "./stock-chart.js?v=11";
 
 const windowChanged = "stock-chart-window-changed";
+
+function activeGameWindow(host) {
+    return host.document.querySelector(".game-frame.is-active")?.contentWindow || host;
+}
 
 export function setupStockChartDetach() {
     const button = document.querySelector("[data-stock-chart-detach]");
@@ -9,10 +13,11 @@ export function setupStockChartDetach() {
     const plot = detail.querySelector("[data-stock-chart-region]");
     const status = detail.querySelector("[data-stock-chart-window-status]");
     const stockKey = detail.dataset.stockDetail;
+    const host = window.top;
     let blocked = false;
 
     function isDetached() {
-        const popup = window.detachedStockChart;
+        const popup = host.detachedStockChart;
         if (!popup || popup.closed) return false;
         try {
             return popup.document.querySelector("[data-stock-detail]")?.dataset.stockDetail === stockKey;
@@ -32,14 +37,17 @@ export function setupStockChartDetach() {
 
     button.addEventListener("click", () => {
         if (isDetached()) {
-            window.detachedStockChart.focus();
+            host.detachedStockChart.focus();
             return;
         }
         const url = new URL("/stocks/chart-window", window.location.origin);
         url.searchParams.set("stockKey", stockKey);
         const popup = window.open(url, `stockChart-${document.body.dataset.shortcutPlayer}`, "popup,width=940,height=670");
         blocked = !popup;
-        if (popup) popup.focus();
+        if (popup) {
+            host.detachedStockChart = popup;
+            popup.focus();
+        }
         render();
     });
     window.addEventListener(windowChanged, render);
@@ -50,29 +58,37 @@ function setupChartWindow() {
     const player = document.body.dataset.stockChartPlayer;
     const status = document.querySelector("[data-stock-chart-connection]");
     const returnButton = document.querySelector("[data-stock-chart-return]");
-    const owner = window.opener;
+    const newsDialog = document.querySelector("[data-stock-news-dialog]");
+    // The initiating iframe is cleared after a soft reload; its top window survives.
+    const host = window.opener?.top;
     let ownerBody;
+    let observedBody;
     let observedDay;
     let loading = false;
     let detail = document.querySelector("[data-stock-detail]");
 
-    setupStockChart({ detached: true });
+    let disposeChart = setupStockChart({ detached: true });
     returnButton.addEventListener("click", () => {
-        owner?.focus();
+        try {
+            host?.focus();
+            if (host) activeGameWindow(host).focus();
+        } catch {}
         window.close();
     });
 
-    function notifyOwner() {
+    function notifyOwner(owner) {
         owner.dispatchEvent(new owner.Event(windowChanged));
     }
 
-    async function refresh(day) {
+    async function refresh(day, body) {
         loading = true;
         const url = new URL(window.location.href);
         url.searchParams.set("knownMarketDay", detail.dataset.marketDay);
+        url.searchParams.set("knownRevision", detail.dataset.chartRevision || "");
         try {
             const response = await fetch(url, { cache: "no-store" });
             if (response.status !== 204) {
+                if (newsDialog.open) return;
                 if (!response.ok) throw new Error(`Chart refresh: ${response.status}`);
                 const html = new DOMParser().parseFromString(await response.text(), "text/html");
                 const incoming = html.querySelector("[data-stock-detail]");
@@ -81,11 +97,13 @@ function setupChartWindow() {
                     throw new Error("Chart refresh returned another session or stock");
                 }
                 // Keep the popup and its chart preferences alive between price updates.
+                disposeChart?.();
                 detail.replaceWith(incoming);
                 detail = incoming;
-                setupStockChart({ detached: true });
+                disposeChart = setupStockChart({ detached: true });
             }
             observedDay = day;
+            observedBody = body;
         } catch {
             status.textContent = "차트 갱신 대기 중";
         } finally {
@@ -94,13 +112,15 @@ function setupChartWindow() {
     }
 
     async function sync() {
-        if (owner?.closed) {
+        if (host?.closed) {
             window.close();
             return;
         }
+        let owner;
         let body;
         try {
-            body = owner?.document.body;
+            owner = activeGameWindow(host);
+            body = owner.document.body;
         } catch {
             status.textContent = "본 창 연결 대기 중";
             return;
@@ -111,26 +131,26 @@ function setupChartWindow() {
         }
         if (body !== ownerBody) {
             ownerBody = body;
-            owner.detachedStockChart = window;
-            notifyOwner();
+            host.detachedStockChart = window;
+            notifyOwner(owner);
         }
         document.documentElement.dataset.stockTheme = owner.document.documentElement.dataset.stockTheme || "dark";
         const paused = body.classList.contains("game-paused") || body.dataset.viewMode === "info";
         status.textContent = paused ? "본 창 일시정지" : "본 창과 연동 중";
         const day = body.dataset.elapsedDays;
-        if (!loading && day !== undefined && day !== observedDay) await refresh(day);
+        if (!loading && !newsDialog.open && day !== undefined && (day !== observedDay || body !== observedBody)) await refresh(day, body);
     }
 
-    if (!owner) {
+    if (!host) {
         returnButton.hidden = true;
         status.textContent = "본 창 연결 없음";
         return;
     }
     window.addEventListener("pagehide", () => {
         try {
-            if (owner.detachedStockChart === window) {
-                owner.detachedStockChart = null;
-                notifyOwner();
+            if (host.detachedStockChart === window) {
+                host.detachedStockChart = null;
+                notifyOwner(activeGameWindow(host));
             }
         } catch {
             // The owner can navigate away just before the popup closes.

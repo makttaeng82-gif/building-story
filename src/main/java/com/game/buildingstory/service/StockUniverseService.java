@@ -72,6 +72,18 @@ public class StockUniverseService {
         return CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(stockKey);
     }
 
+    public int playerCompanyEstablishedDay(Player player) {
+        return companyRepository.findByPlayer(player).orElseThrow().getEstablishedElapsedDay();
+    }
+
+    public int npcListingDay(Player player, String stockKey) {
+        if (stockCatalog.findInitial(stockKey).isPresent()) return 0;
+        return npcListingRepository.findByPlayerAndStockKey(player, stockKey)
+                .filter(com.game.buildingstory.domain.NpcCompanyListing::isListed)
+                .map(com.game.buildingstory.domain.NpcCompanyListing::getListedElapsedDay)
+                .orElse(0);
+    }
+
     private Optional<StockSpec> playerCompanyStock(Player player) {
         return companyRepository.findByPlayer(player).flatMap(company ->
                 listingRepository.findByCompany(company)

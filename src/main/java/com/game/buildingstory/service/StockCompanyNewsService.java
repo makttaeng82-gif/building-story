@@ -1,13 +1,19 @@
 package com.game.buildingstory.service;
 
+import com.game.buildingstory.domain.ListedCompany;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.StockNewsArticle;
+import com.game.buildingstory.repo.ListedCompanyRepository;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
@@ -22,23 +28,52 @@ public class StockCompanyNewsService {
     private static final int FAMILY_COOLDOWN_DAYS = 60;
     private static final int COMPANY_COOLDOWN_DAYS = 30;
     private static final int MAX_ACTIVE_EVENTS = 2;
+    private static final int SEVERE_OWNER_RISK_CHANCE_PERCENT = 10;
+    private static final int COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS = 400;
+    private static final StockCompanyFinancialEffect SEVERE_OWNER_RISK_EFFECT =
+            new StockCompanyFinancialEffect(-350, 180, -300, 0);
+    private static final List<String> EXECUTIVE_SURNAMES =
+            List.of("권", "문", "정", "백", "강", "장", "윤", "최", "신");
+    private static final List<String> EXECUTIVE_GIVEN_NAMES =
+            List.of("재형", "유정", "태준", "미진", "인호", "서경", "우석", "현진");
 
-    private final Random random = new Random();
+    private final Random random;
     private final StockCompanyNewsCatalog catalog;
     private final StockNewsArticleRepository articleRepository;
     private final ListedCompanyFinancialService financialService;
     private final StockUniverseService stockUniverseService;
+    private final ListedCompanyRepository listedCompanyRepository;
+    private final StockCompanyOverviewCatalog overviewCatalog;
 
+    @Autowired
     public StockCompanyNewsService(
             StockCompanyNewsCatalog catalog,
             StockNewsArticleRepository articleRepository,
             ListedCompanyFinancialService financialService,
-            StockUniverseService stockUniverseService
+            StockUniverseService stockUniverseService,
+            ListedCompanyRepository listedCompanyRepository,
+            StockCompanyOverviewCatalog overviewCatalog
+    ) {
+        this(catalog, articleRepository, financialService, stockUniverseService,
+                listedCompanyRepository, overviewCatalog, new Random());
+    }
+
+    StockCompanyNewsService(
+            StockCompanyNewsCatalog catalog,
+            StockNewsArticleRepository articleRepository,
+            ListedCompanyFinancialService financialService,
+            StockUniverseService stockUniverseService,
+            ListedCompanyRepository listedCompanyRepository,
+            StockCompanyOverviewCatalog overviewCatalog,
+            Random random
     ) {
         this.catalog = catalog;
         this.articleRepository = articleRepository;
         this.financialService = financialService;
         this.stockUniverseService = stockUniverseService;
+        this.listedCompanyRepository = listedCompanyRepository;
+        this.overviewCatalog = overviewCatalog;
+        this.random = random;
     }
 
     /** 새 기업 사건도 현재 봉 계산 뒤 발행해 다음 5일봉부터 적용한다. */
@@ -57,7 +92,8 @@ public class StockCompanyNewsService {
                 .filter(article -> stockKey.equals(article.getStockKey()))
                 .mapToInt(StockNewsArticle::getPriceImpactBasisPoints)
                 .sum();
-        return Math.max(-4.0, Math.min(4.0, totalBasisPoints / 100.0));
+        return Math.clamp(totalBasisPoints,
+                -COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS, COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS) / 100.0;
     }
 
     /** 테스트와 운영 점검에서 확률을 거치지 않고 특정 사건을 발행한다. */
@@ -141,12 +177,59 @@ public class StockCompanyNewsService {
                 continue;
             }
             boolean confirmed = random.nextInt(100) < definition.confirmationChancePercent();
-            articleRepository.save(StockNewsArticle.followUp(player, article, confirmed));
+            if (confirmed && StockCompanyNewsCatalog.OWNER_RISK_FAMILY.equals(definition.family())) {
+                resolveConfirmedOwnerRisk(player, article, definition);
+            } else {
+                articleRepository.save(StockNewsArticle.followUp(player, article, confirmed));
+                if (confirmed) {
+                    financialService.applyCompanyNews(player, definition.stockKey(), definition.financialEffect());
+                }
+            }
             article.markResolved();
-            if (confirmed) {
-                financialService.applyCompanyNews(player, definition.stockKey(), definition.financialEffect());
+        }
+    }
+
+    private void resolveConfirmedOwnerRisk(Player player, StockNewsArticle article, StockCompanyNewsDefinition definition) {
+        boolean severe = random.nextInt(100) < SEVERE_OWNER_RISK_CHANCE_PERCENT;
+        StockCompanyFinancialEffect effect = severe ? SEVERE_OWNER_RISK_EFFECT : definition.financialEffect();
+        int priceImpact = severe ? -COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS : article.getPriceImpactBasisPoints();
+        String companyName = definition.companyName();
+        String officialAnnouncement = companyName + " 공시에 따르면 " + (severe
+                ? "특별감사에서 주요 내부거래 위반과 중대한 손실이 확인됐다."
+                : "내부 조사에서 오너 일가의 내부거래 관련 위반 사실이 확인됐다.");
+        String title = "[확정] " + companyName + (severe ? " 특별감사서 중대 위반 확인" : " 오너 일가 내부거래 위반 확인");
+        if (severe) {
+            ListedCompany company = listedCompanyRepository.findByPlayerAndStockKey(player, definition.stockKey()).orElseThrow();
+            String previous = company.getChiefExecutiveOverride() == null
+                    ? overviewCatalog.require(definition.stockKey()).chiefExecutive() : company.getChiefExecutiveOverride();
+            String successor = appointSuccessor(player, company);
+            title += " · 대표 교체";
+            officialAnnouncement += " 이사회는 기존 대표 " + previous + "의 퇴임과 신임 대표 " + successor + "의 선임을 발표했다.";
+        }
+        String financialImpact = String.format(Locale.ROOT,
+                "직전 분기 매출의 %.1f%%를 즉시 손실로 반영했다. 다음 결산에는 매출 성장률 %.1f%%p 하락, 영업비용률 %.1f%%p 상승 요인이 반영된다.",
+                -effect.immediateCashImpactBasisPoints() / 100.0, -effect.revenueImpactBasisPoints() / 100.0,
+                effect.operatingExpenseImpactBasisPoints() / 100.0);
+        var followUp = StockNewsArticle.confirmedCompanyFollowUp(player, article, priceImpact,
+                effect.revenueImpactBasisPoints(), title, officialAnnouncement, financialImpact);
+        articleRepository.save(followUp);
+        financialService.applyCompanyNews(player, definition.stockKey(), effect);
+    }
+
+    private String appointSuccessor(Player player, ListedCompany company) {
+        Set<String> usedNames = new HashSet<>();
+        overviewCatalog.all().forEach(overview -> usedNames.add(overview.chiefExecutive()));
+        listedCompanyRepository.findByPlayer(player).forEach(listed -> usedNames.add(listed.getChiefExecutiveOverride()));
+        List<String> candidates = new ArrayList<>();
+        for (String surname : EXECUTIVE_SURNAMES) {
+            for (String givenName : EXECUTIVE_GIVEN_NAMES) {
+                String candidate = surname + givenName;
+                if (!usedNames.contains(candidate)) candidates.add(candidate);
             }
         }
+        String successor = candidates.get(random.nextInt(candidates.size()));
+        company.appointChiefExecutive(successor);
+        return successor;
     }
 
     private List<StockNewsArticle> recentCompanyArticles(Player player) {

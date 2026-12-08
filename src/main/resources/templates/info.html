@@ -380,7 +380,7 @@
             <div class="info-guide-block">
                 <h3>이용 방법</h3>
                 <ol class="info-step-list">
-                    <li><b>1. 개방</b><span>순자산 30억원과 평판 8,250을 달성하면 주식 콘텐츠 개방 절차가 시작됨</span></li>
+                    <li><b>1. 개방</b><span>순자산 30억원·평판 8,250 달성 또는 서울 매물 해금 이벤트 이후 주식 개방 절차가 시작됩니다.</span></li>
                     <li><b>2. 입금</b><span>개인 현금을 증권 예수금으로 옮김. 두 자금은 같은 원 단위지만 계좌가 분리됨</span></li>
                     <li><b>3. 정보 확인</b><span>종합지수·경기국면·뉴스·분기 실적·적정가치·β를 함께 확인해 종목을 판단</span></li>
                     <li><b>4. 매매</b><span>현재가 기준 시장가 주문으로 즉시 체결. 매수와 매도 각각 거래금액의 0.25% 수수료 부과</span></li>
@@ -395,7 +395,8 @@
                     <div><dt>상승·하락·보합</dt><dd>직전 주가 갱신값과 비교해 오른 종목, 내린 종목, 변동 없는 종목의 수</dd></div>
                     <div><dt>시장 이슈</dt><dd>현재 가격에 영향을 주는 시장 또는 업종 뉴스. 적용기간이 끝나면 가격 효과도 종료</dd></div>
                     <div><dt>β(베타)</dt><dd>종목이 시장 공통 등락에 반응하는 민감도. 1보다 크면 시장보다 크게, 1보다 작으면 작게 반응</dd></div>
-                    <div><dt>위험 성격</dt><dd>안전·보통·공격으로 구분. 등급이 높을수록 한 캔들 안의 가격 경로 변동폭이 커짐</dd></div>
+                    <div><dt>현재 변동성</dt><dd>모델 변동성을 낮음·보통·높음으로 구분. 분기 실적·부채 부담·상장 경과·운영 상태 등을 반영하며 최근 차트의 실측 등락폭이나 손실 위험 등급은 아님</dd></div>
+                    <div><dt>기본 변동성</dt><dd>기업별 고정 성격. 현재 변동성과 별개로 봉 내부 움직임, 주문 유동성 및 IPO 가격 범위의 기준에 사용</dd></div>
                     <div><dt>5일 갱신</dt><dd>게임 시간 5일마다 모든 종목의 새 캔들과 종합지수를 계산. 종목 선택은 갱신 주기를 초기화하지 않음</dd></div>
                     <div><dt>캔들</dt><dd>5일 동안의 시가·고가·저가·종가를 한 묶음으로 표시. 빨강은 상승, 파랑은 하락</dd></div>
                     <div><dt>차트 기간</dt><dd>3개월은 18개, 1년은 73개의 5일봉을 표시하고 3년·전체는 월봉으로 집계. 최초 개방 시 직전 약 2년 이력이 준비됨</dd></div>
@@ -449,7 +450,7 @@
                     <div><dt>신규상장 일정</dt><dd>주식 개방 후 약 7년에 걸쳐 NPC 기업 16개가 순차 상장하며 기존 15개와 합쳐 최대 31개가 거래됩니다.</dd></div>
                     <div><dt>사전 정보</dt><dd>상장 준비, 기업설명서, 심사 결과와 공모가 확정 소식이 시장 뉴스의 IPO 분류에 순서대로 공개됩니다.</dd></div>
                     <div><dt>청약 기간</dt><dd>예정 상장일 30일 전에 공모가가 확정되면 주식 화면의 공모주 청약 팝업에서 종목당 한 번 신청할 수 있습니다.</dd></div>
-                    <div><dt>판단 정보</dt><dd>업종·위험등급·최근 4개 분기 실적·성장률·영업이익률·부채비율·공모 할인율·상장 직후 유통비율을 확인합니다.</dd></div>
+                    <div><dt>판단 정보</dt><dd>업종·기본 변동성·최근 4개 분기 실적·성장률·영업이익률·부채비율·공모 할인율·상장 직후 유통비율을 확인합니다.</dd></div>
                     <div><dt>예수금 예약</dt><dd>신청 수량의 공모대금과 청약 수수료 2만원이 즉시 예수금에서 차감됩니다. 청약 취소와 수량 수정은 제공하지 않습니다.</dd></div>
                     <div><dt>배정과 환불</dt><dd>상장일에 수요 흥행 10%, 보통 30%, 수요 부진 70% 비율로 주식을 배정하고 미배정 공모대금은 자동 환불합니다.</dd></div>
                     <div><dt>첫 거래가격</dt><dd>공모가와 적정가치, 수요예측, 상장 시점의 시장·업종 상황을 함께 반영하므로 상장 직후 수익이 보장되지 않습니다.</dd></div>
@@ -459,13 +460,13 @@
         </details>
 
         <details id="info-stock-list" class="panel info-section collapsible-panel" data-collapsible-key="info-stock-list">
-            <summary class="info-section-summary"><span><b>주식 종목</b><small>상장기업의 업종·위험 성격·기준가</small></span></summary>
+            <summary class="info-section-summary"><span><b>주식 종목</b><small>상장기업의 업종·기본 변동성·기준가</small></span></summary>
             <div class="table-wrap">
                 <table>
                     <thead>
                     <tr>
                         <th>업계</th>
-                        <th>성격</th>
+                        <th>기본 변동성</th>
                         <th>기업</th>
                         <th>기준가</th>
                     </tr>
@@ -473,7 +474,7 @@
                     <tbody>
                     <tr th:each="stock : ${stockSpecs}">
                         <td th:text="${stock.industry()}">업계</td>
-                        <td th:text="${stock.riskType().label()}">성격</td>
+                        <td th:text="${stock.riskType().label()}">보통</td>
                         <td th:text="${stock.name()}">기업</td>
                         <td th:text="${@gameService.stockMoneyText(stock.basePrice())}">가격</td>
                     </tr>
@@ -494,7 +495,7 @@
     </div>
 </div>
 <dialog th:replace="~{fragments/workspace-navigation :: shortcuts}"></dialog>
-<script type="module" src="/app.js?v=shortcuts-v2"></script>
+<script type="module" src="/app.js?v=0.3.7"></script>
 <script type="module" src="/help.js?v=1"></script>
 </body>
 </html>

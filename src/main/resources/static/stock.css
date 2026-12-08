@@ -547,6 +547,11 @@ html[data-stock-theme="light"] .view-stocks .topbar {
     font-weight: 800;
 }
 
+.view-stocks .stock-company-identity > .stock-volatility-reason {
+    color: var(--stock-muted);
+    font-weight: 600;
+}
+
 .view-stocks .stock-company-identity h2 {
     margin: 4px 0 5px;
     color: var(--stock-text);
@@ -568,10 +573,24 @@ html[data-stock-theme="light"] .view-stocks .topbar {
     min-height: 34px;
 }
 
-.view-stocks .stock-chart-toolbar > div:first-child {
+.view-stocks .stock-chart-heading {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
+    gap: 4px 12px;
+}
+
+.view-stocks .stock-chart-heading > * {
+    white-space: nowrap;
+}
+
+.view-stocks .stock-chart-heading > [data-chart-date-range] {
+    white-space: normal;
+}
+
+.view-stocks .stock-chart-gesture-hint {
+    padding-inline-start: 10px;
+    border-inline-start: 1px solid var(--stock-line);
 }
 
 .view-stocks .stock-chart-toolbar strong {
@@ -617,20 +636,46 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 
 .view-stocks .stock-chart-shell {
     position: relative;
-    display: grid;
-    grid-template-rows: 286px auto;
-    min-height: 360px;
+    min-height: 0;
     border: 0;
     background: var(--stock-surface);
 }
 
 .view-stocks .stock-candle-chart {
     min-height: 0;
-    height: 286px;
+    height: 332px;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+}
+
+.view-stocks .stock-candle-chart.chart-panning,
+.view-stocks .stock-candle-chart.chart-panning * {
+    cursor: grabbing;
+}
+
+.view-stocks .stock-candle-chart:focus {
+    outline: none;
+}
+
+.view-stocks .stock-candle-chart:focus-visible {
+    outline: 2px solid var(--stock-blue);
+    outline-offset: 2px;
 }
 
 .view-stocks .chart-grid-line {
     stroke: var(--stock-line-soft);
+}
+
+.view-stocks .chart-grid-date {
+    opacity: 0.5;
+}
+
+.view-stocks .candle-wick {
+    vector-effect: non-scaling-stroke;
+}
+
+.view-stocks .candle-body {
+    stroke-width: 0;
 }
 
 .view-stocks .candle-up .candle-wick,
@@ -646,7 +691,7 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 }
 
 .view-stocks .current-price-line {
-    stroke: var(--stock-blue);
+    stroke: var(--stock-muted);
 }
 
 .view-stocks .chart-candle-hidden {
@@ -678,8 +723,8 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 }
 
 .view-stocks .chart-fair-value-band {
-    fill: color-mix(in srgb, var(--stock-blue) 10%, transparent);
-    stroke: color-mix(in srgb, var(--stock-blue) 42%, transparent);
+    fill: color-mix(in srgb, var(--stock-blue) 4%, transparent);
+    stroke: color-mix(in srgb, var(--stock-blue) 27%, transparent);
     stroke-width: 1;
     stroke-dasharray: 4 4;
 }
@@ -717,15 +762,10 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 }
 
 .view-stocks .stock-chart-legend {
-    position: absolute;
-    top: 10px;
-    left: 28px;
-    z-index: 2;
     display: flex;
     flex-wrap: wrap;
     gap: 6px 12px;
-    max-width: calc(100% - 190px);
-    pointer-events: none;
+    padding: 6px 16px 0;
     color: var(--stock-muted);
     font-size: 9px;
     font-weight: 700;
@@ -790,36 +830,44 @@ html[data-stock-theme="light"] .view-stocks .topbar {
     stroke: var(--stock-blue);
 }
 
-.view-stocks .chart-extreme-axis-label {
+.view-stocks .chart-price-axis-label {
     pointer-events: none;
 }
 
-.view-stocks .chart-extreme-axis-label rect {
+.view-stocks .chart-price-axis-label rect {
+    fill: color-mix(in srgb, var(--chart-axis-tag-color) 12%, var(--stock-surface));
+    stroke: color-mix(in srgb, var(--chart-axis-tag-color) 55%, var(--stock-surface));
+    vector-effect: non-scaling-stroke;
+}
+
+.view-stocks .chart-price-axis-label path {
+    fill: none;
+    stroke: var(--chart-axis-tag-color);
+    vector-effect: non-scaling-stroke;
+}
+
+.view-stocks .chart-price-axis-label text {
+    fill: var(--stock-text);
     stroke: none;
+    dominant-baseline: auto;
+    font-size: 11px;
+    font-weight: 700;
 }
 
-.view-stocks .chart-extreme-axis-label text {
-    fill: #ffffff;
-    font-size: 9px;
-    font-weight: 900;
+.view-stocks .chart-high-axis-label {
+    --chart-axis-tag-color: var(--stock-red);
 }
 
-.view-stocks .chart-high-axis-label rect {
-    fill: var(--stock-red);
+.view-stocks .chart-low-axis-label {
+    --chart-axis-tag-color: var(--stock-blue);
 }
 
-.view-stocks .chart-low-axis-label rect {
-    fill: var(--stock-blue);
+.view-stocks .chart-current-axis-label {
+    --chart-axis-tag-color: var(--stock-muted);
 }
 
-.view-stocks .chart-axis-label,
-.view-stocks .chart-price-label {
-    font-size: 9px;
-}
-
-.view-stocks .chart-price-label {
-    fill: var(--stock-blue);
-    font-weight: 900;
+.view-stocks .chart-axis-label {
+    font-size: 11px;
 }
 
 .view-stocks .chart-fair-indicator {
@@ -1000,16 +1048,21 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 }
 
 .view-stocks .chart-price-label,
+.view-stocks .stock-candle-chart .chart-axis-label,
+.view-stocks .stock-candle-chart .chart-price-label {
+    display: inline;
+}
+
 .view-stocks .chart-axis-label {
     fill: var(--stock-muted);
-    stroke: var(--stock-surface);
+    stroke: none;
 }
 
 .view-stocks .stock-candle-chart .chart-date-label {
     display: inline;
     fill: var(--stock-muted);
     stroke: none;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -1245,7 +1298,7 @@ html[data-stock-theme="light"] .view-stocks .topbar {
     grid-template-columns: 0.95fr repeat(3, 1fr) 0.75fr;
     align-items: center;
     gap: 8px;
-    min-height: 34px;
+    min-height: 29px;
     border-bottom: 1px solid var(--stock-line-soft);
     font-size: 10px;
 }
@@ -1282,14 +1335,63 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 }
 
 .view-stocks .stock-company-finance-grid div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 2px 5px;
     min-width: 0;
-    padding-bottom: 7px;
+    padding-bottom: 5px;
     border-bottom: 1px solid var(--stock-line-soft);
 }
 
 .view-stocks .stock-company-finance-grid dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0 5px;
+    margin: 0 0 0 auto;
     text-align: right;
-    white-space: nowrap;
+}
+
+.view-stocks .stock-company-finance-grid dd small {
+    color: var(--stock-muted);
+    font-size: 9px;
+    font-weight: 500;
+}
+
+.view-stocks .stock-finance-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    margin: 0;
+    padding: 0 0 6px;
+    border-bottom: 1px solid var(--stock-line-soft);
+}
+
+.view-stocks .stock-finance-summary .wide {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 8px;
+}
+
+.view-stocks .stock-finance-basis {
+    margin: 6px 0;
+    color: var(--stock-muted);
+    font-size: 10px;
+}
+
+.view-stocks .stock-finance-outlook-heading {
+    margin: 8px 0 5px;
+    font-size: 11px;
+}
+
+.view-stocks .stock-finance-outlook {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr));
 }
 
 .view-stocks .stock-company-detail-empty {
@@ -1655,6 +1757,12 @@ html[data-stock-theme="dark"] .view-stocks .stock-active-news-chip.tone-down em 
 }
 .view-stocks .stock-chart-signals:empty {
     display: none;
+}
+
+.view-stocks .chart-signals-heading {
+    color: var(--stock-muted);
+    font-size: 10px;
+    font-weight: 700;
 }
 .view-stocks .chart-signal-chip {
     display: inline-flex;
@@ -3093,11 +3201,6 @@ html[data-stock-theme="light"] .view-stocks .stock-exchange-panel button[type="s
         padding: 0 7px;
     }
 
-    .view-stocks .stock-chart-shell {
-        grid-template-rows: 280px auto;
-        min-height: 280px;
-    }
-
     .view-stocks .stock-candle-chart {
         min-height: 280px;
         height: 280px;
@@ -3114,22 +3217,6 @@ html[data-stock-theme="light"] .view-stocks .stock-exchange-panel button[type="s
     .view-stocks .stock-chart-inspector p,
     .view-stocks .stock-chart-inspector [data-chart-news-open] {
         grid-column: 1 / -1;
-    }
-
-    .view-stocks .stock-candle-chart .chart-price-label,
-    .view-stocks .stock-candle-chart .chart-axis-label {
-        display: none;
-    }
-
-    .view-stocks .stock-candle-chart .chart-date-label:nth-child(even):not(:last-child) {
-        display: none;
-    }
-
-    .view-stocks .chart-date-label,
-    .view-stocks .chart-crosshair-date {
-        transform-box: fill-box;
-        transform-origin: center;
-        scale: 1.55 1;
     }
 
     .view-stocks .stock-company-metrics {

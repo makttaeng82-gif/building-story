@@ -38,6 +38,6 @@ public record StockCandleView(
         boolean dividendEvent
 ) {
     public int monthIndex() {
-        return (GameCalendar.year(elapsedDays) - 1) * 12 + GameCalendar.month(elapsedDays) - 1;
+        return GameCalendar.monthIndex(elapsedDays);
     }
 }

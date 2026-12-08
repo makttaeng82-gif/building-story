@@ -1,5 +1,6 @@
 package com.game.buildingstory.web;
 
+import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.service.GameService;
@@ -103,7 +104,6 @@ public class MainPageModelAssembler {
         model.addAttribute("stockContentStatus", gameService.stockContentStatusText(player));
         model.addAttribute("companyContentUnlocked", companyUnlocked);
         model.addAttribute("companyContentStatus", gameService.companyContentStatusText(player));
-        model.addAttribute("importantSchedule", importantSchedule.items(player, stockUnlocked, companyUnlocked));
         if ("stocks".equals(viewMode)) {
             gameService.ensureStockMarketInitialized(player);
             var stockQuotes = gameService.stockListQuotes(player);
@@ -131,6 +131,7 @@ public class MainPageModelAssembler {
             model.addAttribute("stockFlatCount", stockQuotes.stream().filter(quote -> quote.changePercent() == 0).count());
             model.addAttribute("stockMarketStatus", gameService.stockMarketStatus(player));
             model.addAttribute("stockNewsArticles", stockNewsArticles);
+            model.addAttribute("stockChartMonth", GameCalendar.monthIndex(player.getElapsedDays()));
             model.addAttribute("stockTradeHistories", gameService.stockTradeHistories(player));
             model.addAttribute("stockHoldingSummary", gameService.stockHoldingSummary(player, stockQuotes));
             model.addAttribute("activeNpcIpo", gameService.activeNpcIpoSubscription(player).orElse(null));
@@ -145,6 +146,8 @@ public class MainPageModelAssembler {
             companyPageModelAssembler.addCompanyPageAttributes(player, model);
         }
         var cityUnlocks = gameService.cityUnlocks(player);
+        model.addAttribute("importantSchedule",
+                importantSchedule.items(player, stockUnlocked, companyUnlocked, allOwnedBuildings, loans, cityUnlocks));
         var specialLeaseOfferCities = allOwnedBuildings.stream()
                 .filter(building -> building.hasSpecialLeaseOffer(player.getElapsedDays()))
                 .map(com.game.buildingstory.domain.OwnedBuilding::getCity)

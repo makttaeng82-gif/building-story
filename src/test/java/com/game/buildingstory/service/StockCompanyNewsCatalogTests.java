@@ -1,11 +1,34 @@
 package com.game.buildingstory.service;
 
+import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.StockNewsArticle;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class StockCompanyNewsCatalogTests {
     private final StockCompanyNewsCatalog catalog = new StockCompanyNewsCatalog(new StockCatalog());
+
+    @Test
+    void ownerRiskAppliesNegativePressureAndCanBeConfirmedOrDenied() {
+        var definition = catalog.all().stream().filter(event -> event.key().equals("bytecore-owner-risk"))
+                .findFirst().orElseThrow();
+        var player = new Player("owner-risk", "hash");
+        var original = new StockNewsArticle(player, definition, definition.variants().getFirst(), 6);
+
+        assertThat(definition.certainty()).isEqualTo(StockNewsCertainty.RUMOR);
+        assertThat(definition.confirmationChancePercent()).isEqualTo(50);
+        assertThat(definition.financialEffect()).isEqualTo(new StockCompanyFinancialEffect(-180, 90, -120, 0));
+        assertThat(original.getPriceImpactBasisPoints()).isEqualTo(-175);
+        assertThat(original.getRemainingPriceRefreshes()).isEqualTo(2);
+        var confirmed = StockNewsArticle.followUp(player, original, true);
+        var denied = StockNewsArticle.followUp(player, original, false);
+        assertThat(confirmed.getPriceImpactBasisPoints()).isEqualTo(-175);
+        assertThat(denied.getPriceImpactBasisPoints()).isEqualTo(175);
+        assertThat(confirmed.getRemainingPriceRefreshes()).isEqualTo(1);
+        assertThat(denied.getRemainingPriceRefreshes()).isEqualTo(1);
+        assertThat(denied.getFinancialImpactBasisPoints()).isZero();
+    }
 
     @Test
     void catalogContainsAtLeastSixDistinctEventsPerCompanyAndThreeVariantsPerEvent() {

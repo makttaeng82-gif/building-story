@@ -59,7 +59,6 @@ export function setupStockEnhancements() {
         updateAvgPreview();
     }
 
-    const maxBuyLimit = Number(sideDetail.dataset.marketBuyLimit || 0);
     const limitBox = sideDetail.querySelector("[data-stock-limit-box]");
     if (limitBox) {
         const limitForm = limitBox.querySelector(".stock-limit-form");
@@ -154,7 +153,7 @@ export function setupStockEnhancements() {
                 if (!limitQtyInput || !typeSelect) return;
                 const ratio = Number(btn.dataset.limitQtyPreset || 100) / 100;
                 const isBuy = typeSelect.value === "BUY_LIMIT";
-                const base = isBuy ? maxBuyLimit : ownedQty;
+                const base = isBuy ? Number(sideDetail.dataset.marketBuyLimit || 0) : ownedQty;
                 const nextQty = Math.max(1, Math.floor(base * ratio));
                 limitQtyInput.value = String(nextQty);
                 saveLimitDraft();

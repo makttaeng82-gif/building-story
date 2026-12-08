@@ -45,7 +45,9 @@ export function setBgmShuffle(enabled) {
 
 export function getBgmVolume() {
     try {
-        const raw = Number(window.localStorage.getItem(PREF_BGM_VOL));
+        const saved = window.localStorage.getItem(PREF_BGM_VOL);
+        if (!saved?.trim()) return 0.4;
+        const raw = Number(saved);
         if (Number.isFinite(raw) && raw >= 0) {
             const normalized = raw > 1 ? raw / 100 : raw;
             return Math.max(0, Math.min(1, normalized));

@@ -164,6 +164,7 @@ public class CompanyPageModelAssembler {
                 ? companyGrowthService.stage(company) : null;
         model.addAttribute("companyPreparation", null);
         model.addAttribute("playerCompany", company);
+        model.addAttribute("companySecretaryOverview", operational ? companySecretaryService.overview(company) : null);
         model.addAttribute("companyTopMetrics", List.of(
                 metric("법인 현금", moneyText.format(company.getCorporateCash()), "교육비 차감 완료", ""),
                 metric("발행 지분", shareCountText(company.getIssuedShares()),

@@ -33,6 +33,10 @@ public final class GameCalendar {
         return dayOfYear;
     }
 
+    public static int monthIndex(int elapsedDay) {
+        return (year(elapsedDay) - 1) * 12 + month(elapsedDay) - 1;
+    }
+
     /** 게임 연·월·일을 1년 1월 1일부터 흐른 절대 일수로 바꾼다. */
     public static int elapsedDay(int year, int month, int day) {
         if (year < 1 || month < 1 || month > 12 || day < 1 || day > DAYS_IN_MONTH[month - 1]) {

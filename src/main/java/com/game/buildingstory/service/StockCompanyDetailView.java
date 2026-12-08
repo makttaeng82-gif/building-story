@@ -21,6 +21,13 @@ public record StockCompanyDetailView(
         String bookValuePerShareText,
         String priceEarningsRatioText,
         String priceBookRatioText,
-        List<StockQuarterSummaryView> recentQuarters
+        List<StockQuarterSummaryView> recentQuarters,
+        String valuationBasisText,
+        String balanceComparisonPeriod,
+        String cashChangeText,
+        String debtChangeText,
+        String netAssetsChangeText,
+        String forecastNetIncomeText,
+        String forecastComparisonText
 ) {
 }

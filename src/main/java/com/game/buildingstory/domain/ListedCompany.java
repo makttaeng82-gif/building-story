@@ -28,6 +28,7 @@ public class ListedCompany {
     private Player player;
 
     private String stockKey;
+    private String chiefExecutiveOverride;
     private long issuedShares;
     private long founderShares;
     private long institutionalShares;
@@ -91,6 +92,14 @@ public class ListedCompany {
 
     public String getStockKey() {
         return stockKey;
+    }
+
+    public String getChiefExecutiveOverride() {
+        return chiefExecutiveOverride;
+    }
+
+    public void appointChiefExecutive(String name) {
+        chiefExecutiveOverride = name;
     }
 
     public long getIssuedShares() {

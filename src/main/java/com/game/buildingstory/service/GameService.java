@@ -646,6 +646,11 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public String stockChartRevision(Player player, String stockKey) {
+        return stockService.chartRevision(player, stockKey);
+    }
+
+    @Transactional(readOnly = true)
     public List<StockTradeHistory> stockTradeHistories(Player player) {
         return stockService.tradeHistories(player);
     }
@@ -656,8 +661,18 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<StockNewsArticleView> stockNewsArticle(Player player, long articleId) {
+        return stockService.newsArticle(player, articleId);
+    }
+
+    @Transactional(readOnly = true)
     public Optional<NpcIpoSubscriptionView> activeNpcIpoSubscription(Player player) {
         return npcIpoSubscriptionService.active(player);
+    }
+
+    @Transactional(readOnly = true)
+    public long npcIpoRequestLimit(Player player, String stockKey) {
+        return npcIpoSubscriptionService.requestLimit(player, stockKey);
     }
 
     @Transactional(readOnly = true)

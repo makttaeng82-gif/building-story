@@ -14,6 +14,7 @@ import static com.game.buildingstory.service.StockNewsDirection.POSITIVE;
 /** 기존 상장기업과 신규 상장 후보의 기업별 사건을 관리한다. */
 @Component
 public class StockCompanyNewsCatalog {
+    static final String OWNER_RISK_FAMILY = "오너리스크";
     private final List<StockCompanyNewsDefinition> definitions;
 
     public StockCompanyNewsCatalog(StockCatalog stockCatalog) {
@@ -230,12 +231,12 @@ public class StockCompanyNewsCatalog {
         String name = stock.name();
         String industry = stock.industry();
         return List.of(
-                event(key, name, industry, "owner-risk", "오너리스크", NEGATIVE, RUMOR,
+                event(key, name, industry, "owner-risk", OWNER_RISK_FAMILY, NEGATIVE, RUMOR,
                         "시장 제보", 175, 2, 50,
                         new StockCompanyFinancialEffect(-180, 90, -120, 0),
                         "오너 일가 지분 블록딜·배임 수사설",
                         name + " 최대주주 측의 장내 대량 매도 및 내부거래 배임 의혹이 제기됐다는 소문이 확산됐다.",
-                        "사실로 확인될 경우 지배구조 신뢰 하락과 기관 매도세가 겹쳐 단기 급락 위험이 크다."),
+                        "사실로 확인될 경우 실적 전망과 대표 거취에 영향을 줄 수 있다. 아직 공식 조사 결과는 나오지 않았다."),
                 event(key, name, industry, "activist-fund", "경영권분쟁", POSITIVE, OUTLOOK,
                         "지분 공시", 170, 2, 70,
                         new StockCompanyFinancialEffect(80, -40, 0, 0),

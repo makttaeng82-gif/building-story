@@ -117,9 +117,10 @@ public class StockFinancialDataService {
     private StockFinancialSnapshot npcSnapshot(ListedCompany company) {
         var latestReport = npcFinancialService.latestReport(company);
         var valuation = npcValuationService.latest(company);
-        List<StockFinancialSnapshot.Quarter> quarters = npcFinancialService.recentReports(company).stream()
-                .map(this::npcQuarter)
-                .toList();
+        var reports = npcFinancialService.recentReports(company);
+        var previous = reports.size() >= 2 ? reports.get(1) : null;
+        var priorBalance = previous == null ? null : new StockFinancialSnapshot.BalanceReference(
+                npcPeriodText(previous), previous.getEndingCash(), previous.getEndingDebt(), previous.getEndingNetAssets());
         long revenue = latestReport.map(ListedCompanyQuarterlyReport::getRevenue)
                 .orElse(company.getExpectedRevenue());
         long netIncome = latestReport.map(ListedCompanyQuarterlyReport::getNetIncome)
@@ -145,7 +146,12 @@ public class StockFinancialDataService {
                 company.getNetAssets(),
                 valuation.map(value -> value.getEarningsPerShare()).orElse(0L),
                 valuation.map(value -> value.getBookValuePerShare()).orElse(0L),
-                quarters
+                reports.stream().map(this::npcQuarter).toList(),
+                valuation.map(value -> value.isBaselineValuation() ? "초기 기준 실적"
+                        : FiscalQuarter.fiscalYear(value.getFiscalPeriodIndex()) + "년 "
+                          + FiscalQuarter.quarter(value.getFiscalPeriodIndex()) + "분기 결산").orElse("산정 전"),
+                priorBalance,
+                company.getExpectedNetIncome()
         );
     }
 
@@ -163,6 +169,17 @@ public class StockFinancialDataService {
         long ttmNetIncome = reports.stream().limit(4).mapToLong(CompanyQuarterlyReport::getNetIncome).sum();
         int payoutRate = latest == null || !latest.isDividendDecided() ? 0 : latest.getDividendRate();
         long dividendPerShare = latest == null ? 0 : latest.getSettledDividendPerShare();
+        var previous = reports.size() >= 2 ? reports.get(1) : null;
+        var previousValuation = previous == null ? null : valuationRepository
+                .findByCompanyAndQuarterSequence(company, previous.getQuarterSequence()).orElse(null);
+        var priorBalance = previous == null ? null : new StockFinancialSnapshot.BalanceReference(
+                playerPeriodText(previous, reports, player), previous.getClosingCash(),
+                previousValuation == null ? null : previousValuation.getTotalDebt(),
+                previousValuation == null || valuation == null ? null : previousValuation.getAssetValue());
+        String valuationBasis = valuation == null || valuation.getQuarterSequence() <= listing.getQuarterSequenceAtListing()
+                ? "상장 시 산정"
+                : reports.stream().filter(report -> report.getQuarterSequence() == valuation.getQuarterSequence())
+                    .findFirst().map(report -> playerPeriodText(report, reports, player)).orElse("최근 결산 기준");
         return new StockFinancialSnapshot(
                 latest != null,
                 latest == null ? "첫 분기 전망" : playerPeriodText(latest, reports, player),
@@ -181,7 +198,10 @@ public class StockFinancialDataService {
                 netAssets,
                 ttmNetIncome / shares,
                 netAssets / shares,
-                reports.stream().limit(4).map(report -> playerQuarter(report, reports, player)).toList()
+                reports.stream().limit(4).map(report -> playerQuarter(report, reports, player)).toList(),
+                valuationBasis,
+                priorBalance,
+                null
         );
     }
 

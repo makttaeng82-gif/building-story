@@ -114,6 +114,7 @@ public class StockLimitOrderService {
                 long sellQty = Math.min(order.getQuantity(), owned);
                 limitOrderRepository.delete(order);
                 if (sellQty <= 0L) {
+                    appendNotice(notices, "예약 미체결(취소) · " + order.getStockName() + " (보유 주식 없음)");
                     continue;
                 }
                 var result = stockService.sellStockResult(player, order.getStockKey(), sellQty);

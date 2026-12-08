@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 /** 업종·기업 등 서로 다른 뉴스 원인을 하나의 최신 기사 피드로 변환한다. */
 @Service
@@ -22,6 +23,10 @@ public class StockNewsFeedService {
         return articleRepository.findTop20ByPlayerOrderByPublishedElapsedDaysDescIdDesc(player).stream()
                 .map(article -> view(player, article))
                 .toList();
+    }
+
+    public Optional<StockNewsArticleView> article(Player player, long articleId) {
+        return articleRepository.findByIdAndPlayer(articleId, player).map(article -> view(player, article));
     }
 
     @Transactional

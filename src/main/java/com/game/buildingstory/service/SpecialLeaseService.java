@@ -167,7 +167,6 @@ public class SpecialLeaseService {
                 .map(b -> {
                     SpecialLease lease = b.getSpecialLease();
                     SecretaryHint hint = buildSecretaryHint(player, b, lease);
-                    int baseBonus = negotiationBonusPercent(player, b, hint.bonusPercent());
                     String greeting = pickIntroDialogue(lease, b);
                     return new Offer(
                             buildingId,
@@ -179,11 +178,19 @@ public class SpecialLeaseService {
                             player.dateTextAfterDays(player.getDaysInCurrentMonth() - player.getDay() + 1),
                             greeting,
                             hint,
-                            baseBonus,
-                            b.getRentAdjustmentPercent(),
                             player.getUsername()
                     );
                 });
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<String> previewNegotiation(Player player, long buildingId, int expiresDay,
+                                               int proposedRate, int proposedTerm) {
+        return ownedBuilding(player, buildingId)
+                .filter(b -> b.hasSpecialLeaseOffer(player.getElapsedDays())
+                        && b.getSpecialLease().getExpiresDay() == expiresDay
+                        && b.getSpecialLease().getRemainingNegotiationRounds() > 0)
+                .map(b -> assessProposal(player, b, proposedRate, proposedTerm).risk().name());
     }
 
     @Transactional
@@ -206,33 +213,22 @@ public class SpecialLeaseService {
             return NegotiationReply.error("현재 조건과 동일합니다. 월세나 기간을 변경해 역제안해 주세요.");
         }
 
-        SecretaryHint hint = buildSecretaryHint(player, building, lease);
-        int bonus = negotiationBonusPercent(player, building, hint.bonusPercent());
+        ProposalAssessment proposal = assessProposal(player, building, clampedRate, clampedTerm);
         int currentRate = lease.getRentRatePercent();
         int currentTerm = lease.getTermMonths();
         int prevLastAsk = lease.getLastProposedRentRate();
-        int rentJump = clampedRate - currentRate;
         int buildingRentAdj = building.getRentAdjustmentPercent();
-        boolean wasCountered = lease.isCounteredByTenant();
         boolean redLineActive = lease.isRedLineDeclared();
-
-        boolean escalatedAfterCounter = wasCountered && clampedRate > prevLastAsk;
-        boolean stubbornHold = wasCountered && clampedRate == prevLastAsk && clampedRate > currentRate;
-        boolean meetInMiddle = wasCountered && clampedRate < prevLastAsk && clampedRate > currentRate;
-        boolean conceded = meetInMiddle
-                || (lease.getMoodLevel() > 0 && (clampedRate <= prevLastAsk - 2 || clampedRate < currentRate));
-
-        int effectiveMaxRate = lease.getMaxAcceptableRate()
-                - (buildingRentAdj >= 10 ? 2 : (buildingRentAdj >= 5 ? 1 : 0))
-                + (SpecialLease.TYPE_ENTERPRISE.equals(lease.getTenantType()) && clampedTerm > lease.getInitialTermMonths() ? 1 : 0);
-
-        int acceptanceChance = computeAcceptanceChance(
-                lease, clampedRate, clampedTerm, bonus, buildingRentAdj, conceded, meetInMiddle, stubbornHold, effectiveMaxRate);
+        boolean stubbornHold = proposal.stubbornHold();
+        boolean meetInMiddle = proposal.meetInMiddle();
+        boolean conceded = proposal.conceded();
+        int effectiveMaxRate = proposal.effectiveMaxRate();
+        int acceptanceChance = proposal.acceptanceChance();
         var rng = ThreadLocalRandom.current();
 
         // 0-A. 상대가 절충안을 냈는데 오히려 이전 요구보다 더 높게 부름 (예: 95→93 역제안 받았는데 100 부름)
-        if (escalatedAfterCounter) {
-            if (clampedRate - prevLastAsk >= 3 || lease.getMoodLevel() >= 2 || lease.getRemainingNegotiationRounds() <= 1) {
+        if (proposal.path() == ProposalPath.ESCALATION_WALKOUT || proposal.path() == ProposalPath.ESCALATION_WARNING) {
+            if (proposal.path() == ProposalPath.ESCALATION_WALKOUT) {
                 int repLoss = rng.nextInt(10, 17);
                 applyReputationPenalty(player, building, repLoss, lease.getTenantName() + " 역제안 후 무리한 인상 요구로 결렬");
                 String message = pickDialogue(lease.getTenantType(), "ESCALATION_WALKOUT", clampedRate, clampedTerm,
@@ -257,8 +253,8 @@ public class SpecialLeaseService {
         }
 
         // 0-B. 상대가 마지노선을 이미 선언했는데 그 위로 또 요구함
-        if (redLineActive && clampedRate > currentRate) {
-            if (clampedRate - currentRate >= 3) {
+        if (proposal.path() == ProposalPath.RED_LINE_WALKOUT || proposal.path() == ProposalPath.RED_LINE_RISK) {
+            if (proposal.path() == ProposalPath.RED_LINE_WALKOUT) {
                 int repLoss = rng.nextInt(6, 13);
                 applyReputationPenalty(player, building, repLoss, lease.getTenantName() + " 마지노선 무시 요구로 협상 결렬");
                 String message = pickDialogue(lease.getTenantType(), "REDLINE_BROKEN_WALKOUT", clampedRate, clampedTerm,
@@ -297,10 +293,8 @@ public class SpecialLeaseService {
         }
 
         // 1. 한 번에 지나치게 무리한 요구 또는 고월세 건물에서 추가 인상 → 경고 없이 즉시 결렬 + 평판 하락
-        boolean highRentGreedy = buildingRentAdj >= 15 && rentJump >= 6
-                || buildingRentAdj >= 10 && rentJump >= 10;
-        if (!conceded && (rentJump >= 14 || highRentGreedy || acceptanceChance < 16)) {
-            int repLoss = highRentGreedy ? rng.nextInt(10, 18) : rng.nextInt(8, 16);
+        if (proposal.path() == ProposalPath.IMMEDIATE_WALKOUT) {
+            int repLoss = proposal.highRentGreedy() ? rng.nextInt(10, 18) : rng.nextInt(8, 16);
             applyReputationPenalty(player, building, repLoss, lease.getTenantName() + " 무리한 역제안으로 협상 결렬");
             String message = pickDialogue(lease.getTenantType(), "IMMEDIATE_WALKOUT", clampedRate, clampedTerm,
                     currentRate, currentTerm, buildingRentAdj, prevLastAsk);
@@ -397,11 +391,10 @@ public class SpecialLeaseService {
         }
 
         // 5. 결렬: 무리한 요구가 누적된 경우에만 평판 하락, 정상 협상 끝 결렬은 평판 감소 없음
-        boolean rudeDemand = !conceded && !stubbornHold && lease.getMoodLevel() >= 2 && (rentJump >= 6 || buildingRentAdj >= 10);
         int repLoss = 0;
         String message;
         String sysNote;
-        if (rudeDemand) {
+        if (proposal.rudeDemand()) {
             repLoss = rng.nextInt(5, 11);
             applyReputationPenalty(player, building, repLoss, lease.getTenantName() + " 무리한 협상 반복으로 결렬");
             message = pickDialogue(lease.getTenantType(), "WALKOUT", clampedRate, clampedTerm,
@@ -482,6 +475,56 @@ public class SpecialLeaseService {
         int remodelBonus = building.getRemodelLevel() * 3;
         int repBonus = player.getReputation() >= 15_000 ? 8 : (player.getReputation() >= 5_000 ? 4 : 0);
         return Math.min(18, secretaryBonus + remodelBonus + repBonus);
+    }
+
+    private ProposalAssessment assessProposal(Player player, OwnedBuilding building, int rate, int term) {
+        SpecialLease lease = building.getSpecialLease();
+        rate = Math.max(60, Math.min(130, rate));
+        term = Math.max(3, Math.min(24, term));
+        int currentRate = lease.getRentRatePercent();
+        int lastAsk = lease.getLastProposedRentRate();
+        int rentJump = rate - currentRate;
+        int rentAdjustment = building.getRentAdjustmentPercent();
+        boolean countered = lease.isCounteredByTenant();
+        boolean hold = countered && rate == lastAsk && rentJump > 0;
+        boolean middle = countered && rate < lastAsk && rentJump > 0;
+        boolean conceded = middle || (lease.getMoodLevel() > 0 && (rate <= lastAsk - 2 || rentJump < 0));
+        int maxRate = lease.getMaxAcceptableRate()
+                - (rentAdjustment >= 10 ? 2 : (rentAdjustment >= 5 ? 1 : 0))
+                + (SpecialLease.TYPE_ENTERPRISE.equals(lease.getTenantType()) && term > lease.getInitialTermMonths() ? 1 : 0);
+        int bonus = negotiationBonusPercent(player, building, buildSecretaryHint(player, building, lease).bonusPercent());
+        int chance = computeAcceptanceChance(lease, rate, term, bonus, rentAdjustment, conceded, middle, hold, maxRate);
+        boolean highRent = rentAdjustment >= 15 && rentJump >= 6 || rentAdjustment >= 10 && rentJump >= 10;
+        boolean rude = !conceded && !hold && lease.getMoodLevel() >= 2 && (rentJump >= 6 || rentAdjustment >= 10);
+        ProposalPath path = ProposalPath.NORMAL;
+        if (countered && rate > lastAsk) {
+            path = rate - lastAsk >= 3 || lease.getMoodLevel() >= 2 || lease.getRemainingNegotiationRounds() <= 1
+                    ? ProposalPath.ESCALATION_WALKOUT : ProposalPath.ESCALATION_WARNING;
+        } else if (lease.isRedLineDeclared() && rentJump > 0) {
+            path = rentJump >= 3 ? ProposalPath.RED_LINE_WALKOUT : ProposalPath.RED_LINE_RISK;
+        } else if (!conceded && (rentJump >= 14 || highRent || chance < 16)) {
+            path = ProposalPath.IMMEDIATE_WALKOUT;
+        }
+        return new ProposalAssessment(path, chance, maxRate, middle, hold, conceded, highRent, rude);
+    }
+
+    private enum ProposalPath { NORMAL, ESCALATION_WALKOUT, ESCALATION_WARNING, RED_LINE_WALKOUT, RED_LINE_RISK, IMMEDIATE_WALKOUT }
+
+    private enum NegotiationRisk { IMMEDIATE_WALKOUT, WARNING, RED_LINE_RISK, REPUTATION_RISK, LIKELY, UNCERTAIN, DIFFICULT }
+
+    private record ProposalAssessment(ProposalPath path, int acceptanceChance, int effectiveMaxRate,
+                                      boolean meetInMiddle, boolean stubbornHold, boolean conceded,
+                                      boolean highRentGreedy, boolean rudeDemand) {
+        NegotiationRisk risk() {
+            return switch (path) {
+                case ESCALATION_WALKOUT, RED_LINE_WALKOUT, IMMEDIATE_WALKOUT -> NegotiationRisk.IMMEDIATE_WALKOUT;
+                case ESCALATION_WARNING -> NegotiationRisk.WARNING;
+                case RED_LINE_RISK -> NegotiationRisk.RED_LINE_RISK;
+                case NORMAL -> rudeDemand ? NegotiationRisk.REPUTATION_RISK
+                        : acceptanceChance >= 68 ? NegotiationRisk.LIKELY
+                        : acceptanceChance >= 45 ? NegotiationRisk.UNCERTAIN : NegotiationRisk.DIFFICULT;
+            };
+        }
     }
 
     private int computeAcceptanceChance(SpecialLease lease, int proposedRate, int proposedTerm,
@@ -925,8 +968,6 @@ public class SpecialLeaseService {
             String firstPaymentDate,
             String greeting,
             SecretaryHint secretaryHint,
-            int negotiationBonusPercent,
-            int buildingRentAdj,
             String landlordName
     ) {}
 

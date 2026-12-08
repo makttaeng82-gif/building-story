@@ -44,115 +44,120 @@ public class StockRiskProfileService {
     }
 
     public StockSpec currentSpec(Player player, StockSpec base) {
-        Adjustment adjustment = CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(base.key())
-                ? playerCompanyAdjustment(player)
-                : npcAdjustment(player, base.key());
+        Adjustment adjustment = new Adjustment();
+        if (CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(base.key())) {
+            adjustPlayerCompany(player, adjustment);
+        } else {
+            adjustNpcCompany(player, base.key(), adjustment);
+        }
         return new StockSpec(
                 base.key(), base.industry(), base.name(), base.riskType(),
-                clamp(base.beta() + adjustment.beta(), MIN_BETA, MAX_BETA),
+                clamp(base.beta() + adjustment.beta, MIN_BETA, MAX_BETA),
                 base.industryBeta(),
-                clamp(base.idiosyncraticVolatilityPercent() + adjustment.volatility(),
+                clamp(base.idiosyncraticVolatilityPercent() + adjustment.volatility,
                         MIN_VOLATILITY, MAX_VOLATILITY),
-                base.basePrice(), base.issuedShares(), base.description()
+                base.basePrice(), base.issuedShares(), base.description(), adjustment.reason()
         );
     }
 
-    private Adjustment npcAdjustment(Player player, String stockKey) {
+    private void adjustNpcCompany(Player player, String stockKey, Adjustment adjustment) {
         ListedCompany company = listedCompanyRepository.findByPlayerAndStockKey(player, stockKey).orElse(null);
         if (company == null || !company.isFinancialInitialized()) {
-            return Adjustment.NONE;
+            return;
         }
-        double beta = 0;
-        double volatility = 0;
         long assets = Math.max(1, company.getCash() + company.getNonCashAssets());
         double debtRatio = company.getDebt() / (double) assets;
         if (debtRatio >= 0.55) {
-            beta += 0.10;
-            volatility += 0.40;
+            adjustment.add(0.10, 0.40, "높은 부채 부담");
         } else if (debtRatio <= 0.25) {
-            beta -= 0.04;
-            volatility -= 0.15;
+            adjustment.add(-0.04, -0.15, "낮은 부채 부담");
         }
         if (company.getAnnualGrowthBasisPoints() >= 1_200) {
-            beta += 0.08;
-            volatility += 0.25;
+            adjustment.add(0.08, 0.25, "높은 성장률");
         } else if (company.getAnnualGrowthBasisPoints() <= 400) {
-            beta -= 0.04;
-            volatility -= 0.10;
+            adjustment.add(-0.04, -0.10, "완만한 성장률");
         }
 
         List<ListedCompanyQuarterlyReport> reports =
                 listedReportRepository.findTop4ByListedCompanyOrderByFiscalPeriodIndexDesc(company);
         if (!reports.isEmpty() && reports.getFirst().getNetIncome() < 0) {
-            beta += 0.12;
-            volatility += 0.50;
+            adjustment.add(0.12, 0.50, "최근 분기 적자");
         } else if (reports.size() >= 3 && reports.stream().limit(3)
                 .allMatch(report -> report.getNetIncome() > 0)) {
-            beta -= 0.06;
-            volatility -= 0.25;
+            adjustment.add(-0.06, -0.25, "3분기 연속 흑자");
         }
-        return new Adjustment(beta, volatility);
     }
 
-    private Adjustment playerCompanyAdjustment(Player player) {
+    private void adjustPlayerCompany(Player player, Adjustment adjustment) {
         var company = playerCompanyRepository.findByPlayer(player).orElse(null);
         if (company == null) {
-            return Adjustment.NONE;
+            return;
         }
-        double beta = 0;
-        double volatility = 0;
         var listing = listingRepository.findByCompany(company).orElse(null);
         if (listing != null && listing.getListedElapsedDay() != null) {
             int listedMonths = Math.max(0, player.getElapsedDays() - listing.getListedElapsedDay()) / 30;
             if (listedMonths < 3) {
-                beta += 0.20;
-                volatility += 0.90;
+                adjustment.add(0.20, 0.90, "상장 초기");
             } else if (listedMonths < 6) {
-                beta += 0.10;
-                volatility += 0.45;
+                adjustment.add(0.10, 0.45, "상장 초기");
             }
         }
         if (company.isOperationsSuspended()) {
-            beta += 0.25;
-            volatility += 1.20;
+            adjustment.add(0.25, 1.20, "운영 중단");
         }
         if (company.getTechnicalDebt() >= 60) {
-            beta += 0.12;
-            volatility += 0.55;
+            adjustment.add(0.12, 0.55, "높은 기술부채");
         } else if (company.getTechnicalDebt() <= 20) {
-            beta -= 0.04;
-            volatility -= 0.15;
+            adjustment.add(-0.04, -0.15, "낮은 기술부채");
         }
 
         List<CompanyQuarterlyReport> reports =
                 playerReportRepository.findByCompanyOrderByQuarterSequenceDesc(company);
         if (!reports.isEmpty() && reports.getFirst().getNetIncome() < 0) {
-            beta += 0.12;
-            volatility += 0.50;
+            adjustment.add(0.12, 0.50, "최근 분기 적자");
         } else if (reports.size() >= 3 && reports.stream().limit(3)
                 .allMatch(report -> report.getNetIncome() > 0)) {
-            beta -= 0.08;
-            volatility -= 0.35;
+            adjustment.add(-0.08, -0.35, "3분기 연속 흑자");
         }
         if (reports.size() >= 2) {
             long previousRevenue = Math.max(1, reports.get(1).getRevenue());
             double growth = (reports.getFirst().getRevenue() - previousRevenue) / (double) previousRevenue;
             if (growth >= 0.15) {
-                beta += 0.08;
-                volatility += 0.25;
+                adjustment.add(0.08, 0.25, "최근 분기 매출 급증");
             } else if (growth <= -0.10) {
-                beta += 0.10;
-                volatility += 0.35;
+                adjustment.add(0.10, 0.35, "최근 분기 매출 감소");
             }
         }
-        return new Adjustment(beta, volatility);
     }
 
     private double clamp(double value, double minimum, double maximum) {
         return Math.max(minimum, Math.min(maximum, value));
     }
 
-    private record Adjustment(double beta, double volatility) {
-        private static final Adjustment NONE = new Adjustment(0, 0);
+    private static final class Adjustment {
+        private double beta;
+        private double volatility;
+        private double strongestIncrease;
+        private double strongestDecrease;
+        private String increaseReason = "";
+        private String decreaseReason = "";
+
+        private void add(double betaDelta, double volatilityDelta, String reason) {
+            beta += betaDelta;
+            volatility += volatilityDelta;
+            if (volatilityDelta > strongestIncrease) {
+                strongestIncrease = volatilityDelta;
+                increaseReason = reason;
+            }
+            if (volatilityDelta < strongestDecrease) {
+                strongestDecrease = volatilityDelta;
+                decreaseReason = reason;
+            }
+        }
+
+        private String reason() {
+            if (Math.abs(volatility) < 0.001) return "";
+            return volatility > 0 ? increaseReason : decreaseReason;
+        }
     }
 }

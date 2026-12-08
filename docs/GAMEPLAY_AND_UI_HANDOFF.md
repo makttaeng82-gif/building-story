@@ -16,7 +16,7 @@
 
 - **건물 상세와 매각:** 평가손익은 시세와 매입가의 차이, 매각 수령액은 실제 매각 시 현금으로 들어오는 금액이다. 두 값을 섞지 않는다. 건물의 펼침 상세는 목록 높이를 늘리는 대신 오버레이로 표시한다. [보유 건물 요약](BUILDINGS_OVERVIEW_CHANGES.md), [건물 상세 변경 기록](INLINE_BUILDING_DRAWER_CHANGES.md), [매각 화면](../src/main/resources/templates/fragments/building-sale.html).
 - **자산 흐름:** 월세 표시액과 운영비 차감 후 월세 수입, 실제 정산과 예정 자금 흐름, 보유 주식의 미실현 평가손익은 각각 의미가 다르다. 유지보수할 때 항목을 하나의 수익으로 합치지 않는다. [자산 흐름 기록](ASSET_FLOW_CASHFLOW_CHANGES.md), [현재 화면](../src/main/resources/templates/fragments/main-asset-flow.html), [대출 한도 안내](LOAN_LIMIT_GUIDANCE_CHANGES.md).
-- **특수임대:** 세종 해금 후 해금된 도시의 적격 공실이 대상이다. 매월 1일에 30% 확률로 그달 5~20일 중 한 날을 예약한다. 예약일에 후보가 없거나 다른 제안이 유효하면 새 제안을 만들지 않는다. 제안은 15일, 계약은 3~9개월, 월세는 기준 월세의 80%다. 서명하여 수락하며, 제안 중에는 일반 입주를 유보하고 거절 후 재개한다. 계약 중 매각 위약금은 남은 계약 월세의 절반과 1개월치 계약 월세 중 큰 값이다. [제안·계약 로직](../src/main/java/com/game/buildingstory/service/SpecialLeaseService.java), [계약 계산](../src/main/java/com/game/buildingstory/domain/SpecialLease.java), [서명 모달](../src/main/resources/templates/fragments/special-lease.html).
+- **특수임대:** 세종 해금 후 해금된 도시의 적격 공실이 대상이다. 신규 제안은 월 30%, 적격 공실 5채 이상이면 50%로 예약한다. 신규 제안 한도는 1~2건이며 재계약 제안은 별개다. 응답 기간은 15일이며 초기 월세와 계약 기간은 [기업 유형](RELEASE_NOTES_v0.3.6.md)에 따라 다르다. 최대 3회 역제안을 할 수 있고, 위험 미리보기와 제출은 같은 서버 판정을 사용한다. 계약 중 매각 위약금은 남은 계약 월세의 절반과 1개월치 계약 월세 중 큰 값이다. [계약 로직](../src/main/java/com/game/buildingstory/service/SpecialLeaseService.java), [계약 계산](../src/main/java/com/game/buildingstory/domain/SpecialLease.java).
 - **LIVE 속보와 재개발:** 현재 보고 있는 도시만 기준으로 처리하지 않는다. 해금된 도시의 급매·매물 갱신·시세 급변과 응답 가능한 특수임대 제안을 속보에서 확인하는 흐름이다. 건물 이벤트 명칭은 **재개발**을 사용한다. [속보·시세 개편](GAMEPLAY_EXPANSION_PHASE1_CHANGES.md), [월세·보증금·유지보수](GAMEPLAY_EXPANSION_PHASE2_CHANGES.md), [재개발 연쇄 뉴스](GAMEPLAY_EXPANSION_PHASE3_CHANGES.md).
 
 ## 공통 UI와 플레이 편의
@@ -29,7 +29,7 @@
 
 - **실행·세이브:** 배포용 실행기는 내장 서버를 시작하고 기본 브라우저에서 게임을 연다. 저장 슬롯과 게임·로그 데이터는 실행 파일 옆 `data`에 둔다. 기존 세이브를 이식할 때 게임을 종료하고 먼저 백업한다. [Windows 로컬판](windows-local-game.md), [저장 슬롯 코드](../src/main/java/com/game/buildingstory/web/LocalSaveController.java).
 - **인물 설정:** 자동 설정은 기본 이미지·이름·직업을 사용한다. 직접 설정 초기 입력은 예시만 표시하며 실제 값은 사용자가 작성한다. 이름 2~5자, 직업 2~7자. 이미지와 표시 정보는 세이브에 저장되며 비서 효과를 바꾸지 않는다. 현재 다시 편집하는 위치는 **설정 → 설정하기 → 화면·연출 → 인물 설정**이다. [인물 설정 화면](../src/main/resources/templates/character-settings.html), [설정 처리](../src/main/java/com/game/buildingstory/web/CharacterSettingsController.java).
-- **업데이트:** 버전 설정 파일은 현재 `0.2.0`이다. 자동업데이트 구현과 최신 변경의 실제 배포 여부는 구분한다. [버전 설정](../src/main/resources/game-version.properties), [자동업데이트](AUTO_UPDATE_CHANGES.md), [타이틀 개편](TITLE_SCREEN_REDESIGN_CHANGES.md), [브라우저 호환성](BROWSER_COMPATIBILITY_CHANGES.md).
+- **업데이트:** 버전 설정 파일은 현재 `0.3.7`이다. 자동업데이트 구현과 최신 변경의 실제 배포 여부는 구분한다. [0.3.7 릴리즈 노트](RELEASE_NOTES_v0.3.7.md), [버전 설정](../src/main/resources/game-version.properties), [자동업데이트](AUTO_UPDATE_CHANGES.md), [타이틀 개편](TITLE_SCREEN_REDESIGN_CHANGES.md), [브라우저 호환성](BROWSER_COMPATIBILITY_CHANGES.md).
 
 ## 이어서 작업할 때
 

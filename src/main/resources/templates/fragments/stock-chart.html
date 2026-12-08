@@ -3,7 +3,9 @@
 <body>
 <header class="stock-detail-head" th:fragment="quoteHead(quote, stock)">
     <div class="stock-company-identity">
-        <span th:text="${stock.industry()} + ' · ' + ${stock.riskType().label()} + ' · β ' + ${stock.betaText()}">업종 · 위험도 · β 1.00</span>
+        <span th:text="${stock.industry()} + ' · 현재 변동성 ' + ${stock.currentVolatilityLabel()} + ' · β ' + ${stock.betaText()}">업종 · 현재 변동성 보통 · β 1.00</span>
+        <span class="stock-volatility-reason" th:if="${!stock.volatilityReason().isEmpty()}"
+              th:text="' · ' + ${stock.volatilityReason()}">반영 요인</span>
         <div class="stock-detail-company-title">
             <h2 th:text="${stock.name()}">회사명</h2>
             <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
@@ -19,7 +21,12 @@
 
 <div th:fragment="plot(quote)" data-stock-chart-region>
     <div class="stock-chart-toolbar">
-        <div><strong>주가 흐름</strong><span data-chart-range-label>최근 73개 · 5일봉</span></div>
+        <div class="stock-chart-heading">
+            <strong>주가 흐름</strong>
+            <span data-chart-range-label>최근 73개 · 5일봉</span>
+            <span data-chart-date-range></span>
+            <span class="stock-chart-gesture-hint" id="stock-chart-gesture-hint" hidden>휠 확대·축소 · 좌우 드래그로 이동</span>
+        </div>
         <div class="stock-chart-controls">
             <div class="stock-chart-toggles" aria-label="차트 표시 항목">
                 <button type="button" class="active" data-chart-toggle="events" aria-pressed="true">사건</button>
@@ -37,17 +44,32 @@
     </div>
     <div class="stock-chart-signals" data-chart-signals aria-label="차트 기술적 분석 시그널"></div>
     <div class="stock-chart-shell" data-stock-chart
-         th:attr="data-fair-low=${quote.fairValueLower()},data-fair-high=${quote.fairValueUpper()},data-avg-buy-price=${quote.quantity() > 0 ? quote.averagePrice() : 0}">
+         th:attr="data-current-month=${stockChartMonth},data-fair-low=${quote.fairValueLower()},data-fair-high=${quote.fairValueUpper()},data-avg-buy-price=${quote.quantity() > 0 ? quote.averagePrice() : 0}">
         <div class="chart-limit-orders-data" hidden th:if="${selectedStockLimitOrders != null}">
             <span th:each="order : ${selectedStockLimitOrders}"
                   th:attr="data-limit-price=${order.targetPrice},data-limit-type=${order.orderType.name()},data-limit-label=${order.typeLabel()},data-limit-qty=${order.quantity}"></span>
         </div>
-        <svg class="stock-candle-chart" viewBox="0 0 860 300" preserveAspectRatio="none" aria-label="주가 차트" tabindex="0">
+        <div class="stock-chart-legend" data-chart-legend hidden>
+            <span class="fair" data-chart-legend-fair hidden></span>
+            <span class="index" data-chart-legend-index hidden></span>
+            <span class="average-short" data-chart-legend-short hidden></span>
+            <span class="average-long" data-chart-legend-long hidden></span>
+        </div>
+        <svg class="stock-candle-chart" viewBox="0 0 860 300" preserveAspectRatio="none" aria-label="주가 차트"
+             aria-describedby="stock-chart-gesture-hint"
+             aria-keyshortcuts="+ - Shift+ArrowLeft Shift+ArrowRight" tabindex="0">
+            <defs>
+                <clipPath id="stock-chart-plot-clip">
+                    <rect class="chart-plot-clip" x="20" y="24" width="680" height="220"></rect>
+                </clipPath>
+            </defs>
             <g class="chart-grid-layer"></g>
             <rect class="chart-fair-value-band" x="20" width="680" hidden></rect>
-            <polyline class="chart-index-line" points="" hidden></polyline>
-            <polyline class="chart-average-line chart-average-short" points="" hidden></polyline>
-            <polyline class="chart-average-line chart-average-long" points="" hidden></polyline>
+            <g clip-path="url(#stock-chart-plot-clip)">
+                <polyline class="chart-index-line" points="" hidden></polyline>
+                <polyline class="chart-average-line chart-average-short" points="" hidden></polyline>
+                <polyline class="chart-average-line chart-average-long" points="" hidden></polyline>
+            </g>
             <rect class="chart-hover-band" y="24" height="220" hidden></rect>
             <g th:each="candle : ${quote.candles()}" class="chart-candle"
                th:classappend="(${candle.rising()} ? ' candle-up' : ' candle-down') + (${candle.visible()} ? '' : ' chart-candle-hidden')"
@@ -75,31 +97,31 @@
             <line class="chart-crosshair chart-crosshair-y" y1="24" y2="244" hidden></line>
             <g class="chart-axis-layer"></g>
             <g class="chart-date-axis-layer"></g>
-            <g class="chart-extreme-axis-label chart-high-axis-label">
-                <rect x="704" width="146" height="16" rx="2"></rect>
+            <g class="chart-price-axis-label chart-high-axis-label">
+                <path></path>
+                <rect height="16" rx="3"></rect>
                 <text x="710"></text>
             </g>
-            <g class="chart-extreme-axis-label chart-low-axis-label">
-                <rect x="704" width="146" height="16" rx="2"></rect>
+            <g class="chart-price-axis-label chart-low-axis-label">
+                <path></path>
+                <rect height="16" rx="3"></rect>
                 <text x="710"></text>
             </g>
             <text class="chart-fair-indicator chart-fair-upper" x="28" y="38" hidden></text>
             <text class="chart-fair-indicator chart-fair-lower" x="28" y="238" hidden></text>
-            <text class="chart-price-label" x="710" th:attr="y=${quote.currentPriceY()}" th:text="${quote.currentChartPriceText()}">0원</text>
+            <g class="chart-price-axis-label chart-current-axis-label">
+                <path></path>
+                <rect height="16" rx="3"></rect>
+                <text class="chart-price-label" th:attr="y=${quote.currentPriceY()}" th:text="'현재가 ' + ${quote.currentChartPriceText()}">현재가 0원</text>
+            </g>
             <rect class="chart-crosshair-price-bg" x="704" width="146" height="16" rx="2" hidden></rect>
             <text class="chart-crosshair-label chart-crosshair-price" x="710" hidden></text>
             <text class="chart-crosshair-label chart-crosshair-date" y="262" text-anchor="middle" hidden></text>
         </svg>
-        <div class="stock-chart-legend" data-chart-legend hidden>
-            <span class="fair" data-chart-legend-fair hidden></span>
-            <span class="index" data-chart-legend-index hidden></span>
-            <span class="average-short" data-chart-legend-short hidden></span>
-            <span class="average-long" data-chart-legend-long hidden></span>
-        </div>
         <div class="stock-chart-inspector" data-chart-inspector>
             <div>
                 <strong data-chart-date>날짜</strong><span data-chart-change>0%</span>
-                <button type="button" data-chart-latest hidden>최신 봉</button>
+                <button type="button" data-chart-latest hidden>최신 구간으로</button>
             </div>
             <dl>
                 <div><dt>시가</dt><dd data-chart-open>0원</dd></div>

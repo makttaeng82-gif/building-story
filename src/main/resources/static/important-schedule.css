@@ -17,7 +17,7 @@
     color: var(--schedule-text);
 }
 
-html[data-city-theme="dark"] .important-schedule {
+html[data-city-theme="dark"] .view-city .important-schedule {
     --schedule-surface: var(--city-surface, #1c1d22);
     --schedule-tint: var(--city-surface-2, #25272e);
     --schedule-text: var(--city-text, #f1f5f9);

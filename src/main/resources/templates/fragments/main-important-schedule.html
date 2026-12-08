@@ -10,13 +10,20 @@
     </header>
     <ul>
         <li th:each="item : ${importantSchedule}">
-            <a class="important-schedule-item" th:href="${item.href}" th:attr="data-tone=${item.tone}">
+            <a class="important-schedule-item" th:href="${item.href}"
+               th:attr="data-tone=${item.tone},
+                        data-report-url=${item.kind == 'lease' ? item.href : null},
+                        aria-controls=${item.kind == 'lease' ? 'special-lease-dialog' : null},
+                        aria-haspopup=${item.kind == 'lease' ? 'dialog' : null}">
                 <span class="important-schedule-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
                          stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" th:switch="${item.kind}">
                         <path th:case="'incident'" d="M3 12h4l3-7 4 14 3-7h4"></path>
                         <path th:case="'bond'" d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h5"></path>
                         <path th:case="'ipo'" d="M3 18h18M5 15l5-5 4 3 6-7m-5 0h5v5"></path>
+                        <path th:case="'lease'" d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h5"></path>
+                        <path th:case="'loan-interest'" d="M3 10l9-6 9 6M5 19h14M7 10v6m5-6v6m5-6v6"></path>
+                        <path th:case="'company-cash'" d="M4 8h16v12H4zM8 8V4h8v4M4 13h16m-10 0v2h4v-2"></path>
                     </svg>
                 </span>
                 <span class="important-schedule-copy">

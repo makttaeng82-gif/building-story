@@ -38,7 +38,11 @@ public record StockFinancialSnapshot(
             int performanceBasisPoints,
             int publishedElapsedDay,
             int dividendElapsedDay,
-            long dividendPerShare
+            long dividendPerShare,
+            Long industryCostArticleId,
+            long industryCostAdjustment,
+            Long industryOperatingCostArticleId,
+            long industryOperatingCostAdjustment
     ) {
     }
 

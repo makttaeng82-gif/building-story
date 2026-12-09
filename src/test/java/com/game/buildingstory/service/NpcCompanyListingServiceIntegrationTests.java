@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -192,8 +193,28 @@ class NpcCompanyListingServiceIntegrationTests {
         assertThat(subscriptionService.pendingResult(player)).get()
                 .extracting(NpcIpoAllocationResultView::listingDateText)
                 .isEqualTo(GameCalendar.dateText(first.getListedElapsedDay()));
-        assertThat(subscriptionService.acknowledgeResult(player, first.getStockKey())).isTrue();
+        var session = new MockHttpSession();
+        session.setAttribute("PLAYER_ID", player.getId());
+        String stockLink = "/main?view=stocks&stockKey=" + first.getStockKey();
+        mockMvc.perform(get("/main?view=stocks").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-stock-ipo-result-go")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(stockLink.replace("&", "&amp;"))))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
+        mockMvc.perform(post("/stocks/ipo/{key}/result/read", first.getStockKey()).session(session))
+                .andExpect(status().isOk());
         assertThat(subscriptionService.pendingResult(player)).isEmpty();
+        var selectedStock = org.hamcrest.Matchers.containsString("data-stock-detail=\"" + first.getStockKey() + "\"");
+        mockMvc.perform(get(stockLink).session(session)).andExpect(status().isOk())
+                .andExpect(content().string(selectedStock))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-stock-order-context=\"" + first.getStockKey() + "\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
+        mockMvc.perform(get("/main?view=stocks").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(selectedStock))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
+        mockMvc.perform(get("/main").param("view", "stocks").param("stockKey", "").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(selectedStock)))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
     }
 
     @Test

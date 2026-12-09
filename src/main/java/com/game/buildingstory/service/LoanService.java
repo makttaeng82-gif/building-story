@@ -104,7 +104,7 @@ public class LoanService {
                 loan.recordDelinquency();
                 saveRecord(player, RecordType.LOAN_PAYMENT, "대출이자 연체", null, 0, buildingName(loan), "연체 " + loan.getDelinquentMonths() + "개월");
                 notice = appendNotice(notice, "대출이자 연체 " + loan.getDelinquentMonths() + "개월");
-                if (loan.getDelinquentMonths() >= 2) {
+                if (loan.getDelinquentMonths() >= 2 && loan.getBuilding() != null) {
                     notice = appendNotice(notice, foreclose(player, loan));
                 }
                 continue;
@@ -114,7 +114,8 @@ public class LoanService {
             saveRecord(player, RecordType.LOAN_PAYMENT, "대출이자", -interest, 0, buildingName(loan), "연 4.8%");
             if (loan.isMatured()) {
                 loan.refinance();
-                notice = appendNotice(notice, "담보대출 24개월 자동 재심사 통과");
+                notice = appendNotice(notice, loan.getBuilding() == null
+                        ? "일반 대출 24개월 자동 갱신" : "담보대출 24개월 자동 재심사 통과");
             }
         }
         return notice;
@@ -161,7 +162,7 @@ public class LoanService {
     }
 
     private String buildingName(Loan loan) {
-        return loan.getBuilding() == null ? null : loan.getBuilding().getName();
+        return loan.getBuilding() == null ? loan.getSoldBuildingName() : loan.getBuilding().getName();
     }
 
     private String pausedActionMessage() {

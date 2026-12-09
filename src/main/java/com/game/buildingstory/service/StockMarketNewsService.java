@@ -38,7 +38,7 @@ public class StockMarketNewsService {
      * 국면 전환 기사는 국면 수익률을 설명만 하며 가격 효과를 추가하지 않는다.
      */
     public void afterPriceUpdate(Player player, StockMarketRegimeService.RegimeTransition transition) {
-        activeArticles(player).forEach(StockNewsArticle::consumePriceRefresh);
+        activeArticles(player).forEach(article -> article.consumePriceRefresh(player.getElapsedDays()));
         resolveDueArticles(player);
         if (transition.changed()) {
             publishRegimeTransition(player, transition.current());

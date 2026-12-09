@@ -1,5 +1,4 @@
-import { setupStockChart } from "./stock-chart.js?v=11";
-import { setupStockChartDetach } from "./stock-chart-window.js?v=11";
+import { setupStockChart } from "./stock-chart.js?v=16";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=4";
 import { setupUiInteractions } from "./app-ui.js";
 import { setupAchievements } from "./achievements.js";
@@ -120,6 +119,7 @@ let lastTickProgressSaveAt = 0;
 let ticking = false;
 // navigating은 reload/redirect가 예정된 상태다. 화면 전환 중 새 tick이나 UI 갱신이 끼어드는 것을 막는다.
 let navigating = false;
+let softNavigating = false;
 
 function setupStockTheme() {
     const buttons = document.querySelectorAll("[data-stock-theme-option]");
@@ -241,7 +241,14 @@ if (pauseForm) {
 
 // 도시 전환 및 콘텐츠 탭(주식·기업) 이동도 /play 외곽 쉘 내부에서는 무깜빡임 더블 버퍼링으로 전환한다.
 if (window.top !== window) {
-    let softNavigating = false;
+    window.addEventListener("message", (event) => {
+        if (event.source !== window.top || event.origin !== window.location.origin
+                || event.data?.type !== "buildingStory:softReloadFailed") return;
+        softNavigating = false;
+        // Keep the clock paused on the last intact screen until a fresh page opens.
+        const pauseButton = pauseForm?.querySelector("button[type='submit']");
+        if (pauseButton) pauseButton.disabled = false;
+    });
     document.querySelectorAll('.workspace-cities form[action="/city"]').forEach((cityForm) => {
         cityForm.addEventListener("submit", async (event) => {
             event.preventDefault();
@@ -250,14 +257,29 @@ if (window.top !== window) {
             navigating = true;
             persistTickProgress(currentTickProgressMs(), true);
             try {
-                await fetch(cityForm.action, {
+                const url = new URL(cityForm.action);
+                url.searchParams.set("background", "1");
+                const response = await fetch(url, {
                     method: "POST",
                     body: new FormData(cityForm)
                 });
-            } catch {}
+                if (response.status === 401) {
+                    window.location.assign("/login");
+                    return;
+                }
+                if (!response.ok) throw new Error(`City switch HTTP ${response.status}`);
+                const result = await response.json();
+                if (typeof result.notice !== "string") throw new Error("Invalid city switch response");
+                if (result.notice) gameToasts.push(result.notice, { defer: true });
+            } catch {
+                softNavigating = false;
+                navigating = false;
+                gameToasts.push("지역을 변경하지 못했습니다. 다시 시도해 주세요.");
+                return;
+            }
             window.top.postMessage({
                 type: "buildingStory:softReload",
-                url: "/main"
+                url: "/main?view=city"
             }, window.location.origin);
         });
     });
@@ -536,6 +558,8 @@ function setupCollapsiblePanels() {
 setupCollapsiblePanels();
 
 function setupStockPanel() {
+    const dividendDialog = document.querySelector("[data-stock-dividend-dialog]");
+    document.querySelector("[data-stock-dividend-open]")?.addEventListener("click", () => dividendDialog?.showModal());
     /*
      * 종목 목록은 모든 종목의 경량 시세만 가진다. 종목을 고르면 stockKey를 URL에 넣어
      * 서버가 선택 종목 하나의 차트와 주문 폼만 다시 렌더링한다.
@@ -569,7 +593,6 @@ function setupStockPanel() {
             return;
         }
         const selectedKey = target.dataset.stockKey;
-        buttons.forEach((item) => item.classList.toggle("selected", item.dataset.stockKey === selectedKey));
         if (selectedKey !== panel.dataset.selectedStockKey) {
             saveScrollPosition();
             const url = new URL(window.location.href);
@@ -613,29 +636,24 @@ function setupStockPanel() {
     buttons.forEach((button) => {
         button.addEventListener("click", () => selectStock(button.dataset.stockKey));
     });
-    const PULSE_STOCK_ORDER_KEY = "buildingStory.pulseStockOrder";
-    function pulseStockOrderPanel() {
-        const orderTarget = document.querySelector(".stock-order-card, .stock-trade-panel, [data-stock-order-form]")?.closest("section, article");
-        if (orderTarget) {
-            orderTarget.scrollIntoView({ block: "nearest", behavior: "smooth" });
-            pulseFocusElement(orderTarget);
-        }
+    const FOCUS_STOCK_CHART_KEY = "buildingStory.focusStockChart";
+    function showStockDetail() {
+        document.querySelector("[data-stock-detail]")?.scrollIntoView({ block: "start" });
     }
-    if (readStorage(window.sessionStorage, PULSE_STOCK_ORDER_KEY) === "1") {
-        removeStorage(window.sessionStorage, PULSE_STOCK_ORDER_KEY);
-        window.requestAnimationFrame(() => window.setTimeout(pulseStockOrderPanel, 120));
+    if (readStorage(window.sessionStorage, FOCUS_STOCK_CHART_KEY) === panel.dataset.selectedStockKey) {
+        removeStorage(window.sessionStorage, FOCUS_STOCK_CHART_KEY);
+        window.requestAnimationFrame(showStockDetail);
     }
 
     holdingButtons.forEach((button) => {
         button.addEventListener("click", () => {
             const targetKey = button.dataset.stockHoldingKey;
             applyFilter("all");
-            if (targetKey && targetKey !== panel.dataset.selectedStockKey) {
-                writeStorage(window.sessionStorage, PULSE_STOCK_ORDER_KEY, "1");
+            if (targetKey !== panel.dataset.selectedStockKey) {
+                writeStorage(window.sessionStorage, FOCUS_STOCK_CHART_KEY, targetKey);
                 selectStock(targetKey);
             } else {
-                selectStock(targetKey);
-                pulseStockOrderPanel();
+                showStockDetail();
             }
         });
     });
@@ -702,7 +720,12 @@ function setupStockPanel() {
         });
     }
     if (list && sortSelect) {
-        const sortKey = "buildingStory.stockSort";
+        const legacySortKey = "buildingStory.stockSort";
+        const sortKey = legacySortKey + ":" + (document.body.dataset.shortcutPlayer || "default");
+        const persistSort = () => {
+            writeStorage(window.localStorage, sortKey, sortSelect.value);
+            writeStorage(window.sessionStorage, sortKey, sortSelect.value);
+        };
         const applySort = () => {
             const ordered = Array.from(rows);
             if (sortSelect.value === "changeDesc") {
@@ -720,10 +743,14 @@ function setupStockPanel() {
             }
             list.append(...ordered);
         };
-        sortSelect.value = readStorage(window.sessionStorage, sortKey) || "default";
+        const savedSort = readStorage(window.localStorage, sortKey)
+                ?? readStorage(window.sessionStorage, sortKey) ?? readStorage(window.sessionStorage, legacySortKey);
+        sortSelect.value = Array.from(sortSelect.options).some(option => option.value === savedSort)
+            ? savedSort : "default";
+        persistSort();
         applySort();
         sortSelect.addEventListener("change", () => {
-            writeStorage(window.sessionStorage, sortKey, sortSelect.value);
+            persistSort();
             if (sortSelect.value === "default") list.append(...rows);
             else applySort();
             list.scrollTop = 0;
@@ -741,7 +768,6 @@ function setupStockPanel() {
 setupStockPanel();
 
 setupStockChart({ onNewsOpen: syncGamePauseState });
-setupStockChartDetach();
 
 function setupStockOrderTabs() {
     document.querySelectorAll("[data-stock-order-context]").forEach((context) => {
@@ -902,6 +928,9 @@ function setupStockIpoResultDialog() {
         link.addEventListener("click", async (event) => {
             event.preventDefault();
             const href = link.getAttribute("href");
+            if (!href || navigating) return;
+            navigating = true;
+            persistTickProgress(currentTickProgressMs(), true);
             if (!acknowledged && dialog.dataset.resultReadUrl) {
                 acknowledged = true;
                 try {
@@ -909,7 +938,11 @@ function setupStockIpoResultDialog() {
                 } catch {}
             }
             dialog.close();
-            if (href) window.location.href = href;
+            if (window.top !== window) {
+                window.top.postMessage({ type: "buildingStory:softReload", url: href }, window.location.origin);
+            } else {
+                window.location.assign(href);
+            }
         });
     });
     dialog.addEventListener("cancel", (event) => {
@@ -967,7 +1000,7 @@ function setupStockNewsPanel() {
     });
     const savedNewsFilter = readStorage(window.sessionStorage, NEWS_FILTER_KEY);
 
-    newsItems.forEach((item) => {
+    document.querySelectorAll("[data-stock-news-open]").forEach((item) => {
         item.addEventListener("click", () => {
             const detailKey = item.dataset.stockNewsOpen;
             let selectedDetail = null;
@@ -981,11 +1014,12 @@ function setupStockNewsPanel() {
             if (!selectedDetail) {
                 return;
             }
-            if (item.classList.contains("unread") && item.dataset.stockNewsReadUrl) {
+            const matchingFeedItem = Array.from(newsItems).find((feedItem) => feedItem.dataset.stockNewsOpen === detailKey);
+            if (matchingFeedItem?.classList.contains("unread") && item.dataset.stockNewsReadUrl) {
                 fetch(item.dataset.stockNewsReadUrl, { method: "POST" }).then((response) => response.json()).then((result) => {
                     if (result.read) {
-                        item.classList.remove("unread");
-                        item.querySelector(".stock-news-new")?.remove();
+                        matchingFeedItem.classList.remove("unread");
+                        matchingFeedItem.querySelector(".stock-news-new")?.remove();
                     }
                 }).catch(() => {});
             }
@@ -1521,6 +1555,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-shortcut-dialog][open], #imageModal:not([hidden])")
         || !!document.querySelector("[data-stock-account-dialog][open]")
         || !!document.querySelector("[data-stock-news-dialog][open]")
+        || !!document.querySelector("[data-stock-dividend-dialog][open]")
         || !!document.querySelector("[data-stock-ipo-dialog][open]")
         || !!document.querySelector("[data-stock-ipo-result-dialog][open]")
         || !!document.querySelector("[data-company-news-dialog][open]")

@@ -355,6 +355,7 @@ html[data-city-theme="dark"] .view-city .asset-flow-dialog {
 }
 .building-sale-table :is(thead th:first-child, tbody th:first-child) { text-align: left; }
 .building-sale-table tbody td:last-child { color: var(--flow-blue); font-weight: 800; }
+.building-sale-table .building-sale-deduction { display: block; color: var(--flow-ink); }
 .building-sale-table tbody th {
     white-space: nowrap;
 }

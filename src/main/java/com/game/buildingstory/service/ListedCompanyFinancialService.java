@@ -2,9 +2,13 @@ package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.ListedCompany;
 import com.game.buildingstory.domain.ListedCompanyQuarterlyReport;
+import com.game.buildingstory.domain.NpcCompanyListingStage;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.StockNewsArticle;
 import com.game.buildingstory.repo.ListedCompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.ListedCompanyRepository;
+import com.game.buildingstory.repo.NpcCompanyListingRepository;
+import com.game.buildingstory.repo.StockNewsArticleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,12 +18,14 @@ import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 /** 상장기업의 분기 손익과 재무상태를 계산하고 확정 이력으로 저장한다. */
 @Service
 @Transactional
 public class ListedCompanyFinancialService {
-    private static final int QUARTERLY_INTEREST_BASIS_POINTS = 100;
+    static final int QUARTERLY_INTEREST_BASIS_POINTS = 100;
     private static final int CORPORATE_TAX_BASIS_POINTS = 2_200;
 
     private final ListedCompanyService listedCompanyService;
@@ -31,6 +37,8 @@ public class ListedCompanyFinancialService {
     private final StockMarketRegimeService marketRegimeService;
     private final StockMarketRegimeFinancialPolicy marketRegimeFinancialPolicy;
     private final StockDividendService stockDividendService;
+    private final StockNewsArticleRepository newsRepository;
+    private final NpcCompanyListingRepository npcListingRepository;
 
     public ListedCompanyFinancialService(
             ListedCompanyService listedCompanyService,
@@ -41,7 +49,9 @@ public class ListedCompanyFinancialService {
             StockCatalog stockCatalog,
             StockMarketRegimeService marketRegimeService,
             StockMarketRegimeFinancialPolicy marketRegimeFinancialPolicy,
-            StockDividendService stockDividendService
+            StockDividendService stockDividendService,
+            StockNewsArticleRepository newsRepository,
+            NpcCompanyListingRepository npcListingRepository
     ) {
         this.listedCompanyService = listedCompanyService;
         this.listedCompanyRepository = listedCompanyRepository;
@@ -52,6 +62,8 @@ public class ListedCompanyFinancialService {
         this.marketRegimeService = marketRegimeService;
         this.marketRegimeFinancialPolicy = marketRegimeFinancialPolicy;
         this.stockDividendService = stockDividendService;
+        this.newsRepository = newsRepository;
+        this.npcListingRepository = npcListingRepository;
     }
 
     /**
@@ -66,6 +78,7 @@ public class ListedCompanyFinancialService {
                 .filter(stock -> stock.industry().equals(industry))
                 .map(StockSpec::key)
                 .collect(java.util.stream.Collectors.toSet());
+        var costs = industryCosts(player, FiscalQuarter.currentPeriodIndex(player)).getOrDefault(industry, IndustryCosts.NONE);
         for (ListedCompany company : listedCompanyRepository.findByPlayer(player)) {
             if (!targetKeys.contains(company.getStockKey())) {
                 continue;
@@ -75,7 +88,8 @@ public class ListedCompanyFinancialService {
             long revisedRevenue = Math.max(1, scale(currentExpectation, 10_000 + revenueImpactBasisPoints));
             company.reviseExpectedResults(
                     revisedRevenue,
-                    expectedNetIncome(revisedRevenue, company, company.getDebt())
+                    expectedNetIncome(revisedRevenue, company, company.getDebt(),
+                            company.getPendingCompanyOperatingExpenseImpactBasisPoints(), costs)
             );
         }
     }
@@ -96,17 +110,32 @@ public class ListedCompanyFinancialService {
                 Math.max(1, company.getExpectedRevenue()),
                 10_000 + effect.revenueImpactBasisPoints()
         ));
+        String industry = stockCatalog.find(stockKey).orElseThrow().industry();
+        var costs = industryCosts(player, FiscalQuarter.currentPeriodIndex(player)).getOrDefault(industry, IndustryCosts.NONE);
         company.reviseExpectedResults(
                 revisedRevenue,
                 expectedNetIncome(
                         revisedRevenue,
                         company,
                         company.getDebt(),
-                        effect.operatingExpenseImpactBasisPoints()
+                        company.getPendingCompanyOperatingExpenseImpactBasisPoints(),
+                        costs
                 )
         );
         if (!company.hasBalancedFinancialPosition()) {
             throw new IllegalStateException("기업 사건 반영 후 재무상태표가 일치하지 않습니다.");
+        }
+    }
+
+    void refreshIndustryCostForecast(Player player, String industry) {
+        var costs = industryCosts(player, FiscalQuarter.currentPeriodIndex(player)).getOrDefault(industry, IndustryCosts.NONE);
+        for (ListedCompany company : listedCompanyRepository.findByPlayer(player)) {
+            if (stockCatalog.find(company.getStockKey()).filter(stock -> stock.industry().equals(industry)).isEmpty()) {
+                continue;
+            }
+            long revenue = company.getExpectedRevenue();
+            company.reviseExpectedResults(revenue, expectedNetIncome(revenue, company, company.getDebt(),
+                    company.getPendingCompanyOperatingExpenseImpactBasisPoints(), costs));
         }
     }
 
@@ -130,12 +159,22 @@ public class ListedCompanyFinancialService {
             return 0;
         }
         StockMarketRegimeService.RegimeExposure regimeExposure = marketRegimeService.consumeQuarterExposure(player);
+        var settledCosts = industryCosts(player, fiscalPeriodIndex);
+        var nextCosts = industryCosts(player, fiscalPeriodIndex + 1);
+        Map<String, Integer> listingDays = new HashMap<>();
+        if (FiscalQuarter.quarter(fiscalPeriodIndex) == 4) {
+            stockCatalog.initial().forEach(stock -> listingDays.put(stock.key(), 0));
+            npcListingRepository.findByPlayerAndStage(player, NpcCompanyListingStage.LISTED)
+                    .forEach(listing -> listingDays.put(listing.getStockKey(), listing.getListedElapsedDay()));
+        }
         int settledCount = 0;
         for (ListedCompany company : companiesToSettle) {
             String industry = stockCatalog.find(company.getStockKey()).orElseThrow().industry();
             StockMarketRegimeFinancialPolicy.FinancialImpact regimeImpact =
                     marketRegimeFinancialPolicy.impact(regimeExposure, industry);
-            settleCompany(player, company, fiscalPeriodIndex, regimeImpact);
+            settleCompany(player, company, fiscalPeriodIndex, regimeImpact,
+                    settledCosts.getOrDefault(industry, IndustryCosts.NONE), nextCosts.getOrDefault(industry, IndustryCosts.NONE),
+                    listingDays.get(company.getStockKey()));
             settledCount++;
         }
         return settledCount;
@@ -149,6 +188,12 @@ public class ListedCompanyFinancialService {
     @Transactional(readOnly = true)
     public List<ListedCompanyQuarterlyReport> recentReports(ListedCompany company) {
         return reportRepository.findTop4ByListedCompanyOrderByFiscalPeriodIndexDesc(company);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ListedCompanyQuarterlyReport> dividendReports(ListedCompany company, int listingDay) {
+        return reportRepository.findByListedCompanyAndPublishedElapsedDayGreaterThanOrderByFiscalPeriodIndexDesc(
+                company, listingDay).stream().filter(report -> !report.isBaselineHistory()).toList();
     }
 
     /**
@@ -196,7 +241,10 @@ public class ListedCompanyFinancialService {
             Player player,
             ListedCompany company,
             int fiscalPeriodIndex,
-            StockMarketRegimeFinancialPolicy.FinancialImpact regimeImpact
+            StockMarketRegimeFinancialPolicy.FinancialImpact regimeImpact,
+            IndustryCosts costs,
+            IndustryCosts nextCosts,
+            Integer listingDayForPolicyReview
     ) {
         ListedCompanyFinancialProfile profile = financialCatalog.require(company.getStockKey());
         Random random = new Random(financialSeed(player, company, fiscalPeriodIndex));
@@ -210,13 +258,13 @@ public class ListedCompanyFinancialService {
                         + regimeImpact.revenueBasisPoints()
         );
         long revenue = scale(company.getQuarterlyRevenue(), 10_000 + revenueGrowthBasisPoints);
-        long grossProfit = scale(revenue, company.getGrossMarginBasisPoints());
+        long costAdjustment = scale(revenue, costs.revenueCostBasisPoints());
+        long grossProfit = scale(revenue, company.getGrossMarginBasisPoints()) - costAdjustment;
         long costOfRevenue = revenue - grossProfit;
-        long operatingExpenses = scale(
-                revenue,
-                Math.max(0, company.getOperatingExpenseBasisPoints() + companyExpenseImpact
-                        + regimeImpact.operatingExpenseBasisPoints())
-        );
+        int operatingRate = Math.max(0, company.getOperatingExpenseBasisPoints() + companyExpenseImpact
+                + regimeImpact.operatingExpenseBasisPoints());
+        long operatingCostAdjustment = scale(revenue, Math.max(-operatingRate, costs.operatingCostBasisPoints()));
+        long operatingExpenses = scale(revenue, operatingRate) + operatingCostAdjustment;
         long operatingProfit = grossProfit - operatingExpenses;
         long interestExpense = scale(company.getDebt(), QUARTERLY_INTEREST_BASIS_POINTS);
         long pretaxIncome = operatingProfit - interestExpense;
@@ -236,11 +284,10 @@ public class ListedCompanyFinancialService {
         long endingDebt = company.getDebt() + additionalDebt;
         long endingOtherLiabilities = company.getOtherLiabilities();
         long endingNetAssets = company.getNetAssets() + netIncome;
-        long desiredDividend = netIncome > 0 ? scale(netIncome, company.getDividendPayoutBasisPoints()) : 0;
-        long dividendPerShare = Math.min(
-                desiredDividend / company.getIssuedShares(),
-                endingCash / company.getIssuedShares()
-        );
+        int appliedPayout = company.getDividendPayoutBasisPoints();
+        long reserve = NpcDividendPolicy.operatingReserve(costOfRevenue, operatingExpenses, interestExpense);
+        var payout = NpcDividendPolicy.payment(netIncome, appliedPayout, endingCash, reserve, company.getIssuedShares());
+        long dividendPerShare = payout.perShare();
         long totalDividend = Math.multiplyExact(dividendPerShare, company.getIssuedShares());
         endingCash -= totalDividend;
         endingNetAssets -= totalDividend;
@@ -248,10 +295,10 @@ public class ListedCompanyFinancialService {
         int earningsSurpriseBasisPoints = ratioBasisPoints(netIncome - company.getExpectedNetIncome(), Math.abs(company.getExpectedNetIncome()));
 
         long nextExpectedRevenue = scale(revenue, 10_000 + company.getAnnualGrowthBasisPoints() / 4);
-        long nextExpectedNetIncome = expectedNetIncome(nextExpectedRevenue, company, endingDebt);
+        long nextExpectedNetIncome = expectedNetIncome(nextExpectedRevenue, company, endingDebt, 0, nextCosts);
         int nextEarningsElapsedDay = FiscalQuarter.nextQuarterStartElapsedDay(player);
 
-        reportRepository.save(new ListedCompanyQuarterlyReport(
+        var report = new ListedCompanyQuarterlyReport(
                 company,
                 fiscalPeriodIndex,
                 FiscalQuarter.fiscalYear(fiscalPeriodIndex),
@@ -279,7 +326,15 @@ public class ListedCompanyFinancialService {
                 totalDividend,
                 dividendPerShare,
                 false
-        ));
+        );
+        if (costAdjustment != 0) {
+            report.recordIndustryCost(costs.revenueCostArticleId(), costAdjustment);
+        }
+        if (operatingCostAdjustment != 0) {
+            report.recordIndustryOperatingCost(costs.operatingCostArticleId(), operatingCostAdjustment);
+        }
+        report.recordAppliedDividendPolicy(appliedPayout, payout.cashLimited());
+        reportRepository.save(report);
         company.applyQuarterlySettlement(
                 fiscalPeriodIndex,
                 revenue,
@@ -295,6 +350,30 @@ public class ListedCompanyFinancialService {
         valuationService.refresh(player, company, fiscalPeriodIndex, false);
         company.registerEarningsImpact(fiscalPeriodIndex, earningsSurpriseBasisPoints);
         stockDividendService.payPersonalDividend(player, company, dividendPerShare);
+        if (listingDayForPolicyReview != null) {
+            reviewDividendPolicy(player, company, report, profile.dividendPayoutBasisPoints(), listingDayForPolicyReview);
+        }
+    }
+
+    private void reviewDividendPolicy(Player player, ListedCompany company, ListedCompanyQuarterlyReport report,
+                                      int basePayout, int listingDay) {
+        var year = recentReports(company).stream().filter(quarter -> quarter.getPublishedElapsedDay() > listingDay).toList();
+        int old = company.getDividendPayoutBasisPoints();
+        NpcDividendPolicy.review(basePayout, old, year).ifPresent(decision -> {
+            company.reviseDividendPayout(decision.basisPoints());
+            report.recordDividendPolicyChange(decision.basisPoints(), decision.reason());
+            StockSpec stock = stockCatalog.find(company.getStockKey()).orElseThrow();
+            boolean raised = decision.basisPoints() > old;
+            String change = NpcDividendPolicy.rateText(old) + " → " + NpcDividendPolicy.rateText(decision.basisPoints());
+            newsRepository.save(new StockNewsArticle(player,
+                    "npc-dividend-policy:" + stock.key() + ":" + report.getFiscalPeriodIndex(),
+                    NpcDividendPolicy.NEWS_FAMILY, stock.industry(), stock.key(), stock.name(),
+                    StockNewsDirection.NEUTRAL, "회사 공시",
+                    stock.name() + ", 배당성향 " + (raised ? "인상" : "인하") + " · " + change,
+                    "배당성향을 조정했다. 사유: " + decision.reason() + ".",
+                    (report.getFiscalYear() + 1) + "년 1분기 실적 배당부터 적용된다. 직전 분기 배당은 기존 정책에 따랐다.",
+                    0, 0));
+        });
     }
 
     private void createBaselineHistory(
@@ -395,20 +474,44 @@ public class ListedCompanyFinancialService {
     }
 
     private long expectedNetIncome(long revenue, ListedCompany company, long debt) {
-        return expectedNetIncome(revenue, company, debt, 0);
+        return expectedNetIncome(revenue, company, debt, 0, IndustryCosts.NONE);
     }
 
-    private long expectedNetIncome(long revenue, ListedCompany company, long debt, int operatingExpenseImpactBasisPoints) {
-        long grossProfit = scale(revenue, company.getGrossMarginBasisPoints());
-        long operatingExpenses = scale(
-                revenue,
-                Math.max(0, company.getOperatingExpenseBasisPoints() + operatingExpenseImpactBasisPoints)
-        );
+    private long expectedNetIncome(long revenue, ListedCompany company, long debt, int operatingExpenseImpactBasisPoints,
+                                   IndustryCosts costs) {
+        long grossProfit = scale(revenue, company.getGrossMarginBasisPoints()) - scale(revenue, costs.revenueCostBasisPoints());
+        int operatingRate = Math.max(0, company.getOperatingExpenseBasisPoints() + operatingExpenseImpactBasisPoints);
+        long operatingExpenses = scale(revenue, operatingRate)
+                + scale(revenue, Math.max(-operatingRate, costs.operatingCostBasisPoints()));
         long operatingProfit = grossProfit - operatingExpenses;
         long interestExpense = scale(debt, QUARTERLY_INTEREST_BASIS_POINTS);
         long pretaxIncome = operatingProfit - interestExpense;
         long taxExpense = pretaxIncome > 0 ? scale(pretaxIncome, CORPORATE_TAX_BASIS_POINTS) : 0;
         return pretaxIncome - taxExpense;
+    }
+
+    private Map<String, IndustryCosts> industryCosts(Player player, int period) {
+        Map<String, IndustryCosts> costs = new HashMap<>();
+        for (var article : newsRepository
+                .findByPlayerAndIndustryCostPeriodAndIndustryCostBasisPointsIsNotNullOrderByIdDesc(player, period)) {
+            costs.compute(article.getIndustry(), (industry, existing) ->
+                    (existing == null ? IndustryCosts.NONE : existing).include(article));
+        }
+        return costs;
+    }
+
+    private record IndustryCosts(int revenueCostBasisPoints, Long revenueCostArticleId,
+                                 int operatingCostBasisPoints, Long operatingCostArticleId) {
+        private static final IndustryCosts NONE = new IndustryCosts(0, null, 0, null);
+
+        IndustryCosts include(StockNewsArticle article) {
+            int bp = article.getIndustryCostBasisPoints();
+            return article.isIndustryOperatingCost()
+                    ? new IndustryCosts(revenueCostBasisPoints, revenueCostArticleId, operatingCostBasisPoints + bp,
+                            operatingCostArticleId == null ? article.getId() : operatingCostArticleId)
+                    : new IndustryCosts(revenueCostBasisPoints + bp, revenueCostArticleId == null ? article.getId() : revenueCostArticleId,
+                            operatingCostBasisPoints, operatingCostArticleId);
+        }
     }
 
     private long financialSeed(Player player, ListedCompany company, int fiscalPeriodIndex) {

@@ -418,7 +418,8 @@
                     <div><dt>BPS</dt><dd>최근 분기 순자산 ÷ 발행주식 수. 주당순자산</dd></div>
                     <div><dt>PER</dt><dd>현재 주가 ÷ EPS. 이익 대비 주가 수준이며 EPS가 0 이하이면 산정하지 않음</dd></div>
                     <div><dt>PBR</dt><dd>현재 주가 ÷ BPS. 순자산 대비 주가 수준이며 BPS가 0 이하이면 산정하지 않음</dd></div>
-                    <div><dt>배당성향</dt><dd>분기 순이익 중 배당 재원으로 계획한 비율. 순이익과 회사 현금이 부족하면 실제 배당은 감소하거나 없음</dd></div>
+                    <div><dt>배당성향</dt><dd>분기 순이익 중 배당 재원으로 계획한 비율. NPC 기업은 운영에 필요한 현금을 남겨 배당하고, 연말 실적에 따라 다음 해 배당성향을 조정할 수 있습니다.</dd></div>
+                    <div><dt>NPC 배당 이력</dt><dd>재무·가치평가에서 연간 주당배당, 분기별 지급 변화, 배당성향 변경 사유를 확인할 수 있습니다. 4분기 미만인 연도는 연속 증가 기록에 포함하지 않습니다.</dd></div>
                 </dl>
             </div>
             <div class="info-guide-block">
@@ -439,6 +440,7 @@
                 <dl class="info-rule-grid">
                     <div><dt>시장 뉴스</dt><dd>전체 종목과 종합지수에 영향을 줄 수 있는 거시 사건</dd></div>
                     <div><dt>업종 뉴스</dt><dd>같은 업종 기업의 가격과 향후 실적 전망에 공통으로 영향을 줄 수 있는 사건</dd></div>
+                    <div><dt>원가·보상 뉴스</dt><dd>확정된 원재료비·직접 조달비는 매출원가에, 배송·운영·보상 비용은 영업비용에 반영됩니다. 기사에 나온 분기에만 적용되며 최근 4분기 표에서 합계와 관련 기사를 확인할 수 있습니다.</dd></div>
                     <div><dt>기업 뉴스</dt><dd>특정 기업의 가격·매출·비용·순이익 전망에 영향을 주는 고유 사건</dd></div>
                     <div><dt>확정·관측·미확인</dt><dd>확정된 업종·기업 기사는 즉시 실적 전망에 반영. 관측·미확인 기사는 후속 확인 또는 부인 전까지 사실이 아닐 수 있음</dd></div>
                     <div><dt>NEW</dt><dd>아직 상세 내용을 열지 않은 기사. 기사를 열면 읽음 상태로 저장</dd></div>
@@ -495,7 +497,8 @@
     </div>
 </div>
 <dialog th:replace="~{fragments/workspace-navigation :: shortcuts}"></dialog>
-<script type="module" src="/app.js?v=0.3.7"></script>
+<span hidden data-game-page-complete></span>
+<script type="module" src="/app.js?v=sale-city-sort-v1"></script>
 <script type="module" src="/help.js?v=1"></script>
 </body>
 </html>

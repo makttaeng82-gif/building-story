@@ -3,7 +3,38 @@ const STOCK_CHART_TOGGLES_KEY = "buildingStory.stockChartToggles";
 const STOCK_CHART_LATEST_CANDLE_KEY = "buildingStory.stockChartLatestCandle";
 const STOCK_CHART_PIN_KEY = "buildingStory.stockChartPin";
 const STOCK_CHART_VIEWPORT_KEY = "buildingStory.stockChartViewport";
+const STOCK_CHART_FIT_OVERLAYS_KEY = "buildingStory.stockChartFitOverlays";
 const MIN_ZOOM_BARS = 8;
+const MAX_OVERLAY_SCALE_EXTENSION = 0.18;
+const MAX_AUTO_FIT_OVERLAY_EXTENSION = 0.40;
+
+function includeOverlays(min, max, overlays, fitAll) {
+    const values = overlays.flatMap(({ samples }) => samples.filter(Number.isFinite));
+    const span = max - min;
+    const padding = span * 0.025;
+    const down = Math.min(min, Math.max(0, ...values.filter(value => value < min).map(value => min - value + padding)));
+    const up = Math.max(0, ...values.filter(value => value > max).map(value => value - max + padding));
+    const total = down + up;
+    const fitsAutomatically = total <= span * MAX_AUTO_FIT_OVERLAY_EXTENSION;
+    const factor = fitAll || fitsAutomatically ? 1 : span * MAX_OVERLAY_SCALE_EXTENSION / total;
+    return { min: min - down * factor, max: max + up * factor };
+}
+
+function overlayBoundaryMarkers(points, prices, min, max, left, right) {
+    const commands = [];
+    const crosses = (bound, y, direction, isOutside) => {
+        prices.forEach((price, index) => {
+            const previous = prices[index - 1];
+            if (!Number.isFinite(price) || !Number.isFinite(previous) || isOutside(previous) === isOutside(price)) return;
+            const x = points[index - 1].x + (points[index].x - points[index - 1].x) * (bound - previous) / (price - previous);
+            const cx = Math.max(left + 5, Math.min(right - 5, x)).toFixed(1);
+            commands.push(`M${cx} ${y}l-4 ${direction * 4}m4 ${-direction * 4}l4 ${direction * 4}`);
+        });
+    };
+    crosses(max, 26, 1, price => price > max);
+    crosses(min, 242, -1, price => price < min);
+    return commands.join(" ");
+}
 
 export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}) {
     const shell = document.querySelector("[data-stock-chart]");
@@ -94,6 +125,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     const crosshairDate = chart.querySelector(".chart-crosshair-date");
     const plotClip = chart.querySelector(".chart-plot-clip");
     const legend = shell.querySelector("[data-chart-legend]");
+    const overlayFitButton = legend?.querySelector("[data-chart-overlay-fit]");
     const fairLegend = legend?.querySelector("[data-chart-legend-fair]");
     const indexLegend = legend?.querySelector("[data-chart-legend-index]");
     const shortLegend = legend?.querySelector("[data-chart-legend-short]");
@@ -107,7 +139,8 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     const enabled = new Set(["events"]);
     let visiblePoints = [];
     let marketReference;
-    let marketOverflow = "";
+    const overlayOverflow = {};
+    let fitOverlays = false;
     let currentScale = { min: 0, max: 1 };
     let priceLabelYs = [];
     let visibleSpacing = 0;
@@ -128,6 +161,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
 
     try {
         const savedPeriod = settingsStorage.getItem(STOCK_CHART_PERIOD_KEY);
+        fitOverlays = settingsStorage.getItem(STOCK_CHART_FIT_OVERLAYS_KEY) === "true";
         if (validPeriods.has(savedPeriod)) {
             period = savedPeriod;
         }
@@ -246,7 +280,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         });
     }
 
-    function priceScale(source) {
+    function priceScale(source, overlays) {
         const rawMin = Math.min(...source.map((point) => point.low));
         const rawMax = Math.max(...source.map((point) => point.high));
         const latest = source[source.length - 1];
@@ -256,8 +290,8 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         const targetSpan = Math.max(rawSpan * (1 + paddingRatio * 2), latest.close * minimumSpanRatio, 1);
         const midpoint = (rawMin + rawMax) / 2;
         const min = Math.max(0, midpoint - targetSpan / 2);
-        const max = min + targetSpan;
-        return { min, max, step: nicePriceStep((max - min) / 6) };
+        const scale = includeOverlays(min, min + targetSpan, overlays, fitOverlays);
+        return { ...scale, step: nicePriceStep((scale.max - scale.min) / 6) };
     }
 
     function nicePriceStep(rawStep) {
@@ -280,10 +314,16 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         });
     }
 
-    function averagePoints(source, windowSize, min, max) {
-        return source.filter((point) => point[`average${windowSize}`] !== null)
-                .map((point) => `${point.x},${chartY(point[`average${windowSize}`], min, max).toFixed(1)}`)
-                .join(" ");
+    function drawOverlay({ key, line, samples }, min, max) {
+        const marker = line.nextElementSibling;
+        setSvgHidden(line, samples.length === 0);
+        overlayOverflow[key] = (samples.some(price => Number.isFinite(price) && price > max) ? "↑" : "")
+            + (samples.some(price => Number.isFinite(price) && price < min) ? "↓" : "");
+        const path = overlayOverflow[key] ? overlayBoundaryMarkers(visiblePoints, samples, min, max, plotLeft, plotRight) : "";
+        marker.setAttribute("d", path);
+        setSvgHidden(marker, !path);
+        line.setAttribute("points", samples.map((price, index) => Number.isFinite(price)
+            ? `${visiblePoints[index].x.toFixed(1)},${chartY(price, min, max).toFixed(1)}` : "").join(" "));
     }
 
     function marketRatio(point) {
@@ -300,9 +340,10 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         shortLegend.toggleAttribute("hidden", !showShort);
         longLegend.toggleAttribute("hidden", !showLong);
         fairLegend.textContent = `적정가 ${formatChartPrice(fairLow)} - ${formatChartPrice(fairHigh)}`;
-        indexLegend.textContent = `시장 환산 ${formatPercent((marketRatio(point) - 1) * 100)} · ${marketReference.date} 기준${marketOverflow}`;
-        shortLegend.textContent = `MA5${monthly ? "월" : ""} ${formatChartPrice(point.average5 || 0)}`;
-        longLegend.textContent = `MA20${monthly ? "월" : ""} ${formatChartPrice(point.average20 || 0)}`;
+        const overflowLabel = key => overlayOverflow[key] ? ` · 축 밖 ${overlayOverflow[key]}` : "";
+        indexLegend.textContent = `시장 환산 ${formatPercent((marketRatio(point) - 1) * 100)} · ${marketReference.date} 기준${overflowLabel("index")}`;
+        shortLegend.textContent = `MA5${monthly ? "월" : ""} ${formatChartPrice(point.average5 || 0)}${overflowLabel("short")}`;
+        longLegend.textContent = `MA20${monthly ? "월" : ""} ${formatChartPrice(point.average20 || 0)}${overflowLabel("long")}`;
         legend.toggleAttribute("hidden", !enabled.has("fair") && !enabled.has("index") && !showShort && !showLong);
     }
 
@@ -359,12 +400,23 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             if (!response.ok) throw new Error("News detail request failed");
             const story = await response.json();
             if (request.signal.aborted) return;
-            const meta = newsText("div", [story.categoryText, story.directionLabel, story.scopeText, story.source]
+            const meta = newsText("div", [story.categoryText, story.directionLabel, story.scopeText, story.dateText, story.source]
                 .filter(Boolean).join(" · "));
             meta.className = "stock-news-detail-meta";
-            loadedNewsDetail.replaceChildren(meta, newsText("h3", story.title),
-                newsText("p", story.firstParagraph), newsText("p", story.secondParagraph),
-                newsText("p", story.effectText));
+            const summary = document.createElement("dl");
+            summary.className = "stock-news-impact";
+            [
+                ["결과", story.resultText],
+                ["주가 전망", story.priceOutlookText],
+                ["반영 기간", story.priceWindowText],
+                ["재무 반영", story.financialEffectText]
+            ].filter(([, value]) => value).forEach(([label, value]) => {
+                const row = document.createElement("div");
+                row.append(newsText("dt", label), newsText("dd", value));
+                summary.append(row);
+            });
+            loadedNewsDetail.replaceChildren(meta, newsText("h3", story.title), summary, newsText("p", story.firstParagraph));
+            if (story.secondParagraph) loadedNewsDetail.append(newsText("p", story.secondParagraph));
         } catch {
             if (!request.signal.aborted) {
                 loadedNewsDetail.replaceChildren(newsText("h3", article.title), newsText("p", "본문을 불러오지 못했습니다."));
@@ -418,7 +470,10 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             badge.className = `stock-news-kind ${article.kind}`;
             badge.textContent = article.category;
             const date = document.createElement("span");
-            date.textContent = article.date;
+            date.textContent = article.appliedDate || article.date;
+            if (article.appliedDate) {
+                date.title = `발행 ${article.date} · 첫 반영 ${article.appliedDate}`;
+            }
             const feedItem = newsItems.get(article.id);
             const headline = document.createElement("button");
             headline.textContent = article.title;
@@ -436,6 +491,12 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         newsDialog.querySelector("[data-stock-news-close]")?.focus();
         if (!events.length && point.news.length === 1) linkedNewsList.querySelector("button")?.click();
     }
+
+    detail.querySelectorAll("[data-stock-quarter-news]").forEach((button) => {
+        button.addEventListener("click", () => openLinkedNews({ news: [{
+            id: button.dataset.stockQuarterNews, title: button.textContent, kind: "industry", category: "업종", date: ""
+        }] }), { signal: dialogListeners.signal });
+    });
 
     function selectCandle(point) {
         selectedCandle?.element.classList.remove("chart-candle-selected");
@@ -682,12 +743,19 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             saveViewport(count, visibleEnd, series);
         }
         visiblePoints = series.slice(visibleEnd - count, visibleEnd);
-        currentScale = priceScale(visiblePoints);
-        const { min, max } = currentScale;
         if (series[0].average5 === undefined) {
             averageValues(series, 5);
             averageValues(series, 20);
         }
+        const averagesVisible = enabled.has("average");
+        const overlays = [
+            { key: "index", line: indexLine, samples: enabled.has("index") && visiblePoints.length > 1
+                ? visiblePoints.map(point => marketReference.close * marketRatio(point)) : [] },
+            { key: "short", line: shortAverageLine, samples: averagesVisible ? visiblePoints.map(point => point.average5) : [] },
+            { key: "long", line: longAverageLine, samples: averagesVisible ? visiblePoints.map(point => point.average20) : [] }
+        ];
+        currentScale = priceScale(visiblePoints, overlays);
+        const { min, max } = currentScale;
         visibleSpacing = candleSpacing(visiblePoints.length);
         const candleWidth = Math.min(viewport.count !== null || period === "18" ? 30 : period === "73" ? 14 : 24, visibleSpacing * 0.62);
         const visibleElements = new Set(visiblePoints.map((point) => point.element));
@@ -771,27 +839,12 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             setSvgHidden(fairLowerIndicator, true);
         }
 
-        marketOverflow = "";
-        if (enabled.has("index") && visiblePoints.length > 1) {
-            setSvgHidden(indexLine, false);
-            const marketPrices = visiblePoints.map((point) => marketReference.close * marketRatio(point));
-            const outside = (marketPrices.some((price) => price > max) ? "↑" : "")
-                + (marketPrices.some((price) => price < min) ? "↓" : "");
-            if (outside) marketOverflow = ` · 시장선 축 밖 ${outside}`;
-            indexLine.setAttribute("points", visiblePoints.map((point, index) => {
-                const comparablePrice = marketPrices[index];
-                return `${point.x.toFixed(1)},${chartY(comparablePrice, min, max).toFixed(1)}`;
-            }).join(" "));
-        } else {
-            setSvgHidden(indexLine, true);
-        }
-
-        const averagesVisible = enabled.has("average");
-        setSvgHidden(shortAverageLine, !averagesVisible);
-        setSvgHidden(longAverageLine, !averagesVisible);
-        if (averagesVisible) {
-            shortAverageLine.setAttribute("points", averagePoints(visiblePoints, 5, min, max));
-            longAverageLine.setAttribute("points", averagePoints(visiblePoints, 20, min, max));
+        overlays.forEach(overlay => drawOverlay(overlay, min, max));
+        if (overlayFitButton) {
+            const hasOverlay = overlays.some(({ samples }) => samples.some(Number.isFinite));
+            overlayFitButton.hidden = !hasOverlay || (!fitOverlays && !Object.values(overlayOverflow).some(Boolean));
+            overlayFitButton.textContent = fitOverlays ? "기본 축으로" : "보조선 전체 보기";
+            overlayFitButton.title = fitOverlays ? "캔들 중심 가격축으로 돌아가기" : "시장 비교선과 이동평균선 전체에 가격축 맞추기";
         }
         drawEvents();
         const pin = visiblePoints.find((point) => candleKey(point) === pinnedKey);
@@ -1003,6 +1056,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         try {
             settingsStorage.setItem(STOCK_CHART_PERIOD_KEY, period);
             settingsStorage.setItem(STOCK_CHART_TOGGLES_KEY, JSON.stringify([...enabled]));
+            settingsStorage.setItem(STOCK_CHART_FIT_OVERLAYS_KEY, String(fitOverlays));
         } catch {
             // 저장 실패는 현재 화면의 차트 조작을 막지 않는다.
         }
@@ -1053,6 +1107,11 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             saveChartSettings();
             render();
         });
+    });
+    overlayFitButton?.addEventListener("click", () => {
+        fitOverlays = !fitOverlays;
+        saveChartSettings();
+        render();
     });
     newsButton.addEventListener("click", () => {
         setPinnedCandle(inspectedPoint);

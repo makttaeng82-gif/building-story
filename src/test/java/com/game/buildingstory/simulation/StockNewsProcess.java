@@ -45,8 +45,11 @@ final class StockNewsProcess {
         this.random = new Random(seed ^ 0x51A7C0DEL);
         this.marketDefinitions = new StockMarketNewsCatalog().all().stream()
                 .filter(StockMarketNewsDefinition::randomPublication).toList();
-        this.industryDefinitions = new StockIndustryNewsCatalog().all();
-        this.companyDefinitions = new StockCompanyNewsCatalog(new StockCatalog()).all();
+        // This lightweight process does not settle scheduled industry costs.
+        this.industryDefinitions = new StockIndustryNewsCatalog().all().stream()
+                .filter(definition -> definition.costRange() == null && definition.fixedCost() == null)
+                .toList();
+        this.companyDefinitions = new StockCompanyNewsCatalog(new StockCatalog()).publishable();
         for (Category category : Category.values()) {
             recentDirections.put(category, new ArrayDeque<>());
         }

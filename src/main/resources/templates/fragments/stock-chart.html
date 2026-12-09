@@ -54,6 +54,8 @@
             <span class="index" data-chart-legend-index hidden></span>
             <span class="average-short" data-chart-legend-short hidden></span>
             <span class="average-long" data-chart-legend-long hidden></span>
+            <button type="button" class="secondary stock-chart-overlay-fit" data-chart-overlay-fit
+                    title="시장 비교선과 이동평균선 전체에 가격축 맞추기" hidden>보조선 전체 보기</button>
         </div>
         <svg class="stock-candle-chart" viewBox="0 0 860 300" preserveAspectRatio="none" aria-label="주가 차트"
              aria-describedby="stock-chart-gesture-hint"
@@ -67,15 +69,18 @@
             <rect class="chart-fair-value-band" x="20" width="680" hidden></rect>
             <g clip-path="url(#stock-chart-plot-clip)">
                 <polyline class="chart-index-line" points="" hidden></polyline>
+                <path class="chart-index-line chart-overlay-overflow" hidden></path>
                 <polyline class="chart-average-line chart-average-short" points="" hidden></polyline>
+                <path class="chart-average-line chart-average-short chart-overlay-overflow" hidden></path>
                 <polyline class="chart-average-line chart-average-long" points="" hidden></polyline>
+                <path class="chart-average-line chart-average-long chart-overlay-overflow" hidden></path>
             </g>
             <rect class="chart-hover-band" y="24" height="220" hidden></rect>
             <g th:each="candle : ${quote.candles()}" class="chart-candle"
                th:classappend="(${candle.rising()} ? ' candle-up' : ' candle-down') + (${candle.visible()} ? '' : ' chart-candle-hidden')"
                th:attr="data-elapsed-days=${candle.elapsedDays()},data-date=${candle.dateText()},data-month-index=${candle.monthIndex()},data-open=${candle.openPrice()},data-high=${candle.highPrice()},data-low=${candle.lowPrice()},data-close=${candle.closePrice()},data-open-text=${candle.openPriceText()},data-high-text=${candle.highPriceText()},data-low-text=${candle.lowPriceText()},data-close-text=${candle.closePriceText()},data-change-text=${candle.changePercentText()},data-factor-text=${candle.factorText()},data-index=${candle.marketIndexBasisPoints()},data-earnings=${candle.earningsEvent()},data-dividend=${candle.dividendEvent()}">
                 <desc th:each="news : ${candle.news()}" class="chart-linked-news"
-                      th:attr="data-id=${news.id()},data-category=${news.category().label()},data-kind=${news.category().cssClass()},data-date=${news.date()}"
+                      th:attr="data-id=${news.id()},data-category=${news.category().label()},data-kind=${news.category().cssClass()},data-date=${news.date()},data-applied-date=${news.appliedDate()}"
                       th:text="${news.title()}"></desc>
                 <line class="candle-wick"
                       th:attr="x1=${candle.x()},x2=${candle.x()},y1=${candle.highY()},y2=${candle.lowY()}"></line>

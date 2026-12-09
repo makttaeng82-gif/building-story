@@ -47,6 +47,32 @@
         .duplicate-tab-overlay[hidden] {
             display: none;
         }
+        .game-reload-failure {
+            position: fixed;
+            z-index: 10;
+            inset: 12px 12px auto auto;
+            max-width: min(390px, calc(100vw - 24px));
+            padding: 12px;
+            border: 1px solid #687386;
+            border-radius: 8px;
+            background: #18212c;
+            color: #f8fafc;
+            font-size: 13px;
+        }
+        .game-reload-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .game-reload-failure button {
+            padding: 5px 8px;
+            border: 1px solid #9eb4c8;
+            border-radius: 4px;
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+        }
         .duplicate-tab-card {
             width: min(400px, 92vw);
             padding: 26px 24px 22px;
@@ -89,6 +115,14 @@
 <body>
 <iframe id="frameA" name="frameA" class="game-frame is-active" title="건물주이야기" allow="autoplay"></iframe>
 <iframe id="frameB" name="frameB" class="game-frame is-back" title="건물주이야기" allow="autoplay"></iframe>
+<aside id="gameReloadFailure" class="game-reload-failure" hidden>
+    <span role="status">화면을 불러오지 못했습니다.</span>
+    <div class="game-reload-actions">
+        <button type="button" data-game-retry>다시 시도</button>
+        <button type="button" data-game-reset-stock hidden>기본 종목 열기</button>
+        <button type="button" data-game-return-city>부동산으로</button>
+    </div>
+</aside>
 <div id="duplicateTabOverlay" class="duplicate-tab-overlay" hidden>
     <section class="duplicate-tab-card">
         <h2>새 창에서 게임이 열렸습니다</h2>
@@ -96,6 +130,6 @@
         <button type="button" id="duplicateTabResume">이 창에서 다시 이어하기</button>
     </section>
 </div>
-<script type="module" src="/bgm-host.js?v=6"></script>
+<script type="module" src="/bgm-host.js?v=8"></script>
 </body>
 </html>

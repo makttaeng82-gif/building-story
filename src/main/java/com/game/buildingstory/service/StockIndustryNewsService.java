@@ -3,11 +3,13 @@ package com.game.buildingstory.service;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.StockNewsArticle;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -21,21 +23,30 @@ public class StockIndustryNewsService {
     private static final int FAMILY_COOLDOWN_DAYS = 60;
     private static final int INDUSTRY_COOLDOWN_DAYS = 10;
     private static final int ARTICLE_RETENTION_DAYS = 365;
+    // The article can precede settlement by nearly two quarters and stay linked on the last four reports.
+    private static final int COST_ARTICLE_RETENTION_DAYS = 550;
     private static final int MAX_ACTIVE_EVENTS = 2;
 
-    private final Random random = new Random();
+    private final Random random;
     private final StockIndustryNewsCatalog catalog;
     private final StockNewsArticleRepository articleRepository;
     private final ListedCompanyFinancialService financialService;
 
+    @Autowired
     public StockIndustryNewsService(
             StockIndustryNewsCatalog catalog,
             StockNewsArticleRepository articleRepository,
             ListedCompanyFinancialService financialService
     ) {
+        this(catalog, articleRepository, financialService, new Random());
+    }
+
+    StockIndustryNewsService(StockIndustryNewsCatalog catalog, StockNewsArticleRepository articleRepository,
+                             ListedCompanyFinancialService financialService, Random random) {
         this.catalog = catalog;
         this.articleRepository = articleRepository;
         this.financialService = financialService;
+        this.random = random;
     }
 
     /**
@@ -43,9 +54,10 @@ public class StockIndustryNewsService {
      * 새 기사는 이미 계산된 현재 봉을 바꾸지 않고 다음 봉부터 영향을 준다.
      */
     public void afterPriceUpdate(Player player) {
-        articleRepository.deleteByPlayerAndPublishedElapsedDaysLessThan(
+        articleRepository.deleteExpired(
                 player,
-                Math.max(0, player.getElapsedDays() - ARTICLE_RETENTION_DAYS)
+                Math.max(0, player.getElapsedDays() - ARTICLE_RETENTION_DAYS),
+                Math.max(0, player.getElapsedDays() - COST_ARTICLE_RETENTION_DAYS)
         );
         consumeActivePriceEffects(player);
         resolveDueArticles(player);
@@ -95,7 +107,7 @@ public class StockIndustryNewsService {
                 .findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
                         player,
                         Math.max(0, player.getElapsedDays() - EVENT_COOLDOWN_DAYS)
-                );
+                ).stream().filter(article -> !NpcDividendPolicy.NEWS_FAMILY.equals(article.getEventFamily())).toList();
         List<StockIndustryNewsDefinition> candidates = catalog.all().stream()
                 .filter(definition -> allowed(player, definition, recent))
                 .toList();
@@ -108,16 +120,27 @@ public class StockIndustryNewsService {
 
     private StockNewsArticle publish(Player player, StockIndustryNewsDefinition definition, int variantIndex) {
         int resolutionDelay = 5 * random.nextInt(1, 4);
-        StockNewsArticle article = articleRepository.save(new StockNewsArticle(
+        StockNewsArticle article = new StockNewsArticle(
                 player,
                 definition,
                 definition.variants().get(variantIndex),
                 player.getElapsedDays() + resolutionDelay
-        ));
-        if (definition.certainty().financialEffectImmediate()) {
-            financialService.applyIndustryNews(player, definition.industry(), article.getFinancialImpactBasisPoints());
+        );
+        var range = definition.costRange();
+        if (range != null) {
+            int period = FiscalQuarter.currentPeriodIndex(player) + 1;
+            if (player.getElapsedDays() + resolutionDelay >= FiscalQuarter.nextQuarterStartElapsedDay(player)) {
+                period++;
+            }
+            article.scheduleIndustryCostReview(period, String.format(Locale.ROOT,
+                    "%d년 %d분기 적용 검토 (%d월 1일 시작) · 예상 매출원가율 %+.2f%%p ~ %+.2f%%p (중간값 %+.2f%%p).",
+                    FiscalQuarter.fiscalYear(period), FiscalQuarter.quarter(period), FiscalQuarter.quarter(period) * 3 - 2,
+                    range.minimumBasisPoints() / 100.0, range.maximumBasisPoints() / 100.0, range.midpoint() / 100.0));
         }
-        return article;
+        if (definition.certainty().financialEffectImmediate()) {
+            return saveConfirmedArticle(player, article, definition);
+        }
+        return articleRepository.save(article);
     }
 
     private boolean allowed(
@@ -163,16 +186,50 @@ public class StockIndustryNewsService {
                 continue;
             }
             boolean confirmed = random.nextInt(100) < definition.confirmationChancePercent();
-            StockNewsArticle followUp = articleRepository.save(StockNewsArticle.followUp(player, article, confirmed));
+            if (definition.costRange() != null) {
+                resolveCostReview(player, article, definition.costRange(), confirmed);
+                continue;
+            }
             article.markResolved();
+            StockNewsArticle followUp = StockNewsArticle.followUp(player, article, confirmed);
             if (confirmed) {
-                financialService.applyIndustryNews(player, article.getIndustry(), followUp.getFinancialImpactBasisPoints());
+                saveConfirmedArticle(player, followUp, definition);
+            } else {
+                articleRepository.save(followUp);
             }
         }
     }
 
+    private StockNewsArticle saveConfirmedArticle(Player player, StockNewsArticle article, StockIndustryNewsDefinition definition) {
+        var cost = definition.fixedCost();
+        if (cost != null) {
+            article.scheduleConfirmedIndustryCost(FiscalQuarter.currentPeriodIndex(player), cost.basisPoints(),
+                    cost.line() == StockIndustryNewsDefinition.CostLine.OPERATING_EXPENSE);
+        }
+        StockNewsArticle saved = articleRepository.save(article);
+        if (cost != null) {
+            financialService.refreshIndustryCostForecast(player, definition.industry());
+        } else {
+            financialService.applyIndustryNews(player, definition.industry(), article.getFinancialImpactBasisPoints());
+        }
+        return saved;
+    }
+
+    private void resolveCostReview(Player player, StockNewsArticle article,
+                                   StockIndustryNewsDefinition.CostRange range, boolean confirmed) {
+        int cost = confirmed ? random.nextInt(range.minimumBasisPoints(), range.maximumBasisPoints() + 1) : 0;
+        int surprise = range.midpoint() - cost;
+        String comparison = String.format(Locale.ROOT, "직전 예상 매출원가율 %+.2f%%p ~ %+.2f%%p (중간값 %+.2f%%p) → %s.",
+                range.minimumBasisPoints() / 100.0, range.maximumBasisPoints() / 100.0, range.midpoint() / 100.0,
+                confirmed ? String.format(Locale.ROOT, "확정 %+.2f%%p", cost / 100.0) : "미시행");
+        article.endPriceImpact();
+        article.markResolved();
+        articleRepository.save(StockNewsArticle.industryCostFollowUp(player, article, confirmed, surprise, cost,
+                range.subject() + (confirmed ? " 확정" : " 미시행"), comparison));
+    }
+
     private void consumeActivePriceEffects(Player player) {
-        activeArticles(player).forEach(StockNewsArticle::consumePriceRefresh);
+        activeArticles(player).forEach(article -> article.consumePriceRefresh(player.getElapsedDays()));
     }
 
     private List<StockNewsArticle> activeArticles(Player player) {

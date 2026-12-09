@@ -86,35 +86,7 @@
                         <em th:text="${activeNews.impactShortText()} + ' (' + ${activeNews.activeBadgeText()} + ')'">+2.0%/5일</em>
                     </button>
                 </div>
-                <div class="stock-chart-window-tools">
-                    <button type="button" class="secondary" data-stock-chart-detach title="차트 분리" aria-label="차트 분리">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-8 8M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
-                    </button>
-                    <span data-stock-chart-window-status role="status"></span>
-                </div>
                 <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
-
-                <dl class="stock-company-metrics">
-                    <div><dt>시가총액</dt><dd th:text="${quote.marketCapText()}">0원</dd></div>
-                    <div><dt>적정가</dt><dd><span th:text="${quote.fairValueRangeText()}">산정 전</span> <em th:class="${quote.valuationDirection()}" th:text="${quote.valuationStatusText()}">적정</em></dd></div>
-                    <div><dt>최근 변동</dt><dd th:class="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</dd></div>
-                    <div><dt>내 지분</dt><dd th:text="${quote.ownershipPercentText()}">0%</dd></div>
-                    <div><dt>예상배당금</dt><dd th:text="${quote.expectedDividendText()}">0원</dd></div>
-                </dl>
-
-                <section class="stock-company-news stock-financial-summary">
-                    <div class="stock-company-news-head">
-                        <h3 th:text="${quote.financialPeriodText()}">분기 실적</h3>
-                        <span th:text="${quote.nextEarningsText()}">실적 발표 D-90</span>
-                    </div>
-                    <dl class="stock-financial-metrics">
-                        <div><dt>분기 매출</dt><dd th:text="${quote.quarterlyRevenueText()}">0원</dd></div>
-                        <div><dt>영업이익</dt><dd th:text="${quote.operatingProfitText()}">공시 전</dd></div>
-                        <div><dt>순이익</dt><dd th:class="${quote.financialDirection()}" th:text="${quote.netIncomeText()}">0원</dd></div>
-                        <div><dt th:text="${stock.key() == 'player-company' ? '전분기 대비' : '예상 대비'}">예상 대비</dt><dd th:class="${quote.earningsSurpriseDirection()}" th:text="${quote.earningsSurpriseText()}">기준 전망</dd></div>
-                        <div><dt>주당배당</dt><dd th:text="${quote.dividendPerShareText()}">지급 전</dd></div>
-                    </dl>
-                </section>
 
                 <section class="stock-company-insight" aria-label="기업 상세 정보">
                     <div class="stock-company-overview-block">
@@ -131,23 +103,47 @@
                             <div><dt>경기 민감도</dt><dd th:text="${quote.companyDetail().cyclicality()}">중간</dd></div>
                             <div><dt>핵심 위험</dt><dd th:text="${quote.companyDetail().keyRisk()}">위험 요인</dd></div>
                         </dl>
+                        <dl class="stock-company-profile-grid stock-quote-facts">
+                            <div><dt>시가총액</dt><dd th:text="${quote.marketCapText()}">0원</dd></div>
+                            <div><dt>내 지분</dt><dd th:text="${quote.ownershipPercentText()}">0%</dd></div>
+                            <div><dt>최근 변동</dt><dd th:class="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</dd></div>
+                            <div><dt>모델 적정가</dt><dd th:text="${quote.fairValueRangeText()}">산정 전</dd></div>
+                        </dl>
                     </div>
 
                     <div class="stock-quarter-history-block">
-                        <header><span>EARNINGS</span><h3>최근 4분기</h3></header>
+                        <header>
+                            <span>EARNINGS</span>
+                            <div class="stock-quarter-heading">
+                                <h3>최근 4분기</h3>
+                                <small th:text="${quote.nextEarningsText()}">실적 발표 D-90</small>
+                            </div>
+                        </header>
                         <div class="stock-quarter-table" th:if="${!quote.companyDetail().recentQuarters().isEmpty()}">
                             <div class="stock-quarter-row stock-quarter-header" aria-hidden="true">
                                 <span>분기</span><span>매출</span><span>영업이익</span><span>순이익</span><span th:text="${stock.key() == 'player-company' ? '전분기 대비' : '예상 대비'}">예상 대비</span>
                             </div>
-                            <div class="stock-quarter-row" th:each="quarter : ${quote.companyDetail().recentQuarters()}">
+                            <div class="stock-quarter-row" th:each="quarter, row : ${quote.companyDetail().recentQuarters()}"
+                                 th:classappend="${row.first ? ' stock-quarter-latest' : ''}">
                                 <strong th:text="${quarter.periodText()}">1년 1분기</strong>
                                 <span th:text="${quarter.revenueText()}">0원</span>
                                 <span th:text="${quarter.operatingProfitText()}">0원</span>
                                 <span th:text="${quarter.netIncomeText()}">0원</span>
                                 <span th:class="${quarter.surpriseDirection()}" th:text="${quarter.surpriseText()}">0%</span>
+                                <button th:if="${quarter.industryCostArticleId() != null}" type="button"
+                                        class="stock-quarter-cost-news" th:attr="data-stock-quarter-news=${quarter.industryCostArticleId()}"
+                                        title="분기 합계 · 가장 최근 관련 기사 보기"
+                                        th:text="${quarter.industryCostText()}">원가 반영 기사</button>
+                                <button th:if="${quarter.industryOperatingCostArticleId() != null}" type="button"
+                                        class="stock-quarter-cost-news" th:attr="data-stock-quarter-news=${quarter.industryOperatingCostArticleId()}"
+                                        title="분기 합계 · 가장 최근 관련 기사 보기"
+                                        th:text="${quarter.industryOperatingCostText()}">영업비용 반영 기사</button>
                             </div>
                         </div>
                         <p class="stock-company-detail-empty" th:if="${quote.companyDetail().recentQuarters().isEmpty()}">확정된 분기 실적 없음</p>
+                        <p class="stock-finance-basis" th:unless="${quote.companyDetail().recentQuarters().isEmpty()}">
+                            최근 주당배당 <strong th:text="${quote.dividendPerShareText()}">지급 전</strong>
+                        </p>
                         <h4 class="stock-finance-outlook-heading" th:text="${stock.key() == 'player-company' ? '배당 참고' : '다음 분기 전망'}">다음 분기 전망</h4>
                         <dl class="stock-finance-summary stock-finance-outlook">
                             <div th:if="${!quote.companyDetail().forecastNetIncomeText().isEmpty()}">
@@ -169,8 +165,6 @@
                                 th:text="${quote.companyDetail().financialHealthText()}">안정</em>
                         </header>
                         <dl class="stock-finance-summary">
-                            <div><dt>현재가</dt><dd th:text="${quote.currentPriceText()}">0원</dd></div>
-                            <div><dt>모델 적정가</dt><dd th:text="${quote.fairValueRangeText()}">산정 전</dd></div>
                             <div class="wide"><dt th:text="'산정 기준: ' + ${quote.companyDetail().valuationBasisText()}">가치 산정 기준</dt>
                                 <dd th:class="${quote.valuationDirection()}"
                                     th:text="${quote.valuationDirection() == 'up' ? '범위 아래' : (quote.valuationDirection() == 'down' ? '범위 위' : (quote.valuationStatusText() == '산정 전' ? '산정 전' : '범위 안'))}">범위 안</dd>
@@ -190,9 +184,59 @@
                             <div><dt title="주당순자산(Book Value Per Share) · 1주당 순자산 가치">BPS</dt><dd th:text="${quote.companyDetail().bookValuePerShareText()}">0원</dd></div>
                             <div><dt title="주가수익비율(현재가 ÷ EPS)">PER</dt><dd th:text="${quote.companyDetail().priceEarningsRatioText()}">0배</dd></div>
                             <div><dt title="주가순자산비율(현재가 ÷ BPS)">PBR</dt><dd th:text="${quote.companyDetail().priceBookRatioText()}">0배</dd></div>
-                            <div><dt title="순이익 중 배당으로 지급하는 비율">배당성향</dt><dd th:text="${quote.dividendPayoutRatioText()}">0%</dd></div>
-                            <div><dt>최근 주당배당</dt><dd th:text="${quote.dividendPerShareText()}">지급 전</dd></div>
+                            <div><dt title="순이익 중 배당으로 지급할 목표 비율">배당성향</dt><dd th:text="${quote.dividendPayoutRatioText()}">0%</dd></div>
                         </dl>
+                        <div class="stock-dividend-history" th:if="${quote.companyDetail().dividendHistory() != null}"
+                                 th:with="history=${quote.companyDetail().dividendHistory()}">
+                            <button class="secondary" type="button" data-stock-dividend-open
+                                    aria-haspopup="dialog" aria-controls="stock-dividend-dialog">배당 이력</button>
+                            <span th:text="${history.streak()}">연간 비교 자료 부족</span>
+                            <dialog id="stock-dividend-dialog" class="stock-news-dialog stock-dividend-dialog" data-stock-dividend-dialog
+                                    aria-labelledby="stock-dividend-title">
+                                <div class="stock-news-dialog-head">
+                                    <div>
+                                        <span th:text="${stock.name()}">종목명</span>
+                                        <h2 id="stock-dividend-title">배당 이력</h2>
+                                    </div>
+                                    <form method="dialog"><button class="stock-dialog-close" type="submit" aria-label="닫기" autofocus>×</button></form>
+                                </div>
+                            <div class="stock-dividend-history-body">
+                                <p th:if="${history.quarters().isEmpty()}">상장 후 확정된 배당 이력 없음</p>
+                                <section th:unless="${history.years().isEmpty()}">
+                                    <h4>연간 주당배당 <small>실적연도 기준</small></h4>
+                                    <ul>
+                                        <li th:each="year : ${history.years()}">
+                                            <span th:text="${year.year()}">1년</span>
+                                            <b th:text="${year.dividend()}">0원</b>
+                                            <span th:class="${year.change().direction()}" th:text="${year.change().text()}">전년 대비</span>
+                                        </li>
+                                    </ul>
+                                </section>
+                                <section th:unless="${history.quarters().isEmpty()}">
+                                    <h4>분기별 주당배당 <small>직전 분기 대비</small></h4>
+                                    <ul>
+                                        <li th:each="quarter : ${history.quarters()}">
+                                            <span><span th:text="${quarter.period()}">1년 1분기</span>
+                                                <small th:text="${quarter.date()}">1년 4월 1일</small></span>
+                                            <b th:text="${quarter.dividend()}">0원</b>
+                                            <span><span th:class="${quarter.change().direction()}" th:text="${quarter.change().text()}">변동 없음</span>
+                                                <small th:unless="${quarter.note().isEmpty()}" th:text="${quarter.note()}">운영자금 보호</small></span>
+                                        </li>
+                                    </ul>
+                                </section>
+                                <section th:unless="${history.policyChanges().isEmpty()}">
+                                    <h4>배당성향 변경</h4>
+                                    <ul>
+                                        <li th:each="policy : ${history.policyChanges()}" class="stock-dividend-policy-row">
+                                            <span th:text="${policy.date()}">2년 1월 1일</span>
+                                            <b th:text="${policy.rates()}">25% → 30%</b>
+                                            <small th:text="${policy.reason()} + ' · ' + ${policy.effectivePeriod()}">변경 사유</small>
+                                        </li>
+                                    </ul>
+                                </section>
+                            </div>
+                            </dialog>
+                        </div>
                     </div>
                 </section>
             </article>
@@ -285,7 +329,7 @@
                             <span class="stock-news-dir-pill" th:classappend="' ' + ${article.directionClass()}" th:text="${article.directionLabel()}">▲ 호재</span>
                             <span class="stock-news-certainty-pill"
                                   th:classappend="${article.certaintyText() == '확정' ? ' confirmed' : (article.certaintyText() == '미확인' ? ' rumor' : ' outlook')}"
-                                  th:text="${article.certaintyText()}">확정</span>
+                                  th:text="${article.resultText()}">확정</span>
                             <span th:text="${article.title()}">뉴스 제목</span>
                         </strong>
                         <small class="stock-news-submeta">
@@ -351,13 +395,14 @@
                 <span th:text="${article.source()}">출처</span>
             </div>
             <h3 th:text="${article.title()}">뉴스 제목</h3>
-            <p th:text="${article.firstParagraph()}">첫 번째 문단</p>
-            <p th:text="${article.secondParagraph()}">두 번째 문단</p>
-            <dl>
-                <div><dt>관련 범위</dt><dd th:text="${article.scopeText()}">범위</dd></div>
-                <div><dt>확인 상태</dt><dd th:text="${article.certaintyText()}">확정</dd></div>
-                <div><dt>시장 반영</dt><dd th:class="${article.directionClass()}" th:text="${article.effectText()}">반영 상태</dd></div>
+            <dl class="stock-news-impact">
+                <div><dt>결과</dt><dd th:text="${article.resultText()}">확정</dd></div>
+                <div><dt>주가 전망</dt><dd th:text="${article.priceOutlookText()}">주가 전망</dd></div>
+                <div><dt>반영 기간</dt><dd th:text="${article.priceWindowText()}">직접 반영 없음</dd></div>
+                <div th:if="${!article.financialEffectText().isEmpty()}"><dt>재무 반영</dt><dd th:text="${article.financialEffectText()}">재무 반영</dd></div>
             </dl>
+            <p th:text="${article.firstParagraph()}">첫 번째 문단</p>
+            <p th:if="${!#strings.isEmpty(article.secondParagraph())}" th:text="${article.secondParagraph()}">두 번째 문단</p>
         </article>
         <div class="stock-news-dialog-footer">
             <button type="button" data-stock-news-back hidden>목록으로</button>

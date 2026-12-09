@@ -47,6 +47,14 @@ public class ListedCompanyQuarterlyReport {
     private Long totalDividend;
     private Long dividendPerShare;
     private Boolean baselineHistory;
+    private Long industryCostArticleId;
+    private Long industryCostAdjustment;
+    private Long industryOperatingCostArticleId;
+    private Long industryOperatingCostAdjustment;
+    private Integer appliedDividendPayoutBasisPoints;
+    private Boolean dividendCashLimited;
+    private Integer nextDividendPayoutBasisPoints;
+    private String dividendPolicyReason;
 
     protected ListedCompanyQuarterlyReport() {
     }
@@ -137,4 +145,34 @@ public class ListedCompanyQuarterlyReport {
     public long getTotalDividend() { return totalDividend == null ? 0 : totalDividend; }
     public long getDividendPerShare() { return dividendPerShare == null ? 0 : dividendPerShare; }
     public boolean isBaselineHistory() { return Boolean.TRUE.equals(baselineHistory); }
+    public Integer getAppliedDividendPayoutBasisPoints() { return appliedDividendPayoutBasisPoints; }
+    public boolean isDividendCashLimited() { return Boolean.TRUE.equals(dividendCashLimited); }
+    public Integer getNextDividendPayoutBasisPoints() { return nextDividendPayoutBasisPoints; }
+    public String getDividendPolicyReason() { return dividendPolicyReason; }
+
+    public void recordAppliedDividendPolicy(int basisPoints, boolean cashLimited) {
+        appliedDividendPayoutBasisPoints = basisPoints;
+        dividendCashLimited = cashLimited;
+    }
+
+    public void recordDividendPolicyChange(int nextBasisPoints, String reason) {
+        nextDividendPayoutBasisPoints = nextBasisPoints;
+        dividendPolicyReason = reason;
+    }
+    public Long getIndustryCostArticleId() { return industryCostArticleId; }
+    public long getIndustryCostAdjustment() { return industryCostAdjustment == null ? 0 : industryCostAdjustment; }
+    public Long getIndustryOperatingCostArticleId() { return industryOperatingCostArticleId; }
+    public long getIndustryOperatingCostAdjustment() {
+        return industryOperatingCostAdjustment == null ? 0 : industryOperatingCostAdjustment;
+    }
+
+    public void recordIndustryCost(Long articleId, long costAdjustment) {
+        this.industryCostArticleId = articleId;
+        this.industryCostAdjustment = costAdjustment;
+    }
+
+    public void recordIndustryOperatingCost(Long articleId, long costAdjustment) {
+        this.industryOperatingCostArticleId = articleId;
+        this.industryOperatingCostAdjustment = costAdjustment;
+    }
 }

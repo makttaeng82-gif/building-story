@@ -1,12 +1,14 @@
 package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.StockNewsArticle;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /** 업종·기업 등 서로 다른 뉴스 원인을 하나의 최신 기사 피드로 변환한다. */
@@ -50,7 +52,7 @@ public class StockNewsFeedService {
         };
         int remaining = Math.max(0, article.getRemainingPriceRefreshes());
         int priceBp = article.getPriceImpactBasisPoints();
-        int finBp = article.getFinancialImpactBasisPoints();
+        var outcome = article.getCompanyOutcome();
         boolean active = remaining > 0 && priceBp != 0;
         String directionLabel = switch (article.getDirection()) {
             case POSITIVE -> "▲ 호재";
@@ -59,33 +61,25 @@ public class StockNewsFeedService {
         };
         String impactShortText = priceBp == 0
                 ? ""
-                : String.format(java.util.Locale.ROOT, "%+.1f%%/5일", priceBp / 100.0);
+                : String.format(Locale.ROOT, "모델 %+.1f%%/5일", priceBp / 100.0);
         String activeBadgeText = active ? ("반영 중 · " + remaining + "회") : "";
 
-        String effectText;
-        if (category == StockNewsCategory.IPO) {
-            effectText = "공모주 일정 안내 (청약·상장 참고)";
-        } else if (active) {
-            String dirWord = priceBp > 0 ? "▲ 상승 압력" : "▼ 하락 압력";
-            StringBuilder sb = new StringBuilder();
-            sb.append(dirWord).append(" (5일마다 ").append(String.format(java.util.Locale.ROOT, "%+.1f%%", priceBp / 100.0))
-                    .append(" · 앞으로 ").append(remaining).append("회 남음)");
-            if (article.getCertainty() == StockNewsCertainty.CONFIRMED && finBp != 0) {
-                sb.append(" · 실적에도 반영");
-            } else if (!article.isResolved()) {
-                sb.append(" · 5~15일 뒤 진위 후속 보도 예정");
-            }
-            effectText = sb.toString();
-        } else if (priceBp != 0) {
-            if (article.getCertainty() == StockNewsCertainty.CONFIRMED && finBp != 0) {
-                effectText = "주가 반영 완료 (이미 시세 반영 · 향후 실적에 유지)";
-            } else if (!article.isResolved()) {
-                effectText = "단기 반영 완료 · 5~15일 뒤 진위 후속 보도 예정";
-            } else {
-                effectText = "주가 반영 완료 (이미 시세에 반영됨)";
-            }
-        } else {
-            effectText = "시장 경기 흐름 참고 기사 (직접 단기 충격 없음)";
+        String resultText = outcome == null ? article.getCertainty().label() : outcome.label();
+        String outlook = outcome != null ? outcome.priceOutlook()
+                : switch (Integer.signum(priceBp)) {
+                    case 1 -> "매수 압력이 커질 것으로 보입니다.";
+                    case -1 -> "매도 압력이 커질 것으로 보입니다.";
+                    default -> category == StockNewsCategory.IPO ? "공모주 일정 참고" : "직접적인 단기 가격 효과 없음";
+                };
+        if (article.getIndustryCostPeriod() != null && article.getParentArticleId() != null && priceBp != 0
+                && StockIndustryNewsCatalog.FORECAST_COST_FAMILY.equals(article.getEventFamily())) {
+            outlook = priceBp > 0 ? "원가가 직전 예상 중간값보다 낮아 매수세가 들어올 수 있습니다."
+                    : "원가가 직전 예상 중간값보다 높아 매도 압력이 커질 수 있습니다.";
+        }
+        String window = active ? "다음 가격 갱신부터 " + remaining + "회"
+                : priceBp == 0 ? "직접 반영 없음" : "단기 반영 종료";
+        if (article.getFirstPriceAppliedElapsedDay() != null) {
+            window += " · 첫 반영 " + GameCalendar.dateText(article.getFirstPriceAppliedElapsedDay());
         }
 
         return new StockNewsArticleView(
@@ -101,7 +95,11 @@ public class StockNewsFeedService {
                 article.getFirstParagraph(),
                 article.getSecondParagraph(),
                 article.getCertainty().label(),
-                effectText,
+                resultText,
+                outlook,
+                window,
+                article.getIndustryCostPeriod() != null ? industryCostText(article)
+                        : category == StockNewsCategory.MARKET ? marketFinancialText(article) : financialEffectText(outcome),
                 !article.isRead(),
                 active,
                 activeBadgeText,
@@ -109,5 +107,48 @@ public class StockNewsFeedService {
                 article.getStockKey(),
                 article.getIndustry()
         );
+    }
+
+    private String industryCostText(StockNewsArticle article) {
+        int period = article.getIndustryCostPeriod();
+        Integer cost = article.getIndustryCostBasisPoints();
+        if (cost == null) {
+            return article.getParentArticleId() == null ? "검토 단계 · 실제 매출원가 반영 없음" : "시행하지 않음 · 매출원가 변동 없음";
+        }
+        return String.format(Locale.ROOT, "%d년 %d분기 NPC 상장기업 %s %+.2f%%p · 해당 분기만 적용",
+                FiscalQuarter.fiscalYear(period), FiscalQuarter.quarter(period),
+                article.isIndustryOperatingCost() ? "영업비용률" : "매출원가율", cost / 100.0);
+    }
+
+    private String marketFinancialText(StockNewsArticle article) {
+        return "경기국면".equals(article.getEventFamily())
+                ? "기사의 추가 재무 효과 없음 · 경기 국면은 별도로 결산에 반영"
+                : "시장 심리 반영 · 세율·이자·분기 재무 직접 변경 없음";
+    }
+    private String financialEffectText(StockCompanyNewsOutcome outcome) {
+        if (outcome == null) return "";
+        if (outcome == StockCompanyNewsOutcome.OPERATIONS_RECOVERED) return "이미 발생한 손실과 결산 영향은 유지됩니다.";
+        var effect = outcome.financialEffect();
+        if (StockCompanyFinancialEffect.NONE.equals(effect)) return "추가 재무 반영 없음";
+        var text = new java.util.ArrayList<String>(5);
+        if (effect.debtFinancingBasisPoints() > 0) {
+            text.add(String.format(Locale.ROOT,
+                    "즉시: 현금 %+.2f%%(조달 비용 차감 후), 부채 %+.2f%% (둘 다 직전 분기 매출 기준)",
+                    (effect.debtFinancingBasisPoints() + effect.immediateCashImpactBasisPoints()) / 100.0,
+                    effect.debtFinancingBasisPoints() / 100.0));
+            text.add(String.format(Locale.ROOT, "다음 결산부터 추가 이자: 신규 차입금의 분기 %.0f%%",
+                    ListedCompanyFinancialService.QUARTERLY_INTEREST_BASIS_POINTS / 100.0));
+        } else if (effect.immediateCashImpactBasisPoints() != 0) {
+            text.add(String.format(Locale.ROOT, "즉시 손실: 직전 분기 매출의 %.2f%%",
+                    -effect.immediateCashImpactBasisPoints() / 100.0));
+        }
+        if (effect.revenueImpactBasisPoints() != 0) {
+            text.add(String.format(Locale.ROOT, "다음 결산 매출 성장률 %+.2f%%p",
+                    effect.revenueImpactBasisPoints() / 100.0));
+        }
+        if (effect.operatingExpenseImpactBasisPoints() != 0) {
+            text.add(String.format(Locale.ROOT, "영업비용률 %+.2f%%p", effect.operatingExpenseImpactBasisPoints() / 100.0));
+        }
+        return String.join(" · ", text);
     }
 }

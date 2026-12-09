@@ -7,6 +7,10 @@ public record StockQuarterSummaryView(
         String operatingProfitText,
         String netIncomeText,
         String surpriseText,
-        String surpriseDirection
+        String surpriseDirection,
+        Long industryCostArticleId,
+        String industryCostText,
+        Long industryOperatingCostArticleId,
+        String industryOperatingCostText
 ) {
 }

@@ -13,7 +13,7 @@ public class Loan {
     /*
      * 건물 대출 한 건이다.
      *
-     * principal은 전액 상환 전까지 줄지 않는 원금이고, monthlyPayment는 매월 내는 이자다.
+     * principal은 남은 원금이고, monthlyPayment는 매월 내는 이자다.
      * 월초 정산에서 이자를 내고 24개월이 지나면 기간만 다시 24개월로 갱신한다.
      */
     @Id
@@ -32,6 +32,7 @@ public class Loan {
     private int remainingMonths;
     private long monthlyPayment;
     private Integer delinquentMonths = 0;
+    private String soldBuildingName;
 
     protected Loan() {
     }
@@ -84,6 +85,28 @@ public class Loan {
 
     public long remainingRepayment() {
         return principal;
+    }
+
+    public String getSoldBuildingName() {
+        return soldBuildingName;
+    }
+
+    public void retainAfterSale(long remainingPrincipal) {
+        if (building == null || remainingPrincipal <= 0 || remainingPrincipal > principal) {
+            throw new IllegalArgumentException("매각 후 남은 담보대출 원금이 올바르지 않습니다.");
+        }
+        soldBuildingName = building.getName();
+        originalPrincipal = getOriginalPrincipal();
+        building = null;
+        principal = remainingPrincipal;
+        totalRepayment = remainingPrincipal;
+        monthlyPayment = monthlyInterest(remainingPrincipal);
+    }
+
+    public static Loan forUncoveredSaleCosts(Player player, String buildingName, long principal) {
+        Loan loan = new Loan(player, principal);
+        loan.soldBuildingName = buildingName;
+        return loan;
     }
 
     public void advanceMonth() {

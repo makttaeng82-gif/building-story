@@ -11,7 +11,7 @@ import static com.game.buildingstory.service.StockNewsDirection.NEGATIVE;
 import static com.game.buildingstory.service.StockNewsDirection.NEUTRAL;
 import static com.game.buildingstory.service.StockNewsDirection.POSITIVE;
 
-/** 금리·정책·수급 등 12개 거시 사건과 3개 경기 국면 전환 기사를 관리한다. */
+/** 금리·정책·수급 등 거시 사건과 경기 국면 전환 기사를 관리한다. */
 @Component
 public class StockMarketNewsCatalog {
     private final List<StockMarketNewsDefinition> definitions = List.of(
@@ -63,18 +63,18 @@ public class StockMarketNewsCatalog {
                     "물가 상승률 예상치 상회",
                     "소비자물가와 생산자물가가 시장 예상보다 높은 상승률을 기록했다.",
                     "원가와 금리 부담이 동시에 커질 수 있다는 우려로 시장 전반의 적정가치 기대가 낮아지고 있다."),
-            event("market-tax-cut", "정치세제", POSITIVE, CONFIRMED, "국회 본회의", 110, 3, 100,
-                    "배당소득 분리과세·증시 세제 완화안 통과",
-                    "국회 본회의에서 배당소득 분리과세 확대와 주식시장 세제 완화 법안이 최종 통과됐다.",
-                    "개인·기관 자금 유입과 배당주 재평가 기대가 시장 전반으로 빠르게 퍼지고 있다."),
+            event("market-tax-cut", "정치세제", POSITIVE, OUTLOOK, "정책 협의", 70, 2, 65,
+                    "배당 관련 세제 완화 논의",
+                    "정책 협의에서 배당 관련 세제 완화 방안이 논의되고 있다는 관측이 나왔다.",
+                    "배당주에 대한 관심이 커질 수 있지만 실제 시행 여부와 적용 시점은 정해지지 않았다."),
             event("market-tax-hike", "정치세제", NEGATIVE, RUMOR, "정치권 논의", 115, 2, 55,
                     "금융투자 과세 강화 법안 재추진설",
                     "정치권 일각에서 대주주 양도세 기준 강화와 금융투자 과세 개편안을 다시 추진한다는 관측이 나왔다.",
                     "세후 수익률 하락 우려로 단기 차익실현 매물이 출회될 가능성이 거론된다."),
-            event("market-deregulation", "정치규제", POSITIVE, CONFIRMED, "정부·국회", 105, 3, 100,
-                    "핵심 산업 규제 완화 특별법 통과",
-                    "첨단 기술·유통·제조 분야의 인허가 절차를 대폭 간소화하는 규제 완화 특별법이 통과됐다.",
-                    "신사업 투자 속도가 빨라질 것이라는 기대감이 성장주와 대형주 전반을 끌어올리고 있다."),
+            event("market-deregulation", "정치규제", POSITIVE, OUTLOOK, "정책 협의", 80, 2, 65,
+                    "핵심 산업 인허가 완화 검토",
+                    "첨단 기술·유통·제조 분야의 인허가 절차를 간소화하는 방안이 검토되고 있다.",
+                    "사업 일정이 빨라질 수 있다는 기대가 생겼지만 시행 조건과 대상은 확정되지 않았다."),
             event("market-antitrust", "정치규제", NEGATIVE, OUTLOOK, "규제당국", 110, 2, 65,
                     "대기업·플랫폼 독과점 규제 강화 예고",
                     "규제당국이 시장 지배적 사업자의 수수료·거래 관행을 집중 점검하고 제재 수위를 높이겠다고 예고했다.",

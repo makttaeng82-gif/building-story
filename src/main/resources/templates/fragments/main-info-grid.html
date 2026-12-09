@@ -78,7 +78,7 @@
         <div class="loan-list" th:if="${!loans.isEmpty()}">
             <div class="loan-row" th:each="loan : ${loans}">
                 <div class="loan-row-head">
-                    <strong th:text="${loan.building != null ? loan.building.name : '담보 없음'}">담보 건물</strong>
+                    <strong th:text="${loan.building != null ? loan.building.name : (loan.soldBuildingName != null ? loan.soldBuildingName + ' · 매각 후 남은 대출' : '담보 없음')}">담보 건물</strong>
                     <span th:classappend="${loan.delinquentMonths > 0} ? ' loan-overdue'" th:text="${loan.delinquentMonths > 0 ? '연체 ' + loan.delinquentMonths + '개월' : '정상'}">정상</span>
                 </div>
                 <div class="loan-row-meta">

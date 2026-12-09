@@ -865,7 +865,11 @@ public class StockService {
                         financialMoneyText(quarter.operatingProfit()),
                         financialMoneyText(quarter.netIncome()),
                         signedPercent(quarter.performanceBasisPoints() / 100.0),
-                        changeDirection(quarter.performanceBasisPoints())
+                        changeDirection(quarter.performanceBasisPoints()),
+                        quarter.industryCostArticleId(),
+                        industryCostText("매출원가", quarter.industryCostAdjustment()),
+                        quarter.industryOperatingCostArticleId(),
+                        industryCostText("영업비용", quarter.industryOperatingCostAdjustment())
                 ))
                 .toList();
 
@@ -907,7 +911,9 @@ public class StockService {
                 prior == null || prior.debt() == null ? "" : financialChangeText(debt - prior.debt()),
                 prior == null || prior.netAssets() == null ? "" : financialChangeText(netAssets - prior.netAssets()),
                 forecastNetIncome == null ? "" : financialMoneyText(forecastNetIncome),
-                forecastNetIncome == null || !financial.hasReport() ? "" : financialChangeText(forecastNetIncome - financial.netIncome())
+                forecastNetIncome == null || !financial.hasReport() ? "" : financialChangeText(forecastNetIncome - financial.netIncome()),
+                playerCompany || company == null ? null : stockFinancialDataService.npcDividendHistory(
+                        company, stockUniverseService.npcListingDay(player, stock.key()), this::stockPriceText)
         );
     }
 
@@ -1025,8 +1031,7 @@ public class StockService {
     }
 
     private long projectedNpcDividendPerShare(ListedCompany company) {
-        return company == null ? 0L : expectedDividendPerShare(company.getExpectedNetIncome(),
-                company.getDividendPayoutBasisPoints(), company.getCash(), company.getIssuedShares());
+        return company == null ? 0L : NpcDividendPolicy.projectedPerShare(company);
     }
 
     private long expectedDividendPerShare(long netIncome, int payoutBasisPoints, long cash, long issuedShares) {
@@ -1302,6 +1307,11 @@ public class StockService {
     }
 
     /** 조 단위가 흔한 기업 실적은 주가 포맷과 분리해 30000억원 대신 3조원으로 표시한다. */
+    private String industryCostText(String account, long adjustment) {
+        return "업종 뉴스 · " + account + " " + financialMoneyText(Math.abs(adjustment))
+                + (adjustment >= 0 ? " 증가" : " 감소");
+    }
+
     private String financialMoneyText(long amount) {
         if (Math.abs(amount) < 100_000_000L) {
             return signedFinancialAmount(amount, stockPriceText(Math.abs(amount)));

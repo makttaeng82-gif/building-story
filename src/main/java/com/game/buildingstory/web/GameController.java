@@ -717,18 +717,31 @@ public class GameController {
         return "redirect:/main";
     }
 
-    @PostMapping("/city")
+    @PostMapping(value = "/city", params = "!background")
     public String changeCity(@RequestParam String city, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        String notice = gameService.changeCity(playerId, city);
+        String notice = changeCityAndMarkActivity(playerId, city, session);
         if (!notice.isBlank()) {
             redirectAttributes.addFlashAttribute("notice", notice);
-            AchievementActivity.mark(session);
         }
         return "redirect:/main";
+    }
+
+    @PostMapping(value = "/city", params = "background")
+    @ResponseBody
+    public Map<String, String> changeCityInBackground(@RequestParam String city, HttpSession session) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        return Map.of("notice", changeCityAndMarkActivity(playerId, city, session));
+    }
+
+    private String changeCityAndMarkActivity(long playerId, String city, HttpSession session) {
+        String notice = gameService.changeCity(playerId, city);
+        if (!notice.isBlank()) AchievementActivity.mark(session);
+        return notice;
     }
 
     @PostMapping("/tick")

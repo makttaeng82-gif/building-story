@@ -137,6 +137,9 @@ public class ListedCompany {
     public int getCapitalExpenditureBasisPoints() { return capitalExpenditureBasisPoints == null ? 0 : capitalExpenditureBasisPoints; }
     public int getAnnualDepreciationBasisPoints() { return annualDepreciationBasisPoints == null ? 0 : annualDepreciationBasisPoints; }
     public int getDividendPayoutBasisPoints() { return dividendPayoutBasisPoints == null ? 0 : dividendPayoutBasisPoints; }
+    public void reviseDividendPayout(int basisPoints) {
+        dividendPayoutBasisPoints = basisPoints;
+    }
     public int getLatestSettledFiscalPeriod() { return latestSettledFiscalPeriod == null ? -1 : latestSettledFiscalPeriod; }
     public int getNextEarningsElapsedDay() { return nextEarningsElapsedDay == null ? 0 : nextEarningsElapsedDay; }
     public int getPendingIndustryRevenueImpactBasisPoints() {

@@ -2,6 +2,7 @@ package com.game.buildingstory.domain;
 
 import com.game.buildingstory.service.StockIndustryNewsDefinition;
 import com.game.buildingstory.service.StockCompanyNewsDefinition;
+import com.game.buildingstory.service.StockCompanyNewsOutcome;
 import com.game.buildingstory.service.StockMarketNewsDefinition;
 import com.game.buildingstory.service.StockNewsCertainty;
 import com.game.buildingstory.service.StockNewsCategory;
@@ -17,6 +18,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * 플레이어의 게임 시간에 실제 발행된 주식 뉴스를 보관한다.
@@ -54,12 +57,20 @@ public class StockNewsArticle {
     private int publishedMonth;
     private int publishedDay;
     private int publishedElapsedDays;
+    private Integer firstPriceAppliedElapsedDay;
     private int priceImpactBasisPoints;
     private int financialImpactBasisPoints;
     private int remainingPriceRefreshes;
     private Integer resolutionElapsedDays;
+    private Integer industryCostPeriod;
+    private Integer industryCostBasisPoints;
+    private Boolean industryOperatingCost;
     private Boolean resolved = false;
     private Long parentArticleId;
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 32)
+    private StockCompanyNewsOutcome companyOutcome;
     private Boolean readByPlayer = false;
 
     protected StockNewsArticle() {
@@ -259,6 +270,7 @@ public class StockNewsArticle {
     }
 
     public static StockNewsArticle followUp(Player player, StockNewsArticle original, boolean confirmed) {
+        original.endPriceImpact();
         String target = switch (original.getCategory()) {
             case MARKET -> "전체 시장";
             case INDUSTRY -> original.industry + " 업종";
@@ -266,12 +278,11 @@ public class StockNewsArticle {
         };
         if (confirmed) {
             String second = original.direction == StockNewsDirection.POSITIVE
-                    ? "불확실성이 걷히면서 기관·개인 매수세가 유입되고 있으며, 해당 호재가 " + target + " 주가와 향후 실적 전망에 본격 반영된다."
-                    : "시장 우려가 현실화되면서 투자심리가 빠르게 식고 있으며, 매도 압력과 함께 " + target + "의 향후 실적 눈높이도 하향 조정되는 분위기다.";
+                    ? "불확실성이 걷히면서 " + target + "에 대한 매수세가 유입될 수 있다."
+                    : "시장 우려가 현실화되면서 " + target + "에 대한 매도 압력이 커질 수 있다.";
             return new StockNewsArticle(
                     player, original, true,
-                    original.getCategory() == StockNewsCategory.INDUSTRY
-                            ? original.financialImpactBasisPoints : original.priceImpactBasisPoints,
+                      original.priceImpactBasisPoints,
                     original.financialImpactBasisPoints,
                     "[확정] " + original.title,
                     "시장 안팎에서 거론되던 " + target + " 관련 관측이 공식 발표와 공시를 통해 사실로 최종 확인됐다.",
@@ -279,8 +290,8 @@ public class StockNewsArticle {
             );
         }
         String second = original.direction == StockNewsDirection.NEGATIVE
-                ? "악재 우려가 해소되면서 과도하게 빠졌던 " + target + " 주가에 저가 매수세가 유입돼 반등(되돌림) 흐름이 나타나고 있다."
-                : "기대감만으로 선반영됐던 매수세가 빠져나가며 " + target + " 중심으로 단기 차익실현과 주가 되돌림 하락이 이어지고 있다.";
+                ? "악재 우려가 해소되면서 " + target + "에 저가 매수세가 유입될 수 있다."
+                : "기대감이 낮아지면서 " + target + "에 단기 차익 실현 매물이 나올 수 있다.";
         return new StockNewsArticle(
                 player, original, false, opposite(original.direction).signed(Math.max(20, Math.abs(original.priceImpactBasisPoints))), 0,
                 "[사실무근] " + original.title,
@@ -289,19 +300,75 @@ public class StockNewsArticle {
         );
     }
 
+    public void scheduleIndustryCostReview(int period, String forecastText) {
+        industryCostPeriod = period;
+        secondParagraph = forecastText;
+    }
+
+    public static StockNewsArticle industryCostFollowUp(Player player, StockNewsArticle original, boolean confirmed,
+                                                       int priceImpact, int costBasisPoints, String title, String text) {
+        var article = new StockNewsArticle(player, original, confirmed, priceImpact, 0, title, text, "");
+        article.industryCostPeriod = original.industryCostPeriod;
+        article.industryCostBasisPoints = confirmed ? costBasisPoints : null;
+        article.direction = priceImpact > 0 ? StockNewsDirection.POSITIVE
+                : priceImpact < 0 ? StockNewsDirection.NEGATIVE : StockNewsDirection.NEUTRAL;
+        if (priceImpact == 0) article.endPriceImpact();
+        return article;
+    }
+
+    public Integer getIndustryCostPeriod() { return industryCostPeriod; }
+    public Integer getIndustryCostBasisPoints() { return industryCostBasisPoints; }
+    public boolean isIndustryOperatingCost() { return Boolean.TRUE.equals(industryOperatingCost); }
+
+    public void scheduleConfirmedIndustryCost(int period, int basisPoints, boolean operatingCost) {
+        industryCostPeriod = period;
+        industryCostBasisPoints = basisPoints;
+        industryOperatingCost = operatingCost;
+    }
+
     public static StockNewsArticle confirmedCompanyFollowUp(
             Player player, StockNewsArticle original, int priceImpactBasisPoints, int revenueImpactBasisPoints,
             String title, String firstParagraph, String secondParagraph
     ) {
+        original.endPriceImpact();
         return new StockNewsArticle(player, original, true, priceImpactBasisPoints, revenueImpactBasisPoints,
                 title, firstParagraph, secondParagraph);
     }
 
-    public void consumePriceRefresh() {
+    public static StockNewsArticle companyOutcomeFollowUp(
+            Player player, StockNewsArticle original, StockCompanyNewsOutcome outcome
+    ) {
+        int impact = outcome.priceImpactBasisPoints();
+        var article = new StockNewsArticle(player, original, true, impact,
+                outcome.financialEffect().revenueImpactBasisPoints(),
+                original.companyName + " · " + outcome.label(), outcome.reportText(), "");
+        article.companyOutcome = outcome;
+        article.direction = impact > 0 ? StockNewsDirection.POSITIVE
+                : impact < 0 ? StockNewsDirection.NEGATIVE : StockNewsDirection.NEUTRAL;
+        if (impact == 0) article.endPriceImpact();
+        if (outcome == StockCompanyNewsOutcome.SEVERE_INCIDENT) {
+            article.resolutionElapsedDays = player.getElapsedDays() + 15;
+            article.resolved = false;
+        }
+        return article;
+    }
+
+    public StockCompanyNewsOutcome getCompanyOutcome() { return companyOutcome; }
+
+    public void endPriceImpact() {
+        remainingPriceRefreshes = 0;
+    }
+
+    public void consumePriceRefresh(int elapsedDay) {
         if (remainingPriceRefreshes > 0) {
+            if (firstPriceAppliedElapsedDay == null && priceImpactBasisPoints != 0) {
+                firstPriceAppliedElapsedDay = elapsedDay;
+            }
             remainingPriceRefreshes--;
         }
     }
+
+    public Integer getFirstPriceAppliedElapsedDay() { return firstPriceAppliedElapsedDay; }
 
     public void markResolved() {
         resolved = true;

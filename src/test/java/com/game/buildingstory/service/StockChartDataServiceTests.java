@@ -77,26 +77,32 @@ class StockChartDataServiceTests {
         StockPriceHistory first = history(player, stock.key(), -20, 100_000L);
         StockPriceHistory previous = history(player, stock.key(), 40, 100_000L);
         StockPriceHistory latest = history(player, stock.key(), 45, 102_000L);
+        StockPriceHistory next = history(player, stock.key(), 50, 103_000L);
         StockNewsArticle market = article(2L, "시장 뉴스", StockNewsCategory.MARKET, 45);
         StockNewsArticle industry = article(1L, "업종 뉴스", StockNewsCategory.INDUSTRY, 41);
         when(industry.getIndustry()).thenReturn(stock.industry());
         StockNewsArticle earlier = article(3L, "이전 뉴스", StockNewsCategory.MARKET, 40);
+        StockNewsArticle priced = article(4L, "가격 반영 뉴스", StockNewsCategory.MARKET, 45);
+        when(priced.getPriceImpactBasisPoints()).thenReturn(85);
+        when(priced.getFirstPriceAppliedElapsedDay()).thenReturn(50);
         when(stockCatalog.initial()).thenReturn(List.of(stock));
         when(priceRepository.findByPlayerAndStockKeyOrderByElapsedDaysAscIdAsc(player, stock.key()))
-                .thenReturn(List.of(first, previous, latest));
+                .thenReturn(List.of(first, previous, latest, next));
         when(priceRepository.findByPlayerAndStockKeyInAndElapsedDaysInOrderByElapsedDaysAscIdAsc(
-                player, List.of(stock.key()), List.of(-20, 40, 45))).thenReturn(List.of(first, previous, latest));
+                player, List.of(stock.key()), List.of(-20, 40, 45, 50))).thenReturn(List.of(first, previous, latest, next));
         when(indexCalculator.calculate(anyList(), anyMap())).thenReturn(100_000L);
         when(newsRepository.findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
-                player, -20)).thenReturn(List.of(market, industry, earlier));
+                player, -20)).thenReturn(List.of(priced, market, industry, earlier));
         when(financialDataService.reportEvents(player, stock, null)).thenReturn(List.of());
 
         List<StockChartPoint> points = service.points(player, stock, null);
 
         assertThat(points.get(1).news()).extracting(StockChartPoint.News::id).containsExactly(3L);
+        assertThat(points.get(2).news()).containsExactly(
+                new StockChartPoint.News(2L, "시장 뉴스", StockNewsCategory.MARKET, "2/15", ""),
+                new StockChartPoint.News(1L, "업종 뉴스", StockNewsCategory.INDUSTRY, "2/11", ""));
         assertThat(points.getLast().news()).containsExactly(
-                new StockChartPoint.News(2L, "시장 뉴스", StockNewsCategory.MARKET, "2/15"),
-                new StockChartPoint.News(1L, "업종 뉴스", StockNewsCategory.INDUSTRY, "2/11"));
+                new StockChartPoint.News(4L, "가격 반영 뉴스", StockNewsCategory.MARKET, "2/15", "2/19"));
 
         verify(newsRepository)
                 .findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(player, -20);

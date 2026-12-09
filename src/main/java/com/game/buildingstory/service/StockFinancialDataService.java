@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigInteger;
 import java.util.List;
+import java.util.function.LongFunction;
 
 /**
  * NPC 재무와 플레이어 기업의 실제 재무를 주식 가격·화면이 공유하는 형태로 제공한다.
@@ -62,6 +63,10 @@ public class StockFinancialDataService {
             return playerCompanySnapshot(player, stock);
         }
         return npcSnapshot(listedCompany);
+    }
+
+    public StockDividendHistoryView npcDividendHistory(ListedCompany company, int listingDay, LongFunction<String> won) {
+        return StockDividendHistoryView.from(npcFinancialService.dividendReports(company, listingDay), won);
     }
 
     /** 가격 갱신에 사용할 적정가와 아직 반영하지 않은 분기 충격을 함께 반환한다. */
@@ -209,7 +214,9 @@ public class StockFinancialDataService {
         return new StockFinancialSnapshot.Quarter(
                 npcPeriodText(report), report.getRevenue(), report.getOperatingProfit(), report.getNetIncome(),
                 report.getEarningsSurpriseBasisPoints(), report.getPublishedElapsedDay(),
-                report.getPublishedElapsedDay(), report.getDividendPerShare());
+                report.getPublishedElapsedDay(), report.getDividendPerShare(),
+                report.getIndustryCostArticleId(), report.getIndustryCostAdjustment(),
+                report.getIndustryOperatingCostArticleId(), report.getIndustryOperatingCostAdjustment());
     }
 
     private StockFinancialSnapshot.Quarter playerQuarter(
@@ -224,7 +231,7 @@ public class StockFinancialDataService {
         return new StockFinancialSnapshot.Quarter(
                 playerPeriodText(report, reports, player), report.getRevenue(), report.getOperatingProfit(), report.getNetIncome(),
                 change, report.getPublishedElapsedDay(), report.getDividendDecidedElapsedDay(),
-                report.getSettledDividendPerShare());
+                report.getSettledDividendPerShare(), null, 0, null, 0);
     }
 
     /** 상장일과 같은 날 결정된 신규 배당도 표시하되, 상장 전에 이미 결정된 배당은 제외한다. */
@@ -245,7 +252,7 @@ public class StockFinancialDataService {
         int dividendDay = dividendAfterListing ? report.getDividendDecidedElapsedDay() : 0;
         return new StockFinancialSnapshot.Quarter(
                 quarter.periodText(), quarter.revenue(), quarter.operatingProfit(), quarter.netIncome(),
-                quarter.performanceBasisPoints(), publishedDay, dividendDay, quarter.dividendPerShare());
+                quarter.performanceBasisPoints(), publishedDay, dividendDay, quarter.dividendPerShare(), null, 0, null, 0);
     }
 
     private int playerEarningsSurpriseBasisPoints(List<CompanyQuarterlyReport> reports) {

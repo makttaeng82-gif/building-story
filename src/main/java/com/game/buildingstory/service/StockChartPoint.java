@@ -12,6 +12,6 @@ public record StockChartPoint(
         boolean earningsEvent,
         boolean dividendEvent
 ) {
-    public record News(Long id, String title, StockNewsCategory category, String date) {
+    public record News(Long id, String title, StockNewsCategory category, String date, String appliedDate) {
     }
 }

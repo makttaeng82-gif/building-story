@@ -78,7 +78,7 @@ public class StockCompanyNewsService {
 
     /** 새 기업 사건도 현재 봉 계산 뒤 발행해 다음 5일봉부터 적용한다. */
     public void afterPriceUpdate(Player player) {
-        activeArticles(player).forEach(StockNewsArticle::consumePriceRefresh);
+        activeArticles(player).forEach(article -> article.consumePriceRefresh(player.getElapsedDays()));
         resolveDueArticles(player);
         if (activeArticles(player).size() < MAX_ACTIVE_EVENTS
                 && random.nextInt(100) < PUBLICATION_CHANCE_PERCENT) {
@@ -98,10 +98,10 @@ public class StockCompanyNewsService {
 
     /** 테스트와 운영 점검에서 확률을 거치지 않고 특정 사건을 발행한다. */
     public StockNewsArticle publish(Player player, String eventKey, int variantIndex) {
-        StockCompanyNewsDefinition definition = catalog.all().stream()
+        StockCompanyNewsDefinition definition = catalog.publishable().stream()
                 .filter(candidate -> candidate.key().equals(eventKey))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 기업 사건입니다: " + eventKey));
+                .orElseThrow(() -> new IllegalArgumentException("발행할 수 없는 기업 사건입니다: " + eventKey));
         return publish(player, definition, Math.floorMod(variantIndex, definition.variants().size()));
     }
 
@@ -110,7 +110,7 @@ public class StockCompanyNewsService {
         Set<String> listedStockKeys = stockUniverseService.stocks(player).stream()
                 .map(StockSpec::key)
                 .collect(Collectors.toSet());
-        List<StockCompanyNewsDefinition> candidates = catalog.all().stream()
+        List<StockCompanyNewsDefinition> candidates = catalog.publishable().stream()
                 .filter(definition -> listedStockKeys.contains(definition.stockKey()))
                 .filter(definition -> allowed(player, definition, recent))
                 .toList();
@@ -171,13 +171,27 @@ public class StockCompanyNewsService {
                 .findByPlayerAndResolvedFalseAndResolutionElapsedDaysLessThanEqual(player, player.getElapsedDays()).stream()
                 .filter(candidate -> candidate.getCategory() == StockNewsCategory.COMPANY)
                 .toList()) {
+            if (article.getCompanyOutcome() == StockCompanyNewsOutcome.SEVERE_INCIDENT) {
+                articleRepository.save(StockNewsArticle.companyOutcomeFollowUp(
+                        player, article, StockCompanyNewsOutcome.OPERATIONS_RECOVERED));
+                article.markResolved();
+                continue;
+            }
             StockCompanyNewsDefinition definition = definitionsByKey.get(article.getEventKey());
             if (definition == null) {
                 article.markResolved();
                 continue;
             }
-            boolean confirmed = random.nextInt(100) < definition.confirmationChancePercent();
-            if (confirmed && StockCompanyNewsCatalog.OWNER_RISK_FAMILY.equals(definition.family())) {
+            int roll = random.nextInt(100);
+            var outcome = StockCompanyNewsOutcome.resolve(definition.family(), roll, definition.confirmationChancePercent());
+            boolean confirmed = roll < definition.confirmationChancePercent();
+            if (outcome != null) {
+                article.endPriceImpact();
+                articleRepository.save(StockNewsArticle.companyOutcomeFollowUp(player, article, outcome));
+                if (!StockCompanyFinancialEffect.NONE.equals(outcome.financialEffect())) {
+                    financialService.applyCompanyNews(player, definition.stockKey(), outcome.financialEffect());
+                }
+            } else if (confirmed && StockCompanyNewsCatalog.OWNER_RISK_FAMILY.equals(definition.family())) {
                 resolveConfirmedOwnerRisk(player, article, definition);
             } else {
                 articleRepository.save(StockNewsArticle.followUp(player, article, confirmed));
@@ -239,6 +253,7 @@ public class StockCompanyNewsService {
                         Math.max(0, player.getElapsedDays() - EVENT_COOLDOWN_DAYS)
                 ).stream()
                 .filter(article -> article.getCategory() == StockNewsCategory.COMPANY)
+                .filter(article -> !NpcDividendPolicy.NEWS_FAMILY.equals(article.getEventFamily()))
                 .toList();
     }
 

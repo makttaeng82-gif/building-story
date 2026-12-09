@@ -1,6 +1,7 @@
 package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.ListedCompany;
+import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.StockNewsArticle;
 import com.game.buildingstory.domain.StockPriceHistory;
@@ -89,10 +90,11 @@ public class StockChartDataService {
         for (StockPriceHistory price : selectedHistory) {
             int startDay = previousDay;
             List<StockChartPoint.News> candleNews = relevantNews.stream()
-                    .filter(article -> article.getPublishedElapsedDays() > startDay
-                            && article.getPublishedElapsedDays() <= price.getElapsedDays())
+                    .filter(article -> chartNewsDay(article) > startDay && chartNewsDay(article) <= price.getElapsedDays())
                     .map(article -> new StockChartPoint.News(article.getId(), article.getTitle(), article.getCategory(),
-                            article.getPublishedMonth() + "/" + article.getPublishedDay()))
+                            article.getPublishedMonth() + "/" + article.getPublishedDay(),
+                            article.getPriceImpactBasisPoints() == 0 ? "" :
+                                    GameCalendar.month(price.getElapsedDays()) + "/" + GameCalendar.day(price.getElapsedDays())))
                     .toList();
             List<StockFinancialSnapshot.Quarter> candleReports = reports.stream()
                     .filter(report -> report.publishedElapsedDay() > startDay
@@ -214,6 +216,14 @@ public class StockChartDataService {
             case INDUSTRY -> stock.industry().equals(article.getIndustry());
             case COMPANY, IPO -> stock.key().equals(article.getStockKey());
         };
+    }
+
+    private int chartNewsDay(StockNewsArticle article) {
+        Integer applied = article.getFirstPriceAppliedElapsedDay();
+        if (applied != null && applied >= article.getPublishedElapsedDays()) return applied;
+        // Older articles did not store a first-use date. Automatic pressure starts after publication.
+        return article.getPublishedElapsedDays() + (article.getPriceImpactBasisPoints() != 0
+                && !CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(article.getStockKey()) ? 1 : 0);
     }
 
     private long scaledPrice(long anchorPrice, double logLevel) {

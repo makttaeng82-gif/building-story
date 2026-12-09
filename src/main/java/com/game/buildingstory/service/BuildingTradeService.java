@@ -161,12 +161,8 @@ public class BuildingTradeService {
             return "잘못된 건물";
         }
         OwnedBuilding building = buildingOptional.get();
-        if (building.isProtectedTenant() || secretaryTenantEventService.hasActiveTenancy(building)) {
-            return building.isSecretaryResident() ? "비서 거주중 건물은 판매 불가" : "거주 이벤트 진행 중인 건물은 판매 불가";
-        }
-        if (!canSell(player, building)) {
-            return "판매 쿨타임 D-" + daysUntilSellable(player, building);
-        }
+        String restriction = saleRestriction(player, building);
+        if (!restriction.isEmpty()) return restriction;
         ValuationStatus valuationStatus = randomValuation();
         long currentMarketValue = cityMarketIndexService.marketValue(player, building);
         Optional<Loan> securedLoan = loanRepository.findByBuilding(building);
@@ -174,22 +170,33 @@ public class BuildingTradeService {
         long deposit = building.getHeldDepositAmount();
         long leasePenalty = building.specialLeaseSalePenalty();
         int feeDiscountPct = building.longTermSellFeeDiscountPercent(player.getElapsedDays());
-        SaleEstimate estimate = estimateSale(valuationStatus, currentMarketValue, debt + deposit + leasePenalty, feeDiscountPct);
-        if (estimate.payout() < 0) {
-            if (leasePenalty > 0L) return "매각대금으로 대출 및 특수임대 위약금을 정산할 수 없음";
-            return deposit > 0L ? "매각대금으로 담보대출 및 보증금을 정산할 수 없음" : "매각대금으로 담보대출을 상환할 수 없음";
+        SaleEstimate estimate = estimateSale(valuationStatus, currentMarketValue, debt, deposit + leasePenalty,
+                feeDiscountPct, player.getCash());
+        if (estimate.cashContribution() > 0 && !player.spendCash(estimate.cashContribution())) {
+            throw new IllegalStateException("판매 정산 중 보유 현금이 변경됐습니다.");
         }
-        long payout = estimate.payout();
-        securedLoan.ifPresent(loanRepository::delete);
-        player.addCash(payout);
-        String memo = valuationStatus.label() + " · 매도비용 " + estimate.fee() + "원 · 대출상환 " + debt + "원"
+        securedLoan.ifPresent(loan -> {
+            if (estimate.remainingPrincipal() > 0) loan.retainAfterSale(estimate.remainingPrincipal());
+            else loanRepository.delete(loan);
+        });
+        if (estimate.uncoveredCostsLoan() > 0) {
+            loanRepository.save(Loan.forUncoveredSaleCosts(player, building.getName(), estimate.uncoveredCostsLoan()));
+        }
+        player.addCash(estimate.payout());
+        String memo = valuationStatus.label() + " · 매도비용 " + estimate.fee() + "원 · 대출상환 "
+                + (debt - estimate.remainingPrincipal()) + "원"
                 + (deposit > 0L ? " · 보증금반환 " + deposit + "원" : "")
                 + (leasePenalty > 0L ? " · 특수임대 위약금 " + leasePenalty + "원" : "")
+                + (estimate.remainingDebt() > 0 ? " · 매각 후 남은 대출 " + estimate.remainingDebt() + "원" : "")
                 + (feeDiscountPct > 0 ? " · 장기보유 수수료 -" + feeDiscountPct + "%" : "");
-        saveRecord(player, RecordType.BUILDING_SELL, "건물 판매", payout, 0, building.getName(), memo);
+        saveRecord(player, RecordType.BUILDING_SELL, "건물 판매", estimate.payout() - estimate.cashContribution(),
+                0, building.getName(), memo);
         secretaryTenantEventService.releaseCompletedTenancies(building);
         ownedBuildingRepository.delete(building);
-        return "건물 판매 완료 · " + valuationStatus.label() + " · 현금 입금 " + String.format("%,d원", payout);
+        return "건물 판매 완료 · " + valuationStatus.label()
+                + (estimate.cashContribution() > 0 ? " · 보유 현금 " + String.format("%,d원 사용", estimate.cashContribution())
+                : " · 현금 입금 " + String.format("%,d원", estimate.payout()))
+                + (estimate.remainingDebt() > 0 ? " · 남은 대출 " + String.format("%,d원", estimate.remainingDebt()) : "");
     }
 
     @Transactional(readOnly = true)
@@ -203,28 +210,52 @@ public class BuildingTradeService {
                     long leasePenalty = building.specialLeaseSalePenalty();
                     int feeDiscountPct = building.longTermSellFeeDiscountPercent(player.getElapsedDays());
                     List<SaleEstimate> estimates = java.util.Arrays.stream(ValuationStatus.values())
-                            .map(status -> estimateSale(status, marketValue, debt + deposit + leasePenalty, feeDiscountPct)).toList();
-                    long min = estimates.stream().mapToLong(SaleEstimate::payout).filter(payout -> payout >= 0).min().orElse(-1);
+                            .map(status -> estimateSale(status, marketValue, debt, deposit + leasePenalty,
+                                    feeDiscountPct, player.getCash())).toList();
+                    long min = estimates.stream().mapToLong(SaleEstimate::payout).min().orElseThrow();
                     long max = estimates.stream().mapToLong(SaleEstimate::payout).max().orElseThrow();
                     return new SalePreview(building.getId(), building.getName(), building.getPurchasePrice(), marketValue,
-                            debt, deposit, leasePenalty, estimates, min, max, !player.isPaused() && canSell(player, building)
-                                    && !secretaryTenantEventService.hasActiveTenancy(building) && min >= 0);
+                            debt, deposit, leasePenalty, estimates, min, max, saleRestriction(player, building));
                 });
     }
 
-    private SaleEstimate estimateSale(ValuationStatus status, long marketValue, long totalDeductions, int feeDiscountPercent) {
+    private String saleRestriction(Player player, OwnedBuilding building) {
+        if (player.isPaused()) return pausedActionMessage();
+        if (building.isProtectedTenant() || secretaryTenantEventService.hasActiveTenancy(building)) {
+            return building.isSecretaryResident() ? "비서 거주 중에는 판매할 수 없습니다."
+                    : "거주 이벤트가 끝나기 전에는 판매할 수 없습니다.";
+        }
+        int cooldown = daysUntilSellable(player, building);
+        return cooldown > 0 ? "판매 쿨타임 D-" + cooldown : "";
+    }
+
+    private SaleEstimate estimateSale(ValuationStatus status, long marketValue, long debt, long otherDeductions,
+                                      int feeDiscountPercent, long playerCash) {
         long price = marketValue * status.rate() / 100;
         long baseFee = EconomyBalanceRules.sellFee(price);
         long fee = feeDiscountPercent > 0 ? Math.round(baseFee * (100.0 - feeDiscountPercent) / 100.0) : baseFee;
-        return new SaleEstimate(status.label(), status.rate(), price, fee, price - fee - totalDeductions);
+        long net = price - fee - otherDeductions - debt;
+        long shortfall = Math.max(0, -net);
+        long contribution = Math.min(Math.max(0, playerCash), shortfall);
+        long unpaid = shortfall - contribution;
+        long remainingPrincipal = Math.min(debt, unpaid);
+        return new SaleEstimate(status.label(), status.rate(), price, fee, Math.max(0, net),
+                contribution, remainingPrincipal, unpaid - remainingPrincipal);
     }
 
     public record SalePreview(long buildingId, String name, long purchasePrice, long marketValue, long debt, long deposit,
-                              long leasePenalty, List<SaleEstimate> estimates, long minPayout, long maxPayout, boolean sellable) {
+                              long leasePenalty, List<SaleEstimate> estimates, long minPayout, long maxPayout, String restriction) {
         public long valueChange() { return marketValue - purchasePrice; }
+        public boolean sellable() { return restriction.isEmpty(); }
+        public boolean usesCashOrDebt() {
+            return estimates.stream().anyMatch(row -> row.cashContribution() > 0 || row.remainingDebt() > 0);
+        }
     }
 
-    public record SaleEstimate(String label, int rate, long price, long fee, long payout) {}
+    public record SaleEstimate(String label, int rate, long price, long fee, long payout, long cashContribution,
+                               long remainingPrincipal, long uncoveredCostsLoan) {
+        public long remainingDebt() { return remainingPrincipal + uncoveredCostsLoan; }
+    }
 
     public String repairBuilding(long playerId, long buildingId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();

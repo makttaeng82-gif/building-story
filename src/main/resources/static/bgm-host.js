@@ -17,12 +17,14 @@ import {
  */
 const frameA = document.getElementById("frameA");
 const frameB = document.getElementById("frameB");
+const reloadFailure = document.getElementById("gameReloadFailure");
 const trackById = new Map(BGM_CATALOG.map((t) => [t.id, t]));
 
 let activeFrame = frameA;
 let backFrame = frameB;
 let swapInProgress = false;
 let swapFallbackTimer = 0;
+let swapTarget = "";
 
 const audio = new Audio();
 audio.preload = "auto";
@@ -33,7 +35,8 @@ let awaitingGesture = false;
 function sanitizeTarget(raw) {
     if (!raw || typeof raw !== "string") return "/main";
     if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/play")) return "/main";
-    return raw;
+    const url = new URL(raw, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search : "/main";
 }
 
 function applyVolume() {
@@ -137,8 +140,44 @@ function syncUrlFromFrame(frame) {
     } catch {}
 }
 
+function gameFrameIsComplete(frame, targetUrl) {
+    if (!frame || frame.location.href === "about:blank") return false;
+    const page = frame.document;
+    if (page.querySelector("[data-game-load-error]")) return false;
+    if (frame.location.pathname !== "/main") return page.readyState === "complete";
+    if (!page.querySelector("[data-game-page-complete]")) return false;
+    const target = new URL(targetUrl, window.location.origin);
+    if (target.searchParams.get("view") !== "stocks") return true;
+    const selected = page.querySelector("[data-selected-stock-key]")?.dataset.selectedStockKey;
+    const requested = target.searchParams.get("stockKey");
+    return Boolean(selected && (!requested || selected === requested)
+            && page.querySelector("[data-stock-detail]")?.dataset.stockDetail === selected
+            && page.querySelector("[data-stock-order-context]")?.dataset.stockOrderContext === selected);
+}
+
+function showReloadFailure() {
+    const target = new URL(swapTarget, window.location.origin);
+    reloadFailure.querySelector("[data-game-reset-stock]").hidden = target.searchParams.get("view") !== "stocks";
+    reloadFailure.hidden = false;
+}
+
+function abortSwap() {
+    if (!swapInProgress) return;
+    swapInProgress = false;
+    window.clearTimeout(swapFallbackTimer);
+    backFrame.src = "about:blank";
+    showReloadFailure();
+    activeFrame.contentWindow?.postMessage({ type: "buildingStory:softReloadFailed" }, window.location.origin);
+}
+
 function commitSwap() {
     if (!swapInProgress) return;
+    try {
+        if (!gameFrameIsComplete(backFrame.contentWindow, swapTarget)) return;
+    } catch {
+        abortSwap();
+        return;
+    }
     swapInProgress = false;
     window.clearTimeout(swapFallbackTimer);
 
@@ -152,6 +191,7 @@ function commitSwap() {
 
     activeFrame = next;
     backFrame = prev;
+    reloadFailure.hidden = true;
     syncUrlFromFrame(activeFrame);
     try {
         activeFrame.focus();
@@ -169,14 +209,19 @@ function commitSwap() {
 }
 
 function startSoftReload(targetUrl) {
-    if (swapInProgress) return;
     const safeUrl = sanitizeTarget(targetUrl);
+    if (swapInProgress && safeUrl === swapTarget) return;
+    swapTarget = safeUrl;
     swapInProgress = true;
+    reloadFailure.hidden = true;
     window.clearTimeout(swapFallbackTimer);
-    // 혹시 frameReady 메시지가 누락되어도 최대 1.2초 내 자동 전환
-    swapFallbackTimer = window.setTimeout(commitSwap, 1200);
+    swapFallbackTimer = window.setTimeout(abortSwap, 8000);
     backFrame.src = safeUrl;
 }
+
+reloadFailure.querySelector("[data-game-retry]").addEventListener("click", () => startSoftReload(swapTarget));
+reloadFailure.querySelector("[data-game-reset-stock]").addEventListener("click", () => startSoftReload("/main?view=stocks&stockKey="));
+reloadFailure.querySelector("[data-game-return-city]").addEventListener("click", () => startSoftReload("/main?view=city"));
 
 [frameA, frameB].forEach((frame) => {
     frame.addEventListener("load", () => {
@@ -189,6 +234,20 @@ function startSoftReload(targetUrl) {
             }
         } catch {}
         if (frame === activeFrame) {
+            try {
+                const current = frame.contentWindow;
+                if (current.location.href === "about:blank") return;
+                const path = current.location.pathname + current.location.search;
+                if (!gameFrameIsComplete(current, path)) {
+                    swapTarget = sanitizeTarget(path === "/error" ? swapTarget : path);
+                    showReloadFailure();
+                    return;
+                }
+            } catch {
+                showReloadFailure();
+                return;
+            }
+            reloadFailure.hidden = true;
             syncUrlFromFrame(frame);
             broadcastBgmState();
             try {
@@ -198,15 +257,16 @@ function startSoftReload(targetUrl) {
             if (awaitingGesture) attachGestureUnlock();
         } else if (frame === backFrame && swapInProgress) {
             try {
-                const path = frame.contentWindow.location.pathname;
-                if (path !== "/main") {
-                    commitSwap();
-                } else {
-                    window.clearTimeout(swapFallbackTimer);
-                    swapFallbackTimer = window.setTimeout(commitSwap, 220);
+                const next = frame.contentWindow;
+                if (next.location.href === "about:blank") return;
+                if (next.document.querySelector("[data-game-load-error]")
+                        || (next.location.pathname === "/main" && !next.document.querySelector("[data-game-page-complete]"))) {
+                    abortSwap();
+                    return;
                 }
-            } catch {
                 commitSwap();
+            } catch {
+                abortSwap();
             }
         }
     });
@@ -214,7 +274,8 @@ function startSoftReload(targetUrl) {
 
 // 초기 타겟 로드
 const params = new URLSearchParams(window.location.search);
-activeFrame.src = sanitizeTarget(params.get("target"));
+swapTarget = sanitizeTarget(params.get("target"));
+activeFrame.src = swapTarget;
 
 // iframe 내부 메시지 수신
 window.addEventListener("message", (event) => {
@@ -222,10 +283,10 @@ window.addEventListener("message", (event) => {
     const data = event.data;
     if (!data || typeof data !== "object") return;
 
-    if (data.type === "buildingStory:softReload") {
+    if (data.type === "buildingStory:softReload" && event.source === activeFrame.contentWindow) {
         startSoftReload(data.url || "/main");
     } else if (data.type === "buildingStory:frameReady") {
-        if (swapInProgress && data.frameName === backFrame.name) {
+        if (swapInProgress && event.source === backFrame.contentWindow && data.frameName === backFrame.name) {
             window.requestAnimationFrame(commitSwap);
         }
     } else if (data.type === "buildingStory:bgmSettings") {

@@ -61,6 +61,8 @@ import com.game.buildingstory.web.SessionKeys;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -279,7 +281,7 @@ class BuildingStoryApplicationTests {
 				"1년 1월 1일",
 				"data-stock-market-overview", "상승 / 하락 / 보합", "시장이슈",
 				"stock-summary-more", "더보기", "data-market-buy-limit",
-				"기준 실적", "분기 매출", "3조원", "실적 발표 D-", "적정가", "예상배당금", "중립",
+				"3조원", "실적 발표 D-", "모델 적정가", "시가총액", "내 지분", "중립",
 				"기업 개요", "한도윤", "최근 4분기", "재무·가치평가", "PER", "PBR",
 				"배당성향", "최근 주당배당", "예상 주당배당", "내 예상배당금", "stock-news-new", "NEW",
 				"주가 갱신", "stock-update-status", "공공 클라우드 전환 예산 확정",
@@ -290,7 +292,11 @@ class BuildingStoryApplicationTests {
 				"data-chart-toggle=\"index\"", "data-chart-toggle=\"average\"",
 				"data-chart-inspector", "data-factor-text", "data-month-index=\"0\"");
 		assertThat(stockHtml).contains("data-stock-theme-option=\"light\"", "data-stock-theme-option=\"dark\"");
-		assertThat(stockHtml).contains("data-stock-chart-detach", "data-stock-chart-region");
+		assertThat(stockHtml).contains("data-stock-chart-region", "data-chart-overlay-fit")
+				.doesNotContain("data-stock-chart-detach");
+		assertThat(stockHtml).contains("stock-quote-facts", "stock-quarter-latest",
+				"aria-controls=\"stock-dividend-dialog\"", "data-stock-dividend-dialog", "stock-dividend-history-body")
+				.doesNotContain("stock-company-metrics", "stock-financial-summary", "<details class=\"stock-dividend-history\"");
 		assertThat(stockHtml).contains("name=\"targetPrice\" min=\"1\" step=\"1\"",
 				"예수금과 주식은 미리 묶이지 않습니다.");
 		assertThat(stockHtml).contains("data-stock-sort", "data-stock-volatility", "data-stock-dividend",
@@ -447,6 +453,32 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
+	void stockFinancingOutcomePersistsAndRendersInArticleAndFeed() throws Exception {
+		Player player = playerRepository.save(new Player("stock-financing-article", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		var retiredDefinition = new com.game.buildingstory.service.StockCompanyNewsCatalog(
+				new com.game.buildingstory.service.StockCatalog()).all().stream()
+				.filter(definition -> definition.key().equals("bytecore-finance")).findFirst().orElseThrow();
+		var original = stockNewsArticleRepository.save(new com.game.buildingstory.domain.StockNewsArticle(player,
+				retiredDefinition, retiredDefinition.variants().getFirst(), player.getElapsedDays() + 5));
+		var article = stockNewsArticleRepository.saveAndFlush(
+				com.game.buildingstory.domain.StockNewsArticle.companyOutcomeFollowUp(player, original,
+						com.game.buildingstory.service.StockCompanyNewsOutcome.FINANCING_SECURED));
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		mockMvc.perform(get("/stocks/news/{id}", article.getId()).session(session)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.resultText").value("자금 조달 확정"))
+				.andExpect(jsonPath("$.priceWindowText").value("다음 가격 갱신부터 1회"))
+				.andExpect(jsonPath("$.financialEffectText").value(org.hamcrest.Matchers.containsString("현금 +3.95%")));
+		String feed = mockMvc.perform(get("/main").param("view", "stocks").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(feed).contains("자금 조달 확정", "신규 차입금의 분기 1%");
+	}
+
+	@Test
+	@Transactional
 	void companyHiringFailureStaysInTheDepartmentInsteadOfAToast() throws Exception {
 		Player player = playerRepository.save(new Player("hiring-feedback-test", "hash"));
 		gameService.completeStory(player.getId());
@@ -472,6 +504,95 @@ class BuildingStoryApplicationTests {
 				.andExpect(status().isOk()).andReturn().getResponse()
 				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		assertThat(html).contains("data-fresh-hire-error=\"true\"", "부서 승인 정원이 부족함");
+	}
+
+	@ParameterizedTest
+	@ValueSource(longs = {0, 5_000_000, 50_000_000})
+	@Transactional
+	void salePreviewAndSaleUseCashThenKeepTheUnpaidMortgage(long availableCash) throws Exception {
+		Player player = playerRepository.save(new Player("sale-shortfall-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.spendCash(player.getCash());
+		player.addCash(availableCash);
+		var building = ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", "테스트", "정산 부족 건물", 100_000_000L, 90_000_000L, 500_000L, 0));
+		Loan loan = loanRepository.save(new Loan(player, building, 110_000_000L));
+		loan.advanceMonth();
+		loan.recordDelinquency();
+		building.holdDeposit(15_000_000L);
+		player.advanceDay();
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		var preview = gameService.buildingSalePreview(player, building.getId()).orElseThrow();
+		assertThat(preview.sellable()).isTrue();
+		assertThat(preview.estimates()).allSatisfy(estimate -> {
+			long shortage = 125_000_000L - (estimate.price() - estimate.fee());
+			assertThat(estimate.payout()).isZero();
+			assertThat(estimate.cashContribution()).isEqualTo(Math.min(availableCash, shortage));
+			assertThat(estimate.remainingPrincipal()).isEqualTo(Math.max(0L, shortage - availableCash));
+			assertThat(estimate.uncoveredCostsLoan()).isZero();
+		});
+
+		String route = "/buildings/" + building.getId();
+		String html = mockMvc.perform(get(route + "/sale-preview").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("평가율별 정산").doesNotContain("판매 불가", "disabled=\"disabled\"");
+		if (availableCash < 50_000_000) assertThat(html).contains("남는 대출");
+		var sold = mockMvc.perform(post(route + "/sell").session(session)).andExpect(status().is3xxRedirection())
+				.andReturn();
+		String notice = String.valueOf(sold.getFlashMap().get("notice"));
+		var estimate = preview.estimates().stream()
+				.filter(row -> notice.startsWith("건물 판매 완료 · " + row.label() + " ·")).findFirst().orElseThrow();
+		ownedBuildingRepository.flush();
+		assertThat(player.getCash()).isEqualTo(availableCash - estimate.cashContribution());
+		assertThat(ownedBuildingRepository.findById(building.getId())).isEmpty();
+		if (estimate.remainingDebt() == 0) {
+			assertThat(loanRepository.findById(loan.getId())).isEmpty();
+		} else {
+			Loan remaining = loanRepository.findById(loan.getId()).orElseThrow();
+			assertThat(remaining.getBuilding()).isNull();
+			assertThat(remaining.getSoldBuildingName()).isEqualTo("정산 부족 건물");
+			assertThat(remaining.getPrincipal()).isEqualTo(estimate.remainingDebt());
+			assertThat(remaining.getMonthlyPayment()).isEqualTo((estimate.remainingDebt() + 249) / 250);
+			assertThat(remaining.getOriginalPrincipal()).isEqualTo(110_000_000L);
+			assertThat(remaining.getRemainingMonths()).isEqualTo(23);
+			assertThat(remaining.getDelinquentMonths()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	@Transactional
+	void saleKeepsUncoveredDepositWhenThereIsNoMortgage() {
+		Player player = playerRepository.save(new Player("sale-deposit-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.spendCash(player.getCash());
+		var building = ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", "테스트", "보증금 부족 건물", 100_000_000L, 90_000_000L, 500_000L, 0));
+		building.holdDeposit(120_000_000L);
+		player.advanceDay();
+
+		var preview = gameService.buildingSalePreview(player, building.getId()).orElseThrow();
+		String notice = gameService.sellBuilding(player.getId(), building.getId());
+		var estimate = preview.estimates().stream()
+				.filter(row -> notice.startsWith("건물 판매 완료 · " + row.label() + " ·")).findFirst().orElseThrow();
+		assertThat(estimate.uncoveredCostsLoan()).isEqualTo(120_000_000L - estimate.price() + estimate.fee());
+		ownedBuildingRepository.flush();
+		assertThat(ownedBuildingRepository.findById(building.getId())).isEmpty();
+		assertThat(loanRepository.findByPlayer(player)).singleElement().satisfies(remaining -> {
+			assertThat(remaining.getBuilding()).isNull();
+			assertThat(remaining.getPrincipal()).isEqualTo(estimate.uncoveredCostsLoan());
+			assertThat(remaining.getSoldBuildingName()).isEqualTo("보증금 부족 건물");
+		});
+	}
+
+	@Test
+	void errorFiveHundredKeepsTheStatusAndShowsTheGameRecoveryPage() throws Exception {
+		String html = mockMvc.perform(get("/error").accept(org.springframework.http.MediaType.TEXT_HTML)
+						.requestAttr(jakarta.servlet.RequestDispatcher.ERROR_STATUS_CODE, 500))
+				.andExpect(status().isInternalServerError()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("data-game-load-error", "게임 화면으로 돌아가기").doesNotContain("Whitelabel Error Page");
 	}
 
 	@Test
@@ -1060,6 +1181,29 @@ class BuildingStoryApplicationTests {
 		var secondVisit = mockMvc.perform(post("/city").param("city", "청주").session(session))
 				.andExpect(status().is3xxRedirection()).andReturn();
 		assertThat(secondVisit.getFlashMap().containsKey("notice")).isFalse();
+	}
+
+	@Test
+	@Transactional
+	void backgroundCityNavigationRendersEachCityWithoutRedirectingThePost() throws Exception {
+		Player player = playerRepository.save(new Player("city-background-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.addReputation(100_000);
+		player.resign();
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		mockMvc.perform(post("/city").param("background", "1").param("city", "청주"))
+				.andExpect(status().isUnauthorized());
+		for (String city : java.util.List.of("청주", "세종", "대전", "부산", "인천", "서울")) {
+			mockMvc.perform(post("/city").param("background", "1").param("city", city).session(session))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.notice").value(org.hamcrest.Matchers.startsWith(city + " 정부지원금")));
+			assertThat(player.getCurrentCity()).isEqualTo(city);
+			mockMvc.perform(get("/main").param("view", "city").session(session)).andExpect(status().isOk())
+					.andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
+		}
+		mockMvc.perform(post("/city").param("background", "1").param("city", "대전").session(session))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.notice").value(""));
 	}
 
 	@Test
@@ -1673,8 +1817,10 @@ class BuildingStoryApplicationTests {
 		assertThat(stockNewsArticleRepository.findTop20ByPlayerOrderByPublishedElapsedDaysDescIdDesc(player))
 				.filteredOn(article -> article.getEventKey().equals("it-public-cloud"))
 				.singleElement()
-				.extracting(article -> article.getRemainingPriceRefreshes())
-				.isEqualTo(2);
+				.satisfies(article -> {
+					assertThat(article.getRemainingPriceRefreshes()).isEqualTo(2);
+					assertThat(article.getFirstPriceAppliedElapsedDay()).isEqualTo(player.getElapsedDays());
+				});
 		assertThat(stockPriceHistoryRepository
 				.findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, "bytecore").orElseThrow()
 				.getIndustryImpactBasisPoints()).isPositive();
@@ -2100,6 +2246,50 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
+	void npcAnnualDividendPolicyPublishesOnceAndChangesTheFollowingQuarters() throws Exception {
+		Player player = playerRepository.save(new Player("npc-dividend-policy-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		player.addSecuritiesCash(1_000_000L);
+		assertThat(stockService.buyStock(player, "bytecore", 1L)).isEqualTo("바이트코어 1주 매수");
+		var company = listedCompanyRepository.findByPlayerAndStockKey(player, "bytecore").orElseThrow();
+		for (int target : new int[]{91, 182, 274}) {
+			while (player.getElapsedDays() < target) player.advanceDay();
+			listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
+			assertThat(company.getDividendPayoutBasisPoints()).isEqualTo(2_500);
+		}
+		while (player.getElapsedDays() < 366) player.advanceDay();
+		listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
+		assertThat(listedCompanyFinancialService.settlePreviousQuarterIfDue(player)).isZero();
+		var lastYear = listedCompanyFinancialService.latestReport(company).orElseThrow();
+		assertThat(lastYear.getAppliedDividendPayoutBasisPoints()).isEqualTo(2_500);
+		assertThat(lastYear.getNextDividendPayoutBasisPoints()).isEqualTo(3_000);
+		assertThat(company.getDividendPayoutBasisPoints()).isEqualTo(3_000);
+		var disclosed = stockNewsArticleRepository
+				.findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(player, 366)
+				.stream().filter(article -> article.getEventKey().equals("npc-dividend-policy:bytecore:3")).toList();
+		assertThat(disclosed).singleElement().satisfies(article -> {
+			assertThat(article.getFirstParagraph()).contains("사유");
+			assertThat(article.getPriceImpactBasisPoints()).isZero();
+		});
+		while (player.getElapsedDays() < 456) player.advanceDay();
+		listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
+		var newQuarter = listedCompanyFinancialService.latestReport(company).orElseThrow();
+		assertThat(newQuarter.getAppliedDividendPayoutBasisPoints()).isEqualTo(3_000);
+		assertThat(newQuarter.getNextDividendPayoutBasisPoints()).isNull();
+
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String html = mockMvc.perform(get("/main").param("view", "stocks").param("stockKey", "bytecore").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("배당 이력", "2년 (부분)", "25% → 30%", "2년 1분기부터",
+				"data-stock-order-context=\"bytecore\"", "stock-trade-history-head",
+				"data-stock-news-panel", "data-stock-holdings-table", "data-game-page-complete");
+	}
+
+	@Test
+	@Transactional
 	void listedCompanyMarketCapsStayAboveLateSeoulPersonalCapitalScale() {
 		Player player = playerRepository.save(new Player("listed-company-market-cap-test", "hash"));
 		player.unlockStockContent();
@@ -2200,6 +2390,114 @@ class BuildingStoryApplicationTests {
 		assertThat(before.listingDateText()).isEqualTo(com.game.buildingstory.domain.GameCalendar.dateText(210));
 		player.advanceDay();
 		assertThat(stockService.selectedStockQuote(player, "player-company").companyDetail().foundedText()).startsWith("2년차");
+	}
+
+	@Test
+	@Transactional
+	void confirmedIndustryCostNewsChangesTheNamedExpenseAndDoesNotReviseExpectedSales() throws Exception {
+		Player player = playerRepository.save(new Player("industry-cost-lines", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		var food = listedCompanyRepository.findByPlayerAndStockKey(player, "freshmill").orElseThrow();
+		var telecom = listedCompanyRepository.findByPlayerAndStockKey(player, "signalnet").orElseThrow();
+		long initialFoodSales = food.getExpectedRevenue();
+		long initialTelecomSales = telecom.getExpectedRevenue();
+		long initialTelecomProfit = telecom.getExpectedNetIncome();
+		stockIndustryNewsService.publish(player, "food-grain-drop", 0);
+		var coldChain = stockIndustryNewsService.publish(player, "food-cold-chain", 0);
+		var outage = stockIndustryNewsService.publish(player, "telecom-outage", 0);
+		assertThat(outage.isIndustryOperatingCost()).isTrue();
+		assertThat(outage.getFinancialImpactBasisPoints()).isZero();
+		assertThat(food.getExpectedRevenue()).isEqualTo(initialFoodSales);
+		assertThat(telecom.getExpectedRevenue()).isEqualTo(initialTelecomSales);
+		assertThat(telecom.getExpectedNetIncome()).isLessThan(initialTelecomProfit);
+		assertThat(telecom.getPendingIndustryRevenueImpactBasisPoints()).isZero();
+
+		while (player.getMonth() < 4) player.advanceDay();
+		listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
+		var foodReport = listedCompanyFinancialService.latestReport(food).orElseThrow();
+		var telecomReport = listedCompanyFinancialService.latestReport(telecom).orElseThrow();
+		assertThat(foodReport.getIndustryCostArticleId()).isEqualTo(coldChain.getId());
+		assertThat(foodReport.getIndustryCostAdjustment()).isEqualTo(foodReport.getRevenue() * -5 / 10_000);
+		assertThat(foodReport.getIndustryOperatingCostArticleId()).isNull();
+		assertThat(telecomReport.getIndustryCostArticleId()).isNull();
+		assertThat(telecomReport.getIndustryOperatingCostArticleId()).isEqualTo(outage.getId());
+		long expenseIncrease = telecomReport.getRevenue() * 40 / 10_000;
+		assertThat(telecomReport.getIndustryOperatingCostAdjustment()).isEqualTo(expenseIncrease);
+		assertThat(telecomReport.getOperatingExpenses()).isEqualTo(telecomReport.getRevenue()
+				* telecom.getOperatingExpenseBasisPoints() / 10_000 + expenseIncrease);
+		assertThat(telecom.hasBalancedFinancialPosition()).isTrue();
+
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		mockMvc.perform(get("/stocks/news/{id}", outage.getId()).session(session)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.financialEffectText").value(org.hamcrest.Matchers.containsString("영업비용률 +0.40%p")));
+		String html = mockMvc.perform(get("/main").param("view", "stocks").param("stockKey", "signalnet").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("data-stock-quarter-news=\"" + outage.getId() + "\"", "업종 뉴스 · 영업비용");
+		assertThat(listedCompanyFinancialService.settlePreviousQuarterIfDue(player)).isZero();
+		while (player.getMonth() < 7) player.advanceDay();
+		listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
+		assertThat(listedCompanyFinancialService.latestReport(telecom).orElseThrow().getIndustryOperatingCostArticleId()).isNull();
+	}
+
+	@Test
+	@Transactional
+	void confirmedTariffFeedsForecastAndOnlyTheScheduledQuarter() throws Exception {
+		Player player = playerRepository.save(new Player("stock-tariff-quarter", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		var affected = listedCompanyRepository.findByPlayerAndStockKey(player, "motorline").orElseThrow();
+		var unaffected = listedCompanyRepository.findByPlayerAndStockKey(player, "bytecore").orElseThrow();
+		long forecastBefore = affected.getExpectedNetIncome();
+		var review = stockIndustryNewsService.publish(player, "manufacturing-import-parts-tariff", 0);
+		assertThat(review.getIndustryCostPeriod()).isEqualTo(1);
+		assertThat(affected.getExpectedNetIncome()).isEqualTo(forecastBefore);
+		for (int days = 0; days < 5; days++) player.advanceDay();
+		review.markResolved();
+		review.endPriceImpact();
+		var article = stockNewsArticleRepository.saveAndFlush(
+				com.game.buildingstory.domain.StockNewsArticle.industryCostFollowUp(player, review, true, 10, 40,
+						"수입 부품 관세 확정", "예상 +0.30%p ~ +0.70%p → 확정 +0.40%p"));
+
+		while (player.getMonth() < 4) player.advanceDay();
+		listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
+		assertThat(listedCompanyFinancialService.latestReport(affected).orElseThrow().getIndustryCostArticleId()).isNull();
+		long forecastRevenue = affected.getExpectedRevenue();
+		long forecastPretax = forecastRevenue * affected.getGrossMarginBasisPoints() / 10_000
+				- forecastRevenue * 40 / 10_000
+				- forecastRevenue * affected.getOperatingExpenseBasisPoints() / 10_000
+				- affected.getDebt() / 100;
+		long expectedIncome = forecastPretax - Math.max(0, forecastPretax) * 2_200 / 10_000;
+		assertThat(affected.getExpectedNetIncome()).isEqualTo(expectedIncome);
+
+		while (player.getMonth() < 7) player.advanceDay();
+		listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
+		assertThat(listedCompanyFinancialService.settlePreviousQuarterIfDue(player)).isZero();
+		var report = listedCompanyFinancialService.latestReport(affected).orElseThrow();
+		long cost = report.getRevenue() * 40 / 10_000;
+		assertThat(report.getFiscalQuarter()).isEqualTo(2);
+		assertThat(report.getIndustryCostArticleId()).isEqualTo(article.getId());
+		assertThat(report.getIndustryCostAdjustment()).isEqualTo(cost);
+		assertThat(report.getCostOfRevenue()).isEqualTo(report.getRevenue()
+				- report.getRevenue() * affected.getGrossMarginBasisPoints() / 10_000 + cost);
+		assertThat(report.getExpectedNetIncome()).isEqualTo(expectedIncome);
+		assertThat(listedCompanyFinancialService.latestReport(unaffected).orElseThrow().getIndustryCostArticleId()).isNull();
+		assertThat(affected.hasBalancedFinancialPosition()).isTrue();
+
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		mockMvc.perform(get("/stocks/news/{id}", article.getId()).session(session)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.financialEffectText").value(org.hamcrest.Matchers.containsString("1년 2분기")));
+		String html = mockMvc.perform(get("/main").param("view", "stocks").param("stockKey", "motorline").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("data-stock-quarter-news=\"" + article.getId() + "\"", "업종 뉴스 · 매출원가");
+
+		while (player.getMonth() < 10) player.advanceDay();
+		listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
+		assertThat(listedCompanyFinancialService.latestReport(affected).orElseThrow().getIndustryCostArticleId()).isNull();
 	}
 
 	@Test

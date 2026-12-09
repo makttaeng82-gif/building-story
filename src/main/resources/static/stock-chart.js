@@ -125,7 +125,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     const crosshairDate = chart.querySelector(".chart-crosshair-date");
     const plotClip = chart.querySelector(".chart-plot-clip");
     const legend = shell.querySelector("[data-chart-legend]");
-    const overlayFitButton = legend?.querySelector("[data-chart-overlay-fit]");
+    const overlayFitButton = detail.querySelector("[data-chart-overlay-fit]");
     const fairLegend = legend?.querySelector("[data-chart-legend-fair]");
     const indexLegend = legend?.querySelector("[data-chart-legend-index]");
     const shortLegend = legend?.querySelector("[data-chart-legend-short]");
@@ -841,9 +841,8 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
 
         overlays.forEach(overlay => drawOverlay(overlay, min, max));
         if (overlayFitButton) {
-            const hasOverlay = overlays.some(({ samples }) => samples.some(Number.isFinite));
-            overlayFitButton.hidden = !hasOverlay || (!fitOverlays && !Object.values(overlayOverflow).some(Boolean));
-            overlayFitButton.textContent = fitOverlays ? "기본 축으로" : "보조선 전체 보기";
+            overlayFitButton.classList.toggle("active", fitOverlays);
+            overlayFitButton.setAttribute("aria-pressed", String(fitOverlays));
             overlayFitButton.title = fitOverlays ? "캔들 중심 가격축으로 돌아가기" : "시장 비교선과 이동평균선 전체에 가격축 맞추기";
         }
         drawEvents();
@@ -1110,6 +1109,12 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     });
     overlayFitButton?.addEventListener("click", () => {
         fitOverlays = !fitOverlays;
+        if (fitOverlays && !enabled.has("index") && !enabled.has("average")) {
+            enabled.add("index");
+            const marketButton = detail.querySelector('[data-chart-toggle="index"]');
+            marketButton?.classList.add("active");
+            marketButton?.setAttribute("aria-pressed", "true");
+        }
         saveChartSettings();
         render();
     });

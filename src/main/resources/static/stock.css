@@ -275,6 +275,8 @@ html[data-stock-theme="light"] .view-stocks .topbar {
     align-items: start;
 }
 
+.view-stocks .stock-detail-list { background: transparent; }
+
 .view-stocks .stock-panel {
     display: contents;
     min-width: 0;
@@ -619,11 +621,14 @@ html[data-stock-theme="light"] .view-stocks .topbar {
     font-size: 11px;
 }
 
+.view-stocks .stock-chart-toggles .stock-chart-overlay-fit { min-width: 84px; white-space: nowrap; }
+.view-stocks .stock-period-tabs .stock-chart-detach { min-width: 30px; width: 30px; padding: 0; }
+
 .view-stocks .stock-period-tabs button.active,
 .view-stocks .stock-chart-toggles button.active {
-    border-color: var(--stock-text);
-    background: var(--stock-text);
-    color: var(--stock-bg);
+    border-color: var(--stock-blue);
+    background: var(--stock-blue-soft);
+    color: var(--stock-text);
     font-weight: 800;
 }
 
@@ -654,7 +659,36 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 .view-stocks:not(.stock-chart-window) .stock-candle-chart { height: 376px; }
 
 @media (min-width: 1281px) {
-    .view-stocks:not(.stock-chart-window) .stock-candle-chart { height: 412px; }
+    .view-stocks .stock-workspace,
+    .view-stocks .stock-detail-list {
+        display: flex;
+        flex-direction: column;
+    }
+    .view-stocks .stock-detail-list,
+    .view-stocks .stock-detail-list .stock-detail { flex: 1; }
+    .view-stocks .stock-detail-list .stock-detail {
+        min-height: 0;
+        height: auto;
+        grid-template-rows: auto auto minmax(max-content, 1fr) auto;
+    }
+    .view-stocks .stock-detail-list .stock-detail-head { grid-row: 1; }
+    .view-stocks .stock-detail-list .stock-active-news-strip { grid-row: 2; }
+    .view-stocks .stock-detail-list .stock-company-insight { grid-row: 4; }
+    .view-stocks .stock-detail-list [data-stock-chart-region] {
+        grid-row: 3;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .view-stocks .stock-detail-list .stock-chart-shell {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+    }
+    .view-stocks .stock-detail-list .stock-candle-chart {
+        flex: 1 0 412px;
+        height: 412px;
+    }
 }
 
 .view-stocks .stock-candle-chart.chart-panning,
@@ -789,13 +823,6 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 .view-stocks .stock-chart-legend[hidden],
 .view-stocks .stock-chart-legend > [hidden] {
     display: none;
-}
-
-.view-stocks .stock-chart-legend .stock-chart-overlay-fit {
-    min-height: 24px;
-    padding: 2px 7px;
-    color: var(--stock-text);
-    font-size: 10px;
 }
 
 .view-stocks .stock-chart-legend span::before {

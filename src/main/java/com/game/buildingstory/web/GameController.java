@@ -1,5 +1,6 @@
 package com.game.buildingstory.web;
 
+import com.game.buildingstory.desktop.LocalGameUpdater;
 import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
@@ -24,6 +25,7 @@ import java.util.Map;
 @Controller
 public class GameController {
     private static final String LAST_STOCK = "lastSelectedStockKey";
+    private static final String APP_VERSION = LocalGameUpdater.currentVersion();
     /*
      * GameController는 브라우저가 호출하는 URL을 서비스 메서드에 연결한다.
      *
@@ -138,6 +140,7 @@ public class GameController {
             model.addAttribute("activeAuction", null);
         }
         model.addAttribute("viewMode", viewMode);
+        model.addAttribute("appVersion", APP_VERSION);
         model.addAttribute("checkAchievements", AchievementActivity.needsCheck(session));
         model.addAttribute("screenPaused", player.isPaused()
                 || ("city".equals(viewMode) && (model.asMap().get("activeEvent") != null || model.asMap().get("activeAuction") != null)));

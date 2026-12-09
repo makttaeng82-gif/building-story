@@ -1,6 +1,6 @@
-import { setupStockChart } from "./stock-chart.js?v=16";
+import { setupStockChart } from "./stock-chart.js?v=17";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=4";
-import { setupUiInteractions } from "./app-ui.js";
+import { setupUiInteractions } from "./app-ui.js?v=gift-picker-v2";
 import { setupAchievements } from "./achievements.js";
 import { setupGameToasts } from "./game-toasts.js?v=2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=11";
@@ -10,7 +10,7 @@ import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosph
 import { setupScreenPet } from "./screen-pet.js?v=12";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=important-schedule-v2";
 import { playAnnualFanfareSound, playAuctionSound, setupBackgroundMusic } from "./game-audio.js?v=7";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.3.7";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.3.9";
 
 /*
  * app.js는 서버가 렌더링한 HTML 위에 상호작용을 붙이는 파일이다.
@@ -120,6 +120,7 @@ let ticking = false;
 // navigating은 reload/redirect가 예정된 상태다. 화면 전환 중 새 tick이나 UI 갱신이 끼어드는 것을 막는다.
 let navigating = false;
 let softNavigating = false;
+let deferredDayNavigation = null;
 
 function setupStockTheme() {
     const buttons = document.querySelectorAll("[data-stock-theme-option]");
@@ -768,6 +769,14 @@ function setupStockPanel() {
 setupStockPanel();
 
 setupStockChart({ onNewsOpen: syncGamePauseState });
+document.querySelector("[data-stock-chart-detach]")?.addEventListener("click", (event) => {
+    const stockKey = event.currentTarget.closest("[data-stock-detail]").dataset.stockDetail;
+    const url = new URL("/stocks/chart-window", window.location.origin);
+    url.searchParams.set("stockKey", stockKey);
+    const popup = window.open(url, `stockChart-${document.body.dataset.shortcutPlayer}`, "popup,width=940,height=670");
+    if (popup) popup.focus();
+    else gameToasts.push("팝업을 허용하면 차트를 분리할 수 있습니다.");
+});
 
 function setupStockOrderTabs() {
     document.querySelectorAll("[data-stock-order-context]").forEach((context) => {
@@ -2093,7 +2102,7 @@ new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).for
         status.textContent = "불러오는 중…";
         if (date) date.hidden = true;
         slot.replaceChildren(status);
-        dialog.showModal();
+        if (!dialog.open) dialog.showModal();
         syncGamePauseState();
         try {
             const response = await fetch(button.dataset.reportUrl, { cache: "no-store", signal: controller.signal });
@@ -2132,6 +2141,14 @@ new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).for
         if (dialog.open) return;
         pending?.abort();
         syncGamePauseState();
+        if (document.querySelector("dialog[data-main-report][open]")) return;
+        if (deferredDayNavigation !== null) {
+            const result = deferredDayNavigation;
+            deferredDayNavigation = null;
+            if (!navigating) finishDayNavigation(result);
+        } else if (window.top !== window) {
+            window.top.postMessage({ type: "buildingStory:reportClosed" }, window.location.origin);
+        }
     });
     dialog.addEventListener("click", (event) => {
         if (event.target === dialog) dialog.close();
@@ -2754,6 +2771,29 @@ setupCompanyPreparation();
 setupCompanyHiring();
 setupCompanyCommandConfirmation();
 
+function finishDayNavigation(result) {
+    navigating = true;
+    if (result.redirect) {
+        window.location.assign(result.redirect);
+        return;
+    }
+    const active = document.activeElement;
+    if (active?.matches("[data-stock-search]")) {
+        writeStorage(window.sessionStorage, STOCK_SEARCH_FOCUS_KEY, "true");
+        writeStorage(window.sessionStorage, `${STOCK_SEARCH_FOCUS_KEY}.cursor`, String(active.selectionStart ?? 0));
+    }
+    saveScrollPosition();
+    if (window.top !== window) {
+        window.top.postMessage({
+            type: "buildingStory:softReload",
+            url: window.location.pathname + window.location.search,
+            fromTick: true
+        }, window.location.origin);
+    } else {
+        window.location.reload();
+    }
+}
+
 async function advanceDay() {
     /*
      * 공통 시간 진행 함수다.
@@ -2778,27 +2818,12 @@ async function advanceDay() {
             gameToasts.push(result.notice, { defer: true });
             return;
         }
-        if (result.redirect) {
-            navigating = true;
-            window.location.href = result.redirect;
+        gameToasts.push(result.notice, { defer: true });
+        if (document.querySelector("dialog[data-main-report][open]")) {
+            deferredDayNavigation = result;
             return;
         }
-        gameToasts.push(result.notice, { defer: true });
-        const active = document.activeElement;
-        if (active?.matches("[data-stock-search]")) {
-            writeStorage(window.sessionStorage, STOCK_SEARCH_FOCUS_KEY, "true");
-            writeStorage(window.sessionStorage, `${STOCK_SEARCH_FOCUS_KEY}.cursor`, String(active.selectionStart ?? 0));
-        }
-        saveScrollPosition();
-        navigating = true;
-        if (window.top !== window) {
-            window.top.postMessage({
-                type: "buildingStory:softReload",
-                url: window.location.pathname + window.location.search
-            }, window.location.origin);
-        } else {
-            window.location.reload();
-        }
+        finishDayNavigation(result);
     } catch (error) {
         console.warn("tick failed", error);
         accumulatedTickMs = 0;

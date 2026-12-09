@@ -292,8 +292,8 @@ class BuildingStoryApplicationTests {
 				"data-chart-toggle=\"index\"", "data-chart-toggle=\"average\"",
 				"data-chart-inspector", "data-factor-text", "data-month-index=\"0\"");
 		assertThat(stockHtml).contains("data-stock-theme-option=\"light\"", "data-stock-theme-option=\"dark\"");
-		assertThat(stockHtml).contains("data-stock-chart-region", "data-chart-overlay-fit")
-				.doesNotContain("data-stock-chart-detach");
+		assertThat(stockHtml).contains("data-stock-chart-region", "data-chart-overlay-fit", "data-stock-chart-detach");
+		assertThat(stockHtml.indexOf("data-chart-period=\"all\"")).isLessThan(stockHtml.indexOf("data-stock-chart-detach"));
 		assertThat(stockHtml).contains("stock-quote-facts", "stock-quarter-latest",
 				"aria-controls=\"stock-dividend-dialog\"", "data-stock-dividend-dialog", "stock-dividend-history-body")
 				.doesNotContain("stock-company-metrics", "stock-financial-summary", "<details class=\"stock-dividend-history\"");
@@ -1464,10 +1464,12 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
-	void giftQuantityCannotContinuePastGiftAffinityRange() {
+	void giftQuantityCannotContinuePastGiftAffinityRange() throws Exception {
 		Player player = playerRepository.save(new Player("gift-affinity-boundary-test", "hash"));
+		gameService.completeStory(player.getId());
 		player.addCash(5_000_000L);
 		OwnedSecretary secretary = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1));
+		secretary.assignTo("청주");
 		secretary.addAffinityExperience(63);
 		assertThat(secretary.getAffinity()).isEqualTo(10);
 
@@ -1478,8 +1480,15 @@ class BuildingStoryApplicationTests {
 				.orElseThrow();
 
 		assertThat(gameService.maxGiftQuantityForSecretary(player, secretary, coffeeBeans)).isEqualTo(12);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String html = mockMvc.perform(get("/main").param("view", "city").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("id=\"assigned-gift-modal\"", "id=\"gift-modal-" + secretary.getId() + "\"",
+				"사용 호감도 1~10 · 1개당 경험치 +1", "보유 20개", "이번 최대 12개",
+				"다음 호감도까지 경험치 12 필요", "호감도 11부터 사용 가능", "사용 호감도 26~29", "max=\"12\"");
 		assertThat(gameService.giveGiftToSecretary(player.getId(), secretary.getId(), "coffee-beans", 13))
-				.isEqualTo("현재 호감도 구간에서 선물 가능한 수량 초과");
+				.isEqualTo("현재 호감도 구간에서 선물 가능한 수량 초과 · 최대 12개");
 		assertThat(ownedGiftItemRepository.findByPlayerAndGiftKey(player, "coffee-beans").orElseThrow().getQuantity()).isEqualTo(20);
 
 		assertThat(gameService.giveGiftToSecretary(player.getId(), secretary.getId(), "coffee-beans", 12))
@@ -1487,6 +1496,40 @@ class BuildingStoryApplicationTests {
 		OwnedSecretary updatedSecretary = ownedSecretaryRepository.findById(secretary.getId()).orElseThrow();
 		assertThat(updatedSecretary.getAffinity()).isEqualTo(11);
 		assertThat(ownedGiftItemRepository.findByPlayerAndGiftKey(player, "coffee-beans").orElseThrow().getQuantity()).isEqualTo(8);
+		String after = mockMvc.perform(get("/main").param("view", "city").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(after).contains("사용 구간을 지났습니다", "현재 호감도 11/30", "다음 호감도까지 경험치 13 필요");
+	}
+
+	@Test
+	@Transactional
+	void giftQuantityAndLuxuryCanBeBoughtWhilePausedAndAffinityUsesExperience() throws Exception {
+		Player player = playerRepository.save(new Player("gift-paused-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.addCash(15_000_000L);
+		OwnedSecretary secretary = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1));
+		player.pause();
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		mockMvc.perform(post("/gift-items/coffee-beans/buy").param("quantity", "52").session(session))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash().attribute("notice", "고급 원두세트 52개 구매 완료"));
+		mockMvc.perform(post("/luxury-items/bicycle/buy").session(session))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash().attribute("notice", "자전거 구매 완료 · 평판 +1"));
+		assertThat(player.isPaused()).isTrue();
+		String html = mockMvc.perform(get("/main").param("view", "city").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("data-game-version=\"0.3.9\"", "data-affinity-level=\"1\"", "data-affinity-experience=\"0\"",
+				"data-affinity-costs=\"[3, 4, 5,", "이번 최대 52개", "data-gift-quantity");
+
+		assertThat(gameService.giveGiftToSecretary(player.getId(), secretary.getId(), "coffee-beans", 52))
+				.contains("52개 선물 완료");
+		assertThat(player.isPaused()).isTrue();
+		assertThat(secretary.getAffinity()).isEqualTo(9);
+		assertThat(secretary.getAffinityExperience()).isZero();
+		assertThat(secretary.getRequiredAffinityExperience()).isEqualTo(11);
 	}
 
 	@Test

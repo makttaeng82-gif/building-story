@@ -25,6 +25,7 @@ let backFrame = frameB;
 let swapInProgress = false;
 let swapFallbackTimer = 0;
 let swapTarget = "";
+let swapFromTick = false;
 
 const audio = new Audio();
 audio.preload = "auto";
@@ -174,6 +175,10 @@ function commitSwap() {
     if (!swapInProgress) return;
     try {
         if (!gameFrameIsComplete(backFrame.contentWindow, swapTarget)) return;
+        if (swapFromTick && activeFrame.contentDocument?.querySelector("dialog[data-main-report][open]")) {
+            window.clearTimeout(swapFallbackTimer);
+            return;
+        }
     } catch {
         abortSwap();
         return;
@@ -208,11 +213,12 @@ function commitSwap() {
     }, 60);
 }
 
-function startSoftReload(targetUrl) {
+function startSoftReload(targetUrl, fromTick = false) {
     const safeUrl = sanitizeTarget(targetUrl);
-    if (swapInProgress && safeUrl === swapTarget) return;
+    if (swapInProgress && safeUrl === swapTarget && swapFromTick === fromTick) return;
     swapTarget = safeUrl;
     swapInProgress = true;
+    swapFromTick = fromTick;
     reloadFailure.hidden = true;
     window.clearTimeout(swapFallbackTimer);
     swapFallbackTimer = window.setTimeout(abortSwap, 8000);
@@ -284,7 +290,9 @@ window.addEventListener("message", (event) => {
     if (!data || typeof data !== "object") return;
 
     if (data.type === "buildingStory:softReload" && event.source === activeFrame.contentWindow) {
-        startSoftReload(data.url || "/main");
+        startSoftReload(data.url || "/main", data.fromTick === true);
+    } else if (data.type === "buildingStory:reportClosed" && event.source === activeFrame.contentWindow && swapFromTick) {
+        commitSwap();
     } else if (data.type === "buildingStory:frameReady") {
         if (swapInProgress && event.source === backFrame.contentWindow && data.frameName === backFrame.name) {
             window.requestAnimationFrame(commitSwap);

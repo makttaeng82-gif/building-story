@@ -1,7 +1,9 @@
 package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.GameCalendar;
+import com.game.buildingstory.domain.NpcCompanyListing;
 import com.game.buildingstory.domain.NpcCompanyListingStage;
+import com.game.buildingstory.domain.OwnedStock;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.repo.ListedCompanyQuarterlyReportRepository;
@@ -45,6 +47,8 @@ class NpcCompanyListingServiceIntegrationTests {
     @Autowired private OwnedStockRepository ownedStockRepository;
     @Autowired private NpcIpoSubscriptionService subscriptionService;
     @Autowired private ListedCompanyFinancialService financialService;
+    @Autowired private ListedCompanyService listedCompanyService;
+    @Autowired private StockCatalog stockCatalog;
     @Autowired private StockService stockService;
     @Autowired private StockMarketIndexConstituentService constituentService;
     @Autowired private StockMarketIndexService marketIndexService;
@@ -208,13 +212,69 @@ class NpcCompanyListingServiceIntegrationTests {
                 .andExpect(content().string(selectedStock))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("data-stock-order-context=\"" + first.getStockKey() + "\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
+        long takeProfitPrice = Math.round(stockService.selectedStockQuote(player, first.getStockKey()).currentPrice() * 1.1);
+        mockMvc.perform(post("/stocks/{key}/limit-orders", first.getStockKey()).session(session)
+                        .param("orderType", "TAKE_PROFIT").param("targetPrice", Long.toString(takeProfitPrice)).param("quantity", "1"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
+                        .attribute("notice", org.hamcrest.Matchers.startsWith("예약 등록")));
+        mockMvc.perform(get(stockLink).session(session)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-limit-type=\"TAKE_PROFIT\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
+        for (String orderType : new String[]{"BUY_LIMIT", "STOP_LOSS"}) {
+            mockMvc.perform(post("/stocks/{key}/limit-orders", first.getStockKey()).session(session)
+                            .param("orderType", orderType).param("targetPrice", Long.toString(takeProfitPrice / 2)).param("quantity", "1"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
+                            .attribute("notice", org.hamcrest.Matchers.startsWith("예약 등록")));
+        }
         mockMvc.perform(get("/main?view=stocks").session(session)).andExpect(status().isOk())
                 .andExpect(content().string(selectedStock))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-limit-type=\"BUY_LIMIT\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-limit-type=\"STOP_LOSS\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
         mockMvc.perform(get("/main").param("view", "stocks").param("stockKey", "").session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.not(selectedStock)))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
+    }
+
+    @Test
+    void solidCellWithTakeProfitOrderCanBeReopenedAndSwitched() throws Exception {
+        Player player = new Player("solidcell-limit-render-test", "hash");
+        player.completeStory();
+        player.scheduleStockUnlock(1);
+        player.unlockStockContent();
+        playerRepository.save(player);
+        stockService.ensureMarketInitialized(player);
+        var listing = new NpcCompanyListing(player, "solidcell", 1);
+        listing.advanceTo(NpcCompanyListingStage.ANNOUNCED);
+        listing.advanceTo(NpcCompanyListingStage.INFORMATION_PUBLISHED);
+        listing.advanceTo(NpcCompanyListingStage.REVIEWED);
+        listing.confirmOffer(20_000, 10_000);
+        listing.markListed(player.getElapsedDays());
+        listingRepository.save(listing);
+        var company = listedCompanyService.createNpcCandidate(player, stockCatalog.find("solidcell").orElseThrow());
+        assertThat(company.transferMarketSharesToPlayer(5)).isTrue();
+        priceRepository.save(new StockPriceHistory(player, "solidcell", 20_000, 20_100, 19_900, 20_000, 1));
+        var holding = new OwnedStock(player, "solidcell");
+        holding.buy(5, 100_000);
+        ownedStockRepository.save(holding);
+
+        var session = new MockHttpSession();
+        session.setAttribute("PLAYER_ID", player.getId());
+        mockMvc.perform(post("/stocks/solidcell/limit-orders").session(session)
+                        .param("orderType", "TAKE_PROFIT").param("targetPrice", "22000").param("quantity", "5"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
+                        .attribute("notice", org.hamcrest.Matchers.startsWith("예약 등록")));
+        mockMvc.perform(get("/main?view=stocks&stockKey=solidcell").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-limit-type=\"TAKE_PROFIT\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
+        mockMvc.perform(get("/main?view=stocks&stockKey=bytecore").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-stock-detail=\"bytecore\"")));
     }
 
     @Test

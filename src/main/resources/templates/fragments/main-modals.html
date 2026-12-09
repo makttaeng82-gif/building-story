@@ -87,25 +87,9 @@
                                         th:text="${playerCompany != null ? '기업 근무로 전환' : '대기 전환 (월급 유지)'}">대기 전환 (월급 유지)</button>
                             </form>
                         </div>
-                        <div class="gift-select-popover" th:if="${secretaryOwned}" th:id="'gift-modal-' + ${owned.id}" hidden>
-                            <div class="section-head">
-                                <div>
-                                    <h3 th:text="${profile.name()} + ' 선물'">선물</h3>
-                                    <p th:text="'현재 호감도 ' + ${owned.affinity} + '/30'">호감도</p>
-                                    <p th:text="'호감도 경험치 ' + ${owned.affinityExperience} + '/' + ${owned.requiredAffinityExperience}">호감도 경험치</p>
-                                </div>
-                                <button class="secondary gift-modal-close" type="button">닫기</button>
-                            </div>
-                            <form class="gift-give-row confirm-form" method="post" th:each="gift : ${giftItems}" th:action="@{/owned-secretaries/{id}/gifts(id=${owned.id})}" th:with="ownedQuantity=${@gameService.ownedGiftQuantity(player, gift)}, maxGiftQuantity=${@gameService.maxGiftQuantityForSecretary(player, owned, gift)}, giftUsable=${maxGiftQuantity > 0}" th:attr="data-confirm-title='선물 확인', data-confirm-message=${profile.name()} + '에게 ' + ${gift.name()} + ' 선물?'">
-                                <img class="shop-image gift-image" th:src="${gift.imagePath()}" th:alt="${gift.name()} + ' 이미지'">
-                                <strong th:text="${gift.name()}">선물</strong>
-                                <span th:text="'보유 ' + ${ownedQuantity}">보유</span>
-                                <span>호감도 +1</span>
-                                <input type="hidden" name="giftKey" th:value="${gift.key()}">
-                                <input class="quantity-input" type="number" name="quantity" min="1" th:max="${maxGiftQuantity}" value="1" th:disabled="${!giftUsable}">
-                                <button class="secondary" type="submit" th:disabled="${!giftUsable}" th:text="${ownedQuantity <= 0 ? '미보유' : (giftUsable ? '선물' : '구간불가')}">선물</button>
-                            </form>
-                        </div>
+                        <th:block th:if="${secretaryOwned}">
+                            <div th:replace="~{fragments/gift-picker :: picker(${owned}, ${profile.name()}, 'gift-modal-' + ${owned.id})}"></div>
+                        </th:block>
                     </div>
                     <div class="secretary-lock-overlay" th:if="${!secretaryOwned && !secretaryHireable}">
                         <span class="lock-icon" aria-hidden="true"></span>
@@ -122,6 +106,7 @@
         <section class="shop-confirm-modal">
             <h2 id="confirmTitle">확인</h2>
             <p id="confirmMessage">진행?</p>
+            <p id="confirmDetail" class="gift-confirm-detail" hidden></p>
             <div class="confirm-actions">
                 <button class="secondary" id="confirmCancel" type="button">취소</button>
                 <button id="confirmSubmit" type="button">확인</button>

@@ -1179,8 +1179,7 @@ html[data-company-theme="dark"] .view-company .workspace-action-error {
     color: #e2e8f0;
     border-color: rgba(255, 255, 255, 0.24);
 }
-:is(:root[data-city-theme="dark"] .view-city, :root[data-stock-theme="dark"] .view-stocks, :root[data-company-theme="dark"] .view-company) .secretary-card .help-popover,
-:is(:root[data-city-theme="dark"] .view-city, :root[data-stock-theme="dark"] .view-stocks, :root[data-company-theme="dark"] .view-company) .secretary-card .gift-select-popover {
+:is(:root[data-city-theme="dark"] .view-city, :root[data-stock-theme="dark"] .view-stocks, :root[data-company-theme="dark"] .view-company) .secretary-card .help-popover {
     background: #141923;
     border-color: rgba(255, 255, 255, 0.16);
     color: #e2e8f0;

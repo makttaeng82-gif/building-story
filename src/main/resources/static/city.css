@@ -1255,11 +1255,8 @@
     border-color: rgba(255, 255, 255, 0.24);
 }
 [data-city-theme="dark"] .secretary-card .help-popover,
-[data-city-theme="dark"] .secretary-card .gift-select-popover,
 [data-stock-theme="dark"] .secretary-card .help-popover,
-[data-stock-theme="dark"] .secretary-card .gift-select-popover,
-[data-company-theme="dark"] .secretary-card .help-popover,
-[data-company-theme="dark"] .secretary-card .gift-select-popover {
+[data-company-theme="dark"] .secretary-card .help-popover {
     background: #141923;
     border-color: rgba(255, 255, 255, 0.16);
     color: #e2e8f0;

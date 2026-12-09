@@ -145,7 +145,7 @@
                     </div>
                     <form class="city-shop-action confirm-form" method="post" th:action="@{/luxury-items/{key}/buy(key=${item.key()})}" th:attr="data-confirm-title='구매하시겠습니까?', data-confirm-message=${item.name()} + ' · ' + ${@moneyText.format(item.price())}">
                         <strong th:text="${@moneyText.format(item.price())}">가격</strong>
-                        <button class="secondary" type="submit" th:disabled="${player.paused || itemOwned || player.cash < item.price()}" th:text="${itemOwned ? '보유 중' : (player.cash < item.price() ? '현금 부족' : '구매')}">구매</button>
+                        <button class="secondary" type="submit" th:disabled="${itemOwned || player.cash < item.price()}" th:text="${itemOwned ? '보유 중' : (player.cash < item.price() ? '현금 부족' : '구매')}">구매</button>
                     </form>
                 </div>
             </div>
@@ -163,8 +163,8 @@
                     </div>
                     <div class="city-shop-action">
                         <strong th:text="'개당 ' + ${@moneyText.format(gift.price())}">개당 가격</strong>
-                        <input class="quantity-input" type="number" name="quantity" min="1" max="99" value="1" th:disabled="${player.paused}" th:aria-label="${gift.name()} + ' 구매 수량'">
-                        <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < gift.price()}" th:text="${player.cash < gift.price() ? '현금 부족' : '구매'}">구매</button>
+                        <input class="quantity-input" type="number" name="quantity" min="1" max="99" value="1" data-gift-quantity th:aria-label="${gift.name()} + ' 구매 수량'">
+                        <button class="secondary" type="submit" th:disabled="${player.cash < gift.price()}" th:text="${player.cash < gift.price() ? '현금 부족' : '구매'}">구매</button>
                     </div>
                 </form>
             </div>

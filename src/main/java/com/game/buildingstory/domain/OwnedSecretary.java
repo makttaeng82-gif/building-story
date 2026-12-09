@@ -105,7 +105,17 @@ public class OwnedSecretary {
     }
 
     public int getRequiredAffinityExperience() {
-        return getAffinity() >= 30 ? 0 : getAffinity() + 2;
+        return requiredAffinityExperienceAt(getAffinity());
+    }
+
+    public static int requiredAffinityExperienceAt(int affinity) {
+        return affinity >= 30 ? 0 : affinity + 2;
+    }
+
+    public String affinityLevelCosts() {
+        return java.util.Arrays.toString(java.util.stream.IntStream.range(getAffinity(), 30)
+                .map(OwnedSecretary::requiredAffinityExperienceAt)
+                .toArray());
     }
 
     public int getAffinityExperiencePercent() {

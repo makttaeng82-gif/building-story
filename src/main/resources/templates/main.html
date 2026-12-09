@@ -42,10 +42,10 @@
             }
         })();
     </script>
-    <link rel="stylesheet" href="/styles.css?v=settings-v1">
+    <link rel="stylesheet" href="/styles.css?v=gift-picker-v2">
     <link rel="stylesheet" href="/workspace-nav.css?v=polish-v2">
     <link rel="stylesheet" href="/screen-pet.css?v=care-v1">
-    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=stock-ux-v20">
+    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=stock-ux-v21">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-reporting.css?v=company-reporting-v3">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company.css?v=theme-switch-v1">
     <link rel="stylesheet" th:if="${!importantSchedule.isEmpty()}" href="/important-schedule.css?v=2">
@@ -59,7 +59,7 @@
 </head>
 <body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' ? 'view-company' : 'view-city'))}"
       th:attr="data-player-paused=${screenPaused},data-elapsed-days=${player.elapsedDays},data-view-mode=${viewMode},
-      data-check-achievements=${checkAchievements},data-achievement-player=${player.id},data-shortcut-player=${player.id}">
+      data-check-achievements=${checkAchievements},data-achievement-player=${player.id},data-shortcut-player=${player.id},data-game-version=${appVersion}">
 <!--
 main.html은 로그인 후 플레이어가 가장 오래 머무는 메인 화면이다.
 MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})으로 읽어
@@ -276,6 +276,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=stock-chart-space-v1"></script>
+<script type="module" src="/app.js?v=chart-lease-v1"></script>
 </body>
 </html>

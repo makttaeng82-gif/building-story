@@ -5,35 +5,34 @@
 const SEEN_VERSION_KEY = "buildingStory.seenPatchVersion";
 
 export const CURRENT_PATCH_NOTES = {
-    version: "v0.3.7",
-    headline: "주가 차트 · 기업 재무 정보 개선",
-    subtitle: "차트에서 원하는 구간의 가격과 사건을 확인하고, 기업 재무와 전망을 비교할 수 있습니다.",
+    version: "v0.3.9",
+    headline: "비서 선물 · 예약 주문 개선",
+    subtitle: "선물하기 전에 호감도가 얼마나 오르는지 확인할 수 있습니다.",
     sections: [
         {
+            icon: "🎁",
+            badge: "선물",
+            title: "예상 호감도와 선물 상한 안내",
+            items: [
+                "선물별 사용 구간과 줄 수 있는 최대 수량, 선물 후의 예상 호감도와 경험치를 표시합니다.",
+                "선물 확인창을 앞에 띄우고, 다크모드 대비와 수량 입력칸을 개선했습니다."
+            ]
+        },
+        {
+            icon: "🛒",
+            badge: "상점",
+            title: "일시정지 중 구매와 수량 유지",
+            items: [
+                "일시정지 중에도 사치품과 선물을 구매하거나 비서에게 선물을 전달할 수 있습니다.",
+                "선물 구매·전달 수량은 날짜가 바뀌어도 유지됩니다."
+            ]
+        },
+        {
             icon: "📈",
-            badge: "STOCK",
-            title: "차트 확대 · 과거 구간 이동",
+            badge: "주식",
+            title: "예약 주문 후 차트가 비는 오류 수정",
             items: [
-                "휠로 확대하고 드래그로 과거 구간을 볼 수 있습니다. 과거 구간에서도 현재가가 표시됩니다.",
-                "와일더 RSI를 적용하고 시장 비교 기준이 확대할 때 바뀌지 않도록 했습니다. 차트에서 보관된 뉴스 본문을 열 수 있습니다."
-            ]
-        },
-        {
-            icon: "🏢",
-            badge: "COMPANY",
-            title: "기업 재무 · 오너리스크",
-            items: [
-                "모델 적정가, 직전 분기 대비 재무 변동, 다음 분기 전망과 현재 변동성을 구분해 표시합니다.",
-                "설립 연차는 게임 시간에 따라 갱신됩니다. 오너리스크는 중대 위반이 확인됐을 때만 대표가 교체됩니다."
-            ]
-        },
-        {
-            icon: "✨",
-            badge: "QoL",
-            title: "운영 편의성 개선",
-            items: [
-                "특수임대 협상 안내를 실제 결과와 맞추고, 놓치기 쉬운 일정과 비서 급여 체불 안내를 보완했습니다.",
-                "첫 실행 때 배경음악 볼륨이 0으로 설정되던 문제를 수정했습니다."
+                "익절·손절·저점 매수 예약이 있는 종목에서도 차트와 매매 화면이 정상적으로 열립니다."
             ]
         }
     ]
@@ -107,6 +106,7 @@ function createPatchNotesDialog() {
 }
 
 export function setupPatchNotesModal() {
+    if (`v${document.body.dataset.gameVersion}` !== CURRENT_PATCH_NOTES.version) return;
     window.openBuildingStoryPatchNotes = () => {
         const dialog = createPatchNotesDialog();
         if (!dialog.open) dialog.showModal();

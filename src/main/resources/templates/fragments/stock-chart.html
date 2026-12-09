@@ -33,12 +33,19 @@
                 <button type="button" data-chart-toggle="fair" aria-pressed="false">적정가치</button>
                 <button type="button" data-chart-toggle="index" aria-pressed="false">시장 비교</button>
                 <button type="button" data-chart-toggle="average" aria-pressed="false">이동평균</button>
+                <button type="button" class="stock-chart-overlay-fit" data-chart-overlay-fit aria-pressed="false"
+                        title="시장 비교선과 이동평균선 전체에 가격축 맞추기">보조선 전체</button>
             </div>
             <div class="stock-period-tabs" aria-label="차트 기간">
                 <button type="button" data-chart-period="18">3개월</button>
                 <button type="button" class="active" data-chart-period="73">1년</button>
                 <button type="button" data-chart-period="219">3년</button>
                 <button type="button" data-chart-period="all">전체</button>
+                <button th:if="${viewMode == 'stocks'}" type="button" class="stock-chart-detach" data-stock-chart-detach
+                        title="차트 분리" aria-label="차트 분리">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-8 8M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+                </button>
             </div>
         </div>
     </div>
@@ -47,15 +54,13 @@
          th:attr="data-current-month=${stockChartMonth},data-fair-low=${quote.fairValueLower()},data-fair-high=${quote.fairValueUpper()},data-avg-buy-price=${quote.quantity() > 0 ? quote.averagePrice() : 0}">
         <div class="chart-limit-orders-data" hidden th:if="${selectedStockLimitOrders != null}">
             <span th:each="order : ${selectedStockLimitOrders}"
-                  th:attr="data-limit-price=${order.targetPrice},data-limit-type=${order.orderType.name()},data-limit-label=${order.typeLabel()},data-limit-qty=${order.quantity}"></span>
+                  th:attr="data-limit-price=${order.targetPrice},data-limit-type=${order.orderType},data-limit-label=${order.typeLabel()},data-limit-qty=${order.quantity}"></span>
         </div>
         <div class="stock-chart-legend" data-chart-legend hidden>
             <span class="fair" data-chart-legend-fair hidden></span>
             <span class="index" data-chart-legend-index hidden></span>
             <span class="average-short" data-chart-legend-short hidden></span>
             <span class="average-long" data-chart-legend-long hidden></span>
-            <button type="button" class="secondary stock-chart-overlay-fit" data-chart-overlay-fit
-                    title="시장 비교선과 이동평균선 전체에 가격축 맞추기" hidden>보조선 전체 보기</button>
         </div>
         <svg class="stock-candle-chart" viewBox="0 0 860 300" preserveAspectRatio="none" aria-label="주가 차트"
              aria-describedby="stock-chart-gesture-hint"

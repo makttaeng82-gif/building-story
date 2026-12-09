@@ -2694,6 +2694,7 @@ class BuildingStoryApplicationTests {
 		player.completeStory();
 		player.unlockStockContent();
 		player.scheduleNoMonthlyStockNews();
+		player.scheduleNoMonthlyMarketNews();
 
 		assertThat(gameService.tick(player.getId(), true)).isBlank();
 		assertThat(gameService.tick(player.getId(), true)).isBlank();
@@ -2712,8 +2713,11 @@ class BuildingStoryApplicationTests {
 		player.completeStory();
 		player.unlockStockContent();
 		player.scheduleNoMonthlyStockNews();
+		player.scheduleNoMonthlyMarketNews();
 		gameService.tick(player.getId(), true);
 		gameService.tick(player.getId(), true);
+		assertThat(gameService.activeEvent(player)).isPresent();
+		assertThat(player.isPaused()).isFalse();
 		gameService.togglePause(player.getId());
 		MockHttpSession session = new MockHttpSession();
 		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());

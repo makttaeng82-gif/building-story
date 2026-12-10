@@ -1,5 +1,6 @@
 package com.game.buildingstory;
 
+import com.game.buildingstory.desktop.LocalGameUpdater;
 import com.game.buildingstory.domain.AuctionBidder;
 import com.game.buildingstory.domain.AuctionEvent;
 import com.game.buildingstory.domain.AuctionStatus;
@@ -38,6 +39,7 @@ import com.game.buildingstory.repo.OwnedStockRepository;
 import com.game.buildingstory.repo.StockLimitOrderRepository;
 import com.game.buildingstory.repo.StockLiquidityStateRepository;
 import com.game.buildingstory.repo.PlayerRepository;
+import com.game.buildingstory.repo.PlayerTitleRepository;
 import com.game.buildingstory.repo.PlayerAchievementStateRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedGiftItemRepository;
@@ -136,6 +138,8 @@ class BuildingStoryApplicationTests {
 	private StockLimitOrderService stockLimitOrderService;
 	@Autowired
 	private StockLimitOrderRepository stockLimitOrderRepository;
+	@Autowired
+	private com.game.buildingstory.service.TitleService titleService;
 
 	@Autowired
 	private StockLiquidityStateRepository stockLiquidityStateRepository;
@@ -148,6 +152,8 @@ class BuildingStoryApplicationTests {
 
 	@Autowired
 	private PlayerRepository playerRepository;
+	@Autowired
+	private PlayerTitleRepository playerTitleRepository;
 
 	@Autowired
 	private PlayerAchievementStateRepository playerAchievementStates;
@@ -270,6 +276,7 @@ class BuildingStoryApplicationTests {
 		listedCompanyQuarterlyReportRepository.deleteAll();
 		listedCompanyRepository.deleteAll();
 		stockMarketRegimeStateRepository.deleteAll();
+		playerTitleRepository.deleteAll();
 		playerRepository.deleteAll();
 	}
 
@@ -305,13 +312,13 @@ class BuildingStoryApplicationTests {
 		assertThat(stockHtml).contains(
 				"1년 1월 1일",
 				"data-stock-market-overview", "상승 / 하락 / 보합", "시장이슈",
-				"stock-summary-more", "더보기", "data-market-buy-limit",
+				"stock-portfolio-toggle", "포트폴리오", "data-market-buy-limit",
 				"3조원", "실적 발표 D-", "모델 적정가", "시가총액", "내 지분", "중립",
 				"기업 개요", "한도윤", "최근 4분기", "재무·가치평가", "PER", "PBR",
 				"배당성향", "최근 주당배당", "예상 주당배당", "내 예상배당금", "stock-news-new", "NEW",
 				"주가 갱신", "stock-update-status", "공공 클라우드 전환 예산 확정",
 				"정부가 공공 정보시스템의 클라우드 전환 예산을 확정했다.",
-				"stock-news-active-pill", "수수료 0.3%",
+				"stock-news-active-pill", "수수료 0.3%", "stock-limit-count",
 				"data-stock-chart", "data-chart-period=\"18\"", "data-chart-period=\"all\"",
 				"data-chart-toggle=\"events\"", "data-chart-toggle=\"fair\"",
 				"data-chart-toggle=\"index\"", "data-chart-toggle=\"average\"",
@@ -1546,7 +1553,7 @@ class BuildingStoryApplicationTests {
 		assertThat(player.isPaused()).isTrue();
 		String html = mockMvc.perform(get("/main").param("view", "city").session(session))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-		assertThat(html).contains("data-game-version=\"0.3.9\"", "data-affinity-level=\"1\"", "data-affinity-experience=\"0\"",
+		assertThat(html).contains("data-game-version=\"" + LocalGameUpdater.currentVersion() + "\"", "data-affinity-level=\"1\"", "data-affinity-experience=\"0\"",
 				"data-affinity-costs=\"[3, 4, 5,", "이번 최대 52개", "data-gift-quantity");
 
 		assertThat(gameService.giveGiftToSecretary(player.getId(), secretary.getId(), "coffee-beans", 52))
@@ -2296,6 +2303,68 @@ class BuildingStoryApplicationTests {
 				});
 	}
 
+	@Test
+	@Transactional
+	void reservedSellRejectsQuantityAboveHoldings() {
+		Player player = reservedSellPlayer("reserved-sell-quantity-guard", 10);
+		long target = stockService.currentPriceForKey(player, "bytecore") + 1_000L;
+
+		assertThat(stockLimitOrderService.createOrder(player.getId(), "bytecore",
+				StockLimitOrder.TYPE_TAKE_PROFIT, target, 11)).contains("보유 수량(10주)");
+		assertThat(stockLimitOrderService.createOrder(player.getId(), "bytecore",
+				StockLimitOrder.TYPE_TAKE_PROFIT, target, 10)).contains("예약 등록");
+	}
+
+	@Test
+	@Transactional
+	void reservedOrderRejectsDuplicateTypeAndAllowsAnotherType() {
+		Player player = reservedSellPlayer("reserved-duplicate-guard", 10);
+		long price = stockService.currentPriceForKey(player, "bytecore");
+
+		assertThat(stockLimitOrderService.createOrder(player.getId(), "bytecore",
+				StockLimitOrder.TYPE_TAKE_PROFIT, price + 1_000L, 5)).contains("예약 등록");
+		assertThat(stockLimitOrderService.createOrder(player.getId(), "bytecore",
+				StockLimitOrder.TYPE_TAKE_PROFIT, price + 2_000L, 5)).contains("이미 이 종목에 같은 유형");
+		assertThat(stockLimitOrderService.createOrder(player.getId(), "bytecore",
+				StockLimitOrder.TYPE_STOP_LOSS, price - 1_000L, 5)).contains("예약 등록");
+	}
+
+	@Test
+	@Transactional
+	void titleCollectionRecordsAndSelection() {
+		Player player = playerRepository.save(new Player("title-collection-test", "hash"));
+		var view = titleService.sync(player);
+		assertThat(view.timeline()).isNotEmpty();
+		assertThat(view.reputationTitles()).anyMatch(com.game.buildingstory.service.TitleService.TitleOption::earned);
+
+		assertThat(titleService.select(player.getId(), "없는 칭호")).contains("획득하지 않은");
+		String earnedTitle = view.reputationTitles().stream()
+				.filter(com.game.buildingstory.service.TitleService.TitleOption::earned)
+				.findFirst().orElseThrow().title();
+		assertThat(titleService.select(player.getId(), earnedTitle)).contains("칭호 변경");
+		assertThat(playerRepository.findById(player.getId()).orElseThrow().getSelectedTitle())
+				.isEqualTo(earnedTitle);
+		assertThat(titleService.sync(player).currentTitle()).isEqualTo(earnedTitle);
+
+		assertThat(titleService.select(player.getId(), "")).contains("기본");
+		assertThat(playerRepository.findById(player.getId()).orElseThrow().getSelectedTitle()).isNull();
+	}
+
+	@Test
+	@Transactional
+	void legacySaveGetsTitlesWithoutPromotion() {
+		Player player = playerRepository.save(new Player("title-legacy-test", "hash"));
+		for (int day = 0; day < 5; day++) {
+			player.advanceDay();
+		}
+		player.addReputation(200);
+
+		var view = titleService.sync(player);
+
+		assertThat(view.promotionText()).isEmpty();
+		assertThat(view.timeline()).isNotEmpty().allMatch(entry -> entry.dateText().equals("기존 기록"));
+	}
+
 	private Player reservedSellPlayer(String username, long shares) {
 		Player player = playerRepository.save(new Player(username, "hash"));
 		player.completeStory();
@@ -2800,11 +2869,15 @@ class BuildingStoryApplicationTests {
 		assertThat(candle.getHighPrice()).isGreaterThanOrEqualTo(Math.max(candle.getOpenPrice(), candle.getClosePrice()));
 		assertThat(candle.getLowPrice()).isLessThanOrEqualTo(Math.min(candle.getOpenPrice(), candle.getClosePrice()));
 		assertThat(candle.getLowPrice()).isPositive();
-		assertThat(Math.abs(candle.getMarketImpactBasisPoints())
+		int attribution = Math.abs(candle.getMarketImpactBasisPoints())
 				+ Math.abs(candle.getIndustryImpactBasisPoints())
 				+ Math.abs(candle.getEarningsImpactBasisPoints())
 				+ Math.abs(candle.getValuationImpactBasisPoints())
-				+ Math.abs(candle.getNoiseImpactBasisPoints())).isPositive();
+				+ Math.abs(candle.getNoiseImpactBasisPoints());
+		// 아주 드물게 5일 경로가 반올림상 0bp로 끝날 수 있다. 그때는 요인도 0인 것이 맞다.
+		if (candle.getPathImpactBasisPoints() != 0) {
+			assertThat(attribution).isPositive();
+		}
 		assertThat(candle.getMarketImpactBasisPoints()
 				+ candle.getIndustryImpactBasisPoints()
 				+ candle.getValuationImpactBasisPoints()

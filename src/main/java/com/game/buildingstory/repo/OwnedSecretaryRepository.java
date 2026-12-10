@@ -19,4 +19,6 @@ public interface OwnedSecretaryRepository extends JpaRepository<OwnedSecretary, 
     List<OwnedSecretary> findByPlayerAndAssignedCityOrderById(Player player, String assignedCity);
 
     Optional<OwnedSecretary> findByPlayerAndSecretaryKey(Player player, String secretaryKey);
+
+    long countByPlayer(Player player);
 }

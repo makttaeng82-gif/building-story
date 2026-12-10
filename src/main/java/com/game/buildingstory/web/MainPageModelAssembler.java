@@ -4,6 +4,7 @@ import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.service.GameService;
+import com.game.buildingstory.service.TitleService;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 
@@ -21,15 +22,18 @@ public class MainPageModelAssembler {
     private final ImportantSchedule importantSchedule;
     private final BeginnerGuide beginnerGuide;
     private final com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService;
+    private final TitleService titleService;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
                                   ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide,
-                                  com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService) {
+                                  com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService,
+                                  TitleService titleService) {
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
         this.importantSchedule = importantSchedule;
         this.beginnerGuide = beginnerGuide;
         this.stockLimitOrderService = stockLimitOrderService;
+        this.titleService = titleService;
     }
 
     public void addMainPageAttributes(
@@ -60,6 +64,7 @@ public class MainPageModelAssembler {
         var offers = allOffers.stream().filter(offer -> player.getCurrentCity().equals(offer.getCity())).toList();
         // 아래 attribute 이름은 Thymeleaf 템플릿에서 ${player}, ${offers}처럼 직접 참조된다.
         model.addAttribute("player", player);
+        model.addAttribute("titleView", titleService.sync(player));
         model.addAttribute("offers", offers);
         model.addAttribute("buildings", buildings);
         model.addAttribute("allOwnedBuildings", allOwnedBuildings);
@@ -136,10 +141,14 @@ public class MainPageModelAssembler {
             model.addAttribute("stockHoldingSummary", gameService.stockHoldingSummary(player, stockQuotes));
             model.addAttribute("activeNpcIpo", gameService.activeNpcIpoSubscription(player).orElse(null));
             model.addAttribute("stockLimitOrders", stockLimitOrderService.ordersForPlayer(player));
+            model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
+            model.addAttribute("stockPortfolioStats", gameService.stockPortfolioStats(player));
             model.addAttribute("selectedStockLimitOrders", stockLimitOrderService.ordersForStock(player, selectedStockKey));
         } else {
             model.addAttribute("stockQuotes", List.of());
             model.addAttribute("stockLimitOrders", List.of());
+            model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
+            model.addAttribute("stockPortfolioStats", java.util.Map.of());
             model.addAttribute("selectedStockLimitOrders", List.of());
         }
         if ("company".equals(viewMode)) {

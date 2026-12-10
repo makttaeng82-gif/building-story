@@ -16,6 +16,8 @@ import java.util.List;
 public interface StockTradeHistoryRepository extends JpaRepository<StockTradeHistory, Long> {
     List<StockTradeHistory> findTop12ByPlayerOrderByElapsedDaysDescIdDesc(Player player);
 
+    long countByPlayerAndTradeTypeNot(Player player, String tradeType);
+
     List<StockTradeHistory> findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(Player player, int elapsedDays);
 
     interface AchievementTradeStats {
@@ -43,4 +45,20 @@ public interface StockTradeHistoryRepository extends JpaRepository<StockTradeHis
 
     @Query("select coalesce(sum(history.netAmount), 0) from StockTradeHistory history where history.player = :player and history.tradeType = '배당'")
     Long sumDividendIncomeByPlayer(@Param("player") Player player);
+
+    interface StockCumulativeStat {
+        String getStockKey();
+        Long getRealizedProfit();
+        Long getDividendIncome();
+        Long getFees();
+    }
+
+    @Query("""
+            select history.stockKey as stockKey,
+                   coalesce(sum(history.realizedProfit), 0) as realizedProfit,
+                   coalesce(sum(case when history.tradeType = '배당' then history.netAmount else 0 end), 0) as dividendIncome,
+                   coalesce(sum(history.fee), 0) as fees
+            from StockTradeHistory history where history.player = :player group by history.stockKey
+            """)
+    List<StockCumulativeStat> cumulativeStatsByStock(@Param("player") Player player);
 }

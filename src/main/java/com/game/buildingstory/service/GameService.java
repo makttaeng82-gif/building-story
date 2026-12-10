@@ -252,6 +252,11 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.Map<String, StockService.StockPortfolioStat> stockPortfolioStats(Player player) {
+        return stockService.portfolioStats(player);
+    }
+
+    @Transactional(readOnly = true)
     public java.util.List<AuctionService.AuctionHistoryView> auctionHistory(Player player) {
         return auctionService.history(player);
     }

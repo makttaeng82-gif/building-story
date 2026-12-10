@@ -58,7 +58,6 @@ const STOCK_EXCHANGE_QUANTITY_KEY = "buildingStory.stockExchangeQuantities";
 const WATCHED_STOCKS_KEY = "buildingStory.watchedStocks";
 const STOCK_THEME_KEY = "buildingStory.stockTheme";
 const COMPANY_THEME_KEY = "buildingStory.companyTheme";
-const STOCK_SUMMARY_MORE_KEY = "buildingStory.stockSummaryMoreOpen";
 const RECORD_PANEL_DOCKED_KEY = "buildingStory.recordPanelDocked";
 const COLLAPSIBLE_PANEL_STATE_KEY = "buildingStory.collapsiblePanels";
 const GAME_TICK_PROGRESS_KEY = "buildingStory.gameTickProgress";
@@ -193,18 +192,144 @@ function setupCityTheme() {
 
 setupCityTheme();
 
-function setupStockSummaryMore() {
-    const details = document.querySelector(".stock-summary-more");
-    if (!details) {
+function setupStockPortfolioDrawer() {
+    const toggle = document.querySelector("[data-stock-portfolio-toggle]");
+    const drawer = document.querySelector("[data-stock-portfolio-drawer]");
+    if (!toggle || !drawer) {
         return;
     }
-    details.open = readStorage(window.sessionStorage, STOCK_SUMMARY_MORE_KEY) === "true";
-    details.addEventListener("toggle", () => {
-        writeStorage(window.sessionStorage, STOCK_SUMMARY_MORE_KEY, String(details.open));
-    });
-}
+    const scopeButtons = drawer.querySelectorAll("[data-stock-portfolio-scope]");
+    const panes = drawer.querySelectorAll("[data-stock-portfolio-pane]");
+    const stockSelect = drawer.querySelector("[data-stock-portfolio-stock-select]");
+    const stockDl = drawer.querySelector("[data-stock-portfolio-stock-dl]");
+    const industrySelect = drawer.querySelector("[data-stock-portfolio-industry-select]");
+    const industryDl = drawer.querySelector("[data-stock-portfolio-industry-dl]");
+    const rows = Array.from(document.querySelectorAll(".stock-company-row[data-stock-row]")).map((row) => ({
+        key: row.dataset.stockRow,
+        name: row.dataset.stockName || row.dataset.stockRow,
+        industry: row.dataset.stockIndustry || "기타",
+        quantity: Number(row.dataset.ownedQuantity || 0),
+        price: Number(row.dataset.stockPrice || 0),
+        average: Number(row.dataset.ownedAvgPrice || 0),
+        yieldPct: Number(row.dataset.stockDividend || 0),
+        realized: Number(row.dataset.stockRealized || 0),
+        dividend: Number(row.dataset.stockDividendIncome || 0),
+        fees: Number(row.dataset.stockFees || 0)
+    }));
+    const selectedKey = document.querySelector("[data-stock-side-detail]")?.dataset.stockSideDetail || "";
+    const compactMoney = (value) => {
+        const rounded = Math.round(value);
+        const sign = rounded > 0 ? "+" : rounded < 0 ? "-" : "";
+        let rest = Math.abs(rounded);
+        const jo = Math.floor(rest / 1_000_000_000_000);
+        rest %= 1_000_000_000_000;
+        const eok = Math.floor(rest / 100_000_000);
+        rest %= 100_000_000;
+        const man = Math.floor(rest / 10_000);
+        const won = rest % 10_000;
+        let text = "";
+        if (jo) text += jo + "조";
+        if (eok) text += eok + "억";
+        if (man) text += man + "만";
+        if (won || !text) text += won;
+        return sign + text + "원";
+    };
+    const tone = (value) => (value > 0 ? "up" : value < 0 ? "down" : "flat");
+    const statRow = (label, value, cls = "") => `<div><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`;
+    const expectedDividend = (item) => (item.price * item.quantity * item.yieldPct) / 100;
 
-setupStockSummaryMore();
+    function renderStock() {
+        if (!stockDl || !stockSelect) return;
+        const item = rows.find((row) => row.key === stockSelect.value);
+        if (!item) {
+            stockDl.innerHTML = "";
+            return;
+        }
+        const valuationProfit = item.quantity > 0 ? (item.price - item.average) * item.quantity : 0;
+        stockDl.innerHTML = [
+            statRow("이 종목 평가손익", compactMoney(valuationProfit), tone(valuationProfit)),
+            statRow("실현손익", compactMoney(item.realized), tone(item.realized)),
+            statRow("누적배당", compactMoney(item.dividend), "up"),
+            statRow("예상 분기배당", compactMoney(expectedDividend(item)), "up"),
+            statRow("누적수수료", compactMoney(item.fees))
+        ].join("");
+    }
+
+    function renderIndustry() {
+        if (!industryDl || !industrySelect) return;
+        const items = rows.filter((row) => row.industry === industrySelect.value);
+        const total = (pick) => items.reduce((sum, row) => sum + pick(row), 0);
+        const valuationProfit = total((row) => (row.quantity > 0 ? (row.price - row.average) * row.quantity : 0));
+        const realized = total((row) => row.realized);
+        const dividend = total((row) => row.dividend);
+        const expected = total((row) => expectedDividend(row));
+        const fees = total((row) => row.fees);
+        industryDl.innerHTML = [
+            statRow("업종 평가손익", compactMoney(valuationProfit), tone(valuationProfit)),
+            statRow("실현손익", compactMoney(realized), tone(realized)),
+            statRow("누적배당", compactMoney(dividend), "up"),
+            statRow("예상 분기배당", compactMoney(expected), "up"),
+            statRow("누적수수료", compactMoney(fees))
+        ].join("");
+    }
+
+    if (stockSelect) {
+        stockSelect.innerHTML = rows
+                .slice()
+                .sort((a, b) => (b.quantity > 0) - (a.quantity > 0) || a.name.localeCompare(b.name, "ko"))
+                .map((row) => `<option value="${row.key}">${row.name}${row.quantity > 0 ? " · " + row.quantity + "주" : " (미보유)"}</option>`)
+                .join("");
+        if (rows.some((row) => row.key === selectedKey)) {
+            stockSelect.value = selectedKey;
+        }
+        stockSelect.addEventListener("change", renderStock);
+        renderStock();
+    }
+    if (industrySelect) {
+        const industries = Array.from(new Set(rows.map((row) => row.industry))).sort((a, b) => a.localeCompare(b, "ko"));
+        industrySelect.innerHTML = industries.map((industry) => `<option value="${industry}">${industry}</option>`).join("");
+        const currentIndustry = rows.find((row) => row.key === selectedKey)?.industry;
+        if (currentIndustry) {
+            industrySelect.value = currentIndustry;
+        }
+        industrySelect.addEventListener("change", renderIndustry);
+        renderIndustry();
+    }
+
+    const scopeKey = "buildingStory.stockPortfolioScope";
+    const setScope = (scope) => {
+        scopeButtons.forEach((button) => {
+            const active = button.dataset.stockPortfolioScope === scope;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-selected", String(active));
+        });
+        panes.forEach((pane) => {
+            pane.hidden = pane.dataset.stockPortfolioPane !== scope;
+        });
+        writeStorage(window.sessionStorage, scopeKey, scope);
+    };
+    const setOpen = (open) => {
+        drawer.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.classList.toggle("active", open);
+    };
+    scopeButtons.forEach((button) => {
+        button.addEventListener("click", () => setScope(button.dataset.stockPortfolioScope));
+    });
+    toggle.addEventListener("click", () => setOpen(drawer.hidden));
+    document.addEventListener("click", (event) => {
+        if (!drawer.hidden && !drawer.contains(event.target) && !toggle.contains(event.target)) {
+            setOpen(false);
+        }
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !drawer.hidden) {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+    setScope(readStorage(window.sessionStorage, scopeKey) || "all");
+}setupStockPortfolioDrawer();
 
 const tickerTrack = document.querySelector(".news-ticker-track");
 if (tickerTrack) {
@@ -1171,11 +1296,16 @@ function formatStockAmount(amount, unit) {
         return `0${unit}`;
     }
     let remaining = safeAmount;
+    const jo = Math.floor(remaining / 1000000000000);
+    remaining %= 1000000000000;
     const eok = Math.floor(remaining / 100000000);
     remaining %= 100000000;
     const man = Math.floor(remaining / 10000);
     const won = remaining % 10000;
     let text = "";
+    if (jo > 0) {
+        text += `${jo}조`;
+    }
     if (eok > 0) {
         text += `${eok}억`;
     }
@@ -1262,7 +1392,7 @@ function saveStockExchangeQuantity(form, value) {
         return;
     }
     const saved = readStockExchangeQuantities();
-    saved[form.dataset.exchangeType] = String(Math.max(1, Math.trunc(Number(value) || 1)));
+    saved[form.dataset.exchangeType] = String(Math.max(1, Math.trunc(Number(String(value).replace(/,/g, "")) || 1)));
     writeStorage(window.sessionStorage, STOCK_EXCHANGE_QUANTITY_KEY, JSON.stringify(saved));
 }
 
@@ -1272,7 +1402,10 @@ function restoreStockExchangeQuantities() {
         const input = form.querySelector("input[name='amount']");
         const value = saved[form.dataset.exchangeType];
         if (input && value) {
-            input.value = value;
+            const digits = String(value).replace(/[^0-9]/g, "");
+            const maximum = form.dataset.exchangeType === "deposit" ? playerCashBalance() : playerSecuritiesCashBalance();
+            const amount = Math.max(1, Math.min(Number(digits) || 1, Math.max(1, maximum)));
+            input.value = amount.toLocaleString("ko-KR");
         }
     });
 }
@@ -1348,6 +1481,10 @@ document.querySelectorAll(".stock-order-form").forEach((form) => {
     form.addEventListener("submit", saveScrollPosition);
 });
 
+function stockExchangeMaximum(form) {
+    return form.dataset.exchangeType === "deposit" ? playerCashBalance() : playerSecuritiesCashBalance();
+}
+
 function updateStockExchangeEstimates() {
     document.querySelectorAll("[data-stock-exchange-form]").forEach((form) => {
         const input = form.querySelector("input[name='amount']");
@@ -1355,15 +1492,22 @@ function updateStockExchangeEstimates() {
         if (!input || !preview) {
             return;
         }
-        const amount = Math.max(0, Number(input.value || 0));
-        if (form.dataset.exchangeType === "deposit") {
-            const maximum = playerCashBalance();
-            preview.textContent = `입금 가능 ${formatCashAmount(maximum)} / 입금 ${formatCashAmount(amount)}`;
-            input.max = String(Math.max(1, maximum));
-        } else {
-            const maximum = playerSecuritiesCashBalance();
-            preview.textContent = `출금 가능 ${formatCashAmount(maximum)} / 출금 ${formatCashAmount(amount)}`;
-            input.max = String(Math.max(1, maximum));
+        const amount = Math.max(0, Number(String(input.value || "").replace(/,/g, "")) || 0);
+        const maximum = stockExchangeMaximum(form);
+        const over = amount > maximum;
+        const verb = form.dataset.exchangeType === "deposit" ? "입금" : "출금";
+        const cash = playerCashBalance();
+        const securities = playerSecuritiesCashBalance();
+        const afterCash = form.dataset.exchangeType === "deposit" ? cash - amount : cash + amount;
+        const afterSecurities = form.dataset.exchangeType === "deposit" ? securities + amount : securities - amount;
+        preview.textContent = `${verb} 가능 ${formatCashAmount(maximum)} / ${verb} ${formatCashAmount(amount)}`
+                + (over ? " · " + verb + " 가능 금액을 초과했습니다" : ` · 후 개인자금 ${formatCashAmount(afterCash)} · 예수금 ${formatCashAmount(afterSecurities)}`);
+        preview.classList.toggle("is-over", over);
+        input.setAttribute("aria-invalid", String(over));
+        input.classList.toggle("is-over", over);
+        const submit = form.querySelector("button[type='submit']");
+        if (submit) {
+            submit.disabled = over || amount <= 0;
         }
     });
 }
@@ -1397,7 +1541,18 @@ function setupStockEstimateInputs() {
     });
     document.querySelectorAll("[data-stock-exchange-form] input[name='amount']").forEach((input) => {
         input.addEventListener("input", () => {
-            saveStockExchangeQuantity(input.closest("[data-stock-exchange-form]"), input.value);
+            const digits = input.value.replace(/[^0-9]/g, "");
+            input.value = digits ? Number(digits).toLocaleString("ko-KR") : "";
+            saveStockExchangeQuantity(input.closest("[data-stock-exchange-form]"), digits || "1");
+            updateStockExchangeEstimates();
+        });
+        input.addEventListener("blur", () => {
+            const form = input.closest("[data-stock-exchange-form]");
+            const maximum = stockExchangeMaximum(form);
+            const digits = input.value.replace(/[^0-9]/g, "");
+            const amount = Math.max(1, Math.min(Number(digits) || 1, Math.max(1, maximum)));
+            input.value = amount.toLocaleString("ko-KR");
+            saveStockExchangeQuantity(form, String(amount));
             updateStockExchangeEstimates();
         });
     });
@@ -1504,6 +1659,18 @@ function setupStockExchangeForms() {
                 const context = document.querySelector("[data-stock-order-context]");
                 const ipoDialog = document.querySelector("[data-stock-ipo-dialog][data-ipo-stock-key]");
                 const body = new FormData(form);
+                const amountInput = form.querySelector("input[name='amount']");
+                const amount = amountInput ? Number(amountInput.value.replace(/[^0-9]/g, "")) : 0;
+                if (amount <= 0 || amount > stockExchangeMaximum(form)) {
+                    if (button) {
+                        button.disabled = false;
+                    }
+                    updateStockExchangeEstimates();
+                    return;
+                }
+                if (amountInput) {
+                    body.set("amount", String(amount));
+                }
                 if (context) body.set("stockKey", context.dataset.stockOrderContext);
                 if (ipoDialog) body.set("ipoStockKey", ipoDialog.dataset.ipoStockKey);
                 const response = await fetch(form.action, {
@@ -3005,3 +3172,22 @@ document.addEventListener("click", (event) => {
     }
     playUiClickSound();
 }, true);
+// 칭호 도감 다이얼로그와 승급 배너
+const titleDialog = document.getElementById("title-dialog");
+if (titleDialog) {
+    document.querySelectorAll("[data-title-open]").forEach((button) => {
+        button.addEventListener("click", () => titleDialog.showModal());
+    });
+    titleDialog.addEventListener("click", (event) => {
+        if (event.target === titleDialog) {
+            titleDialog.close();
+        }
+    });
+}
+const titlePromotion = document.querySelector("[data-title-promotion]");
+if (titlePromotion) {
+    titlePromotion.hidden = false;
+    window.requestAnimationFrame(() => titlePromotion.classList.add("show"));
+    window.setTimeout(() => titlePromotion.classList.remove("show"), 2600);
+    window.setTimeout(() => { titlePromotion.hidden = true; }, 3100);
+}

@@ -28,13 +28,20 @@ export function setupStockEnhancements() {
     function updateAvgPreview() {
         if (!avgPreview || !qtyInput) return;
         const addQty = Math.max(0, Math.floor(Number(qtyInput.value || 0)));
+        const addFee = (currentPrice > 0 && addQty > 0) ? Math.ceil(addQty * currentPrice * 0.003) : 0;
+        const dashRow = (label, value) =>
+            `<div class="stock-avg-row"><span>${label}</span><strong><em class="flat">${value}</em></strong></div>`;
+        avgPreview.hidden = false;
         if (ownedQty <= 0 || ownedAvg <= 0 || addQty <= 0 || currentPrice <= 0) {
-            avgPreview.hidden = true;
+            avgPreview.innerHTML =
+                dashRow("예상 평단가", "—") +
+                dashRow("예상 수익률 · 손익", "—") +
+                dashRow("매수 수수료", addFee > 0 ? `-${formatWon(addFee)} (0.3%)` : "—");
             return;
         }
         const totalQty = ownedQty + addQty;
         const oldCost = ownedQty * ownedAvg;
-        const newCost = oldCost + (addQty * currentPrice);
+        const newCost = oldCost + (addQty * currentPrice) + addFee;
         const newAvg = Math.round(newCost / totalQty);
         const avgDiffPct = ((newAvg - ownedAvg) * 100) / ownedAvg;
 
@@ -49,7 +56,8 @@ export function setupStockEnhancements() {
         avgPreview.hidden = false;
         avgPreview.innerHTML =
             `<div class="stock-avg-row"><span>예상 평단가</span><strong>${formatWon(ownedAvg)} → <em class="${avgTone}">${formatWon(newAvg)} (${avgDiffPct > 0 ? "+" : ""}${avgDiffPct.toFixed(1)}%)</em></strong></div>` +
-            `<div class="stock-avg-row"><span>예상 수익률 · 손익</span><strong>${oldReturnPct > 0 ? "+" : ""}${oldReturnPct.toFixed(1)}% → <em class="${profitTone}">${newReturnPct > 0 ? "+" : ""}${newReturnPct.toFixed(1)}% (${formatSignedWon(newProfit)})</em></strong></div>`;
+            `<div class="stock-avg-row"><span>예상 수익률 · 손익</span><strong>${oldReturnPct > 0 ? "+" : ""}${oldReturnPct.toFixed(1)}% → <em class="${profitTone}">${newReturnPct > 0 ? "+" : ""}${newReturnPct.toFixed(1)}% (${formatSignedWon(newProfit)})</em></strong></div>` +
+            `<div class="stock-avg-row"><span>매수 수수료</span><strong><em class="flat">-${formatWon(addFee)} (0.3%)</em></strong></div>`;
     }
 
     if (buyForm && qtyInput) {
@@ -57,6 +65,45 @@ export function setupStockEnhancements() {
         buyForm.addEventListener("click", () => window.setTimeout(updateAvgPreview, 0));
         buyForm.querySelector("[data-stock-order-percent]")?.addEventListener("input", () => window.setTimeout(updateAvgPreview, 0));
         updateAvgPreview();
+    }
+
+    // 매도 탭도 매수와 같은 형태의 예상 정보를 보여 준다. 평단가는 매도로 바뀌지 않는다.
+    const sellForm = sideDetail.querySelector("[data-stock-sell-form]");
+    const sellQtyInput = sellForm?.querySelector("[data-stock-order-quantity]");
+    const sellPreview = sellForm?.querySelector("[data-stock-sell-preview]");
+
+    function updateSellPreview() {
+        if (!sellPreview || !sellQtyInput) return;
+        const qty = Math.max(0, Math.floor(Number(sellQtyInput.value || 0)));
+        const gross = currentPrice * qty;
+        const fee = (currentPrice > 0 && qty > 0) ? Math.ceil(gross * 0.003) : 0;
+        const dashRow = (label, value) =>
+            `<div class="stock-avg-row"><span>${label}</span><strong><em class="flat">${value}</em></strong></div>`;
+        sellPreview.hidden = false;
+        if (ownedQty <= 0 || ownedAvg <= 0 || qty <= 0 || currentPrice <= 0 || qty > ownedQty) {
+            sellPreview.innerHTML =
+                dashRow("매도 후 보유", "—") +
+                dashRow("예상 실현손익", "—") +
+                dashRow("매도 수수료", "—");
+            return;
+        }
+        const net = Math.max(0, gross - fee);
+        const cost = ownedAvg * qty;
+        const profit = net - cost;
+        const pct = cost > 0 ? (profit * 100) / cost : 0;
+        const remaining = Math.max(0, ownedQty - qty);
+        sellPreview.hidden = false;
+        sellPreview.innerHTML =
+            `<div class="stock-avg-row"><span>매도 후 보유</span><strong>${remaining > 0 ? remaining.toLocaleString("ko-KR") + "주" : "전량 매도"} <em class="flat">(평단 ${formatWon(ownedAvg)} 유지)</em></strong></div>` +
+            `<div class="stock-avg-row"><span>예상 실현손익</span><strong><em class="${profit > 0 ? "up" : profit < 0 ? "down" : "flat"}">${formatSignedWon(profit)} (${pct > 0 ? "+" : ""}${pct.toFixed(1)}%)</em></strong></div>` +
+            `<div class="stock-avg-row"><span>매도 수수료</span><strong><em class="flat">-${formatWon(fee)} (0.3%)</em></strong></div>`;
+    }
+
+    if (sellForm && sellQtyInput) {
+        sellQtyInput.addEventListener("input", updateSellPreview);
+        sellForm.addEventListener("click", () => window.setTimeout(updateSellPreview, 0));
+        sellForm.querySelector("[data-stock-order-percent]")?.addEventListener("input", () => window.setTimeout(updateSellPreview, 0));
+        updateSellPreview();
     }
 
     const limitBox = sideDetail.querySelector("[data-stock-limit-box]");
@@ -246,8 +293,11 @@ export function setupStockEnhancements() {
         if (divTotalEl) {
             divTotalEl.textContent = formatWon(totalExpectedDiv);
         }
-        if (sectorMixEl && totalVal > 0 && byIndustry.size > 0) {
-            const sorted = Array.from(byIndustry.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4);
+        const industryRows = totalVal > 0
+            ? Array.from(byIndustry.entries()).sort((a, b) => b[1] - a[1])
+            : [];
+        if (sectorMixEl && industryRows.length > 0) {
+            const sorted = industryRows.slice(0, 4);
             const colors = ["#d8a64c", "#3b82f6", "#10b981", "#a855f7"];
             const segments = sorted.map(([name, val], i) => {
                 const pct = Math.max(1, Math.round((val * 100) / totalVal));
@@ -259,5 +309,6 @@ export function setupStockEnhancements() {
                 `<div class="stock-sector-bar">${segments.map((s) => `<span style="width:${s.pct}%;background:${s.color}" title="${s.name} ${s.pct}%"></span>`).join("")}</div>` +
                 `<div class="stock-sector-legend">${segments.map((s) => `<span><i style="background:${s.color}"></i>${s.name} <b>${s.pct}%</b></span>`).join("")}</div>`;
         }
+
     }
 }

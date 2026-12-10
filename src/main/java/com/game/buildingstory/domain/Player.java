@@ -38,6 +38,8 @@ public class Player {
     // 평판은 도시 해금, 칭호, 일부 기능 접근 조건에 쓰이는 성장 자원이다.
     private int reputation = 0;
     private String title = "첫 건물주";
+    // 플레이어가 직접 고른 표시용 칭호. 비어 있으면 평판 칭호(title)를 쓴다.
+    private String selectedTitle;
     private Long cumulativeDonation = 0L;
     private String rewardedBuildingMilestones = "";
     // 과거 구매 할인 이력이다. 기존 데이터 호환을 위해 컬럼은 유지하지만 신규 지원금 판정에는 사용하지 않는다.
@@ -337,6 +339,14 @@ public class Player {
 
     public void updateTitle(String title) {
         this.title = title;
+    }
+
+    public String getSelectedTitle() {
+        return selectedTitle;
+    }
+
+    public void selectTitle(String selectedTitle) {
+        this.selectedTitle = selectedTitle;
     }
 
     public boolean isEmployed() {

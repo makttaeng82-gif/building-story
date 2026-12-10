@@ -12,4 +12,6 @@ public interface StockLimitOrderRepository extends JpaRepository<StockLimitOrder
     List<StockLimitOrder> findByPlayerAndStockKeyOrderByIdDesc(Player player, String stockKey);
 
     long countByPlayer(Player player);
+
+    boolean existsByPlayerAndStockKeyAndOrderType(Player player, String stockKey, String orderType);
 }

@@ -18,4 +18,6 @@ public interface OwnedBuildingRepository extends JpaRepository<OwnedBuilding, Lo
     List<OwnedBuilding> findByPlayerAndCityOrderById(Player player, String city);
 
     long countByPlayerAndCity(Player player, String city);
+
+    long countByPlayer(Player player);
 }

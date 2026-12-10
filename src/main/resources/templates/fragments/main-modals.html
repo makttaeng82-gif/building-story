@@ -362,6 +362,77 @@
         </section>
     </div>
 
+    <dialog class="asset-flow-dialog title-dialog" id="title-dialog" data-title-dialog aria-labelledby="title-dialog-title">
+        <header class="asset-flow-header">
+            <div>
+                <span>TITLE COLLECTION</span>
+                <h2 id="title-dialog-title">칭호</h2>
+            </div>
+            <form method="dialog">
+                <button type="submit" class="asset-flow-close" aria-label="닫기">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+                </button>
+            </form>
+        </header>
+        <div class="asset-flow-body">
+            <section class="title-current">
+                <span>현재 칭호</span>
+                <strong th:text="${titleView.currentTitle}">첫 건물주</strong>
+                <p th:text="'다음 칭호 ' + ${titleView.nextTitle()} + ' · ' + ${titleView.nextProgressText()}">다음 칭호</p>
+            </section>
+
+            <h3 class="title-section-head">평판 칭호</h3>
+            <ul class="title-grid">
+                <li th:each="option : ${titleView.reputationTitles()}"
+                    th:classappend="${option.earned()} ? '' : ' is-locked'">
+                    <form method="post" action="/titles/select" th:if="${option.earned()}">
+                        <input type="hidden" name="title" th:value="${option.title()}">
+                        <input type="hidden" name="view" th:value="${viewMode}">
+                        <button type="submit" th:text="${option.title()}"
+                                th:classappend="${titleView.selectedTitle() == option.title()} ? ' is-current' : ''">칭호</button>
+                    </form>
+                    <span th:unless="${option.earned()}" th:text="${option.title()}">칭호</span>
+                    <small th:text="${option.description()}">조건</small>
+                </li>
+            </ul>
+
+            <h3 class="title-section-head">업적 칭호</h3>
+            <ul class="title-grid">
+                <li th:each="option : ${titleView.achievementTitles()}"
+                    th:classappend="${option.earned()} ? '' : ' is-locked'">
+                    <form method="post" action="/titles/select" th:if="${option.earned()}">
+                        <input type="hidden" name="title" th:value="${option.title()}">
+                        <input type="hidden" name="view" th:value="${viewMode}">
+                        <button type="submit" th:text="${option.title()}"
+                                th:classappend="${titleView.selectedTitle() == option.title()} ? ' is-current' : ''">칭호</button>
+                    </form>
+                    <span th:unless="${option.earned()}" th:text="${option.title()}">칭호</span>
+                    <small th:text="${option.description() + (option.progressText() != null ? ' · ' + option.progressText() : '')}">조건</small>
+                </li>
+            </ul>
+
+            <div class="title-footer-row">
+                <form method="post" action="/titles/select">
+                    <input type="hidden" name="title" value="">
+                    <input type="hidden" name="view" th:value="${viewMode}">
+                    <button type="submit" class="title-reset">기본 칭호 사용</button>
+                </form>
+                <span>업적 칭호는 플레이 기록으로 자동 달성됩니다.</span>
+            </div>
+
+            <h3 class="title-section-head">타임라인</h3>
+            <ul class="title-timeline" th:if="${!titleView.timeline().isEmpty()}">
+                <li th:each="entry : ${titleView.timeline()}">
+                    <time th:text="${entry.dateText()}">기존 기록</time>
+                    <strong th:text="${entry.title()}">칭호</strong>
+                    <em th:text="${entry.kind() == 'ACHIEVEMENT' ? '업적' : '평판'}">평판</em>
+                </li>
+            </ul>
+            <p class="title-empty" th:if="${titleView.timeline().isEmpty()}">아직 기록이 없습니다.</p>
+        </div>
+    </dialog>
+
     <dialog class="asset-flow-dialog auction-history-dialog" id="auction-history-dialog" aria-labelledby="auction-history-title">
         <header class="asset-flow-header auction-history-header">
             <div class="auction-history-titlebar">

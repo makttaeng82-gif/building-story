@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -370,6 +371,20 @@ public class StockService {
                 stockPriceText(totalDividendIncome),
                 stockPriceText(totalFees)
         );
+    }
+
+    /** 투자현황의 종목별·업종별 누적 값. 화면에서 범위를 바꿔 계산한다. */
+    public Map<String, StockPortfolioStat> portfolioStats(Player player) {
+        Map<String, StockPortfolioStat> stats = new HashMap<>();
+        stockTradeHistoryRepository.cumulativeStatsByStock(player).forEach(row ->
+                stats.put(row.getStockKey(), new StockPortfolioStat(
+                        row.getRealizedProfit() == null ? 0 : row.getRealizedProfit(),
+                        row.getDividendIncome() == null ? 0 : row.getDividendIncome(),
+                        row.getFees() == null ? 0 : row.getFees())));
+        return stats;
+    }
+
+    public record StockPortfolioStat(long realizedProfit, long dividendIncome, long fees) {
     }
 
     public String deposit(Player player, long amount) {

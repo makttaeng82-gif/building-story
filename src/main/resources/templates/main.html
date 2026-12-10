@@ -113,7 +113,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
             <div class="status-card">
                 <span>평판</span>
                 <strong th:text="${@gameService.reputationText(player.reputation)}">0</strong>
-                <small class="status-subline">칭호 <b th:text="${player.title}">칭호</b></small>
+                <small class="status-subline">칭호 <button type="button" class="title-open" data-title-open th:text="${titleView.currentTitle}">칭호</button></small>
                 <small class="status-subline" th:if="${nextCityUnlockSummary != null && !nextCityUnlockSummary.isBlank()}" th:text="${nextCityUnlockSummary}">다음 도시</small>
             </div>
             <div class="status-card date-card">
@@ -226,6 +226,9 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
         <main th:replace="~{fragments/main-company-panel :: companyPanel}"></main>
     </th:block>
 
+    <div class="title-promotion" data-title-promotion
+         th:if="${titleView.promotionText() != null && !titleView.promotionText().isBlank()}"
+         th:text="${titleView.promotionText()}" hidden>새 칭호</div>
     <div class="toast" id="toast" th:attr="data-action-notice=${notice},data-support-notice=${governmentSupportNotice}">
         <div class="toast-item">
             <p data-toast-message role="status" aria-atomic="true"></p>

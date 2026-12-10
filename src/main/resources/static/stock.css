@@ -689,6 +689,7 @@ html[data-stock-theme="light"] .view-stocks .topbar {
         flex: 1 0 412px;
         height: 412px;
     }
+
 }
 
 .view-stocks .stock-candle-chart.chart-panning,
@@ -980,6 +981,9 @@ html[data-stock-theme="light"] .view-stocks .topbar {
     .view-stocks .chart-candle-new,
     .view-stocks .chart-candles-shift .chart-candle,
     .view-stocks .chart-price-updated {
+        animation: none;
+    }
+    .view-stocks .stock-portfolio-drawer {
         animation: none;
     }
 }
@@ -2476,6 +2480,7 @@ html[data-stock-theme="dark"] .view-stocks .chart-signal-chip.tone-hot { color: 
 }
 
 .view-stocks .stock-holding-summary {
+    position: relative;
     padding: 18px 20px 14px;
     border-bottom: 1px solid var(--stock-line);
 }
@@ -2484,43 +2489,127 @@ html[data-stock-theme="dark"] .view-stocks .chart-signal-chip.tone-hot { color: 
     margin-top: 12px;
 }
 
-.view-stocks .stock-summary-more {
-    border-bottom: 1px solid var(--stock-line-soft);
-}
-
-.view-stocks .stock-summary-more summary {
+.view-stocks .stock-portfolio-actions {
     display: flex;
     align-items: center;
-    justify-content: center;
-    min-height: 34px;
+    gap: 6px;
+}
+
+.view-stocks .stock-portfolio-toggle {
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--stock-line);
+    border-radius: 6px;
+    background: transparent;
     color: var(--stock-muted);
     font-size: 11px;
     font-weight: 700;
-    cursor: pointer;
-    list-style: none;
 }
 
-.view-stocks .stock-summary-more summary::-webkit-details-marker {
-    display: none;
+.view-stocks .stock-portfolio-toggle.active {
+    border-color: var(--stock-blue);
+    color: var(--stock-blue);
 }
 
-.view-stocks .stock-summary-more summary::after {
-    width: 7px;
-    height: 7px;
-    margin: -3px 0 0 8px;
-    border-right: 1px solid currentColor;
-    border-bottom: 1px solid currentColor;
+.view-stocks .stock-portfolio-pick {
+    display: grid;
+    gap: 4px;
+    margin: 4px 0 8px;
+    color: var(--stock-muted);
+    font-size: 11px;
+}
+
+.view-stocks .stock-portfolio-pick select {
+    min-height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--stock-line);
+    border-radius: 6px;
+    background: var(--stock-surface-2);
+    color: var(--stock-text);
+    font: inherit;
+}
+
+.view-stocks .stock-portfolio-drawer {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 12px;
+    left: 12px;
+    z-index: 40;
+    padding: 10px 14px 12px;
+    border: 1px solid #c6a875;
+    border-radius: 8px;
+    background: var(--stock-surface);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+    animation: stockPortfolioDrop 160ms var(--motion-ease, ease-out);
+}
+
+.view-stocks .stock-portfolio-drawer::before {
     content: "";
+    position: absolute;
+    top: -6px;
+    right: 34px;
+    width: 10px;
+    height: 10px;
+    border-top: 1px solid #c6a875;
+    border-left: 1px solid #c6a875;
+    background: var(--stock-surface);
     transform: rotate(45deg);
 }
 
-.view-stocks .stock-summary-more[open] summary::after {
-    margin-top: 4px;
-    transform: rotate(225deg);
+.view-stocks .stock-portfolio-drawer dl {
+    margin: 0;
 }
 
-.view-stocks .stock-summary-more dl {
-    margin: 0;
+.view-stocks .stock-portfolio-drawer .stock-sector-mix {
+    margin-top: 8px;
+}
+
+.view-stocks .stock-portfolio-scopes {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.view-stocks .stock-portfolio-scopes button {
+    flex: 1;
+    min-height: 28px;
+    border: 1px solid var(--stock-line);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--stock-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.view-stocks .stock-portfolio-scopes button.active {
+    border-color: var(--stock-blue);
+    background: rgba(78, 161, 255, 0.08);
+    color: var(--stock-blue);
+}
+
+.view-stocks .stock-portfolio-industry-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+    align-items: baseline;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--stock-line-soft);
+    font-size: 12px;
+}
+
+.view-stocks .stock-portfolio-industry-row:last-child {
+    border-bottom: 0;
+}
+
+.view-stocks .stock-portfolio-industry-row em {
+    color: var(--stock-muted);
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+}
+
+@keyframes stockPortfolioDrop {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
 }
 
 .view-stocks .stock-holding-summary dl div {
@@ -2947,6 +3036,15 @@ html[data-stock-theme="light"] .view-stocks .stock-account-pause-notice {
     border-color: var(--stock-line);
     background: var(--stock-surface-2);
     color: var(--stock-muted);
+}
+
+.view-stocks .stock-order-preview.is-over {
+    border-color: var(--stock-red);
+    color: var(--stock-red);
+}
+
+.view-stocks .stock-account-dialog input.is-over {
+    border-color: var(--stock-red);
 }
 
 .view-stocks .stock-exchange-panel button[type="submit"] {
@@ -3441,7 +3539,24 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 .stock-avg-preview em { font-style: normal; }
 .stock-avg-preview em.up { color: #ef4444; }
 .stock-avg-preview em.down { color: #3b82f6; }
+.stock-avg-preview em.flat { color: var(--stock-muted); }
 
+/* 매수/매도/예약 패널을 같은 셀에 겹쳐 두어, 가장 높은 탭을 기준으로 높이를 고정한다. */
+.stock-order-panels {
+    display: grid;
+}
+.stock-order-panels > .stock-order-form,
+.stock-order-panels > .stock-limit-box {
+    grid-area: 1 / 1;
+    display: grid;
+    visibility: hidden;
+    pointer-events: none;
+}
+.stock-order-panels > .stock-order-form.active,
+.stock-order-panels > .stock-limit-box.active {
+    visibility: visible;
+    pointer-events: auto;
+}
 .stock-limit-box {
     display: none;
     margin-top: 0;
@@ -3455,6 +3570,23 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 .stock-limit-head {
     display: grid;
     gap: 2px;
+}
+.stock-limit-head-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+.stock-limit-count {
+    flex: none;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--stock-muted, #94a3b8);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.stock-limit-count.is-near {
+    color: #f59e0b;
 }
 .stock-limit-head strong {
     font-size: 12.5px;

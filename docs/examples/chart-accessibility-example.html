@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>차트 접근성 예시 · 건물주이야기</title>
+<style>
+    :root { color-scheme: dark; }
+    body { margin: 0; padding: 24px; background: #101722; color: #f3f6fa; font-family: "Malgun Gothic", sans-serif; }
+    .card { max-width: 900px; margin: 0 auto; padding: 20px 22px; border: 1px solid #2f3d4e; border-radius: 10px; background: #1b2532; }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    .kicker { color: #aab6c6; font-size: 11px; letter-spacing: .14em; font-weight: 800; }
+    .summary { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 14px 0 6px; padding: 10px 12px; border: 1px solid #2f3d4e; border-radius: 8px; background: #222e3d; font-size: 12px; }
+    .summary b { font-size: 14px; }
+    .up { color: #ff667a; }
+    .down { color: #4ea1ff; }
+    .muted { color: #aab6c6; }
+    .chart-wrap { position: relative; margin-top: 8px; }
+    svg { display: block; width: 100%; height: auto; border: 1px solid #2f3d4e; border-radius: 8px; background: #18212d; }
+    svg:focus-visible { outline: 2px solid #4ea1ff; outline-offset: 3px; }
+    .cursor-line { stroke: #f3f6fa; stroke-dasharray: 3 4; opacity: .8; }
+    .cursor-dot { fill: #f3f6fa; }
+    .live { margin: 10px 0 0; min-height: 20px; font-size: 13px; font-weight: 700; color: #4ea1ff; }
+    .hint { margin: 4px 0 0; font-size: 11.5px; color: #aab6c6; }
+    details { margin-top: 16px; border-top: 1px solid #2f3d4e; padding-top: 10px; }
+    summary { cursor: pointer; color: #4ea1ff; font-size: 12px; font-weight: 700; }
+    table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 5px 6px; border-bottom: 1px solid #2f3d4e; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: #aab6c6; font-weight: 700; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .note { margin-top: 18px; padding: 12px 14px; border-left: 3px solid #c6a875; background: #222e3d; font-size: 12px; line-height: 1.6; color: #dbe3ee; }
+    .note b { color: #ffd79a; }
+    code { color: #ffd79a; }
+</style>
+</head>
+<body>
+<div class="card">
+    <div class="kicker">ACCESSIBILITY EXAMPLE</div>
+    <h1>차트를 볼 수 없어도 같은 정보를 얻는 방법</h1>
+
+    <!-- 1) 눈에 보이는 요약 -->
+    <div class="summary" aria-hidden="true">
+        <span>최근 1년</span>
+        <span>8만4,812원 → <b>10만3,082원</b></span>
+        <span class="up">+21.5%</span>
+        <span class="muted">최고 10만6,450원</span>
+        <span class="muted">최저 8만4,812원</span>
+    </div>
+
+    <div class="chart-wrap">
+        <!-- 2) role=img + 요약 라벨 -->
+        <svg id="chart" viewBox="0 0 800 270" role="img" tabindex="0"
+             aria-label="바이트코어 최근 1년 주가. 8만4,812원에서 10만3,082원으로 21.5% 상승. 최고 10만6,450원, 최저 8만4,812원. 방향키로 봉별 값을 확인할 수 있습니다.">
+            <g stroke="#2f3d4e">
+                <line x1="40" y1="80" x2="780" y2="80"></line>
+                <line x1="40" y1="140" x2="780" y2="140"></line>
+                <line x1="40" y1="200" x2="780" y2="200"></line>
+            </g>
+            <polyline fill="none" stroke="#4ea1ff" stroke-width="2.5"
+                      points="40,216 107,192 174,204 241,168 308,144 375,180 442,204 509,192 576,156 643,132 710,156 780,83"></polyline>
+            <line id="cursor" class="cursor-line" x1="40" y1="30" x2="40" y2="252" hidden></line>
+            <circle id="dot" class="cursor-dot" r="4" cx="40" cy="216" hidden></circle>
+        </svg>
+    </div>
+
+    <!-- 3) 키보드 커서 + aria-live -->
+    <p class="live" id="live" aria-live="polite">← → 방향키로 봉을 선택하세요.</p>
+    <p class="hint">차트에 포커스한 뒤 방향키를 누르면 날짜·종가·등락을 읽어 줍니다.</p>
+
+    <!-- 4) 데이터 표 (접어 두고 필요할 때 펼침) -->
+    <details>
+        <summary>데이터 표로 보기</summary>
+        <table>
+            <caption class="visually-hidden">바이트코어 최근 1년 월별 종가</caption>
+            <thead><tr><th>기간</th><th>종가</th><th>등락</th></tr></thead>
+            <tbody>
+                <tr><td>2년 8/16</td><td>9만2,000원</td><td class="muted">-</td></tr>
+                <tr><td>2년 9/1</td><td>9만5,000원</td><td class="up">+3.3%</td></tr>
+                <tr><td>2년 9/15</td><td>9만3,000원</td><td class="down">-2.1%</td></tr>
+                <tr><td>2년 10/1</td><td>9만8,000원</td><td class="up">+5.4%</td></tr>
+                <tr><td>2년 10/15</td><td>10만1,000원</td><td class="up">+3.1%</td></tr>
+                <tr><td>2년 11/1</td><td>9만7,000원</td><td class="down">-4.0%</td></tr>
+                <tr><td>2년 11/15</td><td>9만4,000원</td><td class="down">-3.1%</td></tr>
+                <tr><td>2년 12/1</td><td>9만6,000원</td><td class="up">+2.1%</td></tr>
+                <tr><td>2년 12/15</td><td>10만원</td><td class="up">+4.2%</td></tr>
+                <tr><td>3년 1/1</td><td>10만3,000원</td><td class="up">+3.0%</td></tr>
+                <tr><td>3년 1/15</td><td>10만원</td><td class="down">-2.9%</td></tr>
+                <tr><td>3년 2/1</td><td>10만3,082원</td><td class="up">+3.1%</td></tr>
+            </tbody>
+        </table>
+    </details>
+
+    <div class="note">
+        <b>핵심 4가지</b><br>
+        1. 차트 위에 <b>요약 한 줄</b> — 시작·현재·등락·최고·최저.<br>
+        2. <code>role="img"</code> + <code>aria-label</code>에 같은 요약을 넣는다.<br>
+        3. <code>tabindex="0"</code> + 방향키 커서 + <code>aria-live</code>로 봉별 값을 읽어 준다.<br>
+        4. 같은 데이터를 표로도 제공한다(접어 두거나 화면에서만 숨김).
+    </div>
+</div>
+<script>
+    const points = [
+        { x: 40, y: 216, date: "2년 8/16", close: "9만2,000원", change: "기준" },
+        { x: 107, y: 192, date: "2년 9/1", close: "9만5,000원", change: "+3.3%" },
+        { x: 174, y: 204, date: "2년 9/15", close: "9만3,000원", change: "-2.1%" },
+        { x: 241, y: 168, date: "2년 10/1", close: "9만8,000원", change: "+5.4%" },
+        { x: 308, y: 144, date: "2년 10/15", close: "10만1,000원", change: "+3.1%" },
+        { x: 375, y: 180, date: "2년 11/1", close: "9만7,000원", change: "-4.0%" },
+        { x: 442, y: 204, date: "2년 11/15", close: "9만4,000원", change: "-3.1%" },
+        { x: 509, y: 192, date: "2년 12/1", close: "9만6,000원", change: "+2.1%" },
+        { x: 576, y: 156, date: "2년 12/15", close: "10만원", change: "+4.2%" },
+        { x: 643, y: 132, date: "3년 1/1", close: "10만3,000원", change: "+3.0%" },
+        { x: 710, y: 156, date: "3년 1/15", close: "10만원", change: "-2.9%" },
+        { x: 780, y: 83, date: "3년 2/1", close: "10만3,082원", change: "+3.1%" }
+    ];
+    const chart = document.getElementById("chart");
+    const cursor = document.getElementById("cursor");
+    const dot = document.getElementById("dot");
+    const live = document.getElementById("live");
+    let index = -1;
+    function show(next) {
+        index = (next + points.length) % points.length;
+        const point = points[index];
+        cursor.setAttribute("x1", point.x);
+        cursor.setAttribute("x2", point.x);
+        dot.setAttribute("cx", point.x);
+        dot.setAttribute("cy", point.y);
+        cursor.hidden = false;
+        dot.hidden = false;
+        live.textContent = `${point.date} · 종가 ${point.close} · ${point.change}`;
+    }
+    chart.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowRight") { event.preventDefault(); show(index + 1); }
+        if (event.key === "ArrowLeft") { event.preventDefault(); show(index < 0 ? points.length - 1 : index - 1); }
+        if (event.key === "Home") { event.preventDefault(); show(0); }
+        if (event.key === "End") { event.preventDefault(); show(points.length - 1); }
+    });
+    chart.addEventListener("focus", () => { if (index < 0) show(points.length - 1); });
+</script>
+</body>
+</html>

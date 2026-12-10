@@ -15,6 +15,10 @@ import java.util.Optional;
 public class StockLimitOrderService {
     private static final int MAX_ORDERS_PER_PLAYER = 15;
 
+    public int maxOrdersPerPlayer() {
+        return MAX_ORDERS_PER_PLAYER;
+    }
+
     private final StockLimitOrderRepository limitOrderRepository;
     private final PlayerRepository playerRepository;
     private final StockService stockService;
@@ -65,16 +69,25 @@ public class StockLimitOrderService {
         if (targetPrice <= 0L || quantity <= 0L) {
             return "목표가와 수량은 1 이상이어야 합니다";
         }
-        if (limitOrderRepository.countByPlayer(player) >= MAX_ORDERS_PER_PLAYER) {
-            return "예약 주문은 최대 " + MAX_ORDERS_PER_PLAYER + "건까지 등록 가능합니다";
+        long registered = limitOrderRepository.countByPlayer(player);
+        if (registered >= MAX_ORDERS_PER_PLAYER) {
+            return "예약 주문은 최대 " + MAX_ORDERS_PER_PLAYER + "건까지 등록 가능합니다 · 등록 " + registered
+                    + "건, 기존 예약을 취소한 뒤 다시 시도하세요";
         }
         StockSpec spec = specOpt.get();
-        if (!StockLimitOrder.TYPE_BUY_LIMIT.equals(orderType) && stockService.ownedQuantity(player, stockKey) <= 0L) {
-            return "보유 수량이 있어야 익절/손절 예약을 등록할 수 있습니다";
+        if (limitOrderRepository.existsByPlayerAndStockKeyAndOrderType(player, spec.key(), orderType)) {
+            return "이미 이 종목에 같은 유형의 예약이 있습니다 · 기존 예약을 취소한 뒤 다시 등록하세요";
         }
-        long currentPrice = stockService.currentPriceForKey(player, stockKey);
         boolean buyLimit = StockLimitOrder.TYPE_BUY_LIMIT.equals(orderType);
         boolean takeProfit = StockLimitOrder.TYPE_TAKE_PROFIT.equals(orderType);
+        long ownedQuantity = stockService.ownedQuantity(player, stockKey);
+        if (!buyLimit && ownedQuantity <= 0L) {
+            return "보유 수량이 있어야 익절/손절 예약을 등록할 수 있습니다";
+        }
+        if (!buyLimit && quantity > ownedQuantity) {
+            return "보유 수량(" + ownedQuantity + "주)보다 많이 예약할 수 없습니다";
+        }
+        long currentPrice = stockService.currentPriceForKey(player, stockKey);
         // 반대편 목표가는 다음 날 바로 체결된다. 그런 주문은 예약이 아니라 즉시 주문과 같으므로 막는다.
         if (buyLimit && targetPrice >= currentPrice) {
             return "목표가가 현재가(" + priceText(currentPrice) + ") 이상입니다 · 즉시 체결되는 주문은 예약으로 등록할 수 없습니다";

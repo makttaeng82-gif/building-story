@@ -5,6 +5,7 @@ import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.service.GameService;
+import com.game.buildingstory.service.TitleService;
 import com.game.buildingstory.service.StockNewsArticleView;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -43,6 +44,8 @@ public class GameController {
     private final MonthlyAssetFlow monthlyAssetFlow;
     private final AchievementBook achievementBook;
     private final com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService;
+    private final MoneyText moneyText;
+    private final TitleService titleService;
 
     public GameController(
             GameService gameService,
@@ -50,7 +53,9 @@ public class GameController {
             InfoPageModelAssembler infoPageModelAssembler,
             MonthlyAssetFlow monthlyAssetFlow,
             AchievementBook achievementBook,
-            com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService
+            com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService,
+            MoneyText moneyText,
+            TitleService titleService
     ) {
         this.gameService = gameService;
         this.mainPageModelAssembler = mainPageModelAssembler;
@@ -58,6 +63,8 @@ public class GameController {
         this.monthlyAssetFlow = monthlyAssetFlow;
         this.achievementBook = achievementBook;
         this.stockLimitOrderService = stockLimitOrderService;
+        this.moneyText = moneyText;
+        this.titleService = titleService;
     }
 
     @GetMapping("/")
@@ -418,6 +425,24 @@ public class GameController {
         return "redirect:/main";
     }
 
+    @PostMapping("/titles/select")
+    public String selectTitle(@RequestParam(defaultValue = "") String title,
+                              @RequestParam(required = false) String view,
+                              HttpSession session, RedirectAttributes redirectAttributes) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", titleService.select(playerId, title));
+        if ("stocks".equals(view)) {
+            return "redirect:/main?view=stocks";
+        }
+        if ("company".equals(view)) {
+            return "redirect:/main?view=company";
+        }
+        return "redirect:/main";
+    }
+
     @PostMapping("/stocks/account/deposit")
     @ResponseBody
     public Map<String, String> depositSecuritiesCash(@RequestParam long amount, @RequestParam(required = false) String stockKey,
@@ -448,7 +473,7 @@ public class GameController {
         Player player = gameService.player(playerId);
         return Map.of(
                 "notice", notice,
-                "cash", String.format("%,d원", player.getCash()),
+                "cash", moneyText.format(player.getCash()),
                 "cashRaw", String.valueOf(player.getCash()),
                 "securitiesCash", gameService.stockMoneyText(player.getSecuritiesCash()),
                 "securitiesCashRaw", String.valueOf(player.getSecuritiesCash()),

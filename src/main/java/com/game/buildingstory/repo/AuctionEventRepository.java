@@ -21,4 +21,8 @@ public interface AuctionEventRepository extends JpaRepository<AuctionEvent, Long
 
     /** 경매 기록 화면에 쓸 최근 20건. */
     List<AuctionEvent> findTop20ByPlayerOrderByIdDesc(Player player);
+
+    long countByPlayer(Player player);
+
+    long countByPlayerAndSuccessfulTrue(Player player);
 }

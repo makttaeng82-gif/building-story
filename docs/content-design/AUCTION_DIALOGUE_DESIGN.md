@@ -6,7 +6,7 @@
 
 ## 1. 지금 경매의 문제
 
-현재 구현([AuctionService.java](../src/main/java/com/game/buildingstory/service/AuctionService.java)):
+현재 구현([AuctionService.java](../../src/main/java/com/game/buildingstory/service/AuctionService.java)):
 
 | 항목 | 현재 값 |
 |---|---|
@@ -25,7 +25,7 @@
 
 ## 2. 방향: 확률 대신 '읽고 올리는 경쟁'
 
-역제안 시스템([SpecialLeaseService.java](../src/main/java/com/game/buildingstory/service/SpecialLeaseService.java))이 재미있는 이유는 **상대의 반응을 보고 다음 수를 정하기 때문**이다. 경매도 같은 구조로 바꾼다.
+역제안 시스템([SpecialLeaseService.java](../../src/main/java/com/game/buildingstory/service/SpecialLeaseService.java))이 재미있는 이유는 **상대의 반응을 보고 다음 수를 정하기 때문**이다. 경매도 같은 구조로 바꾼다.
 
 - 확률 판정을 없앤다. 이기고 지는 것은 **경쟁자의 예산 상한**으로 결정된다.
 - 경쟁자는 이름·자금력·말투가 있고, 라운드마다 대사를 한다.
@@ -92,7 +92,7 @@
 | 30(최대) | 100% | 없음 |
 
 - 배치 비서가 없으면 힌트 없음. 행동 단서(§4-4)만 남는다.
-- 도시당 배치 비서는 1명이다([OwnedSecretary.assignedCity](../src/main/java/com/game/buildingstory/domain/OwnedSecretary.java)). 관리직원은 별개 기능이므로 정보 힌트를 주지 않는다.
+- 도시당 배치 비서는 1명이다([OwnedSecretary.assignedCity](../../src/main/java/com/game/buildingstory/domain/OwnedSecretary.java)). 관리직원은 별개 기능이므로 정보 힌트를 주지 않는다.
 
 ### 4-3. 무리 입찰
 
@@ -110,7 +110,7 @@
 
 ### 4-5. 대사
 
-역제안 방식([pickDialogue](../src/main/java/com/game/buildingstory/service/SpecialLeaseService.java))과 같이 **상황별 문장 풀에서 무작위 선택**하고, 금액·라운드는 문장에 삽입한다.
+역제안 방식([pickDialogue](../../src/main/java/com/game/buildingstory/service/SpecialLeaseService.java))과 같이 **상황별 문장 풀에서 무작위 선택**하고, 금액·라운드는 문장에 삽입한다.
 
 - 축: 유형(3) × 상태(7: 소개 / 첫 입찰 / 재입찰 / 흔들림 / 포기 / **경쟁자끼리 겨루기** / 결과) × 변형 3개 = 63줄.
 - 같은 경매 안에서 같은 문장을 연속 사용하지 않는다(직전 사용 문장 제외).
@@ -154,13 +154,13 @@
 
 - `AuctionEvent` 필드 추가: `round`, `currentPrice`, `topBidderKey`, `participationFeePaid`, `log`. 기존 `selectedRate`·`successChance`는 레거시 행 호환용으로 남긴다.
 - 새 엔티티 `AuctionBidder`: 이름, 유형, 상한, 성향, 무리 입찰 사용 여부, 포기 여부.
-- [AuctionService](../src/main/java/com/game/buildingstory/service/AuctionService.java): `start`, `raise`, `pass`, `withdraw`, `advanceUntilPlayer` 추가. 기존 `bid(rate)`는 레거시 전용으로 유지.
+- [AuctionService](../../src/main/java/com/game/buildingstory/service/AuctionService.java): `start`, `raise`, `pass`, `withdraw`, `advanceUntilPlayer` 추가. 기존 `bid(rate)`는 레거시 전용으로 유지.
 - `Random`을 주입 가능하게 바꿔 테스트에서 고정 시드 사용.
 
 ### 2단계 — 화면
 
-- [main-modals.html](../src/main/resources/templates/fragments/main-modals.html) 경매 섹션을 대화 패널로 교체.
-- [app.js](../src/main/resources/static/app.js)의 20초 자동 취소는 `round == null`인 레거시 경매에만 적용.
+- [main-modals.html](../../src/main/resources/templates/fragments/main-modals.html) 경매 섹션을 대화 패널로 교체.
+- [app.js](../../src/main/resources/static/app.js)의 20초 자동 취소는 `round == null`인 레거시 경매에만 적용.
 - 컨트롤러: `/auctions/{id}/raise`, `/pass`, `/withdraw`.
 
 ### 3단계 — 콘텐츠와 조정

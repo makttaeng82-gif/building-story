@@ -14,8 +14,6 @@ import java.util.Random;
 @Component
 public class CompanySpecialEventCatalog {
     public enum SpecialType {
-        EARNINGS_UP("어닝 서프라이즈"),
-        EARNINGS_DOWN("어닝 쇼크"),
         PRODUCT_BOOM("신제품 대호황"),
         DISASTER("대형 설비 사고"),
         OWNER_CRISIS("초대형 오너리스크");
@@ -61,12 +59,6 @@ public class CompanySpecialEventCatalog {
 
     private Definition definition(SpecialType type) {
         return switch (type) {
-            case EARNINGS_UP -> new Definition("어닝 서프라이즈", "분기 순이익이 시장 예상을 크게 웃돌았다.",
-                    "일회성 요인을 제외해도 이익 개선 폭이 컸다고 밝혔다.",
-                    StockNewsDirection.POSITIVE, 800, new StockCompanyFinancialEffect(600, 0, 300, 0));
-            case EARNINGS_DOWN -> new Definition("어닝 쇼크", "분기 순이익이 시장 예상을 크게 밑돌았다.",
-                    "원가 상승과 일회성 비용이 겹쳤다고 설명했다.",
-                    StockNewsDirection.NEGATIVE, -850, new StockCompanyFinancialEffect(-500, 200, -300, 0));
             case PRODUCT_BOOM -> new Definition("신제품 대호황", "신제품 초기 판매가 예상을 크게 웃돌고 있다.",
                     "주요 채널에서 재고가 빠르게 소진되고 있다고 밝혔다.",
                     StockNewsDirection.POSITIVE, 700, new StockCompanyFinancialEffect(700, 0, 0, 0));

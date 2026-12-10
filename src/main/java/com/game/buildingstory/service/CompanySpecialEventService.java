@@ -1,8 +1,6 @@
 package com.game.buildingstory.service;
 
-import com.game.buildingstory.domain.ListedCompany;
 import com.game.buildingstory.domain.Player;
-import com.game.buildingstory.repo.ListedCompanyRepository;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,18 +12,16 @@ import java.util.Random;
  * 2년에 한 번, 기업 하나에만 초대형 이벤트를 발행한다.
  *
  * <p>일반 뉴스 상한과 분리된 가격 충격을 쓰며, 기업별 2년 쿨다운만 적용한다.
- * 어닝 발표가 가까우면 어닝 유형, 아니면 제품·사고·오너리스크 유형을 고른다.</p>
+ * 어닝은 실제 정산 서프라이즈가 담당하므로 이 서비스는 제품·사고·오너리스크만 다룬다.</p>
  */
 @Service
 @Transactional
 public class CompanySpecialEventService {
     private static final int COOLDOWN_DAYS = 730;
     private static final int TRIGGER_CHANCE_PERCENT = 3;
-    private static final int EARNINGS_WINDOW_DAYS = 15;
 
     private final StockUniverseService stockUniverseService;
     private final StockNewsArticleRepository articleRepository;
-    private final ListedCompanyRepository listedCompanyRepository;
     private final StockCompanyNewsService newsService;
     private final CompanySpecialEventCatalog catalog;
     private final Random random = new Random();
@@ -33,13 +29,11 @@ public class CompanySpecialEventService {
     public CompanySpecialEventService(
             StockUniverseService stockUniverseService,
             StockNewsArticleRepository articleRepository,
-            ListedCompanyRepository listedCompanyRepository,
             StockCompanyNewsService newsService,
             CompanySpecialEventCatalog catalog
     ) {
         this.stockUniverseService = stockUniverseService;
         this.articleRepository = articleRepository;
-        this.listedCompanyRepository = listedCompanyRepository;
         this.newsService = newsService;
         this.catalog = catalog;
     }
@@ -80,23 +74,12 @@ public class CompanySpecialEventService {
     }
 
     private void publish(Player player, StockSpec stock) {
-        boolean earningsWindow = listedCompanyRepository.findByPlayerAndStockKey(player, stock.key())
-                .map(ListedCompany::getNextEarningsElapsedDay)
-                .map(day -> day - player.getElapsedDays() <= EARNINGS_WINDOW_DAYS)
-                .orElse(false);
-        CompanySpecialEventCatalog.SpecialType type;
-        if (earningsWindow) {
-            type = random.nextBoolean()
-                    ? CompanySpecialEventCatalog.SpecialType.EARNINGS_UP
-                    : CompanySpecialEventCatalog.SpecialType.EARNINGS_DOWN;
-        } else {
-            CompanySpecialEventCatalog.SpecialType[] types = {
-                    CompanySpecialEventCatalog.SpecialType.PRODUCT_BOOM,
-                    CompanySpecialEventCatalog.SpecialType.DISASTER,
-                    CompanySpecialEventCatalog.SpecialType.OWNER_CRISIS
-            };
-            type = types[random.nextInt(types.length)];
-        }
+        CompanySpecialEventCatalog.SpecialType[] types = {
+                CompanySpecialEventCatalog.SpecialType.PRODUCT_BOOM,
+                CompanySpecialEventCatalog.SpecialType.DISASTER,
+                CompanySpecialEventCatalog.SpecialType.OWNER_CRISIS
+        };
+        CompanySpecialEventCatalog.SpecialType type = types[random.nextInt(types.length)];
         newsService.publishSpecial(player, catalog.definition(stock, type, random));
     }
 }

@@ -53,7 +53,7 @@ final class ProductLifecycleProcess {
                 products.set(index, product.withStage(DECLINE, update + 2 * UPDATES_PER_YEAR));
             } else {
                 products.set(index, new Product(RETIRED, product.shareBasisPoints(), Integer.MAX_VALUE, 4));
-                products.add(successor(product));
+                products.add(successor(product, update));
             }
         }
     }
@@ -76,7 +76,7 @@ final class ProductLifecycleProcess {
         return totalShare == 0 ? 0 : Math.clamp(weighted / totalShare, -300, 300);
     }
 
-    private Product successor(Product retired) {
+    private Product successor(Product retired, int update) {
         int roll = random.nextInt(100);
         int multiplier;
         int growthYears;
@@ -98,7 +98,7 @@ final class ProductLifecycleProcess {
         }
         int share = Math.clamp(retired.shareBasisPoints() * multiplier / 100, 1_000, 6_000);
         int stage = multiplier >= 105 ? GROWTH : multiplier == 50 ? DECLINE : MATURE;
-        int next = switch (stage) {
+        int next = update + switch (stage) {
             case GROWTH -> growthYears * UPDATES_PER_YEAR;
             case MATURE -> 4 * UPDATES_PER_YEAR;
             default -> UPDATES_PER_YEAR;

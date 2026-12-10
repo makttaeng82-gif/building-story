@@ -170,8 +170,26 @@ public class ProductLifecycleService {
         repository.save(new PlayerProductState(
                 player, retired.getStockKey(), key, name, retired.getCategory(),
                 shareBasisPoints, stage, outcome.name(), today, nextStageDay));
+        normalizeShares(player, retired.getStockKey());
         activityService.record(player, retired.getStockKey(), "제품",
                 name + " 출시", outcome.label() + " 평가를 받고 있다.", today);
+    }
+
+    private void normalizeShares(Player player, String stockKey) {
+        List<PlayerProductState> active = repository.findByPlayerAndStockKeyAndActiveTrueOrderById(player, stockKey);
+        int total = active.stream().mapToInt(PlayerProductState::getShareBasisPoints).sum();
+        if (total <= 0) {
+            return;
+        }
+        int allocated = 0;
+        for (int index = 0; index < active.size(); index++) {
+            PlayerProductState state = active.get(index);
+            int share = index == active.size() - 1
+                    ? 10_000 - allocated
+                    : (int) Math.round(state.getShareBasisPoints() * 10_000.0 / total);
+            state.updateShareBasisPoints(share);
+            allocated += share;
+        }
     }
 
     private Outcome rollOutcome() {

@@ -69,6 +69,7 @@
                                 <span class="stock-brand-mark" th:style="'--brand:' + ${@companyBrandCatalog.color(stock.key())}"
                                       th:text="${@companyBrandCatalog.monogram(stock.key())}">BC</span>
                                 <strong th:text="${stock.name()}">회사</strong>
+                                <b class="stock-new-badge" th:if="${@companyMilestoneService.isNewListing(player, stock.key())}">NEW</b>
                                 <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
                             </span>
                             <small th:text="${stock.industry()}">업종</small>
@@ -99,7 +100,7 @@
 
                 <section class="stock-company-insight" aria-label="기업 상세 정보">
                     <div class="stock-company-overview-block">
-                        <button type="button" class="company-activity-open" data-company-activity-open>활동·연혁</button>
+                        <button type="button" class="company-activity-open" data-company-activity-open>기업 정보</button>
                         <header><span>COMPANY</span><h3>기업 개요</h3></header>
                         <dl class="stock-company-profile-grid">
                             <div><dt>대표</dt><dd th:text="${quote.companyDetail().chiefExecutive()}">대표자</dd></div>
@@ -761,6 +762,7 @@
             </form>
         </header>
         <div class="asset-flow-body">
+            <p class="company-activity-summary" th:text="${companyProductSummary}">제품 2 · 성장 1 · 성숙 1</p>
             <section class="company-activity-section" th:if="${companyProducts != null && !companyProducts.isEmpty()}">
                 <h3>제품</h3>
                 <div class="company-product-chips">

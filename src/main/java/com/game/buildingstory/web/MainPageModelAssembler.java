@@ -145,9 +145,22 @@ public class MainPageModelAssembler {
             companyMilestoneService.ensureHistory(player, selectedStockKey);
             model.addAttribute("companyActivities", companyActivityService.recent(player, selectedStockKey));
             model.addAttribute("companyTimeline", companyActivityService.timeline(player, selectedStockKey));
-            model.addAttribute("companyChainStage", companyEventChainService.stageText(player, selectedStockKey));
+            String companyChainStage = companyEventChainService.stageText(player, selectedStockKey);
+            var companyProducts = productLifecycleService.products(player, selectedStockKey);
+            long growthProducts = companyProducts.stream().filter(product -> "성장".equals(product.stageLabel())).count();
+            long matureProducts = companyProducts.stream().filter(product -> "성숙".equals(product.stageLabel())).count();
+            long decliningProducts = companyProducts.stream().filter(product -> "단종 수순".equals(product.stageLabel())).count();
+            String productSummary = companyProducts.isEmpty()
+                    ? "제품 없음"
+                    : "제품 " + companyProducts.size() + " · 성장 " + growthProducts + " · 성숙 " + matureProducts
+                    + (decliningProducts > 0 ? " · 단종 " + decliningProducts : "");
+            if (companyChainStage != null) {
+                productSummary += " · 사건 " + companyChainStage;
+            }
+            model.addAttribute("companyChainStage", companyChainStage);
             model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, selectedStockKey));
-            model.addAttribute("companyProducts", productLifecycleService.products(player, selectedStockKey));
+            model.addAttribute("companyProducts", companyProducts);
+            model.addAttribute("companyProductSummary", productSummary);
             model.addAttribute("selectedStockActiveNews", selectedStockActiveNews);
             model.addAttribute("stockRisingCount", stockQuotes.stream().filter(quote -> quote.changePercent() > 0).count());
             model.addAttribute("stockFallingCount", stockQuotes.stream().filter(quote -> quote.changePercent() < 0).count());

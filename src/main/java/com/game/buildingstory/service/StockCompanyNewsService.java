@@ -82,7 +82,7 @@ public class StockCompanyNewsService {
     public void afterPriceUpdate(Player player) {
         activeArticles(player).forEach(article -> article.consumePriceRefresh(player.getElapsedDays()));
         resolveDueArticles(player);
-        if (activeArticles(player).size() < MAX_ACTIVE_EVENTS
+        if (activeNormalArticleCount(player) < MAX_ACTIVE_EVENTS
                 && random.nextInt(100) < PUBLICATION_CHANCE_PERCENT) {
             publishRandomArticle(player);
         }
@@ -124,6 +124,14 @@ public class StockCompanyNewsService {
     /** 새 기사·체인을 시작할 여유가 있는지 판단할 때 쓴다. */
     public int activeArticleCount(Player player) {
         return activeArticles(player).size();
+    }
+
+    /** 일반 뉴스 슬롯만 센다. 체인·초대형은 별도 슬롯으로 취급한다. */
+    public int activeNormalArticleCount(Player player) {
+        return (int) activeArticles(player).stream()
+                .filter(article -> !article.isSpecialEvent())
+                .filter(article -> article.getEventKey() == null || !article.getEventKey().contains("-chain-"))
+                .count();
     }
 
     public int maxActiveEvents() {

@@ -110,9 +110,6 @@ public class CompanyEventChainService {
         if (chainRepository.countByPlayerAndActiveTrue(player) >= MAX_ACTIVE_CHAINS) {
             return;
         }
-        if (newsService.activeArticleCount(player) >= newsService.maxActiveEvents()) {
-            return;
-        }
         if (random.nextInt(100) >= START_CHANCE_PERCENT) {
             return;
         }

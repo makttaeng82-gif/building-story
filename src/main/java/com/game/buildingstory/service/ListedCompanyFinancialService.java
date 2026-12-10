@@ -39,7 +39,7 @@ public class ListedCompanyFinancialService {
     private final StockDividendService stockDividendService;
     private final StockNewsArticleRepository newsRepository;
     private final NpcCompanyListingRepository npcListingRepository;
-    private final CompanyMilestoneService companyMilestoneService;
+    private final CompanyActivityService companyActivityService;
     private final ProductLifecycleService productLifecycleService;
 
     public ListedCompanyFinancialService(
@@ -54,7 +54,7 @@ public class ListedCompanyFinancialService {
             StockDividendService stockDividendService,
             StockNewsArticleRepository newsRepository,
             NpcCompanyListingRepository npcListingRepository,
-            CompanyMilestoneService companyMilestoneService,
+            CompanyActivityService companyActivityService,
             ProductLifecycleService productLifecycleService
     ) {
         this.listedCompanyService = listedCompanyService;
@@ -68,7 +68,7 @@ public class ListedCompanyFinancialService {
         this.stockDividendService = stockDividendService;
         this.newsRepository = newsRepository;
         this.npcListingRepository = npcListingRepository;
-        this.companyMilestoneService = companyMilestoneService;
+        this.companyActivityService = companyActivityService;
         this.productLifecycleService = productLifecycleService;
     }
 
@@ -260,12 +260,17 @@ public class ListedCompanyFinancialService {
         int industryImpact = company.consumeIndustryRevenueImpactBasisPoints();
         int companyRevenueImpact = company.consumeCompanyRevenueImpactBasisPoints();
         int companyExpenseImpact = company.consumeCompanyOperatingExpenseImpactBasisPoints();
+        // 아주 드물게 일회성 대형 손익이 발생해 예상과 크게 다른 분기가 만들어진다.
+        int oneTimeShockBasisPoints = random.nextInt(1_000) < 50
+                ? (random.nextBoolean() ? 1 : -1) * random.nextInt(1_000, 2_501)
+                : 0;
         int revenueGrowthBasisPoints = Math.max(
                 -9_000,
                 annualGrowth / 4 + noise + industryImpact + companyRevenueImpact
-                        + regimeImpact.revenueBasisPoints()
+                        + regimeImpact.revenueBasisPoints() + oneTimeShockBasisPoints
         );
-        long revenue = scale(company.getQuarterlyRevenue(), 10_000 + revenueGrowthBasisPoints);
+        long baseRevenue = scale(company.getQuarterlyRevenue(), 10_000 + revenueGrowthBasisPoints - oneTimeShockBasisPoints);
+        long revenue = scale(baseRevenue, 10_000 + oneTimeShockBasisPoints);
         long costAdjustment = scale(revenue, costs.revenueCostBasisPoints());
         long grossProfit = scale(revenue, company.getGrossMarginBasisPoints()) - costAdjustment;
         long costOfRevenue = revenue - grossProfit;
@@ -302,7 +307,7 @@ public class ListedCompanyFinancialService {
         long earningsPerShare = netIncome / company.getIssuedShares();
         int earningsSurpriseBasisPoints = ratioBasisPoints(netIncome - company.getExpectedNetIncome(), Math.abs(company.getExpectedNetIncome()));
 
-        long nextExpectedRevenue = scale(revenue, 10_000 + annualGrowth / 4);
+        long nextExpectedRevenue = scale(baseRevenue, 10_000 + annualGrowth / 4);
         long nextExpectedNetIncome = expectedNetIncome(nextExpectedRevenue, company, endingDebt, 0, nextCosts);
         int nextEarningsElapsedDay = FiscalQuarter.nextQuarterStartElapsedDay(player);
 
@@ -343,6 +348,8 @@ public class ListedCompanyFinancialService {
         }
         report.recordAppliedDividendPolicy(appliedPayout, payout.cashLimited());
         reportRepository.save(report);
+        long reportedExpectedRevenue = company.getExpectedRevenue();
+        long reportedExpectedNetIncome = company.getExpectedNetIncome();
         company.applyQuarterlySettlement(
                 fiscalPeriodIndex,
                 revenue,
@@ -361,6 +368,37 @@ public class ListedCompanyFinancialService {
         if (listingDayForPolicyReview != null) {
             reviewDividendPolicy(player, company, report, profile.dividendPayoutBasisPoints(), listingDayForPolicyReview);
         }
+        recordEarningsActivity(player, company, fiscalPeriodIndex, revenue, operatingProfit, netIncome,
+                reportedExpectedRevenue, reportedExpectedNetIncome,
+                earningsSurpriseBasisPoints, nextExpectedRevenue, nextExpectedNetIncome);
+    }
+
+    private void recordEarningsActivity(
+            Player player, ListedCompany company, int fiscalPeriodIndex,
+            long revenue, long operatingProfit, long netIncome,
+            long expectedRevenue, long expectedNetIncome,
+            int surpriseBasisPoints, long nextExpectedRevenue, long nextExpectedNetIncome
+    ) {
+        String period = FiscalQuarter.fiscalYear(fiscalPeriodIndex) + "년 "
+                + FiscalQuarter.quarter(fiscalPeriodIndex) + "분기";
+        boolean big = Math.abs(surpriseBasisPoints) >= 2_500;
+        String title = big
+                ? (surpriseBasisPoints > 0 ? "어닝 서프라이즈" : "어닝 쇼크")
+                : "분기 실적 발표";
+        String body = period + " · 매출 " + won(revenue) + " · 영업이익 " + won(operatingProfit)
+                + " · 순이익 " + won(netIncome)
+                + " · 예상 대비 " + signedPercent(surpriseBasisPoints)
+                + " / 다음 분기 가이던스 매출 " + won(nextExpectedRevenue)
+                + " · 순이익 " + won(nextExpectedNetIncome);
+        companyActivityService.record(player, company.getStockKey(), "실적", title, body, player.getElapsedDays());
+    }
+
+    private String won(long value) {
+        return String.format("%,d원", value);
+    }
+
+    private String signedPercent(int basisPoints) {
+        return String.format("%+.1f%%", basisPoints / 100.0);
     }
 
     private void reviewDividendPolicy(Player player, ListedCompany company, ListedCompanyQuarterlyReport report,
@@ -479,7 +517,6 @@ public class ListedCompanyFinancialService {
             ));
             previousRevenue = result.revenue();
         }
-        companyMilestoneService.recordFirstEarnings(player, company);
     }
 
     private long expectedNetIncome(long revenue, ListedCompany company, long debt) {

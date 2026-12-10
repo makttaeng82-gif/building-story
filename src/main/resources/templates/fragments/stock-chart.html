@@ -11,6 +11,7 @@
                   th:text="${@companyBrandCatalog.monogram(stock.key())}">BC</span>
             <h2 th:text="${stock.name()}">회사명</h2>
             <b class="stock-new-badge" th:if="${companyListingNew}">NEW</b>
+            <span class="stock-chain-stage" th:if="${companyChainStage != null}" th:text="${companyChainStage}">수주 2/3</span>
             <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
         </div>
         <p th:text="${stock.description()}">회사 설명</p>

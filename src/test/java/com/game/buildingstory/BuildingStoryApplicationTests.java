@@ -345,7 +345,7 @@ class BuildingStoryApplicationTests {
 		assertThat(stockHtml).contains(
 				"1년 1월 1일",
 				"data-stock-market-overview", "상승 / 하락 / 보합", "시장이슈",
-				"stock-portfolio-toggle", "포트폴리오", "stock-brand-mark", "company-product-chips", "data-company-activity-open", "company-activity-dialog", "data-market-buy-limit",
+				"stock-portfolio-toggle", "포트폴리오", "stock-brand-mark", "company-product-chips", "company-activity-summary", "기업 정보", "data-company-activity-open", "company-activity-dialog", "data-market-buy-limit",
 				"3조원", "실적 발표 D-", "모델 적정가", "시가총액", "내 지분", "중립",
 				"기업 개요", "한도윤", "최근 4분기", "재무·가치평가", "PER", "PBR",
 				"배당성향", "최근 주당배당", "예상 주당배당", "내 예상배당금", "stock-news-new", "NEW",
@@ -2604,6 +2604,8 @@ class BuildingStoryApplicationTests {
 			var active = playerProductStateRepository
 					.findByPlayerAndStockKeyAndActiveTrueOrderById(player, stock.key());
 			assertThat(active).as(stock.name() + " active products").hasSize(2);
+			assertThat(active.stream().mapToInt(state -> state.getShareBasisPoints()).sum())
+					.as(stock.name() + " share sum").isEqualTo(10_000);
 			int adjustment = productLifecycleService.growthAdjustmentBasisPoints(player, stock.key());
 			assertThat(adjustment).isBetween(-300, 300);
 			String products = active.stream()
@@ -2671,6 +2673,71 @@ class BuildingStoryApplicationTests {
 		companyMilestoneService.ensureHistory(player, "player-company");
 		assertThat(companyMilestoneRepository.findByPlayerAndStockKeyAndKind(
 				player, "player-company", "LISTING")).isEmpty();
+	}
+
+	@Test
+	@Transactional
+	void earningsSurpriseFrequencyOverTwentyYears() {
+		Player player = playerRepository.save(new Player("earnings-frequency-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		for (int day = 0; day < 20 * 365; day++) {
+			player.advanceDay();
+			listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
+		}
+
+		var reports = listedCompanyQuarterlyReportRepository.findAll();
+		long big = reports.stream()
+				.filter(report -> Math.abs(report.getEarningsSurpriseBasisPoints()) >= 2_500)
+				.count();
+		int maxSurprise = reports.stream()
+				.mapToInt(report -> Math.abs(report.getEarningsSurpriseBasisPoints()))
+				.max().orElse(0);
+		long over10 = reports.stream()
+				.filter(report -> Math.abs(report.getEarningsSurpriseBasisPoints()) >= 1_000).count();
+		long earningsActivities = companyActivityRepository.findAll().stream()
+				.filter(activity -> activity.getKind().equals("실적"))
+				.count();
+		long bigActivities = companyActivityRepository.findAll().stream()
+				.filter(activity -> activity.getKind().equals("실적")
+						&& activity.getTitle().contains("어닝"))
+				.count();
+		String reportText = "# Earnings surprise frequency (20y)\n\n"
+				+ "- reports: " + reports.size() + "\n"
+				+ "- |surprise| >= 25%: " + big + "\n"
+				+ "- share: " + String.format(java.util.Locale.ROOT, "%.2f%%", big * 100.0 / Math.max(1, reports.size())) + "\n"
+				+ "- earnings activities: " + earningsActivities + "\n";
+		try {
+			java.nio.file.Files.createDirectories(java.nio.file.Path.of("build", "reports"));
+			java.nio.file.Files.writeString(
+					java.nio.file.Path.of("build", "reports", "earnings-surprise-20y.md"),
+					reportText, java.nio.charset.StandardCharsets.UTF_8);
+		} catch (java.io.IOException exception) {
+			throw new IllegalStateException(exception);
+		}
+		assertThat(reports).isNotEmpty();
+		assertThat(big).isPositive();
+		assertThat(bigActivities).isEqualTo(big);
+		assertThat(big * 100.0 / reports.size()).isLessThan(2.0);
+	}
+
+	@Test
+	@Transactional
+	void chainArticlesDoNotConsumeNormalNewsSlots() {
+		Player player = playerRepository.save(new Player("chain-slot-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		var chain = companyEventChainService.start(player, "bytecore",
+				com.game.buildingstory.service.CompanyEventChainCatalog.ChainType.CONTRACT);
+		chain.scheduleNextStage(player.getElapsedDays());
+		companyEventChainService.advanceDue(player);
+
+		assertThat(stockCompanyNewsService.activeArticleCount(player)).isGreaterThanOrEqualTo(2);
+		assertThat(stockCompanyNewsService.activeNormalArticleCount(player)).isZero();
 	}
 
 	private Player reservedSellPlayer(String username, long shares) {

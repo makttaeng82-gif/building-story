@@ -3,8 +3,10 @@ package com.game.buildingstory.service;
 import com.game.buildingstory.domain.CompanyActivity;
 import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.PlayerProductState;
 import com.game.buildingstory.domain.StockNewsArticle;
 import com.game.buildingstory.repo.CompanyActivityRepository;
+import com.game.buildingstory.repo.PlayerProductStateRepository;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +33,7 @@ public class CompanyActivityService {
     private final StockUniverseService stockUniverseService;
     private final StockCompanyOverviewCatalog overviewCatalog;
     private final CompanyActivityCatalog catalog;
-    private final CompanyProductCatalog productCatalog;
+    private final PlayerProductStateRepository productStateRepository;
     private final Random random = new Random();
 
     public CompanyActivityService(
@@ -40,14 +42,14 @@ public class CompanyActivityService {
             StockUniverseService stockUniverseService,
             StockCompanyOverviewCatalog overviewCatalog,
             CompanyActivityCatalog catalog,
-            CompanyProductCatalog productCatalog
+            PlayerProductStateRepository productStateRepository
     ) {
         this.activityRepository = activityRepository;
         this.articleRepository = articleRepository;
         this.stockUniverseService = stockUniverseService;
         this.overviewCatalog = overviewCatalog;
         this.catalog = catalog;
-        this.productCatalog = productCatalog;
+        this.productStateRepository = productStateRepository;
     }
 
     public void afterPriceUpdate(Player player) {
@@ -66,11 +68,11 @@ public class CompanyActivityService {
         }
         StockSpec stock = eligible.get(random.nextInt(eligible.size()));
         String city = overviewCatalog.require(stock.key()).headquarters();
-        var product = productCatalog.products(stock.key());
+        var product = productStateRepository.findByPlayerAndStockKeyAndActiveTrueOrderById(player, stock.key());
         if (!product.isEmpty() && random.nextInt(100) < 40) {
-            var item = product.get(random.nextInt(product.size()));
-            record(player, stock.key(), "제품", item.name() + " 라인업 확대",
-                    item.category() + " 제품군을 확대했다.", player.getElapsedDays());
+            PlayerProductState item = product.get(random.nextInt(product.size()));
+            record(player, stock.key(), "제품", item.getName() + " 라인업 확대",
+                    item.getCategory() + " 제품군을 확대했다.", player.getElapsedDays());
             return;
         }
         CompanyActivityCatalog.Template template = catalog.create(stock, city, random);

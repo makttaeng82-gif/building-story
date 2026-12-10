@@ -138,4 +138,8 @@ public class PlayerProductState {
     public void schedule(int day) {
         this.nextStageDay = day;
     }
+
+    public void updateShareBasisPoints(int shareBasisPoints) {
+        this.shareBasisPoints = shareBasisPoints;
+    }
 }

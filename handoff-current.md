@@ -15,7 +15,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 브랜치 | `codex/economy-rebalance` @ `59a85e2` · 태그 `v0.4.2` 배포 완료 · 릴리스 JAR `build/release/building-story-v0.4.2.jar` |
+| 브랜치 | `codex/economy-rebalance` @ `547c037` · 태그 `v0.4.3` 배포 완료 · 릴리스 JAR `build/release/building-story-v0.4.3.jar` |
 | `main` | `60b984c`, 이 브랜치보다 19커밋 뒤 — main 기준으로 판단하지 않는다 |
 | 미커밋 변경 | 37개 파일: 예약 매도 부분 체결 + 일시정지 행동 해제 + 확인 모달 Enter 통일 + 대화형 경매 1단계 (아래 참조) |
 | 문서 정리 | 2026-07 학습·핸드오프 문서를 `docs/archive/`로 이동 (커밋 `bf2c1a9` 이후 첫 문서 커밋) |

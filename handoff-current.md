@@ -15,12 +15,12 @@
 
 | 항목 | 값 |
 |---|---|
-| 브랜치 | `codex/economy-rebalance` @ `df4258e` · 태그 `v0.4.0` 배포 완료 · 릴리스 JAR `build/release/building-story-v0.4.0.jar` |
+| 브랜치 | `codex/economy-rebalance` @ `b80b9f5` · 태그 `v0.4.1` 배포 완료 · 릴리스 JAR `build/release/building-story-v0.4.1.jar` |
 | `main` | `60b984c`, 이 브랜치보다 19커밋 뒤 — main 기준으로 판단하지 않는다 |
 | 미커밋 변경 | 37개 파일: 예약 매도 부분 체결 + 일시정지 행동 해제 + 확인 모달 Enter 통일 + 대화형 경매 1단계 (아래 참조) |
 | 문서 정리 | 2026-07 학습·핸드오프 문서를 `docs/archive/`로 이동 (커밋 `bf2c1a9` 이후 첫 문서 커밋) |
 | 서버 | 정지 상태 (8080 리스너 없음) |
-| 테스트 | 전체 365 개 통과, 실패·건너뜀 0 (2026-12-10 실행) |
+| 테스트 | 전체 369 개 통과, 실패·건너뜀 0 (2026-12-10 실행) |
 
 ## 실행과 검증
 
@@ -90,7 +90,7 @@
 
 ## 남은 작업
 
-1. **0.4.0 배포 완료** — 커밋 `df4258e`, 태그 `v0.4.0`, GitHub 릴리스 JAR 업로드 완료. 다음 배포는 `scripts/build-release-jar.ps1` → 커밋 → 태그 → `gh release create`.
+1. **0.4.1 배포 완료** — 커밋 `b80b9f5`, 태그 `v0.4.1`, GitHub 릴리스 JAR 업로드 완료. 다음 배포는 `scripts/build-release-jar.ps1` → 커밋 → 태그 → `gh release create`.
 2. **주식 뉴스** — [STOCK_NEWS_GEMINI_HANDOFF.md](docs/STOCK_NEWS_GEMINI_HANDOFF.md) §4의 3건: 상장 플레이어 기업 배당 공시 누락, 업종 뉴스 발행 제한에 타 분류 혼입, 피드 조회 범위·체감 빈도.
 3. **경제 밸런스** — 2026-07 시뮬레이션 기준 제안(청주·세종 자본 형성, 반복 임대 평판, 트레이딩 수익 비중 56.2%→50% 이하). 그 뒤 주식·기업 콘텐츠가 추가됐으므로 같은 시드로 **재측정이 먼저**다.
 

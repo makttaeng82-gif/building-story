@@ -78,7 +78,12 @@ public class CompanyEventChainService {
             int nextStage = chain.getStage() + 1;
             boolean positive = random.nextInt(100) < 50;
             CompanyEventChainCatalog.Stage stage = catalog.stage(type, nextStage, positive);
-            newsService.publishChainStage(player, catalog.definition(spec, type, nextStage, positive));
+            var definition = catalog.definition(spec, type, nextStage, positive);
+            if (type == CompanyEventChainCatalog.ChainType.OWNER && nextStage == 2) {
+                newsService.resolveOwnerRiskChain(player, catalog.definition(spec, type, 1, true), definition);
+            } else {
+                newsService.publishChainStage(player, definition);
+            }
             chain.advance(nextStage, player.getElapsedDays() + stage.delayDays());
         }
     }
@@ -114,9 +119,11 @@ public class CompanyEventChainService {
             return;
         }
         int cutoff = player.getElapsedDays() - RECENT_NEWS_DAYS;
+        var type = catalog.randomType(random);
         List<StockSpec> eligible = stockUniverseService.stocks(player).stream()
                 .filter(stock -> !stockUniverseService.isPlayerCompany(stock.key()))
                 .filter(stock -> !chainRepository.existsByPlayerAndStockKeyAndActiveTrue(player, stock.key()))
+                .filter(stock -> type != CompanyEventChainCatalog.ChainType.OWNER || newsService.canStartOwnerRisk(player, stock.key()))
                 .filter(stock -> !articleRepository
                         .existsByPlayerAndStockKeyAndPublishedElapsedDaysGreaterThanEqual(player, stock.key(), cutoff))
                 .toList();
@@ -124,7 +131,7 @@ public class CompanyEventChainService {
             return;
         }
         StockSpec stock = eligible.get(random.nextInt(eligible.size()));
-        create(player, stock, catalog.randomType(random));
+        create(player, stock, type);
     }
 
     private CompanyEventChain create(Player player, StockSpec spec, CompanyEventChainCatalog.ChainType type) {

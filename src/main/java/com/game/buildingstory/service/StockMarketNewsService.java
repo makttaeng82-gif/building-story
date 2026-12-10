@@ -61,7 +61,7 @@ public class StockMarketNewsService {
     @Transactional(readOnly = true)
     public String activeStatusText(Player player) {
         return activeArticles(player).stream().findFirst()
-                .map(article -> "시장 " + article.getDirection().label() + " 적용중")
+                .map(article -> "시장 " + article.getDirection().label() + " " + article.activePriceStatus())
                 .orElse("");
     }
 

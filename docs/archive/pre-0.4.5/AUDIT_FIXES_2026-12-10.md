@@ -6,10 +6,10 @@
 
 | # | 문제 | 수정 |
 |---|---|---|
-| 1 | 서명 버튼이 잔금을 확인하지 않아, 서명 후 `잔금 부족`으로 실패하고 포기(-10)만 남았다 | `canSign`을 화면에 연결. 잔금 부족이면 서명 버튼이 잠기고 사유 문구를 표시한다([main-modals.html](../src/main/resources/templates/fragments/main-modals.html), [app-ui.js](../src/main/resources/static/app-ui.js)) |
-| 2 | 폼 이중 제출 방지가 없어 두 번 클릭 시 같은 요청이 두 번 나갔다 | 전역 submit 핸들러가 다른 리스너(확인 모달 등) 판정이 끝난 뒤 제출 버튼을 비활성화([app.js](../src/main/resources/static/app.js)) |
-| 3 | 경매 액션이 행 잠금 없이 `findById`를 써서 두 탭 동시 요청 시 이중 처리 가능 | `raiseBid/passTurn/withdraw/sign/cancel/bid/completeResult` 전부 `findByIdForUpdate`([AuctionService.java](../src/main/java/com/game/buildingstory/service/AuctionService.java)) |
-| 4 | H2 콘솔이 모든 실행에서 열려 있었다 | 기본 비활성. 필요하면 `--spring.profiles.active=dev`([application.properties](../src/main/resources/application.properties), [application-dev.properties](../src/main/resources/application-dev.properties)) |
+| 1 | 서명 버튼이 잔금을 확인하지 않아, 서명 후 `잔금 부족`으로 실패하고 포기(-10)만 남았다 | `canSign`을 화면에 연결. 잔금 부족이면 서명 버튼이 잠기고 사유 문구를 표시한다([main-modals.html](../../../src/main/resources/templates/fragments/main-modals.html), [app-ui.js](../../../src/main/resources/static/app-ui.js)) |
+| 2 | 폼 이중 제출 방지가 없어 두 번 클릭 시 같은 요청이 두 번 나갔다 | 전역 submit 핸들러가 다른 리스너(확인 모달 등) 판정이 끝난 뒤 제출 버튼을 비활성화([app.js](../../../src/main/resources/static/app.js)) |
+| 3 | 경매 액션이 행 잠금 없이 `findById`를 써서 두 탭 동시 요청 시 이중 처리 가능 | `raiseBid/passTurn/withdraw/sign/cancel/bid/completeResult` 전부 `findByIdForUpdate`([AuctionService.java](../../../src/main/java/com/game/buildingstory/service/AuctionService.java)) |
+| 4 | H2 콘솔이 모든 실행에서 열려 있었다 | 기본 비활성. 필요하면 `--spring.profiles.active=dev`([application.properties](../../../src/main/resources/application.properties), [application-dev.properties](../../../src/main/resources/application-dev.properties)) |
 
 ## P1 — 사용성/안내
 

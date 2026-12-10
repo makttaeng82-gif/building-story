@@ -1,3 +1,5 @@
+import { markStockNewsRead } from "./stock-news-read.js";
+
 const STOCK_CHART_PERIOD_KEY = "buildingStory.stockChartPeriod";
 const STOCK_CHART_TOGGLES_KEY = "buildingStory.stockChartToggles";
 const STOCK_CHART_LATEST_CANDLE_KEY = "buildingStory.stockChartLatestCandle";
@@ -400,7 +402,12 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             if (!response.ok) throw new Error("News detail request failed");
             const story = await response.json();
             if (request.signal.aborted) return;
-            const meta = newsText("div", [story.categoryText, story.directionLabel, story.scopeText, story.dateText, story.source]
+            if (story.unread) {
+                markStockNewsRead(article.id, `/stocks/news/${encodeURIComponent(article.id)}/read`);
+            }
+            const dates = story.dividendUpdateDateText
+                ? `발표 ${story.publicationDateText} · 배당 확정 ${story.dividendUpdateDateText}` : story.dateText;
+            const meta = newsText("div", [story.categoryText, story.directionLabel, story.scopeText, dates, story.source]
                 .filter(Boolean).join(" · "));
             meta.className = "stock-news-detail-meta";
             const summary = document.createElement("dl");
@@ -408,7 +415,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             [
                 ["결과", story.resultText],
                 ["주가 전망", story.priceOutlookText],
-                ["반영 기간", story.priceWindowText],
+                ["반영 상태", story.priceWindowText],
                 ["재무 반영", story.financialEffectText]
             ].filter(([, value]) => value).forEach(([label, value]) => {
                 const row = document.createElement("div");
@@ -543,15 +550,12 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         const namespace = "http://www.w3.org/2000/svg";
         let lastBadge;
         visiblePoints.forEach((point) => {
-            const eventCodes = [];
-            if (point.news.length > 0) eventCodes.push("N");
-            if (point.earnings) eventCodes.push("E");
-            if (point.dividend) eventCodes.push("D");
-            if (eventCodes.length === 0) return;
-            const primaryCode = eventCodes[0];
+            if (!point.news.length && !point.earnings && !point.dividend) return;
+            const primaryCode = point.dividend || point.news.some(article => article.dividendUpdate === "true") ? "D"
+                : point.earnings ? "E" : "N";
             const eventCount = point.news.length + Number(point.earnings) + Number(point.dividend);
             const markerY = Math.max(14, point.highY - 13);
-            const compact = lastBadge && point.x - lastBadge.x < 25 && Math.abs(markerY - lastBadge.y) < 15;
+            const compact = primaryCode === "N" && lastBadge && point.x - lastBadge.x < 25 && Math.abs(markerY - lastBadge.y) < 15;
             if (!compact) lastBadge = { x: point.x, y: markerY };
             const marker = document.createElementNS(namespace, "g");
             marker.classList.add("chart-event-marker", `chart-event-${primaryCode.toLowerCase()}`);
@@ -561,7 +565,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             circle.setAttribute("r", compact ? "3" : eventCount > 1 ? "9" : "6");
             const text = document.createElementNS(namespace, "text");
             text.setAttribute("y", "3");
-            text.textContent = eventCount > 1 ? `${primaryCode}·${Math.min(99, eventCount)}` : primaryCode;
+            text.textContent = primaryCode === "D" || eventCount === 1 ? primaryCode : `${primaryCode}·${Math.min(99, eventCount)}`;
             const title = document.createElementNS(namespace, "title");
             const descriptions = [];
             if (point.news.length > 0) descriptions.push(

@@ -2,6 +2,7 @@ package com.game.buildingstory.domain;
 
 import com.game.buildingstory.service.StockIndustryNewsDefinition;
 import com.game.buildingstory.service.StockCompanyNewsDefinition;
+import com.game.buildingstory.service.StockCompanyFinancialEffect;
 import com.game.buildingstory.service.StockCompanyNewsOutcome;
 import com.game.buildingstory.service.StockMarketNewsDefinition;
 import com.game.buildingstory.service.StockNewsCertainty;
@@ -57,11 +58,18 @@ public class StockNewsArticle {
     private int publishedMonth;
     private int publishedDay;
     private int publishedElapsedDays;
+    private Integer dividendUpdateElapsedDay;
+    private Long dividendPriceAdjustment;
     private Integer firstPriceAppliedElapsedDay;
     private int priceImpactBasisPoints;
     // 일반 상한(4%)과 별도로 계산하는 초대형 이벤트 표시. 기존 행은 null이다.
     private Boolean specialEvent;
     private int financialImpactBasisPoints;
+    private Integer appliedCompanyOperatingExpenseBasisPoints;
+    private Integer appliedCompanyCashBasisPoints;
+    private Integer appliedCompanyDebtBasisPoints;
+    private Long appliedCompanyCashChange;
+    private Long appliedCompanyDebtChange;
     private int remainingPriceRefreshes;
     private Integer resolutionElapsedDays;
     private Integer industryCostPeriod;
@@ -356,6 +364,50 @@ public class StockNewsArticle {
     }
 
     public StockCompanyNewsOutcome getCompanyOutcome() { return companyOutcome; }
+
+    public void recordAppliedCompanyEffect(com.game.buildingstory.service.ListedCompanyFinancialService.AppliedCompanyNews applied) {
+        if (applied == null) return;
+        var effect = applied.effect();
+        financialImpactBasisPoints = effect.revenueImpactBasisPoints();
+        appliedCompanyOperatingExpenseBasisPoints = effect.operatingExpenseImpactBasisPoints();
+        appliedCompanyCashBasisPoints = effect.immediateCashImpactBasisPoints();
+        appliedCompanyDebtBasisPoints = effect.debtFinancingBasisPoints();
+        appliedCompanyCashChange = applied.cashChange();
+        appliedCompanyDebtChange = applied.debtChange();
+    }
+
+    public Long getAppliedCompanyCashChange() { return appliedCompanyCashChange; }
+    public Long getAppliedCompanyDebtChange() { return appliedCompanyDebtChange; }
+
+    public StockCompanyFinancialEffect appliedCompanyEffect() {
+        return appliedCompanyOperatingExpenseBasisPoints == null ? null : new StockCompanyFinancialEffect(
+                financialImpactBasisPoints, appliedCompanyOperatingExpenseBasisPoints,
+                appliedCompanyCashBasisPoints, appliedCompanyDebtBasisPoints);
+    }
+
+    public void recordDividendUpdate(String body, int elapsedDay, long priceAdjustment) {
+        firstParagraph = body;
+        dividendUpdateElapsedDay = elapsedDay;
+        dividendPriceAdjustment = priceAdjustment;
+        readByPlayer = false;
+    }
+
+    public Integer getDividendUpdateElapsedDay() { return dividendUpdateElapsedDay; }
+    public Long getDividendPriceAdjustment() { return dividendPriceAdjustment; }
+    public boolean isDividendOnlyDisclosure() {
+        return dividendUpdateElapsedDay != null && eventKey != null && eventKey.startsWith("player-company:dividend-");
+    }
+
+    public void restorePublicationDay(int elapsedDay) {
+        publishedElapsedDays = elapsedDay;
+        publishedMonth = GameCalendar.month(elapsedDay);
+        publishedDay = GameCalendar.day(elapsedDay);
+    }
+
+    public String activePriceStatus() {
+        return remainingPriceRefreshes > 0 && priceImpactBasisPoints != 0
+                ? (firstPriceAppliedElapsedDay == null ? "반영 예정" : "반영 중") : "";
+    }
 
     public void endPriceImpact() {
         remainingPriceRefreshes = 0;

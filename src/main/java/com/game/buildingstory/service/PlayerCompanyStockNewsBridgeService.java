@@ -62,6 +62,21 @@ public class PlayerCompanyStockNewsBridgeService {
         ));
     }
 
+    @Transactional
+    public void publishDividendUpdate(CompanyNewsArticle source, int elapsedDay, long priceAdjustment) {
+        var company = source.getCompany();
+        var player = company.getPlayer();
+        String key = EVENT_PREFIX + source.getEventKey();
+        var published = stockNewsRepository.findFirstByPlayerAndEventKeyOrderByIdDesc(player, key);
+        if (published.isEmpty()) {
+            publish(source, StockNewsDirection.NEUTRAL, 0, 0);
+            published = stockNewsRepository.findFirstByPlayerAndEventKeyOrderByIdDesc(player, key);
+            published.ifPresent(article -> article.restorePublicationDay(source.getOccurredElapsedDay(
+                    company.getEstablishedElapsedDay(), player.getElapsedDays(), company.getMarketMonthsProcessed())));
+        }
+        published.ifPresent(article -> article.recordDividendUpdate(source.getBody(), elapsedDay, priceAdjustment));
+    }
+
     private String marketMeaning(CompanyNewsArticle source) {
         return switch (source.getCategory()) {
             case PRODUCT -> "제품 경쟁력 변화는 향후 이용자와 반복매출 지표에 반영될 수 있다.";

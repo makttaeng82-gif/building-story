@@ -2,7 +2,7 @@
 
 기준: 2026-12-10, `codex/economy-rebalance`. 설계 문서다.
 반영: 2026-12-10 피드백 — 경쟁자 3유형(자금력), 도시 배치 비서의 소문 힌트, 상한 초과 입찰, 대사 다양화.
-구현: 1단계(서버 구조 + 기본 화면) 완료. 구현 범위와 남은 일은 [AUCTION_DIALOGUE_CHANGES.md](../AUCTION_DIALOGUE_CHANGES.md)를 본다.
+구현: 1단계(서버 구조 + 기본 화면) 완료. 구현 범위와 남은 일은 [AUCTION_DIALOGUE_CHANGES.md](../archive/pre-0.4.5/AUCTION_DIALOGUE_CHANGES.md)를 본다.
 
 ## 1. 지금 경매의 문제
 

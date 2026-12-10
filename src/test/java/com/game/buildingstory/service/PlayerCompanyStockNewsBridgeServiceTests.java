@@ -81,6 +81,24 @@ class PlayerCompanyStockNewsBridgeServiceTests {
     }
 
     @Test
+    void publishedArticleReceivesDividendUpdateWithoutBeingDuplicated() {
+        var article = new StockNewsArticle(player, "player-company:" + source.getEventKey(), "performance", "IT",
+                "player-company", "플레이어 AI", StockNewsDirection.NEUTRAL, "회사 공시", source.getTitle(),
+                source.getBody(), "", 0, 0);
+        article.markRead();
+        when(stockNewsRepository.findFirstByPlayerAndEventKeyOrderByIdDesc(
+                player, "player-company:" + source.getEventKey())).thenReturn(Optional.of(article));
+        source.appendUpdate("주당 배당금 120원으로 확정됐다.");
+
+        service.publishDividendUpdate(source, 17, 120);
+        assertThat(article.getFirstParagraph()).contains("주당 배당금 120원");
+        assertThat(article.getDividendUpdateElapsedDay()).isEqualTo(17);
+        assertThat(article.getDividendPriceAdjustment()).isEqualTo(120L);
+        assertThat(article.isRead()).isFalse();
+        verify(stockNewsRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void duplicateCompanyEventIsNotPublishedTwice() {
         when(listingRepository.findByCompany(company)).thenReturn(Optional.of(listing));
         when(listing.getStatus()).thenReturn(CompanyListingStatus.LISTED);

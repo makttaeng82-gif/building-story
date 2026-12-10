@@ -1,16 +1,17 @@
-import { setupStockChart } from "./stock-chart.js?v=17";
+import { setupStockChart } from "./stock-chart.js?v=20";
+import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=6";
 import { setupUiInteractions } from "./app-ui.js?v=auction-dialogue-v4";
 import { setupAchievements } from "./achievements.js";
 import { setupGameToasts } from "./game-toasts.js?v=2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=11";
-import { setupHelpModal } from "./help-modal.js?v=pause-relax-v1";
+import { setupHelpModal } from "./help-modal.js?v=stock-news-v2";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=10";
 import { setupScreenPet } from "./screen-pet.js?v=12";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=important-schedule-v2";
 import { playAnnualFanfareSound, playAuctionSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=8";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.3.9";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.5";
 
 /*
  * app.js는 서버가 렌더링한 HTML 위에 상호작용을 붙이는 파일이다.
@@ -1105,10 +1106,12 @@ function setupStockNewsPanel() {
     if (!panel || !dialog) {
         return;
     }
+    syncStockNewsRead();
 
     const filterButtons = panel.querySelectorAll("[data-stock-news-filter]");
     const newsItems = panel.querySelectorAll("[data-stock-news-category]");
     const emptyMessage = panel.querySelector(".stock-news-empty");
+    const newsCount = panel.querySelector("[data-stock-news-count]");
     const detailArticles = dialog.querySelectorAll("[data-stock-news-detail]");
     const closeButtons = dialog.querySelectorAll("[data-stock-news-close]");
     const heading = dialog.querySelector("[data-stock-news-heading]");
@@ -1135,7 +1138,11 @@ function setupStockNewsPanel() {
         });
         if (emptyMessage) {
             emptyMessage.hidden = visibleCount > 0;
+            emptyMessage.textContent = newsItems.length === 0 ? "아직 발행된 뉴스가 없습니다."
+                : "최근 뉴스 목록에 이 분류의 기사가 없습니다.";
         }
+        if (newsCount) newsCount.textContent = safeFilter === "all" ? `최신 ${newsItems.length}건`
+            : `${visibleCount}건 / 최신 ${newsItems.length}건`;
         try { window.sessionStorage.setItem(NEWS_FILTER_KEY, safeFilter); } catch (error) { console.debug("[ignored]", error); }
     }
 
@@ -1160,12 +1167,7 @@ function setupStockNewsPanel() {
             }
             const matchingFeedItem = Array.from(newsItems).find((feedItem) => feedItem.dataset.stockNewsOpen === detailKey);
             if (matchingFeedItem?.classList.contains("unread") && item.dataset.stockNewsReadUrl) {
-                fetch(item.dataset.stockNewsReadUrl, { method: "POST" }).then((response) => response.json()).then((result) => {
-                    if (result.read) {
-                        matchingFeedItem.classList.remove("unread");
-                        matchingFeedItem.querySelector(".stock-news-new")?.remove();
-                    }
-                }).catch(() => {});
+                markStockNewsRead(detailKey, item.dataset.stockNewsReadUrl);
             }
             returnToList = dialog.open && !linkedNewsList.hidden ? {
                 scrollTop: linkedNewsList.scrollTop,

@@ -1,6 +1,6 @@
 # 대화형 경매 1단계 구현 기록
 
-기준: 2026-12-10. 기획은 [AUCTION_DIALOGUE_DESIGN.md](content-design/AUCTION_DIALOGUE_DESIGN.md). 이 문서는 실제 구현 범위와 남은 일을 기록한다.
+기준: 2026-12-10. 기획은 [AUCTION_DIALOGUE_DESIGN.md](../../content-design/AUCTION_DIALOGUE_DESIGN.md). 이 문서는 실제 구현 범위와 남은 일을 기록한다.
 
 ## 구현한 것
 
@@ -8,9 +8,9 @@
 
 | 항목 | 내용 |
 |---|---|
-| 새 엔티티 | [AuctionBidder](../src/main/java/com/game/buildingstory/domain/AuctionBidder.java) — 이름, 유형(풍부/평범/부족), 상한, 인상 폭, 무리 입찰 사용 여부, 포기 여부, 최근 대사 |
-| 경매 상태 | [AuctionEvent](../src/main/java/com/game/buildingstory/domain/AuctionEvent.java)에 `round`, `currentRatePercent`, `topBidderKey`, `participationFeePaid`, `consecutivePasses`, `playerOut`, `dialogueLog` 추가 |
-| 시작 | [AuctionService.open](../src/main/java/com/game/buildingstory/service/AuctionService.java) — 시장가 70% 시작, 경쟁자 3명 생성, 첫 경쟁자 라운드 실행 |
+| 새 엔티티 | [AuctionBidder](../../../src/main/java/com/game/buildingstory/domain/AuctionBidder.java) — 이름, 유형(풍부/평범/부족), 상한, 인상 폭, 무리 입찰 사용 여부, 포기 여부, 최근 대사 |
+| 경매 상태 | [AuctionEvent](../../../src/main/java/com/game/buildingstory/domain/AuctionEvent.java)에 `round`, `currentRatePercent`, `topBidderKey`, `participationFeePaid`, `consecutivePasses`, `playerOut`, `dialogueLog` 추가 |
+| 시작 | [AuctionService.open](../../../src/main/java/com/game/buildingstory/service/AuctionService.java) — 시장가 70% 시작, 경쟁자 3명 생성, 첫 경쟁자 라운드 실행 |
 | 플레이어 행동 | `raiseBid(+1/+2/+4%)`, `passTurn`(경매당 1회), `withdraw` |
 | 경쟁자 턴 | 상한까지 1~3%p 인상, 상한 근처에서 무리 입찰(경매당 1회). 확률은 라운드마다 오른다(1라운드 20% → 6라운드 60%) |
 | 인상 폭 | +1%는 최종가가 싸지만 라운드가 길어져 무리 입찰을 맞을 확률이 커진다. +4%는 비싸지만 경쟁자가 겁먹고 빠질 확률(15%/35%)이 높아 판이 빨리 끝난다 |
@@ -23,7 +23,7 @@
 
 ### 화면
 
-- [main-modals.html](../src/main/resources/templates/fragments/main-modals.html) 경매 모달: 라운드 표시, 현재 최고가/시장가/참가비, **역제안과 같은 말풍선 대화**(경매사=가운데 시스템, 경쟁자=왼쪽, 나=오른쪽), 인상 버튼 3개 + 관망 + 포기.
+- [main-modals.html](../../../src/main/resources/templates/fragments/main-modals.html) 경매 모달: 라운드 표시, 현재 최고가/시장가/참가비, **역제안과 같은 말풍선 대화**(경매사=가운데 시스템, 경쟁자=왼쪽, 나=오른쪽), 인상 버튼 3개 + 관망 + 포기.
 - 경쟁자 카드는 이름 + **페르소나 한 줄**만 보여준다(24종에서 무작위: "선글라스를 낀 남자", "중개사 출신", "첫 경매 나온 청년", "장갑 낀 중년 남자" 등). 최근 대사를 카드에 그대로 띄우면 아래 대화창과 중복되고 카드가 커진다.
 - 상단 상태줄에 **라운드**를 넣었다. 총 라운드는 노출하지 않고 "3라운드"만 보여주며, 마지막 라운드에서만 "마지막 라운드"로 바뀐다. 경매사도 마지막 라운드 진입 시 "마지막 라운드입니다"를 말한다.
 - 내가 값을 올리면 경쟁자 반응이 섞인다(65% 확률). "…제법이군요", "계산을 다시 해봐야겠습니다" 같은 비입찰 대사에, 35% 확률로 경매사 잡담("자리 뜨겁습니다")이 붙는다.
@@ -35,7 +35,7 @@
 - 낙찰 뒤 **서명·도장 화면**을 거친다. 캔버스 서명 또는 이름 입력 후 「도장 찍고 낙찰 확정」을 눌러야 결제와 건물 이전이 일어난다. 서명 중에는 펜 소리(`/assets/sfx/pen-sign.mp3`)가 나고, 손을 떼면 160ms 뒤 멈춘다. 서명 화면에서는 상태 요약·경쟁자 카드·경매 이미지를 숨기고 대화창을 128px로 줄여 서명란이 한 화면에 들어온다.
 - 레거시 경매(`round == null`)는 기존 3버튼 화면과 20초 타이머를 그대로 유지한다.
 - 결과 모달은 대화형일 때 "시장가 X% 낙찰"로 표시한다.
-- 스타일: [styles.css](../src/main/resources/static/styles.css) 대화형 경매·서명 블록, [city.css](../src/main/resources/static/city.css) 다크 테마 보정. 캐시 버전 `auction-dialogue-v4`.
+- 스타일: [styles.css](../../../src/main/resources/static/styles.css) 대화형 경매·서명 블록, [city.css](../../../src/main/resources/static/city.css) 다크 테마 보정. 캐시 버전 `auction-dialogue-v4`.
 
 ### API
 

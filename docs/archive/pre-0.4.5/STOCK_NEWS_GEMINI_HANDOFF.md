@@ -1,6 +1,6 @@
 # 제미나이 인계: 주식 뉴스
 
-기준: 2026-12-09. 이 문서는 현재 동작, 이전 수정, 남은 과제를 구분한다. **[전체 점검 보고서](STOCK_NEWS_AUDIT.md)와 [사건 목록 CSV](STOCK_NEWS_EVENT_INVENTORY.csv)는 수정 전 스냅샷**이다. CSV의 발행 상태와 일부 효과 수치를 현재 코드로 해석하면 안 된다. 최신 변경 수치 목록은 [정합성 개선 기록](STOCK_NEWS_ALIGNMENT_CHANGES.md)을 참조한다.
+기준: 2026-12-09. 이 문서는 현재 동작, 이전 수정, 남은 과제를 구분한다. **[전체 점검 보고서](STOCK_NEWS_AUDIT.md)와 [사건 목록 CSV](../../STOCK_NEWS_EVENT_INVENTORY.csv)는 수정 전 스냅샷**이다. CSV의 발행 상태와 일부 효과 수치를 현재 코드로 해석하면 안 된다. 최신 변경 수치 목록은 [정합성 개선 기록](STOCK_NEWS_ALIGNMENT_CHANGES.md)을 참조한다.
 
 ## 1. 유지할 방향
 
@@ -45,15 +45,15 @@
 
 ## 4. 남은 문제와 검증 기준
 
-1. **상장 플레이어 기업 배당 공시 누락.** 기업화면의 기존 실적 기사에 배당 결정을 병합하면 주식 피드에 복사한 기존 본문은 갱신하지 않는다. 실제 배당 지급 오류와 별개다. 상장 기업으로 *실적 공시 발행 → 이후 배당 확정 → 주식 피드 원문 확인* 순으로 재현한다. 기존 기사를 동기화하거나 배당 결정 공시를 별도로 둘 때 이벤트 중복과 추가 가격 충격이 생기지 않아야 한다. [배당 병합](../src/main/java/com/game/buildingstory/service/CompanyNewsService.java#L165), [주식 피드 복사](../src/main/java/com/game/buildingstory/service/PlayerCompanyStockNewsBridgeService.java#L37)
-2. **업종 뉴스 발행 제한에 다른 분류가 섞임.** 업종 서비스가 최근 기사 조회에서 업종 분류만 추리지 않는다. 동일 업종의 기업/IPO 기사도 업종 10일 제한에 들어갈 수 있으며 다른 분류 원문이 최근 방향 판정에 사용된다. 같은 날짜·업종·방향으로 기업/IPO 기사만 있는 경우와 업종 기사가 있는 경우를 고정 난수로 비교하는 테스트가 먼저다. [후보 조회](../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L105), [제한 검사](../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L151)
-3. **조회 범위와 체감 빈도.** 피드 필터는 ‘분류별 최신 20건’이 아니라 ‘전체 최신 20건 중 해당 분류’다. 보관 만료 후에는 오래된 봉의 뉴스도 빠진다. 카테고리별 더보기는 필요성이 확인된 뒤 결정한다. 실제 업종별 월간 기사 수, 같은 유형 반복, 3~5년 플레이의 체감은 아직 측정하지 않았다. [피드 조회](../src/main/java/com/game/buildingstory/service/StockNewsFeedService.java#L24)
+1. **상장 플레이어 기업 배당 공시 누락.** 기업화면의 기존 실적 기사에 배당 결정을 병합하면 주식 피드에 복사한 기존 본문은 갱신하지 않는다. 실제 배당 지급 오류와 별개다. 상장 기업으로 *실적 공시 발행 → 이후 배당 확정 → 주식 피드 원문 확인* 순으로 재현한다. 기존 기사를 동기화하거나 배당 결정 공시를 별도로 둘 때 이벤트 중복과 추가 가격 충격이 생기지 않아야 한다. [배당 병합](../../../src/main/java/com/game/buildingstory/service/CompanyNewsService.java#L165), [주식 피드 복사](../../../src/main/java/com/game/buildingstory/service/PlayerCompanyStockNewsBridgeService.java#L37)
+2. **업종 뉴스 발행 제한에 다른 분류가 섞임.** 업종 서비스가 최근 기사 조회에서 업종 분류만 추리지 않는다. 동일 업종의 기업/IPO 기사도 업종 10일 제한에 들어갈 수 있으며 다른 분류 원문이 최근 방향 판정에 사용된다. 같은 날짜·업종·방향으로 기업/IPO 기사만 있는 경우와 업종 기사가 있는 경우를 고정 난수로 비교하는 테스트가 먼저다. [후보 조회](../../../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L105), [제한 검사](../../../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L151)
+3. **조회 범위와 체감 빈도.** 피드 필터는 ‘분류별 최신 20건’이 아니라 ‘전체 최신 20건 중 해당 분류’다. 보관 만료 후에는 오래된 봉의 뉴스도 빠진다. 카테고리별 더보기는 필요성이 확인된 뒤 결정한다. 실제 업종별 월간 기사 수, 같은 유형 반복, 3~5년 플레이의 체감은 아직 측정하지 않았다. [피드 조회](../../../src/main/java/com/game/buildingstory/service/StockNewsFeedService.java#L24)
 
 ## 5. 확인할 코드와 테스트
 
-- 가격 갱신·종합지수 뒤 뉴스 처리: [StockService](../src/main/java/com/game/buildingstory/service/StockService.java#L176). 후속 기사·잔여 효과·첫 반영일: [StockNewsArticle](../src/main/java/com/game/buildingstory/domain/StockNewsArticle.java).
-- 기사 정의·전용 결과: [시장](../src/main/java/com/game/buildingstory/service/StockMarketNewsCatalog.java), [업종](../src/main/java/com/game/buildingstory/service/StockIndustryNewsCatalog.java), [NPC 기업](../src/main/java/com/game/buildingstory/service/StockCompanyNewsCatalog.java), [수주·사고 등 후속](../src/main/java/com/game/buildingstory/service/StockCompanyNewsOutcome.java).
-- 재무·실적 전망·해당 분기 원가: [ListedCompanyFinancialService](../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java). 차트와 뉴스 연결: [StockChartDataService](../src/main/java/com/game/buildingstory/service/StockChartDataService.java). UI: [뉴스 패널](../src/main/resources/templates/fragments/main-stock-panel.html), [피드 이벤트](../src/main/resources/static/app.js#L925), [차트 상세](../src/main/resources/static/stock-chart.js).
-- 직전 전체 Gradle 테스트: **332개 통과, 실패·건너뜀 0**. 변경 전의 업종 기사 수 기대값 실패(40개 기대, 실제 42개)는 수정됐다. 대표 검증: [원가 후속 결과](../src/test/java/com/game/buildingstory/service/StockIndustryCostNewsTests.java), [오너리스크](../src/test/java/com/game/buildingstory/service/StockOwnerRiskResolutionTests.java), [첫 반영 봉](../src/test/java/com/game/buildingstory/service/StockChartDataServiceTests.java), [결산 통합](../src/test/java/com/game/buildingstory/BuildingStoryApplicationTests.java).
+- 가격 갱신·종합지수 뒤 뉴스 처리: [StockService](../../../src/main/java/com/game/buildingstory/service/StockService.java#L176). 후속 기사·잔여 효과·첫 반영일: [StockNewsArticle](../../../src/main/java/com/game/buildingstory/domain/StockNewsArticle.java).
+- 기사 정의·전용 결과: [시장](../../../src/main/java/com/game/buildingstory/service/StockMarketNewsCatalog.java), [업종](../../../src/main/java/com/game/buildingstory/service/StockIndustryNewsCatalog.java), [NPC 기업](../../../src/main/java/com/game/buildingstory/service/StockCompanyNewsCatalog.java), [수주·사고 등 후속](../../../src/main/java/com/game/buildingstory/service/StockCompanyNewsOutcome.java).
+- 재무·실적 전망·해당 분기 원가: [ListedCompanyFinancialService](../../../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java). 차트와 뉴스 연결: [StockChartDataService](../../../src/main/java/com/game/buildingstory/service/StockChartDataService.java). UI: [뉴스 패널](../../../src/main/resources/templates/fragments/main-stock-panel.html), [피드 이벤트](../../../src/main/resources/static/app.js#L925), [차트 상세](../../../src/main/resources/static/stock-chart.js).
+- 직전 전체 Gradle 테스트: **332개 통과, 실패·건너뜀 0**. 변경 전의 업종 기사 수 기대값 실패(40개 기대, 실제 42개)는 수정됐다. 대표 검증: [원가 후속 결과](../../../src/test/java/com/game/buildingstory/service/StockIndustryCostNewsTests.java), [오너리스크](../../../src/test/java/com/game/buildingstory/service/StockOwnerRiskResolutionTests.java), [첫 반영 봉](../../../src/test/java/com/game/buildingstory/service/StockChartDataServiceTests.java), [결산 통합](../../../src/test/java/com/game/buildingstory/BuildingStoryApplicationTests.java).
 - 브라우저는 고정 기사를 사용해 1440px·390px에서 상단 칩·읽음 처리·발행/반영 날짜·차트 기사 목록 복귀를 확인했다. 장기 간이 시뮬레이터는 실제 원가·영업비용 결산을 재현하지 않아 해당 기사를 추첨하지 않는다. **332개 통과는 장기 뉴스 밸런스가 검증됐다는 뜻이 아니다.**
 - 다음 서버 코드 수정 시 새 패키지 대신 기존 포트·세이브로 로컬 서버를 재시작하고 응답을 확인한다. 이번 인계 문서 작성만으로는 게임 코드·서버·세이브를 바꾸지 않았다.

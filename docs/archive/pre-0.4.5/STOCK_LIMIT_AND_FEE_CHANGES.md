@@ -6,7 +6,7 @@
 
 - 변경: 매수도 `min(주문 수량, 현재 예수금·유동성으로 가능한 수량)`만 체결하고, 남은 수량은 `keepRemainingQuantity`로 유지.
 - 체결 가능 수량이 0이면 기존처럼 취소하고 사유를 남긴다.
-- 파일: [StockLimitOrderService.java](../src/main/java/com/game/buildingstory/service/StockLimitOrderService.java)
+- 파일: [StockLimitOrderService.java](../../../src/main/java/com/game/buildingstory/service/StockLimitOrderService.java)
 
 ## 2. 목표가 검증
 

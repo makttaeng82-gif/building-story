@@ -89,7 +89,7 @@
                th:classappend="(${candle.rising()} ? ' candle-up' : ' candle-down') + (${candle.visible()} ? '' : ' chart-candle-hidden')"
                th:attr="data-elapsed-days=${candle.elapsedDays()},data-date=${candle.dateText()},data-month-index=${candle.monthIndex()},data-open=${candle.openPrice()},data-high=${candle.highPrice()},data-low=${candle.lowPrice()},data-close=${candle.closePrice()},data-open-text=${candle.openPriceText()},data-high-text=${candle.highPriceText()},data-low-text=${candle.lowPriceText()},data-close-text=${candle.closePriceText()},data-change-text=${candle.changePercentText()},data-factor-text=${candle.factorText()},data-index=${candle.marketIndexBasisPoints()},data-earnings=${candle.earningsEvent()},data-dividend=${candle.dividendEvent()}">
                 <desc th:each="news : ${candle.news()}" class="chart-linked-news"
-                      th:attr="data-id=${news.id()},data-category=${news.category().label()},data-kind=${news.category().cssClass()},data-date=${news.date()},data-applied-date=${news.appliedDate()}"
+                      th:attr="data-id=${news.id()},data-category=${news.category().label()},data-kind=${news.category().cssClass()},data-date=${news.date()},data-applied-date=${news.appliedDate()},data-dividend-update=${news.dividendUpdate()}"
                       th:text="${news.title()}"></desc>
                 <line class="candle-wick"
                       th:attr="x1=${candle.x()},x2=${candle.x()},y1=${candle.highY()},y2=${candle.lowY()}"></line>

@@ -152,7 +152,7 @@ public class CompanyFinanceService {
         }
         if (rate == 0) {
             report.decideDividend(0, 0);
-            newsService.recordDividendDecision(company, report);
+            newsService.recordDividendDecision(company, report, 0);
             return "이번 분기는 무배당으로 결정했습니다.";
         }
         if (report.getNetIncome() <= 0 || company.isOperationsSuspended()
@@ -186,8 +186,8 @@ public class CompanyFinanceService {
                     playerReceipt, 0, null, company.getCompanyName()));
         }
         report.decideDividend(rate, dividend);
-        stockDividendService.applyExDividend(company, dividend);
-        newsService.recordDividendDecision(company, report);
+        long priceAdjustment = stockDividendService.applyExDividend(company, dividend);
+        newsService.recordDividendDecision(company, report, priceAdjustment);
         return "배당 완료 · 개인 수령액 " + playerReceipt + "원";
     }
 

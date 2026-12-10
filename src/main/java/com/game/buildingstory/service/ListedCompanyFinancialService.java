@@ -101,8 +101,12 @@ public class ListedCompanyFinancialService {
     }
 
     /** 확정 기업 사건을 대상 기업 한 곳의 전망, 다음 결산과 현재 재무상태에 반영한다. */
-    public void applyCompanyNews(Player player, String stockKey, StockCompanyFinancialEffect effect) {
+    public AppliedCompanyNews applyCompanyNews(Player player, String stockKey, StockCompanyFinancialEffect effect) {
         ListedCompany company = listedCompanyRepository.findByPlayerAndStockKey(player, stockKey).orElseThrow();
+        int previousRevenueImpact = company.getPendingCompanyRevenueImpactBasisPoints();
+        int previousExpenseImpact = company.getPendingCompanyOperatingExpenseImpactBasisPoints();
+        long previousCash = company.getCash();
+        long previousDebt = company.getDebt();
         company.registerCompanyOperatingImpact(
                 effect.revenueImpactBasisPoints(),
                 effect.operatingExpenseImpactBasisPoints()
@@ -131,7 +135,14 @@ public class ListedCompanyFinancialService {
         if (!company.hasBalancedFinancialPosition()) {
             throw new IllegalStateException("기업 사건 반영 후 재무상태표가 일치하지 않습니다.");
         }
+        return new AppliedCompanyNews(new StockCompanyFinancialEffect(
+                company.getPendingCompanyRevenueImpactBasisPoints() - previousRevenueImpact,
+                company.getPendingCompanyOperatingExpenseImpactBasisPoints() - previousExpenseImpact,
+                effect.immediateCashImpactBasisPoints(), effect.debtFinancingBasisPoints()),
+                company.getCash() - previousCash, company.getDebt() - previousDebt);
     }
+
+    public record AppliedCompanyNews(StockCompanyFinancialEffect effect, long cashChange, long debtChange) {}
 
     void refreshIndustryCostForecast(Player player, String industry) {
         var costs = industryCosts(player, FiscalQuarter.currentPeriodIndex(player)).getOrDefault(industry, IndustryCosts.NONE);

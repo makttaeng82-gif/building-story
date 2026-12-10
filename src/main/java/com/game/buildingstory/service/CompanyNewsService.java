@@ -162,7 +162,7 @@ public class CompanyNewsService {
     }
 
     @Transactional
-    public void recordDividendDecision(PlayerCompany company, CompanyQuarterlyReport report) {
+    public void recordDividendDecision(PlayerCompany company, CompanyQuarterlyReport report, long priceAdjustment) {
         Optional<CompanyNewsArticle> performanceArticle = newsRepository.findByCompanyAndEventKey(
                 company, "performance-" + report.getQuarterSequence());
         if (performanceArticle.isPresent()) {
@@ -173,6 +173,8 @@ public class CompanyNewsService {
                             + moneyText.format(dividendPerShare) + "으로 확정됐다.";
             performanceArticle.get().appendUpdate(
                     mergedDecision + " 배당총액은 " + moneyText.format(report.getDividendAmount()) + "이다.");
+            stockNewsBridgeService.publishDividendUpdate(performanceArticle.get(),
+                    report.getDividendDecidedElapsedDay(), priceAdjustment);
             return;
         }
         long dividendPerShare = report.getSettledDividendPerShare();
@@ -193,8 +195,11 @@ public class CompanyNewsService {
                 StockNewsDirection.NEUTRAL,
                 0,
                 0,
-                true
+                false
         );
+        newsRepository.findByCompanyAndEventKey(company, "dividend-" + report.getQuarterSequence())
+                .ifPresent(article -> stockNewsBridgeService.publishDividendUpdate(article,
+                        report.getDividendDecidedElapsedDay(), priceAdjustment));
     }
 
     /** IPO 신청 사실은 상장 전 기업 내부 뉴스에만 남긴다. */

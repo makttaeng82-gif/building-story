@@ -692,7 +692,8 @@ public class StockService {
                 .map(stock -> stock.betaText() + ":" + stock.currentVolatilityLabel() + ":" + stock.volatilityReason())
                 .orElse("");
         return GameCalendar.monthIndex(player.getElapsedDays()) + ":" + candle.getElapsedDays() + ":" + candle.getOpenPrice() + ":" + candle.getHighPrice()
-                + ":" + candle.getLowPrice() + ":" + candle.getClosePrice() + ":" + average + ":" + risk;
+                + ":" + candle.getLowPrice() + ":" + candle.getClosePrice() + ":" + average + ":" + risk
+                + stockChartDataService.dividendRevision(player, stockKey);
     }
 
     /** 동적 신규상장 캔들이 전체 시장의 공통 5일 갱신 기준일을 바꾸지 않도록 고정 종목을 기준으로 삼는다. */

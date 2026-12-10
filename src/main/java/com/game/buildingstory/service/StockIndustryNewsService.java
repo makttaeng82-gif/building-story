@@ -84,7 +84,7 @@ public class StockIndustryNewsService {
         }
         StockNewsArticle first = active.get(0);
         String suffix = active.size() > 1 ? " 외 " + (active.size() - 1) + "건" : "";
-        return first.getIndustry() + " " + first.getDirection().label() + suffix + " 적용중";
+        return first.getIndustry() + " " + first.getDirection().label() + suffix + " " + first.activePriceStatus();
     }
 
     @Transactional(readOnly = true)

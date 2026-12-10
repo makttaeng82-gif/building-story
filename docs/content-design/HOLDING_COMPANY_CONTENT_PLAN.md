@@ -637,4 +637,4 @@ MVP는 `시장 매집 + 50% 초과 시 자회사 편입`만 구현한다. 공개
 
 인수와 지주회사는 이 기반이 검증된 뒤 추가한다. 부동산은 이 흐름의 자금 출처일 뿐 기업 내부 시스템에는 포함하지 않는다.
 
-주식 개선 상세 우선순위는 [STOCK_COMPANY_INTEGRATION_PLAN.md](STOCK_COMPANY_INTEGRATION_PLAN.md)를 따른다.
+주식 개선 상세 우선순위는 [STOCK_COMPANY_INTEGRATION_PLAN.md](../archive/pre-0.4.5/STOCK_COMPANY_INTEGRATION_PLAN.md)를 따른다.

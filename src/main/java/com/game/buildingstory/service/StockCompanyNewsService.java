@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
@@ -29,7 +28,8 @@ public class StockCompanyNewsService {
     private static final int OWNER_RISK_FAMILY_COOLDOWN_DAYS = 120;
     private static final int COMPANY_COOLDOWN_DAYS = 20;
     private static final int MAX_ACTIVE_EVENTS = 3;
-    private static final int SEVERE_OWNER_RISK_CHANCE_PERCENT = 10;
+    private static final int SEVERE_OWNER_RISK_CHANCE_PERCENT = 15;
+    private static final int SEVERE_OWNER_RISK_PRICE_BASIS_POINTS = -900;
     private static final int COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS = 400;
     private static final int SPECIAL_PRICE_EFFECT_LIMIT_BASIS_POINTS = 1_000;
     private static final int TOTAL_PRICE_EFFECT_LIMIT_BASIS_POINTS = 1_200;
@@ -122,6 +122,20 @@ public class StockCompanyNewsService {
         return publish(player, definition, random.nextInt(definition.variants().size()));
     }
 
+    public void resolveOwnerRiskChain(Player player, StockCompanyNewsDefinition opening, StockCompanyNewsDefinition confirmation) {
+        articleRepository.findFirstByPlayerAndEventKeyOrderByIdDesc(player, opening.key()).ifPresentOrElse(
+                original -> {
+                    resolveConfirmedOwnerRisk(player, original, confirmation);
+                    original.markResolved();
+                }, () -> publishChainStage(player, confirmation));
+    }
+
+    public boolean canStartOwnerRisk(Player player, String stockKey) {
+        return !articleRepository.existsByPlayerAndStockKeyAndEventFamilyAndPublishedElapsedDaysGreaterThanEqual(
+                player, stockKey, StockCompanyNewsCatalog.OWNER_RISK_FAMILY,
+                player.getElapsedDays() - OWNER_RISK_FAMILY_COOLDOWN_DAYS);
+    }
+
     /** 새 기사·체인을 시작할 여유가 있는지 판단할 때 쓴다. */
     public int activeArticleCount(Player player) {
         return activeArticles(player).size();
@@ -174,7 +188,7 @@ public class StockCompanyNewsService {
                 player.getElapsedDays() + resolutionDelay
         ));
         if (definition.certainty().financialEffectImmediate()) {
-            financialService.applyCompanyNews(player, definition.stockKey(), definition.financialEffect());
+            article.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), definition.financialEffect()));
         }
         return article;
     }
@@ -235,17 +249,19 @@ public class StockCompanyNewsService {
             boolean confirmed = roll < definition.confirmationChancePercent();
             if (outcome != null) {
                 article.endPriceImpact();
-                articleRepository.save(StockNewsArticle.companyOutcomeFollowUp(player, article, outcome));
+                var followUp = StockNewsArticle.companyOutcomeFollowUp(player, article, outcome);
                 if (!StockCompanyFinancialEffect.NONE.equals(outcome.financialEffect())) {
-                    financialService.applyCompanyNews(player, definition.stockKey(), outcome.financialEffect());
+                    followUp.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), outcome.financialEffect()));
                 }
+                articleRepository.save(followUp);
             } else if (confirmed && StockCompanyNewsCatalog.OWNER_RISK_FAMILY.equals(definition.family())) {
                 resolveConfirmedOwnerRisk(player, article, definition);
             } else {
-                articleRepository.save(StockNewsArticle.followUp(player, article, confirmed));
+                var followUp = StockNewsArticle.followUp(player, article, confirmed);
                 if (confirmed) {
-                    financialService.applyCompanyNews(player, definition.stockKey(), definition.financialEffect());
+                    followUp.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), definition.financialEffect()));
                 }
+                articleRepository.save(followUp);
             }
             article.markResolved();
         }
@@ -254,12 +270,14 @@ public class StockCompanyNewsService {
     private void resolveConfirmedOwnerRisk(Player player, StockNewsArticle article, StockCompanyNewsDefinition definition) {
         boolean severe = random.nextInt(100) < SEVERE_OWNER_RISK_CHANCE_PERCENT;
         StockCompanyFinancialEffect effect = severe ? SEVERE_OWNER_RISK_EFFECT : definition.financialEffect();
-        int priceImpact = severe ? -COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS : article.getPriceImpactBasisPoints();
+        int priceImpact = severe ? SEVERE_OWNER_RISK_PRICE_BASIS_POINTS
+                : definition.direction().signed(definition.priceImpactBasisPoints());
         String companyName = definition.companyName();
         String officialAnnouncement = companyName + " 공시에 따르면 " + (severe
                 ? "특별감사에서 주요 내부거래 위반과 중대한 손실이 확인됐다."
                 : "내부 조사에서 오너 일가의 내부거래 관련 위반 사실이 확인됐다.");
-        String title = "[확정] " + companyName + (severe ? " 특별감사서 중대 위반 확인" : " 오너 일가 내부거래 위반 확인");
+        String title = (severe ? "[초대형 오너리스크] " : "[확정] ") + companyName
+                + (severe ? " 특별감사서 중대 위반 확인" : " 오너 일가 내부거래 위반 확인");
         if (severe) {
             ListedCompany company = listedCompanyRepository.findByPlayerAndStockKey(player, definition.stockKey()).orElseThrow();
             String previous = company.getChiefExecutiveOverride() == null
@@ -268,14 +286,11 @@ public class StockCompanyNewsService {
             title += " · 대표 교체";
             officialAnnouncement += " 이사회는 기존 대표 " + previous + "의 퇴임과 신임 대표 " + successor + "의 선임을 발표했다.";
         }
-        String financialImpact = String.format(Locale.ROOT,
-                "직전 분기 매출의 %.1f%%를 즉시 손실로 반영했다. 다음 결산에는 매출 성장률 %.1f%%p 하락, 영업비용률 %.1f%%p 상승 요인이 반영된다.",
-                -effect.immediateCashImpactBasisPoints() / 100.0, -effect.revenueImpactBasisPoints() / 100.0,
-                effect.operatingExpenseImpactBasisPoints() / 100.0);
         var followUp = StockNewsArticle.confirmedCompanyFollowUp(player, article, priceImpact,
-                effect.revenueImpactBasisPoints(), title, officialAnnouncement, financialImpact);
+                effect.revenueImpactBasisPoints(), title, officialAnnouncement, "회사는 재발 방지 대책을 마련하겠다고 밝혔다.");
+        if (severe) followUp.markSpecial();
+        followUp.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), effect));
         articleRepository.save(followUp);
-        financialService.applyCompanyNews(player, definition.stockKey(), effect);
     }
 
     private String appointSuccessor(Player player, ListedCompany company) {

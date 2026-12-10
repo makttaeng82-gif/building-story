@@ -12,7 +12,7 @@ import java.util.Random;
  * 2년에 한 번, 기업 하나에만 초대형 이벤트를 발행한다.
  *
  * <p>일반 뉴스 상한과 분리된 가격 충격을 쓰며, 기업별 2년 쿨다운만 적용한다.
- * 어닝은 실제 정산 서프라이즈가 담당하므로 이 서비스는 제품·사고·오너리스크만 다룬다.</p>
+ * 어닝과 오너리스크는 각각 정산과 오너리스크 확정 경로에서 처리한다.</p>
  */
 @Service
 @Transactional
@@ -46,8 +46,8 @@ public class CompanySpecialEventService {
         List<StockSpec> eligible = stockUniverseService.stocks(player).stream()
                 .filter(stock -> !stockUniverseService.isPlayerCompany(stock.key()))
                 .filter(stock -> !articleRepository
-                        .existsByPlayerAndStockKeyAndSpecialEventTrueAndPublishedElapsedDaysGreaterThanEqual(
-                                player, stock.key(), cutoff))
+                        .existsByPlayerAndStockKeyAndSpecialEventTrueAndEventFamilyNotAndPublishedElapsedDaysGreaterThanEqual(
+                                player, stock.key(), StockCompanyNewsCatalog.OWNER_RISK_FAMILY, cutoff))
                 .toList();
         if (eligible.isEmpty()) {
             return;
@@ -65,8 +65,8 @@ public class CompanySpecialEventService {
                 .filter(candidate -> candidate.key().equals(stockKey))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("상장되지 않은 종목입니다: " + stockKey));
-        if (articleRepository.existsByPlayerAndStockKeyAndSpecialEventTrueAndPublishedElapsedDaysGreaterThanEqual(
-                player, stockKey, player.getElapsedDays() - COOLDOWN_DAYS)) {
+        if (articleRepository.existsByPlayerAndStockKeyAndSpecialEventTrueAndEventFamilyNotAndPublishedElapsedDaysGreaterThanEqual(
+                player, stockKey, StockCompanyNewsCatalog.OWNER_RISK_FAMILY, player.getElapsedDays() - COOLDOWN_DAYS)) {
             return false;
         }
         newsService.publishSpecial(player, catalog.definition(spec, type, random));
@@ -74,11 +74,7 @@ public class CompanySpecialEventService {
     }
 
     private void publish(Player player, StockSpec stock) {
-        CompanySpecialEventCatalog.SpecialType[] types = {
-                CompanySpecialEventCatalog.SpecialType.PRODUCT_BOOM,
-                CompanySpecialEventCatalog.SpecialType.DISASTER,
-                CompanySpecialEventCatalog.SpecialType.OWNER_CRISIS
-        };
+        var types = CompanySpecialEventCatalog.SpecialType.values();
         CompanySpecialEventCatalog.SpecialType type = types[random.nextInt(types.length)];
         newsService.publishSpecial(player, catalog.definition(stock, type, random));
     }

@@ -125,9 +125,10 @@ class CompanyNewsServiceTests {
         when(newsRepository.findByCompanyAndEventKey(company, "performance-4"))
                 .thenReturn(Optional.of(performance));
 
-        service.recordDividendDecision(company, report);
+        service.recordDividendDecision(company, report, 120);
 
         verify(performance).appendUpdate(anyString());
+        verify(stockNewsBridgeService).publishDividendUpdate(performance, 0, 120);
         verify(newsRepository, never()).save(any());
     }
 

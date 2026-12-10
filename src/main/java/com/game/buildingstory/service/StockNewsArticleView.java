@@ -11,6 +11,8 @@ public record StockNewsArticleView(
         String title,
         String source,
         String dateText,
+        String publicationDateText,
+        String dividendUpdateDateText,
         String firstParagraph,
         String secondParagraph,
         String certaintyText,

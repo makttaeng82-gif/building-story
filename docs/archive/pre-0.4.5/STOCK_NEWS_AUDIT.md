@@ -4,28 +4,28 @@
 
 이 문서와 CSV는 **점검 당시 스냅샷**이다. 후속 수정과 현재 발행 기준은 [뉴스 정합성 개선 기록](STOCK_NEWS_ALIGNMENT_CHANGES.md)을 참조한다.
 
-**[사건별 전체 목록 (CSV)](STOCK_NEWS_EVENT_INVENTORY.csv)**: 실제 카탈로그에서 뽑은 414개 정의. 대상, 초기 가격 계수, 유지 기간, 확정 확률, 재무 계수, 제목 3종과 대표 본문이 있다. 수주·운영 사고·오너리스크처럼 후속 처리에서 카탈로그 숫자를 덮어쓰는 사건은 이 보고서의 기업 뉴스 표가 기준이다. 100bp는 가격 계수에서 1%, 재무 비율 보정에서 1%p다.
+**[사건별 전체 목록 (CSV)](../../STOCK_NEWS_EVENT_INVENTORY.csv)**: 실제 카탈로그에서 뽑은 414개 정의. 대상, 초기 가격 계수, 유지 기간, 확정 확률, 재무 계수, 제목 3종과 대표 본문이 있다. 수주·운영 사고·오너리스크처럼 후속 처리에서 카탈로그 숫자를 덮어쓰는 사건은 이 보고서의 기업 뉴스 표가 기준이다. 100bp는 가격 계수에서 1%, 재무 비율 보정에서 1%p다.
 
 ## 1. 발견사항
 
 | 우선순위 | 확인한 문제 | 영향과 수정 기준 |
 |---|---|---|
-| 높음 | **자사주 소각·행동주의·세액공제 기사에 적힌 사건이 그대로 발생하지 않는다.** NPC 자사주 소각은 발행·유통주식 수, 매입 현금, EPS 분모를 바꾸지 않고 다음 결산 영업비용률을 0.30%p 낮춘다. 행동주의 펀드 ‘지분 5% 매입’은 주주 구성은 그대로고 매출·비용만 조정한다. 국책과제·세액공제 역시 세율·지원금 입금은 그대로고 매출·비용만 조정한다. | 공시를 보고 수치로 검증할 수 없다. 별도 회계를 만들지 않을 거라면 실제 효과에 맞게 제목을 바꾸거나 해당 사건을 발행에서 빼는 게 단순하다. [기업 정의](../src/main/java/com/game/buildingstory/service/StockCompanyNewsCatalog.java#L235), [재무 반영](../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L92) |
-| 높음 | **기존 업종 뉴스 40종은 원가·보상 기사도 매출 성장률만 바꾼다.** 곡물가 인하는 매출 성장률 +1.80%p, 철강 원가 상승은 -2.30%p, 통신 장애 보상비는 -1.70%p다. 원가율·영업비용률·즉시 현금을 바꾸지 않는다. 새 관세·원가 2종은 예외다. | 새 원가 기사와 옛 원가 기사를 같은 기준으로 읽을 수 없다. 기존 40개 전체보다는 비용·원가·보상처럼 기사와 회계가 다른 사례부터 분리하는 게 낫다. [업종 정의](../src/main/java/com/game/buildingstory/service/StockIndustryNewsCatalog.java), [매출 반영](../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L65) |
-| 높음 | **일반 후속 기사와 원래 기사 효과가 겹친다.** 조기 확인을 실제 기사 객체로 재현했다. 금리 인하 관측 확정 시 +85bp와 +85bp, 부인 시 +85bp와 -85bp가 겹친다. IT 데이터센터 수요는 확정 시 +90bp와 +240bp가 합쳐져 업종 상한 +300bp에 닿는다. 일반 오너리스크 확인도 -175bp와 -175bp가 겹칠 수 있다. 기존 업종의 확정 후속탄이 원래 가격 계수가 아닌 매출 계수를 쓰는 점도 증폭 요인이다. | 부인 기사인데 되돌림 요인이 상쇄될 수 있다. 수주·운영 사고·신규 원가 뉴스처럼 원래 효과를 종료할지와, 후속 주가 계수를 무엇으로 산정할지 정할 필요가 있다. [공통 후속 기사](../src/main/java/com/game/buildingstory/domain/StockNewsArticle.java#L260) |
-| 높음 | **차트 마커의 날짜와 가격 적용일이 다르다.** 일반 자동 뉴스는 당일 봉과 지수를 저장한 뒤 발행한다. 차트는 같은 날이라면 이미 닫힌 그 봉에 마커를 붙인다. 가격 효과는 다음 갱신에 들어간다. | 플레이어가 이미 마감된 봉의 원인으로 해석할 수 있다. 발행일과 첫 적용일을 구분할 필요가 있다. 실제 기업 공시처럼 봉 계산 전에 발행되는 뉴스는 별도로 판단해야 한다. [갱신 순서](../src/main/java/com/game/buildingstory/service/StockService.java#L176), [차트 기준](../src/main/java/com/game/buildingstory/service/StockChartDataService.java#L86) |
-| 높음 | **차트 위 ‘현재 반영 중인 뉴스’ 버튼이 상세를 열지 않는다.** 하단 피드만 클릭 이벤트를 등록한다. 1440px·390px 브라우저 픽스처 모두 재현됐다. | 종목에 적용된 뉴스를 가장 가까운 곳에서 확인할 수 없다. 하단 피드와 차트의 기사 목록은 열렸다. [상단 버튼](../src/main/resources/templates/fragments/main-stock-panel.html#L79), [등록 대상](../src/main/resources/static/app.js#L933) |
-| 중간 | **시장 금리·세제·환율은 가격 심리만 바꾼다.** 대출/회사채 이율, 배당 과세, 수입 원가 자체를 직접 변경하지 않는다. 고부채·대형주를 지목해도 주가 계산에서는 공통값 × 종목 베타다. | 시장 관세와 제조업 관세처럼 비슷한 제목이 다른 효과를 낸다. 적용 범위를 안내하거나 확정 정책과 시장 관측의 제목을 구분할 필요가 있다. [주가 입력](../src/main/java/com/game/buildingstory/service/StockService.java#L615), [시장 기사](../src/main/java/com/game/buildingstory/service/StockMarketNewsCatalog.java) |
-| 해결 | **업종 발행 제한이 다른 뉴스와 섞이던 문제.** 업종 후보 선정이 최근 기사에서 업종 카테고리만 참조하도록 수정했다. 같은 업종 기업·IPO 기사나 시장 기사가 업종 쿨다운·방향 판정을 막지 않는다. [후보 선정](../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L105) |
-| 중간 | **비용 뉴스가 겹치면 전망과 결산의 계산 입력이 달라진다.** 결산에는 기업 영업비용 보정 누적값이 들어간다. 일반 업종 기사가 전망을 갱신하면 그 기업 비용 보정을 0으로 넘기고, 기업 뉴스가 연달아 나오면 해당 호출의 비용 보정만 전망에 넣는다. 새 지정 분기 원가는 별도로 보존한다. | 같은 비용을 넣고도 기대 실적이 달라져 실적 서프라이즈를 오해할 수 있다. [전망](../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L65), [결산](../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L212) |
-| 중간 | **플레이어 기업의 실적 기사에 배당을 추가할 때 기존 주식 피드 복사본은 갱신하지 않는다.** 기업화면 원문만 변경된다. 새 배당 기사 생성 분기는 상장 후 피드로 전달된다. | 배당 지급 자체와 별개로, 주식 피드의 실적 기사에 실제 배당 결정이 보이지 않을 수 있다. [배당 기사 병합](../src/main/java/com/game/buildingstory/service/CompanyNewsService.java#L165), [복사본 생성](../src/main/java/com/game/buildingstory/service/PlayerCompanyStockNewsBridgeService.java#L37) |
-| 낮음 | **카테고리별 최신 20건이 아니다.** 전체 최신 20건을 표시한 뒤 필터에서 걸러낸다. 차트에서 그 밖의 본문은 열 수 있지만 보관이 끝나면 옛 뉴스 마커도 사라진다. 상단 활동 뉴스도 같은 20건 중 최대 3개다. | 희소한 기업 뉴스나 3년·전체 차트에서 과거 사건을 찾기 어렵다. 먼저 UI에 조회 범위를 명시하고 실제로 필요한 경우 더보기를 추가하는 쪽이 가볍다. [피드](../src/main/java/com/game/buildingstory/service/StockNewsFeedService.java#L23), [상단 제한](../src/main/java/com/game/buildingstory/web/MainPageModelAssembler.java#L117) |
+| 높음 | **자사주 소각·행동주의·세액공제 기사에 적힌 사건이 그대로 발생하지 않는다.** NPC 자사주 소각은 발행·유통주식 수, 매입 현금, EPS 분모를 바꾸지 않고 다음 결산 영업비용률을 0.30%p 낮춘다. 행동주의 펀드 ‘지분 5% 매입’은 주주 구성은 그대로고 매출·비용만 조정한다. 국책과제·세액공제 역시 세율·지원금 입금은 그대로고 매출·비용만 조정한다. | 공시를 보고 수치로 검증할 수 없다. 별도 회계를 만들지 않을 거라면 실제 효과에 맞게 제목을 바꾸거나 해당 사건을 발행에서 빼는 게 단순하다. [기업 정의](../../../src/main/java/com/game/buildingstory/service/StockCompanyNewsCatalog.java#L235), [재무 반영](../../../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L92) |
+| 높음 | **기존 업종 뉴스 40종은 원가·보상 기사도 매출 성장률만 바꾼다.** 곡물가 인하는 매출 성장률 +1.80%p, 철강 원가 상승은 -2.30%p, 통신 장애 보상비는 -1.70%p다. 원가율·영업비용률·즉시 현금을 바꾸지 않는다. 새 관세·원가 2종은 예외다. | 새 원가 기사와 옛 원가 기사를 같은 기준으로 읽을 수 없다. 기존 40개 전체보다는 비용·원가·보상처럼 기사와 회계가 다른 사례부터 분리하는 게 낫다. [업종 정의](../../../src/main/java/com/game/buildingstory/service/StockIndustryNewsCatalog.java), [매출 반영](../../../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L65) |
+| 높음 | **일반 후속 기사와 원래 기사 효과가 겹친다.** 조기 확인을 실제 기사 객체로 재현했다. 금리 인하 관측 확정 시 +85bp와 +85bp, 부인 시 +85bp와 -85bp가 겹친다. IT 데이터센터 수요는 확정 시 +90bp와 +240bp가 합쳐져 업종 상한 +300bp에 닿는다. 일반 오너리스크 확인도 -175bp와 -175bp가 겹칠 수 있다. 기존 업종의 확정 후속탄이 원래 가격 계수가 아닌 매출 계수를 쓰는 점도 증폭 요인이다. | 부인 기사인데 되돌림 요인이 상쇄될 수 있다. 수주·운영 사고·신규 원가 뉴스처럼 원래 효과를 종료할지와, 후속 주가 계수를 무엇으로 산정할지 정할 필요가 있다. [공통 후속 기사](../../../src/main/java/com/game/buildingstory/domain/StockNewsArticle.java#L260) |
+| 높음 | **차트 마커의 날짜와 가격 적용일이 다르다.** 일반 자동 뉴스는 당일 봉과 지수를 저장한 뒤 발행한다. 차트는 같은 날이라면 이미 닫힌 그 봉에 마커를 붙인다. 가격 효과는 다음 갱신에 들어간다. | 플레이어가 이미 마감된 봉의 원인으로 해석할 수 있다. 발행일과 첫 적용일을 구분할 필요가 있다. 실제 기업 공시처럼 봉 계산 전에 발행되는 뉴스는 별도로 판단해야 한다. [갱신 순서](../../../src/main/java/com/game/buildingstory/service/StockService.java#L176), [차트 기준](../../../src/main/java/com/game/buildingstory/service/StockChartDataService.java#L86) |
+| 높음 | **차트 위 ‘현재 반영 중인 뉴스’ 버튼이 상세를 열지 않는다.** 하단 피드만 클릭 이벤트를 등록한다. 1440px·390px 브라우저 픽스처 모두 재현됐다. | 종목에 적용된 뉴스를 가장 가까운 곳에서 확인할 수 없다. 하단 피드와 차트의 기사 목록은 열렸다. [상단 버튼](../../../src/main/resources/templates/fragments/main-stock-panel.html#L79), [등록 대상](../../../src/main/resources/static/app.js#L933) |
+| 중간 | **시장 금리·세제·환율은 가격 심리만 바꾼다.** 대출/회사채 이율, 배당 과세, 수입 원가 자체를 직접 변경하지 않는다. 고부채·대형주를 지목해도 주가 계산에서는 공통값 × 종목 베타다. | 시장 관세와 제조업 관세처럼 비슷한 제목이 다른 효과를 낸다. 적용 범위를 안내하거나 확정 정책과 시장 관측의 제목을 구분할 필요가 있다. [주가 입력](../../../src/main/java/com/game/buildingstory/service/StockService.java#L615), [시장 기사](../../../src/main/java/com/game/buildingstory/service/StockMarketNewsCatalog.java) |
+| 해결 | **업종 발행 제한이 다른 뉴스와 섞이던 문제.** 업종 후보 선정이 최근 기사에서 업종 카테고리만 참조하도록 수정했다. 같은 업종 기업·IPO 기사나 시장 기사가 업종 쿨다운·방향 판정을 막지 않는다. [후보 선정](../../../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L105) |
+| 중간 | **비용 뉴스가 겹치면 전망과 결산의 계산 입력이 달라진다.** 결산에는 기업 영업비용 보정 누적값이 들어간다. 일반 업종 기사가 전망을 갱신하면 그 기업 비용 보정을 0으로 넘기고, 기업 뉴스가 연달아 나오면 해당 호출의 비용 보정만 전망에 넣는다. 새 지정 분기 원가는 별도로 보존한다. | 같은 비용을 넣고도 기대 실적이 달라져 실적 서프라이즈를 오해할 수 있다. [전망](../../../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L65), [결산](../../../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L212) |
+| 중간 | **플레이어 기업의 실적 기사에 배당을 추가할 때 기존 주식 피드 복사본은 갱신하지 않는다.** 기업화면 원문만 변경된다. 새 배당 기사 생성 분기는 상장 후 피드로 전달된다. | 배당 지급 자체와 별개로, 주식 피드의 실적 기사에 실제 배당 결정이 보이지 않을 수 있다. [배당 기사 병합](../../../src/main/java/com/game/buildingstory/service/CompanyNewsService.java#L165), [복사본 생성](../../../src/main/java/com/game/buildingstory/service/PlayerCompanyStockNewsBridgeService.java#L37) |
+| 낮음 | **카테고리별 최신 20건이 아니다.** 전체 최신 20건을 표시한 뒤 필터에서 걸러낸다. 차트에서 그 밖의 본문은 열 수 있지만 보관이 끝나면 옛 뉴스 마커도 사라진다. 상단 활동 뉴스도 같은 20건 중 최대 3개다. | 희소한 기업 뉴스나 3년·전체 차트에서 과거 사건을 찾기 어렵다. 먼저 UI에 조회 범위를 명시하고 실제로 필요한 경우 더보기를 추가하는 쪽이 가볍다. [피드](../../../src/main/java/com/game/buildingstory/service/StockNewsFeedService.java#L23), [상단 제한](../../../src/main/java/com/game/buildingstory/web/MainPageModelAssembler.java#L117) |
 
 ## 2. 공통 처리와 발행량
 
-주식 기능이 열린 뒤 게임 시간 5일마다 상장 종목 가격을 계산한다. 시장·업종·기업 뉴스 외에 실적 서프라이즈, 적정가 회귀, 추세·개별 변동이 같은 봉에 들어간다. 기사에 보이는 ‘모델 ±N%/5일’은 뉴스 기본 계수이지 실현 수익률이 아니다. [가격 모델](../src/main/java/com/game/buildingstory/service/StockPriceModel.java)
+주식 기능이 열린 뒤 게임 시간 5일마다 상장 종목 가격을 계산한다. 시장·업종·기업 뉴스 외에 실적 서프라이즈, 적정가 회귀, 추세·개별 변동이 같은 봉에 들어간다. 기사에 보이는 ‘모델 ±N%/5일’은 뉴스 기본 계수이지 실현 수익률이 아니다. [가격 모델](../../../src/main/java/com/game/buildingstory/service/StockPriceModel.java)
 
-종합지수에는 기사별 별도 보너스가 없고 편입 종목의 가격을 따라간다. 기준 시가총액 가중, 단일 종목 가중치 상한 15%다. 초기 종목 외 NPC·플레이어 기업은 상장 뒤 실적 2회 조건을 거쳐 편입된다. 편입 전에도 상장 종목의 가격에는 뉴스가 반영된다. [지수 계산](../src/main/java/com/game/buildingstory/service/StockMarketIndexCalculator.java), [편입 기준](../src/main/java/com/game/buildingstory/service/StockMarketIndexConstituentService.java#L22)
+종합지수에는 기사별 별도 보너스가 없고 편입 종목의 가격을 따라간다. 기준 시가총액 가중, 단일 종목 가중치 상한 15%다. 초기 종목 외 NPC·플레이어 기업은 상장 뒤 실적 2회 조건을 거쳐 편입된다. 편입 전에도 상장 종목의 가격에는 뉴스가 반영된다. [지수 계산](../../../src/main/java/com/game/buildingstory/service/StockMarketIndexCalculator.java), [편입 기준](../../../src/main/java/com/game/buildingstory/service/StockMarketIndexConstituentService.java#L22)
 
 가격과 지수를 저장한 뒤 기존 효과를 한 번 차감하고 후속 기사를 만든 다음 신규 발행을 시도한다. 관측·미확인의 진위 확인은 발행 후 5·10·15 게임일 중 하나다. 표의 확률은 **5일 갱신 후 한 분류의 시도 확률**이며 실제 발행률이 아니다. 발행 자리와 허용 후보가 남아야 하고, 후속 기사·기업 공시 등은 별개다.
 
@@ -53,7 +53,7 @@
 | 정치규제 | 산업 규제 완화 / 독과점 규제 강화 | 시장 가격 압력. 해당 사업부·업종만 제약하는 로직 없음 |
 | 지정학·관세 | 고율 관세·수출 통제 / 무역 협정·관세 인하 | 시장 가격 압력. 새 제조업 관세의 지정 분기 원가와 별개 |
 
-**경기 확장·중립·침체**는 12~24회 갱신 단위의 별도 국면 상태가 바뀔 때 발행한다. 전환 기사 자체의 추가 가격 효과는 0이다. 실제 국면은 가격에 포함되며, 분기별 국면 노출은 NPC 실적에 따로 반영된다. 예를 들어 순수 확장 분기의 제조업은 매출 성장률 +1.80%p·영업비용률 -0.25%p, 순수 침체 분기는 -2.40%p·+0.50%p다. 중립은 0이며 혼합 분기는 노출 횟수 가중 평균이다. [국면](../src/main/java/com/game/buildingstory/service/StockMarketRegimeService.java), [실적 보정표](../src/main/java/com/game/buildingstory/service/StockMarketRegimeFinancialPolicy.java)
+**경기 확장·중립·침체**는 12~24회 갱신 단위의 별도 국면 상태가 바뀔 때 발행한다. 전환 기사 자체의 추가 가격 효과는 0이다. 실제 국면은 가격에 포함되며, 분기별 국면 노출은 NPC 실적에 따로 반영된다. 예를 들어 순수 확장 분기의 제조업은 매출 성장률 +1.80%p·영업비용률 -0.25%p, 순수 침체 분기는 -2.40%p·+0.50%p다. 중립은 0이며 혼합 분기는 노출 횟수 가중 평균이다. [국면](../../../src/main/java/com/game/buildingstory/service/StockMarketRegimeService.java), [실적 보정표](../../../src/main/java/com/game/buildingstory/service/StockMarketRegimeFinancialPolicy.java)
 
 ## 4. 업종 뉴스: 42개 정의
 
@@ -69,7 +69,7 @@
 
 **신규 2개:** 제조업 관세는 원가율 +0.30~+0.70%p, 식품 조달비는 -0.60~-0.20%p 범위다. 각각 80% 확정, 20% 미시행. 관측 단계 가격 요인은 예상 중간값의 반대 방향이고, 후속은 ‘예상 중간값 - 실제 원가 변화’를 사용한다. 예를 들어 +0.50%p를 예상하다 +0.40%p가 확정되면 원가는 올라도 후속은 +10bp 가격 요인이다. 미시행은 0으로 비교하고 기존 관측 압력은 종료된다.
 
-확정 예정일이 다음 분기를 넘기면 적용 분기를 한 번 미뤄 소급 적용하지 않는다. 지정 분기의 NPC 매출원가에만 ‘실제 분기 매출 × 확정 원가율 변화’를 반영하고, 해당 분기 순이익 전망에도 넣는다. 최근 4분기에서 원가 증감액과 원문을 확인할 수 있다. 저마진 회사는 이익 기준 충격이 더 클 수 있지만, 회사별 수입 비중·가격 전가 정도는 따로 설정하지 않는다. [원가 후속 처리](../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L202), [결산 반영](../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L229)
+확정 예정일이 다음 분기를 넘기면 적용 분기를 한 번 미뤄 소급 적용하지 않는다. 지정 분기의 NPC 매출원가에만 ‘실제 분기 매출 × 확정 원가율 변화’를 반영하고, 해당 분기 순이익 전망에도 넣는다. 최근 4분기에서 원가 증감액과 원문을 확인할 수 있다. 저마진 회사는 이익 기준 충격이 더 클 수 있지만, 회사별 수입 비중·가격 전가 정도는 따로 설정하지 않는다. [원가 후속 처리](../../../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L202), [결산 반영](../../../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L229)
 
 ## 5. NPC 기업 뉴스: 신규 발행 320개
 
@@ -91,27 +91,27 @@
 | 종목 전용 10개 | 즉시 확정 | 납품 축소, 배송·회선·창고 정상화, 판촉 마진, 실증·도입 등. 대상 종목의 매출·비용만 각기 다른 값으로 변경. 개별 숫자는 CSV 참조 |
 | 차입·자금조달 | 신규 발행 중단 | 기존 관측만 조달 확정 55%·일부 조달 10%·연기 35%로 마무리한다. 반영된 현금과 부채, 이자 유지. NPC 원금 자동 상환이나 조달금 투자 집행은 없음 |
 
-표의 즉시 손실 비율은 **직전 분기 매출**을 기준으로 한다. 현금이 부족하면 부족분은 부채로 넘어간다. 매출 성장률과 영업비용률 보정은 결산에서 소비한다. 다만 영향을 받은 분기 매출은 다음 성장률의 시작값으로 남으므로, ‘한 번 적용’이 이후 매출 수준까지 모두 원복된다는 뜻은 아니다. [수주·사고 결과표](../src/main/java/com/game/buildingstory/service/StockCompanyNewsOutcome.java), [오너리스크](../src/main/java/com/game/buildingstory/service/StockCompanyNewsService.java#L206)
+표의 즉시 손실 비율은 **직전 분기 매출**을 기준으로 한다. 현금이 부족하면 부족분은 부채로 넘어간다. 매출 성장률과 영업비용률 보정은 결산에서 소비한다. 다만 영향을 받은 분기 매출은 다음 성장률의 시작값으로 남으므로, ‘한 번 적용’이 이후 매출 수준까지 모두 원복된다는 뜻은 아니다. [수주·사고 결과표](../../../src/main/java/com/game/buildingstory/service/StockCompanyNewsOutcome.java), [오너리스크](../../../src/main/java/com/game/buildingstory/service/StockCompanyNewsService.java#L206)
 
 ## 6. 플레이어 기업 공시와 IPO 공시
 
 - 기업화면 뉴스는 주식 피드와 별도다. 실제 제품 개선(+80bp 1회), 연산설비 완공(+50bp 1회), 장애(-60/-120/-200bp 1회), 일부 외부 사건만 **상장 후** 해당 플레이어 회사 주식에 전달된다. 운영 효과는 각 사업 시스템이 처리하며 복사된 뉴스가 이를 다시 적용하지 않는다.
 - 플레이어 기업 분기 실적·상장 완료 공시는 중립이며 이벤트 키로 중복 발행을 막는다. 상장 신청·준비는 기업화면에만 기록된다. 실적 서프라이즈, 실제 배당 지급, 차트의 배당 사건은 일반 뉴스 가격 보정과 별개다. 배당 기사 병합 시 복사본 갱신 누락은 1절 참조.
-- NPC IPO 기사는 상장 준비 → 재무 정보 공개 → 심사 승인 또는 연기 → 공모가 → 상장 단계의 기록이다. IPO 공시 자체의 직접 가격 계수는 0이다. 첫 거래가는 당시 시장·업종 뉴스, 공모 수요·적정가 등을 별도 모델에서 사용한다. [플레이어 공시](../src/main/java/com/game/buildingstory/service/CompanyNewsService.java), [NPC 상장](../src/main/java/com/game/buildingstory/service/NpcCompanyListingService.java#L133)
+- NPC IPO 기사는 상장 준비 → 재무 정보 공개 → 심사 승인 또는 연기 → 공모가 → 상장 단계의 기록이다. IPO 공시 자체의 직접 가격 계수는 0이다. 첫 거래가는 당시 시장·업종 뉴스, 공모 수요·적정가 등을 별도 모델에서 사용한다. [플레이어 공시](../../../src/main/java/com/game/buildingstory/service/CompanyNewsService.java), [NPC 상장](../../../src/main/java/com/game/buildingstory/service/NpcCompanyListingService.java#L133)
 
 ## 7. 화면과 보관
 
 - 피드: 전체/시장/업종/기업/IPO 필터, 최신 20건, NEW와 읽음 표시. 상세에는 결과·주가 전망·반영 기간·재무 요약을 표시할 수 있지만 일반 기사 일부는 재무 요약이 비어 있다.
 - 차트: 시장 뉴스 전체, 같은 업종 뉴스, 선택 종목의 기업·IPO 뉴스만 연결한다. 실적·배당은 별도 사건이다. 여러 기사가 같은 봉에 들어오면 목록을 열고, 상세에서 목록과 원래 포커스로 돌아갈 수 있다. 본문 API는 계정 소유를 확인한다.
 - 일반 기사는 365일, 최근 4분기 원가 링크에 쓰는 확정 원가 기사는 550 게임일 보존한다. 만료 이후 기존 가격 기록은 남지만 연결된 뉴스 원문과 마커는 사라진다.
-- 요약 상단의 ‘시장 이슈’는 활성 시장 뉴스가 있으면 이를 우선 표시하고, 없으면 업종 뉴스로 대체한다. 기업 뉴스는 그 항목에는 포함하지 않는다. [요약 우선순위](../src/main/java/com/game/buildingstory/service/StockService.java#L202)
+- 요약 상단의 ‘시장 이슈’는 활성 시장 뉴스가 있으면 이를 우선 표시하고, 없으면 업종 뉴스로 대체한다. 기업 뉴스는 그 항목에는 포함하지 않는다. [요약 우선순위](../../../src/main/java/com/game/buildingstory/service/StockService.java#L202)
 
 ## 8. 검증 결과
 
 | 검증 | 결과 |
 |---|---|
-| 프로젝트 전체 테스트 | 330개 실행, 329개 통과, 1개 실패. [Gradle 테스트 보고서](../build/reports/tests/test/index.html) |
-| 실패 항목 | [StockIndustryNewsCatalogTests](../src/test/java/com/game/buildingstory/service/StockIndustryNewsCatalogTests.java#L11)가 신규 원가 뉴스 추가 전인 40개·업종별 8개를 기대한다. 실제 42개(식품·제조 각 9개). 결산이나 발행 실패가 아니라 카탈로그 테스트의 기대값 불일치다. 점검만 요청받아 테스트를 변경하지 않았다 |
+| 프로젝트 전체 테스트 | 330개 실행, 329개 통과, 1개 실패. [Gradle 테스트 보고서](../../../build/reports/tests/test/index.html) |
+| 실패 항목 | [StockIndustryNewsCatalogTests](../../../src/test/java/com/game/buildingstory/service/StockIndustryNewsCatalogTests.java#L11)가 신규 원가 뉴스 추가 전인 40개·업종별 8개를 기대한다. 실제 42개(식품·제조 각 9개). 결산이나 발행 실패가 아니라 카탈로그 테스트의 기대값 불일치다. 점검만 요청받아 테스트를 변경하지 않았다 |
 | 사건 목록 대조 | 414개 정의, 사건 키 중복 0, 누락되거나 같은 제목으로 반복된 변형 0, 신규 발행 가능 NPC 종목 31개. 시장 21개, 업종 42개, 기업 351개 중 신규 320개 |
 | 가격·결산 | 대표 시장 기사의 피드·가격 적용·기간 차감, 업종 확정의 전망·다음 가격 반응, 기업 사건의 단일 종목 적용, 오너리스크 부인/일반/중대 및 중대에만 대표 교체, 수주·정상화, 관세 지정 분기 한 번 반영, NPC 분기 결산과 회계 균형 테스트 통과 |
 | 브라우저 | 실제 프런트 함수와 고정 기사 데이터를 쓰는 테스트 화면에서 1440px·390px 확인. 업종 필터·하단 상세·차트 목록 복귀·보관 원문 없음 안내는 동작. 상단 활동 칩이 열리지 않는 문제는 두 폭에서 재현 |

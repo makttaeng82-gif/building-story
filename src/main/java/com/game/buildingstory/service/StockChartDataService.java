@@ -79,6 +79,11 @@ public class StockChartDataService {
                         player, firstChartDay).stream()
                 .filter(article -> appliesTo(article, stock))
                 .toList();
+        var dividendNews = new ArrayList<StockNewsArticle>();
+        if (CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(stock.key())) {
+            relevantNews.stream().filter(article -> article.getDividendUpdateElapsedDay() != null).forEach(dividendNews::add);
+            dividendNews.addAll(newsRepository.earlierArticlesWithDividendUpdate(player, firstChartDay));
+        }
         List<StockFinancialSnapshot.Quarter> reports = financialDataService
                 .reportEvents(player, stock, company).stream()
                 .filter(report -> report.publishedElapsedDay() > 0 || report.dividendElapsedDay() > 0)
@@ -89,13 +94,22 @@ public class StockChartDataService {
         int previousDay = Integer.MIN_VALUE;
         for (StockPriceHistory price : selectedHistory) {
             int startDay = previousDay;
-            List<StockChartPoint.News> candleNews = relevantNews.stream()
+            List<StockChartPoint.News> candleNews = new ArrayList<>(relevantNews.stream()
+                    .filter(article -> !article.isDividendOnlyDisclosure())
                     .filter(article -> chartNewsDay(article) > startDay && chartNewsDay(article) <= price.getElapsedDays())
                     .map(article -> new StockChartPoint.News(article.getId(), article.getTitle(), article.getCategory(),
                             article.getPublishedMonth() + "/" + article.getPublishedDay(),
                             article.getPriceImpactBasisPoints() == 0 ? "" :
                                     GameCalendar.month(price.getElapsedDays()) + "/" + GameCalendar.day(price.getElapsedDays())))
-                    .toList();
+                    .toList());
+            int dividendEndDay = CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(stock.key()) && price == selectedHistory.getLast()
+                    ? Math.max(player.getElapsedDays(), price.getElapsedDays()) : price.getElapsedDays();
+            for (var article : dividendNews) {
+                int day = article.getDividendUpdateElapsedDay();
+                if (day <= startDay || day > dividendEndDay) continue;
+                candleNews.add(new StockChartPoint.News(article.getId(), article.getCompanyName() + " 배당 확정",
+                        article.getCategory(), GameCalendar.dateText(day), "", true));
+            }
             List<StockFinancialSnapshot.Quarter> candleReports = reports.stream()
                     .filter(report -> report.publishedElapsedDay() > startDay
                             && report.publishedElapsedDay() <= price.getElapsedDays())
@@ -103,7 +117,7 @@ public class StockChartDataService {
             List<StockFinancialSnapshot.Quarter> candleDividends = reports.stream()
                     .filter(report -> report.dividendPerShare() != 0
                             && report.dividendElapsedDay() > startDay
-                            && report.dividendElapsedDay() <= price.getElapsedDays())
+                            && report.dividendElapsedDay() <= dividendEndDay)
                     .toList();
             result.add(new StockChartPoint(
                     price,
@@ -115,6 +129,14 @@ public class StockChartDataService {
             previousDay = price.getElapsedDays();
         }
         return result;
+    }
+
+    @Transactional(readOnly = true)
+    public String dividendRevision(Player player, String stockKey) {
+        if (!CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(stockKey)) return "";
+        return newsRepository.findFirstByPlayerAndDividendUpdateElapsedDayIsNotNullOrderByDividendUpdateElapsedDayDescIdDesc(player)
+                .map(article -> ":" + article.getId() + ":" + article.getDividendUpdateElapsedDay())
+                .orElse("");
     }
 
     private List<StockPriceHistory> historicalCandles(

@@ -5,7 +5,7 @@
 - `button`에 `transform`·`box-shadow`·`filter` 전이 추가(120ms, `--motion-snap`).
 - `:hover` 밝기 +5%, `:active`에서 1px 눌림 + 그림자 축소.
 - 비활성(`:disabled`, `.locked`)은 제외.
-- 파일: [styles.css](../src/main/resources/static/styles.css)
+- 파일: [styles.css](../../../src/main/resources/static/styles.css)
 
 ## B. 모션 토큰
 
@@ -25,7 +25,7 @@
 - 현금 변화가 감지되면(`setupCashDeltaFeedback`) 화면 가장자리가 760ms 물드는 효과를 추가.
 - 증가는 초록, 감소는 빨강. 도시·주식·기업 세 테마 각각의 다크 값으로 보정.
 - 기존 카드 글로우·금액 롤업·스파클과 같은 타이밍에 겹친다.
-- 파일: [city-atmosphere.js](../src/main/resources/static/city-atmosphere.js), [styles.css](../src/main/resources/static/styles.css)
+- 파일: [city-atmosphere.js](../../../src/main/resources/static/city-atmosphere.js), [styles.css](../../../src/main/resources/static/styles.css)
 
 ## 테마 대응
 

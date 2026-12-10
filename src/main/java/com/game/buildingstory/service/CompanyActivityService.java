@@ -8,6 +8,7 @@ import com.game.buildingstory.domain.StockNewsArticle;
 import com.game.buildingstory.repo.CompanyActivityRepository;
 import com.game.buildingstory.repo.PlayerProductStateRepository;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
+import com.game.buildingstory.web.MoneyText;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +16,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 가격에 영향이 없는 기업 활동을 만들고, 기업 상세의 활동·타임라인을 조립한다.
@@ -27,6 +30,11 @@ import java.util.Random;
 public class CompanyActivityService {
     private static final int COOLDOWN_DAYS = 60;
     private static final int TIMELINE_LIMIT = 15;
+    private static final Pattern WON = Pattern.compile("(?<![\\d,])-?\\d{1,3}(?:,\\d{3})+원");
+    private static final Pattern EARNINGS = Pattern.compile(
+            "(?<period>\\d+년 [1-4]분기) · 매출 (?<revenue>-?[\\d,]+)원 · 영업이익 (?<operating>-?[\\d,]+)원"
+            + " · 순이익 (?<net>-?[\\d,]+)원 · 예상 대비 (?<surprise>[+-]\\d+(?:[.,]\\d+)?%)"
+            + " / 다음 분기 가이던스 매출 (?<nextRevenue>-?[\\d,]+)원 · 순이익 (?<nextNet>-?[\\d,]+)원");
 
     private final CompanyActivityRepository activityRepository;
     private final StockNewsArticleRepository articleRepository;
@@ -34,6 +42,7 @@ public class CompanyActivityService {
     private final StockCompanyOverviewCatalog overviewCatalog;
     private final CompanyActivityCatalog catalog;
     private final PlayerProductStateRepository productStateRepository;
+    private final MoneyText moneyText;
     private final Random random = new Random();
 
     public CompanyActivityService(
@@ -42,7 +51,8 @@ public class CompanyActivityService {
             StockUniverseService stockUniverseService,
             StockCompanyOverviewCatalog overviewCatalog,
             CompanyActivityCatalog catalog,
-            PlayerProductStateRepository productStateRepository
+            PlayerProductStateRepository productStateRepository,
+            MoneyText moneyText
     ) {
         this.activityRepository = activityRepository;
         this.articleRepository = articleRepository;
@@ -50,6 +60,7 @@ public class CompanyActivityService {
         this.overviewCatalog = overviewCatalog;
         this.catalog = catalog;
         this.productStateRepository = productStateRepository;
+        this.moneyText = moneyText;
     }
 
     public void afterPriceUpdate(Player player) {
@@ -90,8 +101,29 @@ public class CompanyActivityService {
                         GameCalendar.dateText(activity.getElapsedDay()),
                         activity.getKind(),
                         activity.getTitle(),
-                        activity.getBody()))
+                        compactBody(activity.getBody()),
+                        "실적".equals(activity.getKind()) ? earnings(activity.getBody()) : null))
                 .toList();
+    }
+
+    private String compactBody(String body) {
+        return WON.matcher(body).replaceAll(match -> Matcher.quoteReplacement(
+                amountText(match.group().substring(0, match.group().length() - 1))));
+    }
+
+    private EarningsView earnings(String body) {
+        var match = EARNINGS.matcher(body);
+        if (!match.matches()) return null;
+        String surprise = match.group("surprise");
+        double delta = Double.parseDouble(surprise.substring(0, surprise.length() - 1).replace(',', '.'));
+        return new EarningsView(match.group("period"), amountText(match.group("revenue")),
+                amountText(match.group("operating")), amountText(match.group("net")), surprise,
+                delta > 0 ? "up" : delta < 0 ? "down" : "",
+                amountText(match.group("nextRevenue")), amountText(match.group("nextNet")));
+    }
+
+    private String amountText(String raw) {
+        return moneyText.format(Long.parseLong(raw.replace(",", "")));
     }
 
     @Transactional(readOnly = true)
@@ -115,7 +147,11 @@ public class CompanyActivityService {
                 .toList();
     }
 
-    public record ActivityView(String dateText, String kind, String title, String body) {
+    public record ActivityView(String dateText, String kind, String title, String body, EarningsView earnings) {
+    }
+
+    public record EarningsView(String period, String revenue, String operatingProfit, String netIncome,
+                               String surprise, String surpriseTone, String nextRevenue, String nextNetIncome) {
     }
 
     public record TimelineEntry(String dateText, String kind, String title, int elapsedDay) {

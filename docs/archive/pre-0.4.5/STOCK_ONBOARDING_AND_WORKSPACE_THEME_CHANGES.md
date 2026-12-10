@@ -9,7 +9,7 @@
 - 기존 입출금 API는 선택 종목 `stockKey`를 선택적으로 받아 `buyLimit`을 반환한다. 화면은 응답으로 잔액·최대 매수 수량을 갱신한다. 실제 주문은 기존 서버 검증을 그대로 거친다.
 - 종목 탐색에 종목 자체 변동성 오름차순과 예상 분기 배당수익률 내림차순을 추가했다. 변동성은 가격 이력에서 계산한 실현 변동성이 아니라 종목 설정값이다. 예상 배당수익률은 NPC 기업의 분기 이익 전망·배당성향·현금을 사용한 예상 주당배당을 현재가로 나눈 값이다. 실제 지급 또는 연간 수익률이 아니다. 플레이어 기업의 수익률 미산정 값은 정렬 끝에 둔다.
 
-주요 파일: [주식 화면](../src/main/resources/templates/fragments/main-stock-panel.html), [화면 로직](../src/main/resources/static/app.js), [시세·매수 가능 수량](../src/main/java/com/game/buildingstory/service/StockService.java), [입출금 API](../src/main/java/com/game/buildingstory/web/GameController.java)
+주요 파일: [주식 화면](../../../src/main/resources/templates/fragments/main-stock-panel.html), [화면 로직](../../../src/main/resources/static/app.js), [시세·매수 가능 수량](../../../src/main/java/com/game/buildingstory/service/StockService.java), [입출금 API](../../../src/main/java/com/game/buildingstory/web/GameController.java)
 
 ## 2. 첫 진입 튜토리얼과 다시 보기
 
@@ -17,7 +17,7 @@
 - `도움말 → 튜토리얼 다시 보기`는 현재 화면의 안내를 연다. 주식 6단계, 기업 3단계, 부동산 8단계다. 키는 `body.dataset.viewMode`의 `stocks`, `company`, `city`를 사용한다.
 - 부동산과 기능별 첫 진입 기록은 따로 유지한다. 기존 사용자의 자동 표시 기록을 초기화하지 않았다. 업데이트 후 새 안내를 보려면 다시 보기를 사용한다.
 
-주요 파일: [스포트라이트 안내](../src/main/resources/static/spotlight-tutorial.js), [도움말](../src/main/resources/static/help-modal.js)
+주요 파일: [스포트라이트 안내](../../../src/main/resources/static/spotlight-tutorial.js), [도움말](../../../src/main/resources/static/help-modal.js)
 
 ## 3. 라이트·다크 테마
 
@@ -26,7 +26,7 @@
 - 세 화면의 테마 버튼은 공유 내비게이션에서 같은 36px 해·달 아이콘을 사용한다. 위치는 상단 배속 버튼 바로 오른쪽이다. 주식의 시장 요약에서는 기존 버튼을 제거했다.
 - 화면별 테마 저장 키(`buildingStory.cityTheme`, `buildingStory.stockTheme`, `buildingStory.companyTheme`)와 기존 `data-*-theme-option` 연결은 유지했다. 선택 표시는 `aria-pressed` 기준이다.
 
-주요 파일: [공유 상단 내비게이션](../src/main/resources/templates/fragments/workspace-navigation.html), [공유 색상·테마 버튼 CSS](../src/main/resources/static/workspace-nav.css), [주식 입출금 CSS](../src/main/resources/static/stock.css), [리소스 버전](../src/main/resources/templates/main.html)
+주요 파일: [공유 상단 내비게이션](../../../src/main/resources/templates/fragments/workspace-navigation.html), [공유 색상·테마 버튼 CSS](../../../src/main/resources/static/workspace-nav.css), [주식 입출금 CSS](../../../src/main/resources/static/stock.css), [리소스 버전](../../../src/main/resources/templates/main.html)
 
 ## 확인한 범위
 

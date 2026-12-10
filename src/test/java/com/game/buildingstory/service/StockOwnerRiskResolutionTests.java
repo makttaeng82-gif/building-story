@@ -23,8 +23,8 @@ class StockOwnerRiskResolutionTests {
     @ParameterizedTest
     @CsvSource({
             "99, 99,  175,    0, false",
-            " 0, 99, -175, -180, false",
-            " 0,  0, -400, -350, true"
+            " 0, 15, -175, -180, false",
+            " 0, 14, -900, -350, true"
     })
     void resolvesOwnerRiskWithoutChangingUnrelatedCompanies(
             int confirmationRoll, int severityRoll, int priceImpact, int revenueImpact,
@@ -57,6 +57,7 @@ class StockOwnerRiskResolutionTests {
         assertThat(followUp.getValue().getPriceImpactBasisPoints()).isEqualTo(priceImpact);
         assertThat(followUp.getValue().getFinancialImpactBasisPoints()).isEqualTo(revenueImpact);
         assertThat(followUp.getValue().getRemainingPriceRefreshes()).isEqualTo(1);
+        assertThat(followUp.getValue().isSpecialEvent()).isEqualTo(replacesChiefExecutive);
         if (replacesChiefExecutive) {
             assertThat(company.getChiefExecutiveOverride()).isNotBlank().isNotEqualTo("한도윤");
             assertThat(followUp.getValue().getFirstParagraph()).contains("한도윤", company.getChiefExecutiveOverride());

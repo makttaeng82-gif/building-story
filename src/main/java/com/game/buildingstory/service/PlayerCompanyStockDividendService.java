@@ -37,7 +37,8 @@ public class PlayerCompanyStockDividendService {
         var price = priceRepository.findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(
                         company.getPlayer(), CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY)
                 .orElseThrow(() -> new IllegalStateException("상장기업의 기준 주가가 없습니다."));
+        long before = price.getClosePrice();
         price.applyDividendExDate(dividendPerShare);
-        return dividendPerShare;
+        return before - price.getClosePrice();
     }
 }

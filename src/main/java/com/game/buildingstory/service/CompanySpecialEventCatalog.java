@@ -8,15 +8,13 @@ import java.util.Random;
 /**
  * 일반 뉴스 상한(4%)과 별도로 적용되는 초대형 이벤트.
  *
- * <p>기업당 2년에 한 번만 나오며, 가격 충격은 최대 10%다. 어닝 시즌에는 어닝 유형이,
- * 그 외에는 제품·사고·오너리스크 유형이 선택된다.</p>
+ * <p>독립 초대형 이벤트는 제품·사고 유형이며 기업당 2년에 한 번만 나온다.</p>
  */
 @Component
 public class CompanySpecialEventCatalog {
     public enum SpecialType {
         PRODUCT_BOOM("신제품 대호황"),
-        DISASTER("대형 설비 사고"),
-        OWNER_CRISIS("초대형 오너리스크");
+        DISASTER("대형 설비 사고");
 
         private final String label;
 
@@ -65,9 +63,6 @@ public class CompanySpecialEventCatalog {
             case DISASTER -> new Definition("대형 설비 사고", "주요 생산설비에서 대형 사고가 발생했다.",
                     "인명 피해는 없었지만 가동 중단과 복구 비용이 불가피해 보인다.",
                     StockNewsDirection.NEGATIVE, -800, new StockCompanyFinancialEffect(-400, 200, -250, 0));
-            case OWNER_CRISIS -> new Definition("초대형 오너리스크", "오너 관련 의혹이 사실로 확인되며 파장이 커지고 있다.",
-                    "검찰 수사와 거래처 이탈 가능성이 함께 거론되고 있다.",
-                    StockNewsDirection.NEGATIVE, -900, new StockCompanyFinancialEffect(-300, 150, -200, 0));
         };
     }
 }

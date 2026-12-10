@@ -39,6 +39,8 @@ public class ListedCompanyFinancialService {
     private final StockDividendService stockDividendService;
     private final StockNewsArticleRepository newsRepository;
     private final NpcCompanyListingRepository npcListingRepository;
+    private final CompanyMilestoneService companyMilestoneService;
+    private final ProductLifecycleService productLifecycleService;
 
     public ListedCompanyFinancialService(
             ListedCompanyService listedCompanyService,
@@ -51,7 +53,9 @@ public class ListedCompanyFinancialService {
             StockMarketRegimeFinancialPolicy marketRegimeFinancialPolicy,
             StockDividendService stockDividendService,
             StockNewsArticleRepository newsRepository,
-            NpcCompanyListingRepository npcListingRepository
+            NpcCompanyListingRepository npcListingRepository,
+            CompanyMilestoneService companyMilestoneService,
+            ProductLifecycleService productLifecycleService
     ) {
         this.listedCompanyService = listedCompanyService;
         this.listedCompanyRepository = listedCompanyRepository;
@@ -64,6 +68,8 @@ public class ListedCompanyFinancialService {
         this.stockDividendService = stockDividendService;
         this.newsRepository = newsRepository;
         this.npcListingRepository = npcListingRepository;
+        this.companyMilestoneService = companyMilestoneService;
+        this.productLifecycleService = productLifecycleService;
     }
 
     /**
@@ -247,6 +253,8 @@ public class ListedCompanyFinancialService {
             Integer listingDayForPolicyReview
     ) {
         ListedCompanyFinancialProfile profile = financialCatalog.require(company.getStockKey());
+        int annualGrowth = company.getAnnualGrowthBasisPoints()
+                + productLifecycleService.growthAdjustmentBasisPoints(player, company.getStockKey());
         Random random = new Random(financialSeed(player, company, fiscalPeriodIndex));
         int noise = random.nextInt(-profile.quarterlyNoiseBasisPoints(), profile.quarterlyNoiseBasisPoints() + 1);
         int industryImpact = company.consumeIndustryRevenueImpactBasisPoints();
@@ -254,7 +262,7 @@ public class ListedCompanyFinancialService {
         int companyExpenseImpact = company.consumeCompanyOperatingExpenseImpactBasisPoints();
         int revenueGrowthBasisPoints = Math.max(
                 -9_000,
-                company.getAnnualGrowthBasisPoints() / 4 + noise + industryImpact + companyRevenueImpact
+                annualGrowth / 4 + noise + industryImpact + companyRevenueImpact
                         + regimeImpact.revenueBasisPoints()
         );
         long revenue = scale(company.getQuarterlyRevenue(), 10_000 + revenueGrowthBasisPoints);
@@ -294,7 +302,7 @@ public class ListedCompanyFinancialService {
         long earningsPerShare = netIncome / company.getIssuedShares();
         int earningsSurpriseBasisPoints = ratioBasisPoints(netIncome - company.getExpectedNetIncome(), Math.abs(company.getExpectedNetIncome()));
 
-        long nextExpectedRevenue = scale(revenue, 10_000 + company.getAnnualGrowthBasisPoints() / 4);
+        long nextExpectedRevenue = scale(revenue, 10_000 + annualGrowth / 4);
         long nextExpectedNetIncome = expectedNetIncome(nextExpectedRevenue, company, endingDebt, 0, nextCosts);
         int nextEarningsElapsedDay = FiscalQuarter.nextQuarterStartElapsedDay(player);
 
@@ -471,6 +479,7 @@ public class ListedCompanyFinancialService {
             ));
             previousRevenue = result.revenue();
         }
+        companyMilestoneService.recordFirstEarnings(player, company);
     }
 
     private long expectedNetIncome(long revenue, ListedCompany company, long debt) {

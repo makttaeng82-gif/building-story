@@ -13,9 +13,17 @@ import java.util.Optional;
 public interface StockNewsArticleRepository extends JpaRepository<StockNewsArticle, Long> {
     List<StockNewsArticle> findTop20ByPlayerOrderByPublishedElapsedDaysDescIdDesc(Player player);
 
+    List<StockNewsArticle> findTop12ByPlayerAndStockKeyOrderByPublishedElapsedDaysDescIdDesc(Player player, String stockKey);
+
     Optional<StockNewsArticle> findByIdAndPlayer(long id, Player player);
 
     boolean existsByPlayerAndEventKey(Player player, String eventKey);
+
+    boolean existsByPlayerAndStockKeyAndPublishedElapsedDaysGreaterThanEqual(
+            Player player, String stockKey, int publishedElapsedDays);
+
+    boolean existsByPlayerAndStockKeyAndSpecialEventTrueAndPublishedElapsedDaysGreaterThanEqual(
+            Player player, String stockKey, int publishedElapsedDays);
 
     List<StockNewsArticle> findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
             Player player,

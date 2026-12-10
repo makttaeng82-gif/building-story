@@ -3832,3 +3832,151 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     border-color: #ef4444;
     color: #ef4444;
 }
+
+/* 기업 활동 로그: 기존 레이아웃을 밀지 않도록 헤더 위에 겹쳐 두고, 내용은 다이얼로그에서만 보여 준다. */
+.view-stocks .stock-company-overview-block { position: relative; }
+.view-stocks .company-activity-open {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    min-height: 22px;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--stock-line);
+    border-radius: 6px;
+    background: var(--stock-surface-2);
+    color: var(--stock-muted);
+    font-size: 10px;
+    font-weight: 800;
+    box-shadow: none;
+}
+.view-stocks .company-activity-open:hover {
+    color: var(--stock-text);
+    border-color: var(--stock-blue);
+}
+.company-activity-dialog {
+    width: min(560px, calc(100vw - 32px));
+    max-height: 82vh;
+    --flow-panel: var(--stock-surface);
+    --flow-soft: var(--stock-surface-2);
+    --flow-ink: var(--stock-text);
+    --flow-muted: var(--stock-muted);
+    --flow-line: var(--stock-line);
+}
+.company-activity-dialog .asset-flow-body {
+    max-height: 62vh;
+    overflow-y: auto;
+}
+.company-activity-section h3 {
+    margin: 0 0 8px;
+    color: var(--stock-muted);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+}
+.company-activity-section + .company-activity-section {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--stock-line);
+}
+.company-activity-list,
+.company-timeline {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.company-activity-list li {
+    padding: 9px 11px;
+    border: 1px solid var(--stock-line-soft);
+    border-radius: 8px;
+    background: var(--stock-surface-2);
+}
+.company-activity-meta {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--stock-subtle);
+    font-size: 10px;
+}
+.company-activity-meta b {
+    color: var(--stock-blue);
+}
+.company-activity-list strong {
+    display: block;
+    margin-top: 3px;
+    color: var(--stock-text);
+    font-size: 12.5px;
+}
+.company-activity-list p {
+    margin: 4px 0 0;
+    color: var(--stock-muted);
+    font-size: 11.5px;
+    line-height: 1.45;
+}
+.company-timeline li {
+    display: grid;
+    grid-template-columns: 86px 42px minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--stock-line-soft);
+    font-size: 11.5px;
+}
+.company-timeline time { color: var(--stock-subtle); font-size: 10px; }
+.company-timeline b { color: var(--stock-blue); font-size: 10px; }
+.company-timeline span { color: var(--stock-text); }
+.company-activity-empty { margin: 0; color: var(--stock-muted); font-size: 11.5px; }
+
+/* 사건 체인 단계 배지: 기존 뉴스 스트립 안에만 붙어 높이를 늘리지 않는다. */
+.view-stocks .stock-chain-stage {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--stock-blue);
+    border-radius: 999px;
+    color: var(--stock-blue);
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+/* 기업 모노그램: 기존 행 높이 안에 들어가는 장식. */
+.view-stocks .stock-brand-mark {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--brand, var(--stock-line));
+    border-radius: 5px;
+    background: var(--stock-surface-2);
+    color: var(--brand, var(--stock-muted));
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+}
+.view-stocks .stock-detail-company-title .stock-brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    font-size: 10px;
+}
+
+.view-stocks .stock-new-badge {
+    flex: 0 0 auto;
+    padding: 2px 6px;
+    border: 1px solid #c6a875;
+    border-radius: 999px;
+    color: #f6d9a8;
+    font-size: 9px;
+    font-weight: 900;
+}
+
+.company-product-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.company-product-chips > span { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 9px; border: 1px solid var(--stock-line-soft); border-radius: 8px; background: var(--stock-surface-2); }
+.company-product-chips strong { color: var(--stock-text); font-size: 11.5px; }
+.company-product-chips small { color: var(--stock-muted); font-size: 10px; }

@@ -51,6 +51,8 @@
                        href="/main?view=stocks&amp;stockKey=player-company">
                         <span class="stock-list-name">
                             <span class="stock-list-title">
+                                <span class="stock-brand-mark" th:style="'--brand:' + ${@companyBrandCatalog.color(stock.key())}"
+                                      th:text="${@companyBrandCatalog.monogram(stock.key())}">BC</span>
                                 <strong th:text="${stock.name()}">회사</strong>
                                 <em class="stock-owner-company-badge">내 기업</em>
                             </span>
@@ -64,6 +66,8 @@
                              th:attr="data-stock-key=${stock.key()}">
                         <span class="stock-list-name">
                             <span class="stock-list-title">
+                                <span class="stock-brand-mark" th:style="'--brand:' + ${@companyBrandCatalog.color(stock.key())}"
+                                      th:text="${@companyBrandCatalog.monogram(stock.key())}">BC</span>
                                 <strong th:text="${stock.name()}">회사</strong>
                                 <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
                             </span>
@@ -81,6 +85,7 @@
                      th:attr="data-stock-detail=${stock.key()}">
                 <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${stock})}"></header>
                 <div class="stock-active-news-strip" th:if="${selectedStockActiveNews != null && !selectedStockActiveNews.isEmpty()}" aria-label="이 종목에 현재 반영 중인 뉴스">
+                    <span class="stock-chain-stage" th:if="${companyChainStage != null}" th:text="${companyChainStage}">수주 2/3</span>
                     <button th:each="activeNews : ${selectedStockActiveNews}" type="button"
                             class="stock-active-news-chip"
                             th:classappend="' tone-' + ${activeNews.directionClass()}"
@@ -94,6 +99,7 @@
 
                 <section class="stock-company-insight" aria-label="기업 상세 정보">
                     <div class="stock-company-overview-block">
+                        <button type="button" class="company-activity-open" data-company-activity-open>활동·연혁</button>
                         <header><span>COMPANY</span><h3>기업 개요</h3></header>
                         <dl class="stock-company-profile-grid">
                             <div><dt>대표</dt><dd th:text="${quote.companyDetail().chiefExecutive()}">대표자</dd></div>
@@ -740,6 +746,56 @@
             </section>
         </article>
     </section>
-</aside>
-</body>
+    <dialog class="asset-flow-dialog company-activity-dialog" id="company-activity-dialog"
+            data-company-activity-dialog aria-labelledby="company-activity-title">
+        <header class="asset-flow-header">
+            <div>
+                <span>COMPANY LOG</span>
+                <h2 id="company-activity-title">기업 활동</h2>
+            </div>
+            <form method="dialog">
+                <button type="submit" class="asset-flow-close" aria-label="닫기">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+                </button>
+            </form>
+        </header>
+        <div class="asset-flow-body">
+            <section class="company-activity-section" th:if="${companyProducts != null && !companyProducts.isEmpty()}">
+                <h3>제품</h3>
+                <div class="company-product-chips">
+                    <span th:each="product : ${companyProducts}">
+                        <strong th:text="${product.name()}">제품</strong>
+                        <small th:text="${product.category()} + ' · ' + ${product.sharePercent()} + '% · ' + ${product.stageLabel()}">분류</small>
+                    </span>
+                </div>
+            </section>
+            <section class="company-activity-section">
+                <h3>최근 활동</h3>
+                <ul class="company-activity-list" th:if="${companyActivities != null && !companyActivities.isEmpty()}">
+                    <li th:each="activity : ${companyActivities}">
+                        <div class="company-activity-meta">
+                            <time th:text="${activity.dateText()}">1년 1월 1일</time>
+                            <b th:text="${activity.kind()}">활동</b>
+                        </div>
+                        <strong th:text="${activity.title()}">활동 제목</strong>
+                        <p th:text="${activity.body()}">활동 내용</p>
+                    </li>
+                </ul>
+                <p class="company-activity-empty" th:if="${companyActivities == null || companyActivities.isEmpty()}">아직 기록이 없습니다.</p>
+            </section>
+            <section class="company-activity-section">
+                <h3>타임라인</h3>
+                <ul class="company-timeline" th:if="${companyTimeline != null && !companyTimeline.isEmpty()}">
+                    <li th:each="entry : ${companyTimeline}">
+                        <time th:text="${entry.dateText()}">1년 1월 1일</time>
+                        <b th:text="${entry.kind()}">활동</b>
+                        <span th:text="${entry.title()}">기록</span>
+                    </li>
+                </ul>
+                <p class="company-activity-empty" th:if="${companyTimeline == null || companyTimeline.isEmpty()}">아직 기록이 없습니다.</p>
+            </section>
+        </div>
+    </dialog>
+</aside></body>
 </html>

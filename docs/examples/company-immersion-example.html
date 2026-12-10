@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>기업 몰입 예시 · 건물주이야기</title>
+<style>
+    :root { color-scheme: dark; }
+    body { margin: 0; padding: 28px; background: #101722; color: #f3f6fa; font-family: "Malgun Gothic", sans-serif; }
+    .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 18px; }
+    h1 { margin: 0; font-size: 20px; }
+    h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: .12em; color: #aab6c6; }
+    .card { padding: 16px 18px; border: 1px solid #2f3d4e; border-radius: 10px; background: #1b2532; }
+    .row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #2f3d4e; }
+    .row:last-child { border-bottom: 0; }
+    .row b { font-size: 13px; }
+    .row span { margin-left: auto; font-size: 12px; color: #aab6c6; }
+    .mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; font-size: 10px; font-weight: 900; letter-spacing: .02em; }
+    .mark.lg { width: 36px; height: 36px; border-radius: 9px; font-size: 12px; }
+    .bc { background: rgba(59,130,246,.18); color: #7fb0ff; border: 1px solid rgba(59,130,246,.45); }
+    .fm { background: rgba(34,197,94,.16); color: #7ee0a1; border: 1px solid rgba(34,197,94,.42); }
+    .sn { background: rgba(6,182,212,.16); color: #6fd8ea; border: 1px solid rgba(6,182,212,.42); }
+    .al { background: rgba(168,85,247,.16); color: #c79bfa; border: 1px solid rgba(168,85,247,.42); }
+    .new { padding: 2px 6px; border: 1px solid #c6a875; border-radius: 999px; color: #f6d9a8; font-size: 9px; font-weight: 800; }
+    .company-head { display: flex; align-items: center; gap: 12px; }
+    .company-head strong { display: block; font-size: 18px; }
+    .company-head small { display: block; margin-top: 3px; color: #aab6c6; font-size: 11px; }
+    .timeline { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+    .timeline li { display: grid; grid-template-columns: 92px 58px minmax(0,1fr); gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid #2f3d4e; font-size: 12px; }
+    .timeline li:last-child { border-bottom: 0; }
+    .timeline time { color: #7c899b; font-size: 10.5px; }
+    .timeline b { color: #7fb0ff; font-size: 10.5px; }
+    .timeline b.ipo { color: #f6d9a8; }
+    .timeline b.lock { color: #ff9a9a; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #3b4a5d; border-radius: 8px; background: #222e3d; font-size: 11px; }
+    .chip i { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+    .muted { color: #aab6c6; font-size: 11.5px; line-height: 1.55; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <h1>기업이 살아 움직이는 화면 예시</h1>
+
+    <section class="card">
+        <h2>종목 목록 · 기업 표식</h2>
+        <div class="row"><span class="mark bc">BC</span><b>바이트코어</b><span>4만6924원 <b class="new">NEW</b></span></div>
+        <div class="row"><span class="mark fm">FM</span><b>프레시밀</b><span>3만4200원</span></div>
+        <div class="row"><span class="mark sn">SN</span><b>시그널넷</b><span>4만6095원</span></div>
+        <div class="row"><span class="mark al">AL</span><b>오로라랩스</b><span>8만1700원 <b class="new">NEW</b></span></div>
+    </section>
+
+    <section class="card">
+        <h2>기업 헤더</h2>
+        <div class="company-head">
+            <span class="mark lg bc">BC</span>
+            <div>
+                <strong>바이트코어 <b class="new">NEW</b></strong>
+                <small>IT · 데이터센터용 반도체 · 서울</small>
+            </div>
+        </div>
+        <p class="muted" style="margin:12px 0 0">기업마다 고유 색과 모노그램을 쓴다. 목록에서는 26px, 상세 헤더에서는 36px. 기존 행 높이 안에 들어가 레이아웃은 늘지 않는다.</p>
+    </section>
+
+    <section class="card">
+        <h2>상장 라이프사이클 · 타임라인</h2>
+        <ul class="timeline">
+            <li><time>3년 4월 2일</time><b class="ipo">상장</b><span>신규 상장 첫 거래 · 공모가 4만3,600원</span></li>
+            <li><time>3년 4월 2일</time><b>활동</b><span>유통물량 12% · 첫 거래일 거래량 1.8배</span></li>
+            <li><time>3년 5월 15일</time><b>실적</b><span>첫 분기 실적 발표 · 매출 320억원 · 영업이익 41억원</span></li>
+            <li><time>3년 10월 2일</time><b class="lock">락업</b><span>보호예수 6개월 해제 · 유통물량 +12%</span></li>
+        </ul>
+        <p class="muted" style="margin:12px 0 0">상장일, 첫 실적, 락업 해제는 자동으로 기록된다. 새 화면 없이 기존 활동·연혁 다이얼로그에 쌓인다.</p>
+    </section>
+
+    <section class="card">
+        <h2>뉴스·활동 카드</h2>
+        <div class="chip"><i></i> 초대형 · 어닝 서프라이즈 · +8.0%/5일</div>
+        <div class="chip" style="margin-top:8px"><i style="background:#7fb0ff"></i> 수주 · 공급 계약 확정 · +1.4%/5일</div>
+        <p class="muted" style="margin:12px 0 0">기업 색은 뉴스 카드의 작은 점과 배지에만 쓴다. 본문 가독성은 유지한다.</p>
+    </section>
+</div>
+</body>
+</html>

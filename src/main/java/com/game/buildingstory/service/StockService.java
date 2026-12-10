@@ -64,6 +64,11 @@ public class StockService {
     private final StockMarketRegimeService stockMarketRegimeService;
     private final StockMarketIndexService stockMarketIndexService;
     private final StockPriceModel stockPriceModel;
+    private final CompanyActivityService companyActivityService;
+    private final CompanyEventChainService companyEventChainService;
+    private final CompanySpecialEventService companySpecialEventService;
+    private final CompanyMilestoneService companyMilestoneService;
+    private final ProductLifecycleService productLifecycleService;
     private final StockLiquidityService stockLiquidityService;
     private final StockMarketNewsService stockMarketNewsService;
     private final StockIndustryNewsService stockIndustryNewsService;
@@ -89,6 +94,11 @@ public class StockService {
             StockMarketRegimeService stockMarketRegimeService,
             StockMarketIndexService stockMarketIndexService,
             StockPriceModel stockPriceModel,
+            CompanyActivityService companyActivityService,
+            CompanyEventChainService companyEventChainService,
+            CompanySpecialEventService companySpecialEventService,
+            CompanyMilestoneService companyMilestoneService,
+            ProductLifecycleService productLifecycleService,
             StockLiquidityService stockLiquidityService,
             StockMarketNewsService stockMarketNewsService,
             StockIndustryNewsService stockIndustryNewsService,
@@ -113,6 +123,11 @@ public class StockService {
         this.stockMarketRegimeService = stockMarketRegimeService;
         this.stockMarketIndexService = stockMarketIndexService;
         this.stockPriceModel = stockPriceModel;
+        this.companyActivityService = companyActivityService;
+        this.companyEventChainService = companyEventChainService;
+        this.companySpecialEventService = companySpecialEventService;
+        this.companyMilestoneService = companyMilestoneService;
+        this.productLifecycleService = productLifecycleService;
         this.stockLiquidityService = stockLiquidityService;
         this.stockMarketNewsService = stockMarketNewsService;
         this.stockIndustryNewsService = stockIndustryNewsService;
@@ -189,7 +204,8 @@ public class StockService {
                 + stockMarketNewsService.activePriceEffectPercent(player);
         Map<String, ListedCompany> companies = listedCompanyService.companiesByStockKey(player);
         stockUniverseService.stocks(player).forEach(
-                stock -> appendNextHistory(player, stock, companies.get(stock.key()), marketEffectPercent));
+                stock -> appendNextHistory(player, stock, companies.get(stock.key()), marketEffectPercent,
+                        marketPulse.regime()));
         stockLiquidityService.refreshAll(player);
         stockMarketIndexService.recordCurrent(player);
         stockMarketRegimeService.recordQuarterExposure(player);
@@ -197,6 +213,11 @@ public class StockService {
         stockMarketNewsService.afterPriceUpdate(player, transition);
         stockIndustryNewsService.afterPriceUpdate(player);
         stockCompanyNewsService.afterPriceUpdate(player);
+        companyActivityService.afterPriceUpdate(player);
+        companyEventChainService.afterPriceUpdate(player);
+        companySpecialEventService.afterPriceUpdate(player);
+        companyMilestoneService.afterPriceUpdate(player);
+        productLifecycleService.afterPriceUpdate(player);
     }
 
     @Transactional(readOnly = true)
@@ -602,7 +623,8 @@ public class StockService {
         return "순자산 30억원 · 평판 8,250 필요";
     }
 
-    private void appendNextHistory(Player player, StockSpec stock, ListedCompany company, double marketEffectPercent) {
+    private void appendNextHistory(Player player, StockSpec stock, ListedCompany company,
+                                    double marketEffectPercent, StockMarketRegime regime) {
         // 실적 충격은 시가 갭으로, 나머지 요인은 5일 동안의 가격 경로로 반영한다.
         StockPriceHistory latest = stockPriceHistoryRepository.findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stock.key())
                 .orElseGet(() -> stockPriceHistoryRepository.save(new StockPriceHistory(
@@ -634,7 +656,7 @@ public class StockService {
                 signal.earningsImpactBasisPoints(),
                 stock.idiosyncraticVolatilityPercent(),
                 stock.riskType()
-        ), random);
+        ), StockPriceModel.productionParameters(regime), random);
         stockPriceHistoryRepository.save(new StockPriceHistory(
                 player, stock.key(), result.open(), result.high(), result.low(), result.close(),
                 randomVolume(stock, result.totalChangePercent()),

@@ -23,17 +23,29 @@ public class MainPageModelAssembler {
     private final BeginnerGuide beginnerGuide;
     private final com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService;
     private final TitleService titleService;
+    private final com.game.buildingstory.service.CompanyActivityService companyActivityService;
+    private final com.game.buildingstory.service.CompanyEventChainService companyEventChainService;
+    private final com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService;
+    private final com.game.buildingstory.service.ProductLifecycleService productLifecycleService;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
                                   ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide,
                                   com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService,
-                                  TitleService titleService) {
+                                  TitleService titleService,
+                                  com.game.buildingstory.service.CompanyActivityService companyActivityService,
+                                  com.game.buildingstory.service.CompanyEventChainService companyEventChainService,
+                                  com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService,
+                                  com.game.buildingstory.service.ProductLifecycleService productLifecycleService) {
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
         this.importantSchedule = importantSchedule;
         this.beginnerGuide = beginnerGuide;
         this.stockLimitOrderService = stockLimitOrderService;
         this.titleService = titleService;
+        this.companyActivityService = companyActivityService;
+        this.companyEventChainService = companyEventChainService;
+        this.companyMilestoneService = companyMilestoneService;
+        this.productLifecycleService = productLifecycleService;
     }
 
     public void addMainPageAttributes(
@@ -130,6 +142,12 @@ public class MainPageModelAssembler {
             model.addAttribute("stockQuotes", stockQuotes);
             model.addAttribute("selectedStockKey", selectedStockKey);
             model.addAttribute("selectedStockQuote", selectedStockQuote);
+            companyMilestoneService.ensureHistory(player, selectedStockKey);
+            model.addAttribute("companyActivities", companyActivityService.recent(player, selectedStockKey));
+            model.addAttribute("companyTimeline", companyActivityService.timeline(player, selectedStockKey));
+            model.addAttribute("companyChainStage", companyEventChainService.stageText(player, selectedStockKey));
+            model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, selectedStockKey));
+            model.addAttribute("companyProducts", productLifecycleService.products(player, selectedStockKey));
             model.addAttribute("selectedStockActiveNews", selectedStockActiveNews);
             model.addAttribute("stockRisingCount", stockQuotes.stream().filter(quote -> quote.changePercent() > 0).count());
             model.addAttribute("stockFallingCount", stockQuotes.stream().filter(quote -> quote.changePercent() < 0).count());

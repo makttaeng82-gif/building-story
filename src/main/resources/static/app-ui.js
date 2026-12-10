@@ -278,16 +278,9 @@ function setupAuctionChat() {
                 window.sessionStorage.setItem(storageKey, String(bubbles.length));
             } catch (error) { console.debug("[ignored]", error); }
         };
-        // 사용자가 위로 올려 읽는 중이면 자동 스크롤로 방해하지 않는다.
-        const nearBottom = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight < 48;
-        const scrollToBottom = () => {
-            if (nearBottom()) {
-                chat.scrollTop = chat.scrollHeight;
-            }
-        };
         const pending = bubbles.slice(Math.max(0, Math.min(seen, bubbles.length)));
         if (pending.length === 0) {
-            scrollToBottom();
+            chat.scrollTop = chat.scrollHeight;
             return;
         }
         if (seen === 0) {
@@ -297,7 +290,7 @@ function setupAuctionChat() {
             return;
         }
         pending.forEach((bubble) => bubble.classList.add("is-pending"));
-        scrollToBottom();
+        chat.scrollTop = chat.scrollHeight;
         let index = 0;
         const reveal = () => {
             if (index >= pending.length) {
@@ -307,7 +300,7 @@ function setupAuctionChat() {
             const bubble = pending[index++];
             bubble.classList.remove("is-pending");
             bubble.classList.add("is-entering");
-            scrollToBottom();
+            chat.scrollTop = chat.scrollHeight;
             window.setTimeout(reveal, 1000);
         };
         window.setTimeout(reveal, 180);

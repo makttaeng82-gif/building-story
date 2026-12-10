@@ -10,7 +10,27 @@ import java.util.random.RandomGenerator;
  */
 @Component
 public class StockPriceModel {
-    public static final Parameters PRODUCTION_PARAMETERS = new Parameters(0.04, 2.0, 12.0, 0.0015, 10.0);
+    /**
+     * 중립 국면 기준 파라미터. 실제 가격 갱신은 {@link #productionParameters(StockMarketRegime)}를 쓴다.
+     * 확장기에는 회귀를 낮춰 추세를 허용하고, 침체기에는 높여 조정을 빠르게 한다.
+     */
+    public static final Parameters PRODUCTION_PARAMETERS = new Parameters(0.035, 2.0, 12.0, 0.0015, 10.0);
+
+    public static Parameters productionParameters(StockMarketRegime regime) {
+        double reversion = switch (regime) {
+            case EXPANSION -> 0.020;
+            case NEUTRAL -> 0.035;
+            case RECESSION -> 0.045;
+        };
+        Parameters base = PRODUCTION_PARAMETERS;
+        return new Parameters(
+                reversion,
+                base.valuationLimitPercent(),
+                base.pathLimitPercent(),
+                base.earningsGapMultiplier(),
+                base.earningsGapLimitPercent()
+        );
+    }
 
     public Result calculate(Input input, RandomGenerator random) {
         return calculate(input, PRODUCTION_PARAMETERS, random);

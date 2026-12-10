@@ -73,6 +73,8 @@ public class ListedCompanyFinancialCatalog {
             int dividendPayoutBasisPoints,
             int quarterlyNoiseBasisPoints
     ) {
+        // 장기 복리 과열과 정체를 막기 위해 연간 성장률을 8~13%로 정규화한다.
+        int normalizedGrowth = Math.clamp(annualGrowthBasisPoints, 800, 1_300);
         return new ListedCompanyFinancialProfile(
                 stockKey,
                 quarterlyRevenue,
@@ -80,7 +82,7 @@ public class ListedCompanyFinancialCatalog {
                 nonCashAssets,
                 debt,
                 otherLiabilities,
-                annualGrowthBasisPoints,
+                normalizedGrowth,
                 grossMarginBasisPoints,
                 operatingExpenseBasisPoints,
                 capitalExpenditureBasisPoints,

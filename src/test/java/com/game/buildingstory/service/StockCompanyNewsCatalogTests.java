@@ -31,6 +31,20 @@ class StockCompanyNewsCatalogTests {
     }
 
     @Test
+    void newlyListedCompaniesUseTheirOwnEvents() {
+        assertThat(catalog.all().stream()
+                .filter(event -> event.stockKey().equals("corevision"))
+                .flatMap(event -> event.variants().stream())
+                .map(StockCompanyNewsDefinition.StockNewsVariant::title))
+                .anyMatch(title -> title.contains("산업안전"));
+        assertThat(catalog.all().stream()
+                .filter(event -> event.stockKey().equals("auroralabs"))
+                .flatMap(event -> event.variants().stream())
+                .map(StockCompanyNewsDefinition.StockNewsVariant::title))
+                .anyMatch(title -> title.contains("미디어"));
+    }
+
+    @Test
     void catalogContainsAtLeastSixDistinctEventsPerCompanyAndThreeVariantsPerEvent() {
         assertThat(catalog.all()).hasSize(351);
         assertThat(catalog.all()).extracting(StockCompanyNewsDefinition::key).doesNotHaveDuplicates();

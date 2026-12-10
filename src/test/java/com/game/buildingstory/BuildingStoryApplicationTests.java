@@ -39,6 +39,10 @@ import com.game.buildingstory.repo.OwnedStockRepository;
 import com.game.buildingstory.repo.StockLimitOrderRepository;
 import com.game.buildingstory.repo.StockLiquidityStateRepository;
 import com.game.buildingstory.repo.PlayerRepository;
+import com.game.buildingstory.repo.CompanyActivityRepository;
+import com.game.buildingstory.repo.CompanyEventChainRepository;
+import com.game.buildingstory.repo.CompanyMilestoneRepository;
+import com.game.buildingstory.repo.PlayerProductStateRepository;
 import com.game.buildingstory.repo.PlayerTitleRepository;
 import com.game.buildingstory.repo.PlayerAchievementStateRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
@@ -89,6 +93,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -154,6 +159,30 @@ class BuildingStoryApplicationTests {
 	private PlayerRepository playerRepository;
 	@Autowired
 	private PlayerTitleRepository playerTitleRepository;
+	@Autowired
+	private CompanyActivityRepository companyActivityRepository;
+	@Autowired
+	private com.game.buildingstory.service.CompanyActivityService companyActivityService;
+	@Autowired
+	private CompanyEventChainRepository companyEventChainRepository;
+	@Autowired
+	private com.game.buildingstory.service.CompanyEventChainService companyEventChainService;
+	@Autowired
+	private com.game.buildingstory.service.CompanyEventChainCatalog companyEventChainCatalog;
+	@Autowired
+	private com.game.buildingstory.service.CompanySpecialEventService companySpecialEventService;
+	@Autowired
+	private CompanyMilestoneRepository companyMilestoneRepository;
+	@Autowired
+	private com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService;
+	@Autowired
+	private com.game.buildingstory.service.CompanyBrandCatalog companyBrandCatalog;
+	@Autowired
+	private com.game.buildingstory.service.CompanyProductCatalog companyProductCatalog;
+	@Autowired
+	private PlayerProductStateRepository playerProductStateRepository;
+	@Autowired
+	private com.game.buildingstory.service.ProductLifecycleService productLifecycleService;
 
 	@Autowired
 	private PlayerAchievementStateRepository playerAchievementStates;
@@ -277,6 +306,10 @@ class BuildingStoryApplicationTests {
 		listedCompanyRepository.deleteAll();
 		stockMarketRegimeStateRepository.deleteAll();
 		playerTitleRepository.deleteAll();
+		companyActivityRepository.deleteAll();
+		companyEventChainRepository.deleteAll();
+		companyMilestoneRepository.deleteAll();
+		playerProductStateRepository.deleteAll();
 		playerRepository.deleteAll();
 	}
 
@@ -312,7 +345,7 @@ class BuildingStoryApplicationTests {
 		assertThat(stockHtml).contains(
 				"1년 1월 1일",
 				"data-stock-market-overview", "상승 / 하락 / 보합", "시장이슈",
-				"stock-portfolio-toggle", "포트폴리오", "data-market-buy-limit",
+				"stock-portfolio-toggle", "포트폴리오", "stock-brand-mark", "company-product-chips", "data-company-activity-open", "company-activity-dialog", "data-market-buy-limit",
 				"3조원", "실적 발표 D-", "모델 적정가", "시가총액", "내 지분", "중립",
 				"기업 개요", "한도윤", "최근 4분기", "재무·가치평가", "PER", "PBR",
 				"배당성향", "최근 주당배당", "예상 주당배당", "내 예상배당금", "stock-news-new", "NEW",
@@ -2363,6 +2396,281 @@ class BuildingStoryApplicationTests {
 
 		assertThat(view.promotionText()).isEmpty();
 		assertThat(view.timeline()).isNotEmpty().allMatch(entry -> entry.dateText().equals("기존 기록"));
+	}
+
+	@Test
+	@Transactional
+	void companyActivityIsQuietAndAppearsInTimeline() {
+		Player player = playerRepository.save(new Player("activity-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		companyActivityService.afterPriceUpdate(player);
+
+		var activities = companyActivityRepository.findAll();
+		assertThat(activities).hasSize(1);
+		var activity = activities.get(0);
+		assertThat(companyActivityService.recent(player, activity.getStockKey())).hasSize(1);
+		assertThat(companyActivityService.timeline(player, activity.getStockKey()))
+				.anyMatch(entry -> entry.title().equals(activity.getTitle()));
+	}
+
+	@Test
+	@Transactional
+	void companyEventChainAdvancesAndCloses() {
+		Player player = playerRepository.save(new Player("event-chain-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		var chain = companyEventChainService.start(player, "bytecore",
+				com.game.buildingstory.service.CompanyEventChainCatalog.ChainType.CONTRACT);
+		assertThat(chain.getStage()).isEqualTo(1);
+		assertThat(companyEventChainService.stageText(player, "bytecore")).isEqualTo("수주 1/3");
+		assertThat(stockNewsArticleRepository.existsByPlayerAndEventKey(player, "bytecore-chain-contract-1")).isTrue();
+
+		chain.scheduleNextStage(player.getElapsedDays());
+		companyEventChainService.advanceDue(player);
+		assertThat(chain.getStage()).isEqualTo(2);
+		assertThat(stockNewsArticleRepository.existsByPlayerAndEventKey(player, "bytecore-chain-contract-2")).isTrue();
+
+		chain.scheduleNextStage(player.getElapsedDays());
+		companyEventChainService.advanceDue(player);
+		assertThat(chain.getStage()).isEqualTo(3);
+
+		chain.scheduleNextStage(player.getElapsedDays());
+		companyEventChainService.advanceDue(player);
+		assertThat(chain.isActive()).isFalse();
+		assertThat(companyEventChainService.stageText(player, "bytecore")).isNull();
+	}
+
+	@Test
+	void companyEventChainStagesStayUnderPriceCap() {
+		for (var type : com.game.buildingstory.service.CompanyEventChainCatalog.ChainType.values()) {
+			int stage1 = companyEventChainCatalog.stage(type, 1, true).priceBasisPoints();
+			int stage2 = companyEventChainCatalog.stage(type, 2, true).priceBasisPoints();
+			int up = companyEventChainCatalog.stage(type, 3, true).priceBasisPoints();
+			int down = companyEventChainCatalog.stage(type, 3, false).priceBasisPoints();
+			int worst = Math.abs(stage1) + Math.abs(stage2)
+					+ Math.max(Math.abs(up), Math.abs(down));
+			assertThat(worst).isLessThanOrEqualTo(400);
+		}
+	}
+
+	@Test
+	@Transactional
+	void specialEventBypassesNormalCapButKeepsTwoYearCooldown() {
+		Player player = playerRepository.save(new Player("special-event-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		assertThat(companySpecialEventService.trigger(player, "bytecore",
+				com.game.buildingstory.service.CompanySpecialEventCatalog.SpecialType.OWNER_CRISIS)).isTrue();
+		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "bytecore")).isEqualTo(-9.0);
+		assertThat(stockNewsArticleRepository.findByPlayerAndRemainingPriceRefreshesGreaterThan(player, 0))
+				.anyMatch(article -> article.isSpecialEvent()
+						&& article.getPriceImpactBasisPoints() == -900);
+		assertThat(companySpecialEventService.trigger(player, "bytecore",
+				com.game.buildingstory.service.CompanySpecialEventCatalog.SpecialType.OWNER_CRISIS)).isFalse();
+	}
+
+	@Test
+	@Transactional
+	void companyMilestoneBackfillsListingOnceAndProcessesLockup() {
+		Player player = playerRepository.save(new Player("milestone-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		companyMilestoneService.ensureHistory(player, "bytecore");
+		companyMilestoneService.ensureHistory(player, "bytecore");
+
+		assertThat(companyActivityRepository.findAll())
+				.filteredOn(activity -> activity.getStockKey().equals("bytecore")
+						&& activity.getKind().equals("상장"))
+				.hasSize(1);
+		// 기존 상장 기업은 과거 상장 기록만 남기고 지난 락업을 재생하지 않는다.
+		assertThat(companyMilestoneRepository.countByPlayer(player)).isEqualTo(1);
+
+		companyMilestoneRepository.save(new com.game.buildingstory.domain.CompanyMilestone(
+				player, "bytecore", com.game.buildingstory.domain.CompanyMilestone.KIND_LOCKUP,
+				player.getElapsedDays(), false));
+		companyMilestoneService.afterPriceUpdate(player);
+
+		assertThat(companyActivityRepository.findAll())
+				.anyMatch(activity -> activity.getStockKey().equals("bytecore")
+						&& activity.getKind().equals("락업"));
+	}
+
+	@Test
+	void companyBrandCatalogCoversEveryListedStock() {
+		var catalog = new com.game.buildingstory.service.StockCatalog();
+		assertThat(catalog.all()).allSatisfy(stock -> {
+			assertThat(companyBrandCatalog.monogram(stock.key())).isNotBlank();
+			assertThat(companyBrandCatalog.color(stock.key())).startsWith("#");
+		});
+	}
+
+	@Test
+	void companyProductsCoverEveryListedStock() {
+		var catalog = new com.game.buildingstory.service.StockCatalog();
+		assertThat(companyProductCatalog.count()).isEqualTo(31);
+		assertThat(companyProductCatalog.products("player-company")).isEmpty();
+		assertThat(companyProductCatalog.growthAdjustmentBasisPoints("player-company")).isZero();
+		assertThat(catalog.all()).allSatisfy(stock -> {
+			var products = companyProductCatalog.products(stock.key());
+			assertThat(products).hasSize(2);
+			assertThat(products.stream().mapToInt(product -> product.revenueShareBasisPoints()).sum())
+					.isEqualTo(10_000);
+			assertThat(companyProductCatalog.growthAdjustmentBasisPoints(stock.key()))
+					.isBetween(-300, 300);
+		});
+		assertThat(companyProductCatalog.growthAdjustmentBasisPoints("goldenfood")).isEqualTo(-150);
+		assertThat(companyProductCatalog.growthAdjustmentBasisPoints("cloudnine")).isEqualTo(300);
+	}
+
+	@Test
+	@Transactional
+	void productLifecycleInitializesAndTransitions() {
+		Player player = playerRepository.save(new Player("product-lifecycle-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		productLifecycleService.ensureInitialized(player, "bytecore");
+		productLifecycleService.ensureInitialized(player, "bytecore");
+		var states = playerProductStateRepository.findByPlayerAndStockKeyOrderById(player, "bytecore");
+		assertThat(states).hasSize(2);
+		assertThat(states.stream().map(state -> state.getStage()).distinct()).hasSize(2);
+
+		var state = states.get(0);
+		String originalStage = state.getStage();
+		state.schedule(player.getElapsedDays());
+		productLifecycleService.afterPriceUpdate(player);
+		if ("GROWTH".equals(originalStage)) {
+			assertThat(state.getStage()).isEqualTo("MATURE");
+		} else if ("MATURE".equals(originalStage)) {
+			assertThat(state.getStage()).isEqualTo("DECLINE");
+		} else {
+			assertThat(state.isActive()).isFalse();
+			assertThat(playerProductStateRepository.findByPlayerAndStockKeyAndActiveTrueOrderById(player, "bytecore"))
+					.hasSize(2);
+		}
+
+		productLifecycleService.ensureInitialized(player, "player-company");
+		assertThat(playerProductStateRepository.findByPlayerAndStockKeyOrderById(player, "player-company")).isEmpty();
+		assertThat(productLifecycleService.growthAdjustmentBasisPoints(player, "player-company")).isZero();
+	}
+
+	@Test
+	@Transactional
+	void productLifecycleGrowthAdjustmentFollowsStages() {
+		Player player = playerRepository.save(new Player("product-growth-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		productLifecycleService.ensureInitialized(player, "bytecore");
+		for (var state : playerProductStateRepository.findByPlayerAndStockKeyAndActiveTrueOrderById(player, "bytecore")) {
+			state.schedule(player.getElapsedDays());
+		}
+		productLifecycleService.afterPriceUpdate(player);
+		int adjustment = productLifecycleService.growthAdjustmentBasisPoints(player, "bytecore");
+		assertThat(adjustment).isBetween(-300, 300);
+	}
+
+	@Test
+	@Transactional
+	void productLifecycleSurvivesTwentyYears() {
+		Player player = playerRepository.save(new Player("product-20y-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		var stocks = new com.game.buildingstory.service.StockCatalog().all();
+		stocks.forEach(stock -> productLifecycleService.ensureInitialized(player, stock.key()));
+		for (int step = 0; step < 20 * 365 / 5; step++) {
+			for (int day = 0; day < 5; day++) {
+				player.advanceDay();
+			}
+			productLifecycleService.afterPriceUpdate(player);
+		}
+
+		StringBuilder report = new StringBuilder("# Product lifecycle 20y\n\n");
+		report.append("|Company|Products|Adjustment|\n|---|---|---:|\n");
+		for (var stock : stocks) {
+			var active = playerProductStateRepository
+					.findByPlayerAndStockKeyAndActiveTrueOrderById(player, stock.key());
+			assertThat(active).as(stock.name() + " active products").hasSize(2);
+			int adjustment = productLifecycleService.growthAdjustmentBasisPoints(player, stock.key());
+			assertThat(adjustment).isBetween(-300, 300);
+			String products = active.stream()
+					.map(state -> state.getName() + " (" + state.getStage() + " "
+							+ Math.round(state.getShareBasisPoints() / 100f) + "% " + state.getOutcome() + ")")
+					.collect(java.util.stream.Collectors.joining(", "));
+			report.append("|").append(stock.name()).append("|").append(products)
+					.append("|").append(adjustment).append("bp|\n");
+		}
+		try {
+			java.nio.file.Files.createDirectories(java.nio.file.Path.of("build", "reports"));
+			java.nio.file.Files.writeString(
+					java.nio.file.Path.of("build", "reports", "product-lifecycle-20y.md"),
+					report.toString(), java.nio.charset.StandardCharsets.UTF_8);
+		} catch (java.io.IOException exception) {
+			throw new IllegalStateException(exception);
+		}
+		assertThat(companyActivityRepository.findAll().stream()
+				.filter(activity -> activity.getKind().equals("제품"))
+				.count()).isGreaterThan(0);
+		var allActive = playerProductStateRepository.findAll().stream()
+				.filter(com.game.buildingstory.domain.PlayerProductState::isActive)
+				.toList();
+		assertThat(allActive.stream()
+				.filter(state -> state.getStage().equals("GROWTH"))
+				.count()).isGreaterThan(0);
+		assertThat(allActive.stream()
+				.filter(state -> state.getStage().equals("DECLINE"))
+				.count()).isLessThan(allActive.size());
+	}
+
+	@Test
+	@Transactional
+	void companyNewsFrequencyStaysInTargetBand() {
+		Player player = playerRepository.save(new Player("news-frequency-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		for (int step = 0; step < 20 * 365 / 5; step++) {
+			for (int day = 0; day < 5; day++) {
+				player.advanceDay();
+			}
+			stockCompanyNewsService.afterPriceUpdate(player);
+		}
+
+		long companyArticles = stockNewsArticleRepository.findAll().stream()
+				.filter(article -> article.getCategory() == com.game.buildingstory.service.StockNewsCategory.COMPANY)
+				.count();
+		double perYear = companyArticles / 20.0;
+		assertThat(perYear).as("company articles per year").isBetween(6.0, 12.0);
+	}
+
+	@Test
+	@Transactional
+	void npcCompanySystemsSkipPlayerCompany() {
+		Player player = playerRepository.save(new Player("npc-skip-player-company", "hash"));
+		player.unlockStockContent();
+
+		assertThat(companySpecialEventService.trigger(player, "player-company",
+				com.game.buildingstory.service.CompanySpecialEventCatalog.SpecialType.OWNER_CRISIS)).isFalse();
+		assertThatThrownBy(() -> companyEventChainService.start(player, "player-company",
+				com.game.buildingstory.service.CompanyEventChainCatalog.ChainType.CONTRACT))
+				.isInstanceOf(IllegalArgumentException.class);
+		companyMilestoneService.ensureHistory(player, "player-company");
+		assertThat(companyMilestoneRepository.findByPlayerAndStockKeyAndKind(
+				player, "player-company", "LISTING")).isEmpty();
 	}
 
 	private Player reservedSellPlayer(String username, long shares) {

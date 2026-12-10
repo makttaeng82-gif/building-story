@@ -1,0 +1,121 @@
+package com.game.buildingstory.service;
+
+import com.game.buildingstory.domain.CompanyActivity;
+import com.game.buildingstory.domain.GameCalendar;
+import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.StockNewsArticle;
+import com.game.buildingstory.repo.CompanyActivityRepository;
+import com.game.buildingstory.repo.StockNewsArticleRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * 가격에 영향이 없는 기업 활동을 만들고, 기업 상세의 활동·타임라인을 조립한다.
+ *
+ * <p>활동은 5일 가격 갱신마다 한 기업씩만 만든다. 같은 기업은 60일 동안 다시 나오지 않는다.
+ * 시장 피드나 가격 계산에는 쓰지 않고 기업 상세 화면에서만 보여 준다.</p>
+ */
+@Service
+@Transactional
+public class CompanyActivityService {
+    private static final int COOLDOWN_DAYS = 60;
+    private static final int TIMELINE_LIMIT = 15;
+
+    private final CompanyActivityRepository activityRepository;
+    private final StockNewsArticleRepository articleRepository;
+    private final StockUniverseService stockUniverseService;
+    private final StockCompanyOverviewCatalog overviewCatalog;
+    private final CompanyActivityCatalog catalog;
+    private final CompanyProductCatalog productCatalog;
+    private final Random random = new Random();
+
+    public CompanyActivityService(
+            CompanyActivityRepository activityRepository,
+            StockNewsArticleRepository articleRepository,
+            StockUniverseService stockUniverseService,
+            StockCompanyOverviewCatalog overviewCatalog,
+            CompanyActivityCatalog catalog,
+            CompanyProductCatalog productCatalog
+    ) {
+        this.activityRepository = activityRepository;
+        this.articleRepository = articleRepository;
+        this.stockUniverseService = stockUniverseService;
+        this.overviewCatalog = overviewCatalog;
+        this.catalog = catalog;
+        this.productCatalog = productCatalog;
+    }
+
+    public void afterPriceUpdate(Player player) {
+        List<StockSpec> stocks = stockUniverseService.stocks(player);
+        if (stocks.isEmpty()) {
+            return;
+        }
+        int cutoff = player.getElapsedDays() - COOLDOWN_DAYS;
+        List<StockSpec> eligible = stocks.stream()
+                .filter(stock -> !stockUniverseService.isPlayerCompany(stock.key()))
+                .filter(stock -> !activityRepository.existsByPlayerAndStockKeyAndElapsedDayGreaterThanEqual(
+                        player, stock.key(), cutoff))
+                .toList();
+        if (eligible.isEmpty()) {
+            return;
+        }
+        StockSpec stock = eligible.get(random.nextInt(eligible.size()));
+        String city = overviewCatalog.require(stock.key()).headquarters();
+        var product = productCatalog.products(stock.key());
+        if (!product.isEmpty() && random.nextInt(100) < 40) {
+            var item = product.get(random.nextInt(product.size()));
+            record(player, stock.key(), "제품", item.name() + " 라인업 확대",
+                    item.category() + " 제품군을 확대했다.", player.getElapsedDays());
+            return;
+        }
+        CompanyActivityCatalog.Template template = catalog.create(stock, city, random);
+        record(player, stock.key(), template.kind(), template.title(), template.body(), player.getElapsedDays());
+    }
+
+    public CompanyActivity record(Player player, String stockKey, String kind, String title, String body, int day) {
+        return activityRepository.save(new CompanyActivity(player, stockKey, kind, title, body, day));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ActivityView> recent(Player player, String stockKey) {
+        return activityRepository.findTop20ByPlayerAndStockKeyOrderByElapsedDayDescIdDesc(player, stockKey).stream()
+                .map(activity -> new ActivityView(
+                        GameCalendar.dateText(activity.getElapsedDay()),
+                        activity.getKind(),
+                        activity.getTitle(),
+                        activity.getBody()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TimelineEntry> timeline(Player player, String stockKey) {
+        List<TimelineEntry> entries = new ArrayList<>();
+        activityRepository.findTop20ByPlayerAndStockKeyOrderByElapsedDayDescIdDesc(player, stockKey)
+                .forEach(activity -> entries.add(new TimelineEntry(
+                        GameCalendar.dateText(activity.getElapsedDay()),
+                        activity.getKind(),
+                        activity.getTitle(),
+                        activity.getElapsedDay())));
+        articleRepository.findTop12ByPlayerAndStockKeyOrderByPublishedElapsedDaysDescIdDesc(player, stockKey)
+                .forEach(article -> entries.add(new TimelineEntry(
+                        GameCalendar.dateText(article.getPublishedElapsedDays()),
+                        "뉴스",
+                        article.getTitle(),
+                        article.getPublishedElapsedDays())));
+        return entries.stream()
+                .sorted(Comparator.comparingInt(TimelineEntry::elapsedDay).reversed())
+                .limit(TIMELINE_LIMIT)
+                .toList();
+    }
+
+    public record ActivityView(String dateText, String kind, String title, String body) {
+    }
+
+    public record TimelineEntry(String dateText, String kind, String title, int elapsedDay) {
+    }
+}

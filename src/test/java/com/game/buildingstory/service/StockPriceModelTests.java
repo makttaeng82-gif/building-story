@@ -11,7 +11,15 @@ class StockPriceModelTests {
 
     @Test
     void productionReversionUsesLongTermSimulationDecision() {
-        assertThat(StockPriceModel.PRODUCTION_PARAMETERS.valuationReversionFactor()).isEqualTo(0.04);
+        assertThat(StockPriceModel.PRODUCTION_PARAMETERS.valuationReversionFactor()).isEqualTo(0.035);
+        assertThat(StockPriceModel.productionParameters(StockMarketRegime.EXPANSION).valuationReversionFactor())
+                .isEqualTo(0.020);
+        assertThat(StockPriceModel.productionParameters(StockMarketRegime.NEUTRAL).valuationReversionFactor())
+                .isEqualTo(0.035);
+        assertThat(StockPriceModel.productionParameters(StockMarketRegime.RECESSION).valuationReversionFactor())
+                .isEqualTo(0.045);
+        assertThat(StockPriceModel.productionParameters(StockMarketRegime.EXPANSION).pathLimitPercent())
+                .isEqualTo(StockPriceModel.PRODUCTION_PARAMETERS.pathLimitPercent());
     }
 
     @Test

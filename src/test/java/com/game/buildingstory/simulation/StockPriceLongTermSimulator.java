@@ -82,13 +82,117 @@ public final class StockPriceLongTermSimulator {
         }
         Map<Double, CandidateResult> results = new LinkedHashMap<>();
         for (double candidate : REVERSION_CANDIDATES) {
-            results.put(candidate, simulateCandidate(candidate, seedCount, years, seed));
+            results.put(candidate, simulateCandidate(ReversionPolicy.fixed(candidate), seedCount, years, seed));
         }
         return new Report(seedCount, years, seed, results);
     }
 
-    private CandidateResult simulateCandidate(double reversion, int seedCount, int years, long seed) {
-        StockPriceModel.Parameters parameters = parameters(reversion);
+    public record ReversionPolicy(String label, double expansion, double neutral, double recession) {
+        private static final double EXPANSION_WEIGHT = 0.316;
+        private static final double NEUTRAL_WEIGHT = 0.368;
+        private static final double RECESSION_WEIGHT = 0.316;
+
+        public static ReversionPolicy fixed(double value) {
+            return new ReversionPolicy(String.format(Locale.ROOT, "%.3f", value), value, value, value);
+        }
+
+        public double reversion(StockMarketRegime regime) {
+            return switch (regime) {
+                case EXPANSION -> expansion;
+                case NEUTRAL -> neutral;
+                case RECESSION -> recession;
+            };
+        }
+
+        public double average() {
+            return expansion * EXPANSION_WEIGHT + neutral * NEUTRAL_WEIGHT + recession * RECESSION_WEIGHT;
+        }
+    }
+
+    public PolicyReport simulatePolicies(List<ReversionPolicy> policies, int seedCount, int years, long seed) {
+        Map<String, CandidateResult> results = new LinkedHashMap<>();
+        Map<String, Double> averages = new LinkedHashMap<>();
+        for (ReversionPolicy policy : policies) {
+            results.put(policy.label(), simulateCandidate(policy, seedCount, years, seed));
+            averages.put(policy.label(), policy.average());
+        }
+        return new PolicyReport(seedCount, years, seed, results, averages);
+    }
+
+    public record StockSample(double terminalRatio, double maxDrawdownPercent) {
+    }
+
+    public record StockStat(String key, String name, double medianTerminalRatio,
+                            double medianCagrPercent, double medianDrawdownPercent) {
+    }
+
+    public record PerStockReport(int seedCount, int years, long seed, List<StockStat> stats) {
+        public String toMarkdown() {
+            StringBuilder markdown = new StringBuilder();
+            markdown.append("# Per-stock 20y simulation\n\n")
+                    .append("- Seeds: ").append(seedCount).append('\n')
+                    .append("- Years per seed: ").append(years).append('\n')
+                    .append("- Base seed: ").append(seed).append("\n\n")
+                    .append("|Company|Median terminal ratio|Median CAGR|Median max drawdown|\n")
+                    .append("|---|---:|---:|---:|\n");
+            stats.forEach(stat -> markdown.append(String.format(Locale.ROOT,
+                    "|%s|%.3f|%.2f%%|%.2f%%|%n",
+                    stat.name(), stat.medianTerminalRatio(), stat.medianCagrPercent(),
+                    stat.medianDrawdownPercent())));
+            return markdown.toString();
+        }
+    }
+
+    public PerStockReport simulatePerStock(ReversionPolicy policy, int seedCount, int years, long seed) {
+        Map<String, List<StockSample>> samples = new LinkedHashMap<>();
+        simulateCandidate(policy, seedCount, years, seed, samples);
+        Map<String, String> names = stocks.stream().collect(java.util.stream.Collectors.toMap(
+                StockSpec::key, StockSpec::name));
+        List<StockStat> stats = new ArrayList<>();
+        samples.forEach((key, values) -> {
+            double[] ratios = values.stream().mapToDouble(StockSample::terminalRatio).sorted().toArray();
+            double[] drawdowns = values.stream().mapToDouble(StockSample::maxDrawdownPercent).sorted().toArray();
+            double medianRatio = percentile(ratios, 0.5);
+            double cagr = (Math.pow(medianRatio, 1.0 / years) - 1.0) * 100.0;
+            stats.add(new StockStat(key, names.getOrDefault(key, key), medianRatio, cagr,
+                    percentile(drawdowns, 0.5)));
+        });
+        stats.sort(java.util.Comparator.comparingDouble(StockStat::medianCagrPercent).reversed());
+        return new PerStockReport(seedCount, years, seed, stats);
+    }
+
+    public record PolicyReport(
+            int seedCount,
+            int years,
+            long seed,
+            Map<String, CandidateResult> candidates,
+            Map<String, Double> averages
+    ) {
+        public String toMarkdown() {
+            StringBuilder markdown = new StringBuilder();
+            markdown.append("# Reversion Policy Simulation\n\n")
+                    .append("- Seeds: ").append(seedCount).append('\n')
+                    .append("- Years per seed: ").append(years).append('\n')
+                    .append("- Base seed: ").append(seed).append("\n\n")
+                    .append("|Policy|Avg reversion|Abs gap P50 / P90 / P99|Gap >25%|Terminal price/fair P10 / P50 / P90|Median CAGR|Max drawdown P90|25% shock half-life|100% shock half-life|\n")
+                    .append("|---|---:|---:|---:|---:|---:|---:|---:|---:|\n");
+            candidates.forEach((label, result) -> markdown.append(String.format(Locale.ROOT,
+                    "|%s|%.4f|%.2f%% / %.2f%% / %.2f%%|%.2f%%|%.3f / %.3f / %.3f|%.2f%%|%.2f%%|%.0f days|%.0f days|%n",
+                    label, averages.get(label),
+                    result.medianAbsoluteGapPercent(), result.p90AbsoluteGapPercent(), result.p99AbsoluteGapPercent(),
+                    result.over25PercentRate(), result.terminalRatioP10(), result.terminalRatioMedian(),
+                    result.terminalRatioP90(), result.medianCagrPercent(), result.stockDrawdownP90Percent(),
+                    result.moderateShock().medianDays(), result.severeShock().medianDays())));
+            return markdown.toString();
+        }
+    }
+
+    private CandidateResult simulateCandidate(ReversionPolicy policy, int seedCount, int years, long seed) {
+        return simulateCandidate(policy, seedCount, years, seed, null);
+    }
+
+    private CandidateResult simulateCandidate(ReversionPolicy policy, int seedCount, int years, long seed,
+                                              Map<String, List<StockSample>> perStockSamples) {
         int updates = years * UPDATES_PER_YEAR;
         var participating = stocks.stream().filter(stock -> listingUpdates.getOrDefault(stock.key(), 0) < updates).toList();
         Metrics metrics = new Metrics(seedCount * participating.size(), seedCount);
@@ -108,12 +212,20 @@ public final class StockPriceLongTermSimulator {
                     )
             ));
             StockNewsProcess news = new StockNewsProcess(runSeed);
+            Map<String, ProductLifecycleProcess> lifecycles = participating.stream().collect(
+                    java.util.stream.Collectors.toMap(StockSpec::key,
+                            stock -> new ProductLifecycleProcess(stock.key(), random)));
             RunDiagnostics diagnostics = new RunDiagnostics(initialStocks, indexWeights);
             java.util.Set<String> listedKeys = new java.util.HashSet<>(indexWeights.keySet());
 
             for (int update = 1; update <= updates; update++) {
                 StockMarketRegime currentRegime = market.currentRegime();
-                for (StockFundamentalProcess process : fundamentals.values()) {
+                StockPriceModel.Parameters parameters = parameters(policy.reversion(currentRegime));
+                for (var entry : fundamentals.entrySet()) {
+                    StockFundamentalProcess process = entry.getValue();
+                    ProductLifecycleProcess lifecycle = lifecycles.get(entry.getKey());
+                    lifecycle.advance(update);
+                    process.setProductGrowthAdjustmentBasisPoints(lifecycle.adjustmentBasisPoints());
                     process.recordRegime(currentRegime);
                     process.settleIfDue(update);
                 }
@@ -169,14 +281,20 @@ public final class StockPriceLongTermSimulator {
                         state.maxDrawdownPercent,
                         (updates - listingUpdates.getOrDefault(state.spec.key(), 0)) / (double) UPDATES_PER_YEAR
                 );
+                if (perStockSamples != null && state.startPrice > 0) {
+                    perStockSamples.computeIfAbsent(state.spec.key(), key -> new ArrayList<>())
+                            .add(new StockSample(state.price / (double) state.startPrice,
+                                    state.maxDrawdownPercent));
+                }
             }
             metrics.recordNewsCounts(news, years);
             metrics.recordRun(diagnostics, years);
         }
 
-        ShockResult moderateShock = simulateShock(parameters, seedCount, seed, 125_000L);
-        ShockResult severeShock = simulateShock(parameters, seedCount, seed + 31_337L, 200_000L);
-        return metrics.summarize(reversion, moderateShock, severeShock);
+        StockPriceModel.Parameters shockParameters = parameters(policy.average());
+        ShockResult moderateShock = simulateShock(shockParameters, seedCount, seed, 125_000L);
+        ShockResult severeShock = simulateShock(shockParameters, seedCount, seed + 31_337L, 200_000L);
+        return metrics.summarize(policy.average(), moderateShock, severeShock);
     }
 
     private ShockResult simulateShock(

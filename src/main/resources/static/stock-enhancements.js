@@ -312,3 +312,16 @@ export function setupStockEnhancements() {
 
     }
 }
+
+// 기업 활동·연혁 다이얼로그
+const companyActivityDialog = document.querySelector("[data-company-activity-dialog]");
+if (companyActivityDialog) {
+    document.querySelectorAll("[data-company-activity-open]").forEach((button) => {
+        button.addEventListener("click", () => companyActivityDialog.showModal());
+    });
+    companyActivityDialog.addEventListener("click", (event) => {
+        if (event.target === companyActivityDialog) {
+            companyActivityDialog.close();
+        }
+    });
+}

@@ -7,7 +7,10 @@
         <span class="stock-volatility-reason" th:if="${!stock.volatilityReason().isEmpty()}"
               th:text="' · ' + ${stock.volatilityReason()}">반영 요인</span>
         <div class="stock-detail-company-title">
+            <span class="stock-brand-mark" th:style="'--brand:' + ${@companyBrandCatalog.color(stock.key())}"
+                  th:text="${@companyBrandCatalog.monogram(stock.key())}">BC</span>
             <h2 th:text="${stock.name()}">회사명</h2>
+            <b class="stock-new-badge" th:if="${companyListingNew}">NEW</b>
             <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
         </div>
         <p th:text="${stock.description()}">회사 설명</p>

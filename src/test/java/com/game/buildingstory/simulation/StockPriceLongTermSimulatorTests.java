@@ -30,6 +30,21 @@ class StockPriceLongTermSimulatorTests {
     }
 
     @Test
+    void currentPolicyKeepsPerStockOutcomesInBand() {
+        var policy = new StockPriceLongTermSimulator.ReversionPolicy(
+                "regime 20/35/45", 0.020, 0.035, 0.045);
+        var report = new StockPriceLongTermSimulator()
+                .simulatePerStock(policy, 24, 20, 20260718L);
+
+        assertThat(report.stats()).hasSize(31);
+        assertThat(report.stats()).allSatisfy(stat -> {
+            assertThat(stat.medianCagrPercent()).isBetween(3.0, 17.0);
+            assertThat(stat.medianTerminalRatio()).isBetween(2.0, 25.0);
+            assertThat(stat.medianDrawdownPercent()).isLessThan(60.0);
+        });
+    }
+
+    @Test
     void productionReversionKeepsRiskOrderAndRewardsFundamentalImprovement() {
         StockPriceLongTermSimulator.CandidateResult result = new StockPriceLongTermSimulator()
                 .simulate(24, 3, 20260718L)

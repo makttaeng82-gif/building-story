@@ -23,13 +23,15 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class StockCompanyNewsService {
-    private static final int PUBLICATION_CHANCE_PERCENT = 3;
+    private static final int PUBLICATION_CHANCE_PERCENT = 8;
     private static final int EVENT_COOLDOWN_DAYS = 365;
     private static final int FAMILY_COOLDOWN_DAYS = 60;
-    private static final int COMPANY_COOLDOWN_DAYS = 30;
-    private static final int MAX_ACTIVE_EVENTS = 2;
+    private static final int COMPANY_COOLDOWN_DAYS = 20;
+    private static final int MAX_ACTIVE_EVENTS = 3;
     private static final int SEVERE_OWNER_RISK_CHANCE_PERCENT = 10;
     private static final int COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS = 400;
+    private static final int SPECIAL_PRICE_EFFECT_LIMIT_BASIS_POINTS = 1_000;
+    private static final int TOTAL_PRICE_EFFECT_LIMIT_BASIS_POINTS = 1_200;
     private static final StockCompanyFinancialEffect SEVERE_OWNER_RISK_EFFECT =
             new StockCompanyFinancialEffect(-350, 180, -300, 0);
     private static final List<String> EXECUTIVE_SURNAMES =
@@ -88,12 +90,44 @@ public class StockCompanyNewsService {
 
     @Transactional(readOnly = true)
     public double activePriceEffectPercent(Player player, String stockKey) {
-        int totalBasisPoints = activeArticles(player).stream()
+        List<StockNewsArticle> active = activeArticles(player).stream()
                 .filter(article -> stockKey.equals(article.getStockKey()))
+                .toList();
+        int normalBasisPoints = active.stream()
+                .filter(article -> !article.isSpecialEvent())
                 .mapToInt(StockNewsArticle::getPriceImpactBasisPoints)
                 .sum();
-        return Math.clamp(totalBasisPoints,
-                -COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS, COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS) / 100.0;
+        int specialBasisPoints = active.stream()
+                .filter(StockNewsArticle::isSpecialEvent)
+                .mapToInt(StockNewsArticle::getPriceImpactBasisPoints)
+                .sum();
+        int total = Math.clamp(normalBasisPoints,
+                -COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS, COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS)
+                + Math.clamp(specialBasisPoints,
+                -SPECIAL_PRICE_EFFECT_LIMIT_BASIS_POINTS, SPECIAL_PRICE_EFFECT_LIMIT_BASIS_POINTS);
+        return Math.clamp(total,
+                -TOTAL_PRICE_EFFECT_LIMIT_BASIS_POINTS, TOTAL_PRICE_EFFECT_LIMIT_BASIS_POINTS) / 100.0;
+    }
+
+    /** 초대형 이벤트를 발행하고 일반 상한과 분리된 표시를 남긴다. */
+    public StockNewsArticle publishSpecial(Player player, StockCompanyNewsDefinition definition) {
+        StockNewsArticle article = publish(player, definition, random.nextInt(definition.variants().size()));
+        article.markSpecial();
+        return article;
+    }
+
+    /** 사건 체인 단계를 발행한다. 가격·재무 효과는 일반 기사와 같은 경로를 탄다. */
+    public StockNewsArticle publishChainStage(Player player, StockCompanyNewsDefinition definition) {
+        return publish(player, definition, random.nextInt(definition.variants().size()));
+    }
+
+    /** 새 기사·체인을 시작할 여유가 있는지 판단할 때 쓴다. */
+    public int activeArticleCount(Player player) {
+        return activeArticles(player).size();
+    }
+
+    public int maxActiveEvents() {
+        return MAX_ACTIVE_EVENTS;
     }
 
     /** 테스트와 운영 점검에서 확률을 거치지 않고 특정 사건을 발행한다. */

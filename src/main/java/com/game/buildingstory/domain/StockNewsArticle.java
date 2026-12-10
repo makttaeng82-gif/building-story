@@ -59,6 +59,8 @@ public class StockNewsArticle {
     private int publishedElapsedDays;
     private Integer firstPriceAppliedElapsedDay;
     private int priceImpactBasisPoints;
+    // 일반 상한(4%)과 별도로 계산하는 초대형 이벤트 표시. 기존 행은 null이다.
+    private Boolean specialEvent;
     private int financialImpactBasisPoints;
     private int remainingPriceRefreshes;
     private Integer resolutionElapsedDays;
@@ -404,6 +406,8 @@ public class StockNewsArticle {
     public int getPublishedDay() { return publishedDay; }
     public int getPublishedElapsedDays() { return publishedElapsedDays; }
     public int getPriceImpactBasisPoints() { return priceImpactBasisPoints; }
+    public boolean isSpecialEvent() { return Boolean.TRUE.equals(specialEvent); }
+    public void markSpecial() { specialEvent = true; }
     public int getFinancialImpactBasisPoints() { return financialImpactBasisPoints; }
     public int getRemainingPriceRefreshes() { return remainingPriceRefreshes; }
     public Integer getResolutionElapsedDays() { return resolutionElapsedDays; }

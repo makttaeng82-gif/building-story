@@ -291,7 +291,12 @@ public class AuctionService {
                 nextRate + "%. 저도 들어갑니다.",
                 nextRate + "% 부르겠습니다.",
                 "여기서 멈출 수 없죠. " + nextRate + "%.",
-                nextRate + "%… 한번 가보겠습니다."));
+                nextRate + "%… 한번 가보겠습니다.",
+                "숫자로 가죠. " + nextRate + "%.",
+                "이 정도면 되겠습니다. " + nextRate + "%."));
+        if (nextRate - increment <= 100 && nextRate > 100) {
+            auction.appendDialogue("경매사: 시장가를 넘었습니다. " + nextRate + "%.");
+        }
         List<AuctionBidder> bidders = bidderRepository.findByAuctionOrderById(auction);
         // 크게 부르면 판이 끊긴다. +1%는 싸지만 질질 끌리고, +4%는 비싸지만 빨리 끝난다.
         scareBidders(auction, increment, bidders);
@@ -431,6 +436,7 @@ public class AuctionService {
             if (cityIsFull(player, auction.getCity())) {
                 return voidWin(player, auction);
             }
+            appendWinnerBait(auction, bidders);
             return beginSigning(auction);
         }
         if (topBidderKey == null) {
@@ -448,6 +454,37 @@ public class AuctionService {
         saveRecord(player, RecordType.BUILDING_BUY, "경매 패찰", 0L, 0, auction.getName(),
                 winnerName + " · 시장가 " + rate + "%");
         return "경매에서 밀렸습니다 · " + winnerName + " 낙찰 (시장가 " + rate + "%)";
+    }
+
+    /** 낙찰 직후, 진 경쟁자 한 명이 시장가 대비 가격을 두고 한마디 한다. */
+    private void appendWinnerBait(AuctionEvent auction, List<AuctionBidder> bidders) {
+        List<AuctionBidder> losers = bidders.stream().filter(AuctionBidder::isOut).toList();
+        if (losers.isEmpty() || random.nextInt(100) >= 70) {
+            return;
+        }
+        AuctionBidder speaker = losers.get(random.nextInt(losers.size()));
+        int diff = auction.getCurrentRatePercent() - 100;
+        String line;
+        if (diff > 0) {
+            line = pickLine(null,
+                    "시장가보다 " + diff + "%나 더 썼네. 잘 사셨다, 진짜.",
+                    "그 돈이면 더 좋은 데 샀겠다만. 안목이 참 좋아.",
+                    "하, " + diff + "% 오버. 네 계산은 그게 한계였냐?",
+                    "비싸게 사 놓고 좋아하는 거 봐라. 귀엽네.");
+        } else if (diff < 0) {
+            line = pickLine(null,
+                    "겨우 " + Math.abs(diff) + "% 아껴서 좋아하냐? 수리비 나오면 남는 거 없어.",
+                    "싸게 산 게 아니라, 내가 안 산 거야. 착각하지 마.",
+                    "그 정도 아낀다고 네가 이긴 거냐?",
+                    "그 가격에 사는 사람이 있다니. 세상 참 넓어.",
+                    "운 좋았네. 다음엔 안 통할 거야.",
+                    "축하한다. 이제 그 건물 관리나 잘해라.");
+        } else {
+            line = pickLine(null,
+                    "딱 시장가. 용기도 없네.",
+                    "본전에 사서 만족하냐?");
+        }
+        auction.appendDialogue(speaker.getName() + ": " + line);
     }
 
     /** 낙찰만 확정하고 서명 단계로 넘긴다. 대금과 건물은 서명할 때 처리한다. */
@@ -824,7 +861,224 @@ public class AuctionService {
         auction.appendDialogue(bidder.getName() + ": " + line);
     }
 
+    /** 페르소나에서 말투를 고른다. 없으면 유형별 기본 대사를 쓴다. */
+    private String speechStyle(AuctionBidder bidder) {
+        String persona = personaOf(bidder);
+        if (persona.contains("청년") || persona.contains("첫 ")) return "nervous";
+        if (persona.contains("중개") || persona.contains("전문") || persona.contains("컨설")) return "pro";
+        if (persona.contains("선글라스") || persona.contains("큰손") || persona.contains("현금")
+                || persona.contains("자산가") || persona.contains("큰손")) return "slick";
+        if (persona.contains("회계") || persona.contains("은행")) return "formal";
+        if (persona.contains("사장") || persona.contains("상인")) return "blunt";
+        if (persona.contains("디자이너")) return "artsy";
+        if (persona.contains("노트북") || persona.contains("투자자") || persona.contains("관계자")) return "analyst";
+        return "";
+    }
+
+    private String personaIntro(AuctionBidder bidder) {
+        return switch (speechStyle(bidder)) {
+            case "nervous" -> pickLine(null,
+                    "저… 처음이라 잘 부르는지 모르겠습니다.",
+                    "긴장되네요. 한번 해보겠습니다.");
+            case "pro" -> pickLine(null,
+                    "거래 사례는 충분히 봤습니다. 시작하죠.",
+                    "권리관계부터 확인했습니다. 들어가죠.");
+            case "slick" -> pickLine(null,
+                    "재미있어 보이네요. 한번 놀아보죠.",
+                    "이 자리, 오늘 제가 가져가겠습니다.");
+            case "formal" -> pickLine(null,
+                    "검토한 내용을 바탕으로 참여하겠습니다.",
+                    "실례가 되지 않는다면 시작하겠습니다.");
+            case "blunt" -> pickLine(null,
+                    "말 길게 안 하겠소. 시작하죠.",
+                    "복잡하게 갈 것 없소. 부르겠소.");
+            case "artsy" -> pickLine(null,
+                    "이 건물의 선이 마음에 듭니다.",
+                    "빛이 드는 방식이 좋군요. 시작하죠.");
+            case "analyst" -> pickLine(null,
+                    "데이터부터 정리하고 들어가죠.",
+                    "시세와 임대수익을 계산해 왔습니다.");
+            default -> null;
+        };
+    }
+
+    private String personaRaise(AuctionBidder bidder, int rate) {
+        String previous = bidder.getLastLine();
+        return switch (speechStyle(bidder)) {
+            case "nervous" -> pickLine(previous,
+                    "저, " + rate + "%까지는… 해보겠습니다.",
+                    "…" + rate + "%요? 무리지만 해볼게요.",
+                    "떨리지만 " + rate + "% 부르겠습니다.");
+            case "pro" -> pickLine(previous,
+                    "사례 기준으로 " + rate + "%는 정당합니다.",
+                    "수익률로 보면 " + rate + "%까지입니다.",
+                    rate + "%… 이 선이 마지막 협상선입니다.");
+            case "slick" -> pickLine(previous,
+                    "그 정도로는 안 되죠. " + rate + "%.",
+                    "가볍게 " + rate + "% 가시죠.",
+                    "재미있어지는군요. " + rate + "%.",
+                    "이 정도는 써야 경쟁이지. " + rate + "%.",
+                    "이걸로 어디 한번 버텨 봐. " + rate + "%.");
+            case "formal" -> pickLine(previous,
+                    "실례지만 " + rate + "%까지 부르겠습니다.",
+                    "검토 결과 " + rate + "%가 상한입니다.",
+                    rate + "%를 제시하겠습니다.");
+            case "blunt" -> pickLine(previous,
+                    "그냥 " + rate + "% 주겠소.",
+                    rate + "%. 더 안 됩니다.",
+                    "말 다 했소. " + rate + "%.",
+                    "더 불러 봐, 어디. " + rate + "%.");
+            case "artsy" -> pickLine(previous,
+                    "분위기값까지 쳐서 " + rate + "%.",
+                    "이 공간이라면 " + rate + "%까지.",
+                    rate + "%… 선이 살아 있네요.");
+            case "analyst" -> pickLine(previous,
+                    "모델상 " + rate + "%까지 갑니다.",
+                    "기대수익 기준 " + rate + "%입니다.",
+                    "리스크 조정 후 " + rate + "%.");
+            default -> null;
+        };
+    }
+
+    private String personaOverbid(AuctionBidder bidder, int rate) {
+        String previous = bidder.getLastLine();
+        return switch (speechStyle(bidder)) {
+            case "nervous" -> pickLine(previous,
+                    "…이, 이번 한 번만 " + rate + "%요.",
+                    "무리인 건 알지만 " + rate + "%…");
+            case "pro" -> pickLine(previous,
+                    "예외적으로 " + rate + "%까지 인정하겠습니다.",
+                    "이 가격은 사례 밖입니다만, " + rate + "%.");
+            case "slick" -> pickLine(previous,
+                    "여기서 밀리면 체면이 안 서죠. " + rate + "%.",
+                    "재미있게 가죠. " + rate + "%.");
+            case "formal" -> pickLine(previous,
+                    "원칙을 벗어나지만 " + rate + "%를 제시합니다.",
+                    "예외적으로 " + rate + "%까지.");
+            case "blunt" -> pickLine(previous,
+                    "한 번만 더. " + rate + "%.",
+                    "이의 있소? " + rate + "%.");
+            case "artsy" -> pickLine(previous,
+                    "여기까지는 제 감각이 허락합니다. " + rate + "%.",
+                    "아깝네요. " + rate + "%.");
+            case "analyst" -> pickLine(previous,
+                    "리스크를 감수하고 " + rate + "%.",
+                    "상한을 넘깁니다. " + rate + "%.");
+            default -> null;
+        };
+    }
+
+    private String personaDrop(AuctionBidder bidder) {
+        String previous = bidder.getLastLine();
+        return switch (speechStyle(bidder)) {
+            case "nervous" -> pickLine(previous,
+                    "죄송해요… 저는 여기까지인 것 같아요.",
+                    "…이 가격은 너무 높아요.");
+            case "pro" -> pickLine(previous,
+                    "이 구간에서는 수익이 안 납니다. 빠지죠.",
+                    "사례로 보면 과열입니다. 물러나겠습니다.");
+            case "slick" -> pickLine(previous,
+                    "이 정도면 흥미가 떨어지네요. 접죠.",
+                    "재미없어졌습니다. 다음에 보죠.",
+                    "잘 사셨어. 나중에 후회하겠지만.",
+                    "그 가격이면 네가 낸 거야. 잘했어.");
+            case "formal" -> pickLine(previous,
+                    "손익이 맞지 않습니다. 물러나겠습니다.",
+                    "검토 결과 여기까지입니다.");
+            case "blunt" -> pickLine(previous,
+                    "됐소. 여기까지.",
+                    "더는 안 하오.",
+                    "그 돈에 사? 배짱 좋네.",
+                    "됐다, 네가 가져가라.");
+            case "artsy" -> pickLine(previous,
+                    "아쉽지만 여기서 놓겠습니다.",
+                    "이 가격은 좀 거칠군요.");
+            case "analyst" -> pickLine(previous,
+                    "기대수익을 밑돕니다. 빠지겠습니다.",
+                    "이 가격은 모델 밖입니다.");
+            default -> null;
+        };
+    }
+
+    /** 값이 오를수록 나오는 도발 대사. 입찰 의사와 무관한 분위기용이다. */
+    private String tauntLine(AuctionBidder bidder) {
+        String persona = switch (speechStyle(bidder)) {
+            case "slick" -> pickLine(bidder.getLastLine(),
+                    "그 정도로 저를 이길 생각인가요?",
+                    "재미있네요. 더 올려보시죠.",
+                    "돈 떨어졌습니까?",
+                    "총알이 그게 전부인가요?",
+                    "따라오려면 따라와 보시죠.",
+                    "돈 떨어졌냐?",
+                    "총알이 그거밖에 안 되냐?",
+                    "따라올 거면 따라와 봐.",
+                    "그까짓 돈으로 나를 이기려고?");
+            case "pro" -> pickLine(bidder.getLastLine(),
+                    "이 가격이면 수익률이 마이너스입니다.",
+                    "계산은 해보셨습니까?",
+                    "그 가격에 사면 손해입니다. 모르시나요?");
+            case "blunt" -> pickLine(bidder.getLastLine(),
+                    "그깟 돈으로 되겠소?",
+                    "더 부르시죠. 어디.",
+                    "돈 없으면 나가시죠.",
+                    "그게 전부요? 총알이 딸리는데.",
+                    "돈 없으면 나가라니까.",
+                    "그게 전부냐? 총알이 딸리네.",
+                    "더 불러 봐, 어디.");
+            case "formal" -> pickLine(bidder.getLastLine(),
+                    "무리하시는 것 같습니다만.",
+                    "한 번 더 생각해 보시죠.");
+            case "artsy" -> pickLine(bidder.getLastLine(),
+                    "이 건물엔 그 가격이 어울리지 않네요.",
+                    "조금 서두르시는 것 같습니다.");
+            case "analyst" -> pickLine(bidder.getLastLine(),
+                    "그 가격이면 기대수익이 안 나옵니다.",
+                    "숫자를 다시 보시죠.",
+                    "자금 여력이 안 되어 보이는데요.");
+            case "nervous" -> pickLine(bidder.getLastLine(),
+                    "…저, 저보다 잘 아시는 것 같네요.",
+                    "무섭네요…");
+            default -> null;
+        };
+        if (persona != null) {
+            return persona;
+        }
+        return switch (bidder.getType()) {
+            case AuctionBidder.TYPE_RICH -> pickLine(bidder.getLastLine(),
+                    "…돈이 아깝지 않으신가 보네요.",
+                    "그 정도로는 저를 못 이깁니다.",
+                    "돈이 떨어졌나 보군요.",
+                    "총알이 겨우 그 정도입니까?",
+                    "돈이 떨어졌냐?",
+                    "총알이 겨우 그 정도냐?");
+            case AuctionBidder.TYPE_POOR -> pickLine(bidder.getLastLine(),
+                    "…부럽습니다. 저는 못 하겠네요.",
+                    "그 가격에 사시면 대단하십니다.");
+            default -> pickLine(bidder.getLastLine(),
+                    "…세게 나오시네요. 좋은데요?",
+                    "그 가격, 후회하지 않으시길.");
+        };
+    }
+
+    private String personaReaction(AuctionBidder bidder) {
+        String previous = bidder.getLastLine();
+        return switch (speechStyle(bidder)) {
+            case "nervous" -> pickLine(previous, "…계속 오르네요.", "저, 저런…");
+            case "pro" -> pickLine(previous, "이 가격대는 이례적입니다.", "임대수익 대비 과열입니다.");
+            case "slick" -> pickLine(previous, "좋아요, 더 재미있게 가죠.", "슬슬 지루해지네요.");
+            case "formal" -> pickLine(previous, "…예상보다 높군요.", "기록해 두겠습니다.");
+            case "blunt" -> pickLine(previous, "세게 나오시네.", "허, 이거.");
+            case "artsy" -> pickLine(previous, "…아깝네요.", "이 가격은 좀 거칠군요.");
+            case "analyst" -> pickLine(previous, "이 속도면 상한을 넘습니다.", "변동성 대비 과열입니다.");
+            default -> null;
+        };
+    }
+
     private String introLine(AuctionBidder bidder) {
+        String persona = personaIntro(bidder);
+        if (persona != null && random.nextInt(100) < 65) {
+            return persona;
+        }
         return switch (bidder.getType()) {
             case AuctionBidder.TYPE_RICH -> pickLine(null,
                     "이 자리는 오랜만이군요. 시작해 보죠.",
@@ -848,6 +1102,10 @@ public class AuctionService {
     }
 
     private String raiseLine(AuctionBidder bidder, int rate) {
+        String persona = personaRaise(bidder, rate);
+        if (persona != null && random.nextInt(100) < 60) {
+            return persona;
+        }
         String previous = bidder.getLastLine();
         return switch (bidder.getType()) {
             case AuctionBidder.TYPE_RICH -> pickLine(previous,
@@ -875,6 +1133,10 @@ public class AuctionService {
     }
 
     private String overbidLine(AuctionBidder bidder, int rate) {
+        String persona = personaOverbid(bidder, rate);
+        if (persona != null && random.nextInt(100) < 60) {
+            return persona;
+        }
         String previous = bidder.getLastLine();
         return switch (bidder.getType()) {
             case AuctionBidder.TYPE_RICH -> pickLine(previous,
@@ -896,6 +1158,10 @@ public class AuctionService {
     }
 
     private String dropLine(AuctionBidder bidder) {
+        String persona = personaDrop(bidder);
+        if (persona != null && random.nextInt(100) < 55) {
+            return persona;
+        }
         String previous = bidder.getLastLine();
         return switch (bidder.getType()) {
             case AuctionBidder.TYPE_RICH -> pickLine(previous,
@@ -931,7 +1197,10 @@ public class AuctionService {
                 "경매사: " + rate + "% 나왔습니다. 한 번, " + rate + "%.",
                 "경매사: " + rate + "%! 다시 한 번 확인하겠습니다.",
                 "경매사: " + rate + "%로 올라섰습니다.",
-                "경매사: " + rate + "%… 이 자리에서 멈출 겁니까?");
+                "경매사: " + rate + "%… 이 자리에서 멈출 겁니까?",
+                "경매사: " + rate + "%. 망설이시면 넘어갑니다.",
+                "경매사: " + rate + "%… 두 번, " + rate + "%.",
+                "경매사: 자, " + rate + "%. 더 없으십니까?");
     }
 
     private String auctioneerDrop(String name, int rate) {
@@ -939,7 +1208,8 @@ public class AuctionService {
                 "경매사: " + name + " 씨 포기하셨습니다. 현재 " + rate + "%.",
                 "경매사: " + name + " 씨 빠집니다. " + rate + "% 이어갑니다.",
                 "경매사: " + name + " 씨, 여기서 정리하신다고 합니다. " + rate + "%.",
-                "경매사: 한 분 나갑니다. 현재 " + rate + "%.");
+                "경매사: 한 분 나갑니다. 현재 " + rate + "%.",
+                "경매사: " + name + " 씨 정리합니다. " + rate + "% 남았습니다.");
     }
 
     private String lastPlayerLine(AuctionEvent auction) {
@@ -975,7 +1245,11 @@ public class AuctionService {
             return;
         }
         AuctionBidder speaker = active.get(random.nextInt(active.size()));
-        String line = switch (speaker.getType()) {
+        String line = random.nextInt(100) < 30 ? tauntLine(speaker) : null;
+        if (line == null) {
+            line = personaReaction(speaker);
+            if (line == null || random.nextInt(100) >= 50) {
+                line = switch (speaker.getType()) {
             case AuctionBidder.TYPE_RICH -> pickLine(speaker.getLastLine(),
                     "…제법이군요. 그 정도는 쓸 수 있습니다.",
                     "하, 좋습니다. 판을 키우죠.",
@@ -994,13 +1268,17 @@ public class AuctionService {
                     "이번 달엔 정말 빠듯한데…");
             default -> pickLine(speaker.getLastLine(),
                     "…생각보다 세게 나오시네요.",
-                    "이건 좀 과합니다. 조금만 봐주시죠.",
+                    "이건 좀 과합니다.",
                     "계산을 다시 해봐야겠습니다.",
-                    "…제발, 그 선에서 멈춰 주시면 안 될까요.",
+                    "…계속 그러시죠.",
                     "그 가격이면 저도 부담입니다.",
-                    "한 번만 봐주시면 안 됩니다?",
-                    "예상보다 빠르네요.");
-        };
+                    "좋은 배짱이네요.",
+                    "예상보다 빠르네요.",
+                    "그 돈, 어디서 났냐?",
+                    "…계속 그렇게 써 봐.");
+                };
+            }
+        }
         auction.appendDialogue(speaker.getName() + ": " + line);
     }
 

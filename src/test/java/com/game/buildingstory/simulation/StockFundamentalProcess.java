@@ -41,6 +41,7 @@ final class StockFundamentalProcess {
     private int expansionUpdates;
     private int neutralUpdates;
     private int recessionUpdates;
+    private int productGrowthAdjustmentBasisPoints;
 
     StockFundamentalProcess(
             StockSpec stock,
@@ -67,6 +68,10 @@ final class StockFundamentalProcess {
         }
         this.fairValue = calculateFairValue();
         this.initialFairValue = fairValue;
+    }
+
+    void setProductGrowthAdjustmentBasisPoints(int basisPoints) {
+        this.productGrowthAdjustmentBasisPoints = basisPoints;
     }
 
     void recordRegime(StockMarketRegime regime) {
@@ -120,7 +125,7 @@ final class StockFundamentalProcess {
         RegimeImpact regimeImpact = regimeImpact();
         int noise = random.nextInt(-profile.quarterlyNoiseBasisPoints(), profile.quarterlyNoiseBasisPoints() + 1);
         int growthBasisPoints = Math.max(-9_000,
-                profile.annualGrowthBasisPoints() / 4 + noise
+                profile.annualGrowthBasisPoints() / 4 + productGrowthAdjustmentBasisPoints / 4 + noise
                         + pendingIndustryRevenueBasisPoints + pendingCompanyRevenueBasisPoints
                         + regimeImpact.revenueBasisPoints());
         long nextRevenue = Math.max(1, scale(revenue, 10_000 + growthBasisPoints));

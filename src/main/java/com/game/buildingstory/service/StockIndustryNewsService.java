@@ -107,7 +107,10 @@ public class StockIndustryNewsService {
                 .findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
                         player,
                         Math.max(0, player.getElapsedDays() - EVENT_COOLDOWN_DAYS)
-                ).stream().filter(article -> !NpcDividendPolicy.NEWS_FAMILY.equals(article.getEventFamily())).toList();
+                ).stream()
+                .filter(article -> article.getCategory() == StockNewsCategory.INDUSTRY)
+                .filter(article -> !NpcDividendPolicy.NEWS_FAMILY.equals(article.getEventFamily()))
+                .toList();
         List<StockIndustryNewsDefinition> candidates = catalog.all().stream()
                 .filter(definition -> allowed(player, definition, recent))
                 .toList();

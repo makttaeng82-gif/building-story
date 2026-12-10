@@ -69,7 +69,7 @@
                                 <span class="stock-brand-mark" th:style="'--brand:' + ${@companyBrandCatalog.color(stock.key())}"
                                       th:text="${@companyBrandCatalog.monogram(stock.key())}">BC</span>
                                 <strong th:text="${stock.name()}">회사</strong>
-                                <b class="stock-new-badge" th:if="${@companyMilestoneService.isNewListing(player, stock.key())}">NEW</b>
+                                <b class="stock-new-badge" th:if="${newListingKeys != null && newListingKeys.contains(stock.key())}">NEW</b>
                                 <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
                             </span>
                             <small th:text="${stock.industry()}">업종</small>
@@ -86,7 +86,6 @@
                      th:attr="data-stock-detail=${stock.key()}">
                 <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${stock})}"></header>
                 <div class="stock-active-news-strip" th:if="${selectedStockActiveNews != null && !selectedStockActiveNews.isEmpty()}" aria-label="이 종목에 현재 반영 중인 뉴스">
-                    <span class="stock-chain-stage" th:if="${companyChainStage != null}" th:text="${companyChainStage}">수주 2/3</span>
                     <button th:each="activeNews : ${selectedStockActiveNews}" type="button"
                             class="stock-active-news-chip"
                             th:classappend="' tone-' + ${activeNews.directionClass()}"

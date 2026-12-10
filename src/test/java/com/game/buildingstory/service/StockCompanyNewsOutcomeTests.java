@@ -58,7 +58,7 @@ class StockCompanyNewsOutcomeTests {
         var view = new StockNewsFeedService(news).article(player, 1L).orElseThrow();
         assertThat(view.resultText()).isEqualTo("축소 체결");
         assertThat(view.priceOutlookText()).contains("나올 수");
-        assertThat(view.priceWindowText()).contains("1회");
+        assertThat(view.priceWindowText()).contains("반영");
         assertThat(view.financialEffectText()).contains("+3.00%p");
         followUp.consumePriceRefresh(player.getElapsedDays() + 5);
         assertThat(new StockNewsFeedService(news).article(player, 1L).orElseThrow().priceWindowText())
@@ -108,7 +108,7 @@ class StockCompanyNewsOutcomeTests {
         var view = new StockNewsFeedService(news).article(player, 1L).orElseThrow();
         assertThat(view.resultText()).isEqualTo(outcome.label());
         assertThat(view.priceOutlookText()).contains("수 있습니다");
-        assertThat(view.priceWindowText()).contains("1회");
+        assertThat(view.priceWindowText()).contains("반영");
         if (outcome == StockCompanyNewsOutcome.FINANCING_DEFERRED) {
             assertThat(view.financialEffectText()).isEqualTo("추가 재무 반영 없음");
         } else {

@@ -670,6 +670,10 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public boolean isNewNpcListing(Player player, String stockKey) {
+        return stockService.isNewNpcListing(player, stockKey);
+    }
+
     public StockQuoteView selectedStockQuote(Player player, String stockKey) {
         return stockService.selectedStockQuote(player, stockKey);
     }

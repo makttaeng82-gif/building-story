@@ -535,7 +535,7 @@ class BuildingStoryApplicationTests {
 		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
 		mockMvc.perform(get("/stocks/news/{id}", article.getId()).session(session)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.resultText").value("자금 조달 확정"))
-				.andExpect(jsonPath("$.priceWindowText").value("다음 가격 갱신부터 1회"))
+				.andExpect(jsonPath("$.priceWindowText").value("다음 가격 갱신부터 반영"))
 				.andExpect(jsonPath("$.financialEffectText").value(org.hamcrest.Matchers.containsString("현금 +3.95%")));
 		String feed = mockMvc.perform(get("/main").param("view", "stocks").session(session))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);

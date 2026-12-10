@@ -23,9 +23,10 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class StockCompanyNewsService {
-    private static final int PUBLICATION_CHANCE_PERCENT = 8;
+    private static final int PUBLICATION_CHANCE_PERCENT = 7;
     private static final int EVENT_COOLDOWN_DAYS = 365;
     private static final int FAMILY_COOLDOWN_DAYS = 60;
+    private static final int OWNER_RISK_FAMILY_COOLDOWN_DAYS = 120;
     private static final int COMPANY_COOLDOWN_DAYS = 20;
     private static final int MAX_ACTIVE_EVENTS = 3;
     private static final int SEVERE_OWNER_RISK_CHANCE_PERCENT = 10;
@@ -130,6 +131,7 @@ public class StockCompanyNewsService {
     public int activeNormalArticleCount(Player player) {
         return (int) activeArticles(player).stream()
                 .filter(article -> !article.isSpecialEvent())
+                .filter(article -> !isPlayerCompanyArticle(article))
                 .filter(article -> article.getEventKey() == null || !article.getEventKey().contains("-chain-"))
                 .count();
     }
@@ -186,9 +188,13 @@ public class StockCompanyNewsService {
         boolean eventRecentlyUsed = recent.stream().anyMatch(article ->
                 article.getEventKey().equals(definition.key())
                         && article.getPublishedElapsedDays() >= currentDay - EVENT_COOLDOWN_DAYS);
+        int familyCooldownDays = StockCompanyNewsCatalog.OWNER_RISK_FAMILY.equals(definition.family())
+                ? OWNER_RISK_FAMILY_COOLDOWN_DAYS
+                : FAMILY_COOLDOWN_DAYS;
         boolean familyRecentlyUsed = recent.stream().anyMatch(article ->
-                article.getEventFamily().equals(definition.family())
-                        && article.getPublishedElapsedDays() >= currentDay - FAMILY_COOLDOWN_DAYS);
+                definition.stockKey().equals(article.getStockKey())
+                        && article.getEventFamily().equals(definition.family())
+                        && article.getPublishedElapsedDays() >= currentDay - familyCooldownDays);
         boolean companyRecentlyUsed = recent.stream().anyMatch(article ->
                 definition.stockKey().equals(article.getStockKey())
                         && article.getPublishedElapsedDays() >= currentDay - COMPANY_COOLDOWN_DAYS);
@@ -296,7 +302,12 @@ public class StockCompanyNewsService {
                 ).stream()
                 .filter(article -> article.getCategory() == StockNewsCategory.COMPANY)
                 .filter(article -> !NpcDividendPolicy.NEWS_FAMILY.equals(article.getEventFamily()))
+                .filter(article -> !isPlayerCompanyArticle(article))
                 .toList();
+    }
+
+    private boolean isPlayerCompanyArticle(StockNewsArticle article) {
+        return article.getStockKey() != null && stockUniverseService.isPlayerCompany(article.getStockKey());
     }
 
     private List<StockNewsArticle> activeArticles(Player player) {

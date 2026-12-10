@@ -1746,6 +1746,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-company-news-dialog][open]")
         || !!document.querySelector("[data-company-report-dialog][open]")
         || !!document.querySelector("[data-company-command-dialog][open]")
+        || !!document.querySelector("[data-company-activity-dialog][open]")
         || !!document.querySelector("[data-loan-help-dialog][open]")
         || !!document.querySelector("[data-beginner-guide-dialog][open]")
         || !!document.querySelector("[data-buildings-overview-dialog][open]")
@@ -2230,6 +2231,12 @@ function setupBeginnerGuide() {
 }
 
 setupBeginnerGuide();
+
+const companyActivityDialog = document.querySelector("[data-company-activity-dialog]");
+if (companyActivityDialog) {
+    companyActivityDialog.addEventListener("toggle", syncGamePauseState);
+    companyActivityDialog.addEventListener("close", syncGamePauseState);
+}
 
 function syncGamePauseState() {
     if (document.body.dataset.playerPaused === "true" || hasBlockingOverlay()) {

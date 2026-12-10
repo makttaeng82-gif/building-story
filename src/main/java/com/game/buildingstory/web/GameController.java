@@ -46,6 +46,8 @@ public class GameController {
     private final com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService;
     private final MoneyText moneyText;
     private final TitleService titleService;
+    private final com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService;
+    private final com.game.buildingstory.service.CompanyEventChainService companyEventChainService;
 
     public GameController(
             GameService gameService,
@@ -55,7 +57,9 @@ public class GameController {
             AchievementBook achievementBook,
             com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService,
             MoneyText moneyText,
-            TitleService titleService
+            TitleService titleService,
+            com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService,
+            com.game.buildingstory.service.CompanyEventChainService companyEventChainService
     ) {
         this.gameService = gameService;
         this.mainPageModelAssembler = mainPageModelAssembler;
@@ -65,6 +69,8 @@ public class GameController {
         this.stockLimitOrderService = stockLimitOrderService;
         this.moneyText = moneyText;
         this.titleService = titleService;
+        this.companyMilestoneService = companyMilestoneService;
+        this.companyEventChainService = companyEventChainService;
     }
 
     @GetMapping("/")
@@ -185,6 +191,9 @@ public class GameController {
         model.addAttribute("chartRevision", revision);
         model.addAttribute("stockChartMonth", chartMonth);
         model.addAttribute("playerId", playerId);
+        companyMilestoneService.ensureHistory(player, stockKey);
+        model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, stockKey));
+        model.addAttribute("companyChainStage", companyEventChainService.stageText(player, stockKey));
         return "stock-chart-window";
     }
 

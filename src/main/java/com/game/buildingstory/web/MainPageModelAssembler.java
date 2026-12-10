@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 public class MainPageModelAssembler {
@@ -139,7 +141,12 @@ public class MainPageModelAssembler {
                             || (selectedStock.key().equals(article.stockKey())))
                     .limit(3)
                     .toList();
+            Set<String> newListingKeys = stockQuotes.stream()
+                    .map(quote -> quote.stock().key())
+                    .filter(key -> gameService.isNewNpcListing(player, key))
+                    .collect(Collectors.toSet());
             model.addAttribute("stockQuotes", stockQuotes);
+            model.addAttribute("newListingKeys", newListingKeys);
             model.addAttribute("selectedStockKey", selectedStockKey);
             model.addAttribute("selectedStockQuote", selectedStockQuote);
             companyMilestoneService.ensureHistory(player, selectedStockKey);

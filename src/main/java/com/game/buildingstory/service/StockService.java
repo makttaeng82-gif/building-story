@@ -268,6 +268,16 @@ public class StockService {
         stockMarketIndexService.ensureInitialized(player);
     }
 
+    /** 목록에서 신규 상장 배지를 즉시 판단한다. 마일스톤 백필을 기다리지 않는다. */
+    @Transactional(readOnly = true)
+    public boolean isNewNpcListing(Player player, String stockKey) {
+        if (stockUniverseService.isPlayerCompany(stockKey)) {
+            return false;
+        }
+        int listingDay = stockUniverseService.npcListingDay(player, stockKey);
+        return listingDay > 0 && listingDay >= player.getElapsedDays() - 90;
+    }
+
     @Transactional(readOnly = true)
     public List<StockQuoteView> stockQuotes(Player player) {
         Map<String, OwnedStock> ownedStocks = ownedStockRepository.findByPlayer(player).stream()

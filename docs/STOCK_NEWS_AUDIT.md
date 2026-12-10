@@ -16,7 +16,7 @@
 | 높음 | **차트 마커의 날짜와 가격 적용일이 다르다.** 일반 자동 뉴스는 당일 봉과 지수를 저장한 뒤 발행한다. 차트는 같은 날이라면 이미 닫힌 그 봉에 마커를 붙인다. 가격 효과는 다음 갱신에 들어간다. | 플레이어가 이미 마감된 봉의 원인으로 해석할 수 있다. 발행일과 첫 적용일을 구분할 필요가 있다. 실제 기업 공시처럼 봉 계산 전에 발행되는 뉴스는 별도로 판단해야 한다. [갱신 순서](../src/main/java/com/game/buildingstory/service/StockService.java#L176), [차트 기준](../src/main/java/com/game/buildingstory/service/StockChartDataService.java#L86) |
 | 높음 | **차트 위 ‘현재 반영 중인 뉴스’ 버튼이 상세를 열지 않는다.** 하단 피드만 클릭 이벤트를 등록한다. 1440px·390px 브라우저 픽스처 모두 재현됐다. | 종목에 적용된 뉴스를 가장 가까운 곳에서 확인할 수 없다. 하단 피드와 차트의 기사 목록은 열렸다. [상단 버튼](../src/main/resources/templates/fragments/main-stock-panel.html#L79), [등록 대상](../src/main/resources/static/app.js#L933) |
 | 중간 | **시장 금리·세제·환율은 가격 심리만 바꾼다.** 대출/회사채 이율, 배당 과세, 수입 원가 자체를 직접 변경하지 않는다. 고부채·대형주를 지목해도 주가 계산에서는 공통값 × 종목 베타다. | 시장 관세와 제조업 관세처럼 비슷한 제목이 다른 효과를 낸다. 적용 범위를 안내하거나 확정 정책과 시장 관측의 제목을 구분할 필요가 있다. [주가 입력](../src/main/java/com/game/buildingstory/service/StockService.java#L615), [시장 기사](../src/main/java/com/game/buildingstory/service/StockMarketNewsCatalog.java) |
-| 중간 | **업종 발행 제한이 다른 뉴스와 섞인다.** 업종 서비스는 최근 기사에 카테고리 필터를 두지 않는다. 같은 업종의 기업·IPO 기사가 10일 제한에, 다른 분류 원문도 최근 두 기사 방향 판정에 들어갈 수 있다. | 실제로 얼마나 자주 눌리는지는 이번에 측정하지 않았다. 의도된 상호 제한이라면 명시하고, 아니라면 업종 원문만 보는 게 예측 가능하다. [후보 선정](../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L105) |
+| 해결 | **업종 발행 제한이 다른 뉴스와 섞이던 문제.** 업종 후보 선정이 최근 기사에서 업종 카테고리만 참조하도록 수정했다. 같은 업종 기업·IPO 기사나 시장 기사가 업종 쿨다운·방향 판정을 막지 않는다. [후보 선정](../src/main/java/com/game/buildingstory/service/StockIndustryNewsService.java#L105) |
 | 중간 | **비용 뉴스가 겹치면 전망과 결산의 계산 입력이 달라진다.** 결산에는 기업 영업비용 보정 누적값이 들어간다. 일반 업종 기사가 전망을 갱신하면 그 기업 비용 보정을 0으로 넘기고, 기업 뉴스가 연달아 나오면 해당 호출의 비용 보정만 전망에 넣는다. 새 지정 분기 원가는 별도로 보존한다. | 같은 비용을 넣고도 기대 실적이 달라져 실적 서프라이즈를 오해할 수 있다. [전망](../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L65), [결산](../src/main/java/com/game/buildingstory/service/ListedCompanyFinancialService.java#L212) |
 | 중간 | **플레이어 기업의 실적 기사에 배당을 추가할 때 기존 주식 피드 복사본은 갱신하지 않는다.** 기업화면 원문만 변경된다. 새 배당 기사 생성 분기는 상장 후 피드로 전달된다. | 배당 지급 자체와 별개로, 주식 피드의 실적 기사에 실제 배당 결정이 보이지 않을 수 있다. [배당 기사 병합](../src/main/java/com/game/buildingstory/service/CompanyNewsService.java#L165), [복사본 생성](../src/main/java/com/game/buildingstory/service/PlayerCompanyStockNewsBridgeService.java#L37) |
 | 낮음 | **카테고리별 최신 20건이 아니다.** 전체 최신 20건을 표시한 뒤 필터에서 걸러낸다. 차트에서 그 밖의 본문은 열 수 있지만 보관이 끝나면 옛 뉴스 마커도 사라진다. 상단 활동 뉴스도 같은 20건 중 최대 3개다. | 희소한 기업 뉴스나 3년·전체 차트에서 과거 사건을 찾기 어렵다. 먼저 UI에 조회 범위를 명시하고 실제로 필요한 경우 더보기를 추가하는 쪽이 가볍다. [피드](../src/main/java/com/game/buildingstory/service/StockNewsFeedService.java#L23), [상단 제한](../src/main/java/com/game/buildingstory/web/MainPageModelAssembler.java#L117) |
@@ -33,7 +33,7 @@
 |---|---:|---|---|---|
 | 시장 | 4% | 1건 미만. 경기 전환일에는 전환 기사만 발행 | 사건 365일, 유형 60일 | 시장 ±2%, 종목 베타 적용 전 |
 | 업종 | 8% | 2건 미만 | 사건 365일, 유형 60일, 같은 업종 10일 | 업종별 ±3%, 업종 베타 적용 전 |
-| 기업 | 3% | 2건 미만 | 사건 365일, 유형 60일, 같은 종목 30일 | 종목별 ±4% |
+| 기업 | 7% | 2건 미만 | 사건 365일, 유형 60일(기업별), 오너리스크 120일, 같은 종목 20일 | 종목별 ±4% |
 
 시장·업종·기업 모두 최근 원문 두 건이 같은 방향이면 신규 추첨에서 같은 방향을 제외한다. 업종의 범위 혼합 문제는 1절에 별도로 적었다. 활동 건수는 신규 무작위 발행의 문턱이지 기사 수의 절대 상한이 아니다.
 

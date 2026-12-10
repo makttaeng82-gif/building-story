@@ -62,7 +62,7 @@ public class StockNewsFeedService {
         String impactShortText = priceBp == 0
                 ? ""
                 : String.format(Locale.ROOT, "모델 %+.1f%%/5일", priceBp / 100.0);
-        String activeBadgeText = active ? ("반영 중 · " + remaining + "회") : "";
+        String activeBadgeText = active ? "반영 중" : "";
 
         String resultText = outcome == null ? article.getCertainty().label() : outcome.label();
         String outlook = outcome != null ? outcome.priceOutlook()
@@ -76,7 +76,7 @@ public class StockNewsFeedService {
             outlook = priceBp > 0 ? "원가가 직전 예상 중간값보다 낮아 매수세가 들어올 수 있습니다."
                     : "원가가 직전 예상 중간값보다 높아 매도 압력이 커질 수 있습니다.";
         }
-        String window = active ? "다음 가격 갱신부터 " + remaining + "회"
+        String window = active ? "다음 가격 갱신부터 반영"
                 : priceBp == 0 ? "직접 반영 없음" : "단기 반영 종료";
         if (article.getFirstPriceAppliedElapsedDay() != null) {
             window += " · 첫 반영 " + GameCalendar.dateText(article.getFirstPriceAppliedElapsedDay());

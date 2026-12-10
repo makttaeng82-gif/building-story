@@ -20,6 +20,10 @@ public class DailyAuctionGateProcessor implements DailyGameProcessor {
 
     @Override
     public DailyProcessResult process(DailyProcessContext context) {
+        // 도시 밖 화면(주식·기업)에서는 도시 이벤트와 마찬가지로 경매 표시를 미룬다.
+        if (context.deferCityEvents()) {
+            return DailyProcessResult.continueWithoutNotice();
+        }
         return auctionService.activeAuction(context.player())
                 .map(auction -> DailyProcessResult.stop("AUCTION:" + auction.getId()))
                 .orElseGet(DailyProcessResult::continueWithoutNotice);

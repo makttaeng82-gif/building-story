@@ -59,9 +59,18 @@ export function setupUiInteractions({ syncGamePauseState }) {
                 confirmDetail.hidden = !isGift;
                 if (isGift) confirmDetail.textContent = giftOutcomeText(giftActions, quantityInput.valueAsNumber);
             }
-            if (confirmSubmit) confirmSubmit.textContent = isGift ? "선물 보내기" : "확인";
+            if (confirmSubmit) {
+                const label = confirmSubmit.querySelector("[data-confirm-label]");
+                const labelText = isGift ? "선물 보내기" : "확인";
+                if (label) {
+                    label.textContent = labelText;
+                } else {
+                    confirmSubmit.textContent = labelText;
+                }
+            }
             confirmModal.hidden = false;
-            confirmCancel?.focus();
+            // 확인창의 기본 동작은 확인이다. 취소에 포커스를 두면 Enter가 취소로 동작해 건물 판매 확인과 반대가 된다.
+            confirmSubmit?.focus();
             syncGamePauseState();
         });
     });
@@ -102,6 +111,207 @@ export function setupUiInteractions({ syncGamePauseState }) {
     setupGiftPopovers(syncGamePauseState);
     setupQuantityInputs();
     setupEscapeClose({ closeConfirmModal, confirmModal, syncGamePauseState });
+    setupDecisionEnterKeys();
+    setupAuctionDialogue();
+}
+
+function readSfxVolume() {
+    try {
+        const enabled = window.localStorage.getItem("buildingStory.pref.soundFx");
+        if (enabled === "off" || enabled === "false") return 0;
+        const raw = Number(window.localStorage.getItem("buildingStory.pref.soundVolume") || 65);
+        const normalized = raw > 1 ? raw / 100 : raw;
+        return Math.max(0, Math.min(1, Number.isFinite(normalized) ? normalized : 0.65));
+    } catch {
+        return 0.65;
+    }
+}
+
+function setupAuctionDialogue() {
+    setupAuctionChat();
+    document.querySelectorAll("[data-auction-signature]").forEach((form) => {
+        const canvas = form.querySelector("canvas");
+        const input = form.querySelector("[data-auction-typed-signature]");
+        const signed = form.querySelector("[data-auction-signed]");
+        const confirm = form.querySelector("[data-auction-confirm]");
+        const clear = form.querySelector("[data-auction-clear]");
+        if (!canvas || !signed || !confirm) {
+            return;
+        }
+        const ctx = canvas.getContext("2d");
+        let drawing = false;
+        let distance = 0;
+        let lastPoint = null;
+        let penAudio = null;
+        let penStopTimer = null;
+        const stopPenSound = () => {
+            clearTimeout(penStopTimer);
+            penStopTimer = null;
+            if (penAudio && !penAudio.paused) {
+                penAudio.pause();
+                penAudio.currentTime = 0;
+            }
+        };
+        const startPenSound = () => {
+            const volume = readSfxVolume() * 0.8;
+            if (volume <= 0) {
+                return;
+            }
+            if (!penAudio) {
+                penAudio = new Audio("/assets/sfx/pen-sign.mp3");
+                penAudio.loop = true;
+            }
+            penAudio.volume = Math.max(0, Math.min(1, volume));
+            if (penAudio.paused) {
+                penAudio.play().catch(() => {});
+            }
+            clearTimeout(penStopTimer);
+            penStopTimer = window.setTimeout(stopPenSound, 160);
+        };
+        const canSign = form.dataset.canSign !== "false";
+        const sync = () => {
+            const hasSignature = distance >= 20 || (input && input.value.trim().length >= 2);
+            signed.value = String(hasSignature);
+            confirm.disabled = !hasSignature || !canSign;
+        };
+        const pointOf = (event) => {
+            const bounds = canvas.getBoundingClientRect();
+            return [
+                (event.clientX - bounds.left) * canvas.width / bounds.width,
+                (event.clientY - bounds.top) * canvas.height / bounds.height
+            ];
+        };
+        if (ctx) {
+            ctx.strokeStyle = "#1c1917";
+            ctx.lineWidth = 3.2;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            canvas.addEventListener("pointerdown", (event) => {
+                if (event.button !== 0) {
+                    return;
+                }
+                drawing = true;
+                lastPoint = pointOf(event);
+                canvas.setPointerCapture(event.pointerId);
+            });
+            canvas.addEventListener("pointermove", (event) => {
+                if (!drawing) {
+                    return;
+                }
+                const next = pointOf(event);
+                const segment = Math.hypot(next[0] - lastPoint[0], next[1] - lastPoint[1]);
+                distance += segment;
+                ctx.beginPath();
+                ctx.moveTo(...lastPoint);
+                ctx.lineTo(...next);
+                ctx.stroke();
+                lastPoint = next;
+                if (segment > 1.5) {
+                    startPenSound();
+                }
+                sync();
+            });
+            const stop = () => {
+                drawing = false;
+                stopPenSound();
+            };
+            canvas.addEventListener("pointerup", stop);
+            canvas.addEventListener("pointercancel", stop);
+            canvas.addEventListener("lostpointercapture", stop);
+            form.addEventListener("submit", (event) => {
+                stopPenSound();
+                if (form.dataset.stamped === "true") {
+                    return;
+                }
+                // 도장을 찍는 연출을 먼저 보여 주고 실제 제출은 잠시 뒤에 한다.
+                event.preventDefault();
+                confirm.disabled = true;
+                const seal = form.querySelector(".auction-seal");
+                seal?.classList.add("is-stamping");
+                window.setTimeout(() => {
+                    form.dataset.stamped = "true";
+                    if (typeof form.requestSubmit === "function") {
+                        form.requestSubmit();
+                    } else {
+                        form.submit();
+                    }
+                }, 320);
+            });
+        }
+        input?.addEventListener("input", sync);
+        input?.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+            }
+        });
+        clear?.addEventListener("click", () => {
+            ctx?.clearRect(0, 0, canvas.width, canvas.height);
+            distance = 0;
+            if (input) {
+                input.value = "";
+            }
+            sync();
+        });
+        sync();
+    });
+}
+
+/**
+ * 경매 대화는 한 번에 쏟아지면 라운드감이 없다. 새로 추가된 말풍선만 순서대로 드러낸다.
+ * 이미 본 줄 수는 세션 저장소에 남겨 두어, 다음 화면(투표 후 재렌더)에서 다시 재생하지 않는다.
+ */
+function setupAuctionChat() {
+    document.querySelectorAll("[data-auction-chat]").forEach((chat) => {
+        const bubbles = Array.from(chat.querySelectorAll(".auction-chat-bubble"));
+        if (bubbles.length === 0) {
+            return;
+        }
+        const storageKey = `buildingStory.auction.seen.${chat.dataset.auctionId || "0"}`;
+        let seen = 0;
+        try {
+            seen = Number(window.sessionStorage.getItem(storageKey) || 0);
+        } catch {
+            seen = 0;
+        }
+        const store = () => {
+            try {
+                window.sessionStorage.setItem(storageKey, String(bubbles.length));
+            } catch (error) { console.debug("[ignored]", error); }
+        };
+        // 사용자가 위로 올려 읽는 중이면 자동 스크롤로 방해하지 않는다.
+        const nearBottom = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight < 48;
+        const scrollToBottom = () => {
+            if (nearBottom()) {
+                chat.scrollTop = chat.scrollHeight;
+            }
+        };
+        const pending = bubbles.slice(Math.max(0, Math.min(seen, bubbles.length)));
+        if (pending.length === 0) {
+            scrollToBottom();
+            return;
+        }
+        if (seen === 0) {
+            // 아직 내가 입찰하기 전 화면이다. 도입 대화는 바로 보여 준다.
+            store();
+            chat.scrollTop = chat.scrollHeight;
+            return;
+        }
+        pending.forEach((bubble) => bubble.classList.add("is-pending"));
+        scrollToBottom();
+        let index = 0;
+        const reveal = () => {
+            if (index >= pending.length) {
+                store();
+                return;
+            }
+            const bubble = pending[index++];
+            bubble.classList.remove("is-pending");
+            bubble.classList.add("is-entering");
+            scrollToBottom();
+            window.setTimeout(reveal, 1000);
+        };
+        window.setTimeout(reveal, 180);
+    });
 }
 
 function setupImageModal({ imageModal, imageModalImg, imageModalTitle, imageModalClose }) {
@@ -212,7 +422,7 @@ function setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryMod
                 const card = form.closest("[data-secretary-card-id]");
                 try {
                     window.sessionStorage.setItem(REOPEN_SECRETARY_MODAL_KEY, card?.dataset.secretaryCardId || "open");
-                } catch {}
+                } catch (error) { console.debug("[ignored]", error); }
                 return;
             }
             event.preventDefault();
@@ -256,11 +466,11 @@ function setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryMod
                     }
                     return;
                 }
-            } catch {}
+            } catch (error) { console.debug("[ignored]", error); }
             // 폴백: 네트워크 오류 시 기존 리로드 방식
             try {
                 window.sessionStorage.setItem(REOPEN_SECRETARY_MODAL_KEY, cardId || "open");
-            } catch {}
+            } catch (error) { console.debug("[ignored]", error); }
             window.location.reload();
         });
 
@@ -283,7 +493,7 @@ function setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryMod
                     }
                 }
             }
-        } catch {}
+        } catch (error) { console.debug("[ignored]", error); }
     }
 
     if (secretaryModalClose && secretaryModal) {
@@ -384,7 +594,7 @@ function restoreGiftQuantity(input) {
     try {
         const stored = Number(window.sessionStorage.getItem(giftQuantityKey(input)));
         if (stored > 0) input.value = String(Math.min(Number(input.max), stored));
-    } catch {}
+    } catch (error) { console.debug("[ignored]", error); }
     input.dispatchEvent(new Event("input"));
 }
 
@@ -431,9 +641,60 @@ function setupQuantityInputs() {
     document.querySelectorAll("[data-gift-quantity]").forEach((input) => {
         input.addEventListener("input", () => {
             if (!input.validity.valid) return;
-            try { window.sessionStorage.setItem(giftQuantityKey(input), input.value); } catch {}
+            try { window.sessionStorage.setItem(giftQuantityKey(input), input.value); } catch (error) { console.debug("[ignored]", error); }
         });
         restoreGiftQuantity(input);
+    });
+}
+
+function setupDecisionEnterKeys() {
+    // 확인·결정 모달에서 Enter는 주 버튼을 실행한다. 건물 판매 확인 다이얼로그와 같은 규칙이다.
+    const resolvePrimary = () => {
+        const confirmModal = document.querySelector("#confirmModal:not([hidden])");
+        if (confirmModal) {
+            return confirmModal.querySelector("#confirmSubmit");
+        }
+        const eventBackdrop = document.querySelector(".event-modal-backdrop:not([hidden])");
+        if (eventBackdrop) {
+            // 버튼이 하나뿐인 이벤트·경매 결과만 대상으로 한다. 경매 입찰(3택)과 비서 고용 제안(2택)은 제외한다.
+            const buttons = eventBackdrop.querySelectorAll(".event-copy button[type='submit']:not(:disabled)");
+            return buttons.length === 1 ? buttons[0] : null;
+        }
+        const annual = document.querySelector(".annual-report-backdrop:not([hidden])");
+        if (annual) {
+            return annual.querySelector(".annual-report-actions button[type='submit']:not(:disabled)");
+        }
+        return null;
+    };
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.isComposing || event.repeat) {
+            return;
+        }
+        if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+        const target = event.target;
+        // 닫기·취소, 입력 중인 컨트롤, 자체 Enter 처리가 있는 보고서 다이얼로그는 건드리지 않는다.
+        if (target?.closest?.("form[method='dialog'], [data-main-report][open], input, textarea, select, button, a")) {
+            return;
+        }
+        const primary = resolvePrimary();
+        if (!primary) {
+            return;
+        }
+        event.preventDefault();
+        primary.click();
+    });
+
+    // 확인창에서 Space가 확인 버튼을 누르지 않게 막는다. Space는 전역 시간 정지 키와 겹친다.
+    document.addEventListener("keydown", (event) => {
+        if (event.code !== "Space" || event.repeat) {
+            return;
+        }
+        if (document.querySelector("#confirmModal:not([hidden])")) {
+            event.preventDefault();
+        }
     });
 }
 

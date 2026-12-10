@@ -63,11 +63,11 @@
             <div class="buy-actions">
                 <form method="post" th:action="@{/offers/{id}/buy(id=${offer.id})}">
                     <input type="hidden" name="mode" value="cash">
-                    <button type="submit" th:disabled="${player.paused || !offerUnlocked || purchaseWaiting || player.cash < offer.cashForPurchase(player)}" th:text="${!offerUnlocked ? '해금 전' : (purchaseWaiting ? '쿨타임' : (player.cash < offer.cashForPurchase(player) ? '현금부족' : '현금구매'))}">현금구매</button>
+                    <button type="submit" th:disabled="${!offerUnlocked || purchaseWaiting || player.cash < offer.cashForPurchase(player)}" th:text="${!offerUnlocked ? '해금 전' : (purchaseWaiting ? '쿨타임' : (player.cash < offer.cashForPurchase(player) ? '현금부족' : '현금구매'))}">현금구매</button>
                 </form>
                 <form method="post" th:action="@{/offers/{id}/buy(id=${offer.id})}">
                     <input type="hidden" name="mode" value="loan">
-                    <button class="secondary" type="submit" th:disabled="${player.paused || !offerUnlocked || purchaseWaiting || player.cash < offer.cashForLoanPurchase(player) || availableLoanLimit < offer.loanAmount(player)}" th:text="${!offerUnlocked ? '해금 전' : (purchaseWaiting ? '쿨타임' : (player.cash < offer.cashForLoanPurchase(player) ? '현금부족' : (availableLoanLimit < offer.loanAmount(player) ? '한도초과' : '대출구매')))}">대출구매</button>
+                    <button class="secondary" type="submit" th:disabled="${!offerUnlocked || purchaseWaiting || player.cash < offer.cashForLoanPurchase(player) || availableLoanLimit < offer.loanAmount(player)}" th:text="${!offerUnlocked ? '해금 전' : (purchaseWaiting ? '쿨타임' : (player.cash < offer.cashForLoanPurchase(player) ? '현금부족' : (availableLoanLimit < offer.loanAmount(player) ? '한도초과' : '대출구매')))}">대출구매</button>
                 </form>
             </div>
             <small th:text="'대출구매: 대출 ' + ${@moneyText.format(offer.loanAmount(player))} + ' · 현금 ' + ${@moneyText.format(offer.cashForLoanPurchase(player))}">대출구매</small>

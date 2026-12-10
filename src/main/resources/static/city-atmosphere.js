@@ -494,6 +494,13 @@ export function setupCashDeltaFeedback() {
     } else {
         playCashLossSound();
     }
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        // 화면 가장자리가 한 번 물드는 임팩트. 어떤 거래든 현금이 변하면 같은 방식으로 피드백한다.
+        const edgeClass = isGain ? "cash-edge-gain" : "cash-edge-loss";
+        document.body.classList.remove("cash-edge-gain", "cash-edge-loss");
+        document.body.classList.add(edgeClass);
+        window.setTimeout(() => document.body.classList.remove(edgeClass), 820);
+    }
     const card = cashEl.closest(".status-card");
     if (!card) {
         return;

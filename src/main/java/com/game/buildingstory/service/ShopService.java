@@ -82,9 +82,6 @@ public class ShopService {
 
     public String donate(long playerId, int multiplier) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         int safeMultiplier = switch (multiplier) {
             case 10, 100, 1000 -> multiplier;
             default -> 1;
@@ -185,10 +182,6 @@ public class ShopService {
             }
         }
         return usableQuantity;
-    }
-
-    private String pausedActionMessage() {
-        return "일시정지 중에는 경제 행동을 할 수 없음";
     }
 
     private void refreshTitle(Player player) {

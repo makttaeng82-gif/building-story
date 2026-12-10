@@ -82,6 +82,13 @@ public class StockLimitOrder {
         return createdElapsedDays;
     }
 
+    public void keepRemainingQuantity(long remainingQuantity) {
+        if (remainingQuantity <= 0 || remainingQuantity >= quantity) {
+            throw new IllegalArgumentException("남은 예약 수량이 올바르지 않습니다.");
+        }
+        quantity = remainingQuantity;
+    }
+
     public boolean isTriggeredBy(long currentPrice) {
         if (currentPrice <= 0L) {
             return false;

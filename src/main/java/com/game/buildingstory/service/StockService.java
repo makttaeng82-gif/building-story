@@ -49,7 +49,7 @@ public class StockService {
     private static final int UPDATE_INTERVAL_DAYS = 5;
     private static final int DEFAULT_CHART_CANDLE_COUNT = 73;
     private static final double TREND_EFFECT_PERCENT = 0.5;
-    private static final double TRADE_FEE_RATE = 0.0025;
+    private static final double TRADE_FEE_RATE = 0.003;
     private static final long STOCK_UNLOCK_NET_WORTH = 3_000_000_000L;
     private static final int STOCK_UNLOCK_REPUTATION = 8_250;
 
@@ -406,9 +406,6 @@ public class StockService {
         if (!player.isStockContentUnlocked()) {
             return ActionResult.failure("주식 미개방");
         }
-        if (player.isPaused()) {
-            return ActionResult.failure("일시정지 중에는 주식을 거래할 수 없습니다.");
-        }
         if (stockUniverseService.isPlayerCompany(stockKey)) {
             return ActionResult.failure("자기 회사 주식은 현재 거래할 수 없습니다.");
         }
@@ -473,9 +470,6 @@ public class StockService {
         if (!player.isStockContentUnlocked()) {
             return ActionResult.failure("주식 미개방");
         }
-        if (player.isPaused()) {
-            return ActionResult.failure("일시정지 중에는 주식을 거래할 수 없습니다.");
-        }
         if (stockUniverseService.isPlayerCompany(stockKey)) {
             return ActionResult.failure("자기 회사 주식은 현재 거래할 수 없습니다.");
         }
@@ -515,9 +509,6 @@ public class StockService {
         }
         if (!player.isStockContentUnlocked()) {
             return ActionResult.failure("주식 미개방");
-        }
-        if (player.isPaused()) {
-            return ActionResult.failure("일시정지 중에는 주식을 거래할 수 없습니다.");
         }
         if (stockUniverseService.isPlayerCompany(stockKey)) {
             return ActionResult.failure("자기 회사 주식은 현재 거래할 수 없습니다.");
@@ -566,9 +557,6 @@ public class StockService {
     public ActionResult sellAllStockResult(Player player, String stockKey) {
         if (!player.isStockContentUnlocked()) {
             return ActionResult.failure("주식 미개방");
-        }
-        if (player.isPaused()) {
-            return ActionResult.failure("일시정지 중에는 주식을 거래할 수 없습니다.");
         }
         if (stockUniverseService.isPlayerCompany(stockKey)) {
             return ActionResult.failure("자기 회사 주식은 현재 거래할 수 없습니다.");
@@ -1028,6 +1016,16 @@ public class StockService {
 
     private long tradeFee(long grossAmount) {
         return (long) Math.ceil(grossAmount * TRADE_FEE_RATE);
+    }
+
+    /** 예약 매수 등록 시점에 예상 비용을 계산할 때 쓴다. */
+    public long projectedBuyCost(long price, long quantity) {
+        try {
+            long gross = Math.multiplyExact(price, quantity);
+            return Math.addExact(gross, tradeFee(gross));
+        } catch (ArithmeticException exception) {
+            return Long.MAX_VALUE;
+        }
     }
 
     private long projectedNpcDividendPerShare(ListedCompany company) {

@@ -6,6 +6,7 @@ import com.game.buildingstory.domain.Player;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -17,4 +18,7 @@ import java.util.Optional;
  */
 public interface AuctionEventRepository extends JpaRepository<AuctionEvent, Long> {
     Optional<AuctionEvent> findFirstByPlayerAndStatusInOrderByIdDesc(Player player, Collection<AuctionStatus> statuses);
+
+    /** 경매 기록 화면에 쓸 최근 20건. */
+    List<AuctionEvent> findTop20ByPlayerOrderByIdDesc(Player player);
 }

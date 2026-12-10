@@ -1,5 +1,6 @@
 package com.game.buildingstory;
 
+import com.game.buildingstory.domain.AuctionBidder;
 import com.game.buildingstory.domain.AuctionEvent;
 import com.game.buildingstory.domain.AuctionStatus;
 import com.game.buildingstory.domain.BuildingOffer;
@@ -15,9 +16,11 @@ import com.game.buildingstory.domain.RecordType;
 import com.game.buildingstory.domain.SecretaryTenantEvent;
 import com.game.buildingstory.domain.SecretaryTenantEventStatus;
 import com.game.buildingstory.domain.StockPriceHistory;
+import com.game.buildingstory.domain.StockLimitOrder;
 import com.game.buildingstory.domain.StockTradeHistory;
 import com.game.buildingstory.domain.StockMarketRegimeState;
 import com.game.buildingstory.domain.ValuationStatus;
+import com.game.buildingstory.repo.AuctionBidderRepository;
 import com.game.buildingstory.repo.AuctionEventRepository;
 import com.game.buildingstory.repo.BuildingOfferRepository;
 import com.game.buildingstory.repo.GameEventRepository;
@@ -32,6 +35,8 @@ import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.OwnedPropertyManagerRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.OwnedStockRepository;
+import com.game.buildingstory.repo.StockLimitOrderRepository;
+import com.game.buildingstory.repo.StockLiquidityStateRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.repo.PlayerAchievementStateRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
@@ -41,6 +46,7 @@ import com.game.buildingstory.repo.StockPriceHistoryRepository;
 import com.game.buildingstory.repo.StockTradeHistoryRepository;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.LoanService;
+import com.game.buildingstory.service.AuctionService;
 import com.game.buildingstory.service.ListedCompanyFinancialService;
 import com.game.buildingstory.service.ListedCompanyValuationService;
 import com.game.buildingstory.service.BuildingTradeService;
@@ -53,15 +59,19 @@ import com.game.buildingstory.service.StockService;
 import com.game.buildingstory.service.StockCompanyNewsService;
 import com.game.buildingstory.service.StockIndustryNewsService;
 import com.game.buildingstory.service.StockLiquidityService;
+import com.game.buildingstory.service.StockLimitOrderService;
 import com.game.buildingstory.service.StockMarketNewsService;
 import com.game.buildingstory.service.StockMarketRegime;
 import com.game.buildingstory.service.StockMarketRegimeService;
 import com.game.buildingstory.repo.OwnedLuxuryItemRepository;
 import com.game.buildingstory.web.SessionKeys;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -123,6 +133,14 @@ class BuildingStoryApplicationTests {
 	private StockLiquidityService stockLiquidityService;
 
 	@Autowired
+	private StockLimitOrderService stockLimitOrderService;
+	@Autowired
+	private StockLimitOrderRepository stockLimitOrderRepository;
+
+	@Autowired
+	private StockLiquidityStateRepository stockLiquidityStateRepository;
+
+	@Autowired
 	private LoanService loanService;
 
 	@Autowired
@@ -151,6 +169,12 @@ class BuildingStoryApplicationTests {
 
 	@Autowired
 	private OwnedGiftItemRepository ownedGiftItemRepository;
+
+	@Autowired
+	private AuctionBidderRepository auctionBidderRepository;
+
+	@Autowired
+	private AuctionService auctionService;
 
 	@Autowired
 	private AuctionEventRepository auctionEventRepository;
@@ -226,6 +250,7 @@ class BuildingStoryApplicationTests {
 		// 테스트는 실행 순서에 의존하면 안 된다. 각 테스트 전에 모든 테이블을 비워 독립성을 보장한다.
 		// 자식 테이블을 먼저 지우는 이유는 JPA 외래키 제약 때문에 부모 Player를 먼저 삭제할 수 없기 때문이다.
 		monthlyRecordRepository.deleteAll();
+		auctionBidderRepository.deleteAll();
 		auctionEventRepository.deleteAll();
 		gameEventRepository.deleteAll();
 		buildingOfferRepository.deleteAll();
@@ -286,7 +311,7 @@ class BuildingStoryApplicationTests {
 				"배당성향", "최근 주당배당", "예상 주당배당", "내 예상배당금", "stock-news-new", "NEW",
 				"주가 갱신", "stock-update-status", "공공 클라우드 전환 예산 확정",
 				"정부가 공공 정보시스템의 클라우드 전환 예산을 확정했다.",
-				"stock-news-active-pill", "수수료 0.25%",
+				"stock-news-active-pill", "수수료 0.3%",
 				"data-stock-chart", "data-chart-period=\"18\"", "data-chart-period=\"all\"",
 				"data-chart-toggle=\"events\"", "data-chart-toggle=\"fair\"",
 				"data-chart-toggle=\"index\"", "data-chart-toggle=\"average\"",
@@ -298,7 +323,7 @@ class BuildingStoryApplicationTests {
 				"aria-controls=\"stock-dividend-dialog\"", "data-stock-dividend-dialog", "stock-dividend-history-body")
 				.doesNotContain("stock-company-metrics", "stock-financial-summary", "<details class=\"stock-dividend-history\"");
 		assertThat(stockHtml).contains("name=\"targetPrice\" min=\"1\" step=\"1\"",
-				"예수금과 주식은 미리 묶이지 않습니다.");
+				"예수금과 주식은 미리 묶이지 않으며");
 		assertThat(stockHtml).contains("data-stock-sort", "data-stock-volatility", "data-stock-dividend",
 				"data-order-one", "data-stock-order-quantity", "예수금 입금", "data-market-buy-limit=\"0\"");
 		assertThat(stockHtml).containsOnlyOnce("class=\"stock-candle-chart\"");
@@ -341,7 +366,7 @@ class BuildingStoryApplicationTests {
 				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		assertThat(afterReload).contains("보유 수량 부족").doesNotContain("data-fresh-stock-error");
 		var firstShare = gameService.selectedStockQuote(player, "neonsoft").oneShareBuyPrice();
-		long firstShareCost = firstShare + (long) Math.ceil(firstShare * 0.0025);
+		long firstShareCost = firstShare + (long) Math.ceil(firstShare * 0.003);
 		player.addCash(firstShareCost);
 		mockMvc.perform(post("/stocks/account/deposit").param("stockKey", "neonsoft")
 						.param("amount", Long.toString(firstShareCost)).session(session))
@@ -1998,7 +2023,7 @@ class BuildingStoryApplicationTests {
 		player.unlockStockContent();
 		stockService.ensureMarketInitialized(player);
 
-		assertThat(gameService.buyStock(player.getId(), "bytecore", 1L)).isEqualTo("예수금 부족 · 필요 8만2205원 / 보유 0원");
+		assertThat(gameService.buyStock(player.getId(), "bytecore", 1L)).isEqualTo("예수금 부족 · 필요 8만2246원 / 보유 0원");
 		assertThat(gameService.sellStock(player.getId(), "bytecore", 5L)).isEqualTo("보유 수량 부족 · 보유 0주 / 매도 요청 5주");
 
 		assertThat(gameService.depositSecuritiesCash(player.getId(), 100_000L)).isEqualTo("10만원 입금");
@@ -2006,7 +2031,7 @@ class BuildingStoryApplicationTests {
 		assertThat(player.getSecuritiesCash()).isEqualTo(100_000L);
 
 		assertThat(gameService.buyStock(player.getId(), "bytecore", 1L)).isEqualTo("바이트코어 1주 매수");
-		assertThat(player.getSecuritiesCash()).isEqualTo(17_795L);
+		assertThat(player.getSecuritiesCash()).isEqualTo(17_754L);
 		assertThat(stockService.stockQuotes(player).stream()
 				.filter(quote -> quote.stock().key().equals("bytecore"))
 				.findFirst()
@@ -2014,30 +2039,83 @@ class BuildingStoryApplicationTests {
 				.quantity()).isEqualTo(1L);
 
 		assertThat(gameService.sellStock(player.getId(), "bytecore", 1L)).isEqualTo("바이트코어 1주 매도");
-		assertThat(player.getSecuritiesCash()).isEqualTo(99_590L);
+		assertThat(player.getSecuritiesCash()).isEqualTo(99_508L);
 
 		assertThat(gameService.buyMaxStock(player.getId(), "bytecore")).isEqualTo("바이트코어 1주 매수");
-		assertThat(player.getSecuritiesCash()).isEqualTo(17_385L);
+		assertThat(player.getSecuritiesCash()).isEqualTo(17_262L);
 		assertThat(gameService.sellAllStock(player.getId(), "bytecore")).isEqualTo("바이트코어 1주 매도");
-		assertThat(player.getSecuritiesCash()).isEqualTo(99_180L);
+		assertThat(player.getSecuritiesCash()).isEqualTo(99_016L);
 		assertThat(gameService.stockTradeHistories(player)).hasSize(4);
 	}
 
 	@Test
 	@Transactional
-	void pausedPlayerCannotBuyOrSellStock() {
+	void pausedPlayerCanBuyAndSellStock() {
 		Player player = playerRepository.save(new Player("paused-stock-trade-test", "hash"));
 		player.unlockStockContent();
 		player.addSecuritiesCash(1_000_000L);
 		stockService.ensureMarketInitialized(player);
 		player.pause();
 
-		assertThat(gameService.buyStock(player.getId(), "bytecore", 1L))
-				.isEqualTo("일시정지 중에는 주식을 거래할 수 없습니다.");
-		assertThat(gameService.sellStock(player.getId(), "bytecore", 1L))
-				.isEqualTo("일시정지 중에는 주식을 거래할 수 없습니다.");
-		assertThat(ownedStockRepository.findByPlayerAndStockKey(player, "bytecore")).isEmpty();
-		assertThat(player.getSecuritiesCash()).isEqualTo(1_000_000L);
+		assertThat(gameService.buyStock(player.getId(), "bytecore", 1L)).contains("1주 매수");
+		assertThat(stockService.ownedQuantity(player, "bytecore")).isEqualTo(1);
+		assertThat(gameService.sellStock(player.getId(), "bytecore", 1L)).contains("1주 매도");
+		assertThat(stockService.ownedQuantity(player, "bytecore")).isZero();
+		assertThat(player.isPaused()).isTrue();
+	}
+
+	@Test
+	@Transactional
+	void pausedPlayerCanRepairRepayLoanAndDonate() {
+		Player player = playerRepository.save(new Player("paused-property-action-test", "hash"));
+		player.addCash(40_000_000L);
+		OwnedBuilding building = ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", 1, "원룸", "수리 테스트 원룸", 30_000_000L, 30_000_000L, 0L, 5));
+		building.requestRepair();
+		Loan loan = loanRepository.save(new Loan(player, building, 10_000_000L));
+		player.pause();
+
+		assertThat(gameService.repairBuilding(player.getId(), building.getId())).contains("수리 완료");
+		assertThat(building.isRepairRequested()).isFalse();
+		assertThat(gameService.repayLoan(player.getId(), loan.getId())).isEqualTo("대출상환 완료");
+		assertThat(loanRepository.findById(loan.getId())).isEmpty();
+		assertThat(gameService.donate(player.getId(), 1)).contains("기부 완료");
+		assertThat(player.isPaused()).isTrue();
+	}
+
+	@Test
+	@Transactional
+	void stockBuyLimitRejectsImmediateTargetAndShortCash() {
+		Player player = playerRepository.save(new Player("stock-limit-validate-test", "hash"));
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		long price = stockService.currentPriceForKey(player, "neonsoft");
+
+		assertThat(stockLimitOrderService.createOrder(player.getId(), "neonsoft",
+				StockLimitOrder.TYPE_BUY_LIMIT, price + 1, 1)).contains("즉시 체결");
+
+		player.addSecuritiesCash(1_000L);
+		assertThat(stockLimitOrderService.createOrder(player.getId(), "neonsoft",
+				StockLimitOrder.TYPE_BUY_LIMIT, Math.max(1L, price - 100), 1_000)).contains("예수금 부족");
+	}
+
+	@Test
+	@Transactional
+	void stockBuyLimitPartiallyFillsAndKeepsRemainder() {
+		Player player = playerRepository.save(new Player("stock-limit-partial-test", "hash"));
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		long price = stockService.currentPriceForKey(player, "neonsoft");
+		player.addSecuritiesCash(stockService.projectedBuyCost(price, 2));
+		StockLimitOrder order = stockLimitOrderRepository.save(new StockLimitOrder(
+				player, "neonsoft", "네온소프트", StockLimitOrder.TYPE_BUY_LIMIT, price + 1_000, 100));
+
+		String notice = stockLimitOrderService.processTriggeredOrders(player);
+
+		assertThat(notice).contains("일부 체결");
+		assertThat(stockService.ownedQuantity(player, "neonsoft")).isPositive();
+		assertThat(stockLimitOrderRepository.findById(order.getId()).orElseThrow().getQuantity())
+				.isLessThan(100L);
 	}
 
 	@Test
@@ -2160,8 +2238,83 @@ class BuildingStoryApplicationTests {
 				.filter(quote -> quote.stock().key().equals("bytecore"))
 				.findFirst()
 				.orElseThrow()
-				.valuationProfitText()).isEqualTo("(+12.7%) +1만455원");
-		assertThat(stockService.holdingSummary(player).totalProfitText()).isEqualTo("(+12.7%) +1만455원");
+				.valuationProfitText()).isEqualTo("(+12.7%) +1만414원");
+		assertThat(stockService.holdingSummary(player).totalProfitText()).isEqualTo("(+12.7%) +1만414원");
+	}
+
+	@Test
+	@Transactional
+	void reservedSellPartiallyFillsAndWaitsForLiquidityAndPrice() throws Exception {
+		Player player = reservedSellPlayer("reserved-sell-partial", 10);
+		assertThat(stockLimitOrderService.createOrder(player.getId(), "bytecore", "TAKE_PROFIT", 51_700, 10))
+				.contains("예약 등록");
+		setReservedSellPrice(player, 61_100);
+		var liquidity = stockLiquidityStateRepository.findByPlayerAndStockKey(player, "bytecore").orElseThrow();
+		liquidity.applyNetBuyChange(-(liquidity.getCapacity() - 3));
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		mockMvc.perform(get("/main?view=stocks&stockKey=bytecore").session(session))
+				.andExpect(status().isOk())
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("조건 충족 · 현재 최대 3주 매도 가능")));
+		assertThat(stockLimitOrderService.processTriggeredOrders(player)).contains("예약 일부 체결", "3주", "7주 대기");
+		assertThat(stockLimitOrderService.ordersForStock(player, "bytecore")).singleElement()
+				.satisfies(order -> assertThat(order.getQuantity()).isEqualTo(7));
+		assertThat(stockService.ownedQuantity(player, "bytecore")).isEqualTo(7);
+		assertThat(stockLimitOrderService.processTriggeredOrders(player)).isEmpty();
+		assertThat(stockLimitOrderService.ordersForStock(player, "bytecore")).hasSize(1);
+		mockMvc.perform(get("/main?view=stocks&stockKey=bytecore").session(session))
+				.andExpect(status().isOk())
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("조건 충족 · 매도 가능 물량 없음")));
+
+		setReservedSellPrice(player, 50_000);
+		assertThat(stockLimitOrderService.processTriggeredOrders(player)).isEmpty();
+		assertThat(stockService.ownedQuantity(player, "bytecore")).isEqualTo(7);
+		setReservedSellPrice(player, 61_100);
+		assertThat(stockLimitOrderService.processTriggeredOrders(player)).contains("예약 체결", "7주");
+		assertThat(stockLimitOrderService.ordersForStock(player, "bytecore")).isEmpty();
+		assertThat(stockService.ownedQuantity(player, "bytecore")).isZero();
+	}
+
+	@ParameterizedTest
+	@CsvSource({"STOP_LOSS,42300,37000", "TAKE_PROFIT,51700,61100"})
+	@Transactional
+	void reservedSellTriggersWhenPriceJumpsPastTarget(String type, long target, long marketPrice) {
+		Player player = reservedSellPlayer("reserved-sell-gap-" + type, 5);
+		assertThat(stockLimitOrderService.createOrder(player.getId(), "bytecore", type, target, 5))
+				.contains("예약 등록");
+		assertThat(stockLimitOrderService.processTriggeredOrders(player)).isEmpty();
+		setReservedSellPrice(player, marketPrice);
+
+		assertThat(gameService.tickWithNotices(player.getId(), true, player.getElapsedDays()).notice())
+				.contains("예약 체결", "5주");
+		assertThat(stockLimitOrderService.ordersForStock(player, "bytecore")).isEmpty();
+		assertThat(stockService.ownedQuantity(player, "bytecore")).isZero();
+		assertThat(stockTradeHistoryRepository.findTop12ByPlayerOrderByElapsedDaysDescIdDesc(player))
+				.singleElement().satisfies(trade -> {
+					assertThat(trade.getQuantity()).isEqualTo(5);
+					assertThat(trade.getPrice()).isCloseTo(marketPrice, org.assertj.core.data.Offset.offset(10L));
+				});
+	}
+
+	private Player reservedSellPlayer(String username, long shares) {
+		Player player = playerRepository.save(new Player(username, "hash"));
+		player.completeStory();
+		player.unlockStockContent();
+		player.scheduleNoMonthlyMarketNews();
+		player.scheduleNoMonthlyStockNews();
+		stockService.ensureMarketInitialized(player);
+		var company = listedCompanyRepository.findByPlayerAndStockKey(player, "bytecore").orElseThrow();
+		assertThat(company.transferMarketSharesToPlayer(shares)).isTrue();
+		var holding = new OwnedStock(player, "bytecore");
+		holding.buy(shares, 47_000 * shares);
+		ownedStockRepository.save(holding);
+		setReservedSellPrice(player, 47_000);
+		return player;
+	}
+
+	private void setReservedSellPrice(Player player, long price) {
+		stockPriceHistoryRepository.save(new StockPriceHistory(player, "bytecore", price, price, price, price, 1));
+		stockLiquidityService.rebase(player, "bytecore");
 	}
 
 	@Test
@@ -2178,21 +2331,21 @@ class BuildingStoryApplicationTests {
 
 		var holding = ownedStockRepository.findByPlayerAndStockKey(player, "bytecore").orElseThrow();
 		assertThat(holding.getQuantity()).isEqualTo(1L);
-		assertThat(holding.getTotalCostBasis()).isEqualTo(82_205L);
-		assertThat(holding.getAveragePrice()).isEqualTo(82_205L);
+		assertThat(holding.getTotalCostBasis()).isEqualTo(82_246L);
+		assertThat(holding.getAveragePrice()).isEqualTo(82_246L);
 
 		var histories = stockTradeHistoryRepository
 				.findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(player, 1);
 		assertThat(histories).hasSize(2);
 		assertThat(histories.get(0).getTradeType()).isEqualTo("매도");
-		assertThat(histories.get(0).getCostBasis()).isEqualTo(82_205L);
-		assertThat(histories.get(0).getRealizedProfit()).isEqualTo(-410L);
-		assertThat(histories.get(1).getCostBasis()).isEqualTo(164_410L);
+		assertThat(histories.get(0).getCostBasis()).isEqualTo(82_246L);
+		assertThat(histories.get(0).getRealizedProfit()).isEqualTo(-492L);
+		assertThat(histories.get(1).getCostBasis()).isEqualTo(164_492L);
 
 		var summary = stockService.holdingSummary(player);
-		assertThat(summary.totalProfit()).isEqualTo(-205L);
-		assertThat(summary.totalRealizedProfit()).isEqualTo(-410L);
-		assertThat(summary.totalFees()).isEqualTo(615L);
+		assertThat(summary.totalProfit()).isEqualTo(-246L);
+		assertThat(summary.totalRealizedProfit()).isEqualTo(-492L);
+		assertThat(summary.totalFees()).isEqualTo(738L);
 	}
 
 	@Test
@@ -3016,6 +3169,273 @@ class BuildingStoryApplicationTests {
 
 		assertThat(gameService.cancelAuction(player.getId(), auction.getId())).isEqualTo("경매 취소");
 		assertThat(auctionEventRepository.findById(auction.getId()).orElseThrow().getStatus()).isEqualTo(AuctionStatus.COMPLETED);
+	}
+
+	@Test
+	@Transactional
+	void dialogueAuctionOpensWithThreeBidders() {
+		Player player = playerRepository.save(new Player("dialogue-auction-open-test", "hash"));
+		player.addCash(1_000_000_000L);
+
+		AuctionEvent auction = auctionService.open(player);
+
+		assertThat(auction.isDialogueAuction()).isTrue();
+		assertThat(auction.getRound()).isEqualTo(1);
+		// 첫 경쟁자 라운드가 이미 진행되므로 현재가는 시작가(70%)보다 높다.
+		assertThat(auction.getCurrentRatePercent()).isGreaterThan(70);
+		assertThat(auction.getMarketPrice()).isPositive();
+		assertThat(auction.dialogueLines()).isNotEmpty();
+		assertThat(auctionBidderRepository.findByAuctionOrderById(auction)).hasSize(3);
+	}
+
+	@Test
+	@Transactional
+	void dialogueAuctionPlayerWinsByRaisingToTheEnd() {
+		Player player = playerRepository.save(new Player("dialogue-auction-win-test", "hash"));
+		player.addCash(1_000_000_000L);
+		AuctionEvent auction = auctionService.open(player);
+
+		int guard = 0;
+		while (auction.getStatus() == AuctionStatus.ACTIVE && guard++ < 10) {
+			auctionService.raiseBid(player.getId(), auction.getId(), 4);
+			auction = auctionEventRepository.findById(auction.getId()).orElseThrow();
+		}
+
+		assertThat(auction.getStatus()).isEqualTo(AuctionStatus.ACTIVE);
+		assertThat(auction.isSigningPending()).isTrue();
+		assertThat(auction.getSelectedRate()).isBetween(71, 120);
+		assertThat(ownedBuildingRepository.findByPlayerOrderById(player)).isEmpty();
+		assertThat(auctionService.sign(player.getId(), auction.getId(), false)).isEqualTo("서명이 필요합니다");
+
+		auctionService.sign(player.getId(), auction.getId(), true);
+		AuctionEvent signed = auctionEventRepository.findById(auction.getId()).orElseThrow();
+		assertThat(signed.getStatus()).isEqualTo(AuctionStatus.RESULT);
+		assertThat(signed.isSigningPending()).isFalse();
+		assertThat(signed.isSuccessful()).isTrue();
+		assertThat(ownedBuildingRepository.findByPlayerOrderById(player)).hasSize(1);
+		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isLessThan(1_000_000_000L);
+	}
+
+	@Test
+	@Transactional
+	void dialogueAuctionWithdrawLeavesTheBuildingToRivals() {
+		Player player = playerRepository.save(new Player("dialogue-auction-withdraw-test", "hash"));
+		player.addCash(1_000_000_000L);
+		AuctionEvent auction = auctionService.open(player);
+
+		assertThat(auctionService.raiseBid(player.getId(), auction.getId(), 1)).isEmpty();
+		String message = auctionService.withdraw(player.getId(), auction.getId());
+
+		AuctionEvent resolved = auctionEventRepository.findById(auction.getId()).orElseThrow();
+		assertThat(resolved.getStatus()).isEqualTo(AuctionStatus.RESULT);
+		assertThat(resolved.isSuccessful()).isFalse();
+		assertThat(message).contains("낙찰");
+		assertThat(ownedBuildingRepository.findByPlayerOrderById(player)).isEmpty();
+	}
+
+	@Test
+	@Transactional
+	void dialogueAuctionAllowsOnlyOnePass() {
+		Player player = playerRepository.save(new Player("dialogue-auction-pass-test", "hash"));
+		player.addCash(1_000_000_000L);
+		AuctionEvent auction = auctionService.open(player);
+
+		assertThat(auctionService.passTurn(player.getId(), auction.getId())).isEmpty();
+
+		AuctionEvent afterPass = auctionEventRepository.findById(auction.getId()).orElseThrow();
+		if (afterPass.getStatus() == AuctionStatus.ACTIVE) {
+			assertThat(auctionService.passTurn(player.getId(), auction.getId()))
+					.isEqualTo("관망은 한 번만 사용할 수 있습니다");
+		}
+	}
+
+	@Test
+	@Transactional
+	void abandoningSignedWinCostsReputation() {
+		Player player = playerRepository.save(new Player("dialogue-auction-abandon-test", "hash"));
+		player.addCash(1_000_000_000L);
+		int reputationBefore = player.getReputation();
+		AuctionEvent auction = auctionService.open(player);
+		int guard = 0;
+		while (auction.getStatus() == AuctionStatus.ACTIVE && !auction.isSigningPending() && guard++ < 10) {
+			auctionService.raiseBid(player.getId(), auction.getId(), 4);
+			auction = auctionEventRepository.findById(auction.getId()).orElseThrow();
+		}
+		assertThat(auction.isSigningPending()).isTrue();
+
+		assertThat(gameService.cancelAuction(player.getId(), auction.getId())).contains("평판");
+
+		AuctionEvent resolved = auctionEventRepository.findById(auction.getId()).orElseThrow();
+		assertThat(resolved.getStatus()).isEqualTo(AuctionStatus.RESULT);
+		assertThat(resolved.isSuccessful()).isFalse();
+		assertThat(playerRepository.findById(player.getId()).orElseThrow().getReputation())
+				.isEqualTo(Math.max(0, reputationBefore - 10));
+		assertThat(ownedBuildingRepository.findByPlayerOrderById(player)).isEmpty();
+	}
+
+	@Test
+	@Transactional
+	void dialogueAuctionWinIsVoidWhenCityIsFull() {
+		Player player = playerRepository.save(new Player("dialogue-auction-full-city-test", "hash"));
+		player.addCash(1_000_000_000L);
+		AuctionEvent auction = auctionService.open(player);
+		for (int slot = 1; slot <= 8; slot++) {
+			ownedBuildingRepository.save(new OwnedBuilding(
+					player, "청주", slot, "원룸", "한도 테스트 " + slot, 10_000_000L, 10_000_000L, 100_000L, 5));
+		}
+
+		assertThat(auctionService.raiseBid(player.getId(), auction.getId(), 4)).contains("보유 제한");
+		AuctionEvent resolved = auctionEventRepository.findById(auction.getId()).orElseThrow();
+		assertThat(resolved.getStatus()).isEqualTo(AuctionStatus.RESULT);
+		assertThat(resolved.isSuccessful()).isFalse();
+		assertThat(ownedBuildingRepository.countByPlayerAndCity(player, "청주")).isEqualTo(8);
+	}
+
+	@Test
+	void auctionOverbidCannotLowerThePrice() {
+		AuctionBidder poor = new AuctionBidder(
+				null, "bidder-3", "최은비", AuctionBidder.TYPE_POOR, 78, 1, "첫 경매 나온 청년");
+
+		assertThat(poor.canRaiseAbove(77)).isTrue();
+		assertThat(poor.canOverbid(79)).isTrue();
+		assertThat(poor.canOverbid(80)).isFalse();
+		assertThat(poor.canOverbid(84)).isFalse();
+	}
+
+	@Test
+	@Transactional
+	void dialogueAuctionPriceNeverFalls() {
+		Player player = playerRepository.save(new Player("dialogue-auction-monotonic-test", "hash"));
+		player.addCash(1_000_000_000L);
+		AuctionEvent auction = auctionService.open(player);
+		int lastRate = auction.getCurrentRatePercent();
+		int guard = 0;
+		while (auction.getStatus() == AuctionStatus.ACTIVE && guard++ < 10) {
+			auctionService.raiseBid(player.getId(), auction.getId(), 4);
+			auction = auctionEventRepository.findById(auction.getId()).orElseThrow();
+			assertThat(auction.getCurrentRatePercent()).isGreaterThanOrEqualTo(lastRate);
+			lastRate = auction.getCurrentRatePercent();
+		}
+	}
+
+	@Test
+	@Transactional
+	void auctionCityMovesToAnotherCityWhenCurrentCityIsFull() {
+		Player player = playerRepository.save(new Player("auction-city-choice-test", "hash"));
+		player.addReputation(2000);
+		for (int slot = 1; slot <= 8; slot++) {
+			ownedBuildingRepository.save(new OwnedBuilding(
+					player, "청주", slot, "원룸", "한도 " + slot, 10_000_000L, 10_000_000L, 100_000L, 5));
+		}
+
+		assertThat(auctionService.chooseAuctionCity(player)).isNotNull().isNotEqualTo("청주");
+	}
+
+	@Test
+	@Transactional
+	void auctionCityIsNullWhenEveryUnlockedCityIsFull() {
+		Player player = playerRepository.save(new Player("auction-city-full-test", "hash"));
+		player.addReputation(2000);
+		for (String city : List.of("청주", "세종", "대전")) {
+			for (int slot = 1; slot <= 8; slot++) {
+				ownedBuildingRepository.save(new OwnedBuilding(
+						player, city, slot, "원룸", city + " " + slot, 10_000_000L, 10_000_000L, 100_000L, 5));
+			}
+		}
+
+		assertThat(auctionService.chooseAuctionCity(player)).isNull();
+	}
+
+	@Test
+	@Transactional
+	void auctionGateIsDeferredOnNonCityView() {
+		Player player = playerRepository.save(new Player("auction-gate-defer-test", "hash"));
+		player.completeStory();
+		player.scheduleNoMonthlyStockNews();
+		player.scheduleNoMonthlyMarketNews();
+		auctionEventRepository.save(new AuctionEvent(
+				player, "청주", 1, "원룸", "경매 원룸", 30_000_000L, 200_000L, 4));
+		int elapsedBeforeTick = player.getElapsedDays();
+
+		var result = gameService.tickWithNotices(player.getId(), true, elapsedBeforeTick);
+
+		assertThat(result.terminalSignal()).isEmpty();
+		assertThat(player.getElapsedDays()).isEqualTo(elapsedBeforeTick + 1);
+	}
+
+	@Test
+	@Transactional
+	void auctionHistoryShowsResolvedAuctions() {
+		Player player = playerRepository.save(new Player("auction-history-test", "hash"));
+		player.addCash(1_000_000_000L);
+		AuctionEvent auction = auctionService.open(player);
+		auctionService.withdraw(player.getId(), auction.getId());
+		gameService.completeAuctionResult(player.getId(), auction.getId());
+
+		var history = auctionService.history(player);
+
+		assertThat(history).isNotEmpty();
+		assertThat(history.get(0).buildingName()).isEqualTo(auction.getName());
+		assertThat(history.get(0).resultLabel()).isNotEmpty();
+	}
+
+	@Test
+	@Transactional
+	void signingIsBlockedWhenCashIsShort() {
+		Player player = playerRepository.save(new Player("auction-sign-cash-test", "hash"));
+		player.addCash(1_000_000_000L);
+		AuctionEvent auction = auctionService.open(player);
+		int guard = 0;
+		while (auction.getStatus() == AuctionStatus.ACTIVE && !auction.isSigningPending() && guard++ < 10) {
+			auctionService.raiseBid(player.getId(), auction.getId(), 4);
+			auction = auctionEventRepository.findById(auction.getId()).orElseThrow();
+		}
+		assertThat(auction.isSigningPending()).isTrue();
+
+		assertThat(player.spendCash(player.getCash())).isTrue();
+
+		assertThat(auctionService.dialogueView(player, auction).canSign()).isFalse();
+	}
+
+	@Test
+	@Transactional
+	void dialogueAuctionChargesParticipationFeeOnce() {
+		Player player = playerRepository.save(new Player("dialogue-auction-fee-test", "hash"));
+		player.addCash(1_000_000_000L);
+		AuctionEvent auction = auctionService.open(player);
+
+		assertThat(auctionService.raiseBid(player.getId(), auction.getId(), 1)).isEmpty();
+		assertThat(auctionParticipationFeeRecords(player)).isEqualTo(1);
+
+		AuctionEvent afterFirstRaise = auctionEventRepository.findById(auction.getId()).orElseThrow();
+		if (afterFirstRaise.getStatus() == AuctionStatus.ACTIVE) {
+			auctionService.raiseBid(player.getId(), auction.getId(), 1);
+			assertThat(auctionParticipationFeeRecords(player)).isEqualTo(1);
+		}
+		assertThat(auctionEventRepository.findById(auction.getId()).orElseThrow().isParticipationFeePaid()).isTrue();
+	}
+
+	@Test
+	@Transactional
+	void dialogueAuctionRendersInCityView() throws Exception {
+		Player player = playerRepository.save(new Player("dialogue-auction-render-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.addCash(1_000_000_000L);
+		auctionService.open(player);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		mockMvc.perform(get("/main").session(session))
+				.andExpect(status().isOk())
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("현재 최고가")))
+				.andExpect(content().string(org.hamcrest.Matchers.containsString("참가비")));
+	}
+
+	private long auctionParticipationFeeRecords(Player player) {
+		return monthlyRecordRepository
+				.findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(player, 0).stream()
+				.filter(record -> "경매 참가비".equals(record.getTitle()))
+				.count();
 	}
 
 	@Test

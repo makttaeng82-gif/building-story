@@ -560,10 +560,6 @@ public class SecretaryOperationsService {
         };
     }
 
-    private String pausedActionMessage() {
-        return "일시정지 중에는 경제 행동을 할 수 없음";
-    }
-
     private String appendNotice(String base, String addition) {
         if (addition == null || addition.isBlank()) {
             return base;

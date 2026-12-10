@@ -374,6 +374,15 @@ html[data-city-theme="dark"] .view-city .asset-flow-dialog {
     align-items: center;
     gap: 7px;
 }
+.enter-key-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+.enter-key-btn:disabled .enter-key-cap {
+    opacity: 0.45;
+}
 .enter-key-cap {
     display: inline-flex;
     align-items: center;

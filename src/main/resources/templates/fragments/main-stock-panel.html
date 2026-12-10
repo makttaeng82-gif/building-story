@@ -623,7 +623,7 @@
                      data-stock-limit-box th:attr="data-current-price=${quote.currentPrice()},data-owned-qty=${quote.quantity()}">
                 <div class="stock-limit-head">
                     <strong>자동 예약 주문 (지정가 · 익절 · 손절)</strong>
-                    <small>목표가 조건 충족 시 다른 화면에서도 자동 주문을 시도합니다.</small>
+                    <small>게임 날짜가 진행될 때 현재가를 확인합니다. 목표가를 건너뛰어도 조건이 맞으면 실행됩니다.</small>
                 </div>
                 <div class="stock-limit-presets">
                     <button type="button" class="preset-buy" data-limit-preset="BUY_LIMIT:-5">-5% 매수</button>
@@ -660,17 +660,29 @@
                                    placeholder="주 수량" data-limit-qty required>
                         </label>
                     </div>
-                    <p class="stock-limit-summary" data-limit-summary></p>
-                    <p class="stock-order-note">예수금과 주식은 미리 묶이지 않습니다. 체결가는 목표가와 다를 수 있으며, 잔액·보유량·거래 가능 수량에 따라 일부만 체결되거나 취소될 수 있습니다.</p>
+                    <p class="stock-limit-summary" data-limit-summary aria-live="polite"></p>
+                    <p class="stock-order-note">+10% 익절은 버튼을 누른 순간의 현재가 기준입니다. 보유종목의 수익률과는 별개이며, 저장된 목표가는 바뀌지 않습니다.</p>
+                    <p class="stock-order-note">목표가는 실행 조건이며 실제 체결가와 다를 수 있습니다.</p>
+                    <p class="stock-order-note">예약 매도는 거래 가능 수량만 먼저 체결하고, 남은 수량은 조건이 맞는 날짜에 다시 시도합니다. 예수금과 주식은 미리 묶이지 않으며, 체결 시점에 예수금이 부족하면 취소됩니다.</p>
                     <button type="submit" class="stock-limit-submit">예약 주문 등록</button>
                 </form>
                 <ul class="stock-limit-list" th:if="${stockLimitOrders != null && !stockLimitOrders.isEmpty()}">
-                    <li th:each="order : ${stockLimitOrders}" th:classappend="' tone-' + ${order.cssTone()}">
-                        <span class="limit-order-info">
+                    <li th:each="order : ${stockLimitOrders}" th:classappend="' tone-' + ${order.cssTone()}"
+                        th:with="selected=${order.stockKey == stock.key()}, reached=${selected and order.isTriggeredBy(quote.currentPrice())},
+                                 sell=${order.orderType != 'BUY_LIMIT'}, executable=${T(java.lang.Math).min(order.quantity, quote.availableSellQuantity())}">
+                        <div class="limit-order-info">
                             <em th:text="${order.typeLabel()}">저점 매수</em>
                             <strong th:text="${order.stockName}">종목</strong>
-                            <small th:text="${#numbers.formatInteger(order.targetPrice, 1, 'COMMA')} + '원 ' + ${order.conditionLabel()} + ' · ' + ${order.quantity} + '주'">목표가</small>
-                        </span>
+                            <small th:text="'목표가 ' + ${#numbers.formatInteger(order.targetPrice, 1, 'COMMA')} + '원 ' + ${order.conditionLabel()}">목표가</small>
+                            <small th:text="${selected ? '현재가 ' + #numbers.formatInteger(quote.currentPrice(), 1, 'COMMA') + '원 · ' : ''} + '남은 ' + ${order.quantity} + '주'">현재가 및 수량</small>
+                            <small th:if="${selected}" class="limit-order-status"
+                                   th:attr="data-order-condition=${reached ? 'met' : 'waiting'}"
+                                   th:text="${!reached ? '목표가 미도달' : !sell ? '조건 충족 · 날짜 진행 시 확인'
+                                    : quote.quantity() == 0 ? '조건 충족 · 보유 주식 없음'
+                                    : executable == 0 ? '조건 충족 · 매도 가능 물량 없음'
+                                    : executable < order.quantity ? '조건 충족 · 현재 최대 ' + executable + '주 매도 가능'
+                                    : '조건 충족 · 날짜 진행 시 매도 시도'}">체결 대기 상태</small>
+                        </div>
                         <form method="post" th:action="@{/stocks/limit-orders/{id}/cancel(id=${order.id})}">
                             <input type="hidden" name="stockKey" th:value="${stock.key()}">
                             <button type="submit" class="limit-cancel-btn">취소</button>
@@ -678,7 +690,7 @@
                     </li>
                 </ul>
             </section>
-            <p class="stock-order-note" th:unless="${stock.key() == 'player-company'}" th:text="'즉시 매수 가능 ' + ${quote.liquidityText()} + ' · 대량 주문 가격 영향 · 수수료 0.25%'">유동성 안내</p>
+            <p class="stock-order-note" th:unless="${stock.key() == 'player-company'}" th:text="'즉시 매수 가능 ' + ${quote.liquidityText()} + ' · 대량 주문 가격 영향 · 수수료 0.3%'">유동성 안내</p>
             <section class="stock-owner-company-action" th:if="${stock.key() == 'player-company'}">
                 <span>FOUNDER POSITION</span>
                 <strong>창업자 지분은 기업 경영에서 관리합니다.</strong>

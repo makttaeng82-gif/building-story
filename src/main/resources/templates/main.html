@@ -42,19 +42,19 @@
             }
         })();
     </script>
-    <link rel="stylesheet" href="/styles.css?v=gift-picker-v2">
+    <link rel="stylesheet" href="/styles.css?v=auction-dialogue-v6">
     <link rel="stylesheet" href="/workspace-nav.css?v=polish-v2">
     <link rel="stylesheet" href="/screen-pet.css?v=care-v1">
-    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=stock-ux-v21">
+    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=stock-ux-v22">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-reporting.css?v=company-reporting-v3">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company.css?v=theme-switch-v1">
     <link rel="stylesheet" th:if="${!importantSchedule.isEmpty()}" href="/important-schedule.css?v=2">
-    <link rel="stylesheet" href="/asset-flow.css?v=sale-settlement-v1">
+    <link rel="stylesheet" href="/asset-flow.css?v=enter-confirm-v1">
     <link rel="stylesheet" href="/beginner-guide.css?v=2">
     <link rel="stylesheet" href="/help-modal.css?v=3">
     <link rel="stylesheet" href="/spotlight-tutorial.css?v=2">
     <link rel="stylesheet" href="/achievements.css?v=2">
-    <link rel="stylesheet" th:if="${viewMode == 'city'}" href="/city.css?v=annual-audio-v1">
+    <link rel="stylesheet" th:if="${viewMode == 'city'}" href="/city.css?v=auction-dialogue-v4">
     <link rel="stylesheet" href="/special-lease.css?v=3">
 </head>
 <body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' ? 'view-company' : 'view-city'))}"
@@ -174,7 +174,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                         <span>평판 · 상점</span>
                     </button>
                 </div>
-                <span class="city-ops-paused-chip" th:if="${player.paused}">일시정지 중 · 진행 재개 후 거래 가능</span>
             </header>
             <div class="city-ops-pane" data-ops-pane="market" role="tabpanel">
                 <section th:replace="~{fragments/main-market :: market}"></section>
@@ -276,6 +275,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=chart-lease-v1"></script>
+<script type="module" src="/app.js?v=auction-dialogue-v4"></script>
 </body>
 </html>

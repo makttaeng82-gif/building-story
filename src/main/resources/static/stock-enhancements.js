@@ -118,13 +118,12 @@ export function setupStockEnhancements() {
             const type = typeSelect.value;
             const price = Math.max(0, Math.floor(Number(priceInput.value || 0)));
             const qty = Math.max(0, Math.floor(Number(limitQtyInput.value || 0)));
-            const total = price * qty;
             const diffPct = currentPrice > 0 ? ((price - currentPrice) * 100) / currentPrice : 0;
             const diffText = `${diffPct > 0 ? "+" : ""}${diffPct.toFixed(1)}%`;
             const cond = type === "TAKE_PROFIT" ? "이상 익절" : (type === "STOP_LOSS" ? "이하 손절" : "이하 매수");
             summaryEl.innerHTML =
-                `<strong>${formatWon(price)}</strong> <em>(${diffText})</em> ${cond} · ` +
-                `<strong>${qty.toLocaleString("ko-KR")}주</strong> · 예상 ${formatWon(total)}`;
+                `<span>현재가 ${formatWon(currentPrice)} → 목표가 <strong>${formatWon(price)}</strong> <em>(${diffText})</em></span>` +
+                `<span>목표가 ${cond} · <strong>${qty.toLocaleString("ko-KR")}주</strong></span>`;
         }
 
         limitBox.querySelectorAll("[data-limit-preset]").forEach((btn) => {
@@ -136,8 +135,7 @@ export function setupStockEnhancements() {
                 }
                 if (priceInput && currentPrice > 0) {
                     const raw = currentPrice * (100 + pct) / 100;
-                    const step = currentPrice >= 10000 ? 100 : 10;
-                    priceInput.value = String(Math.max(step, Math.round(raw / step) * step));
+                    priceInput.value = String(Math.max(1, Math.round(raw)));
                 }
                 if (limitQtyInput) {
                     limitQtyInput.value = type === "BUY_LIMIT" ? "1" : String(Math.max(1, ownedQty));

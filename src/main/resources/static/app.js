@@ -1,15 +1,15 @@
 import { setupStockChart } from "./stock-chart.js?v=17";
-import { setupStockEnhancements } from "./stock-enhancements.js?v=4";
-import { setupUiInteractions } from "./app-ui.js?v=gift-picker-v2";
+import { setupStockEnhancements } from "./stock-enhancements.js?v=6";
+import { setupUiInteractions } from "./app-ui.js?v=auction-dialogue-v4";
 import { setupAchievements } from "./achievements.js";
 import { setupGameToasts } from "./game-toasts.js?v=2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=11";
-import { setupHelpModal } from "./help-modal.js?v=important-schedule-v2";
+import { setupHelpModal } from "./help-modal.js?v=pause-relax-v1";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=10";
 import { setupScreenPet } from "./screen-pet.js?v=12";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=important-schedule-v2";
-import { playAnnualFanfareSound, playAuctionSound, setupBackgroundMusic } from "./game-audio.js?v=7";
+import { playAnnualFanfareSound, playAuctionSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=8";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.3.9";
 
 /*
@@ -46,7 +46,7 @@ const BASE_TICK_DURATION_MS = 5000;
 const GAME_SPEED_KEY = "buildingStory.gameSpeed";
 let gameSpeedMultiplier = readStorage(window.localStorage, GAME_SPEED_KEY) === "2" ? 2 : 1;
 const tickDurationMs = () => BASE_TICK_DURATION_MS / gameSpeedMultiplier;
-const STOCK_FEE_RATE = 0.0025;
+const STOCK_FEE_RATE = 0.003;
 const SCROLL_RESTORE_KEY = "buildingStory.scrollY";
 const SELECTED_BUILDING_KEY = "buildingStory.selectedBuildingId";
 const STOCK_SEARCH_KEY = `buildingStory.stockSearch.${document.body.dataset.achievementPlayer}`;
@@ -231,7 +231,7 @@ if (pauseForm) {
                     method: "POST",
                     body: new FormData(pauseForm)
                 });
-            } catch {}
+            } catch (error) { console.debug("[ignored]", error); }
             window.top.postMessage({
                 type: "buildingStory:softReload",
                 url: window.location.pathname + window.location.search
@@ -316,6 +316,16 @@ document.addEventListener("submit", (event) => {
     }
     // 일반 폼 제출 직전에 5초 자동 리로드(/tick)가 끼어들어 요청이 취소되는 경합을 막는다.
     navigating = true;
+    // 두 번 클릭으로 같은 요청이 두 번 나가는 것을 막는다. 확인 모달 등이 취소할 수 있으므로
+    // 다른 리스너가 모두 끝난 뒤(다음 tick)에 잠근다.
+    window.setTimeout(() => {
+        if (event.defaultPrevented) {
+            return;
+        }
+        form.querySelectorAll("button[type='submit'], input[type='submit']").forEach((button) => {
+            button.disabled = true;
+        });
+    }, 0);
 });
 
 window.addEventListener("pageshow", () => {
@@ -334,7 +344,7 @@ function notifyShellFrameReady() {
     if (window.top !== window) {
         try {
             window.top.postMessage({ type: "buildingStory:frameReady", frameName: window.name }, window.location.origin);
-        } catch {}
+        } catch (error) { console.debug("[ignored]", error); }
     }
 }
 
@@ -944,7 +954,7 @@ function setupStockIpoResultDialog() {
                 acknowledged = true;
                 try {
                     await fetch(dialog.dataset.resultReadUrl, { method: "POST" });
-                } catch {}
+                } catch (error) { console.debug("[ignored]", error); }
             }
             dialog.close();
             if (window.top !== window) {
@@ -1001,7 +1011,7 @@ function setupStockNewsPanel() {
         if (emptyMessage) {
             emptyMessage.hidden = visibleCount > 0;
         }
-        try { window.sessionStorage.setItem(NEWS_FILTER_KEY, safeFilter); } catch {}
+        try { window.sessionStorage.setItem(NEWS_FILTER_KEY, safeFilter); } catch (error) { console.debug("[ignored]", error); }
     }
 
     filterButtons.forEach((button) => {
@@ -1323,10 +1333,9 @@ function updateStockTradeEstimates() {
             }
             const submit = form.querySelector("[data-stock-order-submit]");
             if (submit) {
-                const paused = document.body.dataset.playerPaused === "true";
                 const side = isBuy ? "매수" : "매도";
-                submit.textContent = paused ? "일시정지" : orderable ? `${quantity.toLocaleString("ko-KR")}주 ${side}` : side;
-                submit.disabled = paused || !orderable;
+                submit.textContent = orderable ? `${quantity.toLocaleString("ko-KR")}주 ${side}` : side;
+                submit.disabled = !orderable;
             }
             form.querySelectorAll("[data-order-percent]").forEach((button) => {
                 button.classList.toggle("active", byPercent && Number(button.dataset.orderPercent) === percent);
@@ -1445,7 +1454,7 @@ function setupStockTradeHistoryFilters() {
         if (savedStock && stockSelect && [...stockSelect.options].some((o) => o.value === savedStock)) {
             stockSelect.value = savedStock;
         }
-    } catch {}
+    } catch (error) { console.debug("[ignored]", error); }
     typeButtons.forEach((item) => item.classList.toggle("active", (item.dataset.tradeFilter || "all") === currentType));
 
     function applyHistoryFilter() {
@@ -1466,7 +1475,7 @@ function setupStockTradeHistoryFilters() {
         try {
             window.sessionStorage.setItem(TRADE_TYPE_KEY, currentType);
             window.sessionStorage.setItem(TRADE_STOCK_KEY, stockKey);
-        } catch {}
+        } catch (error) { console.debug("[ignored]", error); }
     }
 
     typeButtons.forEach((button) => {
@@ -2771,12 +2780,18 @@ setupCompanyPreparation();
 setupCompanyHiring();
 setupCompanyCommandConfirmation();
 
+const DAY_ADVANCE_KEY = "buildingStory.dayAdvance";
+
 function finishDayNavigation(result) {
     navigating = true;
     if (result.redirect) {
         window.location.assign(result.redirect);
         return;
     }
+    // 날짜 카드만 살짝 넘기는 연출을 위해 틱 리로드임을 표시한다.
+    try {
+        window.sessionStorage.setItem(DAY_ADVANCE_KEY, "1");
+    } catch (error) { console.debug("[ignored]", error); }
     const active = document.activeElement;
     if (active?.matches("[data-stock-search]")) {
         writeStorage(window.sessionStorage, STOCK_SEARCH_FOCUS_KEY, "true");
@@ -2941,3 +2956,52 @@ if (document.querySelector(".city-panel") || document.querySelector(".stock-pane
     window.addEventListener("pagehide", () => persistTickProgress());
     setupPatchNotesModal();
 }
+
+// 경매 기록 다이얼로그
+const auctionHistoryDialog = document.getElementById("auction-history-dialog");
+if (auctionHistoryDialog) {
+    document.querySelectorAll("[data-auction-history-open]").forEach((button) => {
+        button.addEventListener("click", () => auctionHistoryDialog.showModal());
+    });
+    auctionHistoryDialog.addEventListener("click", (event) => {
+        if (event.target === auctionHistoryDialog) {
+            auctionHistoryDialog.close();
+        }
+    });
+}
+// 날짜 카드만 넘기는 연출. transform을 화면 전체(.app)에 걸면 fixed 패널이 밀리므로 카드 안 숫자만 움직인다.
+try {
+    if (window.sessionStorage.getItem(DAY_ADVANCE_KEY) === "1") {
+        window.sessionStorage.removeItem(DAY_ADVANCE_KEY);
+        const dateText = document.querySelector(".date-card strong");
+        if (dateText && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+            dateText.classList.add("is-ticking");
+            dateText.addEventListener("animationend", () => dateText.classList.remove("is-ticking"), { once: true });
+        }
+    }
+} catch (error) { console.debug("[ignored]", error); }
+// 모든 버튼과 내부 이동 링크에 UI 클릭음. 캡처 단계에서 재생해 다른 핸들러가 전파를 막아도 유지한다.
+document.addEventListener("click", (event) => {
+    const control = event.target instanceof Element ? event.target.closest("button, a[href]") : null;
+    if (!control) {
+        return;
+    }
+    if (control.dataset.noClickSound !== undefined || control.dataset.soundPreview !== undefined) {
+        return;
+    }
+    if (control.tagName === "BUTTON") {
+        if (control.disabled || control.classList.contains("locked")) {
+            return;
+        }
+    } else {
+        if (control.target === "_blank" || control.hasAttribute("download")) {
+            return;
+        }
+        const url = new URL(control.href, window.location.href);
+        const samePage = url.pathname === window.location.pathname && url.search === window.location.search;
+        if (url.origin !== window.location.origin || samePage) {
+            return;
+        }
+    }
+    playUiClickSound();
+}, true);

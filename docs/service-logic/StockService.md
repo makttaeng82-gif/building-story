@@ -38,7 +38,7 @@ private static final int STOCK_UNLOCK_REPUTATION = 8_250;
 private static final double TRADE_FEE_RATE = 0.0025;
 ```
 
-거래 수수료 0.25%.
+거래 수수료 0.3%.
 
 ## 주요 메서드
 

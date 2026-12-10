@@ -271,6 +271,9 @@ class NpcCompanyListingServiceIntegrationTests {
         mockMvc.perform(get("/main?view=stocks&stockKey=solidcell").session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("data-limit-type=\"TAKE_PROFIT\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("목표가 22,000원 이상 익절")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("현재가 20,000원 · 남은 5주")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("목표가 미도달")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("data-game-page-complete")));
         mockMvc.perform(get("/main?view=stocks&stockKey=bytecore").session(session))
                 .andExpect(status().isOk())

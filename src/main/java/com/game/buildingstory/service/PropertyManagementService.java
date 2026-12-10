@@ -69,9 +69,6 @@ public class PropertyManagementService {
 
     public String hire(long playerId, String city) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return "일시정지 중에는 관리직원을 채용할 수 없음";
-        }
         if (!isFeatureVisible(player)) {
             return "서울 해금 후 관리직원을 채용할 수 있음";
         }

@@ -80,9 +80,6 @@ public class LoanService {
 
     public String repayLoan(long playerId, long loanId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         Loan loan = loanRepository.findById(loanId).orElse(null);
         if (loan == null || !loan.getPlayer().getId().equals(player.getId())) {
             return "잘못된 대출";
@@ -163,10 +160,6 @@ public class LoanService {
 
     private String buildingName(Loan loan) {
         return loan.getBuilding() == null ? loan.getSoldBuildingName() : loan.getBuilding().getName();
-    }
-
-    private String pausedActionMessage() {
-        return "일시정지 중에는 경제 행동을 할 수 없음";
     }
 
     private String appendNotice(String base, String addition) {

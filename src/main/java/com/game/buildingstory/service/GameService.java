@@ -227,6 +227,40 @@ public class GameService {
     }
 
     @Transactional
+    public String raiseAuctionBid(long playerId, long auctionId, int increment) {
+        return auctionService.raiseBid(playerId, auctionId, increment);
+    }
+
+    @Transactional
+    public String passAuctionTurn(long playerId, long auctionId) {
+        return auctionService.passTurn(playerId, auctionId);
+    }
+
+    @Transactional
+    public String withdrawAuction(long playerId, long auctionId) {
+        return auctionService.withdraw(playerId, auctionId);
+    }
+
+    @Transactional
+    public String signAuction(long playerId, long auctionId, boolean signed) {
+        return auctionService.sign(playerId, auctionId, signed);
+    }
+
+    @Transactional(readOnly = true)
+    public AuctionService.AuctionDialogueView auctionDialogue(Player player, AuctionEvent auction) {
+        return auctionService.dialogueView(player, auction);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<AuctionService.AuctionHistoryView> auctionHistory(Player player) {
+        return auctionService.history(player);
+    }
+
+    public AuctionService.AuctionHistorySummary auctionHistorySummary(java.util.List<AuctionService.AuctionHistoryView> history) {
+        return auctionService.summarize(history);
+    }
+
+    @Transactional
     public String resign(long playerId) {
         return eventFlowService.resign(playerId);
     }
@@ -949,9 +983,6 @@ public class GameService {
     @Transactional
     public void dismissSecretaryOffer(long playerId, String secretaryKey) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return;
-        }
         player.dismissSecretaryOffer(secretaryKey);
     }
 
@@ -1358,9 +1389,4 @@ public class GameService {
     private String formatPercent(double value) {
         return GameTextFormatter.percent(value);
     }
-
-    private String pausedActionMessage() {
-        return "일시정지 중에는 경제 행동을 할 수 없음";
-    }
-
 }

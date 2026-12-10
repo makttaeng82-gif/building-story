@@ -11,6 +11,7 @@ public final class EconomyBalanceRules {
     public static final int SELL_FEE_BASIS_POINTS = 100;
     public static final int RENT_OPERATING_COST_BASIS_POINTS = 1_000;
     public static final int AUCTION_DEPOSIT_BASIS_POINTS = 100;
+    public static final int AUCTION_PARTICIPATION_FEE_BASIS_POINTS = 30;
 
     private static final long BASIS_POINT_DENOMINATOR = 10_000L;
 
@@ -31,6 +32,11 @@ public final class EconomyBalanceRules {
 
     public static long auctionDeposit(long amount) {
         return basisPoints(amount, AUCTION_DEPOSIT_BASIS_POINTS);
+    }
+
+    /** 대화형 경매의 참가비다. 시작가 기준으로 한 번만 내고 돌려받지 않는다. */
+    public static long auctionParticipationFee(long startPrice) {
+        return basisPoints(startPrice, AUCTION_PARTICIPATION_FEE_BASIS_POINTS);
     }
 
     public static long governmentCityEntryGrant(String city) {

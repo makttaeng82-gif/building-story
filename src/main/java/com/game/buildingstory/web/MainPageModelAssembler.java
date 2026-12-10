@@ -164,7 +164,16 @@ public class MainPageModelAssembler {
         model.addAttribute("loanLimit", gameService.loanLimit(player));
         model.addAttribute("availableLoanLimit", gameService.availableLoanLimit(player));
         model.addAttribute("activeEvent", gameService.activeEvent(playerId).orElse(null));
-        model.addAttribute("activeAuction", gameService.activeAuction(player).orElse(null));
+        // 주식·기업 화면에서는 도시 이벤트처럼 경매 모달도 미룬다.
+        var activeAuction = "city".equals(viewMode) ? gameService.activeAuction(player).orElse(null) : null;
+        model.addAttribute("activeAuction", activeAuction);
+        model.addAttribute("auctionDialogue",
+                activeAuction != null && activeAuction.isDialogueAuction()
+                        && activeAuction.getStatus() == com.game.buildingstory.domain.AuctionStatus.ACTIVE
+                        ? gameService.auctionDialogue(player, activeAuction) : null);
+        var auctionHistory = gameService.auctionHistory(player);
+        model.addAttribute("auctionHistory", auctionHistory);
+        model.addAttribute("auctionHistorySummary", gameService.auctionHistorySummary(auctionHistory));
         model.addAttribute("pendingNpcIpoResult", gameService.pendingNpcIpoResult(player).orElse(null));
         model.addAttribute("annualReport", gameService.annualReportView(player));
         model.addAttribute("newsTickerItems", buildNewsTickerItems(player, allOffers, allOwnedBuildings, cityUnlocks));

@@ -620,6 +620,47 @@ public class GameController {
         return "redirect:/main";
     }
 
+    @PostMapping("/auctions/{auctionId}/raise")
+    public String raiseAuctionBid(@PathVariable long auctionId, @RequestParam int increment, HttpSession session, RedirectAttributes redirectAttributes) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        addNotice(redirectAttributes, gameService.raiseAuctionBid(playerId, auctionId, increment));
+        return "redirect:/main";
+    }
+
+    @PostMapping("/auctions/{auctionId}/pass")
+    public String passAuctionTurn(@PathVariable long auctionId, HttpSession session, RedirectAttributes redirectAttributes) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        addNotice(redirectAttributes, gameService.passAuctionTurn(playerId, auctionId));
+        return "redirect:/main";
+    }
+
+    @PostMapping("/auctions/{auctionId}/withdraw")
+    public String withdrawAuction(@PathVariable long auctionId, HttpSession session, RedirectAttributes redirectAttributes) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        addNotice(redirectAttributes, gameService.withdrawAuction(playerId, auctionId));
+        return "redirect:/main";
+    }
+
+    @PostMapping("/auctions/{auctionId}/sign")
+    public String signAuction(@PathVariable long auctionId, @RequestParam(defaultValue = "false") boolean signed,
+                              HttpSession session, RedirectAttributes redirectAttributes) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        addNotice(redirectAttributes, gameService.signAuction(playerId, auctionId, signed));
+        return "redirect:/main";
+    }
+
     @PostMapping("/auctions/{auctionId}/cancel")
     public String cancelAuction(@PathVariable long auctionId, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
@@ -788,6 +829,12 @@ public class GameController {
         }
         gameService.cancelEvent(playerId, eventId);
         return "redirect:/main";
+    }
+
+    private void addNotice(RedirectAttributes redirectAttributes, String notice) {
+        if (notice != null && !notice.isBlank()) {
+            redirectAttributes.addFlashAttribute("notice", notice);
+        }
     }
 
     private String stockRedirect(String stockKey) {

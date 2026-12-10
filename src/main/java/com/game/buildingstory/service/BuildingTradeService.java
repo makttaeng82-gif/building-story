@@ -99,9 +99,6 @@ public class BuildingTradeService {
     public String buyOffer(long playerId, long offerId, boolean loanPurchase) {
         // 구매 요청은 현금구매와 대출구매를 같은 흐름으로 처리한다. 차이는 cashCost와 Loan 생성 여부다.
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         BuildingOffer offer = offerRepository.findById(offerId).orElseThrow();
         if (!offer.getPlayer().getId().equals(player.getId())) {
             throw new IllegalArgumentException("잘못된 매물");
@@ -153,9 +150,6 @@ public class BuildingTradeService {
     public String sellBuilding(long playerId, long buildingId) {
         // 판매가는 매각 시점에 무작위 평가 상태를 뽑아 결정한다. 그래서 같은 건물도 매각 타이밍마다 가격이 달라질 수 있다.
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
         if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
             return "잘못된 건물";
@@ -220,7 +214,6 @@ public class BuildingTradeService {
     }
 
     private String saleRestriction(Player player, OwnedBuilding building) {
-        if (player.isPaused()) return pausedActionMessage();
         if (building.isProtectedTenant() || secretaryTenantEventService.hasActiveTenancy(building)) {
             return building.isSecretaryResident() ? "비서 거주 중에는 판매할 수 없습니다."
                     : "거주 이벤트가 끝나기 전에는 판매할 수 없습니다.";
@@ -259,9 +252,6 @@ public class BuildingTradeService {
 
     public String repairBuilding(long playerId, long buildingId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
         if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
             return "잘못된 건물";
@@ -286,9 +276,6 @@ public class BuildingTradeService {
 
     public String adjustBuildingRent(long playerId, long buildingId, int targetPercent) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
         if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
             return "잘못된 건물";
@@ -338,9 +325,6 @@ public class BuildingTradeService {
 
     public String toggleBuildingDepositMode(long playerId, long buildingId, boolean depositMode) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
         if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
             return "잘못된 건물";
@@ -370,9 +354,6 @@ public class BuildingTradeService {
 
     public String remodelBuilding(long playerId, long buildingId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        if (player.isPaused()) {
-            return pausedActionMessage();
-        }
         Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
         if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
             return "잘못된 건물";
@@ -627,10 +608,6 @@ public class BuildingTradeService {
             case "서울" -> "seoul";
             default -> "cheongju";
         };
-    }
-
-    private String pausedActionMessage() {
-        return "일시정지 중에는 경제 행동을 할 수 없음";
     }
 
     private void refreshTitle(Player player) {

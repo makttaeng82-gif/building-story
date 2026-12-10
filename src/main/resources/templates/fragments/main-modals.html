@@ -109,7 +109,7 @@
             <p id="confirmDetail" class="gift-confirm-detail" hidden></p>
             <div class="confirm-actions">
                 <button class="secondary" id="confirmCancel" type="button">취소</button>
-                <button id="confirmSubmit" type="button">확인</button>
+                <button id="confirmSubmit" class="enter-key-btn" type="button"><span data-confirm-label>확인</span><kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd></button>
             </div>
         </section>
     </div>
@@ -123,10 +123,10 @@
                 <h2 th:text="${offerProfile.label()} + ' 고용 가능'">비서 고용 가능</h2>
                 <p th:text="${secretaryOffer.effect()} + ' · ' + ${secretaryOffer.specialEffectSummary()} + ' · 월급 ' + ${@moneyText.format(secretaryOffer.monthlySalaryForProficiency(secretaryOffer.baseProficiency()))}">비서 정보</p>
                 <form method="post" th:action="@{/secretaries/{key}/hire(key=${secretaryOffer.key()})}">
-                    <button type="submit" th:disabled="${player.paused}" th:text="${player.paused ? '일시정지' : '고용하기'}">고용하기</button>
+                    <button type="submit">고용하기</button>
                 </form>
                 <form method="post" th:action="@{/secretaries/{key}/dismiss(key=${secretaryOffer.key()})}">
-                    <button class="secondary" type="submit" th:disabled="${player.paused}" th:text="${player.paused ? '일시정지' : '나중에'}">나중에</button>
+                    <button class="secondary" type="submit">나중에</button>
                 </form>
             </div>
         </section>
@@ -134,8 +134,105 @@
 
     <div th:if="${activeAuction != null}" class="event-modal-backdrop auction-modal-backdrop">
         <section class="event-modal auction-modal" th:if="${activeAuction.status.name() == 'ACTIVE'}">
-            <img class="event-image auction-image" src="/assets/auction/auction-main.png" alt="경매 이미지">
-            <div class="event-copy auction-copy">
+            <img class="event-image auction-image" src="/assets/auction/auction-main.png" alt="경매 이미지" th:if="${auctionDialogue == null or !auctionDialogue.signing()}">
+            <div class="event-copy auction-copy auction-dialogue" th:if="${auctionDialogue != null}" th:with="d=${auctionDialogue}">
+                <span class="badge good">경매</span>
+                <h2 th:text="${activeAuction.city} + ' ' + ${@gameService.auctionDisplayTypeName(activeAuction)} + ' 경매'">경매</h2>
+                <p>
+                    <span th:text="${@gameService.auctionDisplayName(activeAuction)}">물건명</span>
+                    <span th:text="' · 월세 ' + ${@moneyText.format(activeAuction.monthlyRent)}">월세</span>
+                </p>
+                <dl class="auction-dialogue-status" th:unless="${d.signing()}">
+                    <div>
+                        <dt>현재 최고가</dt>
+                        <dd class="auction-current-rate" th:text="'시장가 ' + ${d.currentRate()} + '%'">시장가 70%</dd>
+                        <small th:text="${@moneyText.format(d.currentPrice())} + ' · ' + ${d.playerTop() ? '내가 최고가' : '경쟁자 최고가'}">현재가</small>
+                    </div>
+                    <div>
+                        <dt>시장가</dt>
+                        <dd th:text="${@moneyText.format(d.marketPrice())}">시장가</dd>
+                        <small th:text="'참가비 ' + ${@moneyText.format(d.participationFee())} + (${d.participationFeePaid()} ? ' · 납부 완료' : ' · 첫 입찰 시')">참가비</small>
+                    </div>
+                    <div>
+                        <dt>라운드</dt>
+                        <dd th:text="${d.round()} + '라운드'">1라운드</dd>
+                        <small th:classappend="${d.lastRound()} ? ' is-last-round' : ''"
+                               th:text="${d.lastRound() ? '마지막 라운드' : '진행 중'}">진행 중</small>
+                    </div>
+                </dl>
+                <ul class="auction-bidders" th:unless="${d.signing()}">
+                    <li th:each="bidder : ${d.bidders()}" th:classappend="${bidder.out()} ? ' is-out' : ''">
+                        <div class="auction-bidder-head">
+                            <strong th:text="${bidder.name()}">경쟁자</strong>
+                            <span class="auction-bidder-out" th:if="${bidder.out()}">포기</span>
+                        </div>
+                        <small th:text="${bidder.persona()}">소개</small>
+                    </li>
+                </ul>
+                <div class="auction-chat-log" data-auction-chat th:attr="data-auction-id=${activeAuction.id}"
+                     th:classappend="${d.signing()} ? ' is-signing' : ''" aria-live="polite">
+                    <div class="auction-chat-bubble" th:each="line : ${d.lines()}" th:classappend="' is-' + ${line.role()}">
+                        <span class="auction-chat-sender" th:text="${line.speaker()}">경매사</span>
+                        <p th:text="${line.text()}">대사</p>
+                    </div>
+                </div>
+                <div class="auction-dialogue-actions" th:unless="${d.signing()}">
+                    <form th:each="option : ${d.raises()}" method="post" th:action="@{/auctions/{id}/raise(id=${activeAuction.id})}">
+                        <input type="hidden" name="increment" th:value="${option.increment()}">
+                        <button type="submit" th:disabled="${d.playerTop() or d.playerOut() or !option.affordable()}">
+                            <span th:text="'시장가 ' + ${option.rate()} + '% (+' + ${option.increment()} + ')'">인상</span>
+                            <strong th:text="${@moneyText.format(option.total())}">금액</strong>
+                        </button>
+                    </form>
+                    <div class="auction-dialogue-secondary">
+                        <form method="post" th:action="@{/auctions/{id}/pass(id=${activeAuction.id})}">
+                            <button class="secondary-button" type="submit"
+                                    th:disabled="${!d.canPass() or d.playerOut()}"
+                                    th:title="${d.playerOut() ? '이미 포기했습니다' : (d.playerTop() ? '최고가일 때는 관망할 수 없습니다' : (d.passesLeft() <= 0 ? '관망은 경매당 1회만 사용할 수 있습니다' : '이번 라운드를 지켜봅니다'))}"
+                                    th:text="${d.passesLeft() > 0 ? '관망 (' + d.passesLeft() + '회)' : '관망 사용함'}">관망</button>
+                        </form>
+                        <form method="post" th:action="@{/auctions/{id}/withdraw(id=${activeAuction.id})}">
+                            <button class="danger-button" type="submit" th:disabled="${d.playerOut()}">포기</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="auction-signing" th:if="${d.signing()}">
+                    <h3>낙찰 확인서</h3>
+                    <p class="auction-signing-note">서명하면 대금이 결제되고 건물이 넘어옵니다. 서명 전에는 결제되지 않습니다.</p>
+                    <p class="auction-signing-insufficient" th:unless="${d.canSign()}"
+                       th:text="'잔금이 부족합니다 · 필요 ' + ${@moneyText.format(d.winTotal())} + '원. 현금을 마련한 뒤 서명하세요.'">잔금 부족</p>
+                    <dl class="auction-signing-summary">
+                        <div><dt>낙찰가</dt><dd th:text="'시장가 ' + ${d.winRate()} + '% · ' + ${@moneyText.format(d.winPrice())}">낙찰가</dd></div>
+                        <div><dt>매입 수수료</dt><dd th:text="${@moneyText.format(d.winFee())}">수수료</dd></div>
+                        <div><dt>총 결제액</dt><dd th:text="${@moneyText.format(d.winTotal())}">총액</dd></div>
+                    </dl>
+                    <form method="post" th:action="@{/auctions/{id}/sign(id=${activeAuction.id})}" data-auction-signature
+                          th:attr="data-can-sign=${d.canSign()}">
+                        <input type="hidden" name="signed" value="false" data-auction-signed>
+                        <fieldset class="auction-signature-field">
+                            <legend>낙찰자 서명</legend>
+                            <canvas width="520" height="96" aria-label="마우스 또는 터치 서명란"></canvas>
+                            <div>
+                                <label>또는 이름 입력 <input type="text" maxlength="20" autocomplete="off" placeholder="서명 이름" data-auction-typed-signature></label>
+                                <button type="button" class="secondary" data-auction-clear>지우기</button>
+                            </div>
+                        </fieldset>
+                        <div class="auction-signing-footer">
+                            <div class="auction-seal"><span>낙찰<br>체결</span></div>
+                            <button type="submit" class="lease-confirm-btn" data-auction-confirm disabled>도장 찍고 낙찰 확정</button>
+                        </div>
+                    </form>
+                    <form method="post" th:action="@{/auctions/{id}/cancel(id=${activeAuction.id})}"
+                          class="auction-signing-cancel confirm-form"
+                          data-confirm-title="낙찰 포기"
+                          th:attr="data-confirm-message='평판 -' + ${d.abandonPenalty()} + ' · 낙찰이 무효가 되고 참가비는 돌려받지 못합니다'">
+                        <button class="secondary" type="submit">낙찰 포기</button>
+                        <p class="auction-signing-penalty"
+                           th:text="'포기하면 평판 -' + ${d.abandonPenalty()} + ' · 참가비는 돌려받지 못합니다.'">포기 패널티</p>
+                    </form>
+                </div>
+            </div>
+            <div class="event-copy auction-copy" th:if="${auctionDialogue == null}">
                 <span class="badge good">경매</span>
                 <h2 th:text="${activeAuction.city} + ' ' + ${@gameService.auctionDisplayTypeName(activeAuction)} + ' 경매'">경매</h2>
                 <p>
@@ -183,9 +280,12 @@
             <div class="event-copy auction-copy">
                 <span class="badge" th:classappend="${activeAuction.successful} ? ' good' : ' danger'" th:text="${activeAuction.successful ? '낙찰 성공' : '낙찰 실패'}">결과</span>
                 <h2 th:text="${activeAuction.resultMessage}">경매 결과</h2>
-                <p th:text="${@gameService.auctionDisplayName(activeAuction)} + ' · 시장가 ' + ${activeAuction.selectedRate} + '% 입찰 · 성공확률 ' + ${activeAuction.successChance} + '%'">결과 상세</p>
+                <p th:if="${activeAuction.isDialogueAuction()}"
+                   th:text="'낙찰가 ' + ${@moneyText.format(activeAuction.bidPrice(activeAuction.selectedRate))} + ' (시장가 ' + ${activeAuction.selectedRate} + '%)'">결과 상세</p>
+                <p th:unless="${activeAuction.isDialogueAuction()}"
+                   th:text="${@gameService.auctionDisplayName(activeAuction)} + ' · 시장가 ' + ${activeAuction.selectedRate} + '% 입찰 · 성공확률 ' + ${activeAuction.successChance} + '%'">결과 상세</p>
                 <form method="post" th:action="@{/auctions/{id}/complete(id=${activeAuction.id})}">
-                    <button type="submit">확인</button>
+                    <button type="submit" class="enter-key-btn">확인<kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd></button>
                 </form>
             </div>
         </section>
@@ -203,7 +303,7 @@
                 <p th:text="${activeEvent.body}">이벤트 내용</p>
                 <div class="event-button-row" th:classappend="${activeEvent.effectKey == 'RESIGN_CONFIRM'} ? ' split'">
                     <form method="post" th:action="@{/events/{id}/complete(id=${activeEvent.id})}">
-                        <button type="submit" th:text="${activeEvent.actionLabel}">계속 진행하기</button>
+                        <button type="submit" class="enter-key-btn"><span th:text="${activeEvent.actionLabel}">계속 진행하기</span><kbd class="enter-key-cap" th:if="${activeEvent.effectKey != 'RESIGN_CONFIRM'}" aria-hidden="true">Enter ↵</kbd></button>
                     </form>
                     <form method="post" th:if="${activeEvent.effectKey == 'RESIGN_CONFIRM'}" th:action="@{/events/{id}/cancel(id=${activeEvent.id})}">
                         <button type="submit" class="secondary-button">직장 계속 다니기</button>
@@ -257,10 +357,64 @@
             </div>
 
             <form method="post" th:action="@{/annual-report/dismiss}" class="annual-report-actions">
-                <button type="submit" class="annual-report-submit" th:text="${annualReport.year() + 1} + '년차 시작하기'">2년차 시작하기</button>
+                <button type="submit" class="annual-report-submit enter-key-btn"><span th:text="${annualReport.year() + 1} + '년차 시작하기'">2년차 시작하기</span><kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd></button>
             </form>
         </section>
     </div>
+
+    <dialog class="asset-flow-dialog auction-history-dialog" id="auction-history-dialog" aria-labelledby="auction-history-title">
+        <header class="asset-flow-header auction-history-header">
+            <div class="auction-history-titlebar">
+                <span class="auction-history-emblem" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14.2 4.4 19 9.2l-2.4 2.4-4.8-4.8z"></path>
+                        <path d="m10.4 8.2-5.9 5.9 1.9 1.9 5.9-5.9"></path>
+                        <path d="M4 20.5h7.5"></path>
+                    </svg>
+                </span>
+                <div>
+                    <span class="auction-history-eyebrow">AUCTION LEDGER</span>
+                    <h2 id="auction-history-title">경매 기록</h2>
+                    <p class="auction-history-summary"
+                       th:if="${auctionHistorySummary != null}"
+                       th:text="'최근 ' + ${auctionHistorySummary.total()} + '건 · 낙찰 ' + ${auctionHistorySummary.won()}
+                               + ' · 패찰 ' + ${auctionHistorySummary.lost()}
+                               + (${auctionHistorySummary.won()} > 0 ? ' · 총 낙찰 ' + ${auctionHistorySummary.totalWonText()} : '')">요약</p>
+                </div>
+            </div>
+            <form method="dialog">
+                <button type="submit" class="asset-flow-close" aria-label="닫기">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+                </button>
+            </form>
+        </header>
+        <div class="asset-flow-body">
+            <p class="auction-history-empty" th:if="${auctionHistory == null or auctionHistory.isEmpty()}">아직 경매 기록이 없습니다.</p>
+            <ul class="auction-history-list" th:unless="${auctionHistory == null or auctionHistory.isEmpty()}">
+                <li th:each="record : ${auctionHistory}" th:classappend="${record.success()} ? ' is-win' : ''">
+                    <div class="auction-history-head">
+                        <div class="auction-history-title">
+                            <strong th:text="${record.buildingName()}">물건</strong>
+                            <small th:text="${record.dateText() == null ? record.city() : record.dateText() + ' · ' + record.city()}">날짜 · 도시</small>
+                        </div>
+                        <span class="auction-history-result" th:text="${record.resultLabel()}">결과</span>
+                    </div>
+                    <div class="auction-history-foot">
+                        <p th:text="${record.detailText()}">상세</p>
+                        <div class="auction-history-price">
+                            <span class="auction-history-diff" th:if="${!#strings.isEmpty(record.diffText())}"
+                                  th:classappend="${#strings.startsWith(record.diffText(), '+')} ? ' is-over' : ' is-under'"
+                                  th:text="${record.diffText()}">시장가 -6%</span>
+                            <strong class="auction-history-amount" th:if="${!#strings.isEmpty(record.amountText())}"
+                                    th:text="${record.amountText()}">금액</strong>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </dialog>
 </div>
 </body>
 </html>

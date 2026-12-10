@@ -30,6 +30,8 @@
             <button class="secondary buildings-overview-open" type="button"
                     th:if="${!allOwnedBuildings.isEmpty()}"
                     data-buildings-overview-open aria-haspopup="dialog" aria-controls="buildings-overview-dialog">보유 건물 비교</button>
+            <button class="secondary" type="button"
+                    data-auction-history-open aria-haspopup="dialog" aria-controls="auction-history-dialog">경매 기록</button>
             <form method="post" action="/resign" th:if="${player.employed}">
                 <button class="danger-button" type="submit" th:disabled="${!player.canResign()}" th:text="${player.canResign() ? '퇴사' : '퇴사 ' + player.ddayText(player.daysUntilResignAvailable())}">퇴사</button>
             </form>
@@ -82,7 +84,7 @@
                   th:classappend="${building.reconstructionValueBonusPercent >= 0} ? ' positive' : ' negative'"
                   th:text="${building.reconstructionBadgeLabel()}">재개발 추진위</span>
             <form th:if="${building.repairRequested}" method="post" th:action="@{/buildings/{id}/repair(id=${building.id})}">
-                <button class="repair" type="submit" th:disabled="${player.paused || player.cash < building.repairCost(player.elapsedDays)}" th:text="${player.paused ? '일시정지' : (player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족' : '수리요청')}">수리요청</button>
+                <button class="repair" type="submit" th:disabled="${player.cash < building.repairCost(player.elapsedDays)}" th:text="${player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족' : '수리요청'}">수리요청</button>
             </form>
             <img class="building-image" th:src="${@gameService.buildingImagePath(building)}" th:alt="${building.name} + ' 이미지'">
             <strong th:text="${building.name} + ' #' + ${buildingStat.count}">건물명</strong>
@@ -218,7 +220,7 @@
                                   leaseOffer=${building.hasSpecialLeaseOffer(player.elapsedDays)},
                                   leaseLocked=${leaseOffer || building.hasActiveSpecialLease()},
                                   lockedSpecial=${building.protectedTenant || building.secretaryResident},
-                                  rentLocked=${player.paused || leaseLocked || lockedSpecial || protectedDays > 0 || rentCooldown > 0}">
+                                  rentLocked=${leaseLocked || lockedSpecial || protectedDays > 0 || rentCooldown > 0}">
                     <div class="drawer-ops-row" th:if="${leaseOffer}">
                         <div class="drawer-ops-head">
                             <strong>기업 숙소 임대 제안</strong><small th:text="'일반 입주 보류 · 응답 ' + ${player.ddayText(building.specialLease.expiresDay - player.elapsedDays)}">응답 기한</small>
@@ -278,13 +280,13 @@
                                     <input type="hidden" name="depositMode" value="false">
                                     <button type="submit" class="ops-toggle-btn"
                                             th:classappend="${!building.depositMode} ? ' active'"
-                                            th:disabled="${player.paused || building.occupied || lockedSpecial || leaseLocked || !building.depositMode}">월세형</button>
+                                            th:disabled="${building.occupied || lockedSpecial || leaseLocked || !building.depositMode}">월세형</button>
                                 </form>
                                 <form method="post" th:action="@{/buildings/{id}/deposit-mode(id=${building.id})}">
                                     <input type="hidden" name="depositMode" value="true">
                                     <button type="submit" class="ops-toggle-btn"
                                             th:classappend="${building.depositMode} ? ' active'"
-                                            th:disabled="${player.paused || building.occupied || lockedSpecial || leaseLocked || building.depositMode}">반전세형</button>
+                                            th:disabled="${building.occupied || lockedSpecial || leaseLocked || building.depositMode}">반전세형</button>
                                 </form>
                             </div>
                         </div>
@@ -311,7 +313,7 @@
                             </dl>
                             <form method="post" th:action="@{/buildings/{id}/remodel(id=${building.id})}">
                                 <button type="submit" class="ops-remodel-btn"
-                                        th:disabled="${player.paused || agingStage < 1 || player.cash < remodelCost}"
+                                        th:disabled="${agingStage < 1 || player.cash < remodelCost}"
                                         th:text="${agingStage < 1 ? '노후 1단계부터 가능 (D-' + daysToAge + ')' : ((building.remodelLevel < 3 ? '리모델링 · ' : '유지보수 공사 · ') + @moneyText.format(remodelCost))}">리모델링</button>
                             </form>
                         </div>
@@ -321,14 +323,13 @@
                 <div class="drawer-actions">
                     <form method="post" th:action="@{/buildings/{id}/repair(id=${building.id})}">
                         <button type="submit"
-                                th:disabled="${player.paused || !building.repairRequested || player.cash < building.repairCost(player.elapsedDays)}"
-                                th:text="${player.paused ? '일시정지' : (!building.repairRequested ? '수리요청 없음' : (player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족 · ' + @moneyText.format(building.repairCost(player.elapsedDays)) : '수리 처리 · ' + @moneyText.format(building.repairCost(player.elapsedDays))))}">수리 처리</button>
+                                th:disabled="${!building.repairRequested || player.cash < building.repairCost(player.elapsedDays)}"
+                                th:text="${!building.repairRequested ? '수리요청 없음' : (player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족 · ' + @moneyText.format(building.repairCost(player.elapsedDays)) : '수리 처리 · ' + @moneyText.format(building.repairCost(player.elapsedDays)))}">수리 처리</button>
                     </form>
                     <div>
                         <button class="secondary" type="button" aria-haspopup="dialog" aria-controls="building-sale-dialog"
                                 th:attr="data-report-url=@{/buildings/{id}/sale-preview(id=${building.id})}"
-                                th:disabled="${player.paused || !@gameService.canSell(player, building)}"
-                                th:text="${player.paused ? '일시정지' : '판매 확인'}">판매 확인</button>
+                                th:disabled="${!@gameService.canSell(player, building)}">판매 확인</button>
                     </div>
                 </div>
             </article>
@@ -420,12 +421,12 @@
                                 aria-haspopup="dialog" aria-controls="special-lease-dialog"
                                 th:attr="data-report-url=@{/buildings/{id}/special-lease(id=${building.id})}">계약서 확인</button>
                         <form th:if="${building.repairRequested}" method="post" th:action="@{/buildings/{id}/repair(id=${building.id})}">
-                            <button type="submit" th:disabled="${player.paused || player.cash < building.repairCost(player.elapsedDays)}" th:text="${player.paused ? '일시정지' : (player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족' : '수리')}">수리</button>
+                            <button type="submit" th:disabled="${player.cash < building.repairCost(player.elapsedDays)}" th:text="${player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족' : '수리'}">수리</button>
                         </form>
                         <button class="secondary" type="button" aria-haspopup="dialog" aria-controls="building-sale-dialog"
                                 th:attr="data-report-url=@{/buildings/{id}/sale-preview(id=${building.id})}"
-                                th:disabled="${player.paused || !@gameService.canSell(player, building)}"
-                                th:text="${player.paused ? '일시정지' : (@gameService.canSell(player, building) ? '판매 확인' : @gameService.sellAvailabilityText(player, building))}">판매 확인</button>
+                                th:disabled="${!@gameService.canSell(player, building)}"
+                                th:text="${@gameService.canSell(player, building) ? '판매 확인' : @gameService.sellAvailabilityText(player, building)}">판매 확인</button>
                     </div>
                 </article>
             </div>

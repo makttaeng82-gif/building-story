@@ -88,9 +88,6 @@ public class NpcIpoSubscriptionService {
     }
 
     public String subscribe(Player player, String stockKey, long quantity) {
-        if (player.isPaused()) {
-            return "일시정지 중에는 공모주를 청약할 수 없습니다.";
-        }
         NpcCompanyListing listing = listingRepository.findByPlayerAndStockKey(player, stockKey).orElse(null);
         if (listing == null || listing.getStage() != NpcCompanyListingStage.OFFER_CONFIRMED) {
             return "현재 청약 가능한 공모주가 아닙니다.";

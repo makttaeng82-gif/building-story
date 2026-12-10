@@ -724,18 +724,6 @@
     background: var(--panel);
     color: var(--blue);
 }
-.view-city .city-ops-paused-chip {
-    display: inline-flex;
-    align-items: center;
-    min-height: 30px;
-    padding: 0 12px;
-    border: 1px solid var(--city-accent-line);
-    border-radius: 999px;
-    background: var(--city-tint);
-    color: var(--blue);
-    font-size: 12px;
-    font-weight: 800;
-}
 .view-city .city-ops-pane[hidden] {
     display: none;
 }
@@ -875,6 +863,52 @@
     background: #1d222d;
     border-color: rgba(255, 255, 255, 0.08);
     color: #64748b;
+}
+[data-city-theme="dark"] .view-city .auction-dialogue-status,
+[data-city-theme="dark"] .view-city .auction-bidders li,
+[data-city-theme="dark"] .view-city .auction-chat-log {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: #1b2230;
+    color: #e2e8f0;
+}
+[data-city-theme="dark"] .view-city .auction-dialogue-status dt,
+[data-city-theme="dark"] .view-city .auction-dialogue-status small,
+[data-city-theme="dark"] .view-city .auction-bidders small {
+    color: #cbd5e1;
+}
+[data-city-theme="dark"] .view-city .auction-chat-bubble.is-rival {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: #242c3b;
+    color: #e2e8f0;
+}
+[data-city-theme="dark"] .view-city .auction-chat-bubble.is-host {
+    background: rgba(148, 163, 184, 0.18);
+    color: #cbd5e1;
+}
+[data-city-theme="dark"] .view-city .auction-dialogue-actions > form button {
+    border-color: rgba(216, 166, 76, 0.36);
+    background: linear-gradient(180deg, #242c3b 0%, #1b2230 100%);
+    color: #f8fafc;
+}
+[data-city-theme="dark"] .view-city .auction-dialogue-actions > form button:disabled {
+    background: #1d222d;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #64748b;
+}
+[data-city-theme="dark"] .view-city .auction-signing {
+    border-top-color: rgba(255, 255, 255, 0.12);
+}
+[data-city-theme="dark"] .view-city .auction-signing-note,
+[data-city-theme="dark"] .view-city .auction-signing-summary dt {
+    color: #94a3b8;
+}
+[data-city-theme="dark"] .view-city .auction-signature-field {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: #1b2230;
+}
+[data-city-theme="dark"] .view-city .auction-chat-bubble.is-me {
+    background: #3a2f18;
+    color: #fde68a;
 }
 [data-city-theme="dark"] .view-city .auction-cancel-button,
 [data-city-theme="dark"] .view-city .event-modal .danger-button {

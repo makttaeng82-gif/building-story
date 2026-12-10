@@ -3584,6 +3584,7 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     color: #d8a64c;
     font-weight: 800;
 }
+.stock-limit-summary > span { display: block; }
 .stock-sort-row {
     display: grid;
     grid-template-columns: 1.25fr 0.95fr;
@@ -3669,6 +3670,20 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 .limit-order-info small {
     font-size: 10.5px;
     color: var(--stock-muted, #94a3b8);
+}
+.limit-order-info .limit-order-status {
+    justify-self: start;
+    margin-top: 3px;
+    padding: 2px 5px;
+    border: 1px solid var(--stock-line);
+    border-radius: 4px;
+    background: var(--stock-surface-2);
+    color: var(--stock-text);
+    overflow-wrap: anywhere;
+}
+.limit-order-status[data-order-condition="met"] {
+    border-color: var(--stock-blue);
+    background: var(--stock-blue-soft);
 }
 .limit-cancel-btn {
     min-height: 26px;

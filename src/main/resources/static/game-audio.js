@@ -19,6 +19,7 @@ const PREF_SOUND_VOL = "buildingStory.pref.soundVolume";
 
 const SFX_CASH_GAIN = "/assets/sfx/cash-gain.mp3?v=2";
 const SFX_AUCTION = "/assets/sfx/auction-gavel.mp3?v=2";
+const SFX_UI_CLICK = "/assets/sfx/ui-click.mp3?v=1";
 const SFX_PET_MAP = {
     ragdoll: [
         "/assets/sfx/pet-ragdoll-1.mp3",
@@ -164,6 +165,17 @@ export function playCashLossSound(force = false) {
 export function playAuctionSound(force = false) {
     if (!force && !isSoundEnabled()) return;
     playAudioFile(SFX_AUCTION, { volumeScale: 0.9, fallback: playAuctionFallback });
+}
+
+let lastUiClickAt = 0;
+
+/** 모든 버튼의 공통 클릭음. 연타할 때 겹치지 않도록 45ms 안에는 다시 재생하지 않는다. */
+export function playUiClickSound(force = false) {
+    if (!force && !isSoundEnabled()) return;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now - lastUiClickAt < 45) return;
+    lastUiClickAt = now;
+    playAudioFile(SFX_UI_CLICK, { volumeScale: 0.4 });
 }
 
 export function playPetHappySound(speciesOrForce = "ragdoll", force = false) {

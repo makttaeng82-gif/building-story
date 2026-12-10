@@ -2,6 +2,7 @@ import {
     playCashGainSound,
     playCashLossSound,
     playAuctionSound,
+    playUiClickSound,
     playPetHappySound,
     playAnnualFanfareSound
 } from "./game-audio.js?v=5";
@@ -298,6 +299,8 @@ export function setupNavigationShortcuts({ isBlocked, syncGamePauseState, onNavi
                 playCashLossSound(true);
             } else if (kind === "auction") {
                 playAuctionSound(true);
+            } else if (kind === "click") {
+                playUiClickSound(true);
             } else if (kind === "pet") {
                 const petSelect = dialog.querySelector('[data-pref-select="buildingStory.pref.petType"]');
                 const species = petSelect?.value || window.localStorage.getItem("buildingStory.pref.petType") || "ragdoll";

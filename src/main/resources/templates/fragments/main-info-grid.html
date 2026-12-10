@@ -87,7 +87,7 @@
                     <span th:text="'갱신까지 ' + ${loan.remainingMonths} + '개월'">갱신까지</span>
                 </div>
                 <form method="post" th:action="@{/loans/{id}/repay(id=${loan.id})}">
-                    <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < loan.remainingRepayment()}" th:text="${player.cash < loan.remainingRepayment() ? '상환 자금 부족' : '원금 전액 상환'}">원금 전액 상환</button>
+                    <button class="secondary" type="submit" th:disabled="${player.cash < loan.remainingRepayment()}" th:text="${player.cash < loan.remainingRepayment() ? '상환 자금 부족' : '원금 전액 상환'}">원금 전액 상환</button>
                 </form>
             </div>
         </div>
@@ -127,7 +127,7 @@
                   th:attr="data-confirm-message=${price} + ' · 평판 +' + ${reward}">
                 <div><strong th:text="${price}">30만원</strong><span th:text="'평판 +' + ${reward}">평판 +1</span></div>
                 <input type="hidden" name="multiplier" value="1" th:value="${multiplier}">
-                <button class="secondary" type="submit" th:disabled="${player.paused || player.cash < amount}" th:text="${player.cash < amount ? '현금 부족' : '기부'}">기부</button>
+                <button class="secondary" type="submit" th:disabled="${player.cash < amount}" th:text="${player.cash < amount ? '현금 부족' : '기부'}">기부</button>
             </form>
         </div>
     </details>

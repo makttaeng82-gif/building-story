@@ -112,7 +112,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
             </div>
             <div class="status-card">
                 <span>평판</span>
-                <strong th:text="${@gameService.reputationText(player.reputation)}">0</strong>
+                <strong id="reputationValue" th:text="${@gameService.reputationText(player.reputation)}">0</strong>
                 <small class="status-subline">칭호 <button type="button" class="title-open" data-title-open th:text="${titleView.currentTitle}">칭호</button></small>
                 <small class="status-subline" th:if="${nextCityUnlockSummary != null && !nextCityUnlockSummary.isBlank()}" th:text="${nextCityUnlockSummary}">다음 도시</small>
             </div>
@@ -164,7 +164,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                 <div class="city-ops-tabs" role="tablist" aria-label="하단 운영 탭">
                     <button type="button" role="tab" class="city-ops-tab active" data-ops-tab="market" aria-selected="true">
                         <span>매물 시장</span>
-                        <small class="ops-tab-badge" th:text="${player.ddayText(player.offerRefreshDday())}">D-5</small>
+                        <small class="ops-tab-badge" data-market-countdown th:text="${player.ddayText(player.offerRefreshDday())}">D-5</small>
                     </button>
                     <button type="button" role="tab" class="city-ops-tab" data-ops-tab="bank" aria-selected="false">
                         <span>은행 · 기록</span>
@@ -278,6 +278,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=0.4.5"></script>
+<script type="module" src="/app.js?v=0.4.5-tick-fix"></script>
 </body>
 </html>

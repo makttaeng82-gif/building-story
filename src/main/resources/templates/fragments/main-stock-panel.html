@@ -294,10 +294,13 @@
                         <strong th:text="${@gameService.stockMoneyText(trade.netAmount)}">금액</strong>
                         <small th:if="${trade.tradeType == '매수'}"
                                th:text="'수수료 ' + ${@gameService.stockMoneyText(trade.fee)}">수수료</small>
-                        <small th:if="${trade.tradeType == '매도'}">
+                        <small th:if="${trade.tradeType == '매도'}"
+                               th:title="'매수 수수료 포함 원가 ' + ${@gameService.stockMoneyText(trade.costBasis)}
+                                   + ' / 매도 수수료 ' + ${@gameService.stockMoneyText(trade.fee)}
+                                   + ' / 매도 수수료 전 손익 ' + ${@gameService.stockSignedMoneyText(trade.grossAmount - trade.costBasis)}">
                             <em th:class="${trade.realizedProfit > 0 ? 'up' : (trade.realizedProfit < 0 ? 'down' : 'flat')}"
-                                th:text="'실현 ' + ${@gameService.stockSignedMoneyText(trade.realizedProfit)}">실현손익</em>
-                            <i th:text="' · 수수료 ' + ${@gameService.stockMoneyText(trade.fee)}">수수료</i>
+                                th:text="'매도 실현 ' + ${@gameService.stockSignedMoneyText(trade.realizedProfit)}">실현손익</em>
+                            <i th:text="' · 매도 수수료 ' + ${@gameService.stockMoneyText(trade.fee)}">수수료</i>
                         </small>
                         <small th:if="${trade.tradeType == '배당'}"
                                th:text="'주당 ' + ${@gameService.stockMoneyText(trade.price)}">주당배당</small>
@@ -549,7 +552,7 @@
         <dl class="stock-summary-primary">
             <div><dt>예수금</dt><dd id="stockRailSecuritiesCash" th:text="${@moneyText.format(player.securitiesCash)}">0원</dd></div>
             <div><dt>전체 평가금액</dt><dd th:text="${stockHoldingSummary.totalValuationText()}">0원</dd></div>
-            <div><dt>전체 평가손익</dt><dd th:class="${stockHoldingSummary.totalProfit() > 0 ? 'up' : (stockHoldingSummary.totalProfit() < 0 ? 'down' : 'flat')}" th:text="${stockHoldingSummary.totalProfitText()}">0원</dd></div>
+            <div><dt>전체 보유 평가손익</dt><dd th:class="${stockHoldingSummary.totalProfit() > 0 ? 'up' : (stockHoldingSummary.totalProfit() < 0 ? 'down' : 'flat')}" th:text="${stockHoldingSummary.totalProfitText()}">0원</dd></div>
         </dl>
         <div class="stock-portfolio-drawer" id="stock-portfolio-drawer" data-stock-portfolio-drawer hidden>
             <div class="stock-portfolio-scopes" role="tablist" aria-label="포트폴리오 범위">
@@ -559,7 +562,7 @@
             </div>
             <div class="stock-portfolio-pane" data-stock-portfolio-pane="all">
                 <dl>
-                    <div><dt>실현손익</dt><dd th:class="${stockHoldingSummary.realizedProfitDirection()}" th:text="${stockHoldingSummary.totalRealizedProfitText()}">0원</dd></div>
+                    <div><dt>누적 실현손익</dt><dd th:class="${stockHoldingSummary.realizedProfitDirection()}" th:text="${stockHoldingSummary.totalRealizedProfitText()}">0원</dd></div>
                     <div><dt>누적배당</dt><dd class="up" th:text="${stockHoldingSummary.totalDividendIncomeText()}">0원</dd></div>
                     <div><dt>예상 분기배당</dt><dd class="up" data-stock-expected-dividend-total>0원</dd></div>
                     <div><dt>누적수수료</dt><dd th:text="${stockHoldingSummary.totalFeesText()}">0원</dd></div>
@@ -602,7 +605,8 @@
                 </button>
             </div>
             <div class="stock-order-panels">
-            <form class="stock-order-form active" data-stock-order-form="buy" data-stock-buy-form method="post" th:action="@{/stocks/{key}/buy(key=${stock.key()})}" th:unless="${stock.key() == 'player-company'}">
+            <form class="stock-order-form active" data-stock-order-form="buy" data-stock-buy-form method="post" th:action="@{/stocks/{key}/buy(key=${stock.key()})}" th:attr="data-stock-order-endpoint=@{/stocks/{key}/order(key=${stock.key()})}" th:unless="${stock.key() == 'player-company'}">
+                <input type="hidden" name="expectedPrice" th:value="${quote.currentPrice()}">
                 <div class="stock-order-shares">
                     <label>매수 수량 <input type="number" name="quantity" value="1" min="1" step="1" inputmode="numeric" required data-stock-order-quantity></label>
                     <button type="button" class="secondary" data-order-one>1주</button>
@@ -623,12 +627,14 @@
                 <p class="stock-order-hint" data-stock-order-hint hidden></p>
                 <button class="stock-account-open" type="button" data-stock-account-open hidden>예수금 입금</button>
                 <button type="submit" data-stock-order-submit disabled>1주 매수</button>
+                <p class="workspace-action-error" data-stock-order-error role="alert" hidden></p>
                 <p class="workspace-action-error" role="alert"
                    th:attr="data-fresh-stock-error=${freshActionError == true ? 'true' : null}"
                    th:if="${orderError != null && orderError.target == stock.key() && orderError.action == 'buy'}"
                    th:text="${orderError.message}">매수 실패</p>
             </form>
-            <form class="stock-order-form" data-stock-order-form="sell" data-stock-sell-form method="post" th:action="@{/stocks/{key}/sell(key=${stock.key()})}" th:unless="${stock.key() == 'player-company'}">
+            <form class="stock-order-form" data-stock-order-form="sell" data-stock-sell-form method="post" th:action="@{/stocks/{key}/sell(key=${stock.key()})}" th:attr="data-stock-order-endpoint=@{/stocks/{key}/order(key=${stock.key()})}" th:unless="${stock.key() == 'player-company'}">
+                <input type="hidden" name="expectedPrice" th:value="${quote.currentPrice()}">
                 <div class="stock-order-shares">
                     <label>매도 수량 <input type="number" name="quantity" value="1" min="1" step="1" inputmode="numeric" required data-stock-order-quantity></label>
                     <button type="button" class="secondary" data-order-one>1주</button>
@@ -648,6 +654,7 @@
                 <div class="stock-avg-preview" data-stock-sell-preview hidden></div>
                 <p class="stock-order-hint" data-stock-order-hint hidden></p>
                 <button type="submit" data-stock-order-submit disabled>1주 매도</button>
+                <p class="workspace-action-error" data-stock-order-error role="alert" hidden></p>
                 <p class="workspace-action-error" role="alert"
                    th:attr="data-fresh-stock-error=${freshActionError == true ? 'true' : null}"
                    th:if="${orderError != null && orderError.target == stock.key() && orderError.action == 'sell'}"
@@ -811,6 +818,21 @@
                 </ul>
                 <p class="company-activity-empty" th:if="${companyTimeline == null || companyTimeline.isEmpty()}">아직 기록이 없습니다.</p>
             </section>
+        </div>
+    </dialog>
+    <dialog class="stock-price-confirm" data-stock-price-confirm aria-labelledby="stock-price-confirm-title">
+        <div class="stock-price-confirm-body">
+            <h2 id="stock-price-confirm-title">가격이 갱신되었습니다</h2>
+            <p class="stock-price-confirm-diff">
+                <span data-price-old>0원</span>
+                <span aria-hidden="true">→</span>
+                <strong data-price-new>0원</strong>
+            </p>
+            <p>주문을 계속하면 현재가로 체결됩니다. 취소하면 주문하지 않습니다.</p>
+            <div class="stock-price-confirm-actions">
+                <button type="button" data-price-cancel>취소</button>
+                <button type="button" data-price-ok>현재가로 체결</button>
+            </div>
         </div>
     </dialog>
 </aside></body>

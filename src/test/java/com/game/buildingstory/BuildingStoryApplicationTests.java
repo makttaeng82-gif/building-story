@@ -135,6 +135,8 @@ class BuildingStoryApplicationTests {
 
 	@Autowired
 	private StockService stockService;
+	@Autowired
+	private com.game.buildingstory.repo.NpcCompanyListingRepository npcCompanyListingRepository;
 	@Autowired private com.game.buildingstory.service.StockChartDataService stockChartDataService;
 	@Autowired private com.game.buildingstory.service.CompanyFinanceService companyFinanceService;
 	@Autowired private com.game.buildingstory.service.CompanyNewsService companyNewsService;
@@ -739,7 +741,11 @@ class BuildingStoryApplicationTests {
 
 		String main = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk()).andReturn()
 				.getResponse().getContentAsString();
-		assertThat(main).contains("특수임대 제안", "세종 계약 테스트", "응답 D-15", "data-overview-needs-action=\"true\"");
+		String overview = mockMvc.perform(get("/buildings/overview").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(overview).contains("data-overview-needs-action=\"true\"",
+				"/buildings/" + building.getId() + "/special-lease");
+		assertThat(main).contains("data-buildings-overview-dialog");
 		String url = "/buildings/" + building.getId() + "/special-lease";
 		mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
 		String contract = mockMvc.perform(get(url).session(session)).andExpect(status().isOk()).andReturn()
@@ -945,11 +951,16 @@ class BuildingStoryApplicationTests {
 		String mainHtml = mockMvc.perform(get("/main").session(session))
 				.andExpect(status().isOk()).andReturn().getResponse()
 				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		String overviewHtml = mockMvc.perform(get("/buildings/overview").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		assertThat(mainHtml).contains("이번 달 자산 흐름", "data-report-slot", "현재 월세 합계", "운영비 차감 전", "1000만원",
 						"data-shortcut-id=\"asset-flow\"", "data-shortcut-default=\"Digit0\"", "data-report-url=\"/asset-flow\"",
-						"data-overview-action-filter", "data-overview-needs-action=\"true\"", "보증금 반환 1500만원",
+						"data-overview-action-filter",
 						"월세형 실수령", "반전세형 실수령", "월세 증가분으로 공사비 회수", "data-net-rent=")
 				.doesNotContain("data-asset-flow-total", "data-asset-flow-unrealized");
+		assertThat(overviewHtml).contains("data-overview-needs-action=\"true\"",
+				"/buildings/" + newlyOccupied.getId() + "/sale-preview");
 		String infoHtml = mockMvc.perform(get("/info").session(session))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 		assertThat(infoHtml).contains("data-shortcut-id=\"asset-flow\"").doesNotContain("data-report-url=\"/asset-flow\"");
@@ -2055,7 +2066,12 @@ class BuildingStoryApplicationTests {
 			player.advanceDay();
 		}
 
-		assertThat(listedCompanyFinancialService.settlePreviousQuarterIfDue(player)).isEqualTo(15);
+		listedCompanyFinancialService.setOneTimeEarningsShockEnabled(false);
+		try {
+			assertThat(listedCompanyFinancialService.settlePreviousQuarterIfDue(player)).isEqualTo(15);
+		} finally {
+			listedCompanyFinancialService.setOneTimeEarningsShockEnabled(true);
+		}
 
 		var company = listedCompanyRepository.findByPlayerAndStockKey(player, "bytecore").orElseThrow();
 		var report = listedCompanyQuarterlyReportRepository
@@ -2759,6 +2775,91 @@ class BuildingStoryApplicationTests {
 
 		assertThat(stockCompanyNewsService.activeArticleCount(player)).isGreaterThanOrEqualTo(2);
 		assertThat(stockCompanyNewsService.activeNormalArticleCount(player)).isZero();
+	}
+
+	@Test
+	@Transactional
+	void staleStockPriceRejectsOrderBeforeExecution() {
+		Player player = playerRepository.save(new Player("stale-price-order-test", "hash"));
+		player.unlockStockContent();
+		player.addSecuritiesCash(1_000_000_000L);
+		stockService.ensureMarketInitialized(player);
+		var quote = stockService.selectedStockQuote(player, "bytecore");
+
+		var result = stockService.buyStockResult(player, "bytecore", 1L, quote.currentPrice() + 1L);
+
+		assertThat(result.succeeded()).isFalse();
+		assertThat(result.message()).contains("시세가 갱신되었습니다");
+		assertThat(ownedStockRepository.findByPlayerAndStockKey(player, "bytecore")).isEmpty();
+
+		var buy = stockService.buyStockResult(player, "bytecore", 1L, quote.currentPrice());
+		assertThat(buy.succeeded()).isTrue();
+		var staleSell = stockService.sellStockResult(player, "bytecore", 1L, quote.currentPrice() + 1L);
+		assertThat(staleSell.succeeded()).isFalse();
+		assertThat(ownedStockRepository.findByPlayerAndStockKey(player, "bytecore").orElseThrow().getQuantity()).isEqualTo(1L);
+	}
+
+	@Test
+	@Transactional
+	void stockOrderEndpointAsksBeforeExecutingAtChangedPrice() throws Exception {
+		Player player = playerRepository.save(new Player("order-price-confirm-test", "hash"));
+		player.unlockStockContent();
+		player.addSecuritiesCash(1_000_000_000L);
+		stockService.ensureMarketInitialized(player);
+		long currentPrice = stockService.currentPriceForKey(player, "bytecore");
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		mockMvc.perform(post("/stocks/bytecore/order")
+						.param("side", "buy")
+						.param("quantity", "1")
+						.param("expectedPrice", String.valueOf(currentPrice + 1L))
+						.session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("PRICE_CHANGED"))
+				.andExpect(jsonPath("$.currentPrice").value(currentPrice));
+
+		assertThat(ownedStockRepository.findByPlayerAndStockKey(player, "bytecore")).isEmpty();
+	}
+
+	@Test
+	@Transactional
+	void currentMarketFragmentRendersOffersForPartialRefresh() throws Exception {
+		Player player = playerRepository.save(new Player("market-fragment-test", "hash"));
+		gameService.completeStory(player.getId());
+		gameService.ensureOffers(player);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		String fragment = mockMvc.perform(get("/market/current").session(session))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(fragment).contains("market-panel", "market-card", "name=\"mode\"");
+	}
+
+	@Test
+	@Transactional
+	void stockTickRefreshesOnNewIpoNewsWithoutPriceUpdate() throws Exception {
+		Player player = playerRepository.save(new Player("tick-new-ipo-news", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		player.markStockUnlockNoticeShown();
+		player.resume();
+		stockService.ensureMarketInitialized(player);
+		int before = player.getElapsedDays();
+		int priceDay = stockService.lastMarketUpdateDay(player);
+		npcCompanyListingRepository.save(new com.game.buildingstory.domain.NpcCompanyListing(player, "solidcell", before + 121));
+		var session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		mockMvc.perform(post("/tick").param("view", "stocks").param("expectedElapsedDays", String.valueOf(before)).session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.refresh").value(true))
+				.andExpect(jsonPath("$.elapsedDays").value(before + 1));
+		assertThat(stockService.lastMarketUpdateDay(player)).isEqualTo(priceDay);
+		assertThat(stockNewsArticleRepository.findTop20ByPlayerOrderByPublishedElapsedDaysDescIdDesc(player))
+				.anyMatch(article -> article.getPublishedElapsedDays() == before + 1
+						&& article.getCategory() == com.game.buildingstory.service.StockNewsCategory.IPO);
 	}
 
 	private Player reservedSellPlayer(String username, long shares) {

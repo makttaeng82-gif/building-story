@@ -41,6 +41,7 @@ public class ListedCompanyFinancialService {
     private final NpcCompanyListingRepository npcListingRepository;
     private final CompanyActivityService companyActivityService;
     private final ProductLifecycleService productLifecycleService;
+    private boolean oneTimeEarningsShockEnabled = true;
 
     public ListedCompanyFinancialService(
             ListedCompanyService listedCompanyService,
@@ -272,7 +273,7 @@ public class ListedCompanyFinancialService {
         int companyRevenueImpact = company.consumeCompanyRevenueImpactBasisPoints();
         int companyExpenseImpact = company.consumeCompanyOperatingExpenseImpactBasisPoints();
         // 아주 드물게 일회성 대형 손익이 발생해 예상과 크게 다른 분기가 만들어진다.
-        int oneTimeShockBasisPoints = random.nextInt(1_000) < 50
+        int oneTimeShockBasisPoints = oneTimeEarningsShockEnabled && random.nextInt(1_000) < 50
                 ? (random.nextBoolean() ? 1 : -1) * random.nextInt(1_000, 2_501)
                 : 0;
         int revenueGrowthBasisPoints = Math.max(
@@ -382,6 +383,11 @@ public class ListedCompanyFinancialService {
         recordEarningsActivity(player, company, fiscalPeriodIndex, revenue, operatingProfit, netIncome,
                 reportedExpectedRevenue, reportedExpectedNetIncome,
                 earningsSurpriseBasisPoints, nextExpectedRevenue, nextExpectedNetIncome);
+    }
+
+    /** 테스트에서 일회성 충격을 배제해 재무 모델 자체를 검증할 때 사용한다. */
+    public void setOneTimeEarningsShockEnabled(boolean enabled) {
+        this.oneTimeEarningsShockEnabled = enabled;
     }
 
     private void recordEarningsActivity(

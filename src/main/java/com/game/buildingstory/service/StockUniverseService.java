@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** 고정 NPC 종목과 플레이어별 상장기업 종목을 합성하는 단일 조회 경계다. */
 @Service
@@ -74,6 +76,18 @@ public class StockUniverseService {
 
     public int playerCompanyEstablishedDay(Player player) {
         return companyRepository.findByPlayer(player).orElseThrow().getEstablishedElapsedDay();
+    }
+
+    /** NEW 배지 판정에 필요한 상장일을 한 번에 읽는다. */
+    public Set<String> newNpcListingKeys(Player player) {
+        int cutoff = player.getElapsedDays() - 90;
+        return npcListingRepository.findByPlayerAndStage(
+                        player, com.game.buildingstory.domain.NpcCompanyListingStage.LISTED)
+                .stream()
+                .filter(listing -> listing.getListedElapsedDay() > 0
+                        && listing.getListedElapsedDay() >= cutoff)
+                .map(com.game.buildingstory.domain.NpcCompanyListing::getStockKey)
+                .collect(Collectors.toSet());
     }
 
     public int npcListingDay(Player player, String stockKey) {

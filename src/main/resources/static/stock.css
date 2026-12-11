@@ -4033,3 +4033,22 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     font-weight: 700;
 }
 .stock-list-title .stock-new-badge { font-size: 8px; padding: 1px 4px; }
+
+.stock-price-confirm {
+    width: min(360px, calc(100vw - 32px));
+    padding: 0;
+    border: 1px solid var(--stock-line-soft);
+    border-radius: 12px;
+    background: var(--stock-surface);
+    color: var(--stock-text);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .28);
+}
+.stock-price-confirm::backdrop { background: rgba(5, 10, 18, .46); }
+.stock-price-confirm-body { padding: 18px 18px 14px; }
+.stock-price-confirm h2 { margin: 0 0 10px; font-size: 16px; }
+.stock-price-confirm p { margin: 0 0 10px; color: var(--stock-muted); font-size: 12px; line-height: 1.55; }
+.stock-price-confirm-diff { display: flex; align-items: center; gap: 8px; font-size: 15px !important; color: var(--stock-text) !important; }
+.stock-price-confirm-diff span:first-child { color: var(--stock-muted); text-decoration: line-through; }
+.stock-price-confirm-diff strong { color: var(--stock-green); }
+.stock-price-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.stock-price-confirm-actions button { min-width: 92px; }

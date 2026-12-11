@@ -270,6 +270,10 @@ public class StockService {
 
     /** 목록에서 신규 상장 배지를 즉시 판단한다. 마일스톤 백필을 기다리지 않는다. */
     @Transactional(readOnly = true)
+    public java.util.Set<String> newNpcListingKeys(Player player) {
+        return stockUniverseService.newNpcListingKeys(player);
+    }
+
     public boolean isNewNpcListing(Player player, String stockKey) {
         if (stockUniverseService.isPlayerCompany(stockKey)) {
             return false;
@@ -359,6 +363,10 @@ public class StockService {
         return stockNewsFeedService.latestArticles(player);
     }
 
+    public boolean hasNewsPublishedToday(Player player) {
+        return stockNewsFeedService.hasNewsPublishedToday(player);
+    }
+
     public Optional<StockNewsArticleView> newsArticle(Player player, long articleId) {
         return stockNewsFeedService.article(player, articleId);
     }
@@ -445,6 +453,10 @@ public class StockService {
     }
 
     public ActionResult buyStockResult(Player player, String stockKey, long quantity) {
+        return buyStockResult(player, stockKey, quantity, 0L);
+    }
+
+    public ActionResult buyStockResult(Player player, String stockKey, long quantity, long expectedPrice) {
         // 매수는 현재가 시장가 주문으로 처리한다. 지정가 주문이나 주문 대기열은 없다.
         if (quantity <= 0) {
             return ActionResult.failure("매수 수량 오류");
@@ -460,6 +472,10 @@ public class StockService {
             return ActionResult.failure("현재 거래할 수 없는 종목입니다.");
         }
         ensureMarketInitialized(player);
+        if (expectedPrice > 0 && currentPrice(player, stock) != expectedPrice) {
+            return ActionResult.failure("시세가 갱신되었습니다 · 현재가 " + stockPriceText(currentPrice(player, stock))
+                    + " · 다시 확인 후 주문하세요");
+        }
         if (safeMultiply(currentPrice(player, stock), quantity) == null) {
             return ActionResult.failure("매수 수량 오류");
         }
@@ -549,6 +565,10 @@ public class StockService {
     }
 
     public ActionResult sellStockResult(Player player, String stockKey, long quantity) {
+        return sellStockResult(player, stockKey, quantity, 0L);
+    }
+
+    public ActionResult sellStockResult(Player player, String stockKey, long quantity, long expectedPrice) {
         // 매도도 현재가 시장가 주문이다. 공매도/마진이 없으므로 보유 수량보다 많이 팔 수 없다.
         if (quantity <= 0) {
             return ActionResult.failure("매도 수량 오류");
@@ -564,6 +584,10 @@ public class StockService {
             return ActionResult.failure("현재 거래할 수 없는 종목입니다.");
         }
         ensureMarketInitialized(player);
+        if (expectedPrice > 0 && currentPrice(player, stock) != expectedPrice) {
+            return ActionResult.failure("시세가 갱신되었습니다 · 현재가 " + stockPriceText(currentPrice(player, stock))
+                    + " · 다시 확인 후 주문하세요");
+        }
         OwnedStock ownedStock = ownedStockRepository.findByPlayerAndStockKey(player, stockKey).orElse(null);
         if (ownedStock == null || ownedStock.getQuantity() < quantity) {
             long ownedQuantity = ownedStock == null ? 0 : ownedStock.getQuantity();

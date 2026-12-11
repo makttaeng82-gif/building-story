@@ -97,6 +97,10 @@ public class StockTradeHistory {
         return fee;
     }
 
+    public long getGrossAmount() {
+        return grossAmount;
+    }
+
     public long getNetAmount() {
         return netAmount;
     }

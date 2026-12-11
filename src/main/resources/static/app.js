@@ -236,7 +236,7 @@ function setupStockPortfolioDrawer() {
         return sign + text + "원";
     };
     const tone = (value) => (value > 0 ? "up" : value < 0 ? "down" : "flat");
-    const statRow = (label, value, cls = "") => `<div><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`;
+    const statRow = (label, value, cls = "", title = "") => `<div${title ? ` title="${title}"` : ""}><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`;
     const expectedDividend = (item) => (item.price * item.quantity * item.yieldPct) / 100;
 
     function renderStock() {
@@ -248,11 +248,14 @@ function setupStockPortfolioDrawer() {
         }
         const valuationProfit = item.quantity > 0 ? (item.price - item.average) * item.quantity : 0;
         stockDl.innerHTML = [
-            statRow("이 종목 평가손익", compactMoney(valuationProfit), tone(valuationProfit)),
-            statRow("실현손익", compactMoney(item.realized), tone(item.realized)),
+            statRow("현재 보유 평가손익", compactMoney(valuationProfit), tone(valuationProfit),
+                    "남은 보유 수량의 평가손익입니다."),
+            statRow("누적 실현손익", compactMoney(item.realized), tone(item.realized),
+                    "이 종목의 모든 매도 손익 합계입니다. 현재 보유 평가손익과 별개입니다."),
             statRow("누적배당", compactMoney(item.dividend), "up"),
             statRow("예상 분기배당", compactMoney(expectedDividend(item)), "up"),
-            statRow("누적수수료", compactMoney(item.fees))
+            statRow("누적수수료", compactMoney(item.fees), "",
+                    "이 종목의 매수·매도 수수료 합계입니다.")
         ].join("");
     }
 
@@ -266,11 +269,14 @@ function setupStockPortfolioDrawer() {
         const expected = total((row) => expectedDividend(row));
         const fees = total((row) => row.fees);
         industryDl.innerHTML = [
-            statRow("업종 평가손익", compactMoney(valuationProfit), tone(valuationProfit)),
-            statRow("실현손익", compactMoney(realized), tone(realized)),
+            statRow("업종 보유 평가손익", compactMoney(valuationProfit), tone(valuationProfit),
+                    "업종 내 남은 보유 수량의 평가손익입니다."),
+            statRow("업종 누적 실현손익", compactMoney(realized), tone(realized),
+                    "업종 내 모든 매도 손익 합계입니다."),
             statRow("누적배당", compactMoney(dividend), "up"),
             statRow("예상 분기배당", compactMoney(expected), "up"),
-            statRow("누적수수료", compactMoney(fees))
+            statRow("누적수수료", compactMoney(fees), "",
+                    "업종 내 매수·매도 수수료 합계입니다.")
         ].join("");
     }
 
@@ -1479,9 +1485,134 @@ function updateStockTradeEstimates() {
     });
 }
 
-document.querySelectorAll(".stock-order-form").forEach((form) => {
-    form.addEventListener("submit", saveScrollPosition);
+let stockOrderSubmitting = false;
+let pendingStockOrder = null;
+const stockPriceConfirm = document.querySelector("[data-stock-price-confirm]");
+
+function stockOrderSubmitButton(form) {
+    return form.querySelector("[data-stock-order-submit]");
+}
+
+function showStockOrderError(form, message) {
+    const error = form.querySelector("[data-stock-order-error]");
+    if (!error) {
+        return;
+    }
+    error.textContent = message || "주문하지 못했습니다.";
+    error.hidden = false;
+}
+
+function resetStockOrderSubmission(form) {
+    stockOrderSubmitting = false;
+    const submit = stockOrderSubmitButton(form);
+    if (submit) {
+        submit.disabled = false;
+    }
+    updateStockTradeEstimates();
+    if (deferredDayNavigation) {
+        const result = deferredDayNavigation;
+        deferredDayNavigation = null;
+        finishDayNavigation(result);
+    }
+}
+
+function formatStockOrderPrice(value) {
+    return Number(value || 0).toLocaleString("ko-KR") + "원";
+}
+
+function openStockPriceConfirm(form, body, data) {
+    if (!stockPriceConfirm) {
+        showStockOrderError(form, "가격이 갱신되었습니다. 화면을 새로고침한 뒤 다시 주문하세요.");
+        resetStockOrderSubmission(form);
+        return;
+    }
+    pendingStockOrder = { form, body, data };
+    stockPriceConfirm.querySelector("[data-price-old]").textContent = formatStockOrderPrice(data.expectedPrice);
+    stockPriceConfirm.querySelector("[data-price-new]").textContent = formatStockOrderPrice(data.currentPrice);
+    stockPriceConfirm.showModal();
+    syncGamePauseState();
+}
+
+async function submitStockOrder(form, body) {
+    const response = await fetch(form.dataset.stockOrderEndpoint, {
+        method: "POST",
+        body,
+        headers: { Accept: "application/json" }
+    });
+    if (!response.ok) {
+        throw new Error(`주문 HTTP ${response.status}`);
+    }
+    return response.json();
+}
+
+async function processStockOrder(form, body) {
+    try {
+        const data = await submitStockOrder(form, body);
+        if (data.status === "PRICE_CHANGED") {
+            openStockPriceConfirm(form, body, data);
+            return;
+        }
+        if (data.status === "SUCCESS") {
+            window.location.reload();
+            return;
+        }
+        showStockOrderError(form, data.message);
+    } catch (error) {
+        showStockOrderError(form, "주문을 처리하지 못했습니다. 잠시 후 다시 시도하세요.");
+        console.debug("[stock-order]", error);
+    }
+    resetStockOrderSubmission(form);
+}
+
+document.querySelectorAll(".stock-order-form[data-stock-order-endpoint]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (stockOrderSubmitting) return;
+        stockOrderSubmitting = true;
+        saveScrollPosition();
+        const submit = stockOrderSubmitButton(form);
+        const error = form.querySelector("[data-stock-order-error]");
+        const body = new FormData(form);
+        body.set("side", form.dataset.stockOrderForm);
+        if (error) error.hidden = true;
+        if (submit) submit.disabled = true;
+        void processStockOrder(form, body);
+    });
 });
+
+if (stockPriceConfirm) {
+    stockPriceConfirm.querySelector("[data-price-cancel]").addEventListener("click", () => {
+        const pending = pendingStockOrder;
+        pendingStockOrder = null;
+        stockPriceConfirm.close();
+        if (pending) {
+            resetStockOrderSubmission(pending.form);
+        }
+    });
+    stockPriceConfirm.querySelector("[data-price-ok]").addEventListener("click", () => {
+        if (!pendingStockOrder) {
+            return;
+        }
+        const pending = pendingStockOrder;
+        const input = pending.form.querySelector("input[name='expectedPrice']");
+        pending.body.set("expectedPrice", String(pending.data.currentPrice));
+        if (input) {
+            input.value = String(pending.data.currentPrice);
+        }
+        pendingStockOrder = null;
+        stockPriceConfirm.close();
+        void processStockOrder(pending.form, pending.body);
+    });
+    stockPriceConfirm.addEventListener("close", () => {
+        if (stockPriceConfirm.open) return;
+        if (pendingStockOrder) {
+            const pending = pendingStockOrder;
+            pendingStockOrder = null;
+            resetStockOrderSubmission(pending.form);
+        }
+        syncGamePauseState();
+    });
+}
 
 function stockExchangeMaximum(form) {
     return form.dataset.exchangeType === "deposit" ? playerCashBalance() : playerSecuritiesCashBalance();
@@ -1749,6 +1880,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-company-report-dialog][open]")
         || !!document.querySelector("[data-company-command-dialog][open]")
         || !!document.querySelector("[data-company-activity-dialog][open]")
+        || !!document.querySelector("[data-stock-price-confirm][open]")
         || !!document.querySelector("[data-loan-help-dialog][open]")
         || !!document.querySelector("[data-beginner-guide-dialog][open]")
         || !!document.querySelector("[data-buildings-overview-dialog][open]")
@@ -1995,7 +2127,10 @@ function setupBuildingsOverviewDialog() {
     }
     const currentCity = dialog.dataset.currentCity || "";
     const scopeButtons = dialog.querySelectorAll("[data-overview-scope]");
-    const rows = Array.from(dialog.querySelectorAll(".buildings-overview-row[data-overview-city]"));
+    const list = dialog.querySelector("[data-overview-list]");
+    let rows = [];
+    let rowsLoaded = false;
+    let rowsPromise = null;
     const emptyMsg = dialog.querySelector("[data-overview-empty]");
     const actionFilter = dialog.querySelector("[data-overview-action-filter]");
     let activeScope = "all";
@@ -2017,6 +2152,9 @@ function setupBuildingsOverviewDialog() {
     }
 
     function initCityTabCounts() {
+        if (rows.length === 0) {
+            return;
+        }
         const counts = new Map();
         rows.forEach((row) => {
             const c = row.dataset.overviewCity || "";
@@ -2072,7 +2210,43 @@ function setupBuildingsOverviewDialog() {
         if (rentEl) rentEl.textContent = formatKoreanWon(rentSum);
     }
 
-    initCityTabCounts();
+    async function loadOverviewRows() {
+        if (rowsLoaded) {
+            return;
+        }
+        if (rowsPromise) {
+            return rowsPromise;
+        }
+        if (list) {
+            list.innerHTML = '<p class="buildings-overview-empty">불러오는 중…</p>';
+        }
+        rowsPromise = fetch("/buildings/overview", { headers: { Accept: "text/html" } })
+                .then((response) => {
+                    if (!response.ok) {
+                        throw new Error(`overview HTTP ${response.status}`);
+                    }
+                    return response.text();
+                })
+                .then((html) => {
+                    if (list) {
+                        list.innerHTML = html;
+                    }
+                    rows = Array.from(dialog.querySelectorAll(".buildings-overview-row[data-overview-city]"));
+                    rowsLoaded = true;
+                    initCityTabCounts();
+                })
+                .catch((error) => {
+                    if (list) {
+                        list.innerHTML = '<p class="buildings-overview-empty">건물 목록을 불러오지 못했습니다.</p>';
+                    }
+                    throw error;
+                })
+                .finally(() => {
+                    rowsPromise = null;
+                });
+        return rowsPromise;
+    }
+
     scopeButtons.forEach((btn) => {
         btn.addEventListener("click", () => applyScope(btn.dataset.overviewScope));
     });
@@ -2082,11 +2256,21 @@ function setupBuildingsOverviewDialog() {
         applyScope(activeScope);
     });
 
-    openButton.addEventListener("click", () => {
-        const hasCurrentCity = rows.some((row) => row.dataset.overviewCity === currentCity);
-        applyScope(hasCurrentCity ? currentCity : "all");
-        dialog.showModal();
-        syncGamePauseState();
+    openButton.addEventListener("pointerenter", () => loadOverviewRows().catch(() => {}));
+    openButton.addEventListener("focus", () => loadOverviewRows().catch(() => {}));
+    openButton.addEventListener("click", async () => {
+        openButton.disabled = true;
+        try {
+            await loadOverviewRows();
+            const hasCurrentCity = rows.some((row) => row.dataset.overviewCity === currentCity);
+            applyScope(hasCurrentCity ? currentCity : "all");
+            dialog.showModal();
+            syncGamePauseState();
+        } catch (error) {
+            console.debug("[buildings-overview]", error);
+        } finally {
+            openButton.disabled = false;
+        }
     });
     dialog.addEventListener("click", (event) => {
         if (event.target === dialog) {
@@ -2238,6 +2422,11 @@ const companyActivityDialog = document.querySelector("[data-company-activity-dia
 if (companyActivityDialog) {
     companyActivityDialog.addEventListener("toggle", syncGamePauseState);
     companyActivityDialog.addEventListener("close", syncGamePauseState);
+}
+const stockPriceConfirmDialog = document.querySelector("[data-stock-price-confirm]");
+if (stockPriceConfirmDialog) {
+    stockPriceConfirmDialog.addEventListener("toggle", syncGamePauseState);
+    stockPriceConfirmDialog.addEventListener("close", syncGamePauseState);
 }
 
 function syncGamePauseState() {
@@ -2958,7 +3147,129 @@ setupCompanyCommandConfirmation();
 
 const DAY_ADVANCE_KEY = "buildingStory.dayAdvance";
 
+function replaceMarketPanel() {
+    const panel = document.querySelector(".market-panel");
+    if (!panel) {
+        return Promise.resolve();
+    }
+    return fetch("/market/current", { headers: { Accept: "text/html" } })
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error(`market HTTP ${response.status}`);
+                }
+                return response.text();
+            })
+            .then((html) => {
+                const holder = document.createElement("div");
+                holder.innerHTML = html;
+                const next = holder.querySelector(".market-panel");
+                if (!next) {
+                    throw new Error("market fragment missing");
+                }
+                const oldList = panel.querySelector(".market-list");
+                const nextList = next.querySelector(".market-list");
+                const scroll = oldList ? [oldList.scrollLeft, oldList.scrollTop] : null;
+                const panelScroll = [panel.scrollLeft, panel.scrollTop];
+                panel.replaceWith(next);
+                [next.scrollLeft, next.scrollTop] = panelScroll;
+                if (nextList && scroll) [nextList.scrollLeft, nextList.scrollTop] = scroll;
+            })
+            .catch(() => {
+                navigating = true;
+                window.location.reload();
+            });
+}
+
+function updateMarketCountdown(countdown, elapsedDays) {
+    if (!countdown) return false;
+    document.querySelectorAll("[data-market-countdown]").forEach(node => {
+        node.textContent = countdown.dueText;
+    });
+    const bar = document.querySelector("[data-market-progress-bar]");
+    const text = document.querySelector("[data-market-progress-text]");
+    if (bar) bar.style.width = `${countdown.progressPercent}%`;
+    if (text) text.textContent = `${countdown.progressPercent}%`;
+    let expired = false;
+    document.querySelectorAll("[data-market-cooldown-until]").forEach(card => {
+        const remaining = Number(card.dataset.marketCooldownUntil) - elapsedDays;
+        if (remaining <= 0) {
+            expired = true;
+            return;
+        }
+        card.querySelectorAll("[data-market-cooldown-text]").forEach(node => {
+            node.textContent = `${card.dataset.marketCooldownDate} · D-${remaining}`;
+        });
+    });
+    return expired;
+}
+
+async function applySoftTick(result) {
+    // 가격 갱신이 없는 날은 전체 문서를 다시 받지 않고 날짜와 시장 갱신 상태만 바꾼다.
+    if (result.elapsedDays != null) {
+        document.body.dataset.elapsedDays = String(result.elapsedDays);
+    }
+    const dateText = document.querySelector(".date-card strong");
+    if (dateText && result.dateText) {
+        dateText.textContent = result.dateText;
+    }
+    const cash = document.querySelector("#cashValue");
+    if (cash && result.cash) {
+        cash.textContent = result.cash;
+        if (result.cashRaw) {
+            cash.dataset.cashRaw = result.cashRaw;
+        }
+    }
+    const securitiesCash = document.querySelector("#securitiesCashValue");
+    if (securitiesCash && result.securitiesCash) {
+        securitiesCash.textContent = result.securitiesCash;
+    }
+    const stockPanel = stockPanelRoot();
+    if (stockPanel && result.cashRaw != null && result.securitiesCashRaw != null) {
+        const balancesChanged = stockPanel.dataset.playerCash !== result.cashRaw
+            || stockPanel.dataset.securitiesCash !== result.securitiesCashRaw;
+        stockPanel.dataset.playerCash = result.cashRaw;
+        stockPanel.dataset.securitiesCash = result.securitiesCashRaw;
+        const railCash = document.querySelector("#stockRailSecuritiesCash");
+        if (railCash) railCash.textContent = result.securitiesCashCompact;
+        if (balancesChanged) {
+            updateStockTradeEstimates();
+            updateStockExchangeEstimates();
+        }
+    }
+    const reputation = document.querySelector("#reputationValue");
+    if (reputation && result.reputation) {
+        reputation.textContent = result.reputation;
+    }
+    const title = document.querySelector("[data-title-open]");
+    if (title && result.title) {
+        title.textContent = result.title;
+    }
+    const status = result.stockStatus;
+    if (status) {
+        const statusText = document.querySelector(".stock-update-status small");
+        if (statusText) {
+            statusText.textContent = `주가 갱신 ${status.nextUpdateDateText} · D-${status.daysUntilNextUpdate}`;
+        }
+        const statusBar = document.querySelector(".stock-update-status i b");
+        if (statusBar) {
+            statusBar.style.width = `${status.progressPercent}%`;
+        }
+    }
+    const cooldownExpired = updateMarketCountdown(result.marketCountdown, result.elapsedDays);
+    if (result.marketRefresh || cooldownExpired) {
+        await replaceMarketPanel();
+    }
+    accumulatedTickMs = 0;
+    tickSegmentStartedAt = Date.now();
+    persistTickProgress(0);
+    gameToasts.refresh();
+}
+
 function finishDayNavigation(result) {
+    if (stockOrderSubmitting) {
+        deferredDayNavigation = result;
+        return;
+    }
     navigating = true;
     if (result.redirect) {
         window.location.assign(result.redirect);
@@ -2993,7 +3304,7 @@ async function advanceDay() {
      * 주식 화면이면 view=stocks를 보내 서버가 도시 이벤트 표시만 지연시키고,
      * 날짜/정산/주가 갱신은 그대로 진행한다.
      */
-    if (navigating || ticking || stockSearchComposing || document.body.classList.contains("game-paused")) {
+    if (navigating || ticking || stockOrderSubmitting || stockSearchComposing || document.body.classList.contains("game-paused")) {
         return;
     }
     ticking = true;
@@ -3010,6 +3321,10 @@ async function advanceDay() {
             return;
         }
         gameToasts.push(result.notice, { defer: true });
+        if ((view === "stocks" || view === "city") && result.refresh === false && !result.event && !result.auction) {
+            await applySoftTick(result);
+            return;
+        }
         if (document.querySelector("dialog[data-main-report][open]")) {
             deferredDayNavigation = result;
             return;
@@ -3101,8 +3416,9 @@ function syncTickPauseState() {
     return paused;
 }
 
-function updateDayProgress() {
-    // 100ms마다 진행률 막대를 갱신하고, 5초가 지나면 advanceDay()를 호출한다.
+let lastProgressTextUpdateAt = 0;
+function updateDayProgressFrame() {
+    // requestAnimationFrame으로 막대는 매 프레임, 퍼센트 문구는 100ms마다 갱신한다.
     if (navigating) {
         return;
     }
@@ -3110,25 +3426,43 @@ function updateDayProgress() {
         return;
     }
     if (syncTickPauseState()) {
-        dayProgressText.textContent = "일시정지";
+        if (Date.now() - lastProgressTextUpdateAt >= 100) {
+            dayProgressText.textContent = "일시정지";
+            lastProgressTextUpdateAt = Date.now();
+        }
         return;
     }
+    const now = Date.now();
     const elapsed = currentTickProgressMs();
     const duration = tickDurationMs();
-    const percent = Math.min(100, Math.floor((elapsed / duration) * 100));
+    const percent = Math.min(100, (elapsed / duration) * 100);
     dayProgress.style.width = `${percent}%`;
-    dayProgressText.textContent = `다음 날 ${percent}%${gameSpeedMultiplier === 2 ? " (2x)" : ""}`;
-    if (Date.now() - lastTickProgressSaveAt >= 500) {
+    if (now - lastProgressTextUpdateAt >= 100) {
+        const rounded = Math.floor(percent);
+        dayProgressText.textContent = `다음 날 ${rounded}%${gameSpeedMultiplier === 2 ? " (2x)" : ""}`;
+        lastProgressTextUpdateAt = now;
+    }
+    if (now - lastTickProgressSaveAt >= 500) {
         persistTickProgress(elapsed);
-        lastTickProgressSaveAt = Date.now();
+        lastTickProgressSaveAt = now;
     }
     if (elapsed >= duration) {
         advanceDay();
     }
 }
 
+function startDayProgressLoop() {
+    const frame = () => {
+        updateDayProgressFrame();
+        if (!navigating) {
+            window.requestAnimationFrame(frame);
+        }
+    };
+    window.requestAnimationFrame(frame);
+}
+
 if (document.querySelector(".city-panel") || document.querySelector(".stock-panel") || document.body.classList.contains("view-company")) {
-    window.setInterval(updateDayProgress, 100);
+    startDayProgressLoop();
     window.addEventListener("pagehide", () => persistTickProgress());
     setupPatchNotesModal();
 }

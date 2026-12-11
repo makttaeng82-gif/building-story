@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="rows">
+<article class="buildings-overview-row" th:each="building : ${allOwnedBuildings}"
+                         th:with="currentVal=${@gameService.currentBuildingValue(player, building)},
+                                  profit=${@gameService.buildingValuationProfit(player, building)},
+                                  effectiveRent=${@gameService.rentWaivedBySecretaryEvent(player, building) ? 0L : @gameService.effectiveMonthlyRent(player, building)}"
+                         th:attr="data-overview-city=${building.city},data-overview-needs-action=${building.hasMoveOutNotice() || building.repairRequested || building.hasSpecialLeaseOffer(player.elapsedDays)},
+                                  data-purchase=${building.purchasePrice},data-market=${currentVal},data-profit=${profit},data-rent=${building.occupied ? effectiveRent : 0L}">
+                    <div class="buildings-overview-identity">
+                        <img class="buildings-overview-thumb" th:src="${@gameService.buildingImagePath(building)}" th:alt="${building.name}">
+                        <div>
+                            <div class="overview-title-row">
+                                <span class="overview-city-tag" th:text="${building.city}">청주</span>
+                                <strong th:text="${building.name}">건물명</strong>
+                            </div>
+                            <small th:text="${(@gameService.secretaryTenantStatusText(building).isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : '입주중') : '공실') : @gameService.secretaryTenantStatusText(building)) + ' · 판매 ' + @gameService.sellAvailabilityText(player, building)}">상태</small>
+                            <small class="overview-action-note" th:if="${building.hasMoveOutNotice()}"
+                                   th:text="${'퇴거 ' + player.ddayText(building.moveOutNoticeDaysLeft) + (building.heldDepositAmount > 0 ? ' · 보증금 반환 ' + @moneyText.format(building.heldDepositAmount) : '')}">퇴거 예정</small>
+                            <small class="overview-action-note" th:if="${building.repairRequested}"
+                                   th:text="'수리 대기 · ' + ${@moneyText.format(building.repairCost(player.elapsedDays))}">수리 대기</small>
+                            <small class="overview-action-note" th:if="${building.hasSpecialLeaseOffer(player.elapsedDays)}"
+                                   th:text="'특수임대 제안 · 응답 D-' + ${building.specialLease.expiresDay - player.elapsedDays}">특수임대 제안</small>
+                        </div>
+                    </div>
+                    <dl class="buildings-overview-metrics">
+                        <div><dt>구매가</dt><dd th:text="${@moneyText.format(building.purchasePrice)}">0원</dd></div>
+                        <div><dt>현재 시세</dt><dd th:text="${@moneyText.format(currentVal)}">0원</dd></div>
+                        <div>
+                            <dt>구매가 대비 시세 변화</dt>
+                            <dd th:with="profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
+                                th:classappend="${profit > 0 ? 'money-in' : (profit < 0 ? 'money-out' : '')}"
+                                th:text="${profit > 0 ? '+' : ''} + ${@moneyText.format(profit)} + ' (' + ${profitPct} + ')'">0원 (0.0%)</dd>
+                        </div>
+                        <div><dt>월세</dt><dd th:text="${@gameService.rentWaivedBySecretaryEvent(player, building) ? '감면' : @moneyText.format(@gameService.effectiveMonthlyRent(player, building))}">0원</dd></div>
+                    </dl>
+                    <div class="buildings-overview-actions">
+                        <button th:if="${building.hasSpecialLeaseOffer(player.elapsedDays)}" type="button" class="secondary"
+                                aria-haspopup="dialog" aria-controls="special-lease-dialog"
+                                th:attr="data-report-url=@{/buildings/{id}/special-lease(id=${building.id})}">계약서 확인</button>
+                        <form th:if="${building.repairRequested}" method="post" th:action="@{/buildings/{id}/repair(id=${building.id})}">
+                            <button type="submit" th:disabled="${player.cash < building.repairCost(player.elapsedDays)}" th:text="${player.cash < building.repairCost(player.elapsedDays) ? '수리비 부족' : '수리'}">수리</button>
+                        </form>
+                        <button class="secondary" type="button" aria-haspopup="dialog" aria-controls="building-sale-dialog"
+                                th:attr="data-report-url=@{/buildings/{id}/sale-preview(id=${building.id})}"
+                                th:disabled="${!@gameService.canSell(player, building)}"
+                                th:text="${@gameService.canSell(player, building) ? '판매 확인' : @gameService.sellAvailabilityText(player, building)}">판매 확인</button>
+                    </div>
+                </article>
+</th:block>
+</body>
+</html>

@@ -32,6 +32,10 @@ public class StockNewsFeedService {
         return articleRepository.findByIdAndPlayer(articleId, player).map(article -> view(player, article));
     }
 
+    public boolean hasNewsPublishedToday(Player player) {
+        return articleRepository.existsByPlayerAndPublishedElapsedDays(player, player.getElapsedDays());
+    }
+
     @Transactional
     public boolean markRead(Player player, long articleId) {
         return articleRepository.findByIdAndPlayer(articleId, player)

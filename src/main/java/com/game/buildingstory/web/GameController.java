@@ -492,13 +492,15 @@ public class GameController {
     }
 
     @PostMapping("/stocks/{stockKey}/buy")
-    public String buyStock(@PathVariable String stockKey, @RequestParam(defaultValue = "1") long quantity, HttpSession session, RedirectAttributes redirectAttributes) {
+    public String buyStock(@PathVariable String stockKey, @RequestParam(defaultValue = "1") long quantity,
+                           @RequestParam(defaultValue = "0") long expectedPrice,
+                           HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
         InlineActionError.report(session, redirectAttributes, "stock", stockKey, "buy",
-                gameService.buyStockResult(playerId, stockKey, quantity));
+                gameService.buyStockResult(playerId, stockKey, quantity, expectedPrice));
         return stockRedirect(stockKey);
     }
 
@@ -513,14 +515,33 @@ public class GameController {
         return stockRedirect(stockKey);
     }
 
+    @PostMapping(value = "/stocks/{stockKey}/order", produces = "application/json")
+    @ResponseBody
+    public com.game.buildingstory.service.GameService.StockOrderResult orderStock(
+            @PathVariable String stockKey,
+            @RequestParam String side,
+            @RequestParam(defaultValue = "1") long quantity,
+            @RequestParam(defaultValue = "0") long expectedPrice,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return new com.game.buildingstory.service.GameService.StockOrderResult(
+                    "FAILED", "로그인이 필요합니다.", 0L, "", expectedPrice, quantity);
+        }
+        return gameService.orderStock(playerId, side, stockKey, quantity, expectedPrice);
+    }
+
     @PostMapping("/stocks/{stockKey}/sell")
-    public String sellStock(@PathVariable String stockKey, @RequestParam(defaultValue = "1") long quantity, HttpSession session, RedirectAttributes redirectAttributes) {
+    public String sellStock(@PathVariable String stockKey, @RequestParam(defaultValue = "1") long quantity,
+                           @RequestParam(defaultValue = "0") long expectedPrice,
+                           HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
         InlineActionError.report(session, redirectAttributes, "stock", stockKey, "sell",
-                gameService.sellStockResult(playerId, stockKey, quantity));
+                gameService.sellStockResult(playerId, stockKey, quantity, expectedPrice));
         return stockRedirect(stockKey);
     }
 
@@ -822,9 +843,39 @@ public class GameController {
         return notice;
     }
 
+    @GetMapping(value = "/market/current", produces = "text/html;charset=UTF-8")
+    public String currentMarket(HttpSession session, Model model, jakarta.servlet.http.HttpServletResponse response) {
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("text/html;charset=UTF-8");
+        response.setHeader("Cache-Control", "no-store");
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var player = gameService.player(playerId);
+        model.addAttribute("player", player);
+        model.addAttribute("offers", gameService.offers(player));
+        model.addAttribute("availableLoanLimit", gameService.availableLoanLimit(player));
+        return "fragments/main-market :: market";
+    }
+
+    @GetMapping(value = "/buildings/overview", produces = "text/html;charset=UTF-8")
+    public String buildingsOverview(HttpSession session, Model model, jakarta.servlet.http.HttpServletResponse response) {
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("text/html;charset=UTF-8");
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var player = gameService.player(playerId);
+        model.addAttribute("player", player);
+        model.addAttribute("allOwnedBuildings", gameService.allOwnedBuildings(player));
+        return "fragments/buildings-overview :: rows";
+    }
+
     @PostMapping("/tick")
     @ResponseBody
-    public Map<String, String> tick(
+    public java.util.Map<String, Object> tick(
             @RequestParam(defaultValue = "city") String view,
             @RequestParam int expectedElapsedDays,
             HttpSession session
@@ -832,19 +883,53 @@ public class GameController {
         // 프론트의 공통 시간 루프가 호출한다. 도시 외 화면은 도시 이벤트 표시를 지연시키는 모드로 하루를 진행한다.
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
-            return Map.of("redirect", "/login");
+            return java.util.Map.of("redirect", "/login");
         }
-        var result = gameService.tickWithNotices(playerId, !"city".equals(view), expectedElapsedDays);
+        var beforePlayer = gameService.player(playerId);
+        boolean cityView = "city".equals(view);
+        boolean stockView = "stocks".equals(view);
+        int beforeMarketDay = beforePlayer.isStockContentUnlocked() ? gameService.lastStockMarketUpdateDay(beforePlayer) : -1;
+        int beforeOfferRefreshDay = beforePlayer.getNextOfferRefreshDay();
+        long beforeCash = beforePlayer.getCash();
+        int beforeReputation = beforePlayer.getReputation();
+        int beforeQuarter = com.game.buildingstory.service.FiscalQuarter.currentPeriodIndex(beforePlayer);
+        var result = gameService.tickWithNotices(playerId, !cityView, expectedElapsedDays);
+        var player = gameService.player(playerId);
+        boolean marketRefresh = cityView && (beforeOfferRefreshDay != player.getNextOfferRefreshDay()
+                || beforeCash != player.getCash());
+        boolean refresh = !result.notice().isBlank() || result.shouldStop()
+                || beforeReputation != player.getReputation()
+                || (player.isStockContentUnlocked() && beforeMarketDay != gameService.lastStockMarketUpdateDay(player))
+                || (stockView && (beforeQuarter != com.game.buildingstory.service.FiscalQuarter.currentPeriodIndex(player)
+                        || gameService.hasStockNewsPublishedToday(player)));
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("notice", result.notice());
+        body.put("refresh", refresh);
+        body.put("elapsedDays", player.getElapsedDays());
+        body.put("dateText", player.getCurrentDateText());
+        body.put("cash", moneyText.format(player.getCash()));
+        body.put("cashRaw", String.valueOf(player.getCash()));
+        body.put("securitiesCash", gameService.stockMoneyText(player.getSecuritiesCash()));
+        body.put("securitiesCashRaw", String.valueOf(player.getSecuritiesCash()));
+        body.put("securitiesCashCompact", moneyText.format(player.getSecuritiesCash()));
+        body.put("reputation", gameService.reputationText(player.getReputation()));
+        body.put("title", titleService.sync(player).currentTitle());
+        body.put("marketRefresh", marketRefresh);
+        if (cityView && !refresh) {
+            body.put("marketCountdown", Map.of("dueText", player.ddayText(player.offerRefreshDday()),
+                    "progressPercent", player.offerRefreshProgressPercent()));
+        }
+        if (stockView && !refresh) {
+            body.put("stockStatus", gameService.stockMarketStatus(player));
+        }
         String terminal = result.terminalSignal();
         if (terminal.startsWith("EVENT:")) {
-            return Map.of("event", terminal.substring("EVENT:".length()), "notice", result.notice());
+            body.put("event", terminal.substring("EVENT:".length()));
+        } else if (terminal.startsWith("AUCTION:")) {
+            body.put("auction", terminal.substring("AUCTION:".length()));
         }
-        if (terminal.startsWith("AUCTION:")) {
-            return Map.of("auction", terminal.substring("AUCTION:".length()), "notice", result.notice());
-        }
-        return Map.of("notice", result.notice());
+        return body;
     }
-
     @PostMapping("/events/{eventId}/complete")
     public String completeEvent(@PathVariable long eventId, HttpSession session) {
         Long playerId = currentPlayerId(session);

@@ -15,20 +15,21 @@
                       th:classappend="${player.activeMarketNewsTrend == 'RISE'} ? ' danger' : ' good'"
                       th:text="${@gameService.marketNewsStatusText(player, player.currentCity)}">뉴스</span>
             </div>
-            <p th:text="'건물 종류별 매물 · 5일마다 가격 갱신 · 다음 갱신 ' + ${player.ddayText(player.offerRefreshDday())}">매물 갱신</p>
+            <p>건물 종류별 매물 · 5일마다 가격 갱신 · 다음 갱신 <span data-market-countdown th:text="${player.ddayText(player.offerRefreshDday())}">D-5</span></p>
         </div>
         <div class="refresh-progress-card" aria-label="매물 갱신 진행률">
             <span>매물 갱신</span>
-            <strong th:text="${player.ddayText(player.offerRefreshDday())}">D-5</strong>
+            <strong data-market-countdown th:text="${player.ddayText(player.offerRefreshDday())}">D-5</strong>
             <div class="refresh-progress">
-                <span th:style="'width: ' + ${player.offerRefreshProgressPercent()} + '%'"></span>
+                <span data-market-progress-bar th:style="'width: ' + ${player.offerRefreshProgressPercent()} + '%'"></span>
             </div>
-            <small th:text="${player.offerRefreshProgressPercent()} + '%'">0%</small>
+            <small data-market-progress-text th:text="${player.offerRefreshProgressPercent()} + '%'">0%</small>
         </div>
     </div>
     <div class="market-list">
         <article class="market-card" th:each="offer : ${offers}"
                  th:with="offerUnlocked=${@gameService.isOfferUnlocked(player, offer)}, purchaseCooldown=${@gameService.purchaseCooldownDaysLeft(player, offer)}, purchaseWaiting=${purchaseCooldown > 0}"
+                 th:attr="data-market-cooldown-until=${purchaseWaiting ? player.elapsedDays + purchaseCooldown : null},data-market-cooldown-date=${purchaseWaiting ? player.dateTextAfterDays(purchaseCooldown) : null}"
                  th:classappend="${!offerUnlocked} ? ' locked-offer' : (${purchaseWaiting} ? ' waiting-offer' : (${offer.valuationStatus.isBargain()} ? ' low bargain' : (${offer.valuationStatus.isDiscounted()} ? ' low' : (${offer.valuationStatus.isOverheat()} ? ' high overheat' : (${offer.valuationStatus.isPremium()} ? ' high' : ' normal')))))">
             <img class="market-image" th:src="${@gameService.buildingImagePath(offer)}" th:alt="${offer.name} + ' 이미지'">
             <span class="badge"
@@ -48,7 +49,7 @@
                    th:text="${offer.valuationStatus.hintText()}">매입 한정 할증</small>
             <small th:text="'월세 ' + ${@moneyText.format(offer.monthlyRent)} + ' · 판매쿨타임 ' + ${offer.tradeCooldownDays} + '일'">월세</small>
             <small th:if="${!offerUnlocked}">해금 전 · 구매 불가</small>
-            <small th:if="${purchaseCooldown > 0}" th:text="'구매쿨타임 ' + ${player.ddayText(purchaseCooldown)}">구매쿨타임</small>
+            <small th:if="${purchaseCooldown > 0}">구매쿨타임 <span data-market-cooldown-text th:text="${player.ddayText(purchaseCooldown)}">D-5</span></small>
             <div class="market-lock-overlay" th:if="${!offerUnlocked}">
                 <span class="lock-icon" aria-hidden="true"></span>
                 <strong>해금 필요</strong>
@@ -58,7 +59,7 @@
             <div class="market-lock-overlay waiting" th:if="${offerUnlocked && purchaseWaiting}">
                 <span class="lock-icon" aria-hidden="true"></span>
                 <strong>다음 거래</strong>
-                <span th:text="${player.ddayText(purchaseCooldown)}">대기시간</span>
+                <span data-market-cooldown-text th:text="${player.ddayText(purchaseCooldown)}">대기시간</span>
             </div>
             <div class="buy-actions">
                 <form method="post" th:action="@{/offers/{id}/buy(id=${offer.id})}">

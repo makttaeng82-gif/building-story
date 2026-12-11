@@ -29,6 +29,7 @@ public interface StockNewsArticleRepository extends JpaRepository<StockNewsArtic
     Optional<StockNewsArticle> findByIdAndPlayer(long id, Player player);
 
     boolean existsByPlayerAndEventKey(Player player, String eventKey);
+    boolean existsByPlayerAndPublishedElapsedDays(Player player, int publishedElapsedDays);
 
     Optional<StockNewsArticle> findFirstByPlayerAndEventKeyOrderByIdDesc(Player player, String eventKey);
 

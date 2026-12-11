@@ -141,10 +141,7 @@ public class MainPageModelAssembler {
                             || (selectedStock.key().equals(article.stockKey())))
                     .limit(3)
                     .toList();
-            Set<String> newListingKeys = stockQuotes.stream()
-                    .map(quote -> quote.stock().key())
-                    .filter(key -> gameService.isNewNpcListing(player, key))
-                    .collect(Collectors.toSet());
+            Set<String> newListingKeys = gameService.newNpcListingKeys(player);
             model.addAttribute("stockQuotes", stockQuotes);
             model.addAttribute("newListingKeys", newListingKeys);
             model.addAttribute("selectedStockKey", selectedStockKey);

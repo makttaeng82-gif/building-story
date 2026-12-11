@@ -670,6 +670,15 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public boolean hasStockNewsPublishedToday(Player player) {
+        return stockService.hasNewsPublishedToday(player);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Set<String> newNpcListingKeys(Player player) {
+        return stockService.newNpcListingKeys(player);
+    }
+
     public boolean isNewNpcListing(Player player, String stockKey) {
         return stockService.isNewNpcListing(player, stockKey);
     }
@@ -775,8 +784,13 @@ public class GameService {
 
     @Transactional
     public ActionResult buyStockResult(long playerId, String stockKey, long quantity) {
+        return buyStockResult(playerId, stockKey, quantity, 0L);
+    }
+
+    @Transactional
+    public ActionResult buyStockResult(long playerId, String stockKey, long quantity, long expectedPrice) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        return stockService.buyStockResult(player, stockKey, quantity);
+        return stockService.buyStockResult(player, stockKey, quantity, expectedPrice);
     }
 
     @Transactional
@@ -797,8 +811,55 @@ public class GameService {
 
     @Transactional
     public ActionResult sellStockResult(long playerId, String stockKey, long quantity) {
+        return sellStockResult(playerId, stockKey, quantity, 0L);
+    }
+
+    @Transactional
+    public StockOrderResult orderStock(long playerId, String side, String stockKey, long quantity,
+                                       long expectedPrice) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        return stockService.sellStockResult(player, stockKey, quantity);
+        if (!player.isStockContentUnlocked()) {
+            return stockOrderFailure("주식 미개방", expectedPrice, quantity);
+        }
+        stockService.ensureMarketInitialized(player);
+        long currentPrice = stockService.currentPriceForKey(player, stockKey);
+        if (currentPrice <= 0) {
+            return stockOrderFailure("현재 거래할 수 없는 종목입니다.", expectedPrice, quantity);
+        }
+        if (expectedPrice > 0 && currentPrice != expectedPrice) {
+            return new StockOrderResult("PRICE_CHANGED", "가격이 갱신되었습니다.",
+                    currentPrice, stockMoneyText(currentPrice), expectedPrice, quantity);
+        }
+        ActionResult result;
+        if ("buy".equalsIgnoreCase(side)) {
+            result = stockService.buyStockResult(player, stockKey, quantity, currentPrice);
+        } else if ("sell".equalsIgnoreCase(side)) {
+            result = stockService.sellStockResult(player, stockKey, quantity, currentPrice);
+        } else {
+            return stockOrderFailure("지원하지 않는 주문 유형입니다.", expectedPrice, quantity);
+        }
+        return new StockOrderResult(result.succeeded() ? "SUCCESS" : "FAILED", result.message(),
+                currentPrice, stockMoneyText(currentPrice), expectedPrice, quantity);
+    }
+
+    private StockOrderResult stockOrderFailure(String message, long expectedPrice, long quantity) {
+        return new StockOrderResult("FAILED", message, 0L, "", expectedPrice, quantity);
+    }
+
+    public record StockOrderResult(
+            String status,
+            String message,
+            long currentPrice,
+            String currentPriceText,
+            long expectedPrice,
+            long quantity
+    ) {
+    }
+
+    @Transactional
+    public ActionResult sellStockResult(long playerId, String stockKey, long quantity, long expectedPrice) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        return stockService.sellStockResult(player, stockKey, quantity, expectedPrice);
     }
 
     @Transactional

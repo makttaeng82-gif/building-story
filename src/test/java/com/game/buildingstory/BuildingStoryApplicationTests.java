@@ -2839,7 +2839,27 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
-	void stockTickRefreshesOnNewIpoNewsWithoutPriceUpdate() throws Exception {
+	void stockPricePanelRendersQuoteWithoutReplacingOrderForm() throws Exception {
+		Player player = playerRepository.save(new Player("stock-price-fragment", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		var session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		String fragment = mockMvc.perform(get("/stocks/price-panel").param("stockKey", "bytecore").session(session))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(fragment).contains("data-stock-price-update", "data-stock-key=\"bytecore\"",
+				"data-stock-chart-region", "data-price-rows", "\"key\":\"bytecore\"",
+				"data-price-field=\"current\"").doesNotContain("data-stock-order-form");
+		mockMvc.perform(get("/stocks/price-panel").param("stockKey", "bytecore"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@Transactional
+	void stockTickRefreshesOnlyNewsAndChartOnNewIpoNewsWithoutPriceUpdate() throws Exception {
 		Player player = playerRepository.save(new Player("tick-new-ipo-news", "hash"));
 		gameService.completeStory(player.getId());
 		player.unlockStockContent();
@@ -2854,8 +2874,16 @@ class BuildingStoryApplicationTests {
 
 		mockMvc.perform(post("/tick").param("view", "stocks").param("expectedElapsedDays", String.valueOf(before)).session(session))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.refresh").value(true))
+				.andExpect(jsonPath("$.refresh").value(false))
+				.andExpect(jsonPath("$.stockNewsRefresh").value(true))
+				.andExpect(jsonPath("$.stockPriceRefresh").value(false))
 				.andExpect(jsonPath("$.elapsedDays").value(before + 1));
+		String fragment = mockMvc.perform(get("/stocks/price-panel").param("stockKey", "bytecore")
+						.param("news", "true").session(session))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(fragment).contains("data-stock-news-panel", "data-stock-news-category=\"ipo\"",
+				"data-stock-news-detail", "data-stock-chart-region").doesNotContain("data-stock-order-form");
 		assertThat(stockService.lastMarketUpdateDay(player)).isEqualTo(priceDay);
 		assertThat(stockNewsArticleRepository.findTop20ByPlayerOrderByPublishedElapsedDaysDescIdDesc(player))
 				.anyMatch(article -> article.getPublishedElapsedDays() == before + 1
@@ -3185,6 +3213,7 @@ class BuildingStoryApplicationTests {
 		player.advanceDay();
 		long cash = player.getCash();
 		assertThat(companyFinanceService.decideDividend(player.getId(), 10, 0)).contains("배당 완료");
+		assertThat(stockService.hasNewsPublishedToday(player)).isTrue();
 		assertThat(player.getCash() - cash).isEqualTo(2_000_000L);
 		assertThat(price.getClosePrice()).isEqualTo(9_800L);
 		var feed = stockService.newsArticles(player);

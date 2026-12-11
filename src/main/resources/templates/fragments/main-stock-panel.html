@@ -85,7 +85,7 @@
             <article th:with="quote=${selectedStockQuote},stock=${quote.stock()}" class="stock-detail active"
                      th:attr="data-stock-detail=${stock.key()}">
                 <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${stock})}"></header>
-                <div class="stock-active-news-strip" th:if="${selectedStockActiveNews != null && !selectedStockActiveNews.isEmpty()}" aria-label="이 종목에 현재 반영 중인 뉴스">
+                <div th:fragment="activeNewsStrip" class="stock-active-news-strip" th:if="${selectedStockActiveNews != null && !selectedStockActiveNews.isEmpty()}" aria-label="이 종목에 현재 반영 중인 뉴스">
                     <button th:each="activeNews : ${selectedStockActiveNews}" type="button"
                             class="stock-active-news-chip"
                             th:classappend="' tone-' + ${activeNews.directionClass()}"
@@ -114,10 +114,10 @@
                             <div><dt>핵심 위험</dt><dd th:text="${quote.companyDetail().keyRisk()}">위험 요인</dd></div>
                         </dl>
                         <dl class="stock-company-profile-grid stock-quote-facts">
-                            <div><dt>시가총액</dt><dd th:text="${quote.marketCapText()}">0원</dd></div>
+                            <div><dt>시가총액</dt><dd data-price-field="cap" th:text="${quote.marketCapText()}">0원</dd></div>
                             <div><dt>내 지분</dt><dd th:text="${quote.ownershipPercentText()}">0%</dd></div>
-                            <div><dt>최근 변동</dt><dd th:class="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</dd></div>
-                            <div><dt>모델 적정가</dt><dd th:text="${quote.fairValueRangeText()}">산정 전</dd></div>
+                            <div><dt>최근 변동</dt><dd data-price-field="change" th:class="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</dd></div>
+                            <div><dt>모델 적정가</dt><dd data-price-field="fair-value" th:text="${quote.fairValueRangeText()}">산정 전</dd></div>
                         </dl>
                     </div>
 
@@ -126,7 +126,7 @@
                             <span>EARNINGS</span>
                             <div class="stock-quarter-heading">
                                 <h3>최근 4분기</h3>
-                                <small th:text="${quote.nextEarningsText()}">실적 발표 D-90</small>
+                                <small data-price-field="earnings-date" th:text="${quote.nextEarningsText()}">실적 발표 D-90</small>
                             </div>
                         </header>
                         <div class="stock-quarter-table" th:if="${!quote.companyDetail().recentQuarters().isEmpty()}">
@@ -176,7 +176,7 @@
                         </header>
                         <dl class="stock-finance-summary">
                             <div class="wide"><dt th:text="'산정 기준: ' + ${quote.companyDetail().valuationBasisText()}">가치 산정 기준</dt>
-                                <dd th:class="${quote.valuationDirection()}"
+                                <dd data-price-field="fair-position" th:class="${quote.valuationDirection()}"
                                     th:text="${quote.valuationDirection() == 'up' ? '범위 아래' : (quote.valuationDirection() == 'down' ? '범위 위' : (quote.valuationStatusText() == '산정 전' ? '산정 전' : '범위 안'))}">범위 안</dd>
                             </div>
                         </dl>
@@ -192,8 +192,8 @@
                             <div><dt title="부채 ÷ 순자산 · 낮을수록 재무 안정성이 높음">부채비율</dt><dd th:text="${quote.companyDetail().debtRatioText()}">0%</dd></div>
                             <div><dt title="주당순이익(Earnings Per Share) · 1주당 벌어들이는 순이익">EPS</dt><dd th:text="${quote.companyDetail().earningsPerShareText()}">0원</dd></div>
                             <div><dt title="주당순자산(Book Value Per Share) · 1주당 순자산 가치">BPS</dt><dd th:text="${quote.companyDetail().bookValuePerShareText()}">0원</dd></div>
-                            <div><dt title="주가수익비율(현재가 ÷ EPS)">PER</dt><dd th:text="${quote.companyDetail().priceEarningsRatioText()}">0배</dd></div>
-                            <div><dt title="주가순자산비율(현재가 ÷ BPS)">PBR</dt><dd th:text="${quote.companyDetail().priceBookRatioText()}">0배</dd></div>
+                            <div><dt title="주가수익비율(현재가 ÷ EPS)">PER</dt><dd data-price-field="per" th:text="${quote.companyDetail().priceEarningsRatioText()}">0배</dd></div>
+                            <div><dt title="주가순자산비율(현재가 ÷ BPS)">PBR</dt><dd data-price-field="pbr" th:text="${quote.companyDetail().priceBookRatioText()}">0배</dd></div>
                             <div><dt title="순이익 중 배당으로 지급할 목표 비율">배당성향</dt><dd th:text="${quote.dividendPayoutRatioText()}">0%</dd></div>
                         </dl>
                         <div class="stock-dividend-history" th:if="${quote.companyDetail().dividendHistory() != null}"
@@ -313,7 +313,7 @@
             <p class="stock-section-empty" th:if="${stockTradeHistories.isEmpty() && (activeNpcIpo == null || !activeNpcIpo.subscribed())}">거래내역 없음</p>
         </article>
 
-        <article class="stock-news-panel" data-stock-news-panel>
+        <article th:fragment="newsPanel" class="stock-news-panel" data-stock-news-panel>
             <div class="stock-news-panel-head">
                 <h3>시장 뉴스</h3>
                 <div class="stock-news-panel-actions">
@@ -391,7 +391,7 @@
         </article>
     </div>
 
-    <dialog class="stock-news-dialog" data-stock-news-dialog>
+    <dialog th:fragment="newsDialog" class="stock-news-dialog" data-stock-news-dialog>
         <div class="stock-news-dialog-head">
             <div><span>MARKET NEWS</span><h2 data-stock-news-heading>뉴스 상세</h2></div>
             <div class="stock-news-dialog-actions"><span>Ⅱ 일시정지</span><button class="stock-dialog-close" type="button" data-stock-news-close aria-label="닫기">×</button></div>
@@ -411,7 +411,7 @@
             <dl class="stock-news-impact">
                 <div><dt>결과</dt><dd th:text="${article.resultText()}">확정</dd></div>
                 <div><dt>주가 전망</dt><dd th:text="${article.priceOutlookText()}">주가 전망</dd></div>
-                <div><dt>반영 상태</dt><dd th:text="${article.priceWindowText()}">직접 반영 없음</dd></div>
+                <div><dt>반영 상태</dt><dd data-stock-news-price-window th:text="${article.priceWindowText()}">직접 반영 없음</dd></div>
                 <div th:if="${!article.financialEffectText().isEmpty()}"><dt>재무 반영</dt><dd th:text="${article.financialEffectText()}">재무 반영</dd></div>
             </dl>
             <p th:text="${article.firstParagraph()}">첫 번째 문단</p>
@@ -465,7 +465,7 @@
         </div>
     </dialog>
 
-    <dialog th:if="${activeNpcIpo != null}" class="stock-ipo-dialog" data-stock-ipo-dialog
+    <dialog th:fragment="ipoDialog" th:if="${activeNpcIpo != null}" class="stock-ipo-dialog" data-stock-ipo-dialog
             th:attr="data-ipo-stock-key=${activeNpcIpo.stockKey()},data-offer-price=${activeNpcIpo.offerPrice()},
                      data-allocation-percent=${activeNpcIpo.expectedAllocationPercent()},data-subscription-fee=${activeNpcIpo.subscriptionFee()}">
         <div class="stock-ipo-dialog-head">
@@ -551,8 +551,8 @@
         </div>
         <dl class="stock-summary-primary">
             <div><dt>예수금</dt><dd id="stockRailSecuritiesCash" th:text="${@moneyText.format(player.securitiesCash)}">0원</dd></div>
-            <div><dt>전체 평가금액</dt><dd th:text="${stockHoldingSummary.totalValuationText()}">0원</dd></div>
-            <div><dt>전체 보유 평가손익</dt><dd th:class="${stockHoldingSummary.totalProfit() > 0 ? 'up' : (stockHoldingSummary.totalProfit() < 0 ? 'down' : 'flat')}" th:text="${stockHoldingSummary.totalProfitText()}">0원</dd></div>
+            <div><dt>전체 평가금액</dt><dd data-price-field="holdings-value" th:text="${stockHoldingSummary.totalValuationText()}">0원</dd></div>
+            <div><dt>전체 보유 평가손익</dt><dd data-price-field="holdings-profit" th:class="${stockHoldingSummary.profitDirection()}" th:text="${stockHoldingSummary.totalProfitText()}">0원</dd></div>
         </dl>
         <div class="stock-portfolio-drawer" id="stock-portfolio-drawer" data-stock-portfolio-drawer hidden>
             <div class="stock-portfolio-scopes" role="tablist" aria-label="포트폴리오 범위">
@@ -589,12 +589,12 @@
                  th:attr="data-stock-side-detail=${stock.key()},data-stock-order-context=${stock.key()},data-stock-price=${quote.currentPrice()},data-owned-quantity=${quote.quantity()},data-owned-avg-price=${quote.averagePrice()},data-market-buy-limit=${quote.maxAffordableBuyQuantity()},data-market-buy-available=${quote.availableBuyQuantity()},data-stock-one-share-buy-price=${quote.oneShareBuyPrice()},data-market-sell-limit=${quote.availableSellQuantity()}">
             <header class="stock-side-detail-head">
                 <div><span th:text="${stock.industry()}">업종</span><h3 th:text="${stock.name()}">회사</h3></div>
-                <strong th:text="${quote.currentPriceText()}">0원</strong>
+                <strong data-price-field="current" th:text="${quote.currentPriceText()}">0원</strong>
             </header>
             <dl class="stock-position-summary" th:unless="${stock.key() == 'player-company'}">
                 <div><dt>보유수량</dt><dd th:text="${quote.quantity()} + '주'">0주</dd></div>
                 <div><dt>평균단가</dt><dd th:text="${quote.averagePriceText()}">0원</dd></div>
-                <div><dt>평가손익</dt><dd th:class="${quote.valuationProfit() > 0 ? 'up' : (quote.valuationProfit() < 0 ? 'down' : 'flat')}" th:text="${quote.valuationProfitText()}">0원</dd></div>
+                <div><dt>평가손익</dt><dd data-price-field="position-profit" th:class="${quote.valuationProfit() > 0 ? 'up' : (quote.valuationProfit() < 0 ? 'down' : 'flat')}" th:text="${quote.valuationProfitText()}">0원</dd></div>
             </dl>
             <div class="stock-order-tabs" role="tablist" aria-label="주문 유형" th:unless="${stock.key() == 'player-company'}">
                 <button type="button" class="active" data-stock-order-tab="buy">매수</button>
@@ -736,7 +736,7 @@
                 </ul>
             </section>
             </div>
-            <p class="stock-order-note" th:unless="${stock.key() == 'player-company'}"
+            <p class="stock-order-note" data-price-field="liquidity" th:unless="${stock.key() == 'player-company'}"
                title="예상 결제금액과 예상 평단가는 현재가로 계산합니다. 실제 체결가는 주문 규모에 따른 가격 영향으로 달라질 수 있습니다."
                th:text="'즉시 매수 가능 ' + ${quote.liquidityText()} + ' · 예상 금액은 현재가 기준(가격 영향 별도) · 수수료 0.3%'">유동성 안내</p>
             <section class="stock-owner-company-action" th:if="${stock.key() == 'player-company'}">
@@ -746,7 +746,7 @@
                     <div><dt>상장일</dt><dd th:text="${quote.listingDateText}">1월 1일</dd></div>
                     <div><dt>공모가</dt><dd th:text="${quote.offerPriceText}">0원</dd></div>
                     <div><dt>창업자 보유</dt><dd th:text="${quote.founderSharesText}">0주</dd></div>
-                    <div><dt>창업자 지분가치</dt><dd th:text="${quote.founderMarketValueText}">0원</dd></div>
+                    <div><dt>창업자 지분가치</dt><dd data-price-field="founder-value" th:text="${quote.founderMarketValueText}">0원</dd></div>
                 </dl>
                 <p>자기 회사 주식은 증권계좌에서 매수·매도할 수 없습니다. 기업 운영, 배당과 자본정책은 기업 화면에서 결정합니다.</p>
                 <a href="/main?view=company">기업 화면으로 이동</a>

@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -73,7 +74,19 @@ public class StockIndustryNewsService {
                 .filter(article -> article.getIndustry().equals(industry))
                 .mapToInt(StockNewsArticle::getPriceImpactBasisPoints)
                 .sum();
-        return Math.max(-3.0, Math.min(3.0, totalBasisPoints / 100.0));
+        return priceEffectPercent(totalBasisPoints);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Double> activePriceEffectsByIndustry(Player player) {
+        return activeArticles(player).stream().filter(article -> article.getIndustry() != null)
+                .collect(Collectors.groupingBy(StockNewsArticle::getIndustry,
+                        Collectors.collectingAndThen(Collectors.summingInt(StockNewsArticle::getPriceImpactBasisPoints),
+                                StockIndustryNewsService::priceEffectPercent)));
+    }
+
+    private static double priceEffectPercent(int basisPoints) {
+        return Math.max(-3.0, Math.min(3.0, basisPoints / 100.0));
     }
 
     @Transactional(readOnly = true)

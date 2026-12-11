@@ -9,7 +9,7 @@ export function setupStockEnhancements() {
         return;
     }
 
-    const currentPrice = Number(sideDetail.dataset.stockPrice || 0);
+    const readPrice = () => Number(sideDetail.dataset.stockPrice || 0);
     const ownedQty = Number(sideDetail.dataset.ownedQuantity || 0);
     const ownedAvg = Number(sideDetail.dataset.ownedAvgPrice || 0);
     const buyForm = sideDetail.querySelector("[data-stock-buy-form]");
@@ -27,6 +27,7 @@ export function setupStockEnhancements() {
 
     function updateAvgPreview() {
         if (!avgPreview || !qtyInput) return;
+        const currentPrice = readPrice();
         const addQty = Math.max(0, Math.floor(Number(qtyInput.value || 0)));
         const addFee = (currentPrice > 0 && addQty > 0) ? Math.ceil(addQty * currentPrice * 0.003) : 0;
         const dashRow = (label, value) =>
@@ -74,6 +75,7 @@ export function setupStockEnhancements() {
 
     function updateSellPreview() {
         if (!sellPreview || !sellQtyInput) return;
+        const currentPrice = readPrice();
         const qty = Math.max(0, Math.floor(Number(sellQtyInput.value || 0)));
         const gross = currentPrice * qty;
         const fee = (currentPrice > 0 && qty > 0) ? Math.ceil(gross * 0.003) : 0;
@@ -105,6 +107,10 @@ export function setupStockEnhancements() {
         sellForm.querySelector("[data-stock-order-percent]")?.addEventListener("input", () => window.setTimeout(updateSellPreview, 0));
         updateSellPreview();
     }
+    document.addEventListener("stock-prices-updated", () => {
+        updateAvgPreview();
+        updateSellPreview();
+    });
 
     const limitBox = sideDetail.querySelector("[data-stock-limit-box]");
     if (limitBox) {
@@ -162,6 +168,7 @@ export function setupStockEnhancements() {
 
         function updateLimitSummary() {
             if (!summaryEl || !typeSelect || !priceInput || !limitQtyInput) return;
+            const currentPrice = readPrice();
             const type = typeSelect.value;
             const price = Math.max(0, Math.floor(Number(priceInput.value || 0)));
             const qty = Math.max(0, Math.floor(Number(limitQtyInput.value || 0)));
@@ -177,6 +184,7 @@ export function setupStockEnhancements() {
             btn.addEventListener("click", () => {
                 const [type, pctStr] = String(btn.dataset.limitPreset || "").split(":");
                 const pct = Number(pctStr || 0);
+                const currentPrice = readPrice();
                 if (typeSelect && type) {
                     typeSelect.value = type;
                 }
@@ -218,6 +226,7 @@ export function setupStockEnhancements() {
 
         restoreLimitDraft();
         updateLimitSummary();
+        document.addEventListener("stock-prices-updated", updateLimitSummary);
     }
 
     // 보유종목 상단 헤더 클릭 정렬 (종목·비중 / 수량 / 평가손익 / 평가금액 오름차·내림차순)
@@ -265,13 +274,15 @@ export function setupStockEnhancements() {
             });
         });
         applyHoldingsSort();
+        document.addEventListener("stock-prices-updated", applyHoldingsSort);
     }
 
     // 보유 포트폴리오 요약: 업종별 분산 비중 + 다음 분기 예상 총 배당금 계산
     const divTotalEl = document.querySelector("[data-stock-expected-dividend-total]");
     const sectorMixEl = document.querySelector("[data-stock-sector-mix]");
     const stockRows = document.querySelectorAll(".stock-company-row[data-stock-row]");
-    if ((divTotalEl || sectorMixEl) && stockRows.length > 0) {
+    function refreshPortfolioTotals() {
+        if ((!divTotalEl && !sectorMixEl) || !stockRows.length) return;
         let totalVal = 0;
         let totalExpectedDiv = 0;
         const byIndustry = new Map();
@@ -311,6 +322,8 @@ export function setupStockEnhancements() {
         }
 
     }
+    refreshPortfolioTotals();
+    document.addEventListener("stock-prices-updated", refreshPortfolioTotals);
 }
 
 // 기업 활동·연혁 다이얼로그

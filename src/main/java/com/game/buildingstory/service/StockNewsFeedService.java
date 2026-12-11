@@ -33,7 +33,7 @@ public class StockNewsFeedService {
     }
 
     public boolean hasNewsPublishedToday(Player player) {
-        return articleRepository.existsByPlayerAndPublishedElapsedDays(player, player.getElapsedDays());
+        return articleRepository.hasFeedUpdate(player, player.getElapsedDays());
     }
 
     @Transactional

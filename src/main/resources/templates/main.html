@@ -45,7 +45,7 @@
     <link rel="stylesheet" href="/styles.css?v=auction-dialogue-v6">
     <link rel="stylesheet" href="/workspace-nav.css?v=polish-v2">
     <link rel="stylesheet" href="/screen-pet.css?v=care-v1">
-    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=stock-ux-v23">
+    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=stock-ux-v24">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-reporting.css?v=company-reporting-v3">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company.css?v=theme-switch-v1">
     <link rel="stylesheet" th:if="${!importantSchedule.isEmpty()}" href="/important-schedule.css?v=2">
@@ -198,13 +198,13 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
             </header>
             <dl>
                 <div>
-                    <dt th:text="'종합지수 · ' + ${stockMarketStatus.indexConstituentCount()} + '종목'">종합지수 · 15종목</dt>
-                    <dd th:class="${stockMarketStatus.indexDirection()}"
+                    <dt data-stock-index-label th:text="'종합지수 · ' + ${stockMarketStatus.indexConstituentCount()} + '종목'">종합지수 · 15종목</dt>
+                    <dd data-stock-index-value th:class="${stockMarketStatus.indexDirection()}"
                         th:text="${stockMarketStatus.indexValueText()} + ' · ' + ${stockMarketStatus.indexChangeText()}">1,000.00 · +0.00%</dd>
                 </div>
                 <div>
                     <dt>경기국면</dt>
-                    <dd th:text="${stockMarketStatus.regimeText()}">중립</dd>
+                    <dd data-stock-regime th:text="${stockMarketStatus.regimeText()}">중립</dd>
                 </div>
                 <div>
                     <dt>상승 / 하락 / 보합</dt>
@@ -212,8 +212,8 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                 </div>
                 <div>
                     <dt>시장이슈</dt>
-                    <dd th:if="${stockMarketStatus.hasActiveNews()}" th:class="${stockMarketStatus.activeNewsDirection()}" th:text="${stockMarketStatus.activeNewsText()}">시장 호재 적용중</dd>
-                    <dd th:unless="${stockMarketStatus.hasActiveNews()}" class="flat">없음</dd>
+                    <dd data-stock-issue th:class="${stockMarketStatus.hasActiveNews() ? stockMarketStatus.activeNewsDirection() : 'flat'}"
+                        th:text="${stockMarketStatus.hasActiveNews() ? stockMarketStatus.activeNewsText() : '없음'}">없음</dd>
                 </div>
             </dl>
         </section>
@@ -278,6 +278,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=0.4.5-tick-fix"></script>
+<script type="module" src="/app.js?v=0.4.7"></script>
 </body>
 </html>

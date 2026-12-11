@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
@@ -91,9 +92,18 @@ public class StockCompanyNewsService {
 
     @Transactional(readOnly = true)
     public double activePriceEffectPercent(Player player, String stockKey) {
-        List<StockNewsArticle> active = activeArticles(player).stream()
-                .filter(article -> stockKey.equals(article.getStockKey()))
-                .toList();
+        return priceEffectPercent(activeArticles(player).stream()
+                .filter(article -> stockKey.equals(article.getStockKey())).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Double> activePriceEffectsByStock(Player player) {
+        return activeArticles(player).stream().filter(article -> article.getStockKey() != null)
+                .collect(Collectors.groupingBy(StockNewsArticle::getStockKey,
+                        Collectors.collectingAndThen(Collectors.toList(), StockCompanyNewsService::priceEffectPercent)));
+    }
+
+    private static double priceEffectPercent(List<StockNewsArticle> active) {
         int normalBasisPoints = active.stream()
                 .filter(article -> !article.isSpecialEvent())
                 .mapToInt(StockNewsArticle::getPriceImpactBasisPoints)

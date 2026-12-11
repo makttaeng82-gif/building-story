@@ -14,6 +14,7 @@ import java.util.List;
  */
 @Service
 public class DailyGameOrchestrator {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(DailyGameOrchestrator.class);
     private final List<DailyGameProcessor> processors;
 
     public DailyGameOrchestrator(List<DailyGameProcessor> processors) {
@@ -28,7 +29,10 @@ public class DailyGameOrchestrator {
         String notice = "";
 
         for (DailyGameProcessor processor : processors) {
+            long started = System.nanoTime();
             DailyProcessResult result = processor.process(context);
+            LOG.debug("tick day={} stage={} us={}", player.getElapsedDays(), processor.getClass().getSimpleName(),
+                    (System.nanoTime() - started) / 1000);
             notice = appendNotice(notice, result.notice());
             if (result.shouldStop()) {
                 return new DailyProcessResult(notice, result.terminalSignal());

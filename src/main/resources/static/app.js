@@ -1,6 +1,7 @@
 import { setupStockChart } from "./stock-chart.js?v=20";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
-import { setupStockEnhancements } from "./stock-enhancements.js?v=6";
+import { setupStockEnhancements } from "./stock-enhancements.js?v=7";
+import { refreshStockPrices } from "./stock-price-refresh.js?v=2";
 import { setupUiInteractions } from "./app-ui.js?v=auction-dialogue-v4";
 import { setupAchievements } from "./achievements.js";
 import { setupGameToasts } from "./game-toasts.js?v=2";
@@ -11,7 +12,7 @@ import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosph
 import { setupScreenPet } from "./screen-pet.js?v=12";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=important-schedule-v2";
 import { playAnnualFanfareSound, playAuctionSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=8";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.5";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
 
 /*
  * app.js는 서버가 렌더링한 HTML 위에 상호작용을 붙이는 파일이다.
@@ -302,6 +303,16 @@ function setupStockPortfolioDrawer() {
         industrySelect.addEventListener("change", renderIndustry);
         renderIndustry();
     }
+    document.addEventListener("stock-prices-updated", (event) => {
+        const quotes = event.detail;
+        for (const row of rows) {
+            const quote = quotes.get(row.key);
+            row.price = quote.price;
+            row.yieldPct = quote.dividendYield ?? 0;
+        }
+        renderStock();
+        renderIndustry();
+    });
 
     const scopeKey = "buildingStory.stockPortfolioScope";
     const setScope = (scope) => {
@@ -892,6 +903,11 @@ function setupStockPanel() {
             ? savedSort : "default";
         persistSort();
         applySort();
+        panel.addEventListener("stock-prices-updated", () => {
+            const scrollTop = list.scrollTop;
+            applySort();
+            list.scrollTop = scrollTop;
+        });
         sortSelect.addEventListener("change", () => {
             persistSort();
             if (sortSelect.value === "default") list.append(...rows);
@@ -910,9 +926,10 @@ function setupStockPanel() {
 
 setupStockPanel();
 
-setupStockChart({ onNewsOpen: syncGamePauseState });
-document.querySelector("[data-stock-chart-detach]")?.addEventListener("click", (event) => {
-    const stockKey = event.currentTarget.closest("[data-stock-detail]").dataset.stockDetail;
+let disposeStockChart = setupStockChart({ onNewsOpen: syncGamePauseState });
+document.querySelector("[data-stock-detail]")?.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-stock-chart-detach]")) return;
+    const stockKey = event.currentTarget.dataset.stockDetail;
     const url = new URL("/stocks/chart-window", window.location.origin);
     url.searchParams.set("stockKey", stockKey);
     const popup = window.open(url, `stockChart-${document.body.dataset.shortcutPlayer}`, "popup,width=940,height=670");
@@ -1028,11 +1045,6 @@ function setupStockIpoDialog() {
         updatePreview();
         syncGamePauseState();
     });
-    followScheduleLink((target) => {
-        if (target !== "notice-ipo") return false;
-        if (!dialog.open) openButton.click();
-        return true;
-    });
     closeButtons.forEach((button) => button.addEventListener("click", () => dialog.close()));
     dialog.addEventListener("click", (event) => {
         if (event.target === dialog) dialog.close();
@@ -1048,6 +1060,13 @@ function setupStockIpoDialog() {
 }
 
 setupStockIpoDialog();
+followScheduleLink((target) => {
+    if (target !== "notice-ipo") return false;
+    const button = document.querySelector("[data-stock-ipo-open]");
+    if (!button) return false;
+    if (!document.querySelector("[data-stock-ipo-dialog][open]")) button.click();
+    return true;
+});
 
 function followScheduleLink(open) {
     const follow = () => {
@@ -3204,7 +3223,7 @@ function updateMarketCountdown(countdown, elapsedDays) {
 }
 
 async function applySoftTick(result) {
-    // 가격 갱신이 없는 날은 전체 문서를 다시 받지 않고 날짜와 시장 갱신 상태만 바꾼다.
+    // 날짜와 시세를 갱신해도 주문 폼은 교체하지 않는다.
     if (result.elapsedDays != null) {
         document.body.dataset.elapsedDays = String(result.elapsedDays);
     }
@@ -3253,6 +3272,23 @@ async function applySoftTick(result) {
         const statusBar = document.querySelector(".stock-update-status i b");
         if (statusBar) {
             statusBar.style.width = `${status.progressPercent}%`;
+        }
+    }
+    if (result.stockPriceRefresh || result.stockNewsRefresh) {
+        try {
+            const quotes = await refreshStockPrices(result, () => disposeStockChart?.(), () => navigating);
+            if (!quotes) return;
+            if (result.stockNewsRefresh) {
+                setupStockNewsPanel();
+                setupStockIpoDialog();
+            }
+            disposeStockChart = setupStockChart({ onNewsOpen: syncGamePauseState });
+            updateStockTradeEstimates();
+            stockPanel.dispatchEvent(new CustomEvent("stock-prices-updated", { bubbles: true, detail: quotes }));
+        } catch (error) {
+            console.warn("Stock price refresh failed", error);
+            if (!navigating) finishDayNavigation(result);
+            return;
         }
     }
     const cooldownExpired = updateMarketCountdown(result.marketCountdown, result.elapsedDays);

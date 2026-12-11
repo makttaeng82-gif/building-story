@@ -33,6 +33,7 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class StockService {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(StockService.class);
     /*
      * StockService는 주식 컨텐츠의 서버 규칙을 담당한다.
      *
@@ -190,6 +191,7 @@ public class StockService {
     }
 
     public void processPriceUpdates(Player player) {
+        long started = System.nanoTime();
         // 모든 종목의 가격은 같은 날 한 번에 갱신된다. 일부 종목만 갱신되면 차트 기준일이 어긋난다.
         if (!player.isStockContentUnlocked()) {
             return;
@@ -199,17 +201,24 @@ public class StockService {
         if (player.getElapsedDays() - lastUpdateDay < UPDATE_INTERVAL_DAYS) {
             return;
         }
+        long ready = System.nanoTime();
         StockMarketRegimeService.MarketPulse marketPulse = stockMarketRegimeService.currentPulse(player);
         double marketEffectPercent = marketPulse.effectPercent()
                 + stockMarketNewsService.activePriceEffectPercent(player);
         Map<String, ListedCompany> companies = listedCompanyService.companiesByStockKey(player);
+        var industryEffects = stockIndustryNewsService.activePriceEffectsByIndustry(player);
+        var companyEffects = stockCompanyNewsService.activePriceEffectsByStock(player);
         stockUniverseService.stocks(player).forEach(
                 stock -> appendNextHistory(player, stock, companies.get(stock.key()), marketEffectPercent,
+                        industryEffects.getOrDefault(stock.industry(), 0.0) * stock.industryBeta(),
+                        companyEffects.getOrDefault(stock.key(), 0.0),
                         marketPulse.regime()));
+        long candles = System.nanoTime();
         stockLiquidityService.refreshAll(player);
         stockMarketIndexService.recordCurrent(player);
         stockMarketRegimeService.recordQuarterExposure(player);
         StockMarketRegimeService.RegimeTransition transition = stockMarketRegimeService.advance(player);
+        long market = System.nanoTime();
         stockMarketNewsService.afterPriceUpdate(player, transition);
         stockIndustryNewsService.afterPriceUpdate(player);
         stockCompanyNewsService.afterPriceUpdate(player);
@@ -218,6 +227,10 @@ public class StockService {
         companySpecialEventService.afterPriceUpdate(player);
         companyMilestoneService.afterPriceUpdate(player);
         productLifecycleService.afterPriceUpdate(player);
+        LOG.debug(
+                "stock tick day={} setupUs={} candlesUs={} marketUs={} newsAndCompanyUs={}",
+                player.getElapsedDays(), (ready - started) / 1000, (candles - ready) / 1000,
+                (market - candles) / 1000, (System.nanoTime() - market) / 1000);
     }
 
     @Transactional(readOnly = true)
@@ -658,10 +671,11 @@ public class StockService {
     }
 
     private void appendNextHistory(Player player, StockSpec stock, ListedCompany company,
-                                    double marketEffectPercent, StockMarketRegime regime) {
+                                    double marketEffectPercent, double industryPercent, double companyPercent,
+                                    StockMarketRegime regime) {
         // 실적 충격은 시가 갭으로, 나머지 요인은 5일 동안의 가격 경로로 반영한다.
-        StockPriceHistory latest = stockPriceHistoryRepository.findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stock.key())
-                .orElseGet(() -> stockPriceHistoryRepository.save(new StockPriceHistory(
+        var recent = stockPriceHistoryRepository.findTop3ByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stock.key());
+        StockPriceHistory latest = recent.isEmpty() ? stockPriceHistoryRepository.save(new StockPriceHistory(
                         player,
                         stock.key(),
                         stock.basePrice(),
@@ -669,15 +683,12 @@ public class StockService {
                         stock.basePrice(),
                         stock.basePrice(),
                         initialVolume(stock)
-                )));
+                )) : recent.getFirst();
         // 신규상장 첫 봉을 같은 시장 갱신일에 만든 경우 두 번째 봉을 중복 생성하지 않는다.
         if (latest.getElapsedDays() >= player.getElapsedDays()) {
             return;
         }
-        double industryPercent = stockIndustryNewsService.activePriceEffectPercent(player, stock.industry())
-                * stock.industryBeta();
-        double companyPercent = stockCompanyNewsService.activePriceEffectPercent(player, stock.key());
-        double trendPercent = trendEffectPercent(player, stock);
+        double trendPercent = trendEffectPercent(recent);
         StockFinancialDataService.PriceSignal signal =
                 stockFinancialDataService.consumePriceSignal(player, stock, company);
         StockPriceModel.Result result = stockPriceModel.calculate(new StockPriceModel.Input(
@@ -729,8 +740,7 @@ public class StockService {
                 .orElse(player.getElapsedDays());
     }
 
-    private double trendEffectPercent(Player player, StockSpec stock) {
-        List<StockPriceHistory> recentRows = stockPriceHistoryRepository.findTop3ByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stock.key());
+    private double trendEffectPercent(List<StockPriceHistory> recentRows) {
         long risingCount = recentRows.stream()
                 .filter(row -> row.getClosePrice() > row.getOpenPrice())
                 .count();

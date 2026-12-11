@@ -1,0 +1,31 @@
+<section th:fragment="panel" data-stock-price-update
+         th:attr="data-stock-key=${quote.stock().key()},data-stock-price=${quote.currentPrice()},
+                  data-market-buy-limit=${quote.maxAffordableBuyQuantity()},data-market-buy-available=${quote.availableBuyQuantity()},
+                  data-stock-one-share-buy-price=${quote.oneShareBuyPrice()},data-market-sell-limit=${quote.availableSellQuantity()}">
+    <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${quote.stock()})}"></header>
+    <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
+    <th:block th:if="${includeNews}">
+        <div th:replace="~{fragments/main-stock-panel :: activeNewsStrip}"></div>
+        <article th:replace="~{fragments/main-stock-panel :: newsPanel}"></article>
+        <dialog th:replace="~{fragments/main-stock-panel :: newsDialog}"></dialog>
+        <dialog th:replace="~{fragments/main-stock-panel :: ipoDialog}"></dialog>
+    </th:block>
+    <template>
+        <span data-price-field="current" th:text="${quote.currentPriceText()}"></span>
+        <span data-price-field="cap" th:text="${quote.marketCapText()}"></span>
+        <span data-price-field="change" th:class="${quote.changeDirection()}" th:text="${quote.changePercentText()}"></span>
+        <span data-price-field="fair-value" th:text="${quote.fairValueRangeText()}"></span>
+        <span data-price-field="fair-position" th:class="${quote.valuationDirection()}"
+              th:text="${quote.valuationDirection() == 'up' ? '범위 아래' : (quote.valuationDirection() == 'down' ? '범위 위' : (quote.valuationStatusText() == '산정 전' ? '산정 전' : '범위 안'))}"></span>
+        <span data-price-field="earnings-date" th:text="${quote.nextEarningsText()}"></span>
+        <span data-price-field="per" th:text="${quote.companyDetail().priceEarningsRatioText()}"></span>
+        <span data-price-field="pbr" th:text="${quote.companyDetail().priceBookRatioText()}"></span>
+        <span data-price-field="position-profit" th:class="${quote.valuationProfit() > 0 ? 'up' : (quote.valuationProfit() < 0 ? 'down' : 'flat')}" th:text="${quote.valuationProfitText()}"></span>
+        <span data-price-field="liquidity" th:text="'즉시 매수 가능 ' + ${quote.liquidityText()} + ' · 예상 금액은 현재가 기준(가격 영향 별도) · 수수료 0.3%'"></span>
+        <span data-price-field="holdings-value" th:text="${stockPriceHoldings.totalValuationText()}"></span>
+        <span data-price-field="holdings-profit" th:class="${stockPriceHoldings.profitDirection()}" th:text="${stockPriceHoldings.totalProfitText()}"></span>
+        <span data-price-field="founder-value" th:text="${quote.founderMarketValueText()}"></span>
+        <script type="application/json" data-price-rows th:inline="javascript">/*[[${stockPriceRows}]]*/ []</script>
+        <script th:unless="${includeNews}" type="application/json" data-price-news th:inline="javascript">/*[[${stockPriceNews}]]*/ []</script>
+    </template>
+</section>

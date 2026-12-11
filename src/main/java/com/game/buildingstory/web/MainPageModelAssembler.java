@@ -4,6 +4,7 @@ import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.service.GameService;
+import com.game.buildingstory.service.StockQuoteView;
 import com.game.buildingstory.service.TitleService;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
@@ -48,6 +49,18 @@ public class MainPageModelAssembler {
         this.companyEventChainService = companyEventChainService;
         this.companyMilestoneService = companyMilestoneService;
         this.productLifecycleService = productLifecycleService;
+    }
+
+    void addStockNews(Player player, StockQuoteView quote, Model model) {
+        var articles = gameService.stockNewsArticles(player);
+        var stock = quote.stock();
+        model.addAttribute("stockNewsArticles", articles);
+        model.addAttribute("selectedStockActiveNews", articles.stream()
+                .filter(article -> article.active() && ("market".equals(article.category())
+                        || ("industry".equals(article.category()) && stock.industry().equals(article.industry()))
+                        || stock.key().equals(article.stockKey())))
+                .limit(3).toList());
+        model.addAttribute("activeNpcIpo", gameService.activeNpcIpoSubscription(player).orElse(null));
     }
 
     public void addMainPageAttributes(
@@ -132,15 +145,7 @@ public class MainPageModelAssembler {
                     .findFirst()
                     .orElseGet(() -> stockQuotes.get(0).stock().key());
             var selectedStockQuote = gameService.selectedStockQuote(player, selectedStockKey);
-            var stockNewsArticles = gameService.stockNewsArticles(player);
-            var selectedStock = selectedStockQuote.stock();
-            var selectedStockActiveNews = stockNewsArticles.stream()
-                    .filter(com.game.buildingstory.service.StockNewsArticleView::active)
-                    .filter(article -> "market".equals(article.category())
-                            || ("industry".equals(article.category()) && selectedStock.industry().equals(article.industry()))
-                            || (selectedStock.key().equals(article.stockKey())))
-                    .limit(3)
-                    .toList();
+            addStockNews(player, selectedStockQuote, model);
             Set<String> newListingKeys = gameService.newNpcListingKeys(player);
             model.addAttribute("stockQuotes", stockQuotes);
             model.addAttribute("newListingKeys", newListingKeys);
@@ -165,16 +170,13 @@ public class MainPageModelAssembler {
             model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, selectedStockKey));
             model.addAttribute("companyProducts", companyProducts);
             model.addAttribute("companyProductSummary", productSummary);
-            model.addAttribute("selectedStockActiveNews", selectedStockActiveNews);
             model.addAttribute("stockRisingCount", stockQuotes.stream().filter(quote -> quote.changePercent() > 0).count());
             model.addAttribute("stockFallingCount", stockQuotes.stream().filter(quote -> quote.changePercent() < 0).count());
             model.addAttribute("stockFlatCount", stockQuotes.stream().filter(quote -> quote.changePercent() == 0).count());
             model.addAttribute("stockMarketStatus", gameService.stockMarketStatus(player));
-            model.addAttribute("stockNewsArticles", stockNewsArticles);
             model.addAttribute("stockChartMonth", GameCalendar.monthIndex(player.getElapsedDays()));
             model.addAttribute("stockTradeHistories", gameService.stockTradeHistories(player));
             model.addAttribute("stockHoldingSummary", gameService.stockHoldingSummary(player, stockQuotes));
-            model.addAttribute("activeNpcIpo", gameService.activeNpcIpoSubscription(player).orElse(null));
             model.addAttribute("stockLimitOrders", stockLimitOrderService.ordersForPlayer(player));
             model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
             model.addAttribute("stockPortfolioStats", gameService.stockPortfolioStats(player));

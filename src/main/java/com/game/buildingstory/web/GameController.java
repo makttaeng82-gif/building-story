@@ -197,6 +197,50 @@ public class GameController {
         return "stock-chart-window";
     }
 
+    @GetMapping(value = "/stocks/price-panel", produces = "text/html")
+    public String stockPricePanel(@RequestParam String stockKey, @RequestParam(defaultValue = "false") boolean news,
+                                  HttpSession session,
+                                  HttpServletResponse response, Model model) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        var player = gameService.player(playerId);
+        if (!player.isStorySeen() || !gameService.stockContentUnlocked(player)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        var quote = gameService.selectedStockQuote(player, stockKey);
+        if (!stockKey.equals(quote.stock().key())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        var quotes = gameService.stockListQuotes(player);
+        var holdings = gameService.stockHoldingSummary(player, quotes);
+        response.setHeader("Cache-Control", "no-store");
+        model.addAttribute("quote", quote);
+        model.addAttribute("viewMode", "stocks");
+        model.addAttribute("stockChartMonth", GameCalendar.monthIndex(player.getElapsedDays()));
+        model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, stockKey));
+        model.addAttribute("companyChainStage", companyEventChainService.stageText(player, stockKey));
+        model.addAttribute("stockPriceRows", quotes.stream().map(row -> new StockPriceRow(
+                row.stock().key(), row.currentPrice(), row.currentPrice() * row.stock().issuedShares(),
+                row.marketCapText(), row.changePercent(), row.changePercentText(), row.changeDirection(),
+                row.stock().idiosyncraticVolatilityPercent(), row.projectedDividendYield(), row.quantity(),
+                row.valuationProfit(), row.valuationProfitText(), row.valuationText(),
+                row.portfolioWeightPercent(holdings.totalValuation()))).toList());
+        model.addAttribute("stockPriceHoldings", holdings);
+        model.addAttribute("includeNews", news);
+        if (news) {
+            mainPageModelAssembler.addStockNews(player, quote, model);
+        } else {
+            model.addAttribute("stockPriceNews", gameService.stockNewsArticles(player).stream()
+                    .map(article -> new StockPriceNews(article.id(), article.active(), article.activeBadgeText(),
+                            article.impactShortText(), article.priceWindowText())).toList());
+        }
+        return "fragments/stock-price-update :: panel";
+    }
+
+    public record StockPriceRow(String key, long price, long cap, String capText, double change, String changeText,
+                                String direction, double volatility, Double dividendYield, long quantity, long profit,
+                                String profitText, String valuationText, int weight) {}
+
+    public record StockPriceNews(long id, boolean active, String badge, String impact, String window) {}
+
     @GetMapping("/asset-flow")
     public String assetFlow(HttpSession session, Model model) {
         Long playerId = currentPlayerId(session);
@@ -897,14 +941,29 @@ public class GameController {
         var player = gameService.player(playerId);
         boolean marketRefresh = cityView && (beforeOfferRefreshDay != player.getNextOfferRefreshDay()
                 || beforeCash != player.getCash());
-        boolean refresh = !result.notice().isBlank() || result.shouldStop()
-                || beforeReputation != player.getReputation()
-                || (player.isStockContentUnlocked() && beforeMarketDay != gameService.lastStockMarketUpdateDay(player))
-                || (stockView && (beforeQuarter != com.game.buildingstory.service.FiscalQuarter.currentPeriodIndex(player)
-                        || gameService.hasStockNewsPublishedToday(player)));
+        var refreshReasons = new java.util.ArrayList<String>();
+        if (!result.notice().isBlank()) refreshReasons.add("notice");
+        if (result.shouldStop()) refreshReasons.add(result.terminalSignal().startsWith("AUCTION:") ? "auction" : "event");
+        if (beforeReputation != player.getReputation()) refreshReasons.add("reputation");
+        boolean stockPriceUpdated = player.isStockContentUnlocked() && beforeMarketDay != gameService.lastStockMarketUpdateDay(player);
+        if (stockPriceUpdated) {
+            if ((!cityView && !stockView) || !refreshReasons.isEmpty() || !beforePlayer.isStockContentUnlocked()
+                    || gameService.pendingNpcIpoResult(player).isPresent()
+                    || (cityView && hasCityControlsAffectedByTime(player, beforeMarketDay))) {
+                refreshReasons.add("stock-price");
+            }
+        }
+        if (stockView && beforeQuarter != com.game.buildingstory.service.FiscalQuarter.currentPeriodIndex(player)) {
+            refreshReasons.add("quarter");
+        }
+        boolean refresh = !refreshReasons.isEmpty();
         java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("notice", result.notice());
         body.put("refresh", refresh);
+        body.put("refreshReasons", refreshReasons);
+        body.put("stockPriceUpdated", stockPriceUpdated);
+        body.put("stockPriceRefresh", stockView && stockPriceUpdated && !refresh);
+        body.put("stockNewsRefresh", stockView && !refresh && gameService.hasStockNewsPublishedToday(player));
         body.put("elapsedDays", player.getElapsedDays());
         body.put("dateText", player.getCurrentDateText());
         body.put("cash", moneyText.format(player.getCash()));
@@ -930,6 +989,19 @@ public class GameController {
         }
         return body;
     }
+
+    private boolean hasCityControlsAffectedByTime(Player player, int lastMarketDay) {
+        int today = player.getElapsedDays();
+        int previous = Math.max(0, lastMarketDay);
+        // Ordinary quote changes are not displayed on the city screen, but dated city controls still need fresh markup.
+        if (player.isEmployed() && previous <= 30) return true;
+        return gameService.ownedBuildings(player).stream().anyMatch(building ->
+                building.isRepairRequested() || building.hasMoveOutNotice() || building.isReconstructionActive()
+                || building.hasSpecialLeaseOffer(previous) || building.hasSpecialLeaseOffer(today)
+                || building.tenantProtectedDaysLeft(previous) > 0 || building.rentAdjustCooldownDaysLeft(previous) > 0
+                || building.agingStage(previous) != building.agingStage(today));
+    }
+
     @PostMapping("/events/{eventId}/complete")
     public String completeEvent(@PathVariable long eventId, HttpSession session) {
         Long playerId = currentPlayerId(session);

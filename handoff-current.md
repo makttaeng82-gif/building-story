@@ -1,10 +1,10 @@
 # Current Handoff
 
-기준: 2026-12-11 · `v0.4.5` · 배포 브랜치 `codex/economy-rebalance`.
+기준: 2026-12-11 · `v0.4.6` · 배포 브랜치 `codex/economy-rebalance`.
 
 ## 먼저 읽을 문서
 
-- [0.4.5 패치노트](docs/RELEASE_NOTES_v0.4.5.md): 주식 뉴스, 배당 공시·차트, 기업 정보 변경.
+- [0.4.6 패치노트](docs/RELEASE_NOTES_v0.4.6.md): 날짜 진행 부분 갱신, 주문 가격 확인, 매물 패널 갱신.
 - [게임 기능과 코드 위치](docs/GAMEPLAY_AND_UI_HANDOFF.md): 기능별 구현 진입점.
 - [Windows 로컬판](docs/windows-local-game.md): 실행·세이브 이전·배포.
 - [콘텐츠 설계](docs/content-design/), [서비스 구조 요약](docs/service-logic/).

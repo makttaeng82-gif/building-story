@@ -503,7 +503,108 @@
     border-top: 1px solid var(--line);
 }
 .view-city .market-buy-price span { color: var(--muted); font-size: 12px; }
-.view-city .market-buy-price strong { color: var(--ink); font-size: 17px; }
+.view-city .market-buy-price strong {
+    color: var(--ink);
+    font-size: 17px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.view-city .market-loan-summary {
+    display: grid;
+    gap: 2px;
+    margin: 5px 0 2px;
+    color: var(--muted);
+    font-size: 11px;
+}
+.view-city .market-loan-summary > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+.view-city .market-loan-summary dt { color: var(--muted); }
+.view-city .market-loan-summary dd {
+    margin: 0;
+    color: var(--ink);
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.view-city .market-loan-shortage {
+    display: grid;
+    gap: 3px;
+}
+.view-city .market-loan-shortage > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}
+.view-city .market-loan-shortage dt { white-space: nowrap; }
+.view-city .market-loan-shortage dd {
+    margin: 0;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.view-city .market-purchase-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 2px 0 0;
+    padding: 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--city-radius);
+    background: var(--panel);
+}
+.view-city .market-purchase-preview > div,
+.view-city .loan-repay-preview > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--line);
+}
+.view-city .market-purchase-preview > div:last-child,
+.view-city .loan-repay-preview > div:last-child { border-bottom: 0; }
+.view-city .market-purchase-preview dt,
+.view-city .loan-repay-preview dt {
+    min-width: 0;
+    color: var(--muted);
+    font-size: 10.5px;
+    line-height: 1.35;
+    white-space: normal;
+    word-break: keep-all;
+}
+.view-city .market-purchase-preview dd,
+.view-city .loan-repay-preview dd {
+    margin: 0;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.view-city .market-purchase-preview dd.shortfall,
+.view-city .loan-repay-preview dd.shortfall { color: var(--red); }
+.view-city .market-purchase-note {
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.4;
+}
+.view-city .loan-repay-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+    padding: 8px;
+    border-radius: var(--city-radius);
+    background: var(--panel);
+}
 
 .view-city .city-info-grid,
 .view-city .city-info-grid .shop-split-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -521,6 +622,13 @@
     background: var(--city-tint);
 }
 .view-city .city-loan-highlight dd { color: var(--ink); font-size: 22px; }
+.view-city .city-loan-highlight dd,
+.view-city .city-loan-stats dd,
+.view-city .loan-row-meta span {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
+}
 .view-city .city-loan-stats { margin: 4px 0 10px; background: transparent; }
 .view-city .city-empty { margin: 0; padding: 8px 0 0; color: var(--muted); font-size: 13px; }
 .view-city .city-info-grid summary {
@@ -583,6 +691,41 @@
     font-size: 13px;
 }
 .view-city .city-shop-action button { min-width: 62px; padding-inline: 8px; }
+.view-city .city-gift-item { grid-template-columns: 44px minmax(0, 1fr); }
+.view-city .city-gift-item .city-shop-action {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48px 44px 62px;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: initial;
+}
+.view-city .city-gift-item .city-shop-action strong {
+    grid-column: 1 / -1;
+    margin: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.view-city .city-gift-item [data-buy-max] { min-width: 44px; }
+.view-city .gift-purchase-summary {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 3px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    overflow-wrap: normal;
+    word-break: keep-all;
+}
+.view-city .gift-summary-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: baseline;
+    gap: 8px;
+}
+.view-city .gift-summary-row strong {
+    white-space: nowrap;
+    text-align: right;
+}
 .view-city .city-shop-action .quantity-input {
     width: 48px;
     min-height: 34px;
@@ -782,8 +925,6 @@
     .view-city .skyline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .view-city .city-info-grid .donation-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .view-city .city-shop-item { grid-template-columns: 44px minmax(0, 1fr) minmax(78px, auto); }
-    .view-city .city-gift-item { grid-template-columns: 44px minmax(0, 1fr); }
-    .view-city .city-gift-item .city-shop-action { grid-column: 2; justify-content: flex-start; }
     .view-city .city-shop-action strong { overflow-wrap: anywhere; }
 }
 

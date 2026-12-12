@@ -6,7 +6,11 @@ package com.game.buildingstory.service.time;
  * <p>notice는 정산 결과처럼 다음 단계와 합칠 수 있는 문장이다. terminalSignal은
  * EVENT 또는 AUCTION 화면을 즉시 열어야 하는 신호이므로 이후 단계를 실행하지 않는다.</p>
  */
-public record DailyProcessResult(String notice, String terminalSignal) {
+public record DailyProcessResult(String notice, String terminalSignal, String secretaryPayrollNotice) {
+    public DailyProcessResult(String notice, String terminalSignal) {
+        this(notice, terminalSignal, "");
+    }
+
     public static DailyProcessResult continueWith(String notice) {
         return new DailyProcessResult(notice == null ? "" : notice, "");
     }

@@ -1,5 +1,8 @@
 package com.game.buildingstory.web;
 
+import java.math.BigInteger;
+import java.util.Locale;
+
 import org.springframework.stereotype.Component;
 
 @Component("moneyText")
@@ -37,5 +40,39 @@ public class MoneyText {
             builder.append(amount);
         }
         return builder.append("원").toString();
+    }
+
+    public String formatKoreanExact(long amount) {
+        BigInteger remaining = BigInteger.valueOf(amount);
+        String sign = remaining.signum() < 0 ? "-" : "";
+        remaining = remaining.abs();
+
+        BigInteger[] scales = {
+                BigInteger.valueOf(1_000_000_000_000L),
+                BigInteger.valueOf(100_000_000L),
+                BigInteger.valueOf(10_000L)
+        };
+        String[] units = {"조", "억", "만"};
+        StringBuilder text = new StringBuilder(sign);
+        for (int index = 0; index < scales.length; index++) {
+            BigInteger[] group = remaining.divideAndRemainder(scales[index]);
+            if (group[0].signum() > 0) {
+                if (text.length() > sign.length()) {
+                    text.append(' ');
+                }
+                text.append(String.format(Locale.ROOT, "%,d", group[0])).append(units[index]);
+            }
+            remaining = group[1];
+        }
+
+        if (remaining.signum() > 0 || text.length() == sign.length()) {
+            if (text.length() > sign.length()) {
+                text.append(' ');
+            }
+            text.append(String.format(Locale.ROOT, "%,d원", remaining));
+        } else {
+            text.append('원');
+        }
+        return text.toString();
     }
 }

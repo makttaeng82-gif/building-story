@@ -71,6 +71,7 @@ import com.game.buildingstory.service.StockMarketRegime;
 import com.game.buildingstory.service.StockMarketRegimeService;
 import com.game.buildingstory.repo.OwnedLuxuryItemRepository;
 import com.game.buildingstory.web.SessionKeys;
+import jakarta.persistence.EntityManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
@@ -281,6 +282,9 @@ class BuildingStoryApplicationTests {
 	private JdbcTemplate jdbcTemplate;
 
 	@Autowired
+	private EntityManager entityManager;
+
+	@Autowired
 	private MockMvc mockMvc;
 
 	@Autowired
@@ -321,6 +325,93 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	void contextLoads() {
+	}
+
+	@Test
+	@Transactional
+	void cityShowsPurchaseAndRepaymentPreviews() throws Exception {
+		Player player = playerRepository.save(new Player("purchase-repayment-preview-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.setReputationForTest(10_000);
+		player.addCash(48_000_000L);
+		ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", "대출 미리보기 담보", "대출 미리보기 담보 건물", 1_000_000_000L, 1_000_000_000L, 0L, 0));
+		buildingOfferRepository.save(new BuildingOffer(
+				player, "청주", 1, "원룸", "매입 미리보기 원룸", 30_000_000L, 200_000L, 4, ValuationStatus.FAIR));
+		buildingOfferRepository.save(new BuildingOffer(
+				player, "청주", 2, "오피스텔", "부족액 미리보기 오피스텔", 100_000_000L, 600_000L, 4, ValuationStatus.FAIR));
+		buildingOfferRepository.save(new BuildingOffer(
+				player, "청주", 3, "상가", "대출 현금 부족 미리보기 상가", 500_000_000L, 100_000L, 4, ValuationStatus.FAIR));
+		loanRepository.save(new Loan(player, 18_000_000L));
+		loanRepository.save(new Loan(player, 100_000_000L));
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		String html = mockMvc.perform(get("/main").param("view", "city").session(session))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+		assertThat(html).contains(
+				"월 예상 순임대수익", "대출 월 이자", "대출 구매 후 월 현금흐름", "순임대수익률",
+				"현금 구매 후 잔액", "대출 구매 후 잔액", "상환 후 현금 잔액", "상환 부족액", "월 이자 절감",
+				"입주 전 임대수익 0원");
+		assertThat(html).contains("13만 5,000원", "9만 6,000원", "3만 9,000원", "5.3%");
+		assertThat(html).contains("6,200만원", "2,000만원", "40만원",
+				"부족 2,150만원", "부족 4억 1,343만 7,500원");
+	}
+
+	@Test
+	@Transactional
+	void cashPurchaseAtExactCostShowsZeroBalanceAndSucceeds() throws Exception {
+		Player player = playerRepository.save(new Player("exact-cash-purchase-test", "hash"));
+		player.setReputationForTest(1_000);
+		BuildingOffer offer = buildingOfferRepository.save(new BuildingOffer(
+				player, "청주", 1, "원룸", "정확 금액 구매 원룸", 30_000_000L, 200_000L, 4, ValuationStatus.FAIR));
+		player.addCash(offer.cashForPurchase() - player.getCash());
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		String marketHtml = mockMvc.perform(get("/market/current").session(session))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		var cashButton = java.util.regex.Pattern.compile("<button type=\"submit\"([^>]*)>현금구매</button>")
+				.matcher(marketHtml);
+
+		assertThat(marketHtml).contains("3,000만원", "45만원", "현금 구매 후 잔액", "0원");
+		assertThat(cashButton.find()).isTrue();
+		assertThat(cashButton.group(1)).doesNotContain("disabled");
+		assertThat(gameService.buyOffer(player.getId(), offer.getId(), false)).isEqualTo("현금구매 완료");
+		assertThat(player.getCash()).isZero();
+	}
+
+	@Test
+	@Transactional
+	void loanPurchaseIsRejectedWhenAvailableLimitIsInsufficient() {
+		Player player = playerRepository.save(new Player("loan-limit-server-test", "hash"));
+		player.setReputationForTest(1_000);
+		player.addCash(10_000_000L);
+		BuildingOffer offer = buildingOfferRepository.save(new BuildingOffer(
+				player, "청주", 1, "원룸", "한도 검증 원룸", 30_000_000L, 200_000L, 4, ValuationStatus.FAIR));
+		long cashBefore = player.getCash();
+
+		assertThat(gameService.availableLoanLimit(player)).isZero();
+		assertThat(gameService.buyOffer(player.getId(), offer.getId(), true)).isEqualTo("대출 한도 부족");
+		assertThat(player.getCash()).isEqualTo(cashBefore);
+		assertThat(loanRepository.findByPlayer(player)).isEmpty();
+		assertThat(ownedBuildingRepository.countByPlayer(player)).isZero();
+	}
+
+	@Test
+	@Transactional
+	void loanRepaymentAtExactCashBalanceSucceeds() {
+		Player player = playerRepository.save(new Player("exact-loan-repayment-test", "hash"));
+		long loanPrincipal = 24_000_000L;
+		player.addCash(loanPrincipal);
+		Loan loan = loanRepository.save(new Loan(player, loanPrincipal));
+
+		assertThat(gameService.repayLoan(player.getId(), loan.getId())).isEqualTo("대출상환 완료");
+		assertThat(player.getCash()).isZero();
+		assertThat(loanRepository.findByPlayer(player)).isEmpty();
 	}
 
 	@Test
@@ -1493,11 +1584,102 @@ class BuildingStoryApplicationTests {
 		assertThat(ownedGiftItemRepository.findByPlayerAndGiftKey(player, "coffee-beans").orElseThrow().getQuantity()).isEqualTo(2);
 
 		assertThat(gameService.giveGiftToSecretary(player.getId(), secretary.getId(), "coffee-beans", 2))
-				.isEqualTo("설아름에게 고급 원두세트 2개 선물 완료");
+				.isEqualTo("설아름에게 고급 원두세트 2개 선물 완료 · 획득 경험치 +2 · 호감도 1 유지 · 경험치 2 / 3");
 		OwnedSecretary updatedSecretary = ownedSecretaryRepository.findById(secretary.getId()).orElseThrow();
 		assertThat(updatedSecretary.getAffinity()).isEqualTo(1);
 		assertThat(updatedSecretary.getAffinityExperience()).isEqualTo(2);
 		assertThat(ownedGiftItemRepository.findByPlayerAndGiftKey(player, "coffee-beans").orElseThrow().getQuantity()).isZero();
+	}
+
+	@Test
+	@Transactional
+	void giftPurchaseRejectsQuantityOutsideOneToNinetyNine() throws Exception {
+		Player player = playerRepository.save(new Player("gift-invalid-quantity-test", "hash"));
+		player.addCash(1_000_000L);
+		long cashBefore = player.getCash();
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		for (String quantity : List.of("0", "100")) {
+			mockMvc.perform(post("/gift-items/coffee-beans/buy").param("quantity", quantity).session(session))
+					.andExpect(status().is3xxRedirection())
+					.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
+							.attribute("notice", "선물 수량은 1~99개 사이여야 합니다"));
+		}
+		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isEqualTo(cashBefore);
+		assertThat(ownedGiftItemRepository.findByPlayerAndGiftKey(player, "coffee-beans")).isEmpty();
+	}
+
+	@Test
+	@Transactional
+	void giftCanBePurchasedBeforeOwningASecretary() throws Exception {
+		Player player = playerRepository.save(new Player("gift-no-recipient-test", "hash"));
+		player.addCash(1_000_000L);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		mockMvc.perform(post("/gift-items/coffee-beans/buy").param("quantity", "1").session(session))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
+						.attribute("notice", "고급 원두세트 1개 구매 완료"));
+		assertThat(ownedSecretaryRepository.findByPlayerOrderById(player)).isEmpty();
+		assertThat(ownedGiftItemRepository.findByPlayerAndGiftKey(player, "coffee-beans").orElseThrow().getQuantity()).isEqualTo(1);
+	}
+
+	@Test
+	@Transactional
+	void giftAffinityCanReachThirtyAndThenReturnsMaximumMessage() {
+		Player player = playerRepository.save(new Player("gift-affinity-max-test", "hash"));
+		player.addCash(50_000_000L);
+		OwnedSecretary secretary = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1));
+		secretary.addAffinityExperience(java.util.stream.IntStream.range(1, 29)
+				.map(OwnedSecretary::requiredAffinityExperienceAt).sum() + 30);
+		gameService.buyGiftItem(player.getId(), "incentive", 1);
+
+		assertThat(secretary.getAffinity()).isEqualTo(29);
+		assertThat(gameService.giveGiftToSecretary(player.getId(), secretary.getId(), "incentive", 1))
+				.contains("획득 경험치 +1 · 호감도 29 → 30 · 최대 호감도 달성");
+		assertThat(gameService.giveGiftToSecretary(player.getId(), secretary.getId(), "incentive", 1))
+				.isEqualTo("최대 호감도에 도달했습니다");
+		assertThat(ownedSecretaryRepository.findById(secretary.getId()).orElseThrow().getAffinity()).isEqualTo(30);
+		assertThat(ownedGiftItemRepository.findByPlayerAndGiftKey(player, "incentive").orElseThrow().getQuantity()).isZero();
+	}
+
+	@Test
+	@Transactional
+	void giftPostReopensOnlyTheSecretaryNamedByTheCompletedResponse() throws Exception {
+		Player player = playerRepository.save(new Player("gift-reopen-modal-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.addCash(1_000_000L);
+		OwnedSecretary secretary = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1));
+		gameService.buyGiftItem(player.getId(), "coffee-beans", 1);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		var flash = mockMvc.perform(post("/owned-secretaries/{id}/gifts", secretary.getId())
+					.param("giftKey", "coffee-beans").param("quantity", "1").session(session))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
+						.attribute("reopenSecretaryModalId", secretary.getId()))
+				.andReturn().getFlashMap();
+		String html = mockMvc.perform(get("/main").session(session).flashAttrs(flash)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("data-reopen-secretary-modal-id=\"" + secretary.getId() + "\"");
+	}
+
+	@Test
+	@Transactional
+	void secretaryGrowthCardKeepsAffinityPreviewWhenProficiencyIsMaxed() throws Exception {
+		Player player = playerRepository.save(new Player("secretary-growth-max-test", "hash"));
+		gameService.completeStory(player.getId());
+		OwnedSecretary secretary = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-3", 30));
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		String html = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(secretary.getAffinity()).isEqualTo(1);
+		assertThat(html).contains("숙련도 30", "호감도 1 → 2").doesNotContain("숙련도 30 → 31");
 	}
 
 	@Test
@@ -1574,19 +1756,23 @@ class BuildingStoryApplicationTests {
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		assertThat(html).contains("id=\"assigned-gift-modal\"", "id=\"gift-modal-" + secretary.getId() + "\"",
 				"사용 호감도 1~10 · 1개당 경험치 +1", "보유 20개", "이번 최대 12개",
-				"다음 호감도까지 경험치 12 필요", "호감도 11부터 사용 가능", "사용 호감도 26~29", "max=\"12\"");
+				"호감도 경험치 0 / 12", "다음 호감도 11까지 경험치 12 필요", "호감도 11에 도달하면 다음 구간 선물이 필요합니다.",
+				"호감도 11부터 사용 가능", "사용 호감도 26~29", "max=\"12\"");
+		assertThat(html).contains("설아름 (10)", "호감도 10 → 11", " → 2.2%", " → 16.5%",
+				"숙련도 1 → 2", "자동수리", "30일", " 유지", "data-buy-max", "data-buy-summary");
 		assertThat(gameService.giveGiftToSecretary(player.getId(), secretary.getId(), "coffee-beans", 13))
 				.isEqualTo("현재 호감도 구간에서 선물 가능한 수량 초과 · 최대 12개");
 		assertThat(ownedGiftItemRepository.findByPlayerAndGiftKey(player, "coffee-beans").orElseThrow().getQuantity()).isEqualTo(20);
 
 		assertThat(gameService.giveGiftToSecretary(player.getId(), secretary.getId(), "coffee-beans", 12))
-				.isEqualTo("설아름에게 고급 원두세트 12개 선물 완료");
+				.isEqualTo("설아름에게 고급 원두세트 12개 선물 완료 · 획득 경험치 +12 · 호감도 10 → 11 · 경험치 0 / 13");
 		OwnedSecretary updatedSecretary = ownedSecretaryRepository.findById(secretary.getId()).orElseThrow();
 		assertThat(updatedSecretary.getAffinity()).isEqualTo(11);
 		assertThat(ownedGiftItemRepository.findByPlayerAndGiftKey(player, "coffee-beans").orElseThrow().getQuantity()).isEqualTo(8);
 		String after = mockMvc.perform(get("/main").param("view", "city").session(session))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-		assertThat(after).contains("사용 구간을 지났습니다", "현재 호감도 11/30", "다음 호감도까지 경험치 13 필요");
+		assertThat(after).contains("사용 구간을 지났습니다", "현재 호감도 11/30", "다음 호감도 12까지 경험치 13 필요");
+		assertThat(after).contains("설아름 (11)").doesNotContain("설아름 (10)");
 	}
 
 	@Test
@@ -1626,6 +1812,8 @@ class BuildingStoryApplicationTests {
 		Player player = playerRepository.save(new Player("loan-ratio-test", "hash"));
 		player.addCash(20_000_000L);
 		player.setReputationForTest(1_000);
+		ownedBuildingRepository.save(new OwnedBuilding(
+				player, "서울", 1, "원룸", "기존 담보", 1_000_000_000L, 0L, 0L, 10));
 		BuildingOffer offer = buildingOfferRepository.save(new BuildingOffer(
 				player,
 				"청주",
@@ -1639,6 +1827,7 @@ class BuildingStoryApplicationTests {
 		));
 
 		assertThat(offer.loanAmount()).isEqualTo(24_000_000L);
+		assertThat(gameService.availableLoanLimit(player)).isGreaterThanOrEqualTo(offer.loanAmount());
 		assertThat(offer.cashForLoanPurchase()).isEqualTo(6_450_000L);
 		assertThat(gameService.buyOffer(player.getId(), offer.getId(), true)).isEqualTo("대출구매 완료");
 		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isEqualTo(13_550_000L);
@@ -1701,6 +1890,8 @@ class BuildingStoryApplicationTests {
 	void loanPurchaseUsesPropertyCashFlowInsteadOfReputationLimit() {
 		Player player = playerRepository.save(new Player("loan-limit-test", "hash"));
 		player.addCash(20_000_000L);
+		ownedBuildingRepository.save(new OwnedBuilding(
+				player, "서울", 1, "원룸", "기존 담보", 1_000_000_000L, 0L, 0L, 10));
 		BuildingOffer offer = buildingOfferRepository.save(new BuildingOffer(
 				player,
 				"청주",
@@ -1713,6 +1904,7 @@ class BuildingStoryApplicationTests {
 				ValuationStatus.FAIR
 		));
 
+		assertThat(gameService.availableLoanLimit(player)).isGreaterThanOrEqualTo(offer.loanAmount());
 		assertThat(gameService.buyOffer(player.getId(), offer.getId(), true)).isEqualTo("대출구매 완료");
 		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isEqualTo(13_550_000L);
 	}
@@ -2169,8 +2361,9 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
-	void stockBuyLimitPartiallyFillsAndKeepsRemainder() {
+	void stockBuyLimitPartiallyFillsAndKeepsRemainder() throws Exception {
 		Player player = playerRepository.save(new Player("stock-limit-partial-test", "hash"));
+		player.completeStory();
 		player.unlockStockContent();
 		stockService.ensureMarketInitialized(player);
 		long price = stockService.currentPriceForKey(player, "neonsoft");
@@ -2184,6 +2377,41 @@ class BuildingStoryApplicationTests {
 		assertThat(stockService.ownedQuantity(player, "neonsoft")).isPositive();
 		assertThat(stockLimitOrderRepository.findById(order.getId()).orElseThrow().getQuantity())
 				.isLessThan(100L);
+		assertThat(stockTradeHistoryRepository.findTop12ByPlayerOrderByElapsedDaysDescIdDesc(player))
+				.singleElement().satisfies(trade -> assertThat(trade.isReservedOrder()).isTrue());
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String html = mockMvc.perform(get("/main?view=stocks&stockKey=neonsoft").session(session))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("data-trade-type=\"매수\"", "aria-label=\"예약 매수\"", "예약 주문 체결");
+	}
+
+	@Test
+	@Transactional
+	void legacyTradeHistoryWithoutReservedOrderFlagRendersAsRegularTrade() throws Exception {
+		Player player = playerRepository.save(new Player("legacy-trade-source-test", "hash"));
+		player.completeStory();
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		stockTradeHistoryRepository.save(new StockTradeHistory(
+				player, "neonsoft", "네온소프트", "매수", 1, 100, 100, 0, 100, 100, 0));
+		entityManager.flush();
+		assertThat(jdbcTemplate.update("UPDATE stock_trade_history SET reserved_order = NULL WHERE player_id = ?",
+				player.getId())).isEqualTo(1);
+		entityManager.clear();
+
+		StockTradeHistory legacyHistory = stockTradeHistoryRepository
+				.findTop12ByPlayerOrderByElapsedDaysDescIdDesc(player).getFirst();
+		assertThat(legacyHistory.isReservedOrder()).isFalse();
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String html = mockMvc.perform(get("/main?view=stocks&stockKey=neonsoft").session(session))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+		assertThat(html).contains("data-trade-type=\"매수\"", "aria-label=\"매수\"")
+				.doesNotContain("stock-trade-origin", "aria-label=\"예약 매수\"");
 	}
 
 	@Test
@@ -2361,6 +2589,7 @@ class BuildingStoryApplicationTests {
 				.singleElement().satisfies(trade -> {
 					assertThat(trade.getQuantity()).isEqualTo(5);
 					assertThat(trade.getPrice()).isCloseTo(marketPrice, org.assertj.core.data.Offset.offset(10L));
+					assertThat(trade.isReservedOrder()).isTrue();
 				});
 	}
 
@@ -2935,6 +3164,7 @@ class BuildingStoryApplicationTests {
 		assertThat(histories.get(0).getCostBasis()).isEqualTo(82_246L);
 		assertThat(histories.get(0).getRealizedProfit()).isEqualTo(-492L);
 		assertThat(histories.get(1).getCostBasis()).isEqualTo(164_492L);
+		assertThat(histories).noneMatch(StockTradeHistory::isReservedOrder);
 
 		var summary = stockService.holdingSummary(player);
 		assertThat(summary.totalProfit()).isEqualTo(-246L);
@@ -4104,6 +4334,77 @@ class BuildingStoryApplicationTests {
 				.findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(player, 0).stream()
 				.filter(record -> "경매 참가비".equals(record.getTitle()))
 				.count();
+	}
+
+	@Test
+	@Transactional
+	void tickEmitsSecretaryPayrollNoticeOnlyForTheDayItAdvances() throws Exception {
+		Player player = playerRepository.save(new Player("secretary-payroll-notice-test", "hash"));
+		gameService.completeStory(player.getId());
+		ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1));
+		while (player.getDay() < 14) {
+			player.advanceDay();
+		}
+		int elapsedDays = player.getElapsedDays();
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		mockMvc.perform(post("/tick").param("view", "stocks")
+						.param("expectedElapsedDays", String.valueOf(elapsedDays)).session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.secretaryPayrollNotice").value("비서 급여 지급 1명"))
+				.andExpect(jsonPath("$.notice").value(org.hamcrest.Matchers.not(
+						org.hamcrest.Matchers.containsString("비서 급여 지급"))));
+		mockMvc.perform(post("/tick").param("view", "stocks")
+						.param("expectedElapsedDays", String.valueOf(elapsedDays)).session(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.secretaryPayrollNotice").value(""));
+	}
+
+	@Test
+	@Transactional
+	void secretaryTrainingShowsPreviewAndActualProgressIncludingMaximum() throws Exception {
+		Player player = playerRepository.save(new Player("training-progress-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.addCash(50_000_000L);
+		OwnedSecretary beginner = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1));
+		beginner.assignTo("청주");
+		OwnedSecretary nearLevelUp = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-2", 1));
+		nearLevelUp.addProficiencyExperience(1);
+		OwnedSecretary nearTwoThirds = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-4", 1));
+		nearTwoThirds.addProficiencyExperience(2);
+		OwnedSecretary nearMaximum = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-3", 29));
+		nearMaximum.addProficiencyExperience(30);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		String before = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(before).contains("숙련도 경험치 0 / 3", "다음 단계까지 3",
+				"교육 예상 · 숙련도 경험치 +2 · 숙련도 1 유지 · 경험치 2 / 3",
+				"교육 예상 · 숙련도 경험치 +2 · 숙련도 1 → 2 · 경험치 0 / 4",
+				"교육 예상 · 숙련도 경험치 +2 · 숙련도 1 → 2 · 경험치 1 / 4",
+				"교육 예상 · 숙련도 경험치 +1 · 숙련도 29 → 30 · 최대 숙련도 달성",
+				"data-secretary-panel-training-feedback", "data-secretary-training-form",
+				"title=\"교육 예상 · 숙련도 경험치 +2 · 숙련도 1 유지 · 경험치 2 / 3\"");
+
+		var training = mockMvc.perform(post("/owned-secretaries/{id}/train", beginner.getId()).session(session))
+				.andExpect(status().is3xxRedirection()).andReturn().getFlashMap();
+		assertThat(training.get("noticeType")).isEqualTo("secretary-training");
+		assertThat(training.get("notice").toString()).contains("숙련도 경험치 +2 · 숙련도 1 유지 · 경험치 2 / 3");
+		assertThat(gameService.trainSecretary(player.getId(), nearLevelUp.getId()))
+				.contains("숙련도 경험치 +2 · 숙련도 1 → 2 · 경험치 0 / 4");
+		assertThat(gameService.trainSecretary(player.getId(), nearTwoThirds.getId()))
+				.contains("숙련도 경험치 +2 · 숙련도 1 → 2 · 경험치 1 / 4");
+		assertThat(gameService.trainSecretary(player.getId(), nearMaximum.getId()))
+				.contains("숙련도 경험치 +1 · 숙련도 29 → 30 · 최대 숙련도 달성");
+		assertThat(gameService.trainSecretary(player.getId(), beginner.getId())).contains("교육 대기 중 (D-15)");
+
+		String after = mockMvc.perform(get("/main").session(session).flashAttrs(training)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(after).contains("data-action-notice-type=\"secretary-training\"", "숙련도 경험치 2 / 3",
+				"숙련도 경험치 0 / 4", "다음 교육까지 15일", "최대 숙련도 달성",
+				"data-secretary-panel-training-feedback role=\"status\"", training.get("notice").toString());
 	}
 
 	@Test

@@ -144,7 +144,7 @@ public class StockLimitOrderService {
                 long executable = Math.min(order.getQuantity(),
                         stockService.maxAffordableBuyQuantity(player, order.getStockKey()));
                 var result = executable > 0
-                        ? stockService.buyStockResult(player, order.getStockKey(), executable)
+                        ? stockService.buyStockFromLimitOrder(player, order.getStockKey(), executable)
                         : null;
                 if (result == null || !result.succeeded()) {
                     limitOrderRepository.delete(order);
@@ -177,7 +177,7 @@ public class StockLimitOrderService {
         }
         long quantity = Math.min(sellable, stockLiquidityService.availableSellQuantity(player, stockKey));
         if (quantity <= 0) return "";
-        var result = stockService.sellStockResult(player, stockKey, quantity);
+        var result = stockService.sellStockFromLimitOrder(player, stockKey, quantity);
         if (!result.succeeded()) {
             limitOrderRepository.delete(order);
             return "예약 미체결(취소) · " + order.getStockName() + " (" + result.message() + ")";

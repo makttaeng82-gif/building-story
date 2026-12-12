@@ -35,45 +35,76 @@ export function setupUiInteractions({ syncGamePauseState }) {
         syncGamePauseState();
     }
 
-    document.querySelectorAll(".confirm-form[data-confirm-message]").forEach((form) => {
-        form.addEventListener("submit", (event) => {
-            // 첫 submit은 막고 확인 모달을 띄운다. 사용자가 확인하면 dataset.confirmed를 표시하고 다시 submit한다.
-            if (!confirmModal || form.dataset.confirmed === "true") {
-                form.dataset.confirmed = "";
-                return;
-            }
-            event.preventDefault();
-            pendingConfirmForm = form;
-            confirmTrigger = event.submitter;
-            const quantityInput = form.querySelector('input[name="quantity"]');
-            const giftActions = form.querySelector("[data-gift-experience]");
-            const isGift = !!giftActions;
-            const quantityText = quantityInput ? ` · ${quantityInput.value || 1}개` : "";
-            if (confirmTitle) {
-                confirmTitle.textContent = form.dataset.confirmTitle || "확인";
-            }
-            if (confirmMessage) {
-                confirmMessage.textContent = `${form.dataset.confirmMessage || "진행?"}${quantityText}`;
-            }
-            if (confirmDetail) {
-                confirmDetail.hidden = !isGift;
-                if (isGift) confirmDetail.textContent = giftOutcomeText(giftActions, quantityInput.valueAsNumber);
-            }
-            if (confirmSubmit) {
-                const label = confirmSubmit.querySelector("[data-confirm-label]");
-                const labelText = isGift ? "선물 보내기" : "확인";
-                if (label) {
-                    label.textContent = labelText;
-                } else {
-                    confirmSubmit.textContent = labelText;
-                }
-            }
-            confirmModal.hidden = false;
-            // 확인창의 기본 동작은 확인이다. 취소에 포커스를 두면 Enter가 취소로 동작해 건물 판매 확인과 반대가 된다.
-            confirmSubmit?.focus();
-            syncGamePauseState();
+    function closeListGiftPopovers(container) {
+        document.querySelectorAll(".gift-select-popover:not([hidden])").forEach((picker) => {
+            if (!container.contains(giftOrigins.get(picker))) return;
+            closeGiftPopover(picker, { restoreFocus: false });
+            if (picker.contains(pendingConfirmForm)) closeConfirmModal();
         });
-    });
+    }
+
+    const confirmForm = (event) => {
+        const form = event.currentTarget;
+        // 첫 submit은 막고 확인 모달을 띄운다. 사용자가 확인하면 dataset.confirmed를 표시하고 다시 submit한다.
+        if (!confirmModal || form.dataset.confirmed === "true") {
+            form.dataset.confirmed = "";
+            return;
+        }
+        event.preventDefault();
+        pendingConfirmForm = form;
+        confirmTrigger = event.submitter;
+        const quantityInput = form.querySelector('input[name="quantity"]');
+        const giftActions = form.querySelector("[data-gift-experience]");
+        const purchase = form.querySelector("[data-buy-summary]");
+        const isGift = !!giftActions;
+        const quantityText = quantityInput ? ` · ${quantityInput.value || 1}개` : "";
+        if (confirmTitle) {
+            confirmTitle.textContent = form.dataset.confirmTitle || "확인";
+        }
+        if (confirmMessage) {
+            confirmMessage.textContent = `${form.dataset.confirmMessage || "진행?"}${quantityText}`;
+        }
+        if (confirmDetail) {
+            confirmDetail.hidden = !isGift && !purchase;
+            if (purchase) {
+                const rows = Array.from(purchase.querySelectorAll(".gift-summary-row"));
+                const summary = rows.length
+                    ? rows.map((row) => `${row.children[0].textContent} ${row.children[1].textContent}`).join(" · ")
+                    : purchase.textContent;
+                confirmDetail.textContent = giftPurchaseConfirmationDetail(
+                    summary,
+                    document.querySelector("#cashValue")?.dataset.cashRaw,
+                    form.dataset.giftPrice,
+                    quantityInput?.value
+                );
+            }
+            if (isGift) {
+                const outcome = giftOutcome(giftActions, quantityInput.valueAsNumber);
+                confirmDetail.textContent = [outcome.gain, outcome.result, outcome.remaining].filter(Boolean).join(" · ");
+            }
+        }
+        if (confirmSubmit) {
+            const label = confirmSubmit.querySelector("[data-confirm-label]");
+            const labelText = isGift ? "선물 보내기" : "확인";
+            if (label) {
+                label.textContent = labelText;
+            } else {
+                confirmSubmit.textContent = labelText;
+            }
+        }
+        confirmModal.hidden = false;
+        // 확인창의 기본 동작은 확인이다. 취소에 포커스를 두면 Enter가 취소로 동작해 건물 판매 확인과 반대가 된다.
+        confirmSubmit?.focus();
+        syncGamePauseState();
+    };
+    const setupConfirmForms = (root) => root.querySelectorAll(".confirm-form[data-confirm-message]")
+        .forEach((form) => form.addEventListener("submit", confirmForm));
+    setupConfirmForms(document);
+    document.addEventListener("submit", (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.matches("[data-secretary-training-form]")) return;
+        if (!markSecretaryTrainingFormPending(form)) event.preventDefault();
+    }, true);
 
     if (confirmCancel) {
         confirmCancel.addEventListener("click", closeConfirmModal);
@@ -106,7 +137,9 @@ export function setupUiInteractions({ syncGamePauseState }) {
 
     setupImageModal({ imageModal, imageModalImg, imageModalTitle, imageModalClose });
     setupHelpPopovers();
-    setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState });
+    setupSecretaryModal({
+        secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState, setupConfirmForms, closeListGiftPopovers
+    });
     setupAbilityModals(syncGamePauseState);
     setupGiftPopovers(syncGamePauseState);
     setupQuantityInputs();
@@ -383,16 +416,29 @@ function setupHelpPopovers() {
     });
 }
 
-const REOPEN_SECRETARY_MODAL_KEY = "buildingStory.reopenSecretaryModal";
+const REOPEN_SECRETARY_MODAL_KEY = "buildingStory.reopenSecretaryModal.v2";
+const TRAINING_FEEDBACK_KEY = "buildingStory.secretaryTrainingFeedback.v1";
 
-function setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState }) {
+function setupSecretaryModal({
+    secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState, setupConfirmForms, closeListGiftPopovers
+}) {
     let modalDirty = false;
+    let modalActionPending = false;
+    let trainingFeedbackPendingReload = false;
 
     function closeSecretaryModal() {
         if (!secretaryModal) return;
         secretaryModal.hidden = true;
+        closeListGiftPopovers(secretaryModal);
         if (modalDirty) {
+            if (trainingFeedbackPendingReload) {
+                const feedback = document.querySelector("[data-secretary-panel-training-feedback]")?.textContent.trim();
+                if (feedback) {
+                    try { window.sessionStorage.setItem(TRAINING_FEEDBACK_KEY, feedback); } catch (error) { console.debug("[ignored]", error); }
+                }
+            }
             modalDirty = false;
+            trainingFeedbackPendingReload = false;
             window.location.reload();
             return;
         }
@@ -410,27 +456,23 @@ function setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryMod
         secretaryModal.addEventListener("submit", async (event) => {
             const form = event.target;
             if (!(form instanceof HTMLFormElement)) return;
-            // 선물 확인 모달(.confirm-form)은 기존 확인창 흐름을 따른다.
-            if (form.classList.contains("confirm-form")) {
-                const card = form.closest("[data-secretary-card-id]");
-                try {
-                    window.sessionStorage.setItem(REOPEN_SECRETARY_MODAL_KEY, card?.dataset.secretaryCardId || "open");
-                } catch (error) { console.debug("[ignored]", error); }
-                return;
-            }
             event.preventDefault();
+            if (modalActionPending) return;
+            modalActionPending = true;
+            const training = form.matches("[data-secretary-training-form]");
             const cardId = form.closest("[data-secretary-card-id]")?.dataset.secretaryCardId || "";
             const submitBtn = form.querySelector('button[type="submit"]');
             if (submitBtn) submitBtn.disabled = true;
             try {
                 const params = new URLSearchParams(new FormData(form));
-                await fetch(form.action, {
+                const actionResponse = await fetch(form.action, {
                     method: (form.method || "POST").toUpperCase(),
                     headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
                     body: params.toString(),
                     credentials: "same-origin"
                 });
-                const pageRes = await fetch(window.location.href, { cache: "no-store", credentials: "same-origin" });
+                const pageRes = training ? actionResponse
+                    : await fetch(window.location.href, { cache: "no-store", credentials: "same-origin" });
                 if (pageRes.ok) {
                     const html = await pageRes.text();
                     const parsed = new DOMParser().parseFromString(html, "text/html");
@@ -442,24 +484,37 @@ function setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryMod
                     const freshList = freshModal?.querySelector(".secretary-list");
                     if (curList && freshList) {
                         const prevScroll = curList.scrollTop;
+                        closeListGiftPopovers(curList);
                         curList.replaceWith(freshList);
                         freshList.scrollTop = prevScroll;
-                        setupGiftPopovers(syncGamePauseState);
-                        setupQuantityInputs();
-                    }
-                    modalDirty = true;
-                    if (cardId) {
-                        const updatedCard = secretaryModal.querySelector(`[data-secretary-card-id="${CSS.escape(cardId)}"]`);
+                        setupConfirmForms(freshList);
+                        setupQuantityInputs(freshList);
+                        modalDirty = true;
+                        const updatedCard = freshList.querySelector(`[data-secretary-card-id="${CSS.escape(cardId)}"]`);
                         if (updatedCard) {
+                            if (training) {
+                                const notice = parsed.querySelector('[data-action-notice-type="secretary-training"]')?.dataset.actionNotice;
+                                const feedback = updatedCard.querySelector("[data-secretary-training-feedback]");
+                                if (notice) {
+                                    if (feedback) feedback.textContent = notice;
+                                    const panelFeedback = document.querySelector("[data-secretary-panel-training-feedback]");
+                                    if (panelFeedback) panelFeedback.textContent = notice;
+                                    trainingFeedbackPendingReload = true;
+                                }
+                            }
                             updatedCard.classList.remove("is-focus-pulse");
                             void updatedCard.offsetWidth;
                             updatedCard.classList.add("is-focus-pulse");
                             window.setTimeout(() => updatedCard.classList.remove("is-focus-pulse"), 1900);
                         }
+                        return;
                     }
-                    return;
                 }
-            } catch (error) { console.debug("[ignored]", error); }
+            } catch (error) {
+                console.debug("[ignored]", error);
+            } finally {
+                modalActionPending = false;
+            }
             // 폴백: 네트워크 오류 시 기존 리로드 방식
             try {
                 window.sessionStorage.setItem(REOPEN_SECRETARY_MODAL_KEY, cardId || "open");
@@ -468,7 +523,14 @@ function setupSecretaryModal({ secretaryListButton, secretaryModal, secretaryMod
         });
 
         try {
-            const reopenId = window.sessionStorage.getItem(REOPEN_SECRETARY_MODAL_KEY);
+            const panelFeedback = document.querySelector("[data-secretary-panel-training-feedback]");
+            const savedFeedback = window.sessionStorage.getItem(TRAINING_FEEDBACK_KEY);
+            if (savedFeedback && panelFeedback) {
+                panelFeedback.textContent = savedFeedback;
+                window.sessionStorage.removeItem(TRAINING_FEEDBACK_KEY);
+            }
+            const reopenId = secretaryModal.dataset.reopenSecretaryModalId
+                || window.sessionStorage.getItem(REOPEN_SECRETARY_MODAL_KEY);
             if (reopenId) {
                 window.sessionStorage.removeItem(REOPEN_SECRETARY_MODAL_KEY);
                 secretaryModal.hidden = false;
@@ -538,33 +600,39 @@ function setupAbilityModals(syncGamePauseState) {
     });
 }
 
+const giftOrigins = new WeakMap();
+
+function closeGiftPopover(picker, { restoreFocus = true } = {}) {
+    picker.hidden = true;
+    giftOrigins.get(picker)?.append(picker);
+    giftOrigins.delete(picker);
+    if (restoreFocus) document.querySelector(`[data-gift-modal="${picker.id}"]`)?.focus();
+}
+
 function setupGiftPopovers(syncGamePauseState) {
-    document.querySelectorAll(".gift-modal-open[data-gift-modal]").forEach((button) => {
-        button.addEventListener("click", () => {
+    document.addEventListener("click", (event) => {
+        const button = event.target.closest(".gift-modal-open[data-gift-modal]");
+        if (button) {
             const target = document.getElementById(button.dataset.giftModal);
-            if (target) {
+            if (target?.hidden) {
+                giftOrigins.set(target, target.parentElement);
                 document.body.append(target);
                 target.querySelectorAll("[data-gift-quantity]").forEach(restoreGiftQuantity);
                 target.hidden = false;
                 target.querySelector(".gift-modal-close")?.focus();
                 syncGamePauseState();
             }
-        });
-    });
-
-    document.querySelectorAll(".gift-modal-close").forEach((button) => {
-        button.addEventListener("click", () => {
-            const target = button.closest(".gift-select-popover");
-            if (target) {
-                target.hidden = true;
-                document.querySelector(`[data-gift-modal="${target.id}"]`)?.focus();
-                syncGamePauseState();
-            }
-        });
+            return;
+        }
+        const picker = event.target.closest(".gift-modal-close")?.closest(".gift-select-popover");
+        if (picker) {
+            closeGiftPopover(picker);
+            syncGamePauseState();
+        }
     });
 }
 
-function giftOutcomeText(actions, quantity) {
+function giftOutcome(actions, quantity) {
     const picker = actions.closest(".gift-select-popover");
     const currentLevel = Number(picker.dataset.affinityLevel);
     const costs = JSON.parse(picker.dataset.affinityCosts);
@@ -573,8 +641,15 @@ function giftOutcomeText(actions, quantity) {
     let levels = 0;
     while (levels < costs.length && experience >= costs[levels]) experience -= costs[levels++];
     const nextLevel = currentLevel + levels;
-    const levelText = levels > 0 ? `호감도 ${currentLevel} → ${nextLevel}` : `호감도 ${currentLevel} 유지`;
-    return `경험치 +${gain} · ${levelText} · ${levels === costs.length ? "최대 호감도" : `경험치 ${experience}/${costs[levels]}`}`;
+    const level = levels > 0 ? `호감도 ${currentLevel} → ${nextLevel}` : `호감도 ${currentLevel} 유지`;
+    const required = costs[levels] ?? 0;
+    return {
+        gain: `획득 경험치 +${required ? gain : gain - experience}`,
+        result: required ? `${level} · 경험치 ${experience} / ${required}` : `${level} · 최대 호감도 달성`,
+        remaining: required ? `다음 호감도 ${nextLevel + 1}까지 경험치 ${required - experience} 필요` : "",
+        experience,
+        required
+    };
 }
 
 function giftQuantityKey(input) {
@@ -591,17 +666,132 @@ function restoreGiftQuantity(input) {
     input.dispatchEvent(new Event("input"));
 }
 
-function setupQuantityInputs() {
-    document.querySelectorAll("[data-gift-experience]").forEach((actions) => {
+function formatKoreanMoneyUnits(amount) {
+    let remaining = BigInt(amount);
+    const sign = remaining < 0n ? "-" : "";
+    if (remaining < 0n) remaining = -remaining;
+    const groups = [[1_000_000_000_000n, "조"], [100_000_000n, "억"], [10_000n, "만"]];
+    const parts = [];
+    for (const [scale, unit] of groups) {
+        const group = remaining / scale;
+        if (group > 0n) parts.push(`${group.toLocaleString("ko-KR")}${unit}`);
+        remaining %= scale;
+    }
+    if (remaining > 0n) parts.push(`${remaining.toLocaleString("ko-KR")}원`);
+    else if (parts.length > 0) parts[parts.length - 1] += "원";
+    else parts.push("0원");
+    return sign + parts.join(" ");
+}
+
+export function calculateGiftPurchasePreview(cashRaw, priceRaw, quantity, maxQuantity = 99) {
+    const cash = BigInt(cashRaw);
+    const price = BigInt(priceRaw);
+    const quantityLimit = Number(maxQuantity);
+    const count = Number(quantity);
+    const maximum = price > 0n ? Math.max(0, Math.min(quantityLimit, Number(cash / price))) : 0;
+    if (!Number.isInteger(count) || count < 1 || count > quantityLimit) {
+        return { valid: false, maximum };
+    }
+    const total = price * BigInt(count);
+    const balance = cash - total;
+    const balanceLabel = balance < 0n ? "부족액" : "구매 후 잔액";
+    const balanceText = formatKoreanMoneyUnits(balance < 0n ? -balance : balance);
+    return {
+        valid: true,
+        maximum,
+        totalText: formatKoreanMoneyUnits(total),
+        balanceLabel,
+        balanceText,
+        affordable: balance >= 0n,
+        confirmationDetail: `총액 ${formatKoreanMoneyUnits(total)} · ${balanceLabel} ${balanceText}`
+    };
+}
+
+export function giftPurchaseConfirmationDetail(summaryText, cashRaw, priceRaw, quantity) {
+    const summary = String(summaryText || "").trim();
+    if (summary) return summary;
+    if (cashRaw == null || priceRaw == null || quantity == null) return "구매 내용을 확인할 수 없습니다.";
+    const preview = calculateGiftPurchasePreview(cashRaw, priceRaw, quantity);
+    return preview.valid ? preview.confirmationDetail : "구매 내용을 확인할 수 없습니다.";
+}
+
+export function markSecretaryTrainingFormPending(form) {
+    if (form.dataset.trainingPending === "true") return false;
+    form.dataset.trainingPending = "true";
+    const submit = form.querySelector('[type="submit"]');
+    if (submit) submit.disabled = true;
+    return true;
+}
+
+function giftSummaryRow(label, amount) {
+    const row = document.createElement("span");
+    row.className = "gift-summary-row";
+    const labelNode = document.createElement("span");
+    labelNode.textContent = label;
+    const amountNode = document.createElement("strong");
+    amountNode.textContent = amount;
+    row.append(labelNode, amountNode);
+    return row;
+}
+
+export function refreshGiftPurchases() {
+    document.querySelectorAll("[data-gift-price]").forEach(updateGiftPurchase);
+}
+
+function updateGiftPurchase(form) {
+    const input = form.elements.namedItem("quantity");
+    const cash = BigInt(document.getElementById("cashValue").dataset.cashRaw);
+    const price = BigInt(form.dataset.giftPrice);
+    const preview = calculateGiftPurchasePreview(cash, price, input.value, input.max);
+    const maxButton = form.querySelector("[data-buy-max]");
+    maxButton.disabled = preview.maximum === 0;
+    maxButton.dataset.quantity = String(preview.maximum);
+    const summary = form.querySelector("[data-buy-summary]");
+    const submit = form.querySelector('[type="submit"]');
+    if (!input.validity.valid) {
+        summary.textContent = `1~${input.max}개 사이의 정수를 입력하세요.`;
+        submit.disabled = true;
+        submit.textContent = "구매";
+        return;
+    }
+    summary.replaceChildren(
+        giftSummaryRow("총액", preview.totalText),
+        giftSummaryRow(preview.balanceLabel, preview.balanceText)
+    );
+    submit.disabled = !preview.affordable;
+    submit.textContent = submit.disabled ? "현금 부족" : "구매";
+}
+
+function setupQuantityInputs(root = document) {
+    root.querySelectorAll("[data-gift-price]").forEach((form) => {
+        const input = form.elements.namedItem("quantity");
+        const maxButton = form.querySelector("[data-buy-max]");
+        input.addEventListener("input", () => updateGiftPurchase(form));
+        maxButton.addEventListener("click", () => {
+            input.value = maxButton.dataset.quantity;
+            input.dispatchEvent(new Event("input"));
+        });
+    });
+    root.querySelectorAll("[data-gift-experience]").forEach((actions) => {
         const input = actions.querySelector(".quantity-input");
-        const preview = actions.querySelector("output");
+        const gain = actions.querySelector("[data-gift-preview-gain]");
+        const result = actions.querySelector("[data-gift-preview-result]");
+        const remaining = actions.querySelector("[data-gift-preview-remaining]");
+        const progress = actions.querySelector("[data-gift-preview-progress]");
         const buttons = actions.querySelectorAll("[data-gift-step]");
         const updatePreview = () => {
             const quantity = input.valueAsNumber;
             const valid = input.validity.valid;
-            if (valid) preview.textContent = giftOutcomeText(actions, quantity);
-            else if (input.validity.rangeOverflow) preview.textContent = `이번에는 최대 ${input.max}개까지 가능합니다`;
-            else preview.textContent = "선물 수량을 입력하세요";
+            const outcome = valid ? giftOutcome(actions, quantity) : null;
+            gain.textContent = outcome?.gain ?? (input.validity.rangeOverflow
+                ? `이번에는 최대 ${input.max}개까지 가능합니다` : "선물 수량을 입력하세요");
+            result.textContent = outcome?.result ?? "";
+            remaining.textContent = outcome?.remaining ?? "";
+            progress.hidden = !outcome?.required;
+            if (!progress.hidden) {
+                progress.max = outcome.required;
+                progress.value = outcome.experience;
+            }
             buttons.forEach((button) => {
                 const step = Number(button.dataset.giftStep);
                 button.disabled = step < 0 ? !valid || quantity <= Number(input.min) : valid && quantity >= Number(input.max);
@@ -614,8 +804,8 @@ function setupQuantityInputs() {
         }));
         input.addEventListener("input", updatePreview);
     });
-    document.querySelectorAll(".quantity-input").forEach((input) => {
-        if (input.closest("[data-gift-experience]")) return;
+    root.querySelectorAll(".quantity-input").forEach((input) => {
+        if (input.closest("[data-gift-experience], [data-gift-price]")) return;
         input.addEventListener("input", () => {
             const min = Number(input.min) || 1;
             const max = Number(input.max) || 99;
@@ -631,7 +821,7 @@ function setupQuantityInputs() {
             }
         });
     });
-    document.querySelectorAll("[data-gift-quantity]").forEach((input) => {
+    root.querySelectorAll("[data-gift-quantity]").forEach((input) => {
         input.addEventListener("input", () => {
             if (!input.validity.valid) return;
             try { window.sessionStorage.setItem(giftQuantityKey(input), input.value); } catch (error) { console.debug("[ignored]", error); }
@@ -700,9 +890,7 @@ function setupEscapeClose({ closeConfirmModal, confirmModal, syncGamePauseState 
             closeConfirmModal();
             return;
         }
-        document.querySelectorAll(".gift-select-popover").forEach((popover) => {
-            popover.hidden = true;
-        });
+        document.querySelectorAll(".gift-select-popover:not([hidden])").forEach((picker) => closeGiftPopover(picker));
         document.querySelectorAll(".ability-modal-backdrop").forEach((modal) => {
             modal.hidden = true;
         });

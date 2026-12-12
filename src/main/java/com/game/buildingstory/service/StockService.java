@@ -466,10 +466,19 @@ public class StockService {
     }
 
     public ActionResult buyStockResult(Player player, String stockKey, long quantity) {
-        return buyStockResult(player, stockKey, quantity, 0L);
+        return buyStockResult(player, stockKey, quantity, 0L, false);
     }
 
     public ActionResult buyStockResult(Player player, String stockKey, long quantity, long expectedPrice) {
+        return buyStockResult(player, stockKey, quantity, expectedPrice, false);
+    }
+
+    public ActionResult buyStockFromLimitOrder(Player player, String stockKey, long quantity) {
+        return buyStockResult(player, stockKey, quantity, 0L, true);
+    }
+
+    private ActionResult buyStockResult(Player player, String stockKey, long quantity, long expectedPrice,
+                                        boolean reservedOrder) {
         // 매수는 현재가 시장가 주문으로 처리한다. 지정가 주문이나 주문 대기열은 없다.
         if (quantity <= 0) {
             return ActionResult.failure("매수 수량 오류");
@@ -532,7 +541,7 @@ public class StockService {
         stockLiquidityService.complete(player, stockKey, quantity, execution);
         stockTradeHistoryRepository.save(new StockTradeHistory(
                 player, stock.key(), stock.name(), "매수", quantity, price,
-                grossAmount, fee, totalCost, totalCost, 0, execution.averageImpactBasisPoints()
+                grossAmount, fee, totalCost, totalCost, 0, execution.averageImpactBasisPoints(), reservedOrder
         ));
         return ActionResult.success(stock.name() + " " + quantity + "주 매수");
     }
@@ -578,10 +587,19 @@ public class StockService {
     }
 
     public ActionResult sellStockResult(Player player, String stockKey, long quantity) {
-        return sellStockResult(player, stockKey, quantity, 0L);
+        return sellStockResult(player, stockKey, quantity, 0L, false);
     }
 
     public ActionResult sellStockResult(Player player, String stockKey, long quantity, long expectedPrice) {
+        return sellStockResult(player, stockKey, quantity, expectedPrice, false);
+    }
+
+    public ActionResult sellStockFromLimitOrder(Player player, String stockKey, long quantity) {
+        return sellStockResult(player, stockKey, quantity, 0L, true);
+    }
+
+    private ActionResult sellStockResult(Player player, String stockKey, long quantity, long expectedPrice,
+                                         boolean reservedOrder) {
         // 매도도 현재가 시장가 주문이다. 공매도/마진이 없으므로 보유 수량보다 많이 팔 수 없다.
         if (quantity <= 0) {
             return ActionResult.failure("매도 수량 오류");
@@ -628,7 +646,7 @@ public class StockService {
         stockLiquidityService.complete(player, stockKey, -quantity, execution);
         stockTradeHistoryRepository.save(new StockTradeHistory(
                 player, stock.key(), stock.name(), "매도", quantity, price,
-                grossAmount, fee, payout, soldCostBasis, realizedProfit, execution.averageImpactBasisPoints()
+                grossAmount, fee, payout, soldCostBasis, realizedProfit, execution.averageImpactBasisPoints(), reservedOrder
         ));
         return ActionResult.success(stock.name() + " " + quantity + "주 매도");
     }

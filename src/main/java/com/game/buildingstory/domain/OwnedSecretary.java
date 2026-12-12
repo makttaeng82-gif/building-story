@@ -72,6 +72,10 @@ public class OwnedSecretary {
     }
 
     public int getRequiredProficiencyExperience() {
+        return requiredProficiencyExperienceAt(proficiency);
+    }
+
+    public static int requiredProficiencyExperienceAt(int proficiency) {
         return proficiency >= 30 ? 0 : proficiency + 2;
     }
 

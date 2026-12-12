@@ -6,7 +6,8 @@
     메인 화면에서 재사용하는 모달 묶음이다.
     서버 이벤트, 비서 상세, 선물 선택, 확인 대화상자처럼 화면 위에 떠야 하는 UI를 한 fragment로 관리한다.
     -->
-    <div id="secretaryModal" class="image-modal-backdrop" hidden>
+    <div id="secretaryModal" class="image-modal-backdrop" hidden
+         th:attr="data-reopen-secretary-modal-id=${reopenSecretaryModalId}">
         <section class="secretary-modal">
             <div class="section-head">
                 <div>
@@ -41,21 +42,55 @@
                         <div class="secretary-status-row">
                             <span class="badge"
                                   th:classappend="${secretaryOwned ? (companyAssigned ? ' good' : (owned.assignedCity == null ? ' warn' : ' good')) : ''}"
-                                  th:text="${secretaryOwned ? (companyAssigned ? '기업근무' : (owned.assignedCity == null ? '⚠️ 대기 중 · 월급 유지 (성장 정지)' : '보유중 · ' + owned.assignedCity + ' 배치')) : (secretaryHireable ? '고용 가능' : '조건 미달')}">상태</span>
+                                  th:text="${secretaryOwned ? (companyAssigned ? '기업근무' : (owned.assignedCity == null ? '대기 중 · 월급 유지' : '보유중 · ' + owned.assignedCity + ' 배치')) : (secretaryHireable ? '고용 가능' : '조건 미달')}">상태</span>
                             <span class="badge secretary-ready-pill" th:if="${secretaryOwned && owned.proficiency >= 30 && owned.affinity >= 30}">육성 완료 ✓</span>
                             <span class="badge" th:text="'숙련도 ' + ${secretaryOwned ? owned.proficiency : secretary.baseProficiency()} + '/30 · 호감도 ' + ${secretaryOwned ? owned.affinity : 1} + '/30'">숙련도</span>
                         </div>
                         <h3>
                             <span th:text="${profile.label()}">비서명</span>
                         </h3>
-                        <dl class="secretary-spec-list">
+                        <div class="secretary-growth" th:if="${secretaryOwned}">
+                            <div class="secretary-growth-progress"
+                                 th:with="required=${owned.requiredProficiencyExperience}, experience=${owned.proficiencyExperience}">
+                                <span th:text="${required == 0 ? '최대 숙련도 달성' : '숙련도 경험치 ' + experience + ' / ' + required}">숙련도 경험치</span>
+                                <strong th:if="${required > 0}" th:text="'다음 단계까지 ' + (${required} - ${experience})">다음 단계까지</strong>
+                                <progress th:if="${required > 0}" th:value="${experience}" th:max="${required}" aria-label="숙련도 경험치"></progress>
+                            </div>
+                            <div class="secretary-growth-progress affinity"
+                                 th:with="required=${owned.requiredAffinityExperience}, experience=${owned.affinityExperience}">
+                                <span th:text="${required == 0 ? '최대 호감도 달성' : '호감도 경험치 ' + experience + ' / ' + required}">호감도 경험치</span>
+                                <strong th:if="${required > 0}" th:text="'다음 단계까지 ' + (${required} - ${experience})">다음 단계까지</strong>
+                                <progress th:if="${required > 0}" th:value="${experience}" th:max="${required}" aria-label="호감도 경험치"></progress>
+                            </div>
+                        </div>
+                        <dl class="secretary-spec-list" th:if="${secretaryOwned}"
+                            th:with="level=${owned.proficiency}, affinity=${owned.affinity}, days=${secretary.autoCheckDays(level)}">
+                            <div>
+                                <dt th:text="${level < 30 ? '숙련도 ' + level + ' → ' + (level + 1) : '숙련도 30'}"></dt>
+                                <dd>월급 <span th:text="${@moneyText.format(secretary.monthlySalaryForProficiency(level))}"></span><span
+                                    th:if="${level < 30}" th:text="${' → ' + @moneyText.format(secretary.monthlySalaryForProficiency(level + 1))}"></span>
+                                    <br>자동수리 <span th:text="${days + '일'}"></span><span th:if="${level < 30}"
+                                        th:text="${days == secretary.autoCheckDays(level + 1) ? ' 유지' : ' → ' + secretary.autoCheckDays(level + 1) + '일'}"></span>
+                                </dd>
+                            </div>
+                            <div>
+                                <dt th:text="${affinity < 30 ? '호감도 ' + affinity + ' → ' + (affinity + 1) : '호감도 30'}"></dt>
+                                <dd>월세 증가 <span th:text="${@secretaryOperationsService.rentEffect(secretary, affinity)}"></span><span
+                                        th:if="${affinity < 30}" th:text="${' → ' + @secretaryOperationsService.rentEffect(secretary, affinity + 1)}"></span>
+                                    <br><span th:text="${#strings.substringAfter(secretary.specialEffect(), ' · ')}"></span>
+                                    <span th:text="${@secretaryOperationsService.uniqueEffect(secretary, affinity)}"></span><span
+                                        th:if="${affinity < 30}" th:text="${' → ' + @secretaryOperationsService.uniqueEffect(secretary, affinity + 1)}"></span>
+                                </dd>
+                            </div>
+                        </dl>
+                        <dl class="secretary-spec-list" th:unless="${secretaryOwned}">
                             <div>
                                 <dt>월급</dt>
-                                <dd th:text="${@moneyText.format(secretary.monthlySalaryForProficiency(secretaryOwned ? owned.proficiency : secretary.baseProficiency()))}">월급</dd>
+                                <dd th:text="${@moneyText.format(secretary.monthlySalaryForProficiency(secretary.baseProficiency()))}">월급</dd>
                             </div>
                             <div>
                                 <dt>특수효과</dt>
-                                <dd th:text="${secretaryOwned ? @gameService.appliedSecretarySpecialEffectSummary(owned) : secretary.specialEffectSummary()}">특수효과</dd>
+                                <dd th:text="${secretary.specialEffectSummary()}">특수효과</dd>
                             </div>
                             <div th:if="${!companyAssigned}">
                                 <dt>기본 효과</dt>
@@ -65,7 +100,8 @@
                         <form method="post" th:action="@{/secretaries/{key}/hire(key=${secretary.key()})}" th:if="${!secretaryOwned}">
                             <button type="submit" th:disabled="${!secretaryHireable}">고용</button>
                         </form>
-                        <div class="secretary-assignment" th:if="${secretaryOwned}">
+                        <div class="secretary-assignment" th:if="${secretaryOwned}"
+                             th:with="trainCost=${@gameService.secretaryTrainingCost(owned)}, trainDaysLeft=${owned.trainCooldownDaysLeft(player.elapsedDays)}, canTrain=${owned.proficiency < 30 && trainDaysLeft == 0 && player.cash >= trainCost}">
                             <div class="secretary-action-row">
                                 <form th:if="${!companyAssigned}" method="post" th:action="@{/owned-secretaries/{id}/assign(id=${owned.id})}" class="secretary-city-assign-form">
                                     <select name="city">
@@ -74,14 +110,17 @@
                                     <button class="secondary" type="submit">배치</button>
                                 </form>
                                 <button class="secondary gift-modal-open" type="button" th:attr="data-gift-modal='gift-modal-' + ${owned.id}">선물</button>
-                                <form method="post" th:action="@{/owned-secretaries/{id}/train(id=${owned.id})}"
-                                      th:with="trainCost=${@gameService.secretaryTrainingCost(owned)}, trainDaysLeft=${owned.trainCooldownDaysLeft(player.elapsedDays)}, canTrain=${owned.proficiency < 30 && trainDaysLeft == 0 && player.cash >= trainCost}">
+                                <form method="post" th:action="@{/owned-secretaries/{id}/train(id=${owned.id})}" data-secretary-training-form>
                                     <button class="secondary secretary-train-btn" type="submit"
                                             th:disabled="${!canTrain}"
-                                            th:title="'15일 쿨타임 · 숙련도 경험치 +2 (비용 ' + ${@moneyText.format(trainCost)} + ')'"
+                                            th:attr="aria-describedby=${owned.proficiency < 30 ? 'secretary-training-' + owned.id : null}"
                                             th:text="${owned.proficiency >= 30 ? '숙련도 MAX' : (trainDaysLeft > 0 ? '교육 D-' + trainDaysLeft : '📚 교육 · ' + @moneyText.format(trainCost))}">📚 교육</button>
                                 </form>
                             </div>
+                            <small class="secretary-training-preview" th:if="${owned.proficiency < 30}"
+                                   th:id="'secretary-training-' + ${owned.id}"
+                                   th:text="${canTrain ? '교육 예상 · ' + @secretaryOperationsService.trainingPreview(owned) : (trainDaysLeft > 0 ? '다음 교육까지 ' + trainDaysLeft + '일' : '교육비 부족 · ' + @moneyText.format(trainCost) + ' 필요')}">교육 예상</small>
+                            <p class="secretary-training-feedback" data-secretary-training-feedback role="status"></p>
                             <form method="post" th:action="@{/owned-secretaries/{id}/unassign(id=${owned.id})}" th:if="${owned.assignedCity != null}">
                                 <button class="secondary" type="submit"
                                         th:text="${playerCompany != null ? '기업 근무로 전환' : '대기 전환 (월급 유지)'}">대기 전환 (월급 유지)</button>

@@ -36,10 +36,10 @@
                   th:classappend="${offer.valuationStatus.isBargain()} ? ' good bargain-badge' : (${offer.valuationStatus.isDiscounted()} ? ' good' : (${offer.valuationStatus.isOverheat()} ? ' danger overheat-badge' : (${offer.valuationStatus.isPremium()} ? ' danger' : '')))"
                   th:text="${offer.valuationStatus.label()} + ' ' + ${offer.valuationStatus.rate()} + '%'">상태</span>
             <h3 th:text="${offer.name}">매물명</h3>
-            <p th:text="'현재 시세 ' + ${@moneyText.format(offer.marketPrice)}">현재 시세</p>
+            <p th:text="'현재 시세 ' + ${@moneyText.formatKoreanExact(offer.marketPrice)}">현재 시세</p>
             <div class="market-price-row">
-                <div class="market-buy-price"><span>매입가</span><strong class="money" th:text="${@moneyText.format(offer.effectivePurchasePrice(player))}">가격</strong></div>
-                <small th:text="'(부대비용 ' + ${@moneyText.format(offer.purchaseFee(player))} + ')'">(부대비용)</small>
+                <div class="market-buy-price"><span>매입가</span><strong class="money" th:text="${@moneyText.formatKoreanExact(offer.effectivePurchasePrice(player))}">가격</strong></div>
+                <small th:text="'(부대비용 ' + ${@moneyText.formatKoreanExact(offer.purchaseFee(player))} + ')'">(부대비용)</small>
             </div>
             <small class="market-valuation-hint"
                    th:if="${offer.valuationStatus.isDiscounted()}"
@@ -47,7 +47,7 @@
             <small class="market-valuation-hint over"
                    th:if="${offer.valuationStatus.isPremium()}"
                    th:text="${offer.valuationStatus.hintText()}">매입 한정 할증</small>
-            <small th:text="'월세 ' + ${@moneyText.format(offer.monthlyRent)} + ' · 판매쿨타임 ' + ${offer.tradeCooldownDays} + '일'">월세</small>
+            <small th:text="'월세 ' + ${@moneyText.formatKoreanExact(offer.monthlyRent)} + ' · 판매쿨타임 ' + ${offer.tradeCooldownDays} + '일'">월세</small>
             <small th:if="${!offerUnlocked}">해금 전 · 구매 불가</small>
             <small th:if="${purchaseCooldown > 0}">구매쿨타임 <span data-market-cooldown-text th:text="${player.ddayText(purchaseCooldown)}">D-5</span></small>
             <div class="market-lock-overlay" th:if="${!offerUnlocked}">
@@ -71,10 +71,34 @@
                     <button class="secondary" type="submit" th:disabled="${!offerUnlocked || purchaseWaiting || player.cash < offer.cashForLoanPurchase(player) || availableLoanLimit < offer.loanAmount(player)}" th:text="${!offerUnlocked ? '해금 전' : (purchaseWaiting ? '쿨타임' : (player.cash < offer.cashForLoanPurchase(player) ? '현금부족' : (availableLoanLimit < offer.loanAmount(player) ? '한도초과' : '대출구매')))}">대출구매</button>
                 </form>
             </div>
-            <small th:text="'대출구매: 대출 ' + ${@moneyText.format(offer.loanAmount(player))} + ' · 현금 ' + ${@moneyText.format(offer.cashForLoanPurchase(player))}">대출구매</small>
-            <small class="market-loan-shortage"
-                   th:if="${offerUnlocked && !purchaseWaiting && availableLoanLimit < offer.loanAmount(player)}"
-                   th:text="'한도 부족 ' + ${@moneyText.format(offer.loanAmount(player) - availableLoanLimit)} + ' (현재 가용 ' + ${@moneyText.format(availableLoanLimit)} + ')'">한도 부족</small>
+            <dl class="market-loan-summary" aria-label="대출 구매 금액"
+                th:if="${offerUnlocked && availableLoanLimit >= offer.loanAmount(player)}">
+                <div><dt>대출</dt><dd th:text="${@moneyText.formatKoreanExact(offer.loanAmount(player))}">대출</dd></div>
+                <div><dt>필요 현금</dt><dd th:text="${@moneyText.formatKoreanExact(offer.cashForLoanPurchase(player))}">현금</dd></div>
+            </dl>
+            <dl class="market-purchase-preview" aria-label="매입 예상 정보">
+                <div><dt>월 예상 순임대수익</dt><dd th:text="${@moneyText.formatKoreanExact(offer.expectedMonthlyNetRent())}">0원</dd></div>
+                <div th:if="${offerUnlocked && availableLoanLimit >= offer.loanAmount(player)}"><dt>대출 월 이자</dt><dd th:text="${@moneyText.formatKoreanExact(offer.expectedMonthlyLoanInterest(player))}">0원</dd></div>
+                <div th:if="${offerUnlocked && availableLoanLimit >= offer.loanAmount(player)}"><dt>대출 구매 후 월 현금흐름</dt><dd th:text="${@moneyText.formatKoreanExact(offer.expectedMonthlyCashFlowWithLoan(player))}">0원</dd></div>
+                <div><dt>순임대수익률</dt><dd th:text="|${#numbers.formatDecimal(offer.expectedNetYieldPercent(), 1, 1)}%|">0.0%</dd></div>
+                <div>
+                    <dt>현금 구매 후 잔액</dt>
+                    <dd th:classappend="${player.cash < offer.cashForPurchase(player)} ? ' shortfall'"
+                        th:text="${player.cash >= offer.cashForPurchase(player) ? @moneyText.formatKoreanExact(player.cash - offer.cashForPurchase(player)) : '부족 ' + @moneyText.formatKoreanExact(offer.cashForPurchase(player) - player.cash)}">잔액</dd>
+                </div>
+                <div th:if="${offerUnlocked && availableLoanLimit >= offer.loanAmount(player)}">
+                    <dt>대출 구매 후 잔액</dt>
+                    <dd th:classappend="${player.cash < offer.cashForLoanPurchase(player)} ? ' shortfall'"
+                        th:text="${player.cash >= offer.cashForLoanPurchase(player) ? @moneyText.formatKoreanExact(player.cash - offer.cashForLoanPurchase(player)) : '부족 ' + @moneyText.formatKoreanExact(offer.cashForLoanPurchase(player) - player.cash)}">잔액</dd>
+                </div>
+            </dl>
+            <small class="market-purchase-note">입주 전 임대수익 0원 · 입주 후 임대율 75%, 운영비 10% 기준</small>
+            <small class="market-purchase-note">비서 임대 보너스 제외 · 수익률은 대출이자 전</small>
+            <dl class="market-loan-shortage" aria-label="대출 한도 부족 안내"
+                th:if="${offerUnlocked && !purchaseWaiting && availableLoanLimit < offer.loanAmount(player)}">
+                <div><dt>추가 필요 대출</dt><dd th:text="${@moneyText.formatKoreanExact(offer.loanAmount(player) - availableLoanLimit)}">부족액</dd></div>
+                <div><dt>현재 가용 한도</dt><dd th:text="${@moneyText.formatKoreanExact(availableLoanLimit)}">가용 한도</dd></div>
+            </dl>
         </article>
     </div>
 </section>

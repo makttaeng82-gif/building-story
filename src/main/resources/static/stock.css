@@ -2416,6 +2416,28 @@ html[data-stock-theme="dark"] .view-stocks .chart-signal-chip.tone-hot { color: 
     text-align: left;
 }
 
+.view-stocks .stock-trade-kind {
+    display: grid;
+    justify-items: start;
+    align-content: center;
+    gap: 3px;
+    min-width: 0;
+}
+.view-stocks .stock-trade-origin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 1px 3px;
+    border: 1px solid var(--stock-line-soft);
+    border-radius: 3px;
+    color: var(--stock-muted);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+    white-space: nowrap;
+}
 .view-stocks .stock-trade-amount {
     display: grid;
     min-width: 0;

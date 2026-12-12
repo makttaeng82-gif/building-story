@@ -226,8 +226,35 @@ public class SecretaryOperationsService {
         return Math.max(500_000L, rounded);
     }
 
+    public String trainingPreview(OwnedSecretary secretary) {
+        TrainingProgress progress = trainingProgress(secretary);
+        return trainingSummary(secretary.getProficiency(), progress.level(), progress.experience(), progress.gained());
+    }
+
+    private TrainingProgress trainingProgress(OwnedSecretary secretary) {
+        int level = secretary.getProficiency();
+        int experience = secretary.getProficiencyExperience() + TRAINING_XP_GAIN;
+        int required = OwnedSecretary.requiredProficiencyExperienceAt(level);
+        while (required > 0 && experience >= required) {
+            experience -= required;
+            required = OwnedSecretary.requiredProficiencyExperienceAt(++level);
+        }
+        return required == 0
+                ? new TrainingProgress(level, 0, TRAINING_XP_GAIN - experience)
+                : new TrainingProgress(level, experience, TRAINING_XP_GAIN);
+    }
+
+    private String trainingSummary(int previousLevel, int level, int experience, int gained) {
+        int required = OwnedSecretary.requiredProficiencyExperienceAt(level);
+        String change = level == previousLevel ? "숙련도 " + level + " 유지" : "숙련도 " + previousLevel + " → " + level;
+        String progress = required == 0 ? "최대 숙련도 달성" : "경험치 " + experience + " / " + required;
+        return "숙련도 경험치 +" + gained + " · " + change + " · " + progress;
+    }
+
+    private record TrainingProgress(int level, int experience, int gained) {}
+
     public String trainSecretary(long playerId, long ownedSecretaryId) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         OwnedSecretary secretary = ownedSecretaryRepository.findById(ownedSecretaryId).orElseThrow();
         if (!secretary.getPlayer().getId().equals(player.getId())) {
             return "잘못된 비서";
@@ -245,11 +272,12 @@ public class SecretaryOperationsService {
             return "교육비 부족 (" + cost + "원 필요)";
         }
         int beforeProf = secretary.getProficiency();
-        secretary.recordTraining(player.getElapsedDays(), TRAINING_COOLDOWN_DAYS, TRAINING_XP_GAIN);
+        int gained = trainingProgress(secretary).gained();
+        secretary.recordTraining(player.getElapsedDays(), TRAINING_COOLDOWN_DAYS, gained);
+        String summary = trainingSummary(beforeProf, secretary.getProficiency(), secretary.getProficiencyExperience(), gained);
         saveRecord(player, RecordType.SECRETARY_SALARY, "비서 실무 교육", -cost, 0, null,
-                spec.name() + " · 숙련도 경험치 +" + TRAINING_XP_GAIN + " (숙련도 " + secretary.getProficiency() + "/30)");
-        String levelUp = secretary.getProficiency() > beforeProf ? " · 숙련도 상승!" : "";
-        return spec.name() + " 비서 실무 교육 완료 · 숙련도 경험치 +" + TRAINING_XP_GAIN + levelUp;
+                spec.name() + " · " + summary);
+        return spec.name() + " 비서 실무 교육 완료 · " + summary;
     }
 
     @Transactional(readOnly = true)
@@ -401,15 +429,26 @@ public class SecretaryOperationsService {
     public String appliedSpecialEffectSummary(OwnedSecretary secretary) {
         SecretarySpec spec = secretaryCatalog.find(secretary.getSecretaryKey()).orElseThrow();
         int affinity = secretary.getAffinity();
-        return switch (secretary.getSecretaryKey()) {
-            case "secretary-1" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(repairCostReductionPercent(secretary));
-            case "secretary-2" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(0.4 * affinity);
-            case "secretary-3" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(0.6 * affinity);
-            case "secretary-4" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(repairCostReductionPercent(secretary));
-            case "secretary-5" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(0.6 * affinity);
-            case "secretary-6" -> spec.specialEffect() + " " + GameTextFormatter.percent(rentBonusPercent(secretary)) + " · " + GameTextFormatter.percent(1.0 * affinity);
+        return switch (spec.key()) {
+            case "secretary-1", "secretary-2", "secretary-3", "secretary-4", "secretary-5", "secretary-6" ->
+                    spec.specialEffect() + " " + rentEffect(spec, affinity) + " · " + uniqueEffect(spec, affinity);
             default -> spec.specialEffectSummary();
         };
+    }
+
+    public String rentEffect(SecretarySpec spec, int affinity) {
+        return GameTextFormatter.percent(rentBonusPercent(spec.key(), affinity));
+    }
+
+    public String uniqueEffect(SecretarySpec spec, int affinity) {
+        double bonus = switch (spec.key()) {
+            case "secretary-1", "secretary-4" -> repairCostReductionPercent(spec.key(), affinity);
+            case "secretary-2" -> 0.4 * affinity;
+            case "secretary-3", "secretary-5" -> 0.6 * affinity;
+            case "secretary-6" -> affinity;
+            default -> 0.0;
+        };
+        return GameTextFormatter.percent(bonus);
     }
 
     @Transactional(readOnly = true)
@@ -462,13 +501,17 @@ public class SecretaryOperationsService {
     }
 
     private double rentBonusPercent(OwnedSecretary secretary) {
-        return switch (secretary.getSecretaryKey()) {
-            case "secretary-1" -> 0.2 * secretary.getAffinity();
-            case "secretary-2" -> 0.25 * secretary.getAffinity();
-            case "secretary-3" -> 0.3 * secretary.getAffinity();
-            case "secretary-4" -> 0.4 * secretary.getAffinity();
-            case "secretary-5" -> 0.45 * secretary.getAffinity();
-            case "secretary-6" -> 0.5 * secretary.getAffinity();
+        return rentBonusPercent(secretary.getSecretaryKey(), secretary.getAffinity());
+    }
+
+    private double rentBonusPercent(String key, int affinity) {
+        return switch (key) {
+            case "secretary-1" -> 0.2 * affinity;
+            case "secretary-2" -> 0.25 * affinity;
+            case "secretary-3" -> 0.3 * affinity;
+            case "secretary-4" -> 0.4 * affinity;
+            case "secretary-5" -> 0.45 * affinity;
+            case "secretary-6" -> 0.5 * affinity;
             default -> 0.0;
         };
     }
@@ -548,14 +591,14 @@ public class SecretaryOperationsService {
     }
 
     private long automaticRepairCost(OwnedSecretary secretary, OwnedBuilding building) {
-        double reduction = repairCostReductionPercent(secretary);
+        double reduction = repairCostReductionPercent(secretary.getSecretaryKey(), secretary.getAffinity());
         return Math.max(0L, (long) Math.floor(building.repairCost() * (100.0 - reduction) / 100.0));
     }
 
-    private double repairCostReductionPercent(OwnedSecretary secretary) {
-        return switch (secretary.getSecretaryKey()) {
-            case "secretary-1" -> 1.5 * secretary.getAffinity();
-            case "secretary-4" -> 0.5 * secretary.getAffinity();
+    private double repairCostReductionPercent(String key, int affinity) {
+        return switch (key) {
+            case "secretary-1" -> 1.5 * affinity;
+            case "secretary-4" -> 0.5 * affinity;
             default -> 0.0;
         };
     }

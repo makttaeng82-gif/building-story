@@ -48,7 +48,7 @@ public class Loan {
         this.originalPrincipal = principal;
         this.totalRepayment = principal;
         this.remainingMonths = 24;
-        this.monthlyPayment = monthlyInterest(principal);
+        this.monthlyPayment = monthlyInterestFor(principal);
     }
 
     public long getPrincipal() {
@@ -100,7 +100,7 @@ public class Loan {
         building = null;
         principal = remainingPrincipal;
         totalRepayment = remainingPrincipal;
-        monthlyPayment = monthlyInterest(remainingPrincipal);
+        monthlyPayment = monthlyInterestFor(remainingPrincipal);
     }
 
     public static Loan forUncoveredSaleCosts(Player player, String buildingName, long principal) {
@@ -135,7 +135,7 @@ public class Loan {
         delinquentMonths = getDelinquentMonths() + 1;
     }
 
-    private long monthlyInterest(long amount) {
+    static long monthlyInterestFor(long amount) {
         long quotient = amount / 250;
         return amount % 250 == 0 ? quotient : quotient + 1;
     }

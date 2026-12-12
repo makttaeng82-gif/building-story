@@ -344,6 +344,7 @@ public class GameController {
             return "redirect:/login";
         }
         redirectAttributes.addFlashAttribute("notice", gameService.buyOffer(playerId, offerId, "loan".equals(mode)));
+        redirectAttributes.addFlashAttribute("noticeType", "building-deal");
         return "redirect:/main";
     }
 
@@ -384,6 +385,7 @@ public class GameController {
             return "redirect:/login";
         }
         redirectAttributes.addFlashAttribute("notice", gameService.sellBuilding(playerId, buildingId));
+        redirectAttributes.addFlashAttribute("noticeType", "building-deal");
         return "redirect:/main";
     }
 
@@ -394,6 +396,7 @@ public class GameController {
             return "redirect:/login";
         }
         redirectAttributes.addFlashAttribute("notice", gameService.repayLoan(playerId, loanId));
+        redirectAttributes.addFlashAttribute("noticeType", "loan-principal");
         return "redirect:/main";
     }
 
@@ -404,6 +407,7 @@ public class GameController {
             return "redirect:/login";
         }
         redirectAttributes.addFlashAttribute("notice", gameService.repairBuilding(playerId, buildingId));
+        redirectAttributes.addFlashAttribute("noticeType", "building-repair");
         return "redirect:/main";
     }
 
@@ -841,6 +845,7 @@ public class GameController {
             return "redirect:/login";
         }
         redirectAttributes.addFlashAttribute("notice", gameService.trainSecretary(playerId, ownedSecretaryId));
+        redirectAttributes.addFlashAttribute("noticeType", "secretary-training");
         return "redirect:/main";
     }
 
@@ -857,6 +862,8 @@ public class GameController {
             return "redirect:/login";
         }
         redirectAttributes.addFlashAttribute("notice", gameService.giveGiftToSecretary(playerId, ownedSecretaryId, giftKey, quantity));
+        redirectAttributes.addFlashAttribute("noticeType", "secretary-gift");
+        redirectAttributes.addFlashAttribute("reopenSecretaryModalId", ownedSecretaryId);
         return "redirect:/main";
     }
 
@@ -959,6 +966,7 @@ public class GameController {
         boolean refresh = !refreshReasons.isEmpty();
         java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("notice", result.notice());
+        body.put("secretaryPayrollNotice", result.secretaryPayrollNotice());
         body.put("refresh", refresh);
         body.put("refreshReasons", refreshReasons);
         body.put("stockPriceUpdated", stockPriceUpdated);

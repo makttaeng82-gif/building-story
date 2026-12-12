@@ -261,18 +261,6 @@ export function setupSpecialLeaseSignature(content) {
                         if (data.systemNote) content._appendLeaseChatBubble("is-system is-danger", "", data.systemNote);
                     }
                     playLeaseSfx("/assets/sfx/lease-rip.mp3", 0.95);
-                    window.setTimeout(() => {
-                        showResultOverlay({
-                            tone: "fail",
-                            icon: "😡",
-                            title: "합의 파기 · 신뢰 추락",
-                            desc: data.message,
-                            rows: [
-                                ["협상 결과", "합의된 계약 일방 거절 (제안 철회)"],
-                                ["평판 변동", `-${data.reputationLost} (합의 파기 · 농락 소문)`]
-                            ]
-                        });
-                    }, 650);
                 } else {
                     window.location.reload();
                 }
@@ -334,8 +322,8 @@ function setupNegotiator(content) {
 
 
     const riskMessages = {
-        IMMEDIATE_WALKOUT: ["is-danger", "이 조건을 보내면 즉시 결렬되고 평판이 하락합니다."],
-        WARNING: ["is-warn", "상대가 거절하고 마지노선을 선언합니다."],
+        IMMEDIATE_WALKOUT: ["is-danger", "상대가 협상을 바로 끝낼 가능성이 높습니다. 이 경우 평판이 떨어질 수 있습니다."],
+        WARNING: ["is-warn", "상대가 이 조건을 거절하고 더는 양보하기 어렵다는 뜻을 전할 수 있습니다."],
         RED_LINE_RISK: ["is-danger", "마지노선 돌파 시도 · 결렬 위험 높음"],
         REPUTATION_RISK: ["is-danger", "거절 시 결렬과 평판 하락 가능"],
         LIKELY: ["is-good", "수락 가능성 높음"],

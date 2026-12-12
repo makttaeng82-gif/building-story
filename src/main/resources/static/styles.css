@@ -3252,6 +3252,7 @@ dd { margin: 0; font-weight: 800; }
 .gift-row-details strong,
 .gift-row-details span:first-of-type { flex-basis: 100%; }
 .gift-row-limit { color: var(--gift-accent); font-weight: 700; }
+.gift-range-note { flex-basis: 100%; }
 .gift-row-actions {
     display: grid;
     grid-template-columns: auto auto;
@@ -3281,11 +3282,20 @@ dd { margin: 0; font-weight: 800; }
 .gift-send { min-width: 56px; white-space: nowrap; }
 .gift-experience-preview {
     grid-column: 1 / -1;
-    color: var(--gift-accent);
-    font-size: 11px;
-    text-align: right;
+    display: grid;
+    gap: 5px;
+    border: 1px solid var(--gift-line);
+    border-radius: 6px;
+    padding: 7px 9px;
+    background: var(--gift-surface);
+    color: var(--gift-text);
+    font-size: 12px;
     overflow-wrap: anywhere;
 }
+.gift-experience-preview output { display: grid; gap: 2px; }
+.gift-experience-preview strong { color: var(--gift-accent); }
+.gift-experience-preview small { color: var(--gift-muted); font-size: inherit; }
+.gift-experience-preview progress { width: 100%; height: 7px; accent-color: var(--gift-accent); }
 @media (max-width: 520px) {
     .gift-select-popover { padding: 10px; }
     .gift-give-row { grid-template-columns: 42px minmax(0, 1fr); }
@@ -5217,6 +5227,45 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     margin: 0;
     font-size: 15px;
     line-height: 1.3;
+}
+.secretary-growth {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 8px 14px;
+}
+.secretary-growth-progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 3px 8px;
+    font-size: 12px;
+}
+.secretary-growth-progress progress {
+    flex-basis: 100%;
+    width: 100%;
+    height: 7px;
+    accent-color: var(--flow-accent, #1d5caa);
+}
+.secretary-growth-progress.affinity progress {
+    accent-color: #b45372;
+}
+.secretary-training-preview,
+.secretary-training-feedback {
+    color: var(--flow-ink, var(--ink));
+    font-size: 12px;
+    line-height: 1.45;
+}
+.secretary-training-feedback {
+    margin: 0;
+}
+.secretary-training-feedback:not(:empty) {
+    padding: 7px 9px;
+    border: 1px solid var(--flow-line, var(--line));
+    border-radius: 6px;
+}
+.secretary-training-feedback:empty {
+    position: absolute;
 }
 .secretary-modal .secretary-spec-list {
     display: flex !important;

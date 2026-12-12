@@ -120,16 +120,18 @@ public class ShopService {
     public String buyGiftItem(long playerId, String giftKey, int quantity) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         GiftItemSpec gift = giftItemCatalog.find(giftKey).orElseThrow();
-        int safeQuantity = Math.max(1, Math.min(99, quantity));
-        long totalPrice = gift.price() * safeQuantity;
+        if (quantity < 1 || quantity > 99) {
+            return "선물 수량은 1~99개 사이여야 합니다";
+        }
+        long totalPrice = gift.price() * quantity;
         if (!player.spendCash(totalPrice)) {
             return "현금 부족 · 필요 금액 " + totalPrice + "원";
         }
         OwnedGiftItem ownedGift = ownedGiftItemRepository.findByPlayerAndGiftKey(player, gift.key())
                 .orElseGet(() -> ownedGiftItemRepository.save(new OwnedGiftItem(player, gift.key(), 0)));
-        ownedGift.addQuantity(safeQuantity);
-        saveRecord(player, RecordType.BUILDING_BUY, "선물 구매", -totalPrice, 0, gift.name(), safeQuantity + "개");
-        return gift.name() + " " + safeQuantity + "개 구매 완료";
+        ownedGift.addQuantity(quantity);
+        saveRecord(player, RecordType.BUILDING_BUY, "선물 구매", -totalPrice, 0, gift.name(), quantity + "개");
+        return gift.name() + " " + quantity + "개 구매 완료";
     }
 
     public String giveGiftToSecretary(long playerId, long ownedSecretaryId, String giftKey, int quantity) {
@@ -139,7 +141,8 @@ public class ShopService {
             throw new IllegalArgumentException("잘못된 비서");
         }
         GiftItemSpec gift = giftItemCatalog.find(giftKey).orElseThrow();
-        if (secretary.getAffinity() < gift.minAffinityLevel() || secretary.getAffinity() > gift.maxAffinityLevel()) {
+        if (secretary.getAffinity() >= 30) return "최대 호감도에 도달했습니다";
+        if (!gift.usableAt(secretary.getAffinity())) {
             return "호감도 구간에 맞지 않는 선물";
         }
         if (quantity < 1) {
@@ -155,10 +158,23 @@ public class ShopService {
         }
         ownedGift.spendQuantity(quantity);
         int beforeAffinity = secretary.getAffinity();
-        secretary.addAffinityExperience(gift.affinityExperience() * quantity);
+        int gain = gift.affinityExperience() * quantity;
+        int beforeExperience = secretary.getAffinityExperience();
+        secretary.addAffinityExperience(gain);
+        int affinity = secretary.getAffinity();
+        int required = secretary.getRequiredAffinityExperience();
+        if (required == 0) {
+            gain = -beforeExperience;
+            for (int level = beforeAffinity; level < affinity; level++) {
+                gain += OwnedSecretary.requiredAffinityExperienceAt(level);
+            }
+        }
         saveRecord(player, RecordType.BUILDING_BUY, "비서 선물", null, 0, gift.name(), "호감도 " + beforeAffinity + " -> " + secretary.getAffinity());
         SecretarySpec spec = secretaryCatalog.find(secretary.getSecretaryKey()).orElseThrow();
-        return spec.name() + "에게 " + gift.name() + " " + quantity + "개 선물 완료";
+        String level = affinity == beforeAffinity ? "호감도 " + affinity + " 유지" : "호감도 " + beforeAffinity + " → " + affinity;
+        String progress = required == 0 ? "최대 호감도 달성" : "경험치 " + secretary.getAffinityExperience() + " / " + required;
+        return spec.name() + "에게 " + gift.name() + " " + quantity + "개 선물 완료"
+                + " · 획득 경험치 +" + gain + " · " + level + " · " + progress;
     }
 
     private int maxGiftQuantityForSecretary(OwnedSecretary secretary, GiftItemSpec gift, int ownedQuantity) {
@@ -167,7 +183,7 @@ public class ShopService {
         int affinityExperience = secretary.getAffinityExperience();
         int usableQuantity = 0;
         for (int i = 0; i < maxByOwned; i++) {
-            if (affinity < gift.minAffinityLevel() || affinity > gift.maxAffinityLevel() || affinity >= 30) {
+            if (!gift.usableAt(affinity)) {
                 break;
             }
             usableQuantity++;

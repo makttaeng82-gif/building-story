@@ -31,6 +31,7 @@ public class StockTradeHistory {
     private long grossAmount;
     private long fee;
     private long netAmount;
+    private Boolean reservedOrder;
     private Long costBasis;
     private Long realizedProfit;
     private Integer priceImpactBasisPoints;
@@ -52,6 +53,13 @@ public class StockTradeHistory {
     public StockTradeHistory(Player player, String stockKey, String stockName, String tradeType, long quantity, long price,
                              long grossAmount, long fee, long netAmount, long costBasis, long realizedProfit,
                              int priceImpactBasisPoints) {
+        this(player, stockKey, stockName, tradeType, quantity, price, grossAmount, fee, netAmount,
+                costBasis, realizedProfit, priceImpactBasisPoints, false);
+    }
+
+    public StockTradeHistory(Player player, String stockKey, String stockName, String tradeType, long quantity, long price,
+                             long grossAmount, long fee, long netAmount, long costBasis, long realizedProfit,
+                             int priceImpactBasisPoints, boolean reservedOrder) {
         this.player = player;
         this.stockKey = stockKey;
         this.stockName = stockName;
@@ -61,6 +69,7 @@ public class StockTradeHistory {
         this.grossAmount = grossAmount;
         this.fee = fee;
         this.netAmount = netAmount;
+        this.reservedOrder = reservedOrder;
         this.costBasis = costBasis;
         this.realizedProfit = realizedProfit;
         this.priceImpactBasisPoints = priceImpactBasisPoints;
@@ -79,6 +88,10 @@ public class StockTradeHistory {
 
     public String getTradeType() {
         return tradeType;
+    }
+
+    public boolean isReservedOrder() {
+        return Boolean.TRUE.equals(reservedOrder);
     }
 
     public long getQuantity() {

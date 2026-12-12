@@ -104,10 +104,27 @@ public class BuildingOffer {
 
     public long loanAmount(Player supportPlayer) {
         long loanToValueLimit = Math.min(effectivePurchasePrice(supportPlayer), marketPrice) * 80 / 100;
-        long expectedNetRent = monthlyRent * 75 / 100 * 90 / 100;
+        long expectedNetRent = expectedMonthlyNetRent();
         long maximumInterestForDscr = expectedNetRent * 100 / 120;
         long cashFlowLimit = maximumInterestForDscr * 250;
         return Math.min(loanToValueLimit, cashFlowLimit);
+    }
+
+    public long expectedMonthlyNetRent() {
+        return monthlyRent * 75 / 100 * 90 / 100;
+    }
+
+    public long expectedMonthlyLoanInterest(Player supportPlayer) {
+        return Loan.monthlyInterestFor(loanAmount(supportPlayer));
+    }
+
+    public long expectedMonthlyCashFlowWithLoan(Player supportPlayer) {
+        return expectedMonthlyNetRent() - expectedMonthlyLoanInterest(supportPlayer);
+    }
+
+    public double expectedNetYieldPercent() {
+        long acquisitionCost = cashForPurchase();
+        return acquisitionCost <= 0 ? 0.0 : expectedMonthlyNetRent() * 1200.0 / acquisitionCost;
     }
 
     public long cashForLoanPurchase() {

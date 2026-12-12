@@ -14,4 +14,11 @@ public record GiftItemSpec(
         int maxAffinityLevel,
         int affinityExperience
 ) {
+    public int lastUsableAffinity() {
+        return Math.min(29, maxAffinityLevel);
+    }
+
+    public boolean usableAt(int affinity) {
+        return affinity >= minAffinityLevel && affinity <= lastUsableAffinity();
+    }
 }

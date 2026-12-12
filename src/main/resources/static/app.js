@@ -2,15 +2,15 @@ import { setupStockChart } from "./stock-chart.js?v=20";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=7";
 import { refreshStockPrices } from "./stock-price-refresh.js?v=2";
-import { setupUiInteractions } from "./app-ui.js?v=auction-dialogue-v4";
+import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=gift-money-layout-v1";
 import { setupAchievements } from "./achievements.js";
-import { setupGameToasts } from "./game-toasts.js?v=2";
+import { setupGameToasts } from "./game-toasts.js?v=typed";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=11";
 import { setupHelpModal } from "./help-modal.js?v=stock-news-v2";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=10";
 import { setupScreenPet } from "./screen-pet.js?v=12";
-import { setupSpecialLeaseSignature } from "./special-lease.js?v=important-schedule-v2";
+import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-reply";
 import { playAnnualFanfareSound, playAuctionSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=8";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
 
@@ -418,7 +418,7 @@ if (window.top !== window) {
             } catch {
                 softNavigating = false;
                 navigating = false;
-                gameToasts.push("지역을 변경하지 못했습니다. 다시 시도해 주세요.");
+                gameToasts.push("지역을 변경하지 못했습니다. 다시 시도해 주세요.", { type: "warnings" });
                 return;
             }
             window.top.postMessage({
@@ -1804,6 +1804,7 @@ function setupStockExchangeForms() {
         form.addEventListener("submit", async (event) => {
             event.preventDefault();
             const button = form.querySelector("button[type='submit']");
+            const type = form.dataset.exchangeType === "deposit" ? "cash-in" : "cash-out";
             if (button) {
                 button.disabled = true;
             }
@@ -1867,10 +1868,10 @@ function setupStockExchangeForms() {
                 }
                 updateStockTradeEstimates();
                 updateStockExchangeEstimates();
-                gameToasts.push(result.notice);
+                gameToasts.push(result.notice, { type });
             } catch (error) {
                 console.warn("stock exchange failed", error);
-                gameToasts.push("교환 처리 실패");
+                gameToasts.push("교환 처리 실패", { type });
             } finally {
                 if (button) {
                     button.disabled = false;
@@ -3231,11 +3232,14 @@ async function applySoftTick(result) {
     if (dateText && result.dateText) {
         dateText.textContent = result.dateText;
     }
+    let cashChanged = false;
     const cash = document.querySelector("#cashValue");
     if (cash && result.cash) {
         cash.textContent = result.cash;
-        if (result.cashRaw) {
+        if (result.cashRaw && cash.dataset.cashRaw !== result.cashRaw) {
             cash.dataset.cashRaw = result.cashRaw;
+            cashChanged = true;
+            refreshGiftPurchases();
         }
     }
     const securitiesCash = document.querySelector("#securitiesCashValue");
@@ -3292,7 +3296,7 @@ async function applySoftTick(result) {
         }
     }
     const cooldownExpired = updateMarketCountdown(result.marketCountdown, result.elapsedDays);
-    if (result.marketRefresh || cooldownExpired) {
+    if (result.marketRefresh || cooldownExpired || cashChanged) {
         await replaceMarketPanel();
     }
     accumulatedTickMs = 0;
@@ -3352,11 +3356,9 @@ async function advanceDay() {
             throw new Error(`tick HTTP ${response.status}`);
         }
         const result = await response.json();
-        if (navigating) {
-            gameToasts.push(result.notice, { defer: true });
-            return;
-        }
         gameToasts.push(result.notice, { defer: true });
+        gameToasts.push(result.secretaryPayrollNotice, { defer: true, type: "staff-salary", customOnly: true });
+        if (navigating) return;
         if ((view === "stocks" || view === "city") && result.refresh === false && !result.event && !result.auction) {
             await applySoftTick(result);
             return;

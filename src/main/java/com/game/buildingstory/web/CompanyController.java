@@ -143,6 +143,7 @@ public class CompanyController {
             return "redirect:/main?view=company";
         }
         redirectAttributes.addFlashAttribute("notice", companyIpoService.confirmListing(playerId));
+        redirectAttributes.addFlashAttribute("noticeType", "stock-ipo");
         return "redirect:/main?view=company";
     }
 

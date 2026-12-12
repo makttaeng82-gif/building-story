@@ -68,12 +68,12 @@
         </dialog>
         <dl class="city-loan-highlight">
             <dt>추가 대출 가능액</dt>
-            <dd th:text="${@moneyText.format(availableLoanLimit)}">0원</dd>
+            <dd th:text="${@moneyText.formatKoreanExact(availableLoanLimit)}">0원</dd>
         </dl>
         <dl class="city-loan-stats">
-            <div><dt>총 한도 (시세 60%)</dt><dd th:text="${@moneyText.format(loanLimit)}">0원</dd></div>
-            <div><dt>남은 원금</dt><dd th:text="${@moneyText.format(loanPrincipal)}">0원</dd></div>
-            <div><dt>월 이자</dt><dd th:text="${@moneyText.format(loanMonthlyPayment)}">0원</dd></div>
+            <div><dt>총 한도 (시세 60%)</dt><dd th:text="${@moneyText.formatKoreanExact(loanLimit)}">0원</dd></div>
+            <div><dt>남은 원금</dt><dd th:text="${@moneyText.formatKoreanExact(loanPrincipal)}">0원</dd></div>
+            <div><dt>월 이자</dt><dd th:text="${@moneyText.formatKoreanExact(loanMonthlyPayment)}">0원</dd></div>
         </dl>
         <div class="loan-list" th:if="${!loans.isEmpty()}">
             <div class="loan-row" th:each="loan : ${loans}">
@@ -82,10 +82,24 @@
                     <span th:classappend="${loan.delinquentMonths > 0} ? ' loan-overdue'" th:text="${loan.delinquentMonths > 0 ? '연체 ' + loan.delinquentMonths + '개월' : '정상'}">정상</span>
                 </div>
                 <div class="loan-row-meta">
-                    <span th:text="'원금 ' + ${@moneyText.format(loan.principal)}">원금</span>
-                    <span th:text="'월 이자 ' + ${@moneyText.format(loan.monthlyPayment)}">월 이자</span>
+                    <span th:text="'원금 ' + ${@moneyText.formatKoreanExact(loan.principal)}">원금</span>
+                    <span th:text="'월 이자 ' + ${@moneyText.formatKoreanExact(loan.monthlyPayment)}">월 이자</span>
                     <span th:text="'갱신까지 ' + ${loan.remainingMonths} + '개월'">갱신까지</span>
                 </div>
+                <dl class="loan-repay-preview">
+                    <div th:if="${player.cash >= loan.remainingRepayment()}">
+                        <dt>상환 후 현금 잔액</dt>
+                        <dd th:text="${@moneyText.formatKoreanExact(player.cash - loan.remainingRepayment())}">0원</dd>
+                    </div>
+                    <div th:if="${player.cash < loan.remainingRepayment()}">
+                        <dt>상환 부족액</dt>
+                        <dd class="shortfall" th:text="${@moneyText.formatKoreanExact(loan.remainingRepayment() - player.cash)}">0원</dd>
+                    </div>
+                    <div>
+                        <dt>월 이자 절감</dt>
+                        <dd th:text="${@moneyText.formatKoreanExact(loan.monthlyPayment)}">0원</dd>
+                    </div>
+                </dl>
                 <form method="post" th:action="@{/loans/{id}/repay(id=${loan.id})}">
                     <button class="secondary" type="submit" th:disabled="${player.cash < loan.remainingRepayment()}" th:text="${player.cash < loan.remainingRepayment() ? '상환 자금 부족' : '원금 전액 상환'}">원금 전액 상환</button>
                 </form>
@@ -155,17 +169,25 @@
             <summary>선물</summary>
             <p class="city-section-note">보유 비서에게 선물하면 호감도 경험치 상승</p>
             <div class="gift-list">
-                <form class="city-shop-item city-gift-item confirm-form" method="post" th:each="gift : ${giftItems}" th:action="@{/gift-items/{key}/buy(key=${gift.key()})}" th:with="ownedQuantity=${@gameService.ownedGiftQuantity(player, gift)}" th:attr="data-confirm-title='구매하시겠습니까?', data-confirm-message=${gift.name()}">
+                <form class="city-shop-item city-gift-item confirm-form" method="post" th:each="gift : ${giftItems}"
+                      th:action="@{/gift-items/{key}/buy(key=${gift.key()})}"
+                      th:with="ownedQuantity=${@gameService.ownedGiftQuantity(player, gift)}, recipients=${ownedSecretaries.?[#vars.gift.usableAt(affinity)]}"
+                      th:attr="data-confirm-title='선물 구매', data-confirm-message=${gift.name()}, data-gift-price=${gift.price()}">
                     <img class="shop-image" loading="lazy" th:src="${gift.imagePath()}" alt="">
                     <div class="city-shop-description">
                         <strong th:text="${gift.name()}">선물</strong>
-                        <small th:text="'호감도 경험치 +' + ${gift.affinityExperience()} + ' · 보유 ' + ${ownedQuantity} + '개'">호감도 경험치</small>
+                        <small th:text="${'호감도 ' + gift.minAffinityLevel() + '~' + gift.lastUsableAffinity() + ' · 호감도 경험치 +' + gift.affinityExperience() + ' · 보유 ' + ownedQuantity + '개'}">호감도 경험치</small>
+                        <small th:if="${recipients.isEmpty()}">지금 줄 수 있는 비서 없음</small>
+                        <small th:unless="${recipients.isEmpty()}">선물 가능 <span th:each="recipient, stat : ${recipients}"
+                            th:text="${(stat.first ? '' : ', ') + @secretaryDisplay.profile(player, recipient.secretaryKey).name() + ' (' + recipient.affinity + ')'}"></span></small>
                     </div>
                     <div class="city-shop-action">
-                        <strong th:text="'개당 ' + ${@moneyText.format(gift.price())}">개당 가격</strong>
-                        <input class="quantity-input" type="number" name="quantity" min="1" max="99" value="1" data-gift-quantity th:aria-label="${gift.name()} + ' 구매 수량'">
+                        <strong th:text="'개당 ' + ${@moneyText.formatKoreanExact(gift.price())}">개당 가격</strong>
+                        <input class="quantity-input" type="number" name="quantity" min="1" max="99" value="1" required data-gift-quantity th:aria-label="${gift.name()} + ' 구매 수량'">
+                        <button class="secondary" type="button" data-buy-max th:aria-label="${gift.name()} + ' 최대 수량'">최대</button>
                         <button class="secondary" type="submit" th:disabled="${player.cash < gift.price()}" th:text="${player.cash < gift.price() ? '현금 부족' : '구매'}">구매</button>
                     </div>
+                    <output class="gift-purchase-summary" data-buy-summary></output>
                 </form>
             </div>
         </details>

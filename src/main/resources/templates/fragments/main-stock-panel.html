@@ -287,7 +287,11 @@
                 <li th:each="trade : ${stockTradeHistories}"
                     th:attr="data-trade-type=${trade.tradeType},data-trade-stock-key=${trade.stockKey}">
                     <b th:text="${trade.dateText}">1년 1월 1일</b>
-                    <span th:class="${trade.tradeType == '매도' ? 'down' : 'up'}" th:text="${trade.tradeType}">구분</span>
+                    <span class="stock-trade-kind" th:classappend="${trade.tradeType == '매도' ? ' down' : ' up'}"
+                          th:attr="aria-label=${trade.reservedOrder ? '예약 ' + trade.tradeType : trade.tradeType}">
+                        <small class="stock-trade-origin" th:if="${trade.reservedOrder}" title="예약 주문 체결">예약</small>
+                        <span th:text="${trade.tradeType}">매수</span>
+                    </span>
                     <strong th:text="${trade.stockName}">종목</strong>
                     <span th:text="${trade.quantity} + '주'">수량</span>
                     <span class="stock-trade-amount">

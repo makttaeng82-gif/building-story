@@ -43,9 +43,9 @@
         })();
     </script>
     <link rel="stylesheet" href="/styles.css?v=auction-dialogue-v6">
-    <link rel="stylesheet" href="/workspace-nav.css?v=polish-v2">
+    <link rel="stylesheet" href="/workspace-nav.css?v=toast-copy-v1">
     <link rel="stylesheet" href="/screen-pet.css?v=care-v1">
-    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=stock-ux-v24">
+    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=reserved-trade-source-v1">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-reporting.css?v=company-reporting-v3">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company.css?v=theme-switch-v1">
     <link rel="stylesheet" th:if="${!importantSchedule.isEmpty()}" href="/important-schedule.css?v=2">
@@ -54,7 +54,7 @@
     <link rel="stylesheet" href="/help-modal.css?v=3">
     <link rel="stylesheet" href="/spotlight-tutorial.css?v=2">
     <link rel="stylesheet" href="/achievements.css?v=2">
-    <link rel="stylesheet" th:if="${viewMode == 'city'}" href="/city.css?v=auction-dialogue-v4">
+    <link rel="stylesheet" th:if="${viewMode == 'city'}" href="/city.css?v=market-money-layout-v2">
     <link rel="stylesheet" href="/special-lease.css?v=3">
 </head>
 <body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' ? 'view-company' : 'view-city'))}"
@@ -229,7 +229,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
     <div class="title-promotion" data-title-promotion
          th:if="${titleView.promotionText() != null && !titleView.promotionText().isBlank()}"
          th:text="${titleView.promotionText()}" hidden>새 칭호</div>
-    <div class="toast" id="toast" th:attr="data-action-notice=${notice},data-support-notice=${governmentSupportNotice}">
+    <div class="toast" id="toast" th:attr="data-action-notice=${notice},data-action-notice-type=${noticeType},data-support-notice=${governmentSupportNotice}">
         <div class="toast-item">
             <p data-toast-message role="status" aria-atomic="true"></p>
             <button type="button" data-toast-dismiss aria-label="알림 닫기" tabindex="-1" disabled>
@@ -278,6 +278,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=0.4.7"></script>
+<script type="module" src="/app.js?v=0.4.8-market-money-layout-v1"></script>
 </body>
 </html>

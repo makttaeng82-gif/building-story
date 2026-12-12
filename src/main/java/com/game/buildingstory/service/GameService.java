@@ -173,7 +173,18 @@ public class GameService {
         }
         // 날짜 증가는 이 진입점에서만 수행한다. 각 콘텐츠 프로세서는 이미 증가한 날짜를 읽기만 한다.
         player.advanceDay();
-        return dailyGameOrchestrator.process(player, deferCityEvents);
+        DailyProcessResult result = dailyGameOrchestrator.process(player, deferCityEvents);
+        if (player.getDay() != 1 && player.getDay() != 15) return result;
+
+        List<MonthlyRecord> payroll = monthlyRecordRepository.findByPlayerAndElapsedDaysAndType(
+                player, player.getElapsedDays(), RecordType.SECRETARY_SALARY);
+        long paid = payroll.stream().filter(record -> record.getAmount() != null).count();
+        long unpaid = payroll.stream().filter(record -> "비서 월급 미지급".equals(record.getTitle())).count();
+        if (paid == 0 && unpaid == 0) return result;
+
+        String notice = paid > 0 ? "비서 급여 지급 " + paid + "명" : "";
+        if (unpaid > 0) notice += (notice.isEmpty() ? "" : " · ") + "비서 급여 미지급 " + unpaid + "명";
+        return new DailyProcessResult(result.notice(), result.terminalSignal(), notice);
     }
 
     @Transactional(readOnly = true)

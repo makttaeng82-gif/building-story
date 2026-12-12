@@ -9,7 +9,7 @@
     <div class="gift-affinity-summary">
         <strong th:text="'현재 호감도 ' + ${secretary.affinity} + '/30'">현재 호감도</strong>
         <th:block th:if="${required > 0}">
-            <span th:text="'다음 호감도까지 경험치 ' + (${required} - ${experience}) + ' 필요'">다음 호감도까지 경험치</span>
+            <span th:text="'다음 호감도 ' + (${secretary.affinity} + 1) + '까지 경험치 ' + (${required} - ${experience}) + ' 필요'">다음 호감도까지 경험치</span>
             <progress th:value="${experience}" th:max="${required}" aria-label="다음 호감도까지 경험치 진행도"></progress>
             <small th:text="'경험치 ' + ${experience} + ' / ' + ${required}">경험치</small>
         </th:block>
@@ -18,7 +18,7 @@
     <div class="gift-picker-items">
         <form class="gift-give-row confirm-form" method="post" th:each="gift : ${giftItems}"
               th:action="@{/owned-secretaries/{id}/gifts(id=${secretary.id})}"
-              th:with="owned=${@gameService.ownedGiftQuantity(player, gift)}, limit=${@gameService.maxGiftQuantityForSecretary(player, secretary, gift)}, minLevel=${gift.minAffinityLevel()}, maxLevel=${gift.maxAffinityLevel() >= 30 ? 29 : gift.maxAffinityLevel()}"
+              th:with="owned=${@gameService.ownedGiftQuantity(player, gift)}, limit=${@gameService.maxGiftQuantityForSecretary(player, secretary, gift)}, minLevel=${gift.minAffinityLevel()}, maxLevel=${gift.lastUsableAffinity()}"
               th:attr="data-confirm-title='선물 확인', data-confirm-message=${secretaryName} + '에게 ' + ${gift.name()} + ' 전달'">
             <img class="shop-image gift-image" th:src="${gift.imagePath()}" alt="">
             <div class="gift-row-details">
@@ -26,7 +26,8 @@
                 <span th:text="'사용 호감도 ' + ${minLevel} + '~' + ${maxLevel} + ' · 1개당 경험치 +' + ${gift.affinityExperience()}">사용 구간</span>
                 <span th:text="'보유 ' + ${owned} + '개'">보유 수량</span>
                 <span th:if="${limit > 0}" class="gift-row-limit" th:text="'이번 최대 ' + ${limit} + '개'">선물 한도</span>
-                <span th:if="${limit > 0 and limit < owned and limit < 99}">이 구간에서는 그보다 더 줄 수 없습니다.</span>
+                <span th:if="${limit > 0 and maxLevel < 29}" class="gift-range-note"
+                      th:text="'호감도 ' + (${maxLevel} + 1) + '에 도달하면 다음 구간 선물이 필요합니다.'">다음 구간 안내</span>
                 <span th:if="${limit == 0 and required == 0}" class="gift-row-limit">최대 호감도 도달</span>
                 <span th:if="${limit == 0 and required > 0 and secretary.affinity < minLevel}" class="gift-row-limit"
                       th:text="'호감도 ' + ${minLevel} + '부터 사용 가능'">호감도 부족</span>
@@ -43,7 +44,14 @@
                     <button class="secondary" type="button" data-gift-step="1" aria-label="수량 늘리기" th:disabled="${limit == 1}">+</button>
                 </div>
                 <button class="secondary gift-send" type="submit">선물</button>
-                <output class="gift-experience-preview" th:text="'이번 선물: 경험치 +' + ${gift.affinityExperience()}">이번 선물 경험치</output>
+                <div class="gift-experience-preview">
+                    <output>
+                        <strong data-gift-preview-gain th:text="'획득 경험치 +' + ${gift.affinityExperience()}">획득 경험치</strong>
+                        <span data-gift-preview-result></span>
+                        <small data-gift-preview-remaining></small>
+                    </output>
+                    <progress data-gift-preview-progress aria-label="선물 후 호감도 경험치" hidden></progress>
+                </div>
             </div>
         </form>
     </div>

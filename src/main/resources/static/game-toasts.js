@@ -1,3 +1,5 @@
+import { buildToastTypeControls, classifyToastType, toastTypeLabel } from "./toast-types.js";
+
 const DURATION_BY_TONE = {
     danger: 7000,
     highlight: 5200,
@@ -6,6 +8,7 @@ const DURATION_BY_TONE = {
 const MAX_VISIBLE = 5;
 const MAX_AGE_MS = 25000;
 const TOAST_MODE_KEY = "buildingStory.pref.toastMode";
+const TOAST_TYPES_KEY = "buildingStory.pref.toastHiddenTypes";
 
 const DANGER_RE = /퇴거|연체|강제매각|압류|폭락|파산|부족|실패|백지화|중단|위험|위약금|미지급|계약 종료|장애/;
 const HIGHLIGHT_RE = /특수임대|임대 제안|월간 정산|월세 \+|정착지원금|폭등|재개발|리모델링|배당|상장|매각|구매|고용|체결|급매|승급|완공/;
@@ -15,9 +18,17 @@ const SETTLEMENT_PART_RE = /^(월간 정산|월세 [+-]|평판 [+-]|이자 [+-]|
 function readToastMode() {
     try {
         const val = window.localStorage.getItem(TOAST_MODE_KEY);
-        if (val === "important" || val === "off" || val === "all") return val;
+        if (["all", "important", "custom", "off"].includes(val)) return val;
     } catch {}
     return "all";
+}
+
+function readHiddenTypes() {
+    try {
+        const stored = JSON.parse(window.localStorage.getItem(TOAST_TYPES_KEY));
+        if (Array.isArray(stored)) return new Set(stored.filter(toastTypeLabel));
+    } catch {}
+    return new Set();
 }
 
 function classifyTone(text) {
@@ -42,8 +53,8 @@ function formatCompactKoreanWon(amount) {
 }
 
 function formatRawWonNumbers(text) {
-    return String(text || "").replace(/(?<![,\d])(\d{1,3}(?:,\d{3})+|\d{4,})(?=원)/g, (raw) => {
-        const num = Number(raw.replace(/,/g, ""));
+    return String(text || "").replace(/(?<![,\d])(?:\d{1,3}(?:,\d{3})+|\d{4,})원/g, (raw) => {
+        const num = Number(raw.slice(0, -1).replace(/,/g, ""));
         return Number.isFinite(num) ? formatCompactKoreanWon(num) : raw;
     });
 }
@@ -92,6 +103,80 @@ function splitAndCompactNotice(rawMessage) {
     return items;
 }
 
+function splitCustomNotice(rawMessage, type) {
+    const text = formatRawWonNumbers(rawMessage.trim());
+    if (toastTypeLabel(type)) return [{ text, type, tone: type === "warnings" ? "danger" : classifyTone(text) }];
+
+    const parts = text.split(/\s*·\s*/).filter(Boolean);
+    const items = [];
+    for (const part of parts) {
+        if (NOISE_RE.test(part)) continue;
+        if (part === "월간 정산" && parts.length > 1) continue;
+
+        const tone = classifyTone(part);
+        const classified = classifyToastType(part);
+        const previous = items.at(-1);
+        const listingDetail = previous?.type === "stock-ipo" && /^법인\s*조달금/.test(part);
+        if (previous && (listingDetail || classified === previous.type || (!classified && tone !== "danger"))) {
+            previous.text += ` · ${part}`;
+            if (tone === "danger" || (tone === "highlight" && previous.tone === "info")) previous.tone = tone;
+        } else {
+            items.push({ text: part, type: classified ?? (tone === "danger" ? "warnings" : "other"), tone });
+        }
+    }
+    return items;
+}
+
+export function parseToastNotice(message, { mode = "all", type } = {}) {
+    if (!message?.trim()) return [];
+    return mode === "custom" ? splitCustomNotice(message, type) : splitAndCompactNotice(message);
+}
+
+function setupToastTypeControls(onChange) {
+    const panel = document.querySelector("[data-toast-type-settings]");
+    if (!panel) return;
+    const groups = buildToastTypeControls(panel.querySelector("[data-toast-type-groups]"));
+    const modeSelect = document.querySelector(`[data-pref-select="${TOAST_MODE_KEY}"]`);
+
+    function sync(hiddenTypes) {
+        const mode = readToastMode();
+        if (modeSelect) modeSelect.value = mode;
+        panel.hidden = mode !== "custom";
+        for (const { groupInput, inputs } of groups) {
+            const enabled = inputs.filter((input) => !hiddenTypes.has(input.value)).length;
+            groupInput.checked = enabled === inputs.length;
+            groupInput.indeterminate = enabled > 0 && enabled < inputs.length;
+            inputs.forEach((input) => {
+                input.checked = !hiddenTypes.has(input.value);
+            });
+        }
+    }
+
+    panel.addEventListener("change", (event) => {
+        const input = event.target;
+        const group = groups.find(({ groupInput }) => input === groupInput);
+        const hiddenTypes = readHiddenTypes();
+        for (const option of group?.inputs ?? [input]) {
+            if (input.checked) hiddenTypes.delete(option.value);
+            else hiddenTypes.add(option.value);
+        }
+        try {
+            window.localStorage.setItem(TOAST_TYPES_KEY, JSON.stringify([...hiddenTypes]));
+        } catch {}
+        sync(hiddenTypes);
+        onChange(hiddenTypes);
+    });
+
+    const refresh = () => sync(readHiddenTypes());
+    window.addEventListener("buildingStory:settingsChanged", (event) => {
+        if (event.detail.key === TOAST_MODE_KEY) refresh();
+    });
+    window.addEventListener("storage", (event) => {
+        if (event.key === TOAST_MODE_KEY || event.key === TOAST_TYPES_KEY || event.key === null) refresh();
+    });
+    refresh();
+}
+
 function toneBadgeLabel(tone) {
     if (tone === "danger") return "주의";
     if (tone === "highlight") return "알림";
@@ -99,11 +184,15 @@ function toneBadgeLabel(tone) {
 }
 
 export function setupGameToasts(root, isBlocked) {
-    if (!root) return { push() {}, refresh() {} };
+    if (!root) {
+        setupToastTypeControls(() => {});
+        return { push() {}, refresh() {} };
+    }
     const storageKey = `buildingStory.gameToasts.${document.body.dataset.achievementPlayer || "default"}`;
     let items = [];
     let pollTimer = null;
     let idSeq = 1;
+    let hiddenTypes = readHiddenTypes();
     const hoveredIds = new Set();
 
     root.classList.add("toast-stack");
@@ -117,6 +206,8 @@ export function setupGameToasts(root, isBlocked) {
                     id: idSeq++,
                     message: entry.message,
                     tone: entry.tone || classifyTone(entry.message),
+                    type: toastTypeLabel(entry.type) ? entry.type : undefined,
+                    customOnly: Boolean(entry.customOnly),
                     createdAt: entry.createdAt || Date.now(),
                     remaining: entry.remaining || DURATION_BY_TONE[entry.tone] || 4200,
                     until: entry.until || 0,
@@ -129,8 +220,8 @@ export function setupGameToasts(root, isBlocked) {
     function persist() {
         try {
             if (items.length) {
-                sessionStorage.setItem(storageKey, JSON.stringify(items.map(({ message, tone, createdAt, remaining, until, shown }) => ({
-                    message, tone, createdAt, remaining, until, shown
+                sessionStorage.setItem(storageKey, JSON.stringify(items.map(({ message, tone, type, customOnly, createdAt, remaining, until, shown }) => ({
+                    message, tone, type, customOnly, createdAt, remaining, until, shown
                 }))));
             } else {
                 sessionStorage.removeItem(storageKey);
@@ -163,6 +254,19 @@ export function setupGameToasts(root, isBlocked) {
     function render() {
         clearTimeout(pollTimer);
         pruneAndTick();
+        const mode = readToastMode();
+        if (mode === "custom") {
+            items = items.flatMap((item) => {
+                if (item.type) return [item];
+                return parseToastNotice(item.message, { mode }).map((entry, index) => ({
+                    ...item, id: index === 0 ? item.id : idSeq++, message: entry.text, tone: entry.tone, type: entry.type
+                }));
+            });
+            items = items.filter((item) => !hiddenTypes.has(item.type));
+        } else {
+            items = items.filter((item) => !item.customOnly && (mode !== "important" || item.tone !== "info"));
+        }
+        trimQueue();
         const now = Date.now();
         const blocked = items.length > 0 && isBlocked();
         if (blocked) {
@@ -206,7 +310,9 @@ export function setupGameToasts(root, isBlocked) {
 
             const badge = document.createElement("span");
             badge.className = "toast-tone-badge";
-            badge.textContent = toneBadgeLabel(item.tone);
+            const typeLabel = mode === "custom" ? toastTypeLabel(item.type) : undefined;
+            badge.textContent = typeLabel && item.tone !== "danger"
+                ? typeLabel : [toneBadgeLabel(item.tone), typeLabel].filter(Boolean).join(" · ");
 
             const textEl = document.createElement("p");
             textEl.textContent = item.message;
@@ -247,21 +353,33 @@ export function setupGameToasts(root, isBlocked) {
         }
     }
 
-    function push(message, { defer = false } = {}) {
+    function trimQueue() {
+        while (items.length > MAX_VISIBLE) {
+            const evictIdx = items.findIndex((item) => item.tone !== "danger");
+            items.splice(evictIdx >= 0 ? evictIdx : 0, 1);
+        }
+    }
+
+    function push(message, { defer = false, type, customOnly = false } = {}) {
         const mode = readToastMode();
-        if (mode === "off" || !message?.trim()) return;
-        const parsed = splitAndCompactNotice(message);
+        if (mode === "off" || (customOnly && mode !== "custom") || !message?.trim()) return;
+        const parsed = parseToastNotice(message, { mode, type });
         const now = Date.now();
 
         for (const entry of parsed) {
             if (mode === "important" && entry.tone === "info") continue;
-            const duplicate = items.some((existing) => existing.message === entry.text && (!existing.until || existing.until > now));
+            if (mode === "custom" && hiddenTypes.has(entry.type)) continue;
+            const duplicate = items.some((existing) => existing.message === entry.text
+                && (!existing.type || !entry.type || existing.type === entry.type)
+                && (!existing.until || existing.until > now));
             if (duplicate) continue;
 
             items.push({
                 id: idSeq++,
                 message: entry.text,
                 tone: entry.tone,
+                type: entry.type,
+                customOnly,
                 createdAt: now,
                 remaining: DURATION_BY_TONE[entry.tone] || 4200,
                 until: 0,
@@ -269,10 +387,7 @@ export function setupGameToasts(root, isBlocked) {
             });
         }
 
-        while (items.length > MAX_VISIBLE) {
-            const evictIdx = items.findIndex((item) => item.tone !== "danger");
-            items.splice(evictIdx >= 0 ? evictIdx : 0, 1);
-        }
+        trimQueue();
 
         if (defer) persist();
         else render();
@@ -286,12 +401,20 @@ export function setupGameToasts(root, isBlocked) {
         }
     });
     window.addEventListener("storage", (event) => {
-        if (event.key === TOAST_MODE_KEY) render();
+        if (event.key === TOAST_TYPES_KEY || event.key === null) hiddenTypes = readHiddenTypes();
+        if (event.key === TOAST_MODE_KEY || event.key === TOAST_TYPES_KEY || event.key === null) render();
+    });
+    window.addEventListener("buildingStory:settingsChanged", (event) => {
+        if (event.detail.key === TOAST_MODE_KEY) render();
+    });
+    setupToastTypeControls((nextHiddenTypes) => {
+        hiddenTypes = nextHiddenTypes;
+        render();
     });
 
     restore();
-    push(root.dataset.supportNotice, { defer: true });
-    push(root.dataset.actionNotice, { defer: true });
+    push(root.dataset.supportNotice, { defer: true, type: "support" });
+    push(root.dataset.actionNotice, { defer: true, type: root.dataset.actionNoticeType });
     render();
     return { push, refresh: render };
 }

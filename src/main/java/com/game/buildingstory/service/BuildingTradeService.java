@@ -117,6 +117,9 @@ public class BuildingTradeService {
 
         long purchaseFee = offer.purchaseFee();
         long loanAmount = offer.loanAmount();
+        if (loanPurchase && loanService.availableLoanLimit(player) < loanAmount) {
+            return "대출 한도 부족";
+        }
         long cashCost = loanPurchase ? offer.cashForLoanPurchase() : offer.cashForPurchase();
         if (!player.spendCash(cashCost)) {
             return "현금 부족";

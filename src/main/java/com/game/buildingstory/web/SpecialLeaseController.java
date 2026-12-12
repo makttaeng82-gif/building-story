@@ -99,6 +99,7 @@ public class SpecialLeaseController {
         Long playerId = (Long) session.getAttribute(SessionKeys.PLAYER_ID);
         if (playerId == null) return "redirect:/login";
         redirect.addFlashAttribute("notice", leases.respond(playerId, id, expiresDay, accept, signed));
+        redirect.addFlashAttribute("noticeType", "lease-offer");
         return "redirect:/main";
     }
 }

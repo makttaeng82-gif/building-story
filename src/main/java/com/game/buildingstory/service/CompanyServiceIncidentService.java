@@ -154,7 +154,8 @@ public class CompanyServiceIncidentService {
 
     @Transactional(readOnly = true)
     public List<CompanyServiceIncident> incidents(PlayerCompany company) {
-        return incidentRepository.findByCompanyOrderByIdDesc(company);
+        return CompanyReadCache.forCompany(company.getId(), "incidents",
+                () -> incidentRepository.findByCompanyOrderByIdDesc(company));
     }
 
     @Transactional(readOnly = true)
@@ -320,7 +321,12 @@ public class CompanyServiceIncidentService {
     }
 
     private CompanyDepartment department(PlayerCompany company, CompanyDepartmentType type) {
-        return departmentRepository.findByCompanyAndDepartmentType(company, type).orElseThrow();
+        return CompanyReadCache.forCompany(company.getId(), "departments",
+                        () -> departmentRepository.findByCompanyOrderById(company))
+                .stream()
+                .filter(d -> d.getDepartmentType() == type)
+                .findFirst()
+                .orElseThrow();
     }
 
     private CompanyServiceIncident ownedIncident(PlayerCompany company, long incidentId) {

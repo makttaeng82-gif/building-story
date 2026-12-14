@@ -22,55 +22,121 @@
             </div>
         </article>
 
-        <article class="company-panel company-list-panel">
+        <article class="company-panel company-list-panel company-tabbed-list-panel">
             <header class="company-panel-head">
                 <div><span>COMPANY WIRE</span><h2>기업 뉴스</h2></div>
                 <div class="company-panel-count"><b th:text="${companyNewsCount} + '건'">0건</b><em data-company-unread-count="news" th:if="${companyUnreadNewsCount > 0}" th:text="'미확인 ' + ${companyUnreadNewsCount}">미확인</em></div>
             </header>
+            <div class="company-wire-tabs" data-company-news-tabs role="tablist" aria-label="기업 뉴스 분류">
+                <button type="button" role="tab" class="active" aria-selected="true" data-company-news-tab="전체">전체</button>
+                <button type="button" role="tab" aria-selected="false" data-company-news-tab="실적">실적</button>
+                <button type="button" role="tab" aria-selected="false" data-company-news-tab="제품">제품</button>
+                <button type="button" role="tab" aria-selected="false" data-company-news-tab="시장">시장</button>
+                <button type="button" role="tab" aria-selected="false" data-company-news-tab="사건">사건</button>
+                <button type="button" role="tab" aria-selected="false" data-company-news-tab="경쟁사">경쟁사</button>
+                <button type="button" role="tab" aria-selected="false" data-company-news-tab="재무">재무</button>
+            </div>
             <div class="company-table-head news-columns"><span>일자</span><span>분류</span><span>헤드라인</span><span>출처</span></div>
-            <div class="company-scroll-list">
+            <div class="company-scroll-list" data-company-news-list>
                 <button type="button" class="company-table-row company-information-row news-columns"
                         th:each="item : ${companyNews}"
                         th:classappend="${item.unread} ? ' unread' : ''"
-                        th:attr="data-company-news-open=${item.id},data-company-read-url=@{/companies/news/{id}/read(id=${item.id})}">
+                        th:attr="data-company-news-open=${item.id},data-company-news-category=${item.category},data-company-read-url=@{/companies/news/{id}/read(id=${item.id})}">
                     <span th:text="${item.dateText}">일자</span>
                     <span class="company-news-category" th:text="${item.category}">분류</span>
                     <strong><i class="company-new-mark" th:if="${item.unread}">NEW</i><span th:text="${item.title}">뉴스</span></strong>
                     <span th:text="${item.source}">출처</span>
                 </button>
+                <p class="company-list-empty" data-company-news-filter-empty hidden>선택한 분류에 해당하는 기업뉴스가 없습니다.</p>
                 <p class="company-list-empty" th:if="${companyNews.isEmpty()}">아직 발행된 기업뉴스가 없습니다.</p>
             </div>
         </article>
 
-        <article class="company-panel company-list-panel">
+        <article class="company-panel company-list-panel company-tabbed-list-panel company-report-list-panel">
             <header class="company-panel-head">
                 <div><span>MANAGEMENT REPORT</span><h2>경영 보고</h2></div>
-                <div class="company-panel-count"><b th:text="${companyManagementReports.size()} + '건'">0건</b><em data-company-unread-count="report" th:if="${companyUnreadReportCount > 0}" th:text="'미확인 ' + ${companyUnreadReportCount}">미확인</em></div>
-            </header>
-            <section class="company-financial-forecast" th:classappend="${companyFinancialForecast.available} ? ' available' : ''">
-                <header>
-                    <strong>다음 달 전망</strong>
-                    <span th:text="${companyFinancialForecast.accuracyText}">전망 준비 중</span>
-                </header>
-                <div th:if="${companyFinancialForecast.available}">
-                    <p><span>매출</span><b th:text="${companyFinancialForecast.revenueRange}">-</b></p>
-                    <p><span>영업손익</span><b th:text="${companyFinancialForecast.operatingProfitRange}">-</b></p>
-                    <p><span>영업기준 예상 현금</span><b th:text="${companyFinancialForecast.closingCashRange}">-</b></p>
+                <div class="company-panel-count">
+                    <b th:text="${companyManagementReports.size()} + '건'">0건</b>
+                    <button type="button" class="company-unread-jump-btn"
+                            data-company-unread-count="report"
+                            data-company-report-unread-jump
+                            th:if="${companyUnreadReportCount > 0}"
+                            th:text="'미확인 ' + ${companyUnreadReportCount}"
+                            title="미확인 분기 경영보고서로 바로 이동">미확인</button>
                 </div>
-                <small th:text="${companyFinancialForecast.basisText}">전략재무팀 설립 후 전망을 제공합니다.</small>
-            </section>
-            <div class="company-table-head report-columns"><span>분기</span><span>영업손익</span><span>현금증감</span><span>핵심원인</span></div>
-            <div class="company-scroll-list">
-                <button type="button" class="company-table-row company-information-row report-columns"
-                        th:each="item : ${companyManagementReports}"
-                        th:classappend="${item.unread} ? ' unread' : ''"
-                        th:attr="data-company-report-open=${item.id},data-company-read-url=@{/companies/reports/{id}/read(id=${item.id})}">
-                    <strong><i class="company-new-mark" th:if="${item.unread}">NEW</i><span th:text="${item.period}">분기</span></strong>
-                    <span th:text="${item.operatingProfit}">영업손익</span>
-                    <span th:text="${item.cashChange}">현금증감</span>
-                    <b th:text="${item.cause}">핵심원인</b>
+            </header>
+            <div class="company-wire-tabs company-report-tabs" data-company-report-tabs role="tablist" aria-label="경영 보고 보기 전환">
+                <button type="button" role="tab" class="active" aria-selected="true" data-company-report-tab="reports">
+                    분기 경영보고
+                    <span class="company-tab-badge" th:if="${companyUnreadReportCount > 0}" th:text="${companyUnreadReportCount}">0</span>
                 </button>
-                <p class="company-list-empty" th:if="${companyManagementReports.isEmpty()}">첫 분기 결산 후 경영보고가 작성됩니다.</p>
+                <button type="button" role="tab" aria-selected="false" data-company-report-tab="analytics">
+                    손익 추이 · 전망
+                </button>
+            </div>
+            <div class="company-report-pane" data-company-report-pane="reports">
+                <div class="company-table-head report-columns" data-company-report-list-anchor><span>분기</span><span>영업손익</span><span>현금증감</span><span>핵심원인</span></div>
+                <div class="company-scroll-list" data-company-report-list>
+                    <button type="button" class="company-table-row company-information-row report-columns"
+                            th:each="item : ${companyManagementReports}"
+                            th:classappend="${item.unread} ? ' unread' : ''"
+                            th:attr="data-company-report-open=${item.id},data-company-read-url=@{/companies/reports/{id}/read(id=${item.id})}">
+                        <strong><i class="company-new-mark" th:if="${item.unread}">NEW</i><span th:text="${item.period}">분기</span></strong>
+                        <span th:text="${item.operatingProfit}">영업손익</span>
+                        <span th:text="${item.cashChange}">현금증감</span>
+                        <b th:text="${item.cause}">핵심원인</b>
+                    </button>
+                    <p class="company-list-empty" th:if="${companyManagementReports.isEmpty()}">첫 분기 결산 후 경영보고가 작성됩니다.</p>
+                </div>
+            </div>
+            <div class="company-report-pane company-report-analytics-pane" data-company-report-pane="analytics" hidden>
+                <div class="company-scroll-list">
+                    <div class="company-analytics-card" th:if="${companyPerformanceAnalytics != null and companyPerformanceAnalytics.available}">
+                        <div class="company-analytics-head">
+                            <strong>경영 추이 · 손익 분해</strong>
+                            <span th:classappend="${companyPerformanceAnalytics.runwayTone}" th:text="${companyPerformanceAnalytics.runwayText}">흑자 운영 중</span>
+                        </div>
+                        <div class="company-analytics-body">
+                            <div class="company-trend-svg-box">
+                                <div class="company-trend-head">
+                                    <small th:text="${companyPerformanceAnalytics.periodRangeLabel}">최근 추이</small>
+                                    <span class="company-trend-legend">
+                                        <em class="rev">매출</em>
+                                        <em class="prof">영업이익</em>
+                                    </span>
+                                </div>
+                                <svg viewBox="0 0 260 64" preserveAspectRatio="none" aria-label="월별 매출 및 영업이익 추이">
+                                    <line x1="6" x2="254" th:attr="y1=${companyPerformanceAnalytics.zeroLineY},y2=${companyPerformanceAnalytics.zeroLineY}" class="trend-zero-line"/>
+                                    <polyline class="trend-line-rev" th:attr="points=${companyPerformanceAnalytics.revenuePolyline}"/>
+                                    <polyline class="trend-line-prof" th:attr="points=${companyPerformanceAnalytics.profitPolyline}"/>
+                                </svg>
+                            </div>
+                            <div class="company-waterfall-list">
+                                <button type="button" class="company-waterfall-row"
+                                        th:each="row : ${companyPerformanceAnalytics.breakdownRows}"
+                                        th:attr="data-company-nav-target=${row.navTarget}"
+                                        data-company-close-report>
+                                    <span class="wf-label" th:text="${row.label}">항목</span>
+                                    <span class="wf-bar"><i th:classappend="${row.tone}" th:style="'width:' + ${row.barPercent} + '%'"></i></span>
+                                    <b class="wf-val" th:classappend="${row.tone}" th:text="${row.amountText}">0원</b>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <section class="company-financial-forecast" th:classappend="${companyFinancialForecast.available} ? ' available' : ''">
+                        <header>
+                            <strong>다음 달 전망</strong>
+                            <span th:text="${companyFinancialForecast.accuracyText}">전망 준비 중</span>
+                        </header>
+                        <div th:if="${companyFinancialForecast.available}">
+                            <p><span>매출</span><b th:text="${companyFinancialForecast.revenueRange}">-</b></p>
+                            <p><span>영업손익</span><b th:text="${companyFinancialForecast.operatingProfitRange}">-</b></p>
+                            <p><span>영업기준 예상 현금</span><b th:text="${companyFinancialForecast.closingCashRange}">-</b></p>
+                        </div>
+                        <small th:text="${companyFinancialForecast.basisText}">전략재무팀 설립 후 전망을 제공합니다.</small>
+                    </section>
+                    <p class="company-list-empty" th:if="${(companyPerformanceAnalytics == null or !companyPerformanceAnalytics.available) and !companyFinancialForecast.available}">첫 월 정산 후 손익 추이와 전망이 표시됩니다.</p>
+                </div>
             </div>
         </article>
     </section>
@@ -109,6 +175,15 @@
                 <div th:each="line : ${item.lines}">
                     <span th:text="${line.label}">항목</span>
                     <b th:classappend="${line.tone}" th:text="${line.value}">금액</b>
+                </div>
+            </div>
+            <div class="company-report-diagnosis">
+                <strong>경영 진단 · 담당 부서 조치</strong>
+                <div class="company-report-diagnosis-actions">
+                    <button type="button" class="company-inline-nav-btn" data-company-nav-target="compute" data-company-close-report>연산 인프라 · 클라우드 요금제 비교</button>
+                    <button type="button" class="company-inline-nav-btn" data-company-nav-target="core-product" data-company-close-report>핵심 제품 · 매출/장애 확인</button>
+                    <button type="button" class="company-inline-nav-btn" data-company-nav-target="sales" data-company-close-report>영업·마케팅 · 고객 확보</button>
+                    <button type="button" class="company-inline-nav-btn" data-company-nav-target="finance" data-company-close-report>전략재무 · 자금/배당 관리</button>
                 </div>
             </div>
             <p class="company-report-note">영업·투자·재무 현금흐름은 실제 법인 거래원장을 기준으로 집계됩니다.</p>

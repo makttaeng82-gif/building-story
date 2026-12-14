@@ -712,7 +712,7 @@
                     </div>
                     <p class="stock-limit-summary" data-limit-summary aria-live="polite"></p>
                     <p class="stock-order-note"
-                       title="+10% 익절은 버튼을 누른 순간의 현재가가 기준입니다. 예약 매도는 거래 가능 수량만 먼저 체결하고 남은 수량은 조건이 맞는 다음 날짜에 다시 시도합니다. 예수금과 주식은 미리 묶이지 않으며, 체결 시점에 예수금이 부족하면 취소됩니다.">목표가는 실행 조건 · 실제 체결가는 다를 수 있습니다. 잔량은 다음 기회에 재시도(예수금 부족 시 취소).</p>
+                       title="+10% 익절은 버튼을 누른 순간의 현재가가 기준입니다. 예약 매수·매도는 유동성이 부족하거나 일부만 체결된 경우 남은 수량을 조건이 맞는 다음 날짜에 다시 시도합니다. 예수금과 주식은 미리 묶이지 않으며, 체결 시점에 예수금·보유 주식이 부족하거나 매집 한도를 초과하면 취소됩니다.">목표가는 실행 조건 · 실제 체결가는 다를 수 있습니다. 유동성 부족·잔량은 다음 기회에 재시도(예수금·보유 부족 시 취소).</p>
                     <button type="submit" class="stock-limit-submit">예약 주문 등록</button>
                 </form>
                 <ul class="stock-limit-list" th:if="${stockLimitOrders != null && !stockLimitOrders.isEmpty()}">
@@ -741,8 +741,8 @@
             </section>
             </div>
             <p class="stock-order-note" data-price-field="liquidity" th:unless="${stock.key() == 'player-company'}"
-               title="예상 결제금액과 예상 평단가는 현재가로 계산합니다. 실제 체결가는 주문 규모에 따른 가격 영향으로 달라질 수 있습니다."
-               th:text="'즉시 매수 가능 ' + ${quote.liquidityText()} + ' · 예상 금액은 현재가 기준(가격 영향 별도) · 수수료 0.3%'">유동성 안내</p>
+               title="예상 결제금액과 예상 평단가는 주문 수량에 따른 가격 영향과 수수료 0.3%를 반영해 서버 기준으로 계산합니다."
+               th:text="'즉시 매수 가능 ' + ${quote.liquidityText()} + ' · 예상 금액은 가격 영향·수수료 0.3% 반영'">유동성 안내</p>
             <section class="stock-owner-company-action" th:if="${stock.key() == 'player-company'}">
                 <span>FOUNDER POSITION</span>
                 <strong>창업자 지분은 기업 경영에서 관리합니다.</strong>

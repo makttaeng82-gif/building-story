@@ -29,7 +29,9 @@ export function setupStockEnhancements() {
         if (!avgPreview || !qtyInput) return;
         const currentPrice = readPrice();
         const addQty = Math.max(0, Math.floor(Number(qtyInput.value || 0)));
-        const addFee = (currentPrice > 0 && addQty > 0) ? Math.ceil(addQty * currentPrice * 0.003) : 0;
+        const hasPreview = Number(buyForm.dataset.previewQuantity) === addQty && Number(buyForm.dataset.previewGrossAmount) > 0;
+        const addGross = hasPreview ? Number(buyForm.dataset.previewGrossAmount) : (addQty * currentPrice);
+        const addFee = hasPreview ? Number(buyForm.dataset.previewFee) : ((currentPrice > 0 && addQty > 0) ? Math.ceil(addGross * 0.003) : 0);
         const dashRow = (label, value) =>
             `<div class="stock-avg-row"><span>${label}</span><strong><em class="flat">${value}</em></strong></div>`;
         avgPreview.hidden = false;
@@ -42,7 +44,7 @@ export function setupStockEnhancements() {
         }
         const totalQty = ownedQty + addQty;
         const oldCost = ownedQty * ownedAvg;
-        const newCost = oldCost + (addQty * currentPrice) + addFee;
+        const newCost = oldCost + addGross + addFee;
         const newAvg = Math.round(newCost / totalQty);
         const avgDiffPct = ((newAvg - ownedAvg) * 100) / ownedAvg;
 
@@ -77,8 +79,9 @@ export function setupStockEnhancements() {
         if (!sellPreview || !sellQtyInput) return;
         const currentPrice = readPrice();
         const qty = Math.max(0, Math.floor(Number(sellQtyInput.value || 0)));
-        const gross = currentPrice * qty;
-        const fee = (currentPrice > 0 && qty > 0) ? Math.ceil(gross * 0.003) : 0;
+        const hasPreview = Number(sellForm.dataset.previewQuantity) === qty && Number(sellForm.dataset.previewGrossAmount) > 0;
+        const gross = hasPreview ? Number(sellForm.dataset.previewGrossAmount) : (currentPrice * qty);
+        const fee = hasPreview ? Number(sellForm.dataset.previewFee) : ((currentPrice > 0 && qty > 0) ? Math.ceil(gross * 0.003) : 0);
         const dashRow = (label, value) =>
             `<div class="stock-avg-row"><span>${label}</span><strong><em class="flat">${value}</em></strong></div>`;
         sellPreview.hidden = false;
@@ -89,7 +92,7 @@ export function setupStockEnhancements() {
                 dashRow("매도 수수료", "—");
             return;
         }
-        const net = Math.max(0, gross - fee);
+        const net = hasPreview ? Number(sellForm.dataset.previewNetAmount) : Math.max(0, gross - fee);
         const cost = ownedAvg * qty;
         const profit = net - cost;
         const pct = cost > 0 ? (profit * 100) / cost : 0;
@@ -110,6 +113,10 @@ export function setupStockEnhancements() {
     document.addEventListener("stock-prices-updated", () => {
         updateAvgPreview();
         updateSellPreview();
+    });
+    sideDetail.addEventListener("stock-order-preview-updated", (event) => {
+        if (event.detail?.side === "buy") updateAvgPreview();
+        if (event.detail?.side === "sell") updateSellPreview();
     });
 
     const limitBox = sideDetail.querySelector("[data-stock-limit-box]");

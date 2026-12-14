@@ -32,11 +32,11 @@ public class CompanyShortTermProjectService {
     private static final int SMALL_PROJECT_WORK = 120;
     private static final int MAXIMUM_MONTHLY_ASSIGNMENT = 45;
     private static final List<ProjectCatalogItem> CATALOG = List.of(
-            new ProjectCatalogItem("industry-analysis", "산업별 AI 분석 패키지"),
-            new ProjectCatalogItem("limited-module", "기간 한정 AI 자동화 모듈"),
-            new ProjectCatalogItem("public-pilot", "공공 AI 실증사업"),
-            new ProjectCatalogItem("data-processing", "단기 데이터 가공 서비스"),
-            new ProjectCatalogItem("enterprise-training", "기업 교육용 AI 솔루션")
+            new ProjectCatalogItem("industry-analysis", "산업별 AI 분석 패키지", 110, 20, 40),
+            new ProjectCatalogItem("limited-module", "기간 한정 AI 자동화 모듈", 95, 18, 36),
+            new ProjectCatalogItem("public-pilot", "공공 AI 실증사업", 130, 24, 38),
+            new ProjectCatalogItem("data-processing", "단기 데이터 가공 서비스", 90, 16, 34),
+            new ProjectCatalogItem("enterprise-training", "기업 교육용 AI 솔루션", 120, 22, 35)
     );
 
     private final PlayerRepository playerRepository;
@@ -70,13 +70,19 @@ public class CompanyShortTermProjectService {
 
     @Transactional
     public String accept(long playerId, long projectId) {
-        var player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
+        var player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) {
+            return "플레이어 정보를 찾을 수 없음";
+        }
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null) {
+            return "설립된 기업이 없음";
+        }
         if (!company.getTutorialStage().isOperational() || company.isOperationsSuspended()) {
             return "기업 정상 운영 중에만 단기 사업을 수락할 수 있음";
         }
-        CompanyShortTermProject project = projectRepository.findById(projectId).orElseThrow();
-        if (!project.getCompany().getId().equals(company.getId())
+        CompanyShortTermProject project = projectRepository.findById(projectId).orElse(null);
+        if (project == null || !project.getCompany().getId().equals(company.getId())
                 || project.getStatus() != CompanyShortTermProjectStatus.OFFERED) {
             return "수락 가능한 단기 사업이 아님";
         }
@@ -103,10 +109,16 @@ public class CompanyShortTermProjectService {
 
     @Transactional
     public String reject(long playerId, long projectId) {
-        var player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
-        CompanyShortTermProject project = projectRepository.findById(projectId).orElseThrow();
-        if (!project.getCompany().getId().equals(company.getId())
+        var player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) {
+            return "플레이어 정보를 찾을 수 없음";
+        }
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null) {
+            return "설립된 기업이 없음";
+        }
+        CompanyShortTermProject project = projectRepository.findById(projectId).orElse(null);
+        if (project == null || !project.getCompany().getId().equals(company.getId())
                 || project.getStatus() != CompanyShortTermProjectStatus.OFFERED) {
             return "거절 가능한 단기 사업 제안이 아님";
         }
@@ -116,8 +128,14 @@ public class CompanyShortTermProjectService {
 
     @Transactional
     public String cancel(long playerId) {
-        var player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
+        var player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) {
+            return "플레이어 정보를 찾을 수 없음";
+        }
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null) {
+            return "설립된 기업이 없음";
+        }
         Optional<CompanyShortTermProject> active = activeProject(company);
         if (active.isEmpty()) {
             return "취소할 단기 사업이 없음";
@@ -206,13 +224,19 @@ public class CompanyShortTermProjectService {
             long projectId,
             CompanyShortTermProjectRiskResolution resolution
     ) {
-        var player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
+        var player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) {
+            return "플레이어 정보를 찾을 수 없음";
+        }
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null) {
+            return "설립된 기업이 없음";
+        }
         if (company.isOperationsSuspended()) {
             return "기업 정상 운영 중에만 사후 대응을 결정할 수 있음";
         }
-        CompanyShortTermProject project = projectRepository.findById(projectId).orElseThrow();
-        if (!project.getCompany().getId().equals(company.getId()) || !project.isRiskDecisionRequired()) {
+        CompanyShortTermProject project = projectRepository.findById(projectId).orElse(null);
+        if (project == null || !project.getCompany().getId().equals(company.getId()) || !project.isRiskDecisionRequired()) {
             return "대응을 선택할 수 있는 단기 사업이 아님";
         }
         if (resolution == CompanyShortTermProjectRiskResolution.EXTRA_SUPPORT
@@ -230,24 +254,27 @@ public class CompanyShortTermProjectService {
 
     @Transactional(readOnly = true)
     public List<CompanyShortTermProject> projects(PlayerCompany company) {
-        return projectRepository.findByCompanyOrderByIdDesc(company);
+        return CompanyReadCache.forCompany(company.getId(), "shortTermProjects",
+                () -> projectRepository.findByCompanyOrderByIdDesc(company));
     }
 
     @Transactional(readOnly = true)
     public Optional<CompanyShortTermProject> activeProject(PlayerCompany company) {
-        return projectRepository.findFirstByCompanyAndStatusOrderByIdDesc(
-                company, CompanyShortTermProjectStatus.ACTIVE);
+        return projects(company).stream()
+                .filter(p -> p.getStatus() == CompanyShortTermProjectStatus.ACTIVE)
+                .findFirst();
     }
 
     @Transactional(readOnly = true)
     public Optional<CompanyShortTermProject> earningProject(PlayerCompany company) {
-        return projectRepository.findFirstByCompanyAndStatusOrderByIdDesc(
-                company, CompanyShortTermProjectStatus.EARNING);
+        return projects(company).stream()
+                .filter(p -> p.getStatus() == CompanyShortTermProjectStatus.EARNING)
+                .findFirst();
     }
 
     @Transactional(readOnly = true)
     public List<CompanyShortTermProject> offeredProjects(PlayerCompany company) {
-        return projectRepository.findByCompanyOrderByIdDesc(company).stream()
+        return projects(company).stream()
                 .filter(project -> project.getStatus() == CompanyShortTermProjectStatus.OFFERED)
                 .toList();
     }
@@ -307,15 +334,15 @@ public class CompanyShortTermProjectService {
             return false;
         }
         long baseRevenue = baseSubscriptionRevenue(company);
-        long firstMonthRevenue = baseRevenue / 10;
+        long firstMonthRevenue = baseRevenue * item.revenuePercent() / 100;
         long expectedRevenue = firstMonthRevenue * 210 / 100;
-        long totalCost = expectedRevenue * 45 / 100;
+        long totalCost = expectedRevenue * item.costPercent() / 100;
         projectRepository.save(new CompanyShortTermProject(
                 company,
                 item.key(),
                 item.name(),
                 company.getMarketMonthsProcessed(),
-                SMALL_PROJECT_WORK,
+                item.workAmount(),
                 totalCost,
                 firstMonthRevenue
         ));
@@ -392,7 +419,7 @@ public class CompanyShortTermProjectService {
         return Math.floorMod(value, 10_000);
     }
 
-    private record ProjectCatalogItem(String key, String name) {
+    private record ProjectCatalogItem(String key, String name, int workAmount, int revenuePercent, int costPercent) {
     }
 
     public record MonthlyFinancials(long revenue, long cost) {

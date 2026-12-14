@@ -215,7 +215,11 @@ public class CompanyOrganizationService {
                 company,
                 department(company, CompanyDepartmentType.HR_ORGANIZATION)
         );
-        int hrAllocation = Math.max(1, hrLoad.availableCapacity());
+        int hrAvailable = hrLoad.availableCapacity();
+        // 업그레이드 기간 중에도 인사조직팀 여력의 최소 일부는 상시 채용 처리용으로 보존해 전사 채용 동결을 방지한다.
+        int hrAllocation = hrAvailable <= 1
+                ? Math.max(1, hrAvailable)
+                : Math.max(1, (int) Math.ceil(hrAvailable * 0.65));
         int hrWorkload = Math.multiplyExact(hrAllocation, target.getConstructionMonths());
         int strategyWorkload = target.requiresStrategyFinance()
                 ? (int) Math.ceil(hrWorkload * 0.30)
@@ -251,7 +255,12 @@ public class CompanyOrganizationService {
     }
 
     private CompanyDepartment department(PlayerCompany company, CompanyDepartmentType type) {
-        return departmentRepository.findByCompanyAndDepartmentType(company, type).orElseThrow();
+        return CompanyReadCache.forCompany(company.getId(), "departments",
+                        () -> departmentRepository.findByCompanyOrderById(company))
+                .stream()
+                .filter(d -> d.getDepartmentType() == type)
+                .findFirst()
+                .orElseThrow();
     }
 
     private String upgradeProgress(PlayerCompany company) {
@@ -271,7 +280,13 @@ public class CompanyOrganizationService {
     }
 
     private int requestAutomaticHires(PlayerCompany company, long essentialMonthlyCost) {
-        int remaining = workforceService.remainingMonthlyHireLimit(company);
+        int remaining = Math.min(
+                workforceService.remainingMonthlyHireLimit(company),
+                workforceService.remainingOrganizationSlots(company)
+        );
+        if (remaining <= 0) {
+            return 0;
+        }
         int hired = 0;
         long safetyCash = Math.multiplyExact(essentialMonthlyCost, 3);
         List<CompanyDepartment> departments = departmentRepository.findByCompanyOrderById(company);
@@ -279,7 +294,18 @@ public class CompanyOrganizationService {
             int gap = department.getApprovedHeadcount()
                     - department.getGeneralEmployeeCount()
                     - department.getPendingHireCount();
+            boolean autoExpandedForOverload = false;
             int count = Math.min(gap, remaining);
+            if (count <= 0) {
+                var load = workforceService.departmentLoad(company, department);
+                if (load.utilizationPercent() >= 105.0) {
+                    int recommended = workforceService.recommendedHireCount(company, department, remaining);
+                    if (recommended > 0) {
+                        count = Math.min(recommended, remaining);
+                        autoExpandedForOverload = true;
+                    }
+                }
+            }
             if (count <= 0) continue;
             long feePerPerson = workforceService.hiringFeePerPerson(company, department.getDepartmentType());
             long reservedPerPerson = Math.addExact(
@@ -289,15 +315,21 @@ public class CompanyOrganizationService {
             );
             long affordable = Math.max(0, company.getCorporateCash() - safetyCash) / reservedPerPerson;
             count = (int) Math.min(count, affordable);
-            if (count <= 0) break;
+            if (count <= 0) continue;
             long fee = Math.multiplyExact(feePerPerson, count);
             if (!cashLedgerService.withdraw(
                     company,
                     "auto-hire:" + department.getDepartmentType().name() + ":" + company.getMarketMonthsProcessed(),
                     CompanyCashFlowType.OPERATING,
-                    "일반인력 자동채용비",
+                    autoExpandedForOverload ? "과부하 자동증원 채용비" : "일반인력 자동채용비",
                     fee
-            )) break;
+            )) continue;
+            if (autoExpandedForOverload) {
+                int neededHeadcount = department.getGeneralEmployeeCount() + department.getPendingHireCount() + count;
+                if (neededHeadcount > department.getApprovedHeadcount()) {
+                    department.changeApprovedHeadcount(neededHeadcount);
+                }
+            }
             department.requestHires(count);
             hired += count;
             remaining -= count;
@@ -307,8 +339,9 @@ public class CompanyOrganizationService {
     }
 
     private Requirement requirement(PlayerCompany company, CompanyOrganizationSystem target) {
-        if (departmentRepository.findByCompanyAndDepartmentType(
-                company, CompanyDepartmentType.HR_ORGANIZATION).isEmpty()) {
+        var depts = CompanyReadCache.forCompany(company.getId(), "departments",
+                () -> departmentRepository.findByCompanyOrderById(company));
+        if (depts.stream().noneMatch(d -> d.getDepartmentType() == CompanyDepartmentType.HR_ORGANIZATION)) {
             return new Requirement(false, "인사조직팀 설립 필요");
         }
         int employees = workforceService.totalEmployees(company);
@@ -319,8 +352,7 @@ public class CompanyOrganizationService {
                             + target.getRequiredHrExpertise() + " 필요");
         }
         if (target.requiresStrategyFinance()
-                && departmentRepository.findByCompanyAndDepartmentType(
-                        company, CompanyDepartmentType.STRATEGY_FINANCE).isEmpty()) {
+                && depts.stream().noneMatch(d -> d.getDepartmentType() == CompanyDepartmentType.STRATEGY_FINANCE)) {
             return new Requirement(false, "전략재무팀 설립 필요");
         }
         int requiredStrategy = target.requiredStrategyExpertise();

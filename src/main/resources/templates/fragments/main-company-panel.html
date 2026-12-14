@@ -31,9 +31,12 @@
                 <div class="company-field-heading"><span>출자금</span><strong th:text="'보유 현금 ' + ${companyPreparation.personalCashText}">보유 현금</strong></div>
                 <input id="companyInvestmentAmount" name="investment" type="number" min="150000000000" step="100000000" th:value="${companyPreparation.recommendedInvestment}" aria-label="출자금" required>
                 <div class="company-investment-presets">
-                    <button type="button" data-company-investment-preset th:attr="data-amount=${companyPreparation.minimumInvestment}">최소 1,500억</button>
-                    <button type="button" data-company-investment-preset class="active" th:attr="data-amount=${companyPreparation.recommendedInvestment}">권장 3,000억</button>
-                    <button type="button" data-company-investment-preset th:attr="data-amount=${companyPreparation.aggressiveInvestment}">공격적 5,000억</button>
+                    <button type="button" data-company-investment-preset th:attr="data-amount=${companyPreparation.minimumInvestment}"
+                            th:text="'최소 ' + ${@moneyText.format(companyPreparation.minimumInvestment)}">최소 1,500억</button>
+                    <button type="button" data-company-investment-preset class="active" th:attr="data-amount=${companyPreparation.recommendedInvestment}"
+                            th:text="'권장 ' + ${@moneyText.format(companyPreparation.recommendedInvestment)}">권장 8,000억</button>
+                    <button type="button" data-company-investment-preset th:attr="data-amount=${companyPreparation.aggressiveInvestment}"
+                            th:text="'공격적 ' + ${@moneyText.format(companyPreparation.aggressiveInvestment)}">공격적 1조2,000억</button>
                     <button type="button" data-company-investment-all>전액</button>
                 </div>
                 <p id="companyInvestmentValidation" class="company-investment-validation"></p>
@@ -72,14 +75,16 @@
         <article class="company-panel company-investment-preview">
             <header class="company-panel-head"><div><span>CAPITAL PREVIEW</span><h2>출자 예상</h2></div><b id="companyRunwayTone">예상</b></header>
             <dl>
+                <div><dt>법인 이전액(출자금)</dt><dd id="companyTransferPreview">0원</dd></div>
+                <div><dt>출자 후 개인 잔액</dt><dd id="companyPersonalRemainingPreview">0원</dd></div>
                 <div><dt>출자 후 법인현금</dt><dd id="companyCorporateCashPreview">0원</dd></div>
                 <div><dt>비서 기업교육비</dt><dd th:text="'-' + ${@moneyText.format(companyPreparation.secretaryTrainingCost)}">-3억원</dd></div>
-                <div><dt>예상 월 고정비</dt><dd th:text="${@moneyText.format(companyPreparation.estimatedMonthlyFixedCost)}">119억6000만원</dd></div>
+                <div><dt>예상 월 고정비</dt><dd th:text="${@moneyText.format(companyPreparation.estimatedMonthlyFixedCost)}">94억6000만원</dd></div>
                 <div><dt>12개월 후 예상잔액</dt><dd id="companyTwelveMonthCashPreview">0원</dd></div>
                 <div><dt>예상 현금 소진기간</dt><dd id="companyRunwayPreview">0개월</dd></div>
                 <div><dt>최초 발행지분</dt><dd>1,000만주 · 플레이어 100%</dd></div>
             </dl>
-            <p>월 고정비는 스타터 클라우드 90억원, 제품개발비 20억원, 마케팅비 8억원, 초기 급여·부대비용 약 1억6천만원 기준입니다.</p>
+            <p>월 고정비는 스타터 클라우드 65억원, 제품개발비 20억원, 마케팅비 8억원, 초기 급여·부대비용 약 1억6천만원 기준입니다.</p>
         </article>
     </section>
 </main>
@@ -112,7 +117,7 @@
                 <form method="post" action="/companies/tutorial/team">
                     <div class="company-candidate-list">
                         <label class="company-candidate" th:each="candidate : ${companyCandidates}"
-                               th:attr="data-department=${candidate.departmentType.name()},data-signing-bonus=${candidate.signingBonus}">
+                               th:attr="data-department=${candidate.departmentType.name()},data-signing-bonus=${candidate.signingBonus},data-annual-salary=${candidate.annualSalary}">
                             <input type="checkbox" name="candidateKeys" th:value="${candidate.key}">
                             <span><b th:text="${candidate.name}">이름</b><small th:text="${candidate.departmentType.displayName} + ' · ' + ${candidate.specialty}">부서</small></span>
                             <span><b th:text="${candidate.grade} + '등급 · 능력 ' + ${candidate.ability}">능력</b><small>성장속도 분석 전</small></span>
@@ -124,7 +129,9 @@
                         <span>영업 <b data-company-count="SALES_MARKETING">0</b></span>
                         <span>운영 <b data-company-count="SERVICE_OPERATIONS">0</b></span>
                         <span>계약금 <b data-company-signing-total>0원</b></span>
+                        <span>월 급여 <b data-company-monthly-salary-total>0원</b></span>
                     </div>
+                    <p class="company-hiring-guidance" data-company-hiring-guidance aria-live="polite"></p>
                     <button class="company-foundation-submit" type="submit" disabled data-company-hiring-submit>창업팀 확정</button>
                 </form>
             </section>
@@ -219,7 +226,7 @@
         <dl class="company-summary-metrics">
             <div th:each="metric : ${companyDashboard.summaryMetrics}">
                 <dt th:text="${metric.label}">지표</dt>
-                <dd th:classappend="${metric.tone}" th:text="${metric.value}" th:title="${metric.value}">값</dd>
+                <dd th:classappend="${metric.tone}" th:attr="data-company-metric-label=${metric.label}" th:text="${metric.value}" th:title="${metric.value}">값</dd>
                 <small th:classappend="${metric.tone}" th:text="${metric.note}" th:title="${metric.note}">설명</small>
             </div>
         </dl>
@@ -237,6 +244,7 @@
                th:title="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}">반복매출</b>
             <i><em th:style="'width:' + ${companyGrowthProgress.recurringRevenuePercent} + '%'"></em></i>
             <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingRecurringRevenue}">남은 매출</small>
+            <button type="button" class="company-inline-nav-btn" data-company-nav-target="core-product">제품·매출 확인</button>
         </div>
         <div th:unless="${companyGrowthProgress.maximumStage}">
             <span>유료 이용자</span>
@@ -244,6 +252,7 @@
                th:title="${companyGrowthProgress.paidUsers} + ' / ' + ${companyGrowthProgress.requiredPaidUsers}">유료 이용자</b>
             <i><em th:style="'width:' + ${companyGrowthProgress.paidUsersPercent} + '%'"></em></i>
             <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingPaidUsers}">남은 이용자</small>
+            <button type="button" class="company-inline-nav-btn" data-company-nav-target="sales">영업·마케팅 확인</button>
         </div>
         <p th:text="${companyGrowthProgress.unlockText}" th:title="${companyGrowthProgress.unlockText}">다음 단계 개방 기능</p>
     </section>
@@ -265,6 +274,44 @@
                 <b th:text="${item.role} + ' · ' + ${item.name} + ' Lv.' + ${item.level}">역할</b>
                 <em th:text="${item.effectText}">효과</em>
             </span>
+        </div>
+    </section>
+
+    <section class="company-dilemma-banner"
+             th:if="${companyDilemma != null}"
+             th:with="dilemma=${companyDilemma}">
+        <div class="company-dilemma-banner-copy">
+            <span class="company-dilemma-chip" th:text="'CEO 결재 · ' + ${dilemma.category}">CEO 결재</span>
+            <strong th:text="${dilemma.title}">경영 딜레마 안건</strong>
+            <small th:text="${dilemma.deadlineText}">기한</small>
+        </div>
+        <button type="button" class="company-dilemma-open-btn" data-company-dilemma-open>결재 안건 열기</button>
+    </section>
+
+    <section class="company-desk-quickbar" th:if="${companyDeskCounts != null}">
+        <div class="company-desk-quickbar-title">
+            <span>CEO COMMAND DESK</span>
+            <strong>오늘의 결재 데스크</strong>
+        </div>
+        <div class="company-desk-quickbar-actions">
+            <button type="button" class="company-desk-pill"
+                    th:classappend="${companyDeskCounts.issues > 0} ? ' has-pending' : ''"
+                    data-company-desk-open="issues">
+                <span>⚡ 실시간 시장 이슈</span>
+                <b th:text="${companyDeskCounts.issues}">0</b>
+            </button>
+            <button type="button" class="company-desk-pill"
+                    th:classappend="${companyDeskCounts.conflict > 0} ? ' has-pending' : ''"
+                    data-company-desk-open="conflict">
+                <span>⚖️ 부서 의견 충돌</span>
+                <b th:text="${companyDeskCounts.conflict}">0</b>
+            </button>
+            <button type="button" class="company-desk-pill"
+                    th:classappend="${companyDeskCounts.actions > 0} ? ' has-pending' : ''"
+                    data-company-desk-open="actions">
+                <span>📋 부서 고유업무</span>
+                <b th:text="${companyDeskCounts.actions}">0</b>
+            </button>
         </div>
     </section>
 
@@ -300,47 +347,278 @@
                         <small th:text="${metric.note}" th:title="${metric.note}">설명</small>
                     </div>
                 </dl>
-                <section class="company-executive-company-profile" th:with="profile=${companyExecutiveOffice.companyProfile}">
-                    <header>
-                        <div><span>CORPORATE &amp; STOCK</span><strong>회사·주식 현황</strong></div>
-                        <em th:classappend="${profile.listed ? ' good' : ' muted'}" th:text="${profile.listingStatus}">상장 전</em>
-                    </header>
-                    <dl>
-                        <div><dt>기업 단계</dt><dd th:text="${profile.stage}">설립기업</dd></div>
-                        <div><dt>설립 경과</dt><dd th:text="${profile.foundedText}">설립 1개월차</dd></div>
-                        <div><dt>본사</dt><dd th:text="${profile.headquarters}">서울</dd></div>
-                        <div><dt>기업가치</dt><dd th:text="${profile.enterpriseValue}">산정 전</dd></div>
-                        <div><dt>현재 주가</dt><dd th:text="${profile.currentPrice}">상장 전</dd></div>
-                        <div><dt>시가총액</dt><dd th:text="${profile.marketCap}">상장 전</dd></div>
-                        <div><dt>발행주식</dt><dd th:text="${profile.issuedShares}">0주</dd></div>
-                        <div><dt>창업자 보유</dt><dd th:text="${profile.founderShares}">0주</dd></div>
-                        <div><dt>플레이어 지분</dt><dd th:text="${profile.ownership}">100.0%</dd></div>
-                        <div><dt>상장일</dt><dd th:text="${profile.listingDate}">-</dd></div>
-                        <div><dt>공모가</dt><dd th:text="${profile.offerPrice}">-</dd></div>
-                    </dl>
-                    <a th:if="${profile.listed}" href="/main?view=stocks&amp;stockKey=player-company">주식시장에서 상세 보기</a>
-                </section>
-                <section class="company-executive-command-center">
-                    <header>
-                        <div><span>EXECUTIVE COMMAND</span><strong>전사 업무 지시</strong></div>
-                        <small>부서별 실제 업무 제어 화면으로 연결</small>
-                    </header>
-                    <div class="company-executive-command-list">
-                        <article th:each="command : ${companyExecutiveOffice.commands}">
-                            <div>
-                                <strong th:text="${command.departmentName}">부서</strong>
-                                <span class="company-operation-status" th:classappend="${command.tone}">
-                                    <i aria-hidden="true"></i><b th:text="${command.status}">상태</b>
-                                </span>
+                <div class="company-exec-tab-group" data-company-detail-section="현황">
+                    <section class="company-board-digest" th:if="${companyBoardDigest != null}" th:with="bd=${companyBoardDigest}">
+                        <header>
+                            <div><span>MONTHLY EXECUTIVE BOARD</span><strong>월간 경영회의 · 전사 브리핑</strong></div>
+                            <span class="company-streak-badge" th:text="${bd.streakBadge}">무사고 0개월</span>
+                        </header>
+                        <div class="company-board-digest-list">
+                            <div class="company-board-digest-row" th:each="r : ${bd.reports}">
+                                <strong th:text="${r.deptName}">부서</strong>
+                                <span class="company-auto-pill" th:if="${r.autonomous}">자율</span>
+                                <p th:text="${r.line}">보고</p>
                             </div>
-                            <p th:text="${command.recommendation}">총괄 권고</p>
-                            <button type="button"
-                                    th:attr="data-company-executive-command-target=${command.targetKey}">
-                                업무 지시
+                        </div>
+                        <p class="company-board-auto-log" th:if="${!#strings.isEmpty(bd.autonomousLog)}"
+                           th:text="${'최근 자율 집행: ' + bd.autonomousLog}">자율 집행 로그</p>
+                        <div class="company-board-mediation" th:if="${bd.mediation != null}">
+                            <div class="company-board-mediation-head">
+                                <span>부서 간 의견 충돌 · CEO 중재 (월 1회)</span>
+                                <strong th:text="${bd.mediation.title}">충돌 제목</strong>
+                            </div>
+                            <p th:text="${bd.mediation.summary}">충돌 요약</p>
+                            <div class="company-board-mediation-actions" th:if="${bd.mediation.available}">
+                                <form method="post" action="/companies/board-digest/mediate" th:each="ch : ${bd.mediation.choices}">
+                                    <input type="hidden" name="conflictKey" th:value="${bd.mediation.conflictKey}">
+                                    <input type="hidden" name="choiceKey" th:value="${ch.key}">
+                                    <button type="submit" th:disabled="${playerCompany.operationsSuspended}">
+                                        <b th:text="${ch.label}">선택</b>
+                                        <small th:text="${ch.effectHint}">효과</small>
+                                    </button>
+                                </form>
+                            </div>
+                            <small class="company-control-note" th:unless="${bd.mediation.available}">이번 달 부서 간 의견 충돌 중재를 완료했습니다. 다음 달 새 안건이 올라옵니다.</small>
+                        </div>
+                    </section>
+                    <section class="company-executive-company-profile" th:with="profile=${companyExecutiveOffice.companyProfile}">
+                        <header>
+                            <div><span>CORPORATE &amp; STOCK</span><strong>회사·주식 현황</strong></div>
+                            <em th:classappend="${profile.listed ? ' good' : ' muted'}" th:text="${profile.listingStatus}">상장 전</em>
+                        </header>
+                        <dl>
+                            <div><dt>기업 단계</dt><dd th:text="${profile.stage}">설립기업</dd></div>
+                            <div><dt>모델 버전</dt><dd th:text="${playerCompany.modelVersionLabel}">v1.0</dd></div>
+                            <div><dt>설립 경과</dt><dd th:text="${profile.foundedText}">설립 1개월차</dd></div>
+                            <div><dt>본사</dt><dd th:text="${profile.headquarters}">서울</dd></div>
+                            <div><dt>기업가치</dt><dd th:text="${profile.enterpriseValue}">산정 전</dd></div>
+                            <div><dt>현재 주가</dt><dd th:text="${profile.currentPrice}">상장 전</dd></div>
+                            <div><dt>시가총액</dt><dd th:text="${profile.marketCap}">상장 전</dd></div>
+                            <div><dt>발행주식</dt><dd th:text="${profile.issuedShares}">0주</dd></div>
+                            <div><dt>창업자 보유</dt><dd th:text="${profile.founderShares}">0주</dd></div>
+                            <div><dt>플레이어 지분</dt><dd th:text="${profile.ownership}">100.0%</dd></div>
+                            <div><dt>상장일</dt><dd th:text="${profile.listingDate}">-</dd></div>
+                            <div><dt>공모가</dt><dd th:text="${profile.offerPrice}">-</dd></div>
+                        </dl>
+                        <a th:if="${profile.listed}" href="/main?view=stocks&amp;stockKey=player-company">주식시장에서 상세 보기</a>
+                    </section>
+                    <section class="company-market-pulse"
+                             th:if="${companyExternalEventResponses != null and !companyExternalEventResponses.isEmpty()}">
+                        <header>
+                            <div><span>LIVE MARKET PULSE</span><strong>실시간 시장 이슈 · 긴급 대응</strong></div>
+                            <small>활성 이슈당 1회 전략 대응</small>
+                        </header>
+                        <div class="company-market-pulse-list">
+                            <form method="post"
+                                  th:each="ev : ${companyExternalEventResponses}"
+                                  th:action="@{'/companies/external-events/' + ${ev.eventId} + '/respond'}"
+                                  class="company-market-pulse-card"
+                                  th:attr="data-company-confirm=${ev.actionTitle} + ' · ' + ${ev.effectSummary},data-company-cost=${ev.costText}"
+                                  data-company-period="즉시 반영 (이슈당 1회)"
+                                  data-company-monthly-cost="월 고정비 변동 없음"
+                                  data-company-departments="대표실 · 전사 대응">
+                                <div class="company-market-pulse-head">
+                                    <span class="company-market-pulse-tag" th:text="${ev.categoryLabel}">시장</span>
+                                    <small th:text="${ev.remainingText}">2개월 지속</small>
+                                </div>
+                                <strong th:text="${ev.eventTitle}">시장 이슈 제목</strong>
+                                <p th:text="${ev.actionTitle} + ' · ' + ${ev.costText}">대응안</p>
+                                <small class="company-market-pulse-effect" th:text="${ev.effectSummary}">효과</small>
+                                <button type="submit"
+                                        th:disabled="${!ev.available}"
+                                        th:text="${ev.available ? '긴급 대응 실행' : ev.statusText}">긴급 대응 실행</button>
+                            </form>
+                        </div>
+                    </section>
+                </div>
+                <div class="company-exec-tab-group" data-company-detail-section="자금·손익"
+                     th:if="${companyCashFlowSummary != null}"
+                     th:with="cf=${companyCashFlowSummary}">
+                    <section class="company-cashflow-summary">
+                        <header>
+                            <div><span>PROFIT &amp; LOSS OVERVIEW</span><strong>월간 매출 · 영업이익 · 비용 구조</strong></div>
+                            <small th:text="${cf.periodLabel}">결산 기준</small>
+                        </header>
+                        <th:block th:if="${cf.hasSettlement}">
+                            <dl class="company-cashflow-kpis">
+                                <div><dt>총 매출</dt><dd class="good" th:text="${cf.totalRevenue}">0원</dd></div>
+                                <div><dt>총 영업비용</dt><dd class="warn" th:text="${cf.totalExpenses}">0원</dd></div>
+                                <div><dt>영업이익</dt><dd th:classappend="${cf.operatingProfitTone}" th:text="${cf.operatingProfit}">0원</dd><small th:text="${cf.operatingMarginText}">이익률</small></div>
+                                <div><dt>순이익</dt><dd th:classappend="${cf.netIncomeTone}" th:text="${cf.netIncome}">0원</dd></div>
+                            </dl>
+                            <div class="company-cashflow-bars">
+                                <div class="company-cashflow-bar-row" th:each="row : ${cf.costRows}">
+                                    <span th:text="${row.label}">항목</span>
+                                    <div class="company-cashflow-track">
+                                        <i th:classappend="${row.tone}" th:style="'width:' + ${row.sharePercent} + '%'"></i>
+                                    </div>
+                                    <b th:text="${row.amountText + ' (' + row.sharePercent + '%)'}">0원</b>
+                                </div>
+                            </div>
+                        </th:block>
+                        <p class="company-control-note" th:unless="${cf.hasSettlement}">
+                            첫 월 정산이 완료되면 매출·비용 비중·영업이익·순이익 요약이 이곳에 집계됩니다.
+                        </p>
+                    </section>
+                    <section class="company-cashflow-ledger">
+                        <header>
+                            <div><span>CORPORATE CASH LEDGER</span><strong>최근 법인 자금 입출금 내역</strong></div>
+                            <small th:text="${'최근 ' + cf.ledgerRows.size() + '건'}">최근 내역</small>
+                        </header>
+                        <div class="company-ledger-list" th:if="${!cf.ledgerRows.isEmpty()}">
+                            <div class="company-ledger-row" th:each="tx : ${cf.ledgerRows}">
+                                <span class="company-ledger-date" th:text="${tx.dateText}">일자</span>
+                                <span class="company-ledger-flow" th:text="${tx.flowLabel}">영업</span>
+                                <strong th:text="${tx.description}">항목명</strong>
+                                <b th:classappend="${tx.inflow ? 'good' : 'danger'}" th:text="${tx.amountText}">0원</b>
+                            </div>
+                        </div>
+                        <p class="company-control-note" th:if="${cf.ledgerRows.isEmpty()}">
+                            아직 기록된 법인 입출금 내역이 없습니다.
+                        </p>
+                    </section>
+                </div>
+                <div class="company-exec-tab-group" data-company-detail-section="전략·거점">
+                    <section class="company-rival-board"
+                             th:if="${companyRivalComparison != null}">
+                        <header>
+                            <div><span>STRATEGIC POSITIONING &amp; RIVAL</span><strong>전략 노선 · 1:1 라이벌 대결</strong></div>
+                            <small th:text="${companyRivalComparison.positioningLabel}">전략 노선</small>
+                        </header>
+                        <form method="post" action="/companies/strategic-positioning" class="company-pricing-buttons">
+                            <button type="submit" name="positioning" value="FOUNDATION_MODEL"
+                                    th:classappend="${companyRivalComparison.positioningKey == 'FOUNDATION_MODEL'} ? ' active' : ''">초격차 모델 (vs 프론티어AI)</button>
+                            <button type="submit" name="positioning" value="MASS_PLATFORM"
+                                    th:classappend="${companyRivalComparison.positioningKey == 'MASS_PLATFORM'} ? ' active' : ''">대중 플랫폼 (vs 모두AI)</button>
+                            <button type="submit" name="positioning" value="ENTERPRISE_TRUST"
+                                    th:classappend="${companyRivalComparison.positioningKey == 'ENTERPRISE_TRUST'} ? ' active' : ''">엔터프라이즈 신뢰 (vs 트러스트랩)</button>
+                        </form>
+                        <div class="company-rival-compare" th:if="${companyRivalComparison.selected}">
+                            <span class="company-rival-badge"
+                                  th:classappend="${companyRivalComparison.leading} ? ' is-lead' : ''"
+                                  th:text="${companyRivalComparison.leading ? '라이벌 우세' : '추격 중'}">추격 중</span>
+                            <strong th:text="${companyRivalComparison.summaryText}">비교 요약</strong>
+                            <small th:text="${'자사 ' + companyRivalComparison.playerBenchmark + '점 (' + companyRivalComparison.playerShareText + ') vs ' + companyRivalComparison.rivalName + ' ' + companyRivalComparison.rivalBenchmark + '점 (' + companyRivalComparison.rivalShareText + ')'}">점수 비교</small>
+                        </div>
+                        <p class="company-control-note" th:unless="${companyRivalComparison.selected}"
+                           th:text="${companyRivalComparison.summaryText}">전략 노선을 선택하세요.</p>
+                    </section>
+                    <section class="company-global-branches"
+                             th:if="${companyGlobalExpansion != null}">
+                        <header>
+                            <div><span>GLOBAL EXPANSION</span><strong>글로벌 해외 거점 확장</strong></div>
+                            <small th:text="${companyGlobalExpansion.openedCount + ' / ' + companyGlobalExpansion.maxCount + ' 개설 · 월 운영비 ' + companyGlobalExpansion.monthlyOperatingCostText}">0 / 4 개설</small>
+                        </header>
+                        <p class="company-control-note" th:text="${companyGlobalExpansion.bonusSummary}">본사 운영 중</p>
+                        <div class="company-branch-chips" th:if="${!companyGlobalExpansion.openedNames.isEmpty()}">
+                            <span th:each="city : ${companyGlobalExpansion.openedNames}" th:text="${city}">도쿄 지사</span>
+                        </div>
+                        <div class="company-branch-next-preview" th:if="${companyGlobalExpansion.openedCount < companyGlobalExpansion.maxCount}">
+                            <strong th:text="${'다음 거점: ' + companyGlobalExpansion.nextCity + ' (' + companyGlobalExpansion.nextRegion + ' · ' + companyGlobalExpansion.nextSpecialty + ')'}">다음 거점</strong>
+                            <small class="company-money-in" th:text="'효과: ' + ${companyGlobalExpansion.nextEffectSummary}">효과</small>
+                            <small class="company-money-out" th:text="'부담: ' + ${companyGlobalExpansion.nextRiskSummary}">부담</small>
+                        </div>
+                        <form method="post" action="/companies/global-branch/expand"
+                              th:if="${companyGlobalExpansion.openedCount < companyGlobalExpansion.maxCount}"
+                              data-company-period="즉시 개설 (영구 보너스)"
+                              data-company-departments="대표실 · 전략재무팀 (업무량 +12)"
+                              th:attr="data-company-cost=${'법인 지출 -' + companyGlobalExpansion.nextCostText + ' (개설비 차감)'},
+                                       data-company-monthly-cost=${'법인 지출 -' + companyGlobalExpansion.nextMonthlyCostText + ' (월 거점 운영비)'},
+                                       data-company-risk=${companyGlobalExpansion.nextRiskSummary},
+                                       data-company-confirm=${companyGlobalExpansion.nextCity + '(' + companyGlobalExpansion.nextSpecialty + ')를 개설합니다. ' + companyGlobalExpansion.nextEffectSummary}">
+                            <button type="submit"
+                                    th:disabled="${!companyGlobalExpansion.canExpand}"
+                                    th:text="${companyGlobalExpansion.canExpand ? companyGlobalExpansion.nextCity + ' 개설 · 지출 -' + companyGlobalExpansion.nextCostText : companyGlobalExpansion.nextCity + ' · ' + companyGlobalExpansion.blockReason}">해외 거점 개설</button>
+                        </form>
+                    </section>
+                </div>
+                <div class="company-exec-tab-group" data-company-detail-section="인력·지시">
+                    <section class="company-hr-board"
+                             th:if="${companyHrBoard != null and !companyHrBoard.isEmpty()}">
+                        <header>
+                            <div><span>HR COMMAND BOARD</span><strong>전사 인력 · 과부하 일괄 관리</strong></div>
+                            <small>5개 부서 가동률 확인 및 원클릭 증원</small>
+                        </header>
+                        <div class="company-hr-board-list">
+                            <div class="company-hr-board-row" th:each="row : ${companyHrBoard}">
+                                <button type="button" class="company-hr-board-name"
+                                        th:attr="data-company-nav-target=${row.navKey}"
+                                        th:text="${row.name}">부서명</button>
+                                <span class="company-hr-board-count"
+                                      th:text="${row.currentEmployees} + '명' + (${row.pendingEmployees > 0} ? ' (+' + ${row.pendingEmployees} + ')' : '')">10명</span>
+                                <span class="company-hr-board-util" th:classappend="${row.tone}"
+                                      th:text="${row.utilizationPercent} + '% · ' + ${row.status}">80%</span>
+                                <form method="post" action="/companies/workforce/quick-hire"
+                                      th:if="${row.recommendedHireCount > 0}">
+                                    <input type="hidden" name="departmentType" th:value="${row.departmentType}">
+                                    <input type="hidden" name="count" th:value="${row.recommendedHireCount}">
+                                    <button type="submit" class="company-hr-board-btn"
+                                            th:disabled="${playerCompany.operationsSuspended}"
+                                            th:text="'+' + ${row.recommendedHireCount} + '명 즉시 증원'">+1명 증원</button>
+                                </form>
+                                <button type="button" class="company-hr-board-btn is-secondary"
+                                        th:if="${row.recommendedHireCount == 0}"
+                                        th:attr="data-company-nav-target=${row.navKey}">관리</button>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="company-executive-command-center">
+                        <header>
+                            <div><span>EXECUTIVE COMMAND</span><strong>전사 업무 지시</strong></div>
+                            <small>부서별 실제 업무 제어 화면으로 연결</small>
+                        </header>
+                        <div class="company-executive-command-list">
+                            <article th:each="command : ${companyExecutiveOffice.commands}">
+                                <div>
+                                    <strong th:text="${command.departmentName}">부서</strong>
+                                    <span class="company-operation-status" th:classappend="${command.tone}">
+                                        <i aria-hidden="true"></i><b th:text="${command.status}">상태</b>
+                                    </span>
+                                </div>
+                                <p th:text="${command.recommendation}">총괄 권고</p>
+                                <button type="button"
+                                        th:attr="data-company-executive-command-target=${command.targetKey}">
+                                    업무 지시
+                                </button>
+                            </article>
+                        </div>
+                    </section>
+                </div>
+                <div class="company-exec-tab-group" data-company-detail-section="연혁">
+                    <section class="company-milestones"
+                             th:if="${companyMilestones != null and !companyMilestones.isEmpty()}">
+                        <header>
+                            <div><span>COMPANY MILESTONES</span><strong>기업 연혁 · 성장 마일스톤</strong></div>
+                            <small th:text="${playerCompany.modelVersionLabel}">v1.0</small>
+                        </header>
+                        <div class="company-milestone-strip">
+                            <div class="company-milestone-item"
+                                 th:each="m : ${companyMilestones}"
+                                 th:classappend="${m.achieved} ? ' is-done' : ''">
+                                <strong th:text="${m.title}">마일스톤</strong>
+                                <small th:text="${m.detail}">현황</small>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="company-chronicle"
+                             th:if="${companyNews != null}">
+                        <header>
+                            <div><span>COMPANY CHRONICLE</span><strong>최근 기업 서사 · 주요 결정 로그</strong></div>
+                            <small th:text="${companyNews.isEmpty() ? '기록 대기' : '최근 주요 사건 ' + (companyNews.size() > 6 ? 6 : companyNews.size()) + '건'}">최근 기록</small>
+                        </header>
+                        <div class="company-chronicle-list" th:if="${!companyNews.isEmpty()}">
+                            <button type="button" class="company-chronicle-item"
+                                    th:each="news, stat : ${companyNews}"
+                                    th:if="${stat.index < 6}"
+                                    th:attr="data-company-news-open=${news.id},data-company-read-url=@{/companies/news/{id}/read(id=${news.id})}">
+                                <span class="company-chronicle-date" th:text="${news.dateText}">일자</span>
+                                <span class="company-chronicle-cat" th:text="${news.category}">분류</span>
+                                <strong th:text="${news.title}">사건 제목</strong>
                             </button>
-                        </article>
-                    </div>
-                </section>
+                        </div>
+                        <p class="company-control-note" th:if="${companyNews.isEmpty()}">경영 결정과 주요 사건이 이곳에 연대기로 기록됩니다.</p>
+                    </section>
+                </div>
             </section>
 
             <th:block th:each="item : ${companyDashboard.departments}">
@@ -355,6 +633,14 @@
                         <strong th:text="${item.result}">성과</strong>
                         <small th:classappend="${item.tone}" th:text="${item.status}">상태</small>
                     </div>
+                    <div class="company-dept-shortcuts"
+                         th:if="${item.key == 'development' or item.key == 'sales' or item.key == 'operations'}">
+                        <button type="button" th:if="${item.key == 'development'}" data-company-nav-target="core-product">핵심제품 개발 · 비용정책 바로가기 →</button>
+                        <button type="button" th:if="${item.key == 'sales'}" data-company-nav-target="projects">단기사업 바로가기 →</button>
+                        <button type="button" th:if="${item.key == 'sales'}" data-company-nav-target="contracts">고객계약 바로가기 →</button>
+                        <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="compute">연산 인프라 바로가기 →</button>
+                        <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="core-product">서비스 장애대응 바로가기 →</button>
+                    </div>
                     <dl class="company-detail-metrics">
                         <div th:each="metric : ${item.detailMetrics}">
                             <dt th:text="${metric.label}">지표</dt>
@@ -365,42 +651,145 @@
                     <th:block th:with="workforce=${companyWorkforceByKey == null ? null : companyWorkforceByKey[item.key]},
                                        talent=${companyCoreTalentByKey == null ? null : companyCoreTalentByKey[item.key]},
                                        hireError=${session.companyActionError}">
-                    <section class="company-workforce-control" data-company-detail-section="인력" th:if="${workforce != null}">
+                    <section class="company-workforce-control" data-company-detail-section="인력"
+                             th:if="${workforce != null}"
+                             data-company-workforce-card
+                             th:attr="data-fee-raw=${workforce.hiringFeeRaw},data-monthly-raw=${workforce.monthlyCostPerPersonRaw},data-quick-max=${workforce.quickHireMax}">
                         <header>
                             <div><span>WORKFORCE</span><strong>일반인력 채용</strong></div>
                             <small th:text="'재직 ' + ${workforce.currentEmployees} + '명 · 적응 ' + ${workforce.adaptingEmployees} + '명 · 입사 대기 ' + ${workforce.pendingEmployees} + '명'">인력 상태</small>
                         </header>
-                        <form method="post" action="/companies/workforce/headcount">
+                        <div class="company-workforce-limits">
+                            <span>이번 달 채용 가능<strong th:text="${workforce.remainingMonthlyHires} + '명'">0명</strong></span>
+                            <span>전사 잔여 한도<strong th:text="${workforce.remainingOrganizationSlots} + ' / ' + ${workforce.organizationLimit} + '명'">0 / 80명</strong></span>
+                            <span>1인 월 인건비<strong th:text="${workforce.monthlyCostPerPerson}">360만원</strong></span>
+                        </div>
+                        <p class="company-workforce-guide">일반인력은 <strong>부서 처리능력(양)</strong>을 높이고, 핵심인재는 <strong>전문성(질)과 팀장 보너스</strong>를 담당합니다.</p>
+                        <form method="post" action="/companies/workforce/quick-hire"
+                              data-company-quick-hire-form>
                             <input type="hidden" name="departmentType" th:value="${workforce.departmentType}">
-                            <label><span>승인 정원</span><input name="approvedHeadcount" type="number"
-                                th:min="${workforce.currentEmployees + workforce.pendingEmployees}"
-                                th:max="${workforce.maximumApprovedHeadcount}"
-                                th:value="${workforce.approvedHeadcount}" required></label>
-                            <button class="secondary" type="submit"
-                                    th:disabled="${playerCompany.operationsSuspended}">정원 변경</button>
-                        </form>
-                        <form method="post" action="/companies/workforce/hire">
-                            <input type="hidden" name="departmentType" th:value="${workforce.departmentType}">
-                            <label><span>채용 인원</span><input name="count" type="number" min="1"
-                                th:max="${workforce.availableToHire}" th:value="${workforce.availableToHire > 0 ? 1 : 0}" required></label>
+                            <label>
+                                <span>즉시 채용 인원 (정원 자동 조정)</span>
+                                <input name="count" type="number" min="1"
+                                       th:max="${workforce.quickHireMax}"
+                                       th:value="${workforce.recommendedHireCount > 0 ? workforce.recommendedHireCount : (workforce.quickHireMax > 0 ? 1 : 0)}"
+                                       data-company-hire-input required>
+                            </label>
                             <button type="submit"
-                                    th:disabled="${playerCompany.operationsSuspended || workforce.availableToHire == 0}">채용 승인</button>
+                                    th:disabled="${playerCompany.operationsSuspended || workforce.quickHireMax == 0}">즉시 채용</button>
                         </form>
+                        <div class="company-workforce-presets" th:if="${workforce.quickHireMax > 0}">
+                            <button type="button" data-company-hire-preset="1">+1명</button>
+                            <button type="button" data-company-hire-preset="5" th:disabled="${workforce.quickHireMax < 5}">+5명</button>
+                            <button type="button" data-company-hire-preset="10" th:disabled="${workforce.quickHireMax < 10}">+10명</button>
+                            <button type="button" class="is-recommend"
+                                    th:if="${workforce.recommendedHireCount > 0}"
+                                    th:attr="data-company-hire-preset=${workforce.recommendedHireCount}"
+                                    th:text="'과부하 해소 +' + ${workforce.recommendedHireCount} + '명'">과부하 해소</button>
+                        </div>
+                        <p class="company-workforce-preview" data-company-hire-preview th:if="${workforce.quickHireMax > 0}">
+                            예상 채용비 계산 중...
+                        </p>
                         <p class="workspace-action-error" role="alert" tabindex="-1"
                            th:if="${hireError != null && hireError.target == workforce.departmentType && hireError.action == 'hire'}"
                            th:attr="data-fresh-hire-error=${freshActionError == true ? 'true' : null}"
                            th:text="${hireError.message}">채용 실패</p>
-                        <p th:if="${workforce.availableToHire == 0 && !(hireError != null && hireError.target == workforce.departmentType && hireError.action == 'hire')}">
+                        <p class="company-workforce-blocked"
+                           th:if="${workforce.quickHireMax == 0 && !(hireError != null && hireError.target == workforce.departmentType && hireError.action == 'hire')}"
+                           th:text="${workforce.unavailableReason}">
                             현재 승인 가능한 인원이 없습니다.
                         </p>
-                        <p th:text="'1인 채용비 ' + ${workforce.hiringFeePerPerson} + ' · 다음 월 정산 입사 · 첫 달 처리능력 70%'">채용 안내</p>
-                        <p th:text="'지난달 퇴사율 ' + ${workforce.lastResignationRate} + ' · ' + ${workforce.lastResignations} + '명 퇴사'">퇴사 현황</p>
+                        <p th:text="'1인 채용비 ' + ${workforce.hiringFeePerPerson} + ' · 다음 월 정산 입사 · 첫 달 처리능력 70% · 지난달 퇴사율 ' + ${workforce.lastResignationRate} + ' (' + ${workforce.lastResignations} + '명)'">채용 안내</p>
+                        <div class="company-autonomous-bar"
+                             th:classappend="${workforce.autonomousMode ? ' is-on' : ' is-off'}">
+                            <div>
+                                <div class="company-autonomous-head">
+                                    <strong>부서 자율 운영 위임</strong>
+                                    <span class="company-auto-status-pill"
+                                          th:classappend="${workforce.autonomousMode ? ' is-on' : ' is-off'}"
+                                          th:text="${workforce.autonomousMode ? '● ON · 자동 집행 중' : '○ OFF · 직접 지시'}">○ OFF</span>
+                                </div>
+                                <small th:text="${workforce.autonomousMode ? '매월 안전 현금선(필수 고정비 3개월) 초과 시 부서가 상태를 판단해 고유 업무 1건을 자동 집행합니다' : '직접 지시 모드 · 켜면 매월 부서가 스스로 판단해 고유 업무를 집행합니다'}">자율 운영 안내</small>
+                            </div>
+                            <form method="post" action="/companies/departments/autonomous"
+                                  data-company-period="매월 정산 시 적용"
+                                  data-company-cost="즉시 비용 없음"
+                                  data-company-monthly-cost="여유 현금 있을 때만 부서업무 자동 집행"
+                                  th:attr="data-company-departments=${item.name},
+                                           data-company-risk=${workforce.autonomousMode ? '자율 운영을 끄고 CEO 직접 지시 모드로 전환합니다.' : '안전 현금선(고정비 3개월) 초과 시 월간 고유업무 1건을 자동 집행합니다.'},
+                                           data-company-confirm=${workforce.autonomousMode ? item.name + '의 자율 운영을 끄시겠습니까(OFF)? 다음 달부터 자동 집행이 중단됩니다.' : item.name + '에 자율 운영을 위임하시겠습니까(ON)? 안전 현금선 초과 시 매월 고유업무 1건을 자동 집행합니다.'}">
+                                <input type="hidden" name="departmentType" th:value="${workforce.departmentType}">
+                                <button type="submit"
+                                        class="company-auto-toggle-btn"
+                                        th:classappend="${workforce.autonomousMode ? ' is-on' : ' is-off'}"
+                                        th:disabled="${playerCompany.operationsSuspended}"
+                                        th:text="${workforce.autonomousMode ? '자율 운영 끄기 (OFF)' : '자율 운영 켜기 (ON)'}">자율 운영 켜기</button>
+                            </form>
+                        </div>
+                        <div class="company-leader-directive" th:if="${workforce.hasTeamLeader}">
+                            <div class="company-leader-directive-head">
+                                <strong>팀장 지휘 방침</strong>
+                                <small th:text="${workforce.leaderDirectiveLabel}">균형 지휘</small>
+                            </div>
+                            <form method="post" action="/companies/workforce/leader-directive" class="company-pricing-buttons">
+                                <input type="hidden" name="departmentType" th:value="${workforce.departmentType}">
+                                <button type="submit" name="directive" value="BALANCED"
+                                        th:disabled="${playerCompany.operationsSuspended}"
+                                        th:classappend="${workforce.leaderDirective == 'BALANCED'} ? ' active' : ''">균형 지휘</button>
+                                <button type="submit" name="directive" value="QUALITY_FIRST"
+                                        th:disabled="${playerCompany.operationsSuspended}"
+                                        th:classappend="${workforce.leaderDirective == 'QUALITY_FIRST'} ? ' active' : ''">품질·안정 우선</button>
+                                <button type="submit" name="directive" value="SPEED_FIRST"
+                                        th:disabled="${playerCompany.operationsSuspended}"
+                                        th:classappend="${workforce.leaderDirective == 'SPEED_FIRST'} ? ' active' : ''">속도·생산성 (+12%)</button>
+                            </form>
+                        </div>
+                        <details class="company-workforce-advanced">
+                            <summary th:text="'승인 정원 수동 설정 · 희망퇴직 (현재 정원 ' + ${workforce.approvedHeadcount} + '명 / 최대 ' + ${workforce.maximumApprovedHeadcount} + '명)'">승인 정원 수동 설정</summary>
+                            <form method="post" action="/companies/workforce/headcount">
+                                <input type="hidden" name="departmentType" th:value="${workforce.departmentType}">
+                                <label><span>승인 정원</span><input name="approvedHeadcount" type="number"
+                                    th:min="${workforce.currentEmployees + workforce.pendingEmployees}"
+                                    th:max="${workforce.maximumApprovedHeadcount}"
+                                    th:value="${workforce.approvedHeadcount}" required></label>
+                                <button class="secondary" type="submit"
+                                        th:disabled="${playerCompany.operationsSuspended}">정원 변경</button>
+                            </form>
+                            <form method="post" action="/companies/workforce/voluntary-retire"
+                                  th:if="${workforce.currentEmployees > 1}"
+                                  data-company-period="즉시 퇴직 반영"
+                                  data-company-monthly-cost="고정 인건비 즉시 절감"
+                                  th:attr="data-company-cost=${'1인 퇴직금 ' + workforce.voluntaryRetireSeverancePerPerson + ' (월급 2개월분)'},
+                                           data-company-confirm=${'선택한 인원의 희망퇴직을 진행합니다. 1인당 퇴직금 ' + workforce.voluntaryRetireSeverancePerPerson + '이 지급됩니다.'}">
+                                <input type="hidden" name="departmentType" th:value="${workforce.departmentType}">
+                                <label><span>희망퇴직 인원 (1인 퇴직금 <b th:text="${workforce.voluntaryRetireSeverancePerPerson}">0원</b>)</span>
+                                    <input name="count" type="number" min="1"
+                                           th:max="${workforce.currentEmployees - 1}" value="1" required>
+                                </label>
+                                <button class="secondary" type="submit"
+                                        th:disabled="${playerCompany.operationsSuspended}">희망퇴직 처리</button>
+                            </form>
+                        </details>
                     </section>
                     <section class="company-core-talent" data-company-detail-section="핵심인재" th:if="${talent != null}">
                         <header>
                             <div><span>CORE TALENT</span><strong>핵심인재</strong></div>
                             <small th:text="${talent.occupiedSlots} + ' / ' + ${talent.maximumSlots} + '명'">0 / 5명</small>
                         </header>
+                        <div class="company-talent-guide">
+                            <div class="company-talent-guide-row">
+                                <span>능력치 효과</span>
+                                <strong th:text="${talent.expertiseCapacityBonus}">부서 전문성 → 처리능력 증폭</strong>
+                            </div>
+                            <div class="company-talent-guide-row">
+                                <span>팀장 현황</span>
+                                <strong th:classappend="${talent.leaderAppointed ? 'good' : 'warn'}" th:text="${talent.leaderStatusTitle}">팀장 미배치</strong>
+                            </div>
+                            <p class="company-talent-guide-note" th:text="${talent.leaderStatusReason}">팀장 임명 조건 안내</p>
+                            <small class="company-talent-guide-formula">
+                                능력치(Ability): 부서 전문성·처리능력(최대 +67%, 전문성 100 = 1.25배) 직결 · 리더십(Leadership): 5등급 팀장 임명 시 부서 전체 처리능력 +(5 + 리더십/10)% &amp; 지휘 방침 해금
+                            </small>
+                        </div>
                         <div class="company-core-employee-list">
                             <article th:each="employee : ${talent.employees}">
                                 <div>
@@ -408,10 +797,14 @@
                                     <span th:text="${employee.teamLeader ? '팀장' : employee.status}">재직</span>
                                 </div>
                                 <p th:text="${employee.grade} + '등급 · 능력 ' + ${employee.ability} + ' · 리더십 ' + ${employee.leadership}">능력</p>
+                                <p class="company-talent-impact" th:text="${employee.impactSummary}">체감 효과</p>
                                 <p th:text="'성장속도 ' + ${employee.growthSpeed}">성장속도</p>
                                 <p th:if="${employee.status != '입사 대기'}"
-                                   th:text="'퇴사 위험 ' + ${employee.resignationRisk} + ' · ' + ${employee.status}">퇴사 위험</p>
-                                <form method="post" action="/companies/workforce/retention" th:if="${employee.resignationWarning}">
+                                   th:text="'퇴사 위험 ' + ${employee.resignationRisk} + ' · ' + ${employee.riskHint}">퇴사 위험</p>
+                                <form method="post" action="/companies/workforce/retention" th:if="${employee.resignationWarning}"
+                                      data-company-period="즉시 반영"
+                                      th:attr="data-company-cost=${employee.retentionCost}"
+                                      data-company-monthly-cost="해당 인재 연봉 +15%">
                                     <input type="hidden" name="employeeId" th:value="${employee.id}">
                                     <button type="submit"
                                             th:disabled="${playerCompany.operationsSuspended}"
@@ -421,15 +814,35 @@
                                     <input type="hidden" name="employeeId" th:value="${employee.id}">
                                     <button class="secondary" type="submit"
                                             th:disabled="${playerCompany.operationsSuspended || !employee.canLead}"
-                                            th:text="${employee.canLead ? '팀장 임명' : '5등급 필요'}">팀장 임명</button>
+                                            th:text="${employee.canLead ? '팀장 임명 (+15% 급여)' : employee.leadBlockReason}">팀장 임명</button>
                                 </form>
-                                <form method="post" action="/companies/workforce/training">
+                                <form method="post" action="/companies/workforce/training"
+                                      data-company-period="3개월 연수 (기간 중 부서 기여 제외)"
+                                      th:attr="data-company-cost=${employee.trainingCost}"
+                                      data-company-monthly-cost="완료 시 경험치 +12 (360일 쿨타임)">
                                     <input type="hidden" name="employeeId" th:value="${employee.id}">
                                     <button class="secondary" type="submit"
                                             th:disabled="${playerCompany.operationsSuspended || !employee.canTrain}"
                                             th:text="${employee.canTrain ? '전문 연수 · ' + employee.trainingCost : employee.status}">
                                         전문 연수
                                     </button>
+                                </form>
+                                <button type="button" class="company-interview-open-btn"
+                                        data-company-interview-open
+                                        th:disabled="${playerCompany.operationsSuspended || !employee.canInterview}"
+                                        th:attr="data-emp-id=${employee.id},data-emp-name=${employee.name},data-emp-role=${employee.teamLeader ? '팀장 · ' + employee.grade + '등급' : employee.grade + '등급 핵심인재'},data-emp-risk=${employee.resignationRisk},data-emp-bonus=${employee.interviewBonusCost},data-emp-prompt=${employee.interviewPrompt},data-emp-persona=${employee.interviewPersona},data-emp-trust=${employee.interviewTrust}"
+                                        th:text="${employee.canInterview ? '1:1 면담 · 신뢰 ' + employee.interviewTrust : '면담 대기 · 신뢰 ' + employee.interviewTrust}">
+                                    1:1 면담
+                                </button>
+                                <form method="post" action="/companies/workforce/core-retire"
+                                      th:if="${employee.status != '입사 대기'}"
+                                      data-company-period="즉시 명예 퇴직"
+                                      data-company-monthly-cost="해당 핵심인재 급여 종료"
+                                      data-company-cost="연봉의 25% (최소 3천만원) 퇴직금 지급"
+                                      th:attr="data-company-confirm=${employee.name + ' 님의 명예 퇴직(권고사직)을 진행합니다. 퇴직금 지급 후 즉시 퇴직 처리됩니다.'}">
+                                    <input type="hidden" name="employeeId" th:value="${employee.id}">
+                                    <button class="secondary" type="submit"
+                                            th:disabled="${playerCompany.operationsSuspended}">명예 퇴직</button>
                                 </form>
                             </article>
                         </div>
@@ -442,15 +855,46 @@
                             <article th:each="candidate : ${talent.candidates}">
                                 <div><strong th:text="${candidate.name}">후보</strong><small th:text="${candidate.specialty}">전문분야</small></div>
                                 <p th:text="${candidate.grade} + '등급 · 능력 ' + ${candidate.ability} + ' · 리더십 ' + ${candidate.leadership}">능력</p>
+                                <p class="company-talent-impact" th:text="${candidate.impactPreview}">체감 미리보기</p>
                                 <p th:text="'성장속도 ' + ${candidate.growthSpeed}">성장속도</p>
                                 <small th:text="'연봉 ' + ${candidate.annualSalary} + ' · 계약금 ' + ${candidate.signingBonus}">계약조건</small>
-                                <form method="post" action="/companies/workforce/core-hire">
+                                <form method="post" action="/companies/workforce/core-hire"
+                                      data-company-period="다음 월 정산 입사"
+                                      th:attr="data-company-cost=${candidate.signingBonus},data-company-monthly-cost='연봉 ' + ${candidate.annualSalary} + ' (월 분할)'">
                                     <input type="hidden" name="candidateKey" th:value="${candidate.key}">
                                     <input type="hidden" name="departmentType" th:if="${workforce != null}" th:value="${workforce.departmentType}">
                                     <button type="submit"
                                             th:disabled="${playerCompany.operationsSuspended}">채용 승인</button>
                                 </form>
                             </article>
+                        </div>
+                    </section>
+                    </th:block>
+                    <th:block th:with="deptActions=${companyDepartmentActionsByKey == null ? null : companyDepartmentActionsByKey[item.key]}">
+                    <section class="company-dept-actions" data-company-detail-section="부서업무"
+                             th:if="${deptActions != null and !deptActions.isEmpty()}">
+                        <header>
+                            <div><span>DEPARTMENT OPERATIONS</span><strong>부서 고유 월간 업무</strong></div>
+                            <small>부서당 월 1회 택일 · 85 상한</small>
+                        </header>
+                        <div class="company-dept-action-list">
+                            <form method="post" action="/companies/departments/actions"
+                                  th:each="act : ${deptActions}"
+                                  class="company-dept-action-card"
+                                  th:attr="data-company-confirm=${act.title} + ' · ' + ${act.effectSummary},data-company-cost=${'법인 지출 -' + act.costText}"
+                                  data-company-period="즉시 반영 (월 1회)"
+                                  data-company-monthly-cost="월 고정비 변동 없음">
+                                <input type="hidden" name="actionKey" th:value="${act.key}">
+                                <div class="company-dept-action-head">
+                                    <strong th:text="${act.title}">업무명</strong>
+                                    <span class="company-dept-action-cost" th:text="${act.costText}">비용</span>
+                                </div>
+                                <p th:text="${act.description}">설명</p>
+                                <small th:text="${act.effectSummary}">효과</small>
+                                <button type="submit"
+                                        th:disabled="${!act.available}"
+                                        th:text="${act.available ? '업무 실행' : act.statusText}">업무 실행</button>
+                            </form>
                         </div>
                     </section>
                     </th:block>
@@ -480,7 +924,10 @@
                                     자동채용 사용
                                 </button>
                             </form>
-                            <form method="post" action="/companies/organization/upgrade">
+                            <form method="post" action="/companies/organization/upgrade"
+                                  data-company-period="2~6개월 분할 구축"
+                                  th:attr="data-company-cost='총 구축비 ' + ${companyOrganization.nextCost} + ' (계약금 30% 즉시)'"
+                                  data-company-monthly-cost="잔여 70% 월 분할 납부">
                                 <button class="secondary" type="submit"
                                         th:disabled="${!companyOrganization.nextAvailable}"
                                         th:text="${companyOrganization.upgradeInProgress ? '구축 진행 중' : companyOrganization.nextName}">
@@ -491,6 +938,29 @@
                         <small th:text="${companyOrganization.nextRequirement + ' · 구축비 ' + companyOrganization.nextCost}">
                             다음 단계 조건
                         </small>
+                        <div class="company-transfer-box">
+                            <strong>부서 간 인력 전배 (채용수수료 0원 · 1개월 적응)</strong>
+                            <form method="post" action="/companies/workforce/transfer" class="company-transfer-form">
+                                <label><span>송출 부서</span>
+                                    <select name="fromDepartment">
+                                        <option th:each="dept : ${companyDepartments}"
+                                                th:value="${dept.departmentType.name()}"
+                                                th:text="${dept.departmentType.displayName + ' (' + dept.generalEmployeeCount + '명)'}">부서</option>
+                                    </select>
+                                </label>
+                                <label><span>수신 부서</span>
+                                    <select name="toDepartment">
+                                        <option th:each="dept : ${companyDepartments}"
+                                                th:value="${dept.departmentType.name()}"
+                                                th:text="${dept.departmentType.displayName + ' (' + dept.generalEmployeeCount + '명)'}">부서</option>
+                                    </select>
+                                </label>
+                                <label><span>인원</span>
+                                    <input type="number" name="count" min="1" max="10" value="2" required>
+                                </label>
+                                <button type="submit" th:disabled="${playerCompany.operationsSuspended}">전배 실행</button>
+                            </form>
+                        </div>
                     </section>
                     <section class="company-organization-control company-finance-control" data-company-detail-section="재무"
                              th:if="${item.key == 'finance' and companyFinance != null}">
@@ -544,23 +1014,34 @@
                                 <div><dt>경영권 영향</dt><dd th:text="${companyFinance.governanceImpact}">경영 제약 없음</dd></div>
                                 <div><dt>채권 원금</dt><dd th:text="${@moneyText.format(companyFinance.outstandingPrincipal)}">0원</dd></div>
                                 <div><dt>채권 잔여 한도</dt><dd th:text="${@moneyText.format(companyFinance.remainingBondCapacity)}">0원</dd></div>
-                                <div><dt>회사채 월 이자율</dt><dd th:text="${#numbers.formatDecimal(companyFinance.bondMonthlyInterestBasisPoints / 100.0, 1, 2) + '%'}">0.50%</dd></div>
+                                <div><dt>기업 신용등급</dt><dd th:text="${companyFinance.creditRating + ' (' + companyFinance.baseAnnualRateText + ')'}">A (연 6.6%)</dd></div>
                             </dl>
 
+                            <p class="company-control-note" th:text="${'신용 평가: ' + companyFinance.creditSummary + ' · 단기(12개월) -0.6%p / 장기(36개월) +0.6%p'}">
+                                신용 평가 안내
+                            </p>
                             <p class="company-control-note" th:if="${companyFinance.listedBenefitsActive}">
-                                상장 신뢰도 적용 · 회사채 이자 할인 · 신규 대형·전략 계약 심사 기준 완화
+                                상장 신뢰도 적용 · 회사채 신용등급 우대 · 신규 대형·전략 계약 심사 기준 완화
                             </p>
 
                             <div class="company-organization-actions">
                                 <form method="post" action="/companies/finance/bonds"
                                       th:each="option : ${companyFinance.bondOptions}"
-                                      th:attr="data-company-confirm=${'회사채 ' + option.percent + '%를 발행합니다. 원금 '
-                                          + @moneyText.format(option.principal) + '이 유입되고 24개월 동안 월 이자 '
-                                          + @moneyText.format(option.monthlyInterest) + '을 지급한 뒤 원금을 전액 상환합니다.'}">
+                                      data-company-period="선택 만기(12/24/36개월) 일시상환"
+                                      data-company-departments="전략재무팀"
+                                      th:attr="data-company-cost=${'법인현금 유입 +' + @moneyText.format(option.principal)},
+                                          data-company-monthly-cost=${'기준 월 이자 -' + @moneyText.format(option.monthlyInterest)},
+                                          data-company-risk=${'신용등급 ' + companyFinance.creditRating + ' 기준 금리가 적용되며 만기 시 원금 ' + @moneyText.format(option.principal) + '을 상환합니다.'},
+                                          data-company-confirm=${'회사채 ' + option.percent + '% (' + @moneyText.format(option.principal) + ')를 발행합니다.'}">
                                     <input type="hidden" name="valuationPercent" th:value="${option.percent}">
+                                    <select name="maturityMonths" class="company-bond-maturity-select" aria-label="회사채 만기">
+                                        <option value="12">12개월 (-0.6%p)</option>
+                                        <option value="24" selected>24개월 (기준)</option>
+                                        <option value="36">36개월 (+0.6%p)</option>
+                                    </select>
                                     <button type="submit"
                                             th:disabled="${playerCompany.operationsSuspended or !option.available}"
-                                            th:text="${'회사채 ' + option.percent + '% · 월 ' + @moneyText.format(option.monthlyInterest)}">회사채</button>
+                                            th:text="${'회사채 ' + option.percent + '% · ' + @moneyText.format(option.principal)}">회사채</button>
                                 </form>
                             </div>
 
@@ -568,23 +1049,144 @@
                                  th:if="${!companyFinance.bonds.isEmpty()}">
                                 <article th:each="bond : ${companyFinance.bonds}">
                                     <div>
-                                        <strong>회사채</strong>
+                                        <strong th:text="${'회사채 (' + bond.creditRating + ' · ' + bond.annualRateText + ')'}">회사채</strong>
                                         <span th:text="${bond.status}">ACTIVE</span>
                                     </div>
                                     <p th:text="'원금 ' + ${@moneyText.format(bond.principal)}
                                         + ' · 월 이자 ' + ${@moneyText.format(bond.monthlyInterest)}
                                         + ' · 만기까지 ' + ${bond.remainingMonths} + '개월'">채권 조건</p>
-                                    <form method="post" th:if="${bond.repayable}"
-                                          th:action="@{/companies/finance/bonds/{id}/repay(id=${bond.id})}"
-                                          th:attr="data-company-confirm=${'회사채 원금 ' + @moneyText.format(bond.principal)
-                                              + '을 법인현금으로 전액 상환합니다.'}">
-                                        <button class="secondary" type="submit"
-                                                th:disabled="${playerCompany.operationsSuspended}">원금 전액 상환</button>
-                                    </form>
+                                    <div class="company-bond-actions" th:if="${bond.repayable}">
+                                        <form method="post" th:if="${bond.partialRepayable}"
+                                              th:action="@{/companies/finance/bonds/{id}/partial-repay(id=${bond.id})}"
+                                              data-company-period="즉시 50% 부분 상환"
+                                              data-company-departments="전략재무팀"
+                                              th:attr="data-company-cost=${'법인현금 유출 -' + @moneyText.format(bond.principal / 2)},
+                                                  data-company-monthly-cost=${'월 이자 50% 절감'},
+                                                  data-company-confirm=${'회사채 원금의 50%(' + @moneyText.format(bond.principal / 2) + ')를 조기 상환하고 월 이자를 절반으로 줄입니다.'}">
+                                            <button class="secondary" type="submit"
+                                                    th:disabled="${playerCompany.operationsSuspended}">50% 부분 상환</button>
+                                        </form>
+                                        <form method="post" th:if="${bond.refinanceable}"
+                                              th:action="@{/companies/finance/bonds/{id}/refinance(id=${bond.id})}"
+                                              data-company-period="24개월 저금리 차환"
+                                              data-company-departments="전략재무팀"
+                                              th:attr="data-company-cost=${'차환 수수료 -' + @moneyText.format(bond.refinanceFee)},
+                                                  data-company-monthly-cost=${'월 이자 → ' + @moneyText.format(bond.refinanceNewMonthlyInterest)},
+                                                  data-company-confirm=${'현재 신용등급(' + companyFinance.creditRating + ') 금리로 회사채를 차환합니다.'}">
+                                            <input type="hidden" name="maturityMonths" value="24">
+                                            <button type="submit"
+                                                    th:disabled="${playerCompany.operationsSuspended}">저금리 차환</button>
+                                        </form>
+                                        <form method="post"
+                                              th:action="@{/companies/finance/bonds/{id}/repay(id=${bond.id})}"
+                                              data-company-period="즉시 상환"
+                                              data-company-departments="전략재무팀"
+                                              th:attr="data-company-cost=${'법인현금 유출 -' + @moneyText.format(bond.principal)},
+                                                  data-company-monthly-cost=${'월 이자 절감 +' + @moneyText.format(bond.monthlyInterest)},
+                                                  data-company-risk=${'회사채 원금 ' + @moneyText.format(bond.principal) + '을 즉시 상환해 잔여 이자 부담을 종료합니다.'},
+                                                  data-company-confirm=${'회사채 원금 ' + @moneyText.format(bond.principal)
+                                                  + '을 법인현금으로 전액 상환합니다.'}">
+                                            <button class="secondary" type="submit"
+                                                    th:disabled="${playerCompany.operationsSuspended}">원금 전액 상환</button>
+                                        </form>
+                                    </div>
                                 </article>
                             </div>
                         </th:block>
 
+                        <section class="company-series-funding"
+                                 th:if="${companySeriesFunding != null and !companySeriesFunding.listed}">
+                            <header>
+                                <div><span>VENTURE FUNDING</span><strong>외부 투자 유치 (시리즈 A · B)</strong></div>
+                                <small th:text="${companySeriesFunding.nextRoundLabel + ' · 완료 ' + companySeriesFunding.completedRounds + '/2'}">시리즈 A</small>
+                            </header>
+                            <p class="company-control-note"
+                               th:text="${companySeriesFunding.available ? '신주 10% 발행 조건 · 예상 조달금 ' + @moneyText.format(companySeriesFunding.estimatedRaiseAmount) + ' · 투자사별 경영 시너지 즉시 적용' : '시리즈 A·B 외부 투자를 모두 완료했거나 운영중단 상태입니다.'}">안내</p>
+                            <div class="company-series-vc-grid" th:if="${companySeriesFunding.available}">
+                                <form method="post" action="/companies/finance/series-funding"
+                                      data-company-period="즉시 반영"
+                                      data-company-monthly-cost="월 고정비 변동 없음"
+                                      data-company-departments="전략재무팀"
+                                      th:attr="data-company-cost=${'신주 10% 발행 · 조달금 +' + @moneyText.format(companySeriesFunding.estimatedRaiseAmount)},data-company-confirm=${companySeriesFunding.nextRoundLabel + ' 딥테크 전문 VC 투자를 유치합니다. (벤치마크 +10 · 연산효율 +3)'}">
+                                    <input type="hidden" name="investorType" value="TECH_VC">
+                                    <strong>딥테크 전문 VC</strong>
+                                    <small>벤치마크 +10 · 연산효율 +3 · 브랜드 +1.5</small>
+                                    <button type="submit">투자 유치</button>
+                                </form>
+                                <form method="post" action="/companies/finance/series-funding"
+                                      data-company-period="즉시 반영"
+                                      data-company-monthly-cost="월 고정비 변동 없음"
+                                      data-company-departments="전략재무팀"
+                                      th:attr="data-company-cost=${'신주 10% 발행 · 조달금 +' + @moneyText.format(companySeriesFunding.estimatedRaiseAmount)},data-company-confirm=${companySeriesFunding.nextRoundLabel + ' 글로벌 그로스 VC 투자를 유치합니다. (브랜드 +4.0 · 마케팅 +10.0)'}">
+                                    <input type="hidden" name="investorType" value="GROWTH_VC">
+                                    <strong>글로벌 그로스 VC</strong>
+                                    <small>브랜드 +4.0 · 마케팅효과 +10.0</small>
+                                    <button type="submit">투자 유치</button>
+                                </form>
+                                <form method="post" action="/companies/finance/series-funding"
+                                      data-company-period="즉시 반영"
+                                      data-company-monthly-cost="월 고정비 변동 없음"
+                                      data-company-departments="전략재무팀"
+                                      th:attr="data-company-cost=${'신주 10% 발행 · 조달금 +' + @moneyText.format(companySeriesFunding.estimatedRaiseAmount)},data-company-confirm=${companySeriesFunding.nextRoundLabel + ' 인프라 전략 투자사 투자를 유치합니다. (안정성 +4 · 기술부채 -4)'}">
+                                    <input type="hidden" name="investorType" value="INFRA_VC">
+                                    <strong>인프라 전략 투자사</strong>
+                                    <small>안정성 +4 · 보안성 +2 · 기술부채 -4</small>
+                                    <button type="submit">투자 유치</button>
+                                </form>
+                            </div>
+                        </section>
+                        <section class="company-earnings-guidance"
+                                 th:if="${companyIpo != null and companyIpo.listed}">
+                            <header>
+                                <div><span>EARNINGS CALL GUIDANCE</span><strong>상장사 분기 어닝콜 가이던스</strong></div>
+                                <small th:text="${playerCompany.earningsGuidanceLabel}">균형 성장</small>
+                            </header>
+                            <p class="company-control-note">다음 분기 영업이익이 제시한 가이던스를 상회하면 어닝 서프라이즈(주가·브랜드 상승), 크게 미달하면 어닝 쇼크가 발생합니다.</p>
+                            <form method="post" action="/companies/ipo/guidance" class="company-guidance-form">
+                                <button type="submit" name="guidance" value="CONSERVATIVE"
+                                        th:classappend="${playerCompany.earningsGuidance == 'CONSERVATIVE'} ? ' active' : ''">보수적 (+0%)</button>
+                                <button type="submit" name="guidance" value="BALANCED"
+                                        th:classappend="${playerCompany.earningsGuidance == 'BALANCED'} ? ' active' : ''">균형 (+5%)</button>
+                                <button type="submit" name="guidance" value="AGGRESSIVE"
+                                        th:classappend="${playerCompany.earningsGuidance == 'AGGRESSIVE'} ? ' active' : ''">공격적 (+15%)</button>
+                            </form>
+                        </section>
+                        <section class="company-agm-panel"
+                                 th:if="${companyAgm != null}">
+                            <header>
+                                <div><span>ANNUAL GENERAL MEETING</span><strong th:text="${companyAgm.themeTitle}">정기 주주총회</strong></div>
+                                <small th:text="${'제' + companyAgm.fiscalYear + '기 · ' + companyAgm.scheduleLabel}">제1기</small>
+                            </header>
+                            <p class="company-control-note" th:text="${companyAgm.themeSubtitle}">주총 주제 설명</p>
+                            <p class="company-control-note"
+                               th:text="${'현재 회사 운영 기조: ' + companyAgm.activeMandateLabel + ' · 대표이사 상정안: ' + companyAgm.submittedAgendaLabel}">
+                                운영 기조
+                            </p>
+                            <form method="post" action="/companies/ipo/agm/agenda" class="company-agm-agenda-form"
+                                  th:if="${!companyAgm.heldThisYear}">
+                                <label>
+                                    <span>대표이사(이사회) 사전 안건 상정 (미제출 시 주주 제안만 표결)</span>
+                                    <select name="agendaKey">
+                                        <option value="NONE" th:selected="${companyAgm.submittedAgendaKey == 'NONE'}">안건 미제출 (주주 제안 안건만 표결)</option>
+                                        <option value="CEO_RD_SURGE" th:selected="${companyAgm.submittedAgendaKey == 'CEO_RD_SURGE'}">초격차 AI R&amp;D 집중 투자안 (벤치마크 +8 · 기술부채 -2)</option>
+                                        <option value="CEO_SPECIAL_RETURN" th:selected="${companyAgm.submittedAgendaKey == 'CEO_SPECIAL_RETURN'}">주주친화 특별 환원·자사주 기조안 (브랜드 +2.5)</option>
+                                        <option value="CEO_GLOBAL_BLITZ" th:selected="${companyAgm.submittedAgendaKey == 'CEO_GLOBAL_BLITZ'}">글로벌 거점·시장 공격 확장안 (마케팅 +6 · 브랜드 +1.5)</option>
+                                        <option value="CEO_TALENT_ESOP" th:selected="${companyAgm.submittedAgendaKey == 'CEO_TALENT_ESOP'}">전사 핵심인재 ESOP 결속안 (퇴사위험 -15 · 신뢰 +5)</option>
+                                    </select>
+                                </label>
+                                <button type="submit" class="secondary" th:disabled="${playerCompany.operationsSuspended}">안건 저장</button>
+                            </form>
+                            <p class="company-control-note"
+                               th:text="${'창업자 보유 지분 ' + #numbers.formatDecimal(companyAgm.playerOwnershipPercent, 1, 1) + '% → 초기 우호 찬성률 ' + companyAgm.initialApprovalPercent + '% (50% 이상 가결 · 75% 이상 압도적 가결)'}">
+                                초기 우호 찬성률 안내
+                            </p>
+                            <button type="button" class="company-agm-open-btn"
+                                    data-company-agm-open
+                                    th:disabled="${companyAgm.heldThisYear or !companyAgm.windowOpen or playerCompany.operationsSuspended}"
+                                    th:text="${companyAgm.heldThisYear ? '올해 제' + companyAgm.fiscalYear + '기 정기 주주총회 완료' : (companyAgm.windowOpen ? '제' + companyAgm.fiscalYear + '기 정기 주주총회 개회 →' : '정기 주주총회 ' + companyAgm.scheduleLabel)}">
+                                정기 주주총회 개회
+                            </button>
+                        </section>
                         <section class="company-ipo-panel" th:if="${companyIpo != null}">
                             <header>
                                 <div>
@@ -601,6 +1203,30 @@
                                     <div><dt>현재 창업자 지분</dt><dd th:text="${companyIpo.playerOwnership}">0%</dd></div>
                                 </dl>
                                 <a class="company-ipo-stock-link" href="/main?view=stocks&amp;stockKey=player-company">주식시장에서 내 기업 보기</a>
+                                <div class="company-organization-actions" th:if="${companyListedActions != null}">
+                                    <form method="post" action="/companies/ipo/buyback"
+                                          data-company-period="즉시 체결"
+                                          data-company-monthly-cost="월 추가 비용 없음"
+                                          data-company-departments="전략재무팀"
+                                          th:attr="data-company-cost=${'법인현금 유출 -' + @moneyText.format(companyListedActions.buyback2Cost)},
+                                              data-company-risk=${'현재가 ' + #numbers.formatInteger(companyListedActions.currentPrice, 1, 'COMMA') + '원 기준 시장 유통주 ' + #numbers.formatInteger(companyListedActions.buyback2Shares, 1, 'COMMA') + '주를 소각해 창업자 지분이 ' + #numbers.formatDecimal(companyListedActions.buyback2AfterOwnership, 1, 1) + '%로 상승합니다.'},
+                                              data-company-confirm=${'자사주 2%(' + #numbers.formatInteger(companyListedActions.buyback2Shares, 1, 'COMMA') + '주)를 매입·소각합니다.'}">
+                                        <input type="hidden" name="percent" value="2">
+                                        <button type="submit" th:disabled="${!companyListedActions.buyback2Available}"
+                                                th:text="'자사주 매입·소각 2% (' + ${@moneyText.format(companyListedActions.buyback2Cost)} + ')'">자사주 매입</button>
+                                    </form>
+                                    <form method="post" action="/companies/ipo/block-deal"
+                                          data-company-period="즉시 체결 (5% 블록딜 할인)"
+                                          data-company-monthly-cost="월 추가 비용 없음"
+                                          data-company-departments="전략재무팀"
+                                          th:attr="data-company-cost=${'개인현금 유입 +' + @moneyText.format(companyListedActions.blockDeal5Proceeds)},
+                                              data-company-risk=${'주당 ' + #numbers.formatInteger(companyListedActions.blockDeal5Price, 1, 'COMMA') + '원에 ' + #numbers.formatInteger(companyListedActions.blockDeal5Shares, 1, 'COMMA') + '주를 매각해 개인 현금으로 회수합니다. 매각 후 창업자 지분 ' + #numbers.formatDecimal(companyListedActions.blockDeal5AfterOwnership, 1, 1) + '%.'},
+                                              data-company-confirm=${'창업자 구주 5%(' + #numbers.formatInteger(companyListedActions.blockDeal5Shares, 1, 'COMMA') + '주)를 블록딜 매각합니다.'}">
+                                        <input type="hidden" name="percent" value="5">
+                                        <button type="submit" class="secondary" th:disabled="${!companyListedActions.blockDeal5Available}"
+                                                th:text="'구주 블록딜 5% (+' + ${@moneyText.format(companyListedActions.blockDeal5Proceeds)} + ')'">구주 블록딜</button>
+                                    </form>
+                                </div>
                             </th:block>
 
                             <th:block th:unless="${companyIpo.listed}">
@@ -619,6 +1245,13 @@
                                         <span th:text="${requirement.label}">조건</span>
                                         <strong th:text="${requirement.current}">현재값</strong>
                                         <small th:text="${requirement.target}">기준</small>
+                                        <div class="company-ipo-requirement-guide" th:if="${!requirement.met and !#strings.isEmpty(requirement.guidance)}">
+                                            <span th:text="${requirement.guidance}">해결 안내</span>
+                                            <button type="button" class="company-inline-nav-btn"
+                                                    th:if="${!#strings.isEmpty(requirement.actionTarget)}"
+                                                    th:attr="data-company-nav-target=${requirement.actionTarget}"
+                                                    th:text="${requirement.actionLabel}">이동</button>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -626,7 +1259,12 @@
                                     <form method="post" action="/companies/ipo"
                                           th:each="option : ${companyIpo.offerOptions}"
                                           th:classappend="${option.percent == 25 ? ' recommended' : ''}"
-                                          th:attr="data-company-confirm=${'IPO를 신청합니다. 준비비 ' + companyIpo.preparationCost
+                                          data-company-period="6개월 상장 준비"
+                                          data-company-monthly-cost="월 추가 비용 없음"
+                                          data-company-departments="전략재무팀"
+                                          th:attr="data-company-cost=${'준비비 -' + companyIpo.preparationCost + ' (반환 불가)'},
+                                              data-company-risk=${'예상 공모가 ' + option.offerPrice + ' · 예상 조달금 ' + option.proceeds + ' · 상장 후 창업자 지분 ' + option.playerOwnership},
+                                              data-company-confirm=${'IPO를 신청합니다. 준비비 ' + companyIpo.preparationCost
                                               + '이며 반환되지 않습니다. 준비기간은 6개월입니다.'}">
                                         <input type="hidden" name="offerPercent" th:value="${option.percent}">
                                         <header>
@@ -674,6 +1312,14 @@
                         <span>현재 성과</span>
                         <strong th:text="${item.result}">성과</strong>
                         <small th:classappend="${item.tone}" th:text="${item.status}">상태</small>
+                    </div>
+                    <div class="company-dept-shortcuts"
+                         th:if="${item.key == 'development' or item.key == 'sales' or item.key == 'operations'}">
+                        <button type="button" th:if="${item.key == 'development'}" data-company-nav-target="core-product">핵심제품 개발 · 비용정책 바로가기 →</button>
+                        <button type="button" th:if="${item.key == 'sales'}" data-company-nav-target="projects">단기사업 바로가기 →</button>
+                        <button type="button" th:if="${item.key == 'sales'}" data-company-nav-target="contracts">고객계약 바로가기 →</button>
+                        <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="compute">연산 인프라 바로가기 →</button>
+                        <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="core-product">서비스 장애대응 바로가기 →</button>
                     </div>
                     <dl class="company-detail-metrics">
                         <div th:each="metric : ${item.detailMetrics}">
@@ -769,6 +1415,12 @@
                         <p class="company-product-project-note" th:if="${companyRecentProductResult != ''}"
                            th:text="'최근 결과 · ' + ${companyRecentProductResult}">최근 결과</p>
                         <p class="company-product-project-note">별도 개발비는 청구하지 않으며 기존 월 연구개발비 안에서 진행됩니다.</p>
+                        <p class="company-product-project-note"
+                           th:text="${playerCompany.marketMonthsProcessed >= 6
+                                ? '장기 유지보수 적용 중 · 바닥 75/70 초과분은 71~84(-1) · 85~92(-2) · 93+(-3)/월 감소. 부서업무는 85까지 성장, 85+에서는 해당 달 자연 감소 방어(유지보수 쉴드) 역할을 합니다.'
+                                : '초기 6개월 유예 중 · 부서업무는 85 실무 상한(85+는 프로젝트·주총·전략 돌파, 6개월차 이후 부서업무 실행 시 상위 유지보수 감소 방어).'}">
+                            장기 유지보수 안내
+                        </p>
                     </section>
                     <section class="company-product-project" data-company-detail-section="단기" th:if="${item.key == 'projects' and companyShortTermProject != null}">
                         <header>
@@ -813,13 +1465,14 @@
                             <article th:each="offer : ${companyShortTermProject.offers}">
                                 <div><strong th:text="${offer.name}">사업 제안</strong><span th:text="${offer.expiresText}">유효기간</span></div>
                                 <p>
-                                    <b th:text="'예상 총매출 ' + ${offer.expectedRevenue}">예상 매출</b>
-                                    <small th:text="${offer.work} + ' · 수행비용 ' + ${offer.totalCost}">작업과 비용</small>
+                                    <b class="company-money-in"><i class="company-money-tag is-in">수익 입금</i><span th:text="'예상 총매출 +' + ${offer.expectedRevenue}">예상 매출</span></b>
+                                    <small><span th:text="${offer.work}">작업량</span> · <em class="company-money-out" th:text="'내 지출(수행비) -' + ${offer.totalCost}">수행비용</em></small>
                                 </p>
                                 <form method="post" action="/companies/projects/short-term"
                                       data-company-departments="영업마케팅팀"
                                       th:attr="data-company-period=${offer.expiresText},
-                                               data-company-cost=${offer.totalCost},
+                                               data-company-cost=${'법인 지출 -' + offer.totalCost + ' (수행비 차감)'},
+                                               data-company-monthly-cost=${'완료 시 매출 +' + offer.expectedRevenue + ' 입금'},
                                                data-company-risk=${offer.work}">
                                     <input type="hidden" name="projectId" th:value="${offer.id}">
                                     <button type="submit"
@@ -853,7 +1506,7 @@
                                 <p><span th:style="'width:' + ${contract.progressPercent} + '%'" aria-hidden="true"></span></p>
                                 <div class="company-contract-list-meta">
                                     <small th:text="${contract.detail}">진행 상태</small>
-                                    <b th:text="${contract.amount}">이번 달 금액</b>
+                                    <b class="company-money-in" th:text="${contract.amount}">이번 달 금액</b>
                                 </div>
                                 <div class="company-contract-actions" th:if="${contract.renewalAvailable}">
                                     <small th:text="${contract.renewalTerms}">갱신 조건</small>
@@ -879,8 +1532,8 @@
                                     <small th:text="${offer.requirements}">요구조건</small>
                                 </p>
                                 <dl class="company-project-offer-metrics">
-                                    <div><dt>구축비</dt><dd th:text="${offer.constructionFee}">0원</dd></div>
-                                    <div><dt>월 이용료</dt><dd th:text="${offer.monthlyFee}">0원</dd></div>
+                                    <div><dt>구축 수주금 (고객 지급)</dt><dd class="company-money-in" th:text="'+' + ${offer.constructionFee}">+0원</dd></div>
+                                    <div><dt>월 이용료 (매월 입금)</dt><dd class="company-money-in" th:text="'+' + ${offer.monthlyFee} + '/월'">+0원/월</dd></div>
                                     <div><dt>계약기간</dt><dd th:text="${offer.duration}">6개월</dd></div>
                                     <div><dt>납기</dt><dd th:text="${offer.deadline}">6개월</dd></div>
                                 </dl>
@@ -889,8 +1542,8 @@
                                     <form method="post" action="/companies/contracts/customer"
                                           data-company-departments="AI개발팀 · 서비스운영팀"
                                           th:attr="data-company-period=${offer.deadline + ' 구축 · ' + offer.duration + ' 계약'},
-                                                   data-company-cost=${offer.constructionFee},
-                                                   data-company-monthly-cost=${offer.monthlyFee},
+                                                   data-company-cost=${'즉시 지출 없음 (구축 완료 시 고객 지급 +' + offer.constructionFee + ')'},
+                                                   data-company-monthly-cost=${'운영 시 매월 수익 +' + offer.monthlyFee + ' 입금'},
                                                    data-company-risk=${offer.risk}">
                                         <input type="hidden" name="contractId" th:value="${offer.id}">
                                         <button type="submit"
@@ -919,13 +1572,37 @@
                             <div><dt>벤치마크 순위</dt><dd th:text="${companyMarket.benchmarkRank}">0위</dd></div>
                             <div class="company-plan-mix"><dt>요금제 구성</dt><dd th:text="${companyMarket.planMix}">일반 100%</dd></div>
                         </dl>
+                        <div class="company-pricing-strategy">
+                            <div class="company-pricing-head">
+                                <span>AI 요금제 가격 전략</span>
+                                <small th:text="${playerCompany.pricingStrategyLabel}">표준 균형</small>
+                            </div>
+                            <form method="post" action="/companies/pricing-strategy" class="company-pricing-buttons">
+                                <button type="submit" name="strategy" value="AGGRESSIVE_GROWTH"
+                                        th:classappend="${playerCompany.pricingStrategy == 'AGGRESSIVE_GROWTH'} ? ' active' : ''">저가 공략 (-15% / 확장 +20%)</button>
+                                <button type="submit" name="strategy" value="BALANCED"
+                                        th:classappend="${playerCompany.pricingStrategy == 'BALANCED'} ? ' active' : ''">표준 균형</button>
+                                <button type="submit" name="strategy" value="PREMIUM_MARGIN"
+                                        th:classappend="${playerCompany.pricingStrategy == 'PREMIUM_MARGIN'} ? ' active' : ''">프리미엄 (+18% / 확장 -12%)</button>
+                            </form>
+                        </div>
                         <div class="company-competitor-head"><span>기업</span><span>전략</span><span>벤치마크</span><span>점유율</span></div>
+                        <div class="company-competitor-row is-player">
+                            <strong th:text="${playerCompany.modelVersionLabel}">자사 AI</strong>
+                            <span>자사 서비스</span>
+                            <b th:text="${playerCompany.prototypeBenchmark} + '점'">0점</b>
+                            <span th:text="${companyMarket.marketShare}">0%</span>
+                        </div>
                         <div class="company-competitor-row" th:each="competitor : ${companyMarket.competitors}">
                             <strong th:text="${competitor.name}">경쟁사</strong><span th:text="${competitor.strategy}">전략</span>
                             <b th:text="${competitor.benchmark}">0점</b><span th:text="${competitor.marketShare}">0%</span>
                         </div>
+                        <div class="company-market-cta">
+                            <button type="button" data-company-nav-target="sales">영업마케팅팀 · 경쟁사 스위칭 프로모션 실행 →</button>
+                        </div>
                     </section>
-                    <section class="company-incident-control" data-company-detail-section="장애"
+                    <section class="company-incident-control"
+                             th:attr="data-company-detail-section=${companyServiceIncident.incidentId != null ? '장애 (1)' : '장애'},data-company-detail-badge=${companyServiceIncident.incidentId != null ? 'danger' : null}"
                              data-schedule-target="notice-incident" tabindex="-1"
                              th:if="${item.key == 'core-product' and companyServiceIncident != null}">
                         <header>
@@ -989,13 +1666,17 @@
                         <form method="post" action="/companies/infrastructure/cloud-plan"
                               data-company-period="다음 월 정산부터"
                               data-company-cost="즉시 비용 없음"
-                              data-company-departments="서비스운영팀">
-                            <label><span>다음 달 계약</span><select name="plan">
+                              data-company-departments="서비스운영팀"
+                              data-cloud-plan-form>
+                            <label><span>다음 달 계약</span><select name="plan" data-cloud-plan-select>
                                 <option th:each="plan : ${companyInfrastructure.plans}" th:value="${plan.value}"
                                         th:selected="${plan.current}"
+                                        th:attr="data-plan-name=${plan.name},data-plan-capacity=${plan.capacity},data-plan-monthly-cost=${plan.monthlyCost},data-plan-current=${plan.current}"
                                         th:text="${plan.name} + ' · ' + ${plan.capacity} + ' · 월 ' + ${plan.monthlyCost}">계약</option>
                             </select></label>
                             <button type="submit" th:disabled="${playerCompany.operationsSuspended}">변경 예약</button>
+                            <p class="company-cloud-preview" data-cloud-plan-preview
+                               th:attr="data-current-demand=${companyInfrastructure.demand},data-current-cloud-capacity=${companyInfrastructure.cloudCapacity},data-current-usable=${companyInfrastructure.usableCapacity}"></p>
                         </form>
                         <section class="company-reserve-capacity">
                             <header><div><span>EMERGENCY CAPACITY</span><strong>30일 긴급 예비용량</strong></div><small th:text="${companyInfrastructure.reserveActive} ? '사용 중' : '구매 가능'">상태</small></header>
@@ -1108,7 +1789,8 @@
                     <span class="company-progress"><i><b th:style="'width:min(' + ${item.progressPercent} + '%, 100%)'" style="width: 0"></b></i><em th:text="${item.progressPercent} + '%'">0%</em></span>
                 </button>
                 <div class="company-operation-row company-department-locked"
-                     th:each="opportunity : ${companyDepartmentOpportunities}">
+                     th:each="opportunity : ${companyDepartmentOpportunities}"
+                     th:attr="data-department-launch-key=${opportunity.type.name()}">
                     <span class="company-operation-name">
                         <strong th:text="${opportunity.type.displayName}">지원 부서</strong>
                         <small th:text="${opportunity.requirement}">출범 조건</small>
@@ -1117,7 +1799,13 @@
                     <span class="company-operation-status warn"><i aria-hidden="true"></i><b th:text="${opportunity.status}">잠김</b></span>
                     <span>담당 비서 대기</span>
                     <span>출범 시 일반 5명</span>
-                    <form method="post" action="/companies/departments">
+                    <form method="post" action="/companies/departments"
+                          data-company-period="즉시 출범"
+                          data-company-cost="즉시 비용 없음"
+                          data-company-monthly-cost="일반인력 5명 배치"
+                          th:attr="data-company-departments=${opportunity.type.displayName},
+                              data-company-risk=${opportunity.type.displayName + '을 출범하고 일반인력 5명을 배치합니다.'},
+                              data-company-confirm=${opportunity.type.displayName + '을 출범합니다.'}">
                         <input type="hidden" name="departmentType" th:value="${opportunity.type.name()}">
                         <button type="submit" th:disabled="${!opportunity.available}">부서 출범</button>
                     </form>
@@ -1159,13 +1847,62 @@
 
             <section class="company-secretary-view"
                      th:if="${companyExecutiveOffice != null}"
-                     th:with="item=${companyExecutiveOffice.operation}"
+                     th:with="item=${companyExecutiveOffice.operation}, bubbles=${companySecretaryBubblesByKey == null ? null : companySecretaryBubblesByKey[item.key]}, talk=${companySecretaryTalkByKey == null ? null : companySecretaryTalkByKey[item.key]}"
                      th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
                      th:attr="data-company-secretary-key=${item.key},
                               data-company-secretary-department=${item.secretary.role},
                               data-company-secretary-name=${item.secretary.name}">
                 <div class="company-secretary-profile">
                     <img th:src="${item.secretary.imagePath}" th:alt="${item.secretary.name} + ' 비서 이미지'">
+                </div>
+                <div class="company-secretary-bubble-deck" data-secretary-bubble-deck th:if="${bubbles != null and !bubbles.isEmpty()}">
+                    <div class="company-secretary-bubble" th:each="b, stat : ${bubbles}"
+                         th:classappend="${' is-' + b.tone}"
+                         th:hidden="${stat.index != 0}"
+                         data-secretary-bubble-slide>
+                        <div class="company-secretary-bubble-top">
+                            <span class="company-secretary-bubble-badge" th:text="${b.badge}">브리핑</span>
+                            <button type="button" class="company-secretary-bubble-next"
+                                    th:if="${bubbles.size() > 1}"
+                                    data-secretary-bubble-next
+                                    th:text="${(stat.index + 1) + '/' + bubbles.size() + ' 다른 이야기 →'}">다른 이야기 →</button>
+                        </div>
+                        <p th:text="${'“' + b.message + '”'}">비서 제안</p>
+                        <button type="button" class="company-secretary-bubble-act"
+                                th:if="${b.actionLabel != null and b.actionType == 'nav'}"
+                                th:attr="data-company-nav-target=${b.actionTarget}"
+                                th:text="${b.actionLabel + ' →'}">바로 이동</button>
+                        <button type="button" class="company-secretary-bubble-act"
+                                th:if="${b.actionLabel != null and b.actionType == 'dilemma'}"
+                                data-company-dilemma-open
+                                th:text="${b.actionLabel + ' →'}">결재 열기</button>
+                    </div>
+                </div>
+                <div class="company-secretary-talk" th:if="${talk != null}">
+                    <div class="company-secretary-talk-head">
+                        <span>비서 전략 대화 (2개월 1회)</span>
+                        <b th:text="${talk.trustLabel}">신뢰 50</b>
+                    </div>
+                    <p th:text="${'“' + talk.question + '”'}">비서 질문</p>
+                    <div class="company-secretary-talk-choices" th:if="${talk.canTalk}">
+                        <form method="post" action="/companies/secretary/reply" th:each="ch : ${talk.choices}">
+                            <input type="hidden" name="secretaryKey" th:value="${talk.secretaryKey}">
+                            <input type="hidden" name="choiceKey" th:value="${ch.key}">
+                            <button type="submit" th:disabled="${playerCompany.operationsSuspended}">
+                                <strong th:text="${ch.label}">답변</strong>
+                                <small th:text="${ch.effectHint}">효과</small>
+                            </button>
+                        </form>
+                    </div>
+                    <div class="company-secretary-reply-banner"
+                         data-company-secretary-reply-banner
+                         th:if="${companySecretaryReply != null and companySecretaryReply.secretaryKey == talk.secretaryKey}"
+                         th:classappend="${!companySecretaryReply.succeeded} ? ' is-warn' : ''">
+                        <div class="company-secretary-reply-head"
+                             th:text="${companySecretaryReply.succeeded ? '✅ 결재 완료 · 전략 대화 반영' : '⚠️ 확인 필요'}">✅ 결재 완료</div>
+                        <p th:text="${companySecretaryReply.message}">전략 대화 결과</p>
+                    </div>
+                    <small class="company-control-note" th:unless="${talk.canTalk}">이번 달 전략 대화를 마쳤습니다. 다음 달 새 질문이 도착합니다.</small>
                 </div>
                 <div class="company-secretary-details">
                     <dl class="company-secretary-stats">
@@ -1178,10 +1915,57 @@
             </section>
 
             <th:block th:each="item : ${companyDashboard.departments}">
-                <section class="company-secretary-view" th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
+                <section class="company-secretary-view"
+                         th:with="bubbles=${companySecretaryBubblesByKey == null ? null : companySecretaryBubblesByKey[item.key]}, talk=${companySecretaryTalkByKey == null ? null : companySecretaryTalkByKey[item.key]}"
+                         th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
                          th:attr="data-company-secretary-key=${item.key},data-company-secretary-department=${item.secretary.role},data-company-secretary-name=${item.secretary.name}">
                     <div class="company-secretary-profile">
                         <img th:src="${item.secretary.imagePath}" th:alt="${item.secretary.name} + ' 비서 이미지'">
+                    </div>
+                    <div class="company-secretary-bubble-deck" data-secretary-bubble-deck th:if="${bubbles != null and !bubbles.isEmpty()}">
+                        <div class="company-secretary-bubble" th:each="b, stat : ${bubbles}"
+                             th:classappend="${' is-' + b.tone}"
+                             th:hidden="${stat.index != 0}"
+                             data-secretary-bubble-slide>
+                            <div class="company-secretary-bubble-top">
+                                <span class="company-secretary-bubble-badge" th:text="${b.badge}">브리핑</span>
+                                <button type="button" class="company-secretary-bubble-next"
+                                        th:if="${bubbles.size() > 1}"
+                                        data-secretary-bubble-next
+                                        th:text="${(stat.index + 1) + '/' + bubbles.size() + ' 다른 이야기 →'}">다른 이야기 →</button>
+                            </div>
+                            <p th:text="${'“' + b.message + '”'}">비서 제안</p>
+                            <button type="button" class="company-secretary-bubble-act"
+                                    th:if="${b.actionLabel != null and b.actionType == 'nav'}"
+                                    th:attr="data-company-nav-target=${b.actionTarget}"
+                                    th:text="${b.actionLabel + ' →'}">바로 이동</button>
+                        </div>
+                    </div>
+                    <div class="company-secretary-talk" th:if="${talk != null}">
+                        <div class="company-secretary-talk-head">
+                            <span>비서 전략 대화 (2개월 1회)</span>
+                            <b th:text="${talk.trustLabel}">신뢰 50</b>
+                        </div>
+                        <p th:text="${'“' + talk.question + '”'}">비서 질문</p>
+                        <div class="company-secretary-talk-choices" th:if="${talk.canTalk}">
+                            <form method="post" action="/companies/secretary/reply" th:each="ch : ${talk.choices}">
+                                <input type="hidden" name="secretaryKey" th:value="${talk.secretaryKey}">
+                                <input type="hidden" name="choiceKey" th:value="${ch.key}">
+                                <button type="submit" th:disabled="${playerCompany.operationsSuspended}">
+                                    <strong th:text="${ch.label}">답변</strong>
+                                    <small th:text="${ch.effectHint}">효과</small>
+                                </button>
+                            </form>
+                        </div>
+                        <div class="company-secretary-reply-banner"
+                             data-company-secretary-reply-banner
+                             th:if="${companySecretaryReply != null and companySecretaryReply.secretaryKey == talk.secretaryKey}"
+                             th:classappend="${!companySecretaryReply.succeeded} ? ' is-warn' : ''">
+                            <div class="company-secretary-reply-head"
+                                 th:text="${companySecretaryReply.succeeded ? '✅ 결재 완료 · 전략 대화 반영' : '⚠️ 확인 필요'}">✅ 결재 완료</div>
+                            <p th:text="${companySecretaryReply.message}">전략 대화 결과</p>
+                        </div>
+                        <small class="company-control-note" th:unless="${talk.canTalk}">이번 달 전략 대화를 마쳤습니다. 다음 달 새 질문이 도착합니다.</small>
                     </div>
                     <div class="company-secretary-details">
                         <dl class="company-secretary-stats">
@@ -1194,10 +1978,31 @@
                 </section>
             </th:block>
             <th:block th:each="item : ${companyDashboard.businesses}">
-                <section class="company-secretary-view" th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
+                <section class="company-secretary-view"
+                         th:with="bubbles=${companySecretaryBubblesByKey == null ? null : companySecretaryBubblesByKey[item.key]}"
+                         th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
                          th:attr="data-company-secretary-key=${item.key},data-company-secretary-department=${item.secretary.role},data-company-secretary-name=${item.secretary.name}">
                     <div class="company-secretary-profile">
                         <img th:src="${item.secretary.imagePath}" th:alt="${item.secretary.name} + ' 비서 이미지'">
+                    </div>
+                    <div class="company-secretary-bubble-deck" data-secretary-bubble-deck th:if="${bubbles != null and !bubbles.isEmpty()}">
+                        <div class="company-secretary-bubble" th:each="b, stat : ${bubbles}"
+                             th:classappend="${' is-' + b.tone}"
+                             th:hidden="${stat.index != 0}"
+                             data-secretary-bubble-slide>
+                            <div class="company-secretary-bubble-top">
+                                <span class="company-secretary-bubble-badge" th:text="${b.badge}">브리핑</span>
+                                <button type="button" class="company-secretary-bubble-next"
+                                        th:if="${bubbles.size() > 1}"
+                                        data-secretary-bubble-next
+                                        th:text="${(stat.index + 1) + '/' + bubbles.size() + ' 다른 이야기 →'}">다른 이야기 →</button>
+                            </div>
+                            <p th:text="${'“' + b.message + '”'}">비서 제안</p>
+                            <button type="button" class="company-secretary-bubble-act"
+                                    th:if="${b.actionLabel != null and b.actionType == 'nav'}"
+                                    th:attr="data-company-nav-target=${b.actionTarget}"
+                                    th:text="${b.actionLabel + ' →'}">바로 이동</button>
+                        </div>
                     </div>
                     <div class="company-secretary-details">
                         <dl class="company-secretary-stats">
@@ -1214,6 +2019,339 @@
 
     <th:block th:replace="~{fragments/main-company-reporting :: companyReporting}"></th:block>
     <th:block th:replace="~{fragments/main-company-reporting :: companyDialogs}"></th:block>
+
+    <dialog class="company-dilemma-modal"
+            data-company-dilemma-modal
+            th:if="${companyDilemma != null}"
+            th:with="dilemma=${companyDilemma}">
+        <div class="company-dilemma-modal-box">
+            <header class="company-dilemma-modal-head">
+                <div>
+                    <span class="company-dilemma-chip" th:text="'CEO 결재 · ' + ${dilemma.category}">CEO 결재</span>
+                    <h3 th:text="${dilemma.title}">경영 딜레마 안건</h3>
+                </div>
+                <div class="company-dilemma-modal-meta">
+                    <small th:text="${dilemma.deadlineText}">기한</small>
+                    <button type="button" class="company-dilemma-close-btn" data-company-dilemma-close aria-label="닫기">닫기</button>
+                </div>
+            </header>
+            <p class="company-dilemma-desc" th:text="${dilemma.description}">안건 설명</p>
+            <div class="company-dilemma-options">
+                <form method="post"
+                      th:each="opt : ${dilemma.options}"
+                      th:action="@{'/companies/dilemmas/' + ${dilemma.id} + '/choose'}"
+                      class="company-dilemma-option">
+                    <input type="hidden" name="optionKey" th:value="${opt.key}">
+                    <div class="company-dilemma-option-head">
+                        <strong th:text="${opt.label}">선택지</strong>
+                        <span class="company-dilemma-cash" th:classappend="${opt.cashTone}" th:text="${opt.cashText}">비용</span>
+                    </div>
+                    <p th:text="${opt.description}">설명</p>
+                    <div class="company-dilemma-badges">
+                        <span th:each="badge : ${opt.badges}"
+                              class="company-dilemma-badge"
+                              th:classappend="${badge.tone}"
+                              th:text="${badge.text}">효과</span>
+                    </div>
+                    <button type="submit"
+                            th:disabled="${!opt.available}"
+                            th:text="${opt.available ? '이 방향으로 결재' : opt.unavailableReason}">결재</button>
+                </form>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="company-interview-modal" data-company-interview-modal>
+        <div class="company-agm-modal-box">
+            <header class="company-agm-modal-head">
+                <div>
+                    <span class="company-dilemma-chip" data-interview-role>핵심인재 1:1 면담</span>
+                    <h3 data-interview-name>핵심인재</h3>
+                </div>
+                <button type="button" class="company-dilemma-close-btn" data-company-interview-close>닫기</button>
+            </header>
+            <div class="company-agm-speaker">
+                <span data-interview-risk-label>현재 퇴사 위험</span>
+                <p data-interview-prompt>면담 내용</p>
+            </div>
+            <div class="company-interview-step" data-interview-step="1">
+                <span class="company-interview-step-label">ROUND 1 / 2 · 대표의 첫마디 (대화 톤 선택)</span>
+                <div class="company-agm-choices">
+                    <button type="button" class="company-agm-choice-btn" data-interview-tone="EMPATHY">
+                        <div class="company-agm-choice-top">
+                            <strong>진심 어린 경청 · 고충 공감</strong>
+                            <span>신뢰도 +12 · 퇴사위험 추가 -6</span>
+                        </div>
+                        <p>“그동안 현장에서 짊어졌던 무게를 잘 압니다. 먼저 솔직한 이야기부터 듣고 싶습니다.”</p>
+                    </button>
+                    <button type="button" class="company-agm-choice-btn" data-interview-tone="CANDID">
+                        <div class="company-agm-choice-top">
+                            <strong>데이터 기반 솔직한 공유</strong>
+                            <span>신뢰도 +6 · 퇴사위험 추가 -2</span>
+                        </div>
+                        <p>“회사의 현재 지표와 다음 분기 계획을 투명하게 공유하겠습니다. 함께 해법을 찾아봅시다.”</p>
+                    </button>
+                    <button type="button" class="company-agm-choice-btn" data-interview-tone="TOUGH">
+                        <div class="company-agm-choice-top">
+                            <strong>명확한 기준 · 결과 압박</strong>
+                            <span>완성도 추가 +1 · 신뢰도 -5 · 퇴사위험 +4</span>
+                        </div>
+                        <p>“핵심 인재에게는 그에 걸맞은 결과와 책임이 따릅니다. 지금 돌파구를 만들어야 합니다.”</p>
+                    </button>
+                </div>
+            </div>
+            <div class="company-interview-step" data-interview-step="2" hidden>
+                <div class="company-interview-reply" data-interview-reply-box>
+                    <span data-interview-reply-speaker>핵심인재의 반응</span>
+                    <p data-interview-reply-text>반응 대사</p>
+                </div>
+                <span class="company-interview-step-label">ROUND 2 / 2 · 최종 합의안 결정</span>
+                <div class="company-agm-choices">
+                    <form method="post" action="/companies/workforce/interview">
+                        <input type="hidden" name="employeeId" data-interview-emp-id>
+                        <input type="hidden" name="toneKey" value="CANDID" data-interview-tone-input>
+                        <input type="hidden" name="responseKey" value="BONUS_AND_RAISE">
+                        <button type="submit" class="company-agm-choice-btn" style="width:100%">
+                            <div class="company-agm-choice-top">
+                                <strong>특별 격려금 지급 · 처우 개선</strong>
+                                <span data-interview-bonus-text>격려금</span>
+                            </div>
+                            <p>“지금까지의 기여에 걸맞은 특별 격려금을 즉시 지급하겠습니다.”</p>
+                            <small>퇴사 위험 -35 · 경험치 +8 · 신뢰도 +10 (2개월 쿨다운)</small>
+                        </button>
+                    </form>
+                    <form method="post" action="/companies/workforce/interview">
+                        <input type="hidden" name="employeeId" data-interview-emp-id>
+                        <input type="hidden" name="toneKey" value="CANDID" data-interview-tone-input>
+                        <input type="hidden" name="responseKey" value="EMPOWER_VISION">
+                        <button type="submit" class="company-agm-choice-btn" style="width:100%">
+                            <div class="company-agm-choice-top">
+                                <strong>핵심 권한 위임 · 비전 공유</strong>
+                                <span>비용 없음</span>
+                            </div>
+                            <p>“다음 핵심 과제의 주도권을 맡기겠습니다. 함께 회사를 키워봅시다.”</p>
+                            <small>퇴사 위험 -18 · 경험치 +4 · 신뢰도 +6 (2개월 쿨다운)</small>
+                        </button>
+                    </form>
+                    <form method="post" action="/companies/workforce/interview">
+                        <input type="hidden" name="employeeId" data-interview-emp-id>
+                        <input type="hidden" name="toneKey" value="CANDID" data-interview-tone-input>
+                        <input type="hidden" name="responseKey" value="STRICT_EXPECTATION">
+                        <button type="submit" class="company-agm-choice-btn" style="width:100%">
+                            <div class="company-agm-choice-top">
+                                <strong>성과 중심 독려 · 기강 확립</strong>
+                                <span>비용 없음</span>
+                            </div>
+                            <p>“어려운 시기일수록 결과로 증명해야 합니다. 완성도에 집중해 주십시오.”</p>
+                            <small>완성도 +1 · 안정성 +1 · 퇴사 위험 +8 · 신뢰도 -6 (2개월 쿨다운)</small>
+                        </button>
+                    </form>
+                </div>
+                <div class="company-agm-final-actions">
+                    <button type="button" class="company-dilemma-close-btn" data-interview-back>← 1라운드 다시 선택</button>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="company-agm-modal"
+            data-company-agm-modal
+            th:if="${companyAgm != null and !companyAgm.heldThisYear and companyAgm.windowOpen}"
+            th:attr="data-agm-initial-approval=${companyAgm.initialApprovalPercent},data-agm-cash=${companyAgm.corporateCash}">
+        <div class="company-agm-modal-box">
+            <header class="company-agm-modal-head">
+                <div>
+                    <span class="company-dilemma-chip" th:text="'제' + ${companyAgm.fiscalYear} + '기 · ' + ${companyAgm.scheduleLabel}">정기 주주총회</span>
+                    <h3 th:text="${companyAgm.themeTitle}">주주 질의응답 및 최종 표결</h3>
+                    <small class="company-agm-theme-sub" th:text="${companyAgm.themeSubtitle}">주제 설명</small>
+                </div>
+                <div class="company-agm-head-right">
+                    <span class="company-agm-mood-pill" data-agm-mood-pill>🙂 가결권</span>
+                    <button type="button" class="company-dilemma-close-btn" data-company-agm-close>닫기</button>
+                </div>
+            </header>
+            <div class="company-agm-meter">
+                <div class="company-agm-meter-top">
+                    <span>실시간 주주 찬성률 <small th:text="${'(보유 지분 ' + #numbers.formatDecimal(companyAgm.playerOwnershipPercent, 1, 1) + '% 우호 반영)'}"></small></span>
+                    <strong data-agm-approval-text th:text="${companyAgm.initialApprovalPercent} + '%'">60%</strong>
+                </div>
+                <div class="company-agm-bar">
+                    <i data-agm-approval-bar th:style="'width:' + ${companyAgm.initialApprovalPercent} + '%'"></i>
+                    <span class="agm-mark m50" title="가결선 50%"></span>
+                    <span class="agm-mark m75" title="압도적 가결 75%"></span>
+                </div>
+                <div class="company-agm-meter-sub">
+                    <span data-agm-cost-text>누적 예상 집행비: 0원</span>
+                    <small data-agm-verdict-hint>50% 이상 가결 · 75% 이상 압도적 가결 보너스</small>
+                </div>
+            </div>
+            <div class="company-agm-chat-log" data-agm-log aria-live="polite"></div>
+            <div class="company-agm-round"
+                 th:each="round : ${companyAgm.rounds}"
+                 th:attr="data-agm-round=${round.roundNumber},data-agm-round-speaker=${round.speakerRole},data-agm-round-question=${round.question}"
+                 th:hidden="${round.roundNumber != 1}">
+                <div class="company-interview-step-label" th:text="'ROUND ' + ${round.roundNumber} + ' / 3 · 대표이사 답변 선택'">ROUND 1 / 3 · 대표이사 답변 선택</div>
+                <div class="company-agm-choices">
+                    <button type="button"
+                            class="company-agm-choice-btn"
+                            th:each="ch : ${round.choices}"
+                            th:attr="data-agm-pick-round=${round.roundNumber},data-agm-key=${ch.key},data-agm-label=${ch.label},data-agm-speech=${ch.speech},data-agm-delta=${ch.approvalDelta},data-agm-cost=${ch.costRaw},data-agm-cost-text=${ch.costText},data-agm-speaker=${round.speakerRole}">
+                        <div class="company-agm-choice-top">
+                            <strong th:text="${ch.label}">답변</strong>
+                            <span th:text="${ch.costText}">비용</span>
+                        </div>
+                        <p th:text="'“' + ${ch.speech} + '”'">대표이사 발언</p>
+                        <small th:text="${ch.effectSummary}">효과</small>
+                    </button>
+                </div>
+            </div>
+            <form method="post" action="/companies/ipo/agm/conclude" class="company-agm-final" data-agm-final hidden>
+                <input type="hidden" name="r1" data-agm-input="1">
+                <input type="hidden" name="r2" data-agm-input="2">
+                <input type="hidden" name="r3" data-agm-input="3">
+                <div class="company-agm-ballot">
+                    <span class="company-interview-step-label">최종 채택할 회사 운영 방향성 안건 선택</span>
+                    <label class="company-agm-ballot-opt" th:each="ag, stat : ${companyAgm.ballotAgendas}"
+                           th:classappend="${ag.playerSubmitted} ? ' is-ceo' : ''">
+                        <input type="radio" name="adoptedAgendaKey" th:value="${ag.key}" th:checked="${stat.index == 0}">
+                        <div>
+                            <small th:text="${ag.proposer}">제안자</small>
+                            <strong th:text="${ag.title}">안건명</strong>
+                            <span th:text="${ag.effectSummary}">효과</span>
+                        </div>
+                    </label>
+                </div>
+                <p class="company-agm-final-summary" data-agm-final-summary>최종 표결을 진행합니다.</p>
+                <div class="company-agm-final-actions">
+                    <button type="button" class="company-dilemma-close-btn" data-agm-reset>처음부터 다시 답변</button>
+                    <button type="submit" class="company-agm-submit-btn" data-agm-submit>최종 표결 확정</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog class="company-agm-result-modal"
+            data-company-agm-result-modal
+            th:if="${companyAgmResult != null}"
+            th:classappend="' is-' + ${companyAgmResult.tone}"
+            th:attr="data-agm-result-tone=${companyAgmResult.tone}">
+        <div class="company-agm-result-box">
+            <div class="company-agm-result-stamp" th:text="${companyAgmResult.stampText}">정기 주주총회 가결</div>
+            <h3 th:text="${companyAgmResult.headline}">정기 주주총회 표결이 완료되었습니다.</h3>
+            <p class="company-agm-result-detail" th:text="${companyAgmResult.detail}">결과 상세</p>
+            <p class="company-agm-result-sub" th:text="${companyAgmResult.subText}">채택된 운영 기조와 결의안이 즉시 회사 경영에 반영되었습니다.</p>
+            <div>
+                <button type="button" class="company-agm-result-confirm-btn" data-company-agm-result-close>확인 · 경영 복귀</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="company-desk-modal"
+            data-company-desk-modal
+            th:if="${companyDeskCounts != null}">
+        <div class="company-desk-modal-box">
+            <header class="company-desk-modal-head">
+                <div>
+                    <span>CEO COMMAND DESK</span>
+                    <h3>오늘의 결재 데스크</h3>
+                </div>
+                <div class="company-agm-head-right">
+                    <small class="company-desk-pause-chip">Ⅱ 일시정지</small>
+                    <button type="button" class="company-dilemma-close-btn" data-company-desk-close>닫기</button>
+                </div>
+            </header>
+            <div class="company-wire-tabs" data-company-desk-tabs role="tablist" aria-label="결재 데스크 분류">
+                <button type="button" role="tab" class="active" aria-selected="true" data-company-desk-tab="issues">
+                    ⚡ 실시간 시장 이슈
+                    <span class="company-tab-badge" th:if="${companyDeskCounts.issues > 0}" th:text="${companyDeskCounts.issues}">0</span>
+                </button>
+                <button type="button" role="tab" aria-selected="false" data-company-desk-tab="conflict">
+                    ⚖️ 부서 간 의견 충돌
+                    <span class="company-tab-badge" th:if="${companyDeskCounts.conflict > 0}" th:text="${companyDeskCounts.conflict}">0</span>
+                </button>
+                <button type="button" role="tab" aria-selected="false" data-company-desk-tab="actions">
+                    📋 전 부서 월간 고유업무
+                    <span class="company-tab-badge" th:if="${companyDeskCounts.actions > 0}" th:text="${companyDeskCounts.actions}">0</span>
+                </button>
+            </div>
+            <div class="company-desk-body">
+                <div class="company-desk-pane" data-company-desk-pane="issues">
+                    <div class="company-external-event-list" th:if="${companyExternalEventResponses != null and !companyExternalEventResponses.isEmpty()}">
+                        <article class="company-external-event-card" th:each="ev : ${companyExternalEventResponses}">
+                            <div class="company-external-event-top">
+                                <span th:text="${ev.categoryLabel}">시장</span>
+                                <small th:text="${ev.remainingText}">2개월 지속</small>
+                            </div>
+                            <strong th:text="${ev.eventTitle}">이슈 제목</strong>
+                            <p><span th:text="${ev.actionTitle}">긴급 대응</span> · <em class="company-money-out" th:text="'지출 -' + ${ev.costText}">0원</em></p>
+                            <small class="company-external-event-effect" th:text="${ev.effectSummary}">효과</small>
+                            <form method="post" th:action="@{/companies/external-events/{id}/respond(id=${ev.eventId})}"
+                                  th:if="${ev.available}"
+                                  data-company-period="즉시 대응 (이슈당 1회)"
+                                  data-company-departments="대표실 · 시장 대응"
+                                  data-company-monthly-cost="월 고정비 변동 없음"
+                                  th:attr="data-company-cost=${'법인 지출 -' + ev.costText},
+                                           data-company-risk=${ev.effectSummary},
+                                           data-company-confirm=${ev.eventTitle + ' 이슈에 [' + ev.actionTitle + '] 전략 대응을 실행합니다. (' + ev.effectSummary + ')'}">
+                                <button type="submit" class="company-external-event-btn">긴급 대응 실행</button>
+                            </form>
+                            <span class="company-external-event-done" th:if="${ev.responded}">✔ 대응 완료</span>
+                            <span class="company-external-event-blocked" th:if="${!ev.available and !ev.responded}" th:text="${ev.statusText}">실행 불가</span>
+                        </article>
+                    </div>
+                    <p class="company-list-empty" th:if="${companyExternalEventResponses == null or companyExternalEventResponses.isEmpty()}">현재 진행 중인 실시간 시장 이슈가 없습니다.</p>
+                </div>
+
+                <div class="company-desk-pane" data-company-desk-pane="conflict" hidden>
+                    <div class="company-board-conflict" th:if="${companyBoardDigest != null and companyBoardDigest.mediation != null}">
+                        <span class="company-board-conflict-chip">부서 간 의견 충돌 · CEO 중재 (월 1회)</span>
+                        <strong th:text="${companyBoardDigest.mediation.title}">갈등 제목</strong>
+                        <p th:text="${companyBoardDigest.mediation.summary}">갈등 설명</p>
+                        <div class="company-board-conflict-choices" th:if="${companyBoardDigest.mediation.available}">
+                            <form method="post" action="/companies/departments/mediate"
+                                  th:each="ch : ${companyBoardDigest.mediation.choices}">
+                                <input type="hidden" name="conflictKey" th:value="${companyBoardDigest.mediation.conflictKey}">
+                                <input type="hidden" name="choiceKey" th:value="${ch.key}">
+                                <button type="submit" th:disabled="${playerCompany.operationsSuspended}">
+                                    <strong th:text="${ch.label}">선택</strong>
+                                    <small th:text="${ch.effectHint}">효과</small>
+                                </button>
+                            </form>
+                        </div>
+                        <small class="company-control-note" th:unless="${companyBoardDigest.mediation.available}">✔ 이번 달 경영회의 부서 갈등 중재를 마쳤습니다.</small>
+                    </div>
+                    <p class="company-list-empty" th:if="${companyBoardDigest == null or companyBoardDigest.mediation == null}">현재 접수된 부서 간 의견 충돌이 없습니다.</p>
+                </div>
+
+                <div class="company-desk-pane" data-company-desk-pane="actions" hidden>
+                    <div class="company-desk-action-grid" th:if="${companyDeskDeptActions != null and !companyDeskDeptActions.isEmpty()}">
+                        <article class="company-dept-action-card" th:each="row : ${companyDeskDeptActions}" th:with="act=${row.action}">
+                            <div class="company-dept-action-top">
+                                <span class="company-desk-dept-tag" th:text="${row.deptLabel}">부서</span>
+                                <span class="company-money-out" th:text="'지출 -' + ${act.costText}">비용</span>
+                            </div>
+                            <strong th:text="${act.title}">업무명</strong>
+                            <p th:text="${act.description}">설명</p>
+                            <small class="company-dept-action-effect" th:text="${act.effectSummary}">효과</small>
+                            <form method="post" action="/companies/departments/actions"
+                                  data-company-period="즉시 완료 (월 1회)"
+                                  data-company-monthly-cost="월 고정비 변동 없음"
+                                  th:attr="data-company-departments=${row.deptLabel},
+                                           data-company-cost=${'법인 지출 -' + act.costText},
+                                           data-company-risk=${act.effectSummary},
+                                           data-company-confirm=${'[' + row.deptLabel + '] ' + act.title + '를 실행합니다. (' + act.effectSummary + ')'}">
+                                <input type="hidden" name="actionKey" th:value="${act.key}">
+                                <button type="submit"
+                                        th:disabled="${!act.available}"
+                                        th:text="${act.available ? '즉시 실행' : act.statusText}">실행</button>
+                            </form>
+                        </article>
+                    </div>
+                    <p class="company-list-empty" th:if="${companyDeskDeptActions == null or companyDeskDeptActions.isEmpty()}">출범한 부서의 월간 고유업무가 없습니다.</p>
+                </div>
+            </div>
+        </div>
+    </dialog>
 
 </main>
 </th:block>

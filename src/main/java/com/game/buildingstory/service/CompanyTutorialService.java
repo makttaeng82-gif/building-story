@@ -72,12 +72,14 @@ public class CompanyTutorialService {
 
     @Transactional(readOnly = true)
     public List<CompanyDepartment> departments(PlayerCompany company) {
-        return departmentRepository.findByCompanyOrderById(company);
+        return CompanyReadCache.forCompany(company.getId(), "departments",
+                () -> departmentRepository.findByCompanyOrderById(company));
     }
 
     @Transactional(readOnly = true)
     public List<CompanyCoreEmployee> coreEmployees(PlayerCompany company) {
-        return employeeRepository.findByCompanyOrderById(company);
+        return CompanyReadCache.forCompany(company.getId(), "coreEmployees",
+                () -> employeeRepository.findByCompanyOrderById(company));
     }
 
     @Transactional

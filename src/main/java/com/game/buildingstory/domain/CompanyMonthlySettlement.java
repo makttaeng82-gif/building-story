@@ -35,6 +35,7 @@ public class CompanyMonthlySettlement {
     private Long projectCost;
     private Long contractCost;
     private Long incidentCost;
+    private Long globalBranchCost;
     private long operatingProfit;
     private long corporateTax;
     private Long financingCost;
@@ -145,6 +146,8 @@ public class CompanyMonthlySettlement {
     public long getProjectCost() { return projectCost == null ? 0 : projectCost; }
     public long getContractCost() { return contractCost == null ? 0 : contractCost; }
     public long getIncidentCost() { return incidentCost == null ? 0 : incidentCost; }
+    public long getGlobalBranchCost() { return globalBranchCost == null ? 0 : globalBranchCost; }
+    public void recordGlobalBranchCost(long amount) { this.globalBranchCost = Math.max(0L, amount); }
     public long getOperatingProfit() { return operatingProfit; }
     public long getCorporateTax() { return corporateTax; }
     public long getFinancingCost() { return financingCost == null ? 0 : financingCost; }

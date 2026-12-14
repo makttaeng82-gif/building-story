@@ -40,7 +40,11 @@ public final class LocalGameUpdater {
     }
 
     public static void registerRuntime(Path executable, Path installDirectory, Runnable shutdownCallback) {
-        RUNTIME.set(new RuntimeHandle(executable, installDirectory, shutdownCallback));
+        registerRuntime(executable, installDirectory, 0, shutdownCallback);
+    }
+
+    public static void registerRuntime(Path executable, Path installDirectory, int port, Runnable shutdownCallback) {
+        RUNTIME.set(new RuntimeHandle(executable, installDirectory, port, shutdownCallback));
     }
 
     public static void clearRuntime() {
@@ -106,9 +110,13 @@ public final class LocalGameUpdater {
         Thread worker = new Thread(() -> {
             try {
                 Path stagedJar = downloadUpdateJar(runtime.installDirectory(), targetUpdate);
+                if (runtime.port() > 0) {
+                    writeRestartPortMarker(runtime.installDirectory(), runtime.port());
+                }
                 launchSwapHelper(runtime.executable(), runtime.installDirectory(), stagedJar);
                 runtime.shutdownCallback().run();
             } catch (Exception exception) {
+                clearRestartPortMarker(runtime.installDirectory());
                 appendUpdaterLog(runtime.installDirectory(), "In-game auto-update failed: " + exception.getMessage());
                 UPDATING.set(false);
             }
@@ -300,6 +308,28 @@ public final class LocalGameUpdater {
         }
     }
 
+    private static void writeRestartPortMarker(Path installDirectory, int port) {
+        try {
+            Path dataDirectory = installDirectory.resolve("data");
+            Files.createDirectories(dataDirectory);
+            Files.writeString(
+                    dataDirectory.resolve(".restarted-from-update"),
+                    port + ":" + System.currentTimeMillis(),
+                    StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
+            );
+        } catch (IOException ignored) {
+        }
+    }
+
+    private static void clearRestartPortMarker(Path installDirectory) {
+        try {
+            Files.deleteIfExists(installDirectory.resolve("data").resolve(".restarted-from-update"));
+        } catch (IOException ignored) {
+        }
+    }
+
     private static void appendUpdaterLog(Path installDirectory, String message) {
         try {
             Path dataDirectory = installDirectory.resolve("data");
@@ -400,7 +430,7 @@ public final class LocalGameUpdater {
         }
     }
 
-    private record RuntimeHandle(Path executable, Path installDirectory, Runnable shutdownCallback) {
+    private record RuntimeHandle(Path executable, Path installDirectory, int port, Runnable shutdownCallback) {
     }
 
     public record UpdateInfo(

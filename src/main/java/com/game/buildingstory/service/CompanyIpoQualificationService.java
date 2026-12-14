@@ -54,16 +54,21 @@ public class CompanyIpoQualificationService {
     }
 
     private CompanyIpoQualification evaluate(PlayerCompany company, boolean finalReview) {
-        var reports = quarterlyReportRepository.findByCompanyOrderByQuarterSequenceDesc(company);
+        var reports = CompanyReadCache.forCompany(company.getId(), "quarterlyReportsAll",
+                () -> quarterlyReportRepository.findByCompanyOrderByQuarterSequenceDesc(company));
         int profitableQuarters = (int) reports.stream()
                 .limit(CompanyIpoPolicy.REQUIRED_PROFITABLE_QUARTERS)
                 .takeWhile(report -> report.getOperatingProfit() > 0)
                 .count();
-        long equityValue = valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company)
+        long equityValue = CompanyReadCache.forCompany(company.getId(), "latestValuation",
+                        () -> valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company))
                 .map(snapshot -> snapshot.getEnterpriseValue())
                 .orElse(0L);
-        int strategyExpertise = departmentRepository.findByCompanyAndDepartmentType(
-                        company, CompanyDepartmentType.STRATEGY_FINANCE)
+        int strategyExpertise = CompanyReadCache.forCompany(company.getId(), "departments",
+                        () -> departmentRepository.findByCompanyOrderById(company))
+                .stream()
+                .filter(d -> d.getDepartmentType() == CompanyDepartmentType.STRATEGY_FINANCE)
+                .findFirst()
                 .map(ignored -> workforceService.departmentExpertise(
                         company, CompanyDepartmentType.STRATEGY_FINANCE))
                 .orElse(0);
@@ -72,12 +77,15 @@ public class CompanyIpoQualificationService {
                 && company.getUnpaidOperatingAmount() == 0
                 && company.getUnpaidBondInterestAmount() == 0
                 && company.getUnpaidBondPrincipalAmount() == 0;
-        boolean hasCriticalIncident = incidentRepository.findByCompanyOrderByIdDesc(company).stream()
+        boolean hasCriticalIncident = CompanyReadCache.forCompany(company.getId(), "incidents",
+                        () -> incidentRepository.findByCompanyOrderByIdDesc(company))
+                .stream()
                 .anyMatch(incident -> incident.getSeverity() == CompanyServiceIncidentSeverity.CRITICAL
                         && incident.hasCustomerImpact());
 
         var checks = new ArrayList<RequirementCheck>();
-        boolean listingStateAllowed = finalReview || listingRepository.findByCompany(company)
+        boolean listingStateAllowed = finalReview || CompanyReadCache.forCompany(company.getId(), "listing",
+                        () -> listingRepository.findByCompany(company))
                 .map(listing -> listing.getStatus() == CompanyListingStatus.CANCELLED)
                 .orElse(true);
         checks.add(booleanCheck(CompanyIpoRequirement.NO_EXISTING_LISTING, listingStateAllowed));

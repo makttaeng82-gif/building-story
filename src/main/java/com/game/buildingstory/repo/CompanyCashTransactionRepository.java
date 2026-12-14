@@ -12,4 +12,9 @@ public interface CompanyCashTransactionRepository extends JpaRepository<CompanyC
 
     List<CompanyCashTransaction> findByCompanyAndPeriodIndexBetweenOrderByIdAsc(
             PlayerCompany company, int firstPeriodIndex, int lastPeriodIndex);
+
+    List<CompanyCashTransaction> findByCompanyAndEventKeyStartingWith(
+            PlayerCompany company, String eventKeyPrefix);
+
+    List<CompanyCashTransaction> findTop20ByCompanyOrderByIdDesc(PlayerCompany company);
 }

@@ -92,6 +92,21 @@ public class PlayerCompany {
     private Boolean automaticHiringEnabled;
     private Integer growthStagePromotedMarketMonth;
     private Double generalSalaryTransitionFromMultiplier;
+    private String pricingStrategy;
+    private Integer modelGeneration;
+    private Integer seriesFundingRound;
+    private String earningsGuidance;
+    private Integer globalBranchCount;
+    private String strategicPositioning;
+    private String agmSubmittedAgenda;
+    private String activeAgmMandate;
+    private Integer incidentFreeStreak;
+    @Column(length = 1000)
+    private String lastBoardDigest;
+    private Integer lastCrossDeptMediationMonth;
+    @Column(length = 40)
+    private String lastMediationChoice;
+    private Integer lastPressInterviewMonth;
 
     protected PlayerCompany() {
     }
@@ -330,6 +345,20 @@ public class PlayerCompany {
         issuedShares = Math.addExact(issuedShares, shares);
     }
 
+    public void cancelMarketShares(long shares) {
+        if (shares <= 0 || shares >= issuedShares || issuedShares - shares < playerShares) {
+            throw new IllegalArgumentException("소각할 시장 유통 주식 수가 유효하지 않습니다.");
+        }
+        issuedShares -= shares;
+    }
+
+    public void sellPlayerShares(long shares) {
+        if (shares <= 0 || shares > playerShares) {
+            throw new IllegalArgumentException("매각할 창업자 주식 수가 유효하지 않습니다.");
+        }
+        playerShares -= shares;
+    }
+
     public void completeFoundingHire() {
         if (getTutorialStage() != CompanyTutorialStage.FOUNDING_HIRE) {
             throw new IllegalStateException("창업팀 채용 단계가 아닙니다");
@@ -447,6 +476,7 @@ public class PlayerCompany {
                 applyModelDirection(baseGain, -5, 12, direction, resultMultiplier);
                 productCompleteness = clamp(getProductCompleteness() + scaledGain(5, resultMultiplier), 0, 100);
                 productStability = clamp(getProductStability() - 5, 0, 100);
+                modelGeneration = getModelGeneration() + 1;
             }
         }
     }
@@ -706,5 +736,270 @@ public class PlayerCompany {
             throw new IllegalStateException("해제할 회사 주요 업무가 없습니다");
         }
         activeMajorWorkCount = getActiveMajorWorkCount() - 1;
+    }
+
+    /** CEO 경영 딜레마 결재 결과를 실제 회사 지표에 반영한다. */
+    public void applyDilemmaOutcome(
+            int benchmarkDelta,
+            int stabilityDelta,
+            int securityDelta,
+            int completenessDelta,
+            int efficiencyDelta,
+            int techDebtDelta,
+            double brandDelta,
+            double marketingDelta
+    ) {
+        if (benchmarkDelta != 0) {
+            prototypeBenchmark = Math.max(10, Math.addExact(getPrototypeBenchmark(), benchmarkDelta));
+        }
+        if (stabilityDelta != 0) {
+            productStability = clamp(getProductStability() + stabilityDelta, 0, 100);
+        }
+        if (securityDelta != 0) {
+            productSecurity = clamp(getProductSecurity() + securityDelta, 0, 100);
+        }
+        if (completenessDelta != 0) {
+            productCompleteness = clamp(getProductCompleteness() + completenessDelta, 0, 100);
+        }
+        if (efficiencyDelta != 0) {
+            computeEfficiency = clamp(getComputeEfficiency() + efficiencyDelta, 0, 100);
+        }
+        if (techDebtDelta != 0) {
+            technicalDebt = Math.max(0, Math.addExact(getTechnicalDebt(), techDebtDelta));
+        }
+        if (brandDelta != 0.0) {
+            brandScore = clamp(getBrandScore() + brandDelta, 0.0, 100.0);
+        }
+        if (marketingDelta != 0.0) {
+            marketingEffect = clamp(getMarketingEffect() + marketingDelta, 0.0, 100.0);
+        }
+    }
+
+    public String getPricingStrategy() {
+        return pricingStrategy == null || pricingStrategy.isBlank() ? "BALANCED" : pricingStrategy;
+    }
+
+    public void changePricingStrategy(String strategy) {
+        if (!"AGGRESSIVE_GROWTH".equals(strategy)
+                && !"BALANCED".equals(strategy)
+                && !"PREMIUM_MARGIN".equals(strategy)) {
+            throw new IllegalArgumentException("지원하지 않는 요금제 가격 전략입니다.");
+        }
+        this.pricingStrategy = strategy;
+    }
+
+    public String getPricingStrategyLabel() {
+        return switch (getPricingStrategy()) {
+            case "AGGRESSIVE_GROWTH" -> "저가 점유율 공략 (-15% 단가 · +20% 확장)";
+            case "PREMIUM_MARGIN" -> "프리미엄 고마진 (+18% 단가 · -12% 확장)";
+            default -> "표준 균형 (기본 단가 · 기본 확장)";
+        };
+    }
+
+    public int getModelGeneration() {
+        return modelGeneration == null || modelGeneration < 1 ? 1 : modelGeneration;
+    }
+
+    public String getModelVersionLabel() {
+        return serviceName + " v" + getModelGeneration() + ".0";
+    }
+
+    public int getSeriesFundingRound() {
+        return seriesFundingRound == null || seriesFundingRound < 0 ? 0 : seriesFundingRound;
+    }
+
+    public void advanceSeriesFundingRound() {
+        this.seriesFundingRound = getSeriesFundingRound() + 1;
+    }
+
+    public String getEarningsGuidance() {
+        return earningsGuidance == null || earningsGuidance.isBlank() ? "BALANCED" : earningsGuidance;
+    }
+
+    public void changeEarningsGuidance(String guidance) {
+        if (!"CONSERVATIVE".equals(guidance)
+                && !"BALANCED".equals(guidance)
+                && !"AGGRESSIVE".equals(guidance)) {
+            throw new IllegalArgumentException("지원하지 않는 어닝콜 가이던스입니다.");
+        }
+        this.earningsGuidance = guidance;
+    }
+
+    public String getEarningsGuidanceLabel() {
+        return switch (getEarningsGuidance()) {
+            case "CONSERVATIVE" -> "보수적 안정 기조 (목표 +0% · 서프라이즈 유리)";
+            case "AGGRESSIVE" -> "공격적 성장 전망 (목표 +15% · 달성 시 큰 호재)";
+            default -> "균형 성장 가이던스 (목표 +5% · 표준 반응)";
+        };
+    }
+
+    /**
+     * 출시 6개월차 이후 장기 운영 유지보수(계단식 상위 구간 소프트 디케이 + 완만한 기술부채 자연 축적).
+     * 핵심 임계 바닥값(안정성 75 / 보안성 70 / 완성도 70 / 연산효율 70) 아래로는 절대 내려가지 않으며,
+     * 이번 달 관련 부서 고유업무로 유지보수 쉴드를 확보한 지표는 자연 감소가 면제된다.
+     */
+    public void applyMonthlyMaintenanceDecay() {
+        applyMonthlyMaintenanceDecay(java.util.Set.of());
+    }
+
+    public void applyMonthlyMaintenanceDecay(java.util.Set<String> shieldedMetrics) {
+        java.util.Set<String> shields = shieldedMetrics == null ? java.util.Set.of() : shieldedMetrics;
+        if (!shields.contains("stability") && productStability > 75) {
+            int drop = productStability >= 93 ? 3 : (productStability >= 85 ? 2 : 1);
+            productStability = Math.max(75, productStability - drop);
+        }
+        if (!shields.contains("security") && productSecurity > 70) {
+            int drop = productSecurity >= 93 ? 3 : (productSecurity >= 85 ? 2 : 1);
+            productSecurity = Math.max(70, productSecurity - drop);
+        }
+        if (!shields.contains("completeness") && productCompleteness > 70) {
+            int drop = productCompleteness >= 93 ? 3 : (productCompleteness >= 85 ? 2 : 1);
+            productCompleteness = Math.max(70, productCompleteness - drop);
+        }
+        if (!shields.contains("efficiency") && computeEfficiency > 70) {
+            int drop = computeEfficiency >= 93 ? 3 : (computeEfficiency >= 85 ? 2 : 1);
+            computeEfficiency = Math.max(70, computeEfficiency - drop);
+        }
+        if (!shields.contains("techDebt") && technicalDebt < 15) {
+            technicalDebt = Math.min(15, technicalDebt + 1);
+        }
+    }
+
+    public int getGlobalBranchCount() {
+        return globalBranchCount == null || globalBranchCount < 0 ? 0 : Math.min(4, globalBranchCount);
+    }
+
+    public void expandGlobalBranch() {
+        if (getGlobalBranchCount() >= 4) {
+            throw new IllegalStateException("해외 거점을 모두 개설했습니다.");
+        }
+        this.globalBranchCount = getGlobalBranchCount() + 1;
+    }
+
+    public String getStrategicPositioning() {
+        return strategicPositioning == null || strategicPositioning.isBlank() ? "UNDECIDED" : strategicPositioning;
+    }
+
+    public void changeStrategicPositioning(String positioning) {
+        if (!"FOUNDATION_MODEL".equals(positioning)
+                && !"MASS_PLATFORM".equals(positioning)
+                && !"ENTERPRISE_TRUST".equals(positioning)) {
+            throw new IllegalArgumentException("지원하지 않는 전략 노선입니다.");
+        }
+        this.strategicPositioning = positioning;
+    }
+
+    public String getStrategicPositioningLabel() {
+        return switch (getStrategicPositioning()) {
+            case "FOUNDATION_MODEL" -> "초격차 파운데이션 모델 (라이벌: 프론티어AI)";
+            case "MASS_PLATFORM" -> "대중 구독 플랫폼 (라이벌: 모두AI)";
+            case "ENTERPRISE_TRUST" -> "엔터프라이즈 보안·신뢰 (라이벌: 트러스트랩)";
+            default -> "전략 노선 미지정 (자유 균형)";
+        };
+    }
+
+    public String getRivalCompetitorKey() {
+        return switch (getStrategicPositioning()) {
+            case "FOUNDATION_MODEL" -> "frontier";
+            case "MASS_PLATFORM" -> "popular";
+            case "ENTERPRISE_TRUST" -> "trust";
+            default -> "";
+        };
+    }
+
+    public String getAgmSubmittedAgenda() {
+        return agmSubmittedAgenda == null || agmSubmittedAgenda.isBlank() ? null : agmSubmittedAgenda;
+    }
+
+    public void submitAgmAgenda(String agendaKey) {
+        if (agendaKey == null || agendaKey.isBlank() || "NONE".equals(agendaKey)) {
+            this.agmSubmittedAgenda = null;
+            return;
+        }
+        if (!"CEO_RD_SURGE".equals(agendaKey)
+                && !"CEO_SPECIAL_RETURN".equals(agendaKey)
+                && !"CEO_GLOBAL_BLITZ".equals(agendaKey)
+                && !"CEO_TALENT_ESOP".equals(agendaKey)) {
+            throw new IllegalArgumentException("유효하지 않은 대표이사 상정 안건입니다.");
+        }
+        this.agmSubmittedAgenda = agendaKey;
+    }
+
+    public void clearAgmSubmittedAgenda() {
+        this.agmSubmittedAgenda = null;
+    }
+
+    public String getActiveAgmMandate() {
+        return activeAgmMandate == null || activeAgmMandate.isBlank() ? null : activeAgmMandate;
+    }
+
+    public void applyAgmMandate(String mandateKey) {
+        this.activeAgmMandate = (mandateKey == null || mandateKey.isBlank()) ? null : mandateKey;
+    }
+
+    public String getActiveAgmMandateLabel() {
+        if (getActiveAgmMandate() == null) {
+            return "미지정 (주총 결의 전)";
+        }
+        return switch (getActiveAgmMandate()) {
+            case "CEO_RD_SURGE" -> "이사회 안건: 초격차 AI R&D 집중 투자";
+            case "CEO_SPECIAL_RETURN" -> "이사회 안건: 주주친화 특별 환원·자사주";
+            case "CEO_GLOBAL_BLITZ" -> "이사회 안건: 글로벌 거점·시장 공격 확장";
+            case "CEO_TALENT_ESOP" -> "이사회 안건: 전사 핵심인재 ESOP 결속";
+            case "SH_DIVIDEND_FIRST" -> "주주 제안: 고배당·현금흐름 중시 기조";
+            case "SH_GOVERNANCE_TRUST" -> "주주 제안: 투명 거버넌스·안정성 우선 기조";
+            case "SH_GROWTH_REINVEST" -> "주주 제안: 성장 재투자·점유율 확대 기조";
+            default -> "정기 주총 채택 운영 기조";
+        };
+    }
+
+    public int getIncidentFreeStreak() {
+        return incidentFreeStreak == null ? 0 : Math.max(0, incidentFreeStreak);
+    }
+
+    public int incrementIncidentFreeStreak() {
+        this.incidentFreeStreak = getIncidentFreeStreak() + 1;
+        return this.incidentFreeStreak;
+    }
+
+    public void resetIncidentFreeStreak() {
+        this.incidentFreeStreak = 0;
+    }
+
+    public String getLastBoardDigest() {
+        return lastBoardDigest == null ? "" : lastBoardDigest;
+    }
+
+    public void updateLastBoardDigest(String digest) {
+        if (digest == null) {
+            this.lastBoardDigest = "";
+            return;
+        }
+        this.lastBoardDigest = digest.length() > 950 ? digest.substring(0, 950) : digest;
+    }
+
+    public boolean canMediateCrossDeptAt(int currentMarketMonth) {
+        return lastCrossDeptMediationMonth == null || currentMarketMonth > lastCrossDeptMediationMonth;
+    }
+
+    public void recordCrossDeptMediation(int currentMarketMonth) {
+        this.lastCrossDeptMediationMonth = currentMarketMonth;
+    }
+
+    public void recordCrossDeptMediation(int currentMarketMonth, String choiceKey) {
+        this.lastCrossDeptMediationMonth = currentMarketMonth;
+        this.lastMediationChoice = choiceKey;
+    }
+
+    public String getLastMediationChoice() {
+        return lastMediationChoice == null || lastMediationChoice.isBlank() ? null : lastMediationChoice;
+    }
+
+    public boolean canAnswerPressInterviewAt(int currentMarketMonth) {
+        return lastPressInterviewMonth == null || currentMarketMonth >= lastPressInterviewMonth + 3;
+    }
+
+    public void recordPressInterview(int currentMarketMonth) {
+        this.lastPressInterviewMonth = currentMarketMonth;
     }
 }

@@ -49,6 +49,8 @@ public class CompanySettlementService {
     private final CompanyFinanceService companyFinanceService;
     private final CompanyGrowthService companyGrowthService;
     private final CompanyIpoService companyIpoService;
+    private final CompanyDilemmaService companyDilemmaService;
+    private final CompanyDepartmentActionService companyDepartmentActionService;
 
     public CompanySettlementService(
             PlayerRepository playerRepository,
@@ -72,7 +74,9 @@ public class CompanySettlementService {
             CompanyOrganizationService companyOrganizationService,
             CompanyFinanceService companyFinanceService,
             CompanyGrowthService companyGrowthService,
-            CompanyIpoService companyIpoService
+            CompanyIpoService companyIpoService,
+            CompanyDilemmaService companyDilemmaService,
+            CompanyDepartmentActionService companyDepartmentActionService
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -96,6 +100,8 @@ public class CompanySettlementService {
         this.companyFinanceService = companyFinanceService;
         this.companyGrowthService = companyGrowthService;
         this.companyIpoService = companyIpoService;
+        this.companyDilemmaService = companyDilemmaService;
+        this.companyDepartmentActionService = companyDepartmentActionService;
     }
 
     @Transactional
@@ -109,6 +115,7 @@ public class CompanySettlementService {
         if (monthlyRepository.findByCompanyAndPeriodIndex(company, periodIndex).isPresent()) {
             return "";
         }
+        int preSettlementMarketMonth = company.getMarketMonthsProcessed();
 
         company.applyPendingCloudPlan();
         marketService.initializeMarket(company);
@@ -123,9 +130,10 @@ public class CompanySettlementService {
                 contractFinancials.revenue());
         long payroll = monthlyPayroll(company);
         long cloudCost = infrastructureService.monthlyInfrastructureCost(company);
+        long globalBranchCost = CompanyDepartmentActionService.globalBranchMonthlyOperatingCost(company.getGlobalBranchCount());
         BudgetSnapshot budgets = budgetSnapshot(company);
         long operatingExpenses = Math.addExact(
-                Math.addExact(payroll, cloudCost),
+                Math.addExact(Math.addExact(payroll, cloudCost), globalBranchCost),
                 Math.addExact(
                         Math.addExact(
                                 Math.addExact(budgets.developmentCost(), budgets.marketingCost()),
@@ -196,7 +204,7 @@ public class CompanySettlementService {
                 ? new CompanyComputeConstructionService.ConstructionMonthResult(false, false, "")
                 : constructionService.processMonth(company);
 
-        CompanyMonthlySettlement settlement = monthlyRepository.save(new CompanyMonthlySettlement(
+        CompanyMonthlySettlement draftSettlement = new CompanyMonthlySettlement(
                 company,
                 periodIndex,
                 gameYear(player),
@@ -220,7 +228,9 @@ public class CompanySettlementService {
                 openingCash,
                 company.getCorporateCash(),
                 unpaidAmount
-        ));
+        );
+        draftSettlement.recordGlobalBranchCost(globalBranchCost);
+        CompanyMonthlySettlement settlement = monthlyRepository.save(draftSettlement);
         company.recordFirstSettlement();
         Optional<CompanyQuarterlyReport> quarterlyReport =
                 createQuarterlyReportIfDue(company, settlement);
@@ -248,6 +258,19 @@ public class CompanySettlementService {
                 company, essentialMonthlyCost(company, player));
         companySecretaryService.processSuccessfulMonth(company);
         String ipoNotice = companyIpoService.processSuccessfulMonth(company);
+        companyDilemmaService.processSuccessfulMonth(company);
+        if (company.getMarketMonthsProcessed() >= 6) {
+            var shields = companyDepartmentActionService.monthlyMaintenanceShields(company, preSettlementMarketMonth);
+            company.applyMonthlyMaintenanceDecay(shields);
+        }
+        long essentialCost = essentialMonthlyCost(company, player);
+        long totalMonthlyOutflow = Math.max(
+                essentialCost,
+                Math.addExact(Math.addExact(operatingExpenses, tax),
+                        Math.addExact(bondObligation.interest(), bondObligation.principal()))
+        );
+        companyDepartmentActionService.processAutonomousMonthlyActions(
+                company, essentialCost, totalMonthlyOutflow, incidentResult.active());
         newsService.recordMonthlyEvents(
                 company,
                 marketResult,
@@ -363,31 +386,49 @@ public class CompanySettlementService {
     }
 
     @Transactional(readOnly = true)
+    public List<CompanyMonthlySettlement> recentMonthlySettlements(PlayerCompany company) {
+        return CompanyReadCache.forCompany(company.getId(), "monthlySettlementsTop12",
+                () -> monthlyRepository.findTop12ByCompanyOrderByPeriodIndexDesc(company));
+    }
+
+    @Transactional(readOnly = true)
     public List<CompanyMonthlySettlement> monthlySettlements(PlayerCompany company) {
-        return monthlyRepository.findTop2ByCompanyOrderByPeriodIndexDesc(company);
+        var recent = recentMonthlySettlements(company);
+        return recent.size() <= 2 ? recent : recent.subList(0, 2);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasEverMadeOperatingProfit(PlayerCompany company) {
+        return CompanyReadCache.forCompany(company.getId(), "hasEverMadeOperatingProfit",
+                () -> monthlyRepository.existsByCompanyAndOperatingProfitGreaterThan(company, 0L));
     }
 
     @Transactional(readOnly = true)
     public List<CompanyQuarterlyReport> quarterlyReports(PlayerCompany company) {
-        return quarterlyRepository.findTop2ByCompanyOrderByQuarterSequenceDesc(company);
+        return CompanyReadCache.forCompany(company.getId(), "quarterlyReportsTop2",
+                () -> quarterlyRepository.findTop2ByCompanyOrderByQuarterSequenceDesc(company));
     }
 
     @Transactional(readOnly = true)
     public long quarterlyReportCount(PlayerCompany company) {
-        return quarterlyRepository.countByCompany(company);
+        return CompanyReadCache.forCompany(company.getId(), "quarterlyReportCount",
+                () -> quarterlyRepository.countByCompany(company));
     }
 
     @Transactional(readOnly = true)
     public long monthlyPayroll(PlayerCompany company) {
-        return Math.addExact(
-                workforceService.monthlyPayroll(company),
-                secretaryOperationsService.companyMonthlyPayroll(company.getPlayer())
-        );
+        return CompanyReadCache.forCompany(company.getId(), "monthlyPayroll",
+                () -> Math.addExact(
+                        workforceService.monthlyPayroll(company),
+                        secretaryOperationsService.companyMonthlyPayroll(company.getPlayer())
+                ));
     }
 
     @Transactional(readOnly = true)
     public long essentialMonthlyCost(PlayerCompany company, Player player) {
-        return essentialMonthlyCostForPeriod(company, periodIndex(player) + 1);
+        int nextPeriod = periodIndex(player) + 1;
+        return CompanyReadCache.forCompany(company.getId(), "essentialMonthlyCost:" + nextPeriod,
+                () -> essentialMonthlyCostForPeriod(company, nextPeriod));
     }
 
     private long essentialMonthlyCostForPeriod(PlayerCompany company, int nextPeriodIndex) {
@@ -400,30 +441,33 @@ public class CompanySettlementService {
         long nextMonthInterest = companyFinanceService.prepareMonthlyObligation(company,
                 nextPeriodIndex).interest();
         long maintenanceCost = customerContractService.monthlyMaintenanceCost(company);
+        long globalBranchCost = CompanyDepartmentActionService.globalBranchMonthlyOperatingCost(company.getGlobalBranchCount());
         return Math.addExact(Math.addExact(monthlyPayroll(company), cloudCost),
-                Math.addExact(nextMonthInterest, maintenanceCost));
+                Math.addExact(Math.addExact(nextMonthInterest, maintenanceCost), globalBranchCost));
     }
 
     @Transactional(readOnly = true)
     public BudgetSnapshot budgetSnapshot(PlayerCompany company) {
-        long averageRevenue = recentAverageRevenue(company);
-        long standardDevelopment = percentageCost(
-                averageRevenue, company.getGrowthStage().getDevelopmentCostPercent());
-        long standardMarketing = percentageCost(
-                averageRevenue, company.getGrowthStage().getMarketingCostPercent());
-        long developmentCost = percentageCost(
-                standardDevelopment, company.getDevelopmentBudgetPolicy().getSpendingPercent());
-        long marketingCost = percentageCost(
-                standardMarketing, company.getMarketingBudgetPolicy().getSpendingPercent());
-        long platformCost = percentageCost(
-                averageRevenue, company.getGrowthStage().getPlatformCostPercent());
-        return new BudgetSnapshot(
-                standardDevelopment,
-                developmentCost,
-                standardMarketing,
-                marketingCost,
-                platformCost
-        );
+        return CompanyReadCache.forCompany(company.getId(), "budgetSnapshot", () -> {
+            long averageRevenue = recentAverageRevenue(company);
+            long standardDevelopment = percentageCost(
+                    averageRevenue, company.getGrowthStage().getDevelopmentCostPercent());
+            long standardMarketing = percentageCost(
+                    averageRevenue, company.getGrowthStage().getMarketingCostPercent());
+            long developmentCost = percentageCost(
+                    standardDevelopment, company.getDevelopmentBudgetPolicy().getSpendingPercent());
+            long marketingCost = percentageCost(
+                    standardMarketing, company.getMarketingBudgetPolicy().getSpendingPercent());
+            long platformCost = percentageCost(
+                    averageRevenue, company.getGrowthStage().getPlatformCostPercent());
+            return new BudgetSnapshot(
+                    standardDevelopment,
+                    developmentCost,
+                    standardMarketing,
+                    marketingCost,
+                    platformCost
+            );
+        });
     }
 
     private long recentAverageRevenue(PlayerCompany company) {

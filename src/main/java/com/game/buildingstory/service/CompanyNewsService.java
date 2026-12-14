@@ -1,15 +1,18 @@
 package com.game.buildingstory.service;
 
+import com.game.buildingstory.domain.CompanyListingStatus;
 import com.game.buildingstory.domain.CompanyNewsArticle;
 import com.game.buildingstory.domain.CompanyNewsCategory;
 import com.game.buildingstory.domain.CompanyQuarterlyReport;
 import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.repo.CompanyListingRepository;
 import com.game.buildingstory.repo.CompanyNewsArticleRepository;
 import com.game.buildingstory.repo.CompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.web.MoneyText;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,8 +27,30 @@ public class CompanyNewsService {
     private final CompanyNewsArticleRepository newsRepository;
     private final CompanyServiceIncidentService incidentService;
     private final CompanyQuarterlyReportRepository quarterlyRepository;
+    private final CompanyListingRepository listingRepository;
     private final MoneyText moneyText;
     private final PlayerCompanyStockNewsBridgeService stockNewsBridgeService;
+
+    @Autowired
+    public CompanyNewsService(
+            PlayerRepository playerRepository,
+            PlayerCompanyRepository companyRepository,
+            CompanyNewsArticleRepository newsRepository,
+            CompanyServiceIncidentService incidentService,
+            CompanyQuarterlyReportRepository quarterlyRepository,
+            CompanyListingRepository listingRepository,
+            MoneyText moneyText,
+            PlayerCompanyStockNewsBridgeService stockNewsBridgeService
+    ) {
+        this.playerRepository = playerRepository;
+        this.companyRepository = companyRepository;
+        this.newsRepository = newsRepository;
+        this.incidentService = incidentService;
+        this.quarterlyRepository = quarterlyRepository;
+        this.listingRepository = listingRepository;
+        this.moneyText = moneyText;
+        this.stockNewsBridgeService = stockNewsBridgeService;
+    }
 
     public CompanyNewsService(
             PlayerRepository playerRepository,
@@ -36,13 +61,8 @@ public class CompanyNewsService {
             MoneyText moneyText,
             PlayerCompanyStockNewsBridgeService stockNewsBridgeService
     ) {
-        this.playerRepository = playerRepository;
-        this.companyRepository = companyRepository;
-        this.newsRepository = newsRepository;
-        this.incidentService = incidentService;
-        this.quarterlyRepository = quarterlyRepository;
-        this.moneyText = moneyText;
-        this.stockNewsBridgeService = stockNewsBridgeService;
+        this(playerRepository, companyRepository, newsRepository, incidentService,
+                quarterlyRepository, null, moneyText, stockNewsBridgeService);
     }
 
     @Transactional
@@ -121,8 +141,197 @@ public class CompanyNewsService {
                     true
             ));
         }
-        quarterlyReport.ifPresent(report -> recordQuarterlyPerformance(company, report));
+        quarterlyReport.ifPresent(report -> {
+            recordQuarterlyPerformance(company, report);
+            recordEarningsGuidanceResult(company, report);
+        });
+        recordRandomFieldEvent(company);
     }
+
+    /** 매월 결산 시 생동감 있는 기업 현장 랜덤 뉴스·미니 이벤트(12종)를 발행하고 소폭 지표를 반영한다. */
+    @Transactional
+    public void recordRandomFieldEvent(PlayerCompany company) {
+        int month = company.getMarketMonthsProcessed();
+        if (month < 1 || company.isOperationsSuspended()) {
+            return;
+        }
+        String eventKey = "field-event-" + month;
+        if (newsRepository.findByCompanyAndEventKey(company, eventKey).isPresent()) {
+            return;
+        }
+        int chanceRoll = Math.floorMod((int) (company.getId() * 37L + month * 53L), 100);
+        if (chanceRoll >= 65) {
+            return;
+        }
+        FieldEventSpec ev = selectStrategyAwareFieldEvent(company, month);
+        company.applyDilemmaOutcome(
+                ev.benchmarkDelta(), ev.stabilityDelta(), ev.securityDelta(),
+                ev.completenessDelta(), ev.efficiencyDelta(), ev.techDebtDelta(),
+                ev.brandDelta(), ev.marketingDelta()
+        );
+        create(
+                company,
+                eventKey,
+                ev.category(),
+                company.getCompanyName() + ", " + ev.headline(),
+                ev.body() + " (" + ev.effectNote() + ")",
+                ev.source(),
+                month,
+                ev.direction(),
+                ev.priceBasisPoints(),
+                1,
+                true
+        );
+    }
+
+    /** 상장 기업 분기 결산 시 어닝콜 가이던스 대비 실적(서프라이즈/부합/쇼크)을 판정·공시한다. */
+    @Transactional
+    public void recordEarningsGuidanceResult(PlayerCompany company, CompanyQuarterlyReport report) {
+        boolean listed = listingRepository != null && listingRepository.findByCompany(company)
+                .map(listing -> listing.getStatus() == CompanyListingStatus.LISTED)
+                .orElse(false);
+        if (!listed) {
+            return;
+        }
+        String eventKey = "earnings-call-q" + report.getQuarterSequence();
+        if (newsRepository.findByCompanyAndEventKey(company, eventKey).isPresent()) {
+            return;
+        }
+        List<CompanyQuarterlyReport> reports = quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company);
+        if (reports.size() < 2) {
+            return;
+        }
+        CompanyQuarterlyReport previous = reports.get(1);
+        long prevProfit = Math.max(1L, Math.abs(previous.getOperatingProfit()));
+        String guidance = company.getEarningsGuidance();
+        double targetRate = switch (guidance) {
+            case "CONSERVATIVE" -> 0.0;
+            case "AGGRESSIVE" -> 0.15;
+            default -> 0.05;
+        };
+        long targetProfit = previous.getOperatingProfit() + Math.round(prevProfit * targetRate);
+        long actual = report.getOperatingProfit();
+        int month = company.getMarketMonthsProcessed();
+        if (actual >= targetProfit && actual > 0) {
+            boolean aggressive = "AGGRESSIVE".equals(guidance);
+            double brandGain = aggressive ? 5.0 : 3.5;
+            int bp = aggressive ? 280 : 180;
+            company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, brandGain, 4.0);
+            create(company, eventKey, CompanyNewsCategory.PERFORMANCE,
+                    "[어닝 서프라이즈] " + company.getCompanyName() + " Q" + report.getQuarterSequence() + " 가이던스 상회",
+                    "발표한 어닝콜 가이던스를 웃도는 영업이익을 달성해 시장 신뢰가 크게 높아졌습니다. (브랜드 +" + brandGain + " · 마케팅 +4.0)",
+                    "IR 어닝콜", month, StockNewsDirection.POSITIVE, bp, 2, true);
+        } else if (actual < targetProfit - Math.round(prevProfit * 0.15)) {
+            company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, -2.5, -3.0);
+            create(company, eventKey, CompanyNewsCategory.PERFORMANCE,
+                    "[어닝 쇼크] " + company.getCompanyName() + " Q" + report.getQuarterSequence() + " 가이던스 하회",
+                    "분기 영업이익이 제시한 가이던스에 크게 못 미치며 투자 심리가 위축됐습니다. (브랜드 -2.5 · 마케팅 -3.0)",
+                    "IR 어닝콜", month, StockNewsDirection.NEGATIVE, -220, 2, true);
+        } else {
+            company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, 1.0, 0.0);
+            create(company, eventKey, CompanyNewsCategory.PERFORMANCE,
+                    "[어닝 부합] " + company.getCompanyName() + " Q" + report.getQuarterSequence() + " 시장 전망 부합",
+                    "분기 실적이 회사가 제시한 가이던스 범위 내에 안정적으로 안착했습니다. (브랜드 +1.0)",
+                    "IR 어닝콜", month, StockNewsDirection.POSITIVE, 40, 1, true);
+        }
+    }
+
+    /** 외부 투자 유치·경쟁사 스위칭 등 일반 기업 이벤트 공시. */
+    @Transactional
+    public void recordCustomCompanyNews(
+            PlayerCompany company,
+            String eventKey,
+            CompanyNewsCategory category,
+            String headline,
+            String body,
+            String source,
+            StockNewsDirection direction,
+            int priceBasisPoints
+    ) {
+        create(company, eventKey, category, headline, body, source,
+                Math.max(1, company.getMarketMonthsProcessed()), direction, priceBasisPoints, 1, true);
+    }
+
+    private FieldEventSpec selectStrategyAwareFieldEvent(PlayerCompany company, int month) {
+        int roll = Math.floorMod((int) (company.getId() * 19L + month * 29L), 100);
+        // 35% 확률로 현재 회사의 가격 전략·포지셔닝에 연동된 전용 현장 뉴스 발생
+        if (roll < 35) {
+            if ("PREMIUM_MARGIN".equals(company.getPricingStrategy()) && roll < 18) {
+                return new FieldEventSpec(CompanyNewsCategory.MARKET, "프리미엄 요금제 인상 피로감·일부 가격 저항",
+                        "고가 요금제 정책에 대해 개인 구독자 커뮤니티에서 가격 부담 의견이 제기됐다.", "소비자 리포트",
+                        StockNewsDirection.NEGATIVE, -35, 0, 0, 0, 0, 0, 0, -1.0, -3.5, "브랜드 -1.0 · 마케팅 -3.5");
+            }
+            if ("AGGRESSIVE_GROWTH".equals(company.getPricingStrategy()) && roll < 18) {
+                return new FieldEventSpec(CompanyNewsCategory.MARKET, "파격 저가 요금제 입소문·신규 유입 폭주",
+                        "가성비 AI 플랫폼으로 SNS 바이럴이 번지며 체험 이용자가 급증하고 있다.", "테크 트렌드",
+                        StockNewsDirection.POSITIVE, 45, 0, -1, 0, 0, 0, 0, 2.0, 7.0, "마케팅 +7.0 · 브랜드 +2.0 · 안정성 -1");
+            }
+            if ("FOUNDATION_MODEL".equals(company.getStrategicPositioning())) {
+                return new FieldEventSpec(CompanyNewsCategory.PRODUCT, "글로벌 AI 학회서 자사 파운데이션 모델 논문 주목",
+                        "초격차 연구 노선의 성과가 국제 학계에서 인용되며 기술 브랜드가 상승했다.", "AI 학술 저널",
+                        StockNewsDirection.POSITIVE, 55, 6, 0, 0, 0, 0, 0, 2.5, 0.0, "벤치마크 +6 · 브랜드 +2.5");
+            }
+            if ("ENTERPRISE_TRUST".equals(company.getStrategicPositioning())) {
+                return new FieldEventSpec(CompanyNewsCategory.ENTERPRISE_DEMAND, "대형 금융·공공기관 보안 레퍼런스 호평",
+                        "엔터프라이즈 신뢰 노선의 보안 체계가 기업 CIO들 사이에서 높은 평가를 받았다.", "B2B 산업 매체",
+                        StockNewsDirection.POSITIVE, 50, 0, 2, 3, 0, 0, 0, 2.0, 0.0, "보안성 +3 · 안정성 +2 · 브랜드 +2.0");
+            }
+            if ("MASS_PLATFORM".equals(company.getStrategicPositioning())) {
+                return new FieldEventSpec(CompanyNewsCategory.MARKET, "대중 플랫폼 생태계 앱 연동 건수 신기록",
+                        "일반 이용자와 크리에이터들의 일상 활용 사례가 미디어에 대거 소개됐다.", "디지털 매거진",
+                        StockNewsDirection.POSITIVE, 45, 0, 0, 0, 2, 0, 0, 2.0, 5.0, "완성도 +2 · 브랜드 +2.0 · 마케팅 +5.0");
+            }
+        }
+        int idx = Math.floorMod((int) (company.getId() * 19L + month * 29L), FIELD_EVENTS.size());
+        return FIELD_EVENTS.get(idx);
+    }
+
+    private record FieldEventSpec(
+            CompanyNewsCategory category, String headline, String body, String source,
+            StockNewsDirection direction, int priceBasisPoints,
+            int benchmarkDelta, int stabilityDelta, int securityDelta,
+            int completenessDelta, int efficiencyDelta, int techDebtDelta,
+            double brandDelta, double marketingDelta, String effectNote
+    ) {}
+
+    private static final List<FieldEventSpec> FIELD_EVENTS = List.of(
+            new FieldEventSpec(CompanyNewsCategory.PRODUCT, "개발자 커뮤니티서 자사 AI API 호평 확산",
+                    "주요 개발자 포럼에서 응답 품질과 문서화에 대한 호평이 이어지고 있다.", "테크 미디어",
+                    StockNewsDirection.POSITIVE, 40, 0, 0, 0, 0, 0, 0, 1.5, 4.0, "브랜드 +1.5 · 마케팅 +4.0"),
+            new FieldEventSpec(CompanyNewsCategory.PRODUCT, "글로벌 AI 벤치마크 리더보드 상위권 진입",
+                    "독립 평가 기관의 추론·코딩 벤치마크에서 자사 모델이 주목할 만한 점수를 기록했다.", "AI 연구 리포트",
+                    StockNewsDirection.POSITIVE, 60, 5, 0, 0, 0, 0, 0, 2.0, 0.0, "벤치마크 +5 · 브랜드 +2.0"),
+            new FieldEventSpec(CompanyNewsCategory.PRODUCT, "오픈소스 기여자 합류로 코드 품질 개선",
+                    "외부 오픈소스 커뮤니티의 최적화 패치가 반영되며 내부 코드 구조가 한층 깔끔해졌다.", "엔지니어링 블로그",
+                    StockNewsDirection.POSITIVE, 30, 0, 0, 0, 2, 0, -3, 0.0, 0.0, "완성도 +2 · 기술부채 -3"),
+            new FieldEventSpec(CompanyNewsCategory.MARKET, "해외 테크 미디어 자사 AI 서비스 집중 조명",
+                    "글로벌 IT 매체가 혁신 AI 서비스 특집 기사로 회사를 소개하며 인지도가 상승했다.", "해외 IT 매체",
+                    StockNewsDirection.POSITIVE, 50, 0, 0, 0, 0, 0, 0, 1.5, 6.0, "마케팅 +6.0 · 브랜드 +1.5"),
+            new FieldEventSpec(CompanyNewsCategory.PRODUCT, "사내 엔지니어링 블로그 화제·우수 인재 관심 증가",
+                    "대규모 서빙 아키텍처 기술 포스트가 업계에서 공유되며 기술 신뢰도가 높아졌다.", "기술 홍보팀",
+                    StockNewsDirection.POSITIVE, 30, 0, 2, 0, 2, 0, 0, 0.0, 0.0, "안정성 +2 · 완성도 +2"),
+            new FieldEventSpec(CompanyNewsCategory.INFRASTRUCTURE, "대형 클라우드 파트너십 우수 최적화 사례 선정",
+                    "효율적인 GPU 스케줄링 구조가 업계 모범 사례로 소개됐다.", "인프라 저널",
+                    StockNewsDirection.POSITIVE, 40, 0, 0, 0, 0, 3, 0, 1.0, 0.0, "연산효율 +3 · 브랜드 +1.0"),
+            new FieldEventSpec(CompanyNewsCategory.MARKET, "기업 고객 만족도 조사 업계 최상위권 기록",
+                    "유료 구독자 및 B2B 고객 대상 설문에서 안정성과 응답 속도가 높은 평가를 받았다.", "시장 조사기관",
+                    StockNewsDirection.POSITIVE, 50, 0, 1, 0, 0, 0, 0, 2.5, 0.0, "브랜드 +2.5 · 안정성 +1"),
+            new FieldEventSpec(CompanyNewsCategory.INCIDENT, "신규 기능 트래픽 급증으로 일시적 응답 지연",
+                    "화제성 유입이 몰리며 피크 시간대 일부 지연이 보고됐다.", "서비스 운영실",
+                    StockNewsDirection.NEGATIVE, -30, 0, -2, 0, 0, 0, 0, 0.0, 3.0, "마케팅 +3.0 · 안정성 -2"),
+            new FieldEventSpec(CompanyNewsCategory.COMPETITOR, "경쟁사 공격적 할인 공세로 이탈 압박 확대",
+                    "주요 경쟁사가 프로모션을 확대하며 가격 민감 고객층의 경쟁이 치열해졌다.", "시장 속보",
+                    StockNewsDirection.NEGATIVE, -40, 0, 0, 0, 0, 0, 0, -1.0, -3.0, "브랜드 -1.0 · 마케팅 -3.0"),
+            new FieldEventSpec(CompanyNewsCategory.INCIDENT, "AI 학습데이터 개인정보 점검 권고 접수",
+                    "관계 기관의 자율 보안 점검 권고에 따라 내부 감사 항목이 늘었다.", "규제 브리핑",
+                    StockNewsDirection.NEGATIVE, -40, 0, 0, -2, 0, 0, 2, 0.0, 0.0, "보안성 -2 · 기술부채 +2"),
+            new FieldEventSpec(CompanyNewsCategory.INFRASTRUCTURE, "GPU 수급 변동으로 추론 파이프라인 경고 감지",
+                    "일부 클러스터 부하 편차로 추론 효율이 일시 저하됐다.", "인프라 관제",
+                    StockNewsDirection.NEGATIVE, -30, 0, -1, 0, 0, -2, 0, 0.0, 0.0, "연산효율 -2 · 안정성 -1"),
+            new FieldEventSpec(CompanyNewsCategory.PRODUCT, "레거시 모델 마이그레이션 일정 소폭 지연",
+                    "구버전 API 호환성 유지 작업이 길어지며 기술부채가 소폭 누적됐다.", "AI개발팀",
+                    StockNewsDirection.NEGATIVE, -20, 0, 0, 0, -1, 0, 3, 0.0, 0.0, "기술부채 +3 · 완성도 -1")
+    );
 
     @Transactional
     public void recordQuarterlyPerformance(PlayerCompany company, CompanyQuarterlyReport report) {
@@ -131,7 +340,8 @@ public class CompanyNewsService {
 
     @Transactional(readOnly = true)
     public List<CompanyNewsArticle> articles(PlayerCompany company) {
-        return newsRepository.findByCompanyOrderByOccurredMarketMonthDescIdDesc(company);
+        return CompanyReadCache.forCompany(company.getId(), "newsArticlesTop80",
+                () -> newsRepository.findTop80ByCompanyOrderByOccurredMarketMonthDescIdDesc(company));
     }
 
     /**
@@ -151,10 +361,16 @@ public class CompanyNewsService {
 
     @Transactional
     public boolean markRead(long playerId, long articleId) {
-        var player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
-        CompanyNewsArticle article = newsRepository.findById(articleId).orElseThrow();
-        if (!article.getCompany().getId().equals(company.getId())) {
+        var player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) {
+            return false;
+        }
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null) {
+            return false;
+        }
+        CompanyNewsArticle article = newsRepository.findById(articleId).orElse(null);
+        if (article == null || !article.getCompany().getId().equals(company.getId())) {
             return false;
         }
         article.markRead();

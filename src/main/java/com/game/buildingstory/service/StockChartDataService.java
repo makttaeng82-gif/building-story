@@ -53,8 +53,12 @@ public class StockChartDataService {
 
     /** 기존 현재가를 앵커로 보존하면서 그 앞에 약 2년의 5일봉을 채운다. */
     public void ensureInitialHistory(Player player) {
+        Map<String, Long> countsByStockKey = new java.util.HashMap<>();
+        for (Object[] row : priceRepository.countByPlayerGroupedByStockKey(player)) {
+            countsByStockKey.put((String) row[0], ((Number) row[1]).longValue());
+        }
         for (StockSpec stock : stockCatalog.initial()) {
-            long existingCount = priceRepository.countByPlayerAndStockKey(player, stock.key());
+            long existingCount = countsByStockKey.getOrDefault(stock.key(), 0L);
             if (existingCount >= INITIAL_HISTORY_CANDLES) {
                 continue;
             }

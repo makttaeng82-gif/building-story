@@ -212,8 +212,16 @@
                 passwordInput.value = saved.password;
                 rememberCheck.checked = true;
                 autoLoginCheck.checked = autoEnabled;
-                var loggedOut = loginForm.getAttribute("data-logged-out") === "true";
+                var params = new URLSearchParams(window.location.search);
+                var loggedOut = loginForm.getAttribute("data-logged-out") === "true"
+                    || params.get("loggedOut") === "1"
+                    || params.get("loggedOut") === "true";
                 var hasError = loginForm.getAttribute("data-has-error") === "true";
+                if (loggedOut) {
+                    autoEnabled = false;
+                    autoLoginCheck.checked = false;
+                    writeStore(AUTO_KEY, "false");
+                }
                 if (autoEnabled && !loggedOut && !hasError) {
                     loginForm.submit();
                 }

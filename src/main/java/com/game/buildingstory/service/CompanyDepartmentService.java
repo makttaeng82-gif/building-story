@@ -80,15 +80,22 @@ public class CompanyDepartmentService {
 
     @Transactional(readOnly = true)
     public boolean isEstablished(PlayerCompany company, CompanyDepartmentType type) {
-        return departmentRepository.findByCompanyAndDepartmentType(company, type).isPresent();
+        return CompanyReadCache.forCompany(company.getId(), "departments",
+                        () -> departmentRepository.findByCompanyOrderById(company))
+                .stream()
+                .anyMatch(d -> d.getDepartmentType() == type);
     }
 
     @Transactional(readOnly = true)
     public int totalEmployees(PlayerCompany company) {
-        int coreEmployees = (int) coreEmployeeRepository.findByCompanyOrderById(company).stream()
+        int coreEmployees = (int) CompanyReadCache.forCompany(company.getId(), "coreEmployees",
+                        () -> coreEmployeeRepository.findByCompanyOrderById(company))
+                .stream()
                 .filter(employee -> !employee.isResigned())
                 .count();
-        int generalEmployees = departmentRepository.findByCompanyOrderById(company).stream()
+        int generalEmployees = CompanyReadCache.forCompany(company.getId(), "departments",
+                        () -> departmentRepository.findByCompanyOrderById(company))
+                .stream()
                 .mapToInt(CompanyDepartment::getGeneralEmployeeCount)
                 .sum();
         return Math.addExact(coreEmployees, generalEmployees);

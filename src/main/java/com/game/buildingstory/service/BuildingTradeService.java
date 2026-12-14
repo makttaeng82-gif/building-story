@@ -99,7 +99,11 @@ public class BuildingTradeService {
     public String buyOffer(long playerId, long offerId, boolean loanPurchase) {
         // 구매 요청은 현금구매와 대출구매를 같은 흐름으로 처리한다. 차이는 cashCost와 Loan 생성 여부다.
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        BuildingOffer offer = offerRepository.findById(offerId).orElseThrow();
+        Optional<BuildingOffer> offerOptional = offerRepository.findById(offerId);
+        if (offerOptional.isEmpty()) {
+            return "매물 가격이 갱신되었습니다 · 최신 목록에서 다시 선택해 주세요";
+        }
+        BuildingOffer offer = offerOptional.get();
         if (!offer.getPlayer().getId().equals(player.getId())) {
             throw new IllegalArgumentException("잘못된 매물");
         }
@@ -422,6 +426,17 @@ public class BuildingTradeService {
     @Transactional(readOnly = true)
     public boolean isOfferUnlocked(Player player, BuildingOffer offer) {
         return reputationCatalog.isBuildingUnlocked(offer.getCity(), offer.getBuildingSlot(), player.getReputation(), !player.isEmployed());
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Integer> purchaseCooldownDaysLeftByKey(Player player) {
+        int elapsedDays = player.getElapsedDays();
+        return purchaseCooldownRepository.findByPlayer(player).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        cooldown -> cooldown.getCity() + ":" + cooldown.getBuildingSlot(),
+                        cooldown -> cooldown.daysLeft(elapsedDays),
+                        Math::max
+                ));
     }
 
     @Transactional(readOnly = true)

@@ -38,6 +38,9 @@ public class CompanyDepartment {
     private Double generalResignationCarry;
     private Integer lastGeneralResignations;
     private Double lastGeneralResignationRate;
+    @Column(length = 30)
+    private String leaderDirective;
+    private Boolean autonomousMode;
 
     protected CompanyDepartment() {
     }
@@ -60,6 +63,64 @@ public class CompanyDepartment {
     public int getAllocatedMajorWorkload() { return allocatedMajorWorkload == null ? 0 : allocatedMajorWorkload; }
     public int getLastGeneralResignations() { return lastGeneralResignations == null ? 0 : lastGeneralResignations; }
     public double getLastGeneralResignationRate() { return lastGeneralResignationRate == null ? 0.0 : lastGeneralResignationRate; }
+    public String getLeaderDirective() {
+        return leaderDirective == null || leaderDirective.isBlank() ? "BALANCED" : leaderDirective;
+    }
+
+    public void changeLeaderDirective(String directive) {
+        if (!"BALANCED".equals(directive)
+                && !"QUALITY_FIRST".equals(directive)
+                && !"SPEED_FIRST".equals(directive)) {
+            throw new IllegalArgumentException("유효하지 않은 팀장 지휘 방침입니다.");
+        }
+        this.leaderDirective = directive;
+    }
+
+    public boolean isAutonomousMode() {
+        return Boolean.TRUE.equals(autonomousMode);
+    }
+
+    public void toggleAutonomousMode() {
+        this.autonomousMode = !isAutonomousMode();
+    }
+
+    public String getLeaderDirectiveLabel() {
+        return switch (getLeaderDirective()) {
+            case "QUALITY_FIRST" -> "품질·안정 우선 (처리 -5% · 안정성/부채 개선)";
+            case "SPEED_FIRST" -> "속도·생산성 집중 (처리 +12% · 과부하 주의)";
+            default -> "균형 지휘 (표준 운영)";
+        };
+    }
+
+    /** 부서 간 전배(송출): 최소 1명은 남겨두고 이동하며 승인 정원도 동기화한다. */
+    public void transferOutGeneralEmployees(int count) {
+        if (count <= 0 || generalEmployeeCount - count < 1) {
+            throw new IllegalArgumentException("전배 후에도 부서에는 최소 1명의 일반인력이 남아야 합니다.");
+        }
+        generalEmployeeCount -= count;
+        adaptingEmployeeCount = Math.min(getAdaptingEmployeeCount(), generalEmployeeCount);
+        approvedHeadcount = Math.max(generalEmployeeCount + getPendingHireCount(), getApprovedHeadcount() - count);
+    }
+
+    /** 부서 간 전배(수신): 수신 인원은 1개월 적응 인력으로 합류하며 승인 정원도 필요 시 자동 확보한다. */
+    public void transferInGeneralEmployees(int count) {
+        if (count <= 0) {
+            throw new IllegalArgumentException("전배 인원은 1명 이상이어야 합니다.");
+        }
+        generalEmployeeCount = Math.addExact(generalEmployeeCount, count);
+        adaptingEmployeeCount = Math.addExact(getAdaptingEmployeeCount(), count);
+        approvedHeadcount = Math.max(getApprovedHeadcount(), generalEmployeeCount + getPendingHireCount());
+    }
+
+    /** 희망퇴직(구조조정): 일반인력을 감축하고 승인 정원도 함께 조정한다. */
+    public void voluntaryRetireGeneralEmployees(int count) {
+        if (count <= 0 || generalEmployeeCount - count < 1) {
+            throw new IllegalArgumentException("희망퇴직 후에도 부서에는 최소 1명의 일반인력이 남아야 합니다.");
+        }
+        generalEmployeeCount -= count;
+        adaptingEmployeeCount = Math.min(getAdaptingEmployeeCount(), generalEmployeeCount);
+        approvedHeadcount = Math.max(generalEmployeeCount + getPendingHireCount(), getApprovedHeadcount() - count);
+    }
 
     public void assignFoundingWorkforce(int count) {
         if (generalEmployeeCount != 0) {

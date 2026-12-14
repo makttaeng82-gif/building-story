@@ -151,7 +151,7 @@
             <summary>사치품</summary>
             <p class="city-section-note">품목당 1회 구매 · 구매 즉시 평판 획득</p>
             <div class="luxury-list">
-                <div class="city-shop-item" th:each="item : ${luxuryItems}" th:with="itemOwned=${@gameService.isLuxuryItemOwned(player, item)}">
+                <div class="city-shop-item" th:each="item : ${luxuryItems}" th:with="itemOwned=${ownedLuxuryKeys != null ? ownedLuxuryKeys.contains(item.key()) : @gameService.isLuxuryItemOwned(player, item)}">
                     <img class="shop-image" loading="lazy" th:src="${item.imagePath()}" alt="">
                     <div class="city-shop-description">
                         <strong th:text="${item.name()}">아이템</strong>
@@ -171,7 +171,7 @@
             <div class="gift-list">
                 <form class="city-shop-item city-gift-item confirm-form" method="post" th:each="gift : ${giftItems}"
                       th:action="@{/gift-items/{key}/buy(key=${gift.key()})}"
-                      th:with="ownedQuantity=${@gameService.ownedGiftQuantity(player, gift)}, recipients=${ownedSecretaries.?[#vars.gift.usableAt(affinity)]}"
+                      th:with="ownedQuantity=${ownedGiftQuantities != null ? (ownedGiftQuantities.get(gift.key()) ?: 0) : @gameService.ownedGiftQuantity(player, gift)}, recipients=${ownedSecretaries.?[#vars.gift.usableAt(affinity)]}"
                       th:attr="data-confirm-title='선물 구매', data-confirm-message=${gift.name()}, data-gift-price=${gift.price()}">
                     <img class="shop-image" loading="lazy" th:src="${gift.imagePath()}" alt="">
                     <div class="city-shop-description">

@@ -30,6 +30,8 @@ public class MainPageModelAssembler {
     private final com.game.buildingstory.service.CompanyEventChainService companyEventChainService;
     private final com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService;
     private final com.game.buildingstory.service.ProductLifecycleService productLifecycleService;
+    private final com.game.buildingstory.service.CompanyPhoneService companyPhoneService;
+    private final SecretaryDisplay secretaryDisplay;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
                                   ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide,
@@ -38,7 +40,9 @@ public class MainPageModelAssembler {
                                   com.game.buildingstory.service.CompanyActivityService companyActivityService,
                                   com.game.buildingstory.service.CompanyEventChainService companyEventChainService,
                                   com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService,
-                                  com.game.buildingstory.service.ProductLifecycleService productLifecycleService) {
+                                  com.game.buildingstory.service.ProductLifecycleService productLifecycleService,
+                                  com.game.buildingstory.service.CompanyPhoneService companyPhoneService,
+                                  SecretaryDisplay secretaryDisplay) {
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
         this.importantSchedule = importantSchedule;
@@ -49,10 +53,22 @@ public class MainPageModelAssembler {
         this.companyEventChainService = companyEventChainService;
         this.companyMilestoneService = companyMilestoneService;
         this.productLifecycleService = productLifecycleService;
+        this.companyPhoneService = companyPhoneService;
+        this.secretaryDisplay = secretaryDisplay;
     }
 
     void addStockNews(Player player, StockQuoteView quote, Model model) {
         var articles = gameService.stockNewsArticles(player);
+        var activeNpcIpo = gameService.activeNpcIpoSubscription(player).orElse(null);
+        addStockNews(quote, articles, activeNpcIpo, model);
+    }
+
+    private void addStockNews(
+            StockQuoteView quote,
+            List<com.game.buildingstory.service.StockNewsArticleView> articles,
+            com.game.buildingstory.service.NpcIpoSubscriptionView activeNpcIpo,
+            Model model
+    ) {
         var stock = quote.stock();
         model.addAttribute("stockNewsArticles", articles);
         model.addAttribute("selectedStockActiveNews", articles.stream()
@@ -60,7 +76,7 @@ public class MainPageModelAssembler {
                         || ("industry".equals(article.category()) && stock.industry().equals(article.industry()))
                         || stock.key().equals(article.stockKey())))
                 .limit(3).toList());
-        model.addAttribute("activeNpcIpo", gameService.activeNpcIpoSubscription(player).orElse(null));
+        model.addAttribute("activeNpcIpo", activeNpcIpo);
     }
 
     public void addMainPageAttributes(
@@ -71,13 +87,20 @@ public class MainPageModelAssembler {
             String requestedStockKey
     ) {
         // 화면 렌더링 전에 필요한 상태를 먼저 준비한다. 예: 매물이 없으면 생성, 주식 unlock 예약, 비서 이벤트 평가.
+        boolean cityView = "city".equals(viewMode);
+        boolean stockView = "stocks".equals(viewMode);
+        boolean companyView = "company".equals(viewMode);
         gameService.ensureOffers(player);
         gameService.ensureStockUnlockSchedule(player);
         gameService.ensureCompanyUnlockSchedule(player);
-        gameService.evaluateSecretaryTenantEvents(player);
+        if (cityView) {
+            gameService.evaluateSecretaryTenantEvents(player);
+        }
         var loans = gameService.loans(player);
-        var buildings = gameService.ownedBuildings(player);
         var allOwnedBuildings = gameService.allOwnedBuildings(player);
+        var buildings = allOwnedBuildings.stream()
+                .filter(building -> player.getCurrentCity().equals(building.getCity()))
+                .toList();
         var loanDebtByBuildingId = loans.stream()
                 .filter(loan -> loan.getBuilding() != null)
                 .collect(java.util.stream.Collectors.toMap(
@@ -89,65 +112,103 @@ public class MainPageModelAssembler {
         var ownedSecretaries = gameService.ownedSecretaries(player);
         var allOffers = gameService.allOffers(player);
         var offers = allOffers.stream().filter(offer -> player.getCurrentCity().equals(offer.getCity())).toList();
+        var purchaseCooldownsByKey = gameService.purchaseCooldownDaysLeftByKey(player);
         // 아래 attribute 이름은 Thymeleaf 템플릿에서 ${player}, ${offers}처럼 직접 참조된다.
         model.addAttribute("player", player);
         model.addAttribute("titleView", titleService.sync(player));
         model.addAttribute("offers", offers);
+        model.addAttribute("purchaseCooldownsByKey", purchaseCooldownsByKey);
         model.addAttribute("buildings", buildings);
         model.addAttribute("allOwnedBuildings", allOwnedBuildings);
         model.addAttribute("loanDebtByBuildingId", loanDebtByBuildingId);
         model.addAttribute("nextCityUnlockSummary", gameService.nextCityUnlockSummary(player));
         model.addAttribute("loans", loans);
         model.addAttribute("records", records);
-        model.addAttribute("totalMonthlyRent", gameService.totalMonthlyRent(player));
+        model.addAttribute("totalMonthlyRent", !companyView ? gameService.totalMonthlyRent(player) : 0L);
         model.addAttribute("ownedSecretaries", ownedSecretaries);
-        model.addAttribute("assignedSecretary", gameService.assignedSecretary(player, player.getCurrentCity()).orElse(null));
-        var propertyManagers = gameService.propertyManagers(player);
-        var repairCountsByCity = gameService.repairRequestCountsByCity(player);
-        var recentPropertyManagerRepairCountsByCity = gameService.recentPropertyManagerRepairCountsByCity(player);
-        var propertyManagersByCity = propertyManagers.stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        manager -> manager.getCity(),
-                        manager -> manager
+        var assignedSecretary = ownedSecretaries.stream()
+                .filter(secretary -> player.getCurrentCity().equals(secretary.getAssignedCity()))
+                .findFirst()
+                .orElse(null);
+        model.addAttribute("assignedSecretary", assignedSecretary);
+        var repairCountsByCity = allOwnedBuildings.stream()
+                .filter(com.game.buildingstory.domain.OwnedBuilding::isRepairRequested)
+                .collect(java.util.stream.Collectors.groupingBy(
+                        com.game.buildingstory.domain.OwnedBuilding::getCity,
+                        java.util.stream.Collectors.counting()
                 ));
-        var propertyManager = gameService.propertyManager(player, player.getCurrentCity()).orElse(null);
-        model.addAttribute("propertyManager", propertyManager);
-        model.addAttribute("propertyManagers", propertyManagers);
-        model.addAttribute("propertyManagersByCity", propertyManagersByCity);
-        model.addAttribute("recentPropertyManagerRepairCountsByCity", recentPropertyManagerRepairCountsByCity);
-        model.addAttribute("activePropertyManagerCount", propertyManagers.stream().filter(manager -> manager.isActive()).count());
-        model.addAttribute("propertyManagerTotalSalaryDue", propertyManagers.stream()
-                .mapToLong(gameService::propertyManagerSalaryDue)
-                .sum());
-        model.addAttribute("propertyManagerMonthlySalary", gameService.propertyManagerMonthlySalary());
-        model.addAttribute("propertyManagerSalaryDue", propertyManager == null ? 0L : gameService.propertyManagerSalaryDue(propertyManager));
-        model.addAttribute("propertyManagerFeatureVisible", gameService.propertyManagerFeatureVisible(player));
-        model.addAttribute("propertyManagerHandoffReady", gameService.propertyManagerHandoffReady(player, player.getCurrentCity()));
-        model.addAttribute("propertyManagerHandoffStatus", gameService.propertyManagerHandoffStatusText(player, player.getCurrentCity()));
+        if (cityView) {
+            var propertyManagers = gameService.propertyManagers(player);
+            var recentPropertyManagerRepairCountsByCity = gameService.recentPropertyManagerRepairCountsByCity(player);
+            var propertyManagersByCity = propertyManagers.stream()
+                    .collect(java.util.stream.Collectors.toMap(
+                            manager -> manager.getCity(),
+                            manager -> manager,
+                            (first, second) -> first
+                    ));
+            var propertyManager = propertyManagersByCity.get(player.getCurrentCity());
+            model.addAttribute("propertyManager", propertyManager);
+            model.addAttribute("propertyManagers", propertyManagers);
+            model.addAttribute("propertyManagersByCity", propertyManagersByCity);
+            model.addAttribute("recentPropertyManagerRepairCountsByCity", recentPropertyManagerRepairCountsByCity);
+            model.addAttribute("activePropertyManagerCount", propertyManagers.stream().filter(manager -> manager.isActive()).count());
+            model.addAttribute("propertyManagerTotalSalaryDue", propertyManagers.stream()
+                    .mapToLong(gameService::propertyManagerSalaryDue)
+                    .sum());
+            model.addAttribute("propertyManagerMonthlySalary", gameService.propertyManagerMonthlySalary());
+            model.addAttribute("propertyManagerSalaryDue", propertyManager == null ? 0L : gameService.propertyManagerSalaryDue(propertyManager));
+            model.addAttribute("propertyManagerFeatureVisible", gameService.propertyManagerFeatureVisible(player));
+            model.addAttribute("propertyManagerHandoffReady", gameService.propertyManagerHandoffReady(player, player.getCurrentCity()));
+            model.addAttribute("propertyManagerHandoffStatus", gameService.propertyManagerHandoffStatusText(player, player.getCurrentCity()));
+            model.addAttribute("secretaryTenantEvents", gameService.secretaryTenantEvents(player));
+            model.addAttribute("ownedLuxuryKeys", gameService.ownedLuxuryItemKeys(player));
+            model.addAttribute("ownedGiftQuantities", gameService.ownedGiftQuantitiesByKey(player));
+        } else {
+            model.addAttribute("propertyManager", null);
+            model.addAttribute("propertyManagers", List.of());
+            model.addAttribute("propertyManagersByCity", java.util.Map.of());
+            model.addAttribute("recentPropertyManagerRepairCountsByCity", java.util.Map.of());
+            model.addAttribute("activePropertyManagerCount", 0L);
+            model.addAttribute("propertyManagerTotalSalaryDue", 0L);
+            model.addAttribute("propertyManagerMonthlySalary", gameService.propertyManagerMonthlySalary());
+            model.addAttribute("propertyManagerSalaryDue", 0L);
+            model.addAttribute("propertyManagerFeatureVisible", false);
+            model.addAttribute("propertyManagerHandoffReady", false);
+            model.addAttribute("propertyManagerHandoffStatus", "");
+            model.addAttribute("secretaryTenantEvents", List.of());
+            model.addAttribute("ownedLuxuryKeys", Set.of());
+            model.addAttribute("ownedGiftQuantities", java.util.Map.of());
+        }
         model.addAttribute("secretarySpecs", gameService.secretarySpecs());
-        model.addAttribute("secretaryTenantEvents", gameService.secretaryTenantEvents(player));
         model.addAttribute("secretaryOffer", null);
         model.addAttribute("luxuryItems", gameService.luxuryItems());
         model.addAttribute("giftItems", gameService.giftItems());
-        model.addAttribute("stockSpecs", gameService.stockSpecs(player));
         boolean stockUnlocked = gameService.stockContentUnlocked(player);
         boolean companyUnlocked = gameService.companyContentUnlocked(player);
         model.addAttribute("stockContentUnlocked", stockUnlocked);
         model.addAttribute("stockContentStatus", gameService.stockContentStatusText(player));
         model.addAttribute("companyContentUnlocked", companyUnlocked);
         model.addAttribute("companyContentStatus", gameService.companyContentStatusText(player));
-        if ("stocks".equals(viewMode)) {
+        List<com.game.buildingstory.service.StockListQuoteView> sharedStockQuotes = null;
+        List<com.game.buildingstory.service.StockNewsArticleView> sharedStockNews = null;
+        com.game.buildingstory.service.NpcIpoSubscriptionView sharedActiveNpcIpo = null;
+        List<com.game.buildingstory.domain.StockLimitOrder> sharedLimitOrders = null;
+        if (stockView) {
             gameService.ensureStockMarketInitialized(player);
             var stockQuotes = gameService.stockListQuotes(player);
+            sharedStockQuotes = stockQuotes;
             String selectedStockKey = stockQuotes.stream()
                     .map(quote -> quote.stock().key())
                     .filter(key -> key.equals(requestedStockKey))
                     .findFirst()
                     .orElseGet(() -> stockQuotes.get(0).stock().key());
             var selectedStockQuote = gameService.selectedStockQuote(player, selectedStockKey);
-            addStockNews(player, selectedStockQuote, model);
+            sharedStockNews = gameService.stockNewsArticles(player);
+            sharedActiveNpcIpo = gameService.activeNpcIpoSubscription(player).orElse(null);
+            addStockNews(selectedStockQuote, sharedStockNews, sharedActiveNpcIpo, model);
             Set<String> newListingKeys = gameService.newNpcListingKeys(player);
-            model.addAttribute("stockQuotes", stockQuotes);
+            model.addAttribute("stockSpecs", sharedStockQuotes.stream().map(com.game.buildingstory.service.StockListQuoteView::stock).toList());
+            model.addAttribute("stockQuotes", sharedStockQuotes);
             model.addAttribute("newListingKeys", newListingKeys);
             model.addAttribute("selectedStockKey", selectedStockKey);
             model.addAttribute("selectedStockQuote", selectedStockQuote);
@@ -170,30 +231,35 @@ public class MainPageModelAssembler {
             model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, selectedStockKey));
             model.addAttribute("companyProducts", companyProducts);
             model.addAttribute("companyProductSummary", productSummary);
-            model.addAttribute("stockRisingCount", stockQuotes.stream().filter(quote -> quote.changePercent() > 0).count());
-            model.addAttribute("stockFallingCount", stockQuotes.stream().filter(quote -> quote.changePercent() < 0).count());
-            model.addAttribute("stockFlatCount", stockQuotes.stream().filter(quote -> quote.changePercent() == 0).count());
+            model.addAttribute("stockRisingCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() > 0).count());
+            model.addAttribute("stockFallingCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() < 0).count());
+            model.addAttribute("stockFlatCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() == 0).count());
             model.addAttribute("stockMarketStatus", gameService.stockMarketStatus(player));
             model.addAttribute("stockChartMonth", GameCalendar.monthIndex(player.getElapsedDays()));
             model.addAttribute("stockTradeHistories", gameService.stockTradeHistories(player));
-            model.addAttribute("stockHoldingSummary", gameService.stockHoldingSummary(player, stockQuotes));
-            model.addAttribute("stockLimitOrders", stockLimitOrderService.ordersForPlayer(player));
+            model.addAttribute("stockHoldingSummary", gameService.stockHoldingSummary(player, sharedStockQuotes));
+            sharedLimitOrders = stockLimitOrderService.ordersForPlayer(player);
+            model.addAttribute("stockLimitOrders", sharedLimitOrders);
             model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
             model.addAttribute("stockPortfolioStats", gameService.stockPortfolioStats(player));
-            model.addAttribute("selectedStockLimitOrders", stockLimitOrderService.ordersForStock(player, selectedStockKey));
+            model.addAttribute("selectedStockLimitOrders", sharedLimitOrders.stream()
+                    .filter(order -> selectedStockKey.equals(order.getStockKey()))
+                    .toList());
         } else {
+            model.addAttribute("stockSpecs", List.of());
             model.addAttribute("stockQuotes", List.of());
             model.addAttribute("stockLimitOrders", List.of());
             model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
             model.addAttribute("stockPortfolioStats", java.util.Map.of());
             model.addAttribute("selectedStockLimitOrders", List.of());
         }
-        if ("company".equals(viewMode)) {
+        if (companyView) {
             companyPageModelAssembler.addCompanyPageAttributes(player, model);
         }
         var cityUnlocks = gameService.cityUnlocks(player);
-        model.addAttribute("importantSchedule",
-                importantSchedule.items(player, stockUnlocked, companyUnlocked, allOwnedBuildings, loans, cityUnlocks));
+        var importantScheduleItems = importantSchedule.items(
+                player, stockUnlocked, companyUnlocked, allOwnedBuildings, loans, cityUnlocks);
+        model.addAttribute("importantSchedule", importantScheduleItems);
         var specialLeaseOfferCities = allOwnedBuildings.stream()
                 .filter(building -> building.hasSpecialLeaseOffer(player.getElapsedDays()))
                 .map(com.game.buildingstory.domain.OwnedBuilding::getCity)
@@ -206,41 +272,106 @@ public class MainPageModelAssembler {
         model.addAttribute("repairCountsByCity", repairCountsByCity);
         model.addAttribute("loanPrincipal", loans.stream().mapToLong(Loan::getPrincipal).sum());
         model.addAttribute("loanMonthlyPayment", loans.stream().mapToLong(Loan::getMonthlyPayment).sum());
-        model.addAttribute("loanRemainingRepayment", gameService.remainingLoanRepayment(player));
-        model.addAttribute("loanLimit", gameService.loanLimit(player));
-        model.addAttribute("availableLoanLimit", gameService.availableLoanLimit(player));
-        model.addAttribute("activeEvent", gameService.activeEvent(playerId).orElse(null));
+        model.addAttribute("loanRemainingRepayment", loans.stream().mapToLong(Loan::remainingRepayment).sum());
+        model.addAttribute("loanLimit", cityView ? gameService.loanLimit(player) : 0L);
+        model.addAttribute("availableLoanLimit", cityView ? gameService.availableLoanLimit(player) : 0L);
+        model.addAttribute("activeEvent", cityView ? gameService.activeEvent(playerId).orElse(null) : null);
         // 주식·기업 화면에서는 도시 이벤트처럼 경매 모달도 미룬다.
-        var activeAuction = "city".equals(viewMode) ? gameService.activeAuction(player).orElse(null) : null;
+        var activeAuction = cityView ? gameService.activeAuction(player).orElse(null) : null;
         model.addAttribute("activeAuction", activeAuction);
         model.addAttribute("auctionDialogue",
                 activeAuction != null && activeAuction.isDialogueAuction()
                         && activeAuction.getStatus() == com.game.buildingstory.domain.AuctionStatus.ACTIVE
                         ? gameService.auctionDialogue(player, activeAuction) : null);
-        var auctionHistory = gameService.auctionHistory(player);
-        model.addAttribute("auctionHistory", auctionHistory);
-        model.addAttribute("auctionHistorySummary", gameService.auctionHistorySummary(auctionHistory));
-        model.addAttribute("pendingNpcIpoResult", gameService.pendingNpcIpoResult(player).orElse(null));
+        if (cityView) {
+            var auctionHistory = gameService.auctionHistory(player);
+            model.addAttribute("auctionHistory", auctionHistory);
+            model.addAttribute("auctionHistorySummary", gameService.auctionHistorySummary(auctionHistory));
+        } else {
+            model.addAttribute("auctionHistory", List.of());
+            model.addAttribute("auctionHistorySummary", null);
+        }
+        model.addAttribute("pendingNpcIpoResult", stockUnlocked ? gameService.pendingNpcIpoResult(player).orElse(null) : null);
         model.addAttribute("annualReport", gameService.annualReportView(player));
-        model.addAttribute("newsTickerItems", buildNewsTickerItems(player, allOffers, allOwnedBuildings, cityUnlocks));
+        var tickerItems = buildNewsTickerItems(
+                player, stockUnlocked, allOffers, purchaseCooldownsByKey, allOwnedBuildings, cityUnlocks,
+                sharedStockQuotes, sharedStockNews, sharedActiveNpcIpo, sharedLimitOrders);
+        model.addAttribute("newsTickerItems", tickerItems);
+
+        // 부동산·주식·기업 전 화면 공통 스마트폰 데이터 조립
+        var phoneCompanyCtx = (com.game.buildingstory.service.CompanySecretaryAdvisorService.Context) model.getAttribute("_phoneCompanyCtx");
+        Integer phoneMaxHireAttr = (Integer) model.getAttribute("_phoneCompanyMaxHire");
+        int phoneMaxHire = phoneMaxHireAttr == null ? 0 : phoneMaxHireAttr;
+        if (phoneCompanyCtx == null && companyUnlocked) {
+            phoneCompanyCtx = companyPageModelAssembler.lightweightPhoneContext(player);
+        }
+        java.util.Map<String, String> avatarBySecKey = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> nameBySecKey = new java.util.LinkedHashMap<>();
+        for (var pres : secretaryDisplay.all(player)) {
+            avatarBySecKey.put(pres.key(), pres.imagePath());
+            nameBySecKey.put(pres.key(), pres.name());
+        }
+        long phoneMonthlyRent = model.getAttribute("totalMonthlyRent") instanceof Long v ? v : 0L;
+        var gamePhone = companyPhoneService.buildUniversalPhoneView(
+                new com.game.buildingstory.service.CompanyPhoneService.UniversalInput(
+                        player,
+                        viewMode,
+                        stockUnlocked,
+                        companyUnlocked,
+                        allOwnedBuildings,
+                        loans,
+                        phoneMonthlyRent,
+                        ownedSecretaries,
+                        tickerItems,
+                        importantScheduleItems,
+                        phoneCompanyCtx,
+                        phoneMaxHire,
+                        avatarBySecKey,
+                        nameBySecKey
+                ));
+        model.addAttribute("gamePhone", gamePhone);
     }
 
-    public record NewsTickerItem(String tag, String text, String tone, String city, String reportUrl) {
-        NewsTickerItem(String tag, String text, String tone) { this(tag, text, tone, null, null); }
+    public record NewsTickerItem(
+            String tag,
+            String text,
+            String tone,
+            String city,
+            String reportUrl,
+            String countdownKind,
+            String countdownPrefix,
+            Integer countdownTargetDay
+    ) {
+        NewsTickerItem(String tag, String text, String tone) {
+            this(tag, text, tone, null, null, null, null, null);
+        }
+
+        NewsTickerItem(String tag, String text, String tone, String city, String reportUrl) {
+            this(tag, text, tone, city, reportUrl, null, null, null);
+        }
     }
 
     private List<NewsTickerItem> buildNewsTickerItems(
             Player player,
+            boolean stockUnlocked,
             List<com.game.buildingstory.domain.BuildingOffer> offers,
+            java.util.Map<String, Integer> purchaseCooldownsByKey,
             List<com.game.buildingstory.domain.OwnedBuilding> allOwnedBuildings,
-            java.util.Map<String, Boolean> cityUnlocks
+            java.util.Map<String, Boolean> cityUnlocks,
+            List<com.game.buildingstory.service.StockListQuoteView> sharedStockQuotes,
+            List<com.game.buildingstory.service.StockNewsArticleView> sharedStockNews,
+            com.game.buildingstory.service.NpcIpoSubscriptionView sharedActiveNpcIpo,
+            List<com.game.buildingstory.domain.StockLimitOrder> sharedLimitOrders
     ) {
         List<NewsTickerItem> items = new java.util.ArrayList<>();
         for (var building : allOwnedBuildings) {
             if (building.hasSpecialLeaseOffer(player.getElapsedDays()) && Boolean.TRUE.equals(cityUnlocks.get(building.getCity()))) {
-                int days = building.getSpecialLease().getExpiresDay() - player.getElapsedDays();
-                items.add(new NewsTickerItem("특수임대 제안", building.getCity() + " " + building.getName() + " · 응답 D-" + days,
-                        "bargain", null, "/buildings/" + building.getId() + "/special-lease"));
+                int expiresDay = building.getSpecialLease().getExpiresDay();
+                int days = expiresDay - player.getElapsedDays();
+                String prefix = building.getCity() + " " + building.getName() + " · 응답 ";
+                items.add(new NewsTickerItem("특수임대 제안", prefix + "D-" + days,
+                        "bargain", null, "/buildings/" + building.getId() + "/special-lease",
+                        "day", prefix, expiresDay));
             }
         }
         String newsCity = player.getActiveMarketNewsCity();
@@ -257,8 +388,9 @@ public class MainPageModelAssembler {
         }
         var bargainsByCity = new java.util.LinkedHashMap<String, Integer>();
         for (var offer : offers) {
+            int cooldownDays = purchaseCooldownsByKey.getOrDefault(offer.getCity() + ":" + offer.getBuildingSlot(), 0);
             if (offer.getValuationStatus().isBargain() && Boolean.TRUE.equals(cityUnlocks.get(offer.getCity()))
-                    && gameService.isOfferUnlocked(player, offer) && gameService.purchaseCooldownDaysLeft(player, offer) == 0) {
+                    && gameService.isOfferUnlocked(player, offer) && cooldownDays == 0) {
                 bargainsByCity.merge(offer.getCity(), 1, Integer::sum);
             }
         }
@@ -267,18 +399,25 @@ public class MainPageModelAssembler {
         for (var b : allOwnedBuildings) {
             if (b.isReconstructionActive()) {
                 int dLeft = b.reconstructionDaysUntilNext(player.getElapsedDays());
+                String prefix = b.getCity() + " '" + b.getName() + "' " + b.reconstructionBadgeLabel() + " · 다음 발표 ";
                 items.add(new NewsTickerItem(
                         "재개발 속보",
-                        b.getCity() + " '" + b.getName() + "' " + b.reconstructionBadgeLabel() + " · 다음 발표 D-" + dLeft,
-                        b.getReconstructionValueBonusPercent() >= 0 ? "rise" : "fall"
+                        prefix + "D-" + dLeft,
+                        b.getReconstructionValueBonusPercent() >= 0 ? "rise" : "fall",
+                        null,
+                        null,
+                        "day",
+                        prefix,
+                        player.getElapsedDays() + dLeft
                 ));
             }
         }
+        var cityIndexPointsByCity = gameService.cityMarketIndexPointsByCity(player);
         for (String city : gameService.cities()) {
             if (!Boolean.TRUE.equals(cityUnlocks.get(city))) {
                 continue;
             }
-            int pts = gameService.cityMarketIndexPoints(player, city);
+            int pts = cityIndexPointsByCity.getOrDefault(city, com.game.buildingstory.domain.CityMarketIndex.BASE_INDEX);
             if (pts >= 10_600 || pts <= 9_400) {
                 double diff = (pts - 10_000) / 100.0;
                 items.add(new NewsTickerItem(
@@ -288,15 +427,18 @@ public class MainPageModelAssembler {
                 ));
             }
         }
-        if (gameService.stockContentUnlocked(player)) {
-            gameService.activeNpcIpoSubscription(player)
+        if (stockUnlocked) {
+            var activeIpo = sharedStockQuotes != null
+                    ? java.util.Optional.ofNullable(sharedActiveNpcIpo)
+                    : gameService.activeNpcIpoSubscription(player);
+            activeIpo
                     .filter(ipo -> !ipo.subscribed())
                     .ifPresent(ipo -> items.add(new NewsTickerItem(
                             "공모주 청약",
                             ipo.companyName() + " 공모 청약 접수 중 · 공모가 " + ipo.offerPriceText(),
                             "bargain"
                     )));
-            var quotes = gameService.stockListQuotes(player);
+            var quotes = sharedStockQuotes != null ? sharedStockQuotes : gameService.stockListQuotes(player);
             quotes.stream()
                     .filter(q -> q.quantity() > 0 && Math.abs(q.changePercent()) >= 4.0)
                     .sorted(java.util.Comparator.comparingDouble((com.game.buildingstory.service.StockListQuoteView q) -> Math.abs(q.changePercent())).reversed())
@@ -306,7 +448,7 @@ public class MainPageModelAssembler {
                             q.stock().name() + " " + q.changePercentText() + " · 현재가 " + q.currentPriceText(),
                             q.changePercent() > 0 ? "rise" : "fall"
                     )));
-            var activeOrders = stockLimitOrderService.ordersForPlayer(player);
+            var activeOrders = sharedLimitOrders != null ? sharedLimitOrders : stockLimitOrderService.ordersForPlayer(player);
             if (!activeOrders.isEmpty()) {
                 items.add(new NewsTickerItem(
                         "주식 예약",
@@ -314,7 +456,8 @@ public class MainPageModelAssembler {
                         "info"
                 ));
             }
-            gameService.stockNewsArticles(player).stream()
+            var articles = sharedStockNews != null ? sharedStockNews : gameService.stockNewsArticles(player);
+            articles.stream()
                     .filter(com.game.buildingstory.service.StockNewsArticleView::unread)
                     .limit(2)
                     .forEach(article -> items.add(new NewsTickerItem(
@@ -326,7 +469,12 @@ public class MainPageModelAssembler {
         items.add(new NewsTickerItem(
                 "매물 갱신",
                 "해금된 도시 매물 갱신 " + player.ddayText(player.offerRefreshDday()),
-                "info"
+                "info",
+                null,
+                null,
+                "market",
+                "해금된 도시 매물 갱신 ",
+                null
         ));
         if (player.isEmployed() && player.canResign()) {
             items.add(new NewsTickerItem(

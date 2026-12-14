@@ -96,8 +96,8 @@ public class CompanyCustomerContractService {
         if (!company.getTutorialStage().isOperational() || company.isOperationsSuspended()) {
             return "기업 정상 운영 중에만 고객 계약을 수락할 수 있음";
         }
-        CompanyCustomerContract contract = contractRepository.findById(contractId).orElseThrow();
-        if (!contract.getCompany().getId().equals(company.getId())
+        CompanyCustomerContract contract = contractRepository.findById(contractId).orElse(null);
+        if (contract == null || !contract.getCompany().getId().equals(company.getId())
                 || contract.getStatus() != CompanyCustomerContractStatus.OFFERED) {
             return "수락 가능한 고객 계약이 아님";
         }
@@ -301,7 +301,8 @@ public class CompanyCustomerContractService {
 
     @Transactional(readOnly = true)
     public List<CompanyCustomerContract> contracts(PlayerCompany company) {
-        return contractRepository.findByCompanyOrderByIdDesc(company);
+        return CompanyReadCache.forCompany(company.getId(), "contracts",
+                () -> contractRepository.findByCompanyOrderByIdDesc(company));
     }
 
     @Transactional(readOnly = true)

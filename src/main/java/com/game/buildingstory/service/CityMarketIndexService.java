@@ -49,6 +49,16 @@ public class CityMarketIndexService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.Map<String, Integer> indexPointsByCity(Player player) {
+        return cityMarketIndexRepository.findByPlayerOrderById(player).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        CityMarketIndex::getCity,
+                        CityMarketIndex::getIndexPoints,
+                        (first, second) -> first
+                ));
+    }
+
+    @Transactional(readOnly = true)
     public int indexPoints(Player player, String city) {
         return cityMarketIndexRepository.findByPlayerAndCity(player, city)
                 .map(CityMarketIndex::getIndexPoints)

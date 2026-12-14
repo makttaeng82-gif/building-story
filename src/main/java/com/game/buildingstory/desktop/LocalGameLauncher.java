@@ -44,6 +44,8 @@ import java.util.concurrent.CountDownLatch;
 /** Owns the local server and save-directory lock until the desktop window closes. */
 public final class LocalGameLauncher {
     private static final String SAVE_FILE = "building-story.mv.db";
+    private static final String RESTART_PORT_MARKER = ".restarted-from-update";
+    private static final int PREFERRED_LOCAL_PORT = 18080;
     private static final Color BG_TOP = new Color(0x141B29);
     private static final Color BG_BOTTOM = new Color(0x0C1018);
     private static final Color INK = new Color(0xF8FAFC);
@@ -119,21 +121,63 @@ public final class LocalGameLauncher {
 
     private static void runGame(Path executable, Path installDirectory, Path directory) throws Exception {
         String database = directory.resolve("building-story").toString().replace('\\', '/');
+        int requestedPort = chooseLocalPort();
+        int previousRestartPort = consumeRestartedPort(directory);
         try (var context = new SpringApplicationBuilder(BuildingStoryApplication.class)
                 .headless(false)
                 .profiles("local-game")
-                .run("--server.address=127.0.0.1", "--server.port=0",
+                .run("--server.address=127.0.0.1", "--server.port=" + requestedPort,
                         "--spring.datasource.url=jdbc:h2:file:" + database,
                         "--logging.file.name=" + directory.resolve("game.log"))) {
             int port = ((ServletWebServerApplicationContext) context).getWebServer().getPort();
             URI address = URI.create("http://127.0.0.1:" + port + "/");
+            boolean skipInitialBrowserOpen = previousRestartPort > 0 && previousRestartPort == port;
             CountDownLatch closed = new CountDownLatch(1);
-            SwingUtilities.invokeAndWait(() -> showWindow(executable, installDirectory, address, closed));
+            SwingUtilities.invokeAndWait(() -> showWindow(executable, installDirectory, address, port, skipInitialBrowserOpen, closed));
             closed.await();
         }
     }
 
-    private static void showWindow(Path executable, Path installDirectory, URI address, CountDownLatch closed) {
+    private static int chooseLocalPort() {
+        try (var socket = new java.net.ServerSocket(PREFERRED_LOCAL_PORT, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
+            socket.setReuseAddress(true);
+            return PREFERRED_LOCAL_PORT;
+        } catch (IOException ignored) {
+            return 0;
+        }
+    }
+
+    private static int consumeRestartedPort(Path dataDirectory) {
+        Path marker = dataDirectory.resolve(RESTART_PORT_MARKER);
+        if (!Files.isRegularFile(marker)) {
+            return 0;
+        }
+        try {
+            String raw = Files.readString(marker, java.nio.charset.StandardCharsets.UTF_8).trim();
+            Files.deleteIfExists(marker);
+            String[] parts = raw.split(":");
+            int port = Integer.parseInt(parts[0].trim());
+            if (parts.length >= 2) {
+                long createdAt = Long.parseLong(parts[1].trim());
+                if (System.currentTimeMillis() - createdAt > 120_000L) {
+                    return 0;
+                }
+            }
+            return port;
+        } catch (Exception ignored) {
+            try { Files.deleteIfExists(marker); } catch (IOException ignored2) {}
+            return 0;
+        }
+    }
+
+    private static void showWindow(
+            Path executable,
+            Path installDirectory,
+            URI address,
+            int port,
+            boolean skipInitialBrowserOpen,
+            CountDownLatch closed
+    ) {
         JFrame frame = new JFrame("건물주이야기");
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         Runnable exit = () -> {
@@ -141,7 +185,7 @@ public final class LocalGameLauncher {
             frame.dispose();
             closed.countDown();
         };
-        LocalGameUpdater.registerRuntime(executable, installDirectory, () -> SwingUtilities.invokeLater(exit));
+        LocalGameUpdater.registerRuntime(executable, installDirectory, port, () -> SwingUtilities.invokeLater(exit));
         frame.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent event) {
@@ -163,7 +207,9 @@ public final class LocalGameLauncher {
         frame.pack();
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
-        openBrowser(frame, address);
+        if (!skipInitialBrowserOpen) {
+            openBrowser(frame, address);
+        }
         checkForUpdatesAsync(frame, executable, installDirectory, status, updateButton, exit);
     }
 

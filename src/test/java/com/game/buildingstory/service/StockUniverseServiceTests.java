@@ -27,6 +27,7 @@ class StockUniverseServiceTests {
     @Test
     void addsPlayerCompanyOnlyAfterListingIsComplete() {
         when(riskProfileService.currentSpec(any(), any())).thenAnswer(invocation -> invocation.getArgument(1));
+        when(riskProfileService.currentSpecs(any(), any())).thenAnswer(invocation -> invocation.getArgument(1));
         when(npcListingRepository.findByPlayerAndStage(any(), any())).thenReturn(java.util.List.of());
         Player player = mock(Player.class);
         PlayerCompany company = mock(PlayerCompany.class);

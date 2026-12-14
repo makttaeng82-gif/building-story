@@ -37,6 +37,8 @@ public class OwnedSecretary {
     private Integer autoRepairsUsedInCooldown = 0;
     private Integer companyCareerMonths = 0;
     private Integer nextTrainDay = 1;
+    private Integer companyTrust;
+    private Integer lastCompanyTalkMonth;
 
     protected OwnedSecretary() {
     }
@@ -160,11 +162,11 @@ public class OwnedSecretary {
     }
 
     public int getCompanyProficiencyLevel() {
-        return Math.min(5, 1 + getCompanyCareerMonths() / 6);
+        return Math.min(5, 1 + getCompanyCareerMonths() / 12);
     }
 
     public int getNextCompanyProficiencyCareerMonths() {
-        return getCompanyProficiencyLevel() >= 5 ? 24 : getCompanyProficiencyLevel() * 6;
+        return getCompanyProficiencyLevel() >= 5 ? 48 : getCompanyProficiencyLevel() * 12;
     }
 
     public int getCompanyProficiencyMonthsRemaining() {
@@ -172,7 +174,7 @@ public class OwnedSecretary {
     }
 
     public void advanceCompanyCareerMonth() {
-        companyCareerMonths = Math.min(24, getCompanyCareerMonths() + 1);
+        companyCareerMonths = Math.min(48, getCompanyCareerMonths() + 1);
     }
 
     public boolean canAutoRepair(int elapsedDays) {
@@ -248,5 +250,21 @@ public class OwnedSecretary {
 
     public void assignTo(String city) {
         this.assignedCity = city;
+    }
+
+    public int getCompanyTrust() {
+        return companyTrust == null ? 50 : companyTrust;
+    }
+
+    public void addCompanyTrust(int delta) {
+        this.companyTrust = Math.max(0, Math.min(100, getCompanyTrust() + delta));
+    }
+
+    public boolean canCompanyTalkAt(int currentMarketMonth) {
+        return lastCompanyTalkMonth == null || currentMarketMonth - lastCompanyTalkMonth >= 2;
+    }
+
+    public void recordCompanyTalk(int currentMarketMonth) {
+        this.lastCompanyTalkMonth = currentMarketMonth;
     }
 }

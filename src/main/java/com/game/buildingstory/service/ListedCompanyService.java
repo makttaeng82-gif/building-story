@@ -41,16 +41,21 @@ public class ListedCompanyService {
 
     /** 기존 기업은 유지하고, 카탈로그에는 있지만 아직 없는 기업만 생성한다. */
     public void ensureCompaniesInitialized(Player player) {
-        Map<String, ListedCompany> companies = companiesByStockKey(player);
-        Map<String, Long> personalShares = ownedStockRepository.findByPlayer(player).stream()
-                .collect(Collectors.toMap(OwnedStock::getStockKey, OwnedStock::getQuantity));
-
-        stockCatalog.initial().stream()
+        Map<String, ListedCompany> companies = new java.util.HashMap<>(companiesByStockKey(player));
+        java.util.List<StockSpec> missing = stockCatalog.initial().stream()
                 .filter(stock -> !companies.containsKey(stock.key()))
-                .map(stock -> createInitialCompany(player, stock, personalShares.getOrDefault(stock.key(), 0L)))
-                .forEach(listedCompanyRepository::save);
+                .toList();
+        if (!missing.isEmpty()) {
+            Map<String, Long> personalShares = ownedStockRepository.findByPlayer(player).stream()
+                    .collect(Collectors.toMap(OwnedStock::getStockKey, OwnedStock::getQuantity));
+            for (StockSpec stock : missing) {
+                ListedCompany saved = listedCompanyRepository.save(
+                        createInitialCompany(player, stock, personalShares.getOrDefault(stock.key(), 0L)));
+                companies.put(saved.getStockKey(), saved);
+            }
+        }
 
-        listedCompanyRepository.findByPlayer(player).stream()
+        companies.values().stream()
                 .filter(company -> !company.isFinancialInitialized()
                         && stockCatalog.find(company.getStockKey()).isPresent())
                 .forEach(company -> initializeFinancialState(player, company));

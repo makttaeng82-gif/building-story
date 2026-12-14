@@ -56,6 +56,7 @@
     <link rel="stylesheet" href="/achievements.css?v=2">
     <link rel="stylesheet" th:if="${viewMode == 'city'}" href="/city.css?v=market-money-layout-v2">
     <link rel="stylesheet" href="/special-lease.css?v=3">
+    <link rel="stylesheet" href="/phone.css?v=1">
 </head>
 <body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' ? 'view-company' : 'view-city'))}"
       th:attr="data-player-paused=${screenPaused},data-elapsed-days=${player.elapsedDays},data-view-mode=${viewMode},
@@ -83,8 +84,8 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
             </div>
             <div class="status-card" th:if="${viewMode == 'company'}">
                 <span th:text="${companyTopMetrics[0].label}">기업 지표</span>
-                <strong class="money" th:text="${companyTopMetrics[0].value}">0원</strong>
-                <small class="status-subline" th:text="${companyTopMetrics[0].note}">설명</small>
+                <strong class="money" data-company-live-cash th:text="${companyTopMetrics[0].value}">0원</strong>
+                <small class="status-subline" th:classappend="${companyTopMetrics[0].tone}" th:text="${companyTopMetrics[0].note}">설명</small>
             </div>
             <div class="status-card" th:if="${viewMode != 'company'}">
                 <span>증권 예수금</span>
@@ -103,7 +104,9 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                         <button type="submit" class="inline-resign-btn" title="원할 때 퇴사하고 퇴직금을 수령합니다">퇴사</button>
                     </form>
                 </div>
-                <small class="status-subline" th:if="${!player.canResign()}" th:text="'퇴사 가능 D-' + ${player.daysUntilResignAvailable()}">퇴사 가능 D-30</small>
+                <small class="status-subline" th:if="${!player.canResign()}"
+                       th:attr="data-resign-countdown-prefix='퇴사 가능 ',data-resign-target-day=${player.getElapsedDays() + player.daysUntilResignAvailable()}"
+                       th:text="'퇴사 가능 D-' + ${player.daysUntilResignAvailable()}">퇴사 가능 D-30</small>
             </div>
             <div class="status-card" th:if="${viewMode == 'company'}">
                 <span th:text="${companyTopMetrics[2].label}">기업 지표</span>
@@ -138,13 +141,16 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                           th:attr="aria-hidden=${repeat ? 'true' : null}">
                         <em class="news-ticker-tag" th:text="${item.tag()}">속보</em>
                         <button th:if="${item.reportUrl() != null}" type="button" class="ticker-action" aria-haspopup="dialog"
-                                aria-controls="special-lease-dialog" th:attr="data-report-url=${item.reportUrl()},tabindex=${repeat ? -1 : null}"
+                                aria-controls="special-lease-dialog"
+                                th:attr="data-report-url=${item.reportUrl()},tabindex=${repeat ? -1 : null},data-ticker-countdown=${item.countdownKind()},data-ticker-prefix=${item.countdownPrefix()},data-ticker-target-day=${item.countdownTargetDay()}"
                                 th:text="${item.text()}">제안</button>
                         <form th:if="${item.city() != null}" method="post" action="/city">
                             <input type="hidden" name="city" th:value="${item.city()}">
                             <button type="submit" class="ticker-action" th:attr="tabindex=${repeat ? -1 : null}" th:text="${item.text()}">급매</button>
                         </form>
-                        <span th:if="${item.reportUrl() == null && item.city() == null}" th:text="${item.text()}">내용</span>
+                        <span th:if="${item.reportUrl() == null && item.city() == null}"
+                              th:attr="data-ticker-countdown=${item.countdownKind()},data-ticker-prefix=${item.countdownPrefix()},data-ticker-target-day=${item.countdownTargetDay()}"
+                              th:text="${item.text()}">내용</span>
                     </span>
                 </th:block>
             </div>
@@ -275,6 +281,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
     <dialog th:replace="~{fragments/workspace-navigation :: localUpdate}"></dialog>
     <dialog th:replace="~{fragments/workspace-navigation :: shortcuts}"></dialog>
     <div class="achievement-notices" data-achievement-notices role="status" aria-atomic="true"></div>
+    <div th:replace="~{fragments/main-phone :: phone}"></div>
 </div>
 
 <span hidden data-game-page-complete></span>

@@ -82,15 +82,16 @@ class CompanyIpoQualificationServiceTests {
         CompanyValuationSnapshot valuation = mock(CompanyValuationSnapshot.class);
         when(valuation.getEnterpriseValue()).thenReturn(CompanyIpoPolicy.MINIMUM_EQUITY_VALUE);
         CompanyDepartment strategy = mock(CompanyDepartment.class);
+        when(strategy.getDepartmentType())
+                .thenReturn(com.game.buildingstory.domain.CompanyDepartmentType.STRATEGY_FINANCE);
 
         when(listingRepository.findByCompany(company)).thenReturn(Optional.empty());
         when(quarterlyReportRepository.findByCompanyOrderByQuarterSequenceDesc(company))
                 .thenReturn(Collections.nCopies(CompanyIpoPolicy.MINIMUM_QUARTERLY_REPORTS, profitable));
         when(valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company))
                 .thenReturn(Optional.of(valuation));
-        when(departmentRepository.findByCompanyAndDepartmentType(
-                company, com.game.buildingstory.domain.CompanyDepartmentType.STRATEGY_FINANCE))
-                .thenReturn(Optional.of(strategy));
+        when(departmentRepository.findByCompanyOrderById(company))
+                .thenReturn(List.of(strategy));
         when(workforceService.departmentExpertise(
                 company, com.game.buildingstory.domain.CompanyDepartmentType.STRATEGY_FINANCE))
                 .thenReturn(CompanyIpoPolicy.MINIMUM_STRATEGY_EXPERTISE);
@@ -127,9 +128,8 @@ class CompanyIpoQualificationServiceTests {
                 .thenReturn(List.of(loss));
         when(valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company))
                 .thenReturn(Optional.empty());
-        when(departmentRepository.findByCompanyAndDepartmentType(
-                company, com.game.buildingstory.domain.CompanyDepartmentType.STRATEGY_FINANCE))
-                .thenReturn(Optional.empty());
+        when(departmentRepository.findByCompanyOrderById(company))
+                .thenReturn(List.of());
         when(incidentRepository.findByCompanyOrderByIdDesc(company)).thenReturn(List.of(incident));
 
         CompanyIpoQualification result = qualificationService.evaluate(company);

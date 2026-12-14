@@ -1,0 +1,1129 @@
+package com.game.buildingstory.service;
+
+import com.game.buildingstory.domain.CompanyDepartment;
+import com.game.buildingstory.domain.GameCalendar;
+import com.game.buildingstory.domain.Loan;
+import com.game.buildingstory.domain.OwnedBuilding;
+import com.game.buildingstory.domain.OwnedSecretary;
+import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.web.ImportantSchedule;
+import com.game.buildingstory.web.MainPageModelAssembler;
+import com.game.buildingstory.web.MoneyText;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 부동산 · 주식 · 기업 전 화면 공통 스마트폰 데이터 조립 서비스.
+ * 이미 로드된 메모리 데이터만 사용해 추가 SQL 0건(N+1 없음)으로 홈 화면·단체방·알림함·인터뷰·쇼케이스·지갑·스킨을 조립한다.
+ */
+@Service
+public class CompanyPhoneService {
+
+    private final MoneyText moneyText;
+
+    public CompanyPhoneService(MoneyText moneyText) {
+        this.moneyText = moneyText;
+    }
+
+    public record ChatMessage(
+            String speakerKey,
+            String speakerName,
+            String speakerRole,
+            String avatarPath,
+            String text,
+            String timeText
+    ) {}
+
+    public record ChatThread(
+            String topicTag,
+            List<ChatMessage> messages
+    ) {}
+
+    public record QuickApprovalItem(
+            String kind,
+            String badge,
+            String title,
+            String detail,
+            String actionLabel,
+            String actionUrl,
+            String paramName1,
+            String paramValue1,
+            String paramName2,
+            String paramValue2,
+            String navTarget
+    ) {}
+
+    public record AlertItem(
+            String badge,
+            String title,
+            String tone,
+            String href,
+            String city
+    ) {}
+
+    public record HomeBriefingItem(
+            String text,
+            String appLabel,
+            String targetApp,
+            String targetTab
+    ) {}
+
+    public record WalletItem(
+            String label,
+            String value,
+            String sub,
+            String href
+    ) {}
+
+    public record SkinItem(
+            String key,
+            String name,
+            String conditionText,
+            boolean unlocked
+    ) {}
+
+    public record InterviewChoice(String key, String label, String quote, String effectHint) {}
+
+    public record PressInterviewView(
+            boolean available,
+            boolean companyMode,
+            String rivalName,
+            String headline,
+            String reporterQuestion,
+            List<InterviewChoice> choices
+    ) {}
+
+    public record ShowcaseItem(
+            String badge,
+            String title,
+            String metric,
+            String chiefComment,
+            boolean achieved
+    ) {}
+
+    public record CalendarDayCell(
+            int day,
+            boolean blank,
+            boolean today,
+            boolean hasEvent,
+            String markerTitle
+    ) {}
+
+    public record CalendarEventItem(
+            String category,
+            String title,
+            String detail,
+            String ddayLabel,
+            String tone,
+            String href,
+            int sortDays
+    ) {}
+
+    public record CalendarView(
+            String monthTitle,
+            int todayDay,
+            List<CalendarDayCell> days,
+            List<CalendarEventItem> events
+    ) {}
+
+    public record UniversalInput(
+            Player player,
+            String viewMode,
+            boolean stockUnlocked,
+            boolean companyUnlocked,
+            List<OwnedBuilding> allOwnedBuildings,
+            List<Loan> loans,
+            long totalMonthlyRent,
+            List<OwnedSecretary> ownedSecretaries,
+            List<MainPageModelAssembler.NewsTickerItem> newsTickerItems,
+            List<ImportantSchedule.Item> importantScheduleItems,
+            CompanySecretaryAdvisorService.Context companyCtx,
+            int precomputedCompanyMaxHire,
+            Map<String, String> avatarBySecKey,
+            Map<String, String> nameBySecKey
+    ) {}
+
+    public record PhoneView(
+            String clockText,
+            String dateWeatherText,
+            String stageLabel,
+            boolean companyOperational,
+            int unreadBadgeCount,
+            int memberCount,
+            String memberKeysCsv,
+            String headerAvatarPath,
+            String chatTitle,
+            List<HomeBriefingItem> todayBriefings,
+            List<ChatThread> chatThreads,
+            List<AlertItem> realEstateAlerts,
+            List<AlertItem> stockAlerts,
+            List<QuickApprovalItem> quickApprovals,
+            PressInterviewView pressInterview,
+            List<ShowcaseItem> showcases,
+            List<WalletItem> walletItems,
+            List<SkinItem> skins,
+            CalendarView calendar,
+            String urgentReportText,
+            String assetSummaryText,
+            String pushPreviewTitle,
+            String pushPreviewSub,
+            String pushPreviewApp,
+            String pushPreviewTab,
+            Map<String, String> secretaryNames,
+            Map<String, String> secretaryAvatars,
+            Map<String, String> secretaryRoles
+    ) {}
+
+    public PhoneView buildUniversalPhoneView(UniversalInput in) {
+        if (in == null || in.player() == null) return null;
+        Player p = in.player();
+        boolean companyOp = in.companyCtx() != null && in.companyCtx().company() != null
+                && in.companyCtx().company().getTutorialStage().isOperational();
+        PlayerCompany company = companyOp ? in.companyCtx().company() : null;
+
+        int seed = Math.abs(p.getElapsedDays() * 13
+                + (company != null ? company.getMarketMonthsProcessed() * 31 : 7)
+                + (int) (p.getId() == null ? 1L : p.getId()));
+        int hour = 9 + Math.floorMod(seed, 10);
+        int minute = Math.floorMod(seed * 7, 60);
+        String ampm = hour < 12 ? "오전" : "오후";
+        int displayHour = hour > 12 ? hour - 12 : hour;
+        String clockText = String.format("%s %d:%02d", ampm, displayHour, minute);
+        String season = switch (p.getMonth()) {
+            case 3, 4, 5 -> "봄 · ☀️ 맑음";
+            case 6, 7, 8 -> "여름 · 🌤️ 쾌청";
+            case 9, 10, 11 -> "가을 · 🍁 선선";
+            default -> "겨울 · ❄️ 맑음";
+        };
+        String dateWeatherText = p.getCurrentDateText() + " · " + season;
+
+        Map<String, String> av = in.avatarBySecKey() == null ? Map.of() : in.avatarBySecKey();
+        Map<String, String> nm = in.nameBySecKey() == null ? Map.of() : in.nameBySecKey();
+
+        List<OwnedSecretary> hired = in.ownedSecretaries() == null ? List.of() : in.ownedSecretaries();
+        Map<String, String> roleBySecKey = new java.util.LinkedHashMap<>();
+        if (companyOp) {
+            roleBySecKey.put("secretary-1", "서비스운영");
+            roleBySecKey.put("secretary-2", "AI개발");
+            roleBySecKey.put("secretary-3", "영업마케팅");
+            roleBySecKey.put("secretary-4", "인사조직");
+            roleBySecKey.put("secretary-5", "전략재무");
+            roleBySecKey.put("secretary-6", "총괄");
+        } else {
+            for (OwnedSecretary os : hired) {
+                roleBySecKey.put(os.getSecretaryKey(), secRoleLabel(os.getSecretaryKey(), os));
+            }
+        }
+        List<String> activeSecKeys = companyOp
+                ? List.of("secretary-6", "secretary-2", "secretary-3", "secretary-1", "secretary-4", "secretary-5")
+                : hired.stream().map(OwnedSecretary::getSecretaryKey).distinct().toList();
+        int memberCount = activeSecKeys.size();
+        String memberKeysCsv = String.join(",", activeSecKeys);
+        String headerAvatar = !activeSecKeys.isEmpty()
+                ? av.getOrDefault(activeSecKeys.get(0), "/images/secretaries/" + activeSecKeys.get(0) + ".png")
+                : "";
+        String chatTitle = companyOp
+                ? "비서실 단체방 (" + memberCount + ")"
+                : (memberCount > 0 ? "부동산·투자 단체방 (" + memberCount + ")" : "비서실 단체방");
+
+        // 1) 알림함 분류 (부동산 / 주식 / 기업)
+        List<AlertItem> realEstateAlerts = new ArrayList<>();
+        List<AlertItem> stockAlerts = new ArrayList<>();
+        classifyTickerAlerts(in.newsTickerItems(), realEstateAlerts, stockAlerts);
+
+        // 2) 기업 빠른 결재함 (추가 SQL 0건!)
+        List<QuickApprovalItem> approvals = companyOp
+                ? buildQuickApprovalsZeroSql(in.companyCtx(), in.precomputedCompanyMaxHire())
+                : List.of();
+
+        // 3) 시점별 단체방 대화 (기업 개방 전: 배치 비서 기반 부동산/주식, 개방 후: 전 비서실)
+        List<ChatThread> chatThreads = companyOp
+                ? buildCompanyChatThreads(in.companyCtx(), av, nm, seed)
+                : buildPreCompanyChatThreads(in, hired, av, nm, seed);
+
+        // 4) 시점별 인터뷰 & 쇼케이스
+        PressInterviewView interview = companyOp
+                ? buildCompanyPressInterview(company, seed)
+                : buildPreCompanyPressInterview(p, in.allOwnedBuildings(), in.stockUnlocked(), seed);
+
+        long buildingValue = in.allOwnedBuildings().stream().mapToLong(OwnedBuilding::getMarketPrice).sum();
+        long loanRemain = in.loans().stream().mapToLong(Loan::remainingRepayment).sum();
+        long corpCash = company != null ? company.getCorporateCash() : 0L;
+        long totalAsset = Math.max(0L, p.getCash() + p.getSecuritiesCash() + buildingValue - loanRemain + corpCash);
+
+        List<ShowcaseItem> showcases = companyOp
+                ? buildCompanyShowcases(company, in.companyCtx())
+                : buildPreCompanyShowcases(p, in.allOwnedBuildings(), hired, in.stockUnlocked(), totalAsset);
+
+        // 5) 원터치 자산 지갑
+        List<WalletItem> walletItems = buildWalletItems(p, in.allOwnedBuildings(), in.totalMonthlyRent(),
+                totalAsset, company, in.stockUnlocked(), in.companyUnlocked());
+
+        // 6) 자산·상장 연동 스마트폰 케이스 스킨
+        boolean listed = companyOp && in.companyCtx().agmSchedule() != null
+                && !in.companyCtx().agmSchedule().scheduleLabel().contains("상장 후");
+        List<SkinItem> skins = List.of(
+                new SkinItem("midnight", "미드나잇 블랙", "기본 제공", true),
+                new SkinItem("titanium", "티타늄 실버", "총자산 10억 달성", totalAsset >= 1_000_000_000L),
+                new SkinItem("gold", "샴페인 골드", "총자산 100억 달성", totalAsset >= 10_000_000_000L),
+                new SkinItem("ceo-blackgold", "CEO 블랙골드", "기업 운영 개시 또는 상장", companyOp || listed)
+        );
+
+        // 7) 캘린더 (월간 미니 달력 + D-Day 타임라인, 추가 SQL 0건)
+        CalendarView calendar = buildCalendarView(p, companyOp, in.companyCtx(), in.loans(), in.importantScheduleItems());
+
+        // 8) 실용 퀵 질문용 실제 수치 브리핑
+        long vacantCount = in.allOwnedBuildings().stream().filter(b -> !b.isOccupied()).count();
+        long repairCount = in.allOwnedBuildings().stream().filter(OwnedBuilding::isRepairRequested).count();
+        String urgentReportText = buildUrgentReportText(companyOp, in.companyCtx(), approvals, vacantCount, repairCount,
+                realEstateAlerts.size(), stockAlerts.size());
+        String assetSummaryText = buildAssetSummaryText(p, in.allOwnedBuildings().size(), in.totalMonthlyRent(),
+                totalAsset, company);
+
+        // 8) 홈 화면 "오늘" 브리핑 위젯 + 닫힌 상태 미니 푸시 프리뷰
+        List<HomeBriefingItem> todayBriefings = buildTodayBriefings(
+                companyOp, memberCount, chatTitle, approvals, realEstateAlerts, stockAlerts, interview, p);
+
+        String pushTitle = null;
+        String pushSub = null;
+        String pushApp = "approvals";
+        String pushTab = companyOp ? "company" : "realestate";
+        if (!approvals.isEmpty()) {
+            pushTitle = "[기업 결재] " + approvals.get(0).title();
+            pushSub = approvals.get(0).detail();
+            pushTab = "company";
+        } else if (!stockAlerts.isEmpty() && ("stocks".equals(in.viewMode()) || in.stockUnlocked())) {
+            pushTitle = "[주식 속보] " + stockAlerts.get(0).badge();
+            pushSub = stockAlerts.get(0).title();
+            pushTab = "stock";
+        } else if (!realEstateAlerts.isEmpty()) {
+            pushTitle = "[부동산 소식] " + realEstateAlerts.get(0).badge();
+            pushSub = realEstateAlerts.get(0).title();
+            pushTab = "realestate";
+        }
+
+        int unreadBadge = approvals.size()
+                + (interview.companyMode() && interview.available() ? 1 : 0)
+                + Math.min(3, realEstateAlerts.size() + stockAlerts.size());
+
+        return new PhoneView(
+                clockText,
+                dateWeatherText,
+                companyOp ? "기업 경영 모드" : "부동산 · 투자 모드",
+                companyOp,
+                unreadBadge,
+                memberCount,
+                memberKeysCsv,
+                headerAvatar,
+                chatTitle,
+                todayBriefings,
+                chatThreads,
+                realEstateAlerts,
+                stockAlerts,
+                approvals,
+                interview,
+                showcases,
+                walletItems,
+                skins,
+                calendar,
+                urgentReportText,
+                assetSummaryText,
+                pushTitle,
+                pushSub,
+                pushApp,
+                pushTab,
+                Map.copyOf(nm),
+                Map.copyOf(av),
+                Map.copyOf(roleBySecKey)
+        );
+    }
+
+    private void classifyTickerAlerts(
+            List<MainPageModelAssembler.NewsTickerItem> items,
+            List<AlertItem> realEstateAlerts,
+            List<AlertItem> stockAlerts
+    ) {
+        if (items == null) return;
+        for (var it : items) {
+            String tag = it.tag() == null ? "소식" : it.tag();
+            boolean isStock = tag.contains("주식") || tag.contains("공모") || tag.contains("보유주")
+                    || tag.contains("예약") || tag.contains("상장");
+            if (isStock) {
+                if (stockAlerts.size() < 10) {
+                    stockAlerts.add(new AlertItem(tag, it.text(), it.tone(), "/main?view=stocks", null));
+                }
+            } else {
+                if (realEstateAlerts.size() < 10) {
+                    realEstateAlerts.add(new AlertItem(tag, it.text(), it.tone(),
+                            it.reportUrl() != null ? it.reportUrl() : "/main?view=city", it.city()));
+                }
+            }
+        }
+    }
+
+    private List<HomeBriefingItem> buildTodayBriefings(
+            boolean companyOp,
+            int memberCount,
+            String chatTitle,
+            List<QuickApprovalItem> approvals,
+            List<AlertItem> realEstateAlerts,
+            List<AlertItem> stockAlerts,
+            PressInterviewView interview,
+            Player p
+    ) {
+        List<HomeBriefingItem> list = new ArrayList<>();
+        if (!approvals.isEmpty()) {
+            list.add(new HomeBriefingItem(approvals.get(0).title(), "알림함", "approvals", "company"));
+        }
+        if (!stockAlerts.isEmpty()) {
+            list.add(new HomeBriefingItem(stockAlerts.get(0).title(), "주식", "approvals", "stock"));
+        }
+        if (!realEstateAlerts.isEmpty()) {
+            list.add(new HomeBriefingItem(realEstateAlerts.get(0).title(), "부동산", "approvals", "realestate"));
+        }
+        if (companyOp && interview.available()) {
+            list.add(new HomeBriefingItem("기자 긴급 인터뷰 질의 도착", "인터뷰", "interview", ""));
+        }
+        if (memberCount > 0) {
+            list.add(new HomeBriefingItem(chatTitle + " 새 메시지 도착", "메시지", "chat", ""));
+        }
+        if (list.size() < 4) {
+            list.add(new HomeBriefingItem("매물 시장 갱신 " + p.ddayText(p.offerRefreshDday()), "캘린더", "calendar", ""));
+        }
+        return list.size() > 4 ? list.subList(0, 4) : list;
+    }
+
+    private CalendarView buildCalendarView(
+            Player p,
+            boolean companyOp,
+            CompanySecretaryAdvisorService.Context companyCtx,
+            List<Loan> loans,
+            List<ImportantSchedule.Item> importantItems
+    ) {
+        int year = p.getYear();
+        int month = p.getMonth();
+        int today = p.getDay();
+        int daysInMonth = GameCalendar.daysInMonth(month);
+        int offerRefreshDday = Math.max(0, p.offerRefreshDday());
+        int offerRefreshDayInMonth = today + offerRefreshDday <= daysInMonth ? today + offerRefreshDday : -1;
+        int agmDayInMonth = -1;
+        if (companyOp && companyCtx != null && companyCtx.agmSchedule() != null && !companyCtx.agmSchedule().heldThisYear()) {
+            int agmD = companyCtx.agmSchedule().daysUntilOpen();
+            if (agmD >= 0 && today + agmD <= daysInMonth) {
+                agmDayInMonth = today + agmD;
+            }
+        }
+        int leadingBlanks = Math.floorMod(GameCalendar.elapsedDay(year, month, 1) - 1, 7);
+
+        List<CalendarDayCell> days = new ArrayList<>(leadingBlanks + daysInMonth);
+        for (int b = 0; b < leadingBlanks; b++) {
+            days.add(new CalendarDayCell(0, true, false, false, ""));
+        }
+        for (int d = 1; d <= daysInMonth; d++) {
+            List<String> marks = new ArrayList<>();
+            if (d == 1) marks.add(companyOp ? "월세·기업 월말 정산" : "월세 정산");
+            if (companyOp && d == 10) marks.add("기업 월중 현장 소식");
+            if (p.isEmployed() && d == 15) marks.add("직장 급여일");
+            if (d == 20) {
+                if (loans != null && !loans.isEmpty()) marks.add("대출 이자 납부");
+                if (companyOp) marks.add("기업 월중 경영 안건");
+            }
+            if (d == offerRefreshDayInMonth) marks.add("매물 시장 갱신");
+            if (d == agmDayInMonth) marks.add("정기 주주총회");
+            days.add(new CalendarDayCell(d, false, d == today, !marks.isEmpty(), String.join(" · ", marks)));
+        }
+
+        List<CalendarEventItem> events = new ArrayList<>();
+        if (importantItems != null) {
+            for (var it : importantItems) {
+                String tone = "urgent".equals(it.tone()) ? "danger" : ("soon".equals(it.tone()) ? "warn" : "info");
+                events.add(new CalendarEventItem(
+                        it.area(),
+                        it.title(),
+                        it.detail(),
+                        it.timing(),
+                        tone,
+                        it.href() == null || it.href().isBlank() ? "/main?view=city" : it.href(),
+                        parseDdaySortKey(it.timing())
+                ));
+            }
+        }
+        events.add(new CalendarEventItem(
+                "부동산",
+                "매물 시장 갱신",
+                "새로운 매물 목록이 갱신됩니다.",
+                p.ddayText(offerRefreshDday),
+                offerRefreshDday <= 2 ? "warn" : "info",
+                "/main?view=city",
+                offerRefreshDday
+        ));
+        int daysToNextMonth = (daysInMonth - today) + 1;
+        events.add(new CalendarEventItem(
+                companyOp ? "정산" : "부동산",
+                companyOp ? "월세 · 기업 월말 정산" : "다음 월세 정산일",
+                companyOp ? "매월 1일 임대 수익과 법인 월말 결산이 진행됩니다." : "매월 1일 보유 건물 월세가 입금됩니다.",
+                "D-" + daysToNextMonth,
+                daysToNextMonth <= 3 ? "warn" : "info",
+                companyOp ? "/main?view=company" : "/main?view=city",
+                daysToNextMonth
+        ));
+        if (p.isEmployed()) {
+            int daysToSalary = today <= 15 ? (15 - today) : (daysInMonth - today + 15);
+            events.add(new CalendarEventItem(
+                    "정산",
+                    "직장 월급날",
+                    "매월 15일 급여가 개인 현금으로 입금됩니다.",
+                    daysToSalary == 0 ? "오늘" : "D-" + daysToSalary,
+                    daysToSalary <= 3 ? "good" : "info",
+                    "/main?view=city",
+                    daysToSalary
+            ));
+        }
+        if (loans != null && !loans.isEmpty()) {
+            int daysToLoan = today <= 20 ? (20 - today) : (daysInMonth - today + 20);
+            events.add(new CalendarEventItem(
+                    "정산",
+                    "대출 이자 납부일",
+                    "보유 대출 " + loans.size() + "건의 월 상환이 진행됩니다.",
+                    daysToLoan == 0 ? "오늘" : "D-" + daysToLoan,
+                    daysToLoan <= 3 ? "warn" : "info",
+                    "/main?view=city",
+                    daysToLoan
+            ));
+        }
+        if (companyOp && companyCtx != null && companyCtx.agmSchedule() != null) {
+            var agm = companyCtx.agmSchedule();
+            int agmSort = agm.heldThisYear() ? 999 : (agm.windowOpen() ? 0 : Math.max(0, agm.daysUntilOpen()));
+            events.add(new CalendarEventItem(
+                    "기업",
+                    "제" + agm.fiscalYear() + "기 정기 주주총회",
+                    agm.heldThisYear() ? "올해 주주총회를 완료했습니다." : "설립 기념일 기준 정기 주주총회 일정입니다.",
+                    agm.scheduleLabel(),
+                    agm.windowOpen() ? "good" : "info",
+                    "/main?view=company",
+                    agmSort
+            ));
+        }
+        events.sort(java.util.Comparator.comparingInt(CalendarEventItem::sortDays));
+        return new CalendarView(year + "년 " + month + "월", today, days, events);
+    }
+
+    private int parseDdaySortKey(String timing) {
+        if (timing == null || timing.isBlank()) return 500;
+        if (timing.contains("오늘") || timing.contains("미상환") || timing.contains("개회") || timing.contains("긴급") || timing.contains("발생")) {
+            return 0;
+        }
+        int idx = timing.indexOf("D-");
+        if (idx >= 0) {
+            StringBuilder digits = new StringBuilder();
+            for (int i = idx + 2; i < timing.length(); i++) {
+                char ch = timing.charAt(i);
+                if (Character.isDigit(ch)) digits.append(ch);
+                else break;
+            }
+            if (!digits.isEmpty()) {
+                try { return Integer.parseInt(digits.toString()); } catch (NumberFormatException ignored) {}
+            }
+        }
+        return 500;
+    }
+
+    private List<WalletItem> buildWalletItems(
+            Player p,
+            List<OwnedBuilding> buildings,
+            long totalMonthlyRent,
+            long totalAsset,
+            PlayerCompany company,
+            boolean stockUnlocked,
+            boolean companyUnlocked
+    ) {
+        List<WalletItem> list = new ArrayList<>();
+        list.add(new WalletItem("추정 총자산", moneyText.format(totalAsset),
+                "개인현금 + 부동산 + 증권" + (company != null ? " + 법인현금" : ""), "/main?view=city"));
+        list.add(new WalletItem("개인 현금", moneyText.format(p.getCash()),
+                "현재 도시: " + p.getCurrentCity() + " · 보유 건물 " + buildings.size() + "채", "/main?view=city"));
+        list.add(new WalletItem("월세 합계", moneyText.format(totalMonthlyRent),
+                "운영비 차감 전 기준 · 부동산 화면 이동", "/main?view=city"));
+        if (stockUnlocked) {
+            list.add(new WalletItem("증권 예수금", moneyText.format(p.getSecuritiesCash()),
+                    "주식시장 시세·보유종목 바로가기", "/main?view=stocks"));
+        }
+        if (companyUnlocked && company != null) {
+            list.add(new WalletItem("법인 현금 (" + company.getCompanyName() + ")",
+                    moneyText.format(company.getCorporateCash()),
+                    "유료 이용자 " + String.format("%,d명", company.getPaidUsers()) + " · 기업 화면 이동",
+                    "/main?view=company"));
+        }
+        return list;
+    }
+
+    private String buildUrgentReportText(
+            boolean companyOp,
+            CompanySecretaryAdvisorService.Context ctx,
+            List<QuickApprovalItem> approvals,
+            long vacantCount,
+            long repairCount,
+            int reCount,
+            int stCount
+    ) {
+        List<String> parts = new ArrayList<>();
+        if (companyOp && !approvals.isEmpty()) {
+            parts.add("기업 긴급 결재 " + approvals.size() + "건(" + approvals.get(0).title() + ")");
+        }
+        if (companyOp && ctx != null && ctx.cloudUtilizationPercent() >= 88.0) {
+            parts.add("클라우드 가동률 " + Math.round(ctx.cloudUtilizationPercent()) + "% 포화 임박");
+        }
+        if (vacantCount > 0) parts.add("공실 건물 " + vacantCount + "채");
+        if (repairCount > 0) parts.add("수리 요청 " + repairCount + "건");
+        if (stCount > 0) parts.add("주식 속보 " + stCount + "건");
+        if (reCount > 0 && parts.size() < 3) parts.add("부동산 소식 " + reCount + "건");
+        if (parts.isEmpty()) {
+            return companyOp
+                    ? "현재 특별히 급한 경고는 없습니다! 부동산·주식·기업 모두 안정적으로 순항 중이에요 👍"
+                    : "현재 특별히 급한 경고는 없습니다! 보유 부동산과 투자 현황 모두 안정적으로 순항 중이에요 👍";
+        }
+        String honorific = companyOp ? "대표님" : "사장님";
+        return honorific + ", 지금 가장 먼저 챙기실 항목입니다 👉 " + String.join(" · ", parts) + ". 알림함 탭에서 바로 이동하실 수 있어요!";
+    }
+
+    private String buildAssetSummaryText(
+            Player p,
+            int buildingCount,
+            long totalMonthlyRent,
+            long totalAsset,
+            PlayerCompany company
+    ) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("오늘 기준 브리핑입니다! 추정 총자산 ").append(moneyText.format(totalAsset))
+                .append(", 개인 현금 ").append(moneyText.format(p.getCash()))
+                .append(", 보유 건물 ").append(buildingCount).append("채(월세 ").append(moneyText.format(totalMonthlyRent)).append(")");
+        if (p.getSecuritiesCash() > 0) {
+            sb.append(", 증권 예수금 ").append(moneyText.format(p.getSecuritiesCash()));
+        }
+        if (company != null) {
+            sb.append(", 법인 현금 ").append(moneyText.format(company.getCorporateCash()));
+        }
+        sb.append("입니다 📊");
+        return sb.toString();
+    }
+
+    private ChatMessage msg(
+            String secKey,
+            String role,
+            String text,
+            String time,
+            Map<String, String> avatars,
+            Map<String, String> names
+    ) {
+        String name = names.getOrDefault(secKey, role);
+        String avatar = avatars.getOrDefault(secKey, "/images/secretaries/" + secKey + ".png");
+        return new ChatMessage(secKey, name, role, avatar, text, time);
+    }
+
+    private String secRoleLabel(String secKey, OwnedSecretary owned) {
+        if (owned != null && owned.getAssignedCity() != null && !owned.getAssignedCity().isBlank()) {
+            return owned.getAssignedCity() + " 담당";
+        }
+        return "미배치 비서";
+    }
+
+    private String citySpotName(String city) {
+        return switch (city) {
+            case "청주" -> "청주 테크노폴리스·충북대 상권";
+            case "세종" -> "세종 정부청사·나성동 중심상권";
+            case "대전" -> "대전 둔산동·대덕연구단지";
+            case "부산" -> "부산 센텀시티·해운대·서면 상권";
+            case "인천" -> "인천 송도국제도시·청라지구";
+            case "서울" -> "서울 강남 테헤란로·여의도 핵심지";
+            default -> city + " 역세권 핵심 상권";
+        };
+    }
+
+    private String cityFlavorHighlight(String city) {
+        return switch (city) {
+            case "청주" -> "초기 수익률이 탄탄하고 공실 방어가 잘 되는 알짜 상권이라 현금흐름 쌓기 딱 좋아요";
+            case "세종" -> "공무원·공공기관 임차 수요가 꾸준해서 장기 임대 안정성이 전국 최고 수준이에요";
+            case "대전" -> "연구단지·교통 허브 배후 수요 덕분에 오피스와 상가 문의가 끊이지 않고 있습니다";
+            case "부산" -> "관광·해운·상업 수요가 함께 몰려서 성수기 상가 프리미엄이 확실히 붙고 있어요";
+            case "인천" -> "송도·공항 물류 배후 확장이 빨라서 시세 반등 탄력이 꽤 좋아 보입니다";
+            case "서울" -> "임대료 단가와 자산 가치 방어력이 압도적이라 랜드마크 매물 하나가 판도를 바꿉니다";
+            default -> "역세권 유동인구가 꾸준히 늘고 있어서 급매물 잡으면 수익률이 잘 나올 것 같아요";
+        };
+    }
+
+    /** 기업 개방 전: 현재 보유/배치된 비서들이 자기 담당 도시 기준으로 소식을 전하는 부동산·투자 단체방 */
+    private List<ChatThread> buildPreCompanyChatThreads(
+            UniversalInput in,
+            List<OwnedSecretary> hired,
+            Map<String, String> av,
+            Map<String, String> nm,
+            int seed
+    ) {
+        if (hired.isEmpty()) {
+            return List.of();
+        }
+
+        List<ChatThread> pool = new ArrayList<>();
+        Player p = in.player();
+        List<OwnedSecretary> assigned = hired.stream()
+                .filter(os -> os.getAssignedCity() != null && !os.getAssignedCity().isBlank())
+                .toList();
+        List<OwnedSecretary> unassigned = hired.stream()
+                .filter(os -> os.getAssignedCity() == null || os.getAssignedCity().isBlank())
+                .toList();
+
+        // 1) 배치된 도시별 실시간 건물 상태(공실/수리/특별임대) 보고 — 반드시 해당 도시 담당 비서가 보고
+        for (OwnedSecretary sec : assigned) {
+            String city = sec.getAssignedCity();
+            String key = sec.getSecretaryKey();
+            String role = city + " 담당";
+            List<OwnedBuilding> cityBuildings = in.allOwnedBuildings().stream()
+                    .filter(b -> city.equals(b.getCity()))
+                    .toList();
+            long cityVacant = cityBuildings.stream().filter(b -> !b.isOccupied()).count();
+            long cityRepair = cityBuildings.stream().filter(OwnedBuilding::isRepairRequested).count();
+            boolean citySpecialLease = cityBuildings.stream().anyMatch(b -> b.hasSpecialLeaseOffer(p.getElapsedDays()));
+
+            if (cityVacant > 0 || cityRepair > 0) {
+                List<ChatMessage> ms = new ArrayList<>();
+                ms.add(msg(key, role,
+                        "사장님, 제가 맡고 있는 " + city + " 현장에 공실 " + cityVacant + "채 · 수리 요청 " + cityRepair + "건 확인됐습니다! 방치하면 월세 손실이 커져요 🏢",
+                        "방금", av, nm));
+                OwnedSecretary peer = assigned.stream().filter(o -> !o.getSecretaryKey().equals(key)).findFirst().orElse(null);
+                if (peer != null) {
+                    ms.add(msg(peer.getSecretaryKey(), peer.getAssignedCity() + " 담당",
+                            city + " 쪽 바쁘시겠네요! 저는 " + peer.getAssignedCity() + " 건물들 먼저 점검해 둘 테니 사장님께서 " + city + "부터 챙겨주세요 🙌",
+                            "방금", av, nm));
+                }
+                pool.add(new ChatThread("🏢 " + city + " 공실 · 수리 긴급 보고", ms));
+            }
+            if (citySpecialLease) {
+                List<ChatMessage> ms = new ArrayList<>();
+                ms.add(msg(key, role,
+                        "사장님!! " + city + " 담당 건물에 우량 임차인 특별 임대 제안서가 날아왔어요 ✉️ 조건 꽤 괜찮아 보입니다!",
+                        "방금", av, nm));
+                ms.add(msg(key, role,
+                        city + " 화면이나 알림함 [부동산] 탭에서 제안서 바로 열어보시고 협상해 보세요!",
+                        "방금", av, nm));
+                pool.add(new ChatThread("✉️ " + city + " 특별 임대 제안 도착", ms));
+            }
+        }
+
+        // 2) 미배치 비서가 있으면 배치 요청 안내 스레드
+        if (!unassigned.isEmpty()) {
+            OwnedSecretary u0 = unassigned.get(0);
+            List<ChatMessage> ms = new ArrayList<>();
+            ms.add(msg(u0.getSecretaryKey(), "미배치 비서",
+                    "사장님, 저 아직 도시 배치 대기 중이에요! 도시 화면에서 저를 원하시는 도시에 배치해 주시면 바로 현장 임장 나가겠습니다 🏃‍♀️",
+                    "09:10", av, nm));
+            if (!assigned.isEmpty()) {
+                OwnedSecretary a0 = assigned.get(0);
+                ms.add(msg(a0.getSecretaryKey(), a0.getAssignedCity() + " 담당",
+                        "어서 오세요! 저는 " + a0.getAssignedCity() + " 맡고 있는데, 다른 도시에 배치되시면 서로 시세 정보 공유해요 😊",
+                        "09:12", av, nm));
+            }
+            pool.add(new ChatThread("📌 비서 도시 배치 대기 중", ms));
+        }
+
+        // 3) 각 배치 도시별 전담 비서의 생생한 현장 리포트 (도시마다 2종씩 생성)
+        List<ChatThread> rich = new ArrayList<>();
+        for (int idx = 0; idx < assigned.size(); idx++) {
+            OwnedSecretary sec = assigned.get(idx);
+            String city = sec.getAssignedCity();
+            String key = sec.getSecretaryKey();
+            String role = city + " 담당";
+            String spot = citySpotName(city);
+            String flavor = cityFlavorHighlight(city);
+            long ownedInCity = in.allOwnedBuildings().stream().filter(b -> city.equals(b.getCity())).count();
+
+            OwnedSecretary peer = assigned.size() > 1 ? assigned.get((idx + 1) % assigned.size()) : null;
+
+            // 도시 현장 시세/임장 브리핑
+            if (peer != null) {
+                String peerCity = peer.getAssignedCity();
+                rich.add(new ChatThread("🏙️ " + city + " 현장 임장 리포트", List.of(
+                        msg(key, role, "방금 " + spot + " 한 바퀴 돌고 왔습니다! " + flavor + " 🏙️", "09:20", av, nm),
+                        msg(peer.getSecretaryKey(), peerCity + " 담당",
+                                "오 " + city + " 분위기 좋네요! 저희 " + peerCity + " 쪽도 매물 호가 체크 중인데 급매 뜨면 바로 올릴게요 🔥", "09:22", av, nm),
+                        msg(key, role, "사장님, " + city + " 쪽 현재 보유 건물 " + ownedInCity + "채 관리 중이에요. 추가 매물이나 리모델링 타이밍도 계속 보고드릴게요 👍", "09:24", av, nm)
+                )));
+            } else {
+                rich.add(new ChatThread("🏙️ " + city + " 현장 임장 리포트", List.of(
+                        msg(key, role, "사장님, 방금 " + spot + " 임장 돌고 왔습니다! " + flavor + " 🏙️", "09:20", av, nm),
+                        msg(key, role, city + "에 보유하신 건물 " + ownedInCity + "채 시세·임차 동향 꼼꼼히 챙겨두고 있어요. 다른 도시에도 비서를 배치하시면 전국 비교도 같이 해드릴 수 있습니다 😊", "09:22", av, nm)
+                )));
+            }
+
+            // 도시별 상권·임차인·재개발/경매 수다
+            if (peer != null) {
+                String peerCity = peer.getAssignedCity();
+                rich.add(new ChatThread("🔨 " + city + " 경매 · 상권 동향", List.of(
+                        msg(key, role, city + " 법원 경매장 분위기 보고 왔는데, 요즘 " + spot + " 인근 물건은 경쟁이 꽤 치열하더라고요 😮", "11:05", av, nm),
+                        msg(peer.getSecretaryKey(), peerCity + " 담당",
+                                peerCity + " 쪽도 마찬가지예요! 그래도 사장님 눈썰미가 좋으셔서 시세보다 싸게 낙찰받으실 때가 많죠 ✨", "11:07", av, nm),
+                        msg(key, role, city + "에 괜찮은 경매나 재개발 호재 뜨면 알림함 [부동산] 탭으로 가장 먼저 띄워드리겠습니다 🏗️", "11:09", av, nm)
+                )));
+            } else {
+                rich.add(new ChatThread("🔨 " + city + " 경매 · 재개발 동향", List.of(
+                        msg(key, role, "사장님, " + city + " 인근 경매 매물과 재개발 추진 소식 계속 모니터링 중입니다 🔨", "11:05", av, nm),
+                        msg(key, role, "시세 대비 저평가 매물이나 호재가 뜨면 알림함 [부동산] 탭에서 바로 확인하실 수 있어요 🏗️", "11:07", av, nm)
+                )));
+            }
+        }
+
+        // 4) 복수 도시 비서 간 전국 시세 티키타카 (2명 이상 배치 시)
+        if (assigned.size() >= 2) {
+            OwnedSecretary a0 = assigned.get(0);
+            OwnedSecretary a1 = assigned.get(1);
+            OwnedSecretary a2 = assigned.size() >= 3 ? assigned.get(2) : a0;
+            String c0 = a0.getAssignedCity(), c1 = a1.getAssignedCity(), c2 = a2.getAssignedCity();
+
+            rich.add(new ChatThread("🗺️ " + c0 + " vs " + c1 + " 월세 수익 토크", List.of(
+                    msg(a0.getSecretaryKey(), c0 + " 담당", c0 + " 이번 달 임차인 문의가 꽤 많았어요! 월세 조정 살짝 올려볼까 고민 중입니다 👀", "10:30", av, nm),
+                    msg(a1.getSecretaryKey(), c1 + " 담당", "오 부럽네요! " + c1 + "은 대출 이자 대비 순수익 방어에 집중하고 있어요. 사장님 자산 커지는 속도가 장난 아니네요 🔥", "10:32", av, nm),
+                    msg(a2.getSecretaryKey(), c2 + " 담당", "저는 " + c2 + " 현장 지키면서 다음 투자처 리스트 추려둘게요. 사장님 파이팅입니다! 💪", "10:34", av, nm)
+            )));
+
+            rich.add(new ChatThread("☕ 전국 비서실 티타임", List.of(
+                    msg(a0.getSecretaryKey(), c0 + " 담당", c0 + " 임장 마치고 카페에서 잠깐 숨 돌리는 중이에요 ☕ 다들 현장 어떠세요?", "13:15", av, nm),
+                    msg(a1.getSecretaryKey(), c1 + " 담당", c1 + "도 오늘 날씨 좋아서 임장하기 딱이네요! 사장님 건물 월세 들어오는 날이 제일 뿌듯해요 ㅎㅎ", "13:17", av, nm),
+                    msg(a2.getSecretaryKey(), c2 + " 담당", "이 속도면 사장님 조만간 전국구 건물주 넘어 대기업 회장님 되시겠는데요? 미리 줄 서 있겠습니다 🙇", "13:19", av, nm)
+            )));
+        }
+
+        // 5) 주식 · 대출 · 공모주 공통 브리핑 (반드시 실제 보유 비서가 자기 직책으로 발언)
+        OwnedSecretary lead = !assigned.isEmpty() ? assigned.get(0) : hired.get(0);
+        OwnedSecretary sub = assigned.size() > 1 ? assigned.get(1) : (hired.size() > 1 ? hired.get(1) : null);
+        String leadKey = lead.getSecretaryKey(), leadRole = secRoleLabel(leadKey, lead);
+        String leadCity = lead.getAssignedCity() != null && !lead.getAssignedCity().isBlank() ? lead.getAssignedCity() : p.getCurrentCity();
+
+        rich.add(new ChatThread("📈 주식시장 · 분산투자 수다", sub != null
+                ? List.of(
+                        msg(sub.getSecretaryKey(), secRoleLabel(sub.getSecretaryKey(), sub),
+                                in.stockUnlocked() ? "오늘 주식시장 변동성이 꽤 크네요! 부동산 월세 여유분으로 우량주 분할매수 노려볼 만해요 👀" : "조금만 더 성장하시면 주식시장도 열리겠어요! 부동산 월세 기반 탄탄히 깔아두시죠 📈", "14:10", av, nm),
+                        msg(leadKey, leadRole,
+                                leadCity + " 월세 수익으로 현금흐름 지켜두고, 주식 속보는 알림함 [주식] 탭에서 챙기면 딱 좋습니다 ✨", "14:12", av, nm))
+                : List.of(
+                        msg(leadKey, leadRole,
+                                in.stockUnlocked() ? "사장님, " + leadCity + " 관리하면서 주식시장 속보도 함께 체크해 두고 있습니다! 공모주나 급락 반등 기회는 알림함 [주식] 탭을 봐주세요 📈"
+                                        : "사장님, " + leadCity + " 부동산 수익을 착실히 쌓으시면서 주식시장 개방 조건도 함께 노려보시죠! 📈", "14:10", av, nm))));
+
+        rich.add(new ChatThread("🏦 대출 · 레버리지 전략", sub != null
+                ? List.of(
+                        msg(leadKey, leadRole, leadCity + " 쪽 매물 보면서 대출 한도랑 월세 수익률 비교해 봤는데, 안전마진 남는 구간이 보이더라고요 🏦", "15:20", av, nm),
+                        msg(sub.getSecretaryKey(), secRoleLabel(sub.getSecretaryKey(), sub),
+                                "맞아요, 월세 합계가 대출 이자보다 넉넉하게 남도록 관리하면 레버리지 효과가 정말 강력합니다 👍", "15:22", av, nm))
+                : List.of(
+                        msg(leadKey, leadRole, "사장님, " + leadCity + " 매물 매입 시 은행 대출 한도와 월세 현금흐름을 함께 계산해 보시면 훨씬 안전하게 자산을 불리실 수 있어요 🏦", "15:20", av, nm))));
+
+        rich.add(new ChatThread("🎯 공모주 · 자산 확장 목표", sub != null
+                ? List.of(
+                        msg(sub.getSecretaryKey(), secRoleLabel(sub.getSecretaryKey(), sub),
+                                "공모주 청약 일정이나 특별임대 타이밍은 놓치면 진짜 아쉽더라고요! 알림함 수시로 확인해 주세요 🚀", "16:30", av, nm),
+                        msg(leadKey, leadRole,
+                                "네, 저도 " + leadCity + " 현장에서 중요한 소식 생기면 바로 사장님 폰으로 올려드리겠습니다 📱", "16:32", av, nm))
+                : List.of(
+                        msg(leadKey, leadRole, "사장님, " + leadCity + " 현장 소식이랑 주요 일정은 캘린더·알림함에 계속 정리해 두고 있습니다. 오늘도 파이팅이에요! 🚀", "16:30", av, nm))));
+
+        int total = rich.size();
+        int maxPick = Math.min(8, total);
+        for (int i = 0; i < maxPick; i++) {
+            pool.add(rich.get(Math.floorMod(seed + i, total)));
+        }
+        return pool;
+    }
+
+    /** 기업 개방 후: 6명 전 비서실 단체방 (기업 21+ 시나리오 + 부동산/주식 토크 통합) */
+    private List<ChatThread> buildCompanyChatThreads(
+            CompanySecretaryAdvisorService.Context ctx,
+            Map<String, String> av,
+            Map<String, String> nm,
+            int seed
+    ) {
+        PlayerCompany c = ctx.company();
+        String svc = c.getServiceName();
+        List<ChatThread> pool = new ArrayList<>();
+
+        if (ctx.cloudUtilizationPercent() >= 88.0) {
+            pool.add(new ChatThread("🚨 클라우드 포화 긴급", List.of(
+                    msg("secretary-1", "서비스운영", "다들 비상이에요!! 지금 " + ctx.cloudPlanName() + " 가동률이 " + Math.round(ctx.cloudUtilizationPercent()) + "% 찍었습니다 😱", "방금", av, nm),
+                    msg("secretary-3", "영업마케팅", "헉 방금 프로모션 터져서 가입자 몰리고 있는데 서버 버틸 수 있어요?!", "방금", av, nm),
+                    msg("secretary-5", "전략재무", "상위 클라우드나 자체망 증설 예산은 확보해 뒀습니다. 대표님 결재만 떨어지면 바로 올려요!", "방금", av, nm),
+                    msg("secretary-6", "총괄", "대표님, 지금 '연산 인프라' 확인 한 번만 부탁드립니다! 놓치면 유료 이용자 빠져나가요 🙏", "방금", av, nm)
+            )));
+        }
+        if (c.getTechnicalDebt() >= 30) {
+            pool.add(new ChatThread("🔧 기술부채 티키타카", List.of(
+                    msg("secretary-2", "AI개발", "하… 코드베이스 기술부채가 " + c.getTechnicalDebt() + "까지 쌓였어요. 개발팀장님 눈밑에 다크서클이 턱까지 내려왔습니다…", "10:12", av, nm),
+                    msg("secretary-1", "서비스운영", "저희 관제실도 배포할 때마다 심장이 쫄깃합니다 😭 이번 달엔 리팩토링 한 번 가시죠!", "10:13", av, nm),
+                    msg("secretary-3", "영업마케팅", "아 신기능 조금만 더 내고 정리하면 안 될까요? 고객사들이 눈 빠지게 기다리는데…", "10:14", av, nm),
+                    msg("secretary-6", "총괄", "두 분 또 시작이시네요 ㅎㅎ 대표님께서 판단해 주실 겁니다!", "10:15", av, nm)
+            )));
+        }
+        if (c.getIncidentFreeStreak() >= 3) {
+            pool.add(new ChatThread("🛡️ 무사고 " + c.getIncidentFreeStreak() + "개월 축하", List.of(
+                    msg("secretary-1", "서비스운영", "여러분!! 우리 서비스운영팀 무사고 " + c.getIncidentFreeStreak() + "개월 연속 달성했습니다!! 🎉", "11:05", av, nm),
+                    msg("secretary-3", "영업마케팅", "우와!! 덕분에 대기업 영업 미팅에서 '안정성 업계 최고'라고 자신 있게 말하고 있어요!", "11:06", av, nm),
+                    msg("secretary-4", "인사조직", "운영팀 야간 온콜조 간식 박스 쏴드려야겠네요 👏", "11:07", av, nm),
+                    msg("secretary-5", "전략재무", "무사고 보너스 브랜드 상승분 계산해 보니 간식비 10배는 뽑고 남습니다. 승인! 💳", "11:08", av, nm)
+            )));
+        }
+        if (ctx.agmSchedule() != null && ctx.agmSchedule().daysUntilOpen() <= 45 && !ctx.agmSchedule().heldThisYear()) {
+            pool.add(new ChatThread("🏛️ 정기 주주총회 준비", List.of(
+                    msg("secretary-5", "전략재무", "대표님, 제" + ctx.agmSchedule().fiscalYear() + "기 정기 주주총회가 코앞입니다! 기관투자자 질문 리스트 정리했어요.", "14:20", av, nm),
+                    msg("secretary-6", "총괄", "대표이사 사전 안건 상정해 두셨나요? 올해 회사 운영 기조를 정하는 중요한 자리예요.", "14:21", av, nm),
+                    msg("secretary-3", "영업마케팅", "주주님들 앞에서 우리 " + svc + " 성장세 시원하게 브리핑하시죠! 🔥", "14:22", av, nm)
+            )));
+        }
+
+        List<ChatThread> richPool = List.of(
+                new ChatThread("☕ 오전 커피 타임", List.of(
+                        msg("secretary-3", "영업마케팅", "다들 출근하셨나요? 오늘 사내 카페 신메뉴 아인슈페너 나왔대요 ☕", "09:04", av, nm),
+                        msg("secretary-2", "AI개발", "저는 방금 야근 끝나고 퇴근하려던 참인데… 아인슈페너 한 잔만 마시고 갈게요 🫠", "09:05", av, nm),
+                        msg("secretary-4", "인사조직", "헉 개발 비서님! 야근 수당이랑 대체휴가 바로 챙겨드릴게요, 무리하시면 안 돼요!", "09:06", av, nm),
+                        msg("secretary-6", "총괄", "대표님 오시면 오늘 커피 한 번 쏘시지 않을까요? ㅎㅎ", "09:07", av, nm)
+                )),
+                new ChatThread("🏢 건물주 & CEO 라이프", List.of(
+                        msg("secretary-5", "전략재무", "대표님 개인 부동산 월세랑 주식 배당까지 합치면 현금흐름이 정말 탄탄하시네요 🏢", "09:40", av, nm),
+                        msg("secretary-3", "영업마케팅", "건물주이자 AI 기업 CEO라니… 경제지 표지 모델 감이에요 진짜!", "09:42", av, nm),
+                        msg("secretary-6", "총괄", "부동산·주식·기업 세 축을 한 번에 보실 수 있게 스마트폰 알림함에 다 정리해 뒀습니다 📱", "09:43", av, nm)
+                )),
+                new ChatThread("🔥 경쟁사 도발 소식", List.of(
+                        msg("secretary-3", "영업마케팅", "여러분 방금 뉴스 보셨어요? 경쟁사 대표가 인터뷰에서 우리 " + svc + " 은근히 견제하던데요 😤", "11:20", av, nm),
+                        msg("secretary-2", "AI개발", "벤치마크 점수부터 보고 말씀하시라 하세요. 다음 업데이트 때 격차 더 벌려놓겠습니다 💻", "11:21", av, nm),
+                        msg("secretary-5", "전략재무", "노이즈 마케팅 효과로 오히려 우리 검색량이 늘었습니다. 나쁘지 않아요 😏", "11:22", av, nm),
+                        msg("secretary-6", "총괄", "대표님, '인터뷰' 앱에 기자 질의가 와 있습니다. 한 말씀 시원하게 해주시죠!", "11:23", av, nm)
+                )),
+                new ChatThread("🍱 점심 메뉴 전쟁", List.of(
+                        msg("secretary-4", "인사조직", "오늘 비서실 점심 뭐 드실래요? 초밥 vs 한우국밥 vs 마라탕!", "11:48", av, nm),
+                        msg("secretary-1", "서비스운영", "어제 장애 대응하느라 속 쓰려서 국밥 한 표요 🍲", "11:49", av, nm),
+                        msg("secretary-3", "영업마케팅", "미팅 전이라 마늘 안 들어간 초밥 가시죠 🍣", "11:50", av, nm),
+                        msg("secretary-5", "전략재무", "법인카드 점심 한도 여유 있습니다. 다 같이 오마카세는… 다음 흑자 때 가시죠 😅", "11:51", av, nm)
+                )),
+                new ChatThread("📈 주가 · 시장 체크", List.of(
+                        msg("secretary-5", "전략재무", "오늘 주식시장 테마 순환매가 꽤 빠르네요. 알림함 [주식] 탭에 주요 속보 올려뒀습니다 📈", "13:15", av, nm),
+                        msg("secretary-2", "AI개발", "우리 벤치마크 올라갈 때마다 업계에서도 관심 엄청 높아지는 게 느껴져요!", "13:17", av, nm),
+                        msg("secretary-6", "총괄", "대표님, 투자 타이밍 놓치지 않게 폰 지갑에서 바로 주식화면 점프하실 수 있어요!", "13:18", av, nm)
+                )),
+                new ChatThread("🎉 고객사 호평 후기", List.of(
+                        msg("secretary-3", "영업마케팅", "방금 B2B 고객사 담당자한테 연락 왔는데, 우리 " + svc + " 도입 후 업무 속도가 3배 빨라졌대요!! 🥳", "14:10", av, nm),
+                        msg("secretary-2", "AI개발", "오!! 지난번에 밤새서 튜닝한 추론 파이프라인 덕분인가 봐요! 뿌듯하네요 🥹", "14:11", av, nm),
+                        msg("secretary-1", "서비스운영", "응답 지연 120ms 밑으로 방어해 둔 보람이 있네요 💪", "14:12", av, nm)
+                )),
+                new ChatThread("🧑‍💻 핵심인재 스카우트 경보", List.of(
+                        msg("secretary-4", "인사조직", "헤드헌터들이 요즘 우리 핵심인재 링크드인에 자꾸 쪽지 보낸대요 👀", "15:10", av, nm),
+                        msg("secretary-2", "AI개발", "안 돼요!! 우리 팀장님 뺏기면 다음 세대 모델 일정 다 밀립니다 😱", "15:11", av, nm),
+                        msg("secretary-6", "총괄", "대표님, 퇴사위험 높은 핵심인재는 1:1 면담으로 미리 다독여 주시는 게 최고예요!", "15:12", av, nm)
+                )),
+                new ChatThread("🌙 퇴근 전 마무리", List.of(
+                        msg("secretary-6", "총괄", "오늘 하루도 모두 고생 많으셨습니다! 긴급 결재 건은 알림함 [기업] 탭에 정리해 두었어요.", "18:05", av, nm),
+                        msg("secretary-1", "서비스운영", "야간 관제 자동화 켜두고 퇴근합니다. 알림 울리면 바로 달려올게요 🫡", "18:06", av, nm),
+                        msg("secretary-3", "영업마케팅", "대표님도 푹 쉬세요! 내일도 대박 계약 따오겠습니다 ✨", "18:07", av, nm)
+                )),
+                new ChatThread("🏆 대표님 리더십 수다", List.of(
+                        msg("secretary-6", "총괄", "다들 대표님 결재 스타일 어떻게 보세요? 저는 위기 때 과감하게 결단하시는 게 진짜 멋지다고 생각해요.", "12:30", av, nm),
+                        msg("secretary-5", "전략재무", "숫자 감각이 정말 빠르시죠. 자금·손익표 올려드리면 핵심을 딱 짚으시더라고요.", "12:31", av, nm),
+                        msg("secretary-1", "서비스운영", "장애 터졌을 때 당황 안 하고 바로 대응 지시 내려주셔서 운영팀이 늘 믿고 따릅니다 👍", "12:32", av, nm),
+                        msg("secretary-4", "인사조직", "엇 대표님 단톡방 보고 계실지도 몰라요!! ㅋㅋ 다들 본심 들켰네요 🤭", "12:33", av, nm)
+                ))
+        );
+
+        int totalRich = richPool.size();
+        for (int i = 0; i < 6; i++) {
+            pool.add(richPool.get(Math.floorMod(seed + i * 2, totalRich)));
+        }
+        return pool;
+    }
+
+    /** 추가 SQL 0건 버전: 이미 로드된 ctx.loads()와 precomputedMaxHire만으로 빠른 결재함 조립 */
+    private List<QuickApprovalItem> buildQuickApprovalsZeroSql(
+            CompanySecretaryAdvisorService.Context ctx,
+            int maxHire
+    ) {
+        List<QuickApprovalItem> items = new ArrayList<>();
+        PlayerCompany c = ctx.company();
+        if (c.isOperationsSuspended()) {
+            items.add(new QuickApprovalItem("nav", "긴급", "법인 운영 중단 해소", "미지급 정산금을 해결해야 운영이 재개됩니다.",
+                    "재무 이동", null, null, null, null, null, "finance"));
+            return items;
+        }
+        if (ctx.hasActiveDilemma()) {
+            items.add(new QuickApprovalItem("dilemma", "결재", "경영 딜레마 안건 도착", "책상 위 긴급 결재 안건이 대기 중입니다.",
+                    "안건 열기", null, null, null, null, null, null));
+        }
+        if (ctx.agmSchedule() != null && ctx.agmSchedule().windowOpen()) {
+            items.add(new QuickApprovalItem("nav", "주총", "정기 주주총회 개회 가능", "설립 기념일 주총 개회 창이 열렸습니다.",
+                    "주총 이동", null, null, null, null, null, "finance:agm"));
+        }
+        int curMarketMonth = Math.max(1, c.getMarketMonthsProcessed());
+        if (c.canMediateCrossDeptAt(curMarketMonth)) {
+            items.add(new QuickApprovalItem("nav", "중재", "부서 간 의견 충돌 · CEO 중재 대기",
+                    "이번 달 부서 간 이견이 접수되었습니다. 결재 데스크에서 바로 중재할 수 있습니다.",
+                    "결재 데스크 →", null, null, null, null, null, "desk:conflict"));
+        }
+        items.add(new QuickApprovalItem("nav", "데스크", "CEO 결재 데스크 · 이슈·부서업무",
+                "실시간 시장 이슈 긴급 대응과 전 부서 월간 고유업무를 한 화면에서 결재합니다.",
+                "결재 데스크 →", null, null, null, null, null, "desk:issues"));
+        if (maxHire > 0 && ctx.departments() != null && ctx.loads() != null) {
+            for (CompanyDepartment dept : ctx.departments()) {
+                var load = ctx.loads().get(dept.getDepartmentType());
+                if (load != null && load.utilizationPercent() >= 105.0) {
+                    int deficit = Math.max(1, load.totalWorkload() - load.capacity());
+                    int rec = Math.min(maxHire, Math.max(1, (int) Math.ceil(deficit / 12.0)));
+                    items.add(new QuickApprovalItem("post", "과부하",
+                            dept.getDepartmentType().displayName() + " 즉시 증원 기안 (+" + rec + "명)",
+                            "가동률 " + Math.round(load.utilizationPercent()) + "% · 비서가 추천 증원 기안서를 작성했습니다.",
+                            "바로 결재 ✔", "/companies/workforce/quick-hire",
+                            "departmentType", dept.getDepartmentType().name(),
+                            "count", String.valueOf(rec), null));
+                }
+            }
+        }
+        if (ctx.financeView() != null) {
+            ctx.financeView().bonds().stream()
+                    .filter(CompanyFinanceService.BondView::refinanceable)
+                    .findFirst()
+                    .ifPresent(bond -> items.add(new QuickApprovalItem("post", "차환",
+                            "회사채 저금리 차환 기안 (" + bond.creditRating() + " → " + ctx.financeView().creditRating() + ")",
+                            "월 이자 부담을 즉시 절감할 수 있습니다.",
+                            "바로 차환 ✔", "/companies/finance/bonds/" + bond.id() + "/refinance",
+                            "maturityMonths", "24", null, null, null)));
+        }
+        if (ctx.coreEmployees() != null) {
+            ctx.coreEmployees().stream()
+                    .filter(e -> e.isActive() && e.getResignationRisk() >= 60)
+                    .findFirst()
+                    .ifPresent(emp -> items.add(new QuickApprovalItem("nav", "인재",
+                            emp.getName() + " 님 1:1 면담 필요 (위험 " + emp.getResignationRisk() + ")",
+                            emp.getDepartmentType().displayName() + " 핵심인재 이탈 방어가 시급합니다.",
+                            "부서 이동", null, null, null, null, null,
+                            switch (emp.getDepartmentType()) {
+                                case AI_DEVELOPMENT -> "development";
+                                case SALES_MARKETING -> "sales";
+                                case SERVICE_OPERATIONS -> "operations";
+                                case HR_ORGANIZATION -> "hr";
+                                case STRATEGY_FINANCE -> "finance";
+                            })));
+        }
+        return items;
+    }
+
+    private PressInterviewView buildPreCompanyPressInterview(
+            Player p,
+            List<OwnedBuilding> buildings,
+            boolean stockUnlocked,
+            int seed
+    ) {
+        List<String> headlines = List.of(
+                "부동산 경제지 특집: \"" + p.getUsername() + " 건물주, " + p.getCurrentCity() + "에서 어떻게 자산을 불렸나?\"",
+                stockUnlocked
+                        ? "투자 매거진 집중 조명: \"부동산과 주식을 동시에 굴리는 신흥 큰손 " + p.getUsername() + "\""
+                        : "주간 재테크 리포트: \"보유 건물 " + buildings.size() + "채 달성, 다음 투자처는 어디?\""
+        );
+        String headline = headlines.get(Math.floorMod(seed, headlines.size()));
+        String question = "사장님, 요즘 시장에서 주목받는 투자 비결을 독자들께 한 말씀 들려주실 수 있을까요? (기업 설립 후에는 매월 스탯·주가에 반영되는 공식 기자 인터뷰가 해금됩니다!)";
+        List<InterviewChoice> choices = List.of(
+                new InterviewChoice("RE_STEADY", "안정적인 월세 현금흐름이 핵심",
+                        "“무리한 투기보다 우량 입지와 꾸준한 월세 현금흐름을 지키는 게 정답입니다.”",
+                        "신중한 건물주 이미지 (기업 설립 후 공식 효과 해금)"),
+                new InterviewChoice("RE_BOLD", "과감한 레버리지와 타이밍",
+                        "“급매와 경매, 주식 저점 기회를 놓치지 않고 과감히 베팅한 덕분입니다.”",
+                        "공격적 큰손 이미지 (기업 설립 후 공식 효과 해금)")
+        );
+        return new PressInterviewView(false, false, "경제지 기자", headline, question, choices);
+    }
+
+    private PressInterviewView buildCompanyPressInterview(PlayerCompany c, int seed) {
+        int currentMonth = Math.max(1, c.getMarketMonthsProcessed());
+        boolean available = c.canAnswerPressInterviewAt(currentMonth) && !c.isOperationsSuspended();
+        String rival = switch (c.getStrategicPositioning()) {
+            case "FOUNDATION_MODEL" -> "프론티어AI";
+            case "MASS_PLATFORM" -> "모두AI";
+            case "ENTERPRISE_TRUST" -> "트러스트랩";
+            default -> List.of("프론티어AI", "모두AI", "트러스트랩").get(Math.floorMod(seed, 3));
+        };
+        List<String> headlines = List.of(
+                rival + " CEO, \"" + c.getCompanyName() + "의 성장은 일시적 거품일 뿐\" 공개 도발",
+                rival + ", 차세대 모델 티저 공개하며 \"" + c.getServiceName() + "을 반년 내 추월\" 장담",
+                "IT 경제지 긴급 질의: \"" + c.getCompanyName() + ", " + rival + "의 저가 공세에 어떻게 맞설 것인가?\""
+        );
+        String headline = headlines.get(Math.floorMod(seed, headlines.size()));
+        String question = "대표님, 방금 " + rival + " 측 발언이 보도되어 시장이 술렁이고 있습니다. 공식 코멘트 한 말씀 부탁드립니다!";
+        List<InterviewChoice> choices = List.of(
+                new InterviewChoice("BOLD_CHALLENGE", "정면 도발 맞받아치기",
+                        "“말이 아니라 다음 벤치마크와 제품으로 짓밟아 드리겠습니다.”",
+                        "마케팅 +2.5 · 브랜드 +0.8 (85 상한) · 주가 화제성 (+70~90bp · 분기 1회)"),
+                new InterviewChoice("CALM_CONFIDENCE", "여유로운 자신감 응수",
+                        "“경쟁사의 관심에 감사드립니다. 결국 고객과 안정성이 답할 것입니다.”",
+                        "브랜드 +1.2 · 안정성 +1 (85 상한) · 신뢰 공시 (+50~70bp · 분기 1회)"),
+                new InterviewChoice("TECH_TEASER", "차세대 신기술 티저 깜짝 공개",
+                        "“곧 공개할 차세대 모델 아키텍처가 업계의 판도를 바꿀 것입니다.”",
+                        "벤치마크 +2 · 마케팅 +1.5 (85 상한) · 기술주 호재 (+60bp · 분기 1회)")
+        );
+        return new PressInterviewView(available, true, rival, headline, question, choices);
+    }
+
+    private List<ShowcaseItem> buildPreCompanyShowcases(
+            Player p,
+            List<OwnedBuilding> buildings,
+            List<OwnedSecretary> hired,
+            boolean stockUnlocked,
+            long totalAsset
+    ) {
+        List<ShowcaseItem> list = new ArrayList<>();
+        boolean b1 = !buildings.isEmpty();
+        boolean b3 = buildings.size() >= 3;
+        boolean a10 = totalAsset >= 1_000_000_000L;
+        boolean a100 = totalAsset >= 10_000_000_000L;
+        boolean sec1 = !hired.isEmpty();
+
+        list.add(new ShowcaseItem("HOME", "첫 건물 매입", "보유 " + buildings.size() + "채",
+                b1 ? "첫 건물의 주인이 되셨습니다! 건물주 라이프의 시작이에요 🏢" : "매물 시장에서 첫 건물을 매입해 보세요!", b1));
+        list.add(new ShowcaseItem("PORTFOLIO", "멀티 건물주 (3채 보유)", "보유 " + buildings.size() + " / 3채",
+                b3 ? "이제 어엿한 멀티 건물주! 월세 파이프라인이 든든합니다 🎉" : "건물 3채 이상 보유 시 포트폴리오 배지가 열립니다.", b3));
+        list.add(new ShowcaseItem("TEAM", "첫 전담 비서 영입", "고용 " + hired.size() + "명",
+                sec1 ? "든든한 비서와 함께 단체방이 열렸습니다! 앞으로 잘 부탁드려요 🤝" : "비서를 영입하면 단체방과 자동 관리가 활성화됩니다.", sec1));
+        list.add(new ShowcaseItem("ASSET", "총자산 10억 돌파", "현재 " + moneyText.format(totalAsset),
+                a10 ? "10억 자산가 등극! 티타늄 실버 폰 스킨도 해금되었습니다 ✨" : "총자산 10억 달성 시 티타늄 스킨이 해금됩니다.", a10));
+        list.add(new ShowcaseItem("STOCK", "주식시장 개방", stockUnlocked ? "개방 완료" : "준비 중",
+                stockUnlocked ? "부동산과 주식을 넘나드는 멀티 투자자가 되셨습니다 📈" : "성장 조건을 채워 주식시장을 개방해 보세요.", stockUnlocked));
+        list.add(new ShowcaseItem("WEALTH", "총자산 100억 돌파", "현재 " + moneyText.format(totalAsset),
+                a100 ? "100억 클럽 입성!! 샴페인 골드 폰 스킨이 해금되었습니다 🏆" : "총자산 100억 달성 시 샴페인 골드 스킨이 해금됩니다.", a100));
+        return list;
+    }
+
+    private List<ShowcaseItem> buildCompanyShowcases(PlayerCompany c, CompanySecretaryAdvisorService.Context ctx) {
+        List<ShowcaseItem> list = new ArrayList<>();
+        boolean paid500k = c.getPaidUsers() >= 500_000L;
+        boolean paid1m = c.getPaidUsers() >= 1_000_000L;
+        boolean gen2 = c.getModelGeneration() >= 2;
+        boolean streak6 = c.getIncidentFreeStreak() >= 6;
+        boolean global = c.getGlobalBranchCount() >= 1;
+        boolean listed = ctx.agmSchedule() != null && !ctx.agmSchedule().scheduleLabel().contains("상장 후");
+
+        list.add(new ShowcaseItem("MODEL", "차세대 모델 " + c.getModelVersionLabel(),
+                "벤치마크 " + c.getPrototypeBenchmark() + "점",
+                gen2 ? "대표님! 새 세대 모델 런칭 쇼케이스가 대성공이었어요!" : "제품 개선으로 v2.0 차세대 런칭을 노려보세요!", gen2));
+        list.add(new ShowcaseItem("USERS", "유료 이용자 50만 돌파",
+                String.format("현재 %,d명", c.getPaidUsers()),
+                paid500k ? "50만 유료 고객 돌파! 이제 명실상부한 대형 AI 플랫폼입니다 🎉" : "50만 유료 이용자 달성 시 대형 성장 축포가 열립니다.", paid500k));
+        list.add(new ShowcaseItem("MEGA", "밀리언 유료 플랫폼 (100만)",
+                String.format("현재 %,d명", c.getPaidUsers()),
+                paid1m ? "유료 이용자 100만 명!! 전 직원이 기립박수를 치고 있습니다 🏆" : "마케팅과 인프라 확장으로 100만 고지에 도전하세요.", paid1m));
+        list.add(new ShowcaseItem("SRE", "무사고 6개월 연속 스트릭",
+                c.getIncidentFreeStreak() > 0 ? "현재 " + c.getIncidentFreeStreak() + "개월 연속" : "무사고 운영 시작",
+                streak6 ? "운영팀의 철통 방어로 6개월 무사고 신화를 썼습니다 🛡️" : "안정성을 지켜 무사고 6개월 기록을 세워보세요.", streak6));
+        list.add(new ShowcaseItem("GLOBAL", "글로벌 해외 거점 진출",
+                c.getGlobalBranchCount() + " / 4 거점 개설",
+                global ? "서울을 넘어 글로벌 무대에 깃발을 꽂았습니다 ✈️" : "성장기업 달성 후 도쿄·실리콘밸리 지사를 열어보세요.", global));
+        list.add(new ShowcaseItem("IPO", "코스닥/거래소 상장(IPO)",
+                listed ? "상장사 운영 중" : "상장 준비 전",
+                listed ? "상장 종을 울리던 날의 감동, 아직도 생생합니다 대표님! 🎊" : "기업공개(IPO)로 자본시장의 주인공이 되어보세요.", listed));
+        return list;
+    }
+}

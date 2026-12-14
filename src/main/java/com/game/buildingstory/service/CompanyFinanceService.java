@@ -34,6 +34,7 @@ import java.util.Set;
 public class CompanyFinanceService {
     private static final Set<Integer> DIVIDEND_RATES = Set.of(0, 10, 25, 50);
     private static final Set<Integer> BOND_ISSUE_OPTIONS = Set.of(5, 10);
+    private static final Set<Integer> BOND_MATURITY_OPTIONS = Set.of(12, 24, 36);
 
     private final PlayerRepository playerRepository;
     private final PlayerCompanyRepository companyRepository;
@@ -196,10 +197,170 @@ public class CompanyFinanceService {
         return "외부투자는 IPO 기능과 함께 다시 제공될 예정입니다. 현재 자본조달은 회사채만 가능합니다.";
     }
 
+    /** 비상장 스타트업 단계에서 시리즈 A / B 외부 투자를 유치한다 (지분 10% 신주 발행 + VC 성향 시너지). */
+    @Transactional
+    public String raiseSeriesFunding(long playerId, String investorType) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) {
+            return "플레이어 정보를 찾을 수 없습니다.";
+        }
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null || !company.getTutorialStage().isOperational()) {
+            return "운영 중인 기업만 외부 투자를 유치할 수 있습니다.";
+        }
+        if (company.isOperationsSuspended()) {
+            return "운영중단 상태에서는 외부 투자를 유치할 수 없습니다.";
+        }
+        if (listingBenefitService.isListed(company)) {
+            return "상장 완료 후에는 시리즈 외부 투자를 유치할 수 없습니다.";
+        }
+        int round = company.getSeriesFundingRound();
+        if (round >= 2) {
+            return "시리즈 A·B 외부 투자를 모두 완료했습니다.";
+        }
+        long valuation = valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company)
+                .map(CompanyValuationSnapshot::getEnterpriseValue)
+                .filter(v -> v > 0)
+                .orElse(Math.max(500_000_000_000L, Math.round(company.getPaidInCapital() * 1.5)));
+        long raisedCash = Math.max(50_000_000_000L, Math.round(valuation * 0.10 / 100_000_000.0) * 100_000_000L);
+        long newShares = Math.max(1L, Math.round(company.getIssuedShares() / 9.0));
+        if (company.getPlayerShares() * 100.0 / (company.getIssuedShares() + newShares) < 51.0) {
+            return "투자 유치 후 경영권(51% 이상)을 유지할 수 없어 진행할 수 없습니다.";
+        }
+        String roundLabel = round == 0 ? "시리즈 A" : "시리즈 B";
+        String vcLabel;
+        String synergyText;
+        switch (investorType) {
+            case "TECH_VC" -> {
+                vcLabel = "딥테크 전문 VC";
+                synergyText = "벤치마크 +10 · 연산효율 +3";
+                company.applyDilemmaOutcome(10, 0, 0, 0, 3, 0, 1.5, 0.0);
+            }
+            case "GROWTH_VC" -> {
+                vcLabel = "글로벌 그로스 VC";
+                synergyText = "브랜드 +4.0 · 마케팅 +10.0";
+                company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, 4.0, 10.0);
+            }
+            case "INFRA_VC" -> {
+                vcLabel = "인프라 전략 투자사";
+                synergyText = "안정성 +4 · 기술부채 -4";
+                company.applyDilemmaOutcome(0, 4, 2, 0, 0, -4, 1.0, 0.0);
+            }
+            default -> {
+                return "유효하지 않은 투자사 성향입니다.";
+            }
+        }
+        if (!cashLedgerService.deposit(
+                company,
+                "series-funding:r" + (round + 1) + ":" + player.getElapsedDays(),
+                CompanyCashFlowType.FINANCING,
+                roundLabel + " 외부 투자 유치 (" + vcLabel + ")",
+                raisedCash
+        )) {
+            return "외부 투자 입금 처리에 실패했습니다.";
+        }
+        company.issueExternalShares(newShares);
+        company.advanceSeriesFundingRound();
+        newsService.recordCustomCompanyNews(
+                company,
+                "series-funding-r" + (round + 1),
+                com.game.buildingstory.domain.CompanyNewsCategory.FINANCE,
+                company.getCompanyName() + ", " + roundLabel + " 투자 유치 성공 (" + vcLabel + ")",
+                vcLabel + "로부터 신주 10% 발행 조건으로 법인 자금을 조달했습니다. (" + synergyText + ")",
+                "투자 공시",
+                StockNewsDirection.POSITIVE,
+                100
+        );
+        return roundLabel + " 투자 유치 완료 · 조달금 +" + String.format("%,d원", raisedCash)
+                + " · " + synergyText + " · 플레이어 지분 " + String.format("%.1f%%", company.getPlayerOwnershipPercent());
+    }
+
+    @Transactional(readOnly = true)
+    public SeriesFundingView seriesFundingView(PlayerCompany company) {
+        boolean listed = listingBenefitService.isListed(company);
+        int round = company.getSeriesFundingRound();
+        long valuation = valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company)
+                .map(CompanyValuationSnapshot::getEnterpriseValue)
+                .filter(v -> v > 0)
+                .orElse(Math.max(500_000_000_000L, Math.round(company.getPaidInCapital() * 1.5)));
+        long estimatedCash = Math.max(50_000_000_000L, Math.round(valuation * 0.10 / 100_000_000.0) * 100_000_000L);
+        long newShares = Math.max(1L, Math.round(company.getIssuedShares() / 9.0));
+        boolean preservesControl = company.getPlayerShares() * 100.0 / (company.getIssuedShares() + newShares) >= 51.0;
+        boolean available = !listed && !company.isOperationsSuspended() && round < 2 && preservesControl;
+        String roundLabel = round == 0 ? "시리즈 A" : (round == 1 ? "시리즈 B" : "유치 완료");
+        return new SeriesFundingView(available, listed, round, roundLabel, estimatedCash);
+    }
+
+    public record SeriesFundingView(
+            boolean available,
+            boolean listed,
+            int completedRounds,
+            String nextRoundLabel,
+            long estimatedRaiseAmount
+    ) {}
+
+    public record CreditProfile(String rating, int baseAnnualRateBps, String summary) {}
+
+    public CreditProfile evaluateCreditProfile(
+            PlayerCompany company,
+            List<CompanyQuarterlyReport> reports,
+            long essentialMonthlyCost,
+            long enterpriseValue
+    ) {
+        boolean listed = listingBenefitService.isListed(company);
+        boolean profitable = !reports.isEmpty() && reports.getFirst().getNetIncome() > 0;
+        long cash = company.getCorporateCash();
+        long debt = outstandingPrincipal(company);
+        double debtRatio = enterpriseValue > 0 ? (debt * 100.0 / enterpriseValue) : 0.0;
+        boolean strongCash = essentialMonthlyCost <= 0 || cash >= Math.multiplyExact(essentialMonthlyCost, 12L);
+        boolean fairCash = essentialMonthlyCost <= 0 || cash >= Math.multiplyExact(essentialMonthlyCost, 6L);
+        boolean lowCash = essentialMonthlyCost > 0 && cash < Math.multiplyExact(essentialMonthlyCost, 3L);
+
+        if (company.getUnpaidSettlementAmount() > 0 || lowCash) {
+            return new CreditProfile("BB", 920, "현금 여력 부족 · 고금리 조달 구간 (연 9.2%)");
+        }
+        if (listed && profitable && strongCash && debtRatio <= 5.0) {
+            return new CreditProfile("AAA", 480, "최우량 상장사 · 최저 금리 조달 (연 4.8%)");
+        }
+        if ((listed || profitable) && fairCash && debtRatio <= 8.0) {
+            return new CreditProfile("AA", 560, "우량 신용등급 · 저금리 회사채 발행 (연 5.6%)");
+        }
+        if (!profitable && !reports.isEmpty()) {
+            return new CreditProfile("BBB", 780, "적자 구간 · 보수적 금리 적용 (연 7.8%)");
+        }
+        return new CreditProfile("A", 660, "안정 신용등급 · 표준 회사채 금리 (연 6.6%)");
+    }
+
+    private int annualRateBpsForMaturity(int baseAnnualRateBps, int maturityMonths) {
+        int adj = switch (maturityMonths) {
+            case 12 -> -60;
+            case 36 -> 60;
+            default -> 0;
+        };
+        return Math.max(350, baseAnnualRateBps + adj);
+    }
+
+    private long monthlyInterestForRate(long principal, int annualRateBps) {
+        return Math.max(1L, Math.round(principal * (annualRateBps / 10_000.0) / 12.0));
+    }
+
     @Transactional
     public String issueBond(long playerId, int valuationPercent) {
+        return issueBond(playerId, valuationPercent, 24, 0L);
+    }
+
+    @Transactional
+    public String issueBond(long playerId, int valuationPercent, int maturityMonths) {
+        return issueBond(playerId, valuationPercent, maturityMonths, 0L);
+    }
+
+    @Transactional
+    public String issueBond(long playerId, int valuationPercent, int maturityMonths, long essentialMonthlyCost) {
         if (!BOND_ISSUE_OPTIONS.contains(valuationPercent)) {
             return "회사채 발행비율은 5% 또는 10%여야 합니다.";
+        }
+        if (!BOND_MATURITY_OPTIONS.contains(maturityMonths)) {
+            return "회사채 만기는 12개월, 24개월, 36개월 중 선택해야 합니다.";
         }
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
@@ -216,23 +377,29 @@ public class CompanyFinanceService {
         if (issueAmount <= 0 || outstandingPrincipal(company) + issueAmount > cap) {
             return "회사채 원금 합계는 최근 기업가치의 10%를 넘을 수 없습니다.";
         }
+        var reports = quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company);
+        CreditProfile credit = evaluateCreditProfile(company, reports, essentialMonthlyCost, valuation.getEnterpriseValue());
+        int annualRateBps = annualRateBpsForMaturity(credit.baseAnnualRateBps(), maturityMonths);
         int periodIndex = periodIndex(player);
-        long monthlyInterest = listingBenefitService.monthlyBondInterest(company, issueAmount);
+        long monthlyInterest = monthlyInterestForRate(issueAmount, annualRateBps);
         CompanyBond bond = bondRepository.save(new CompanyBond(
                 company,
                 issueAmount,
                 monthlyInterest,
                 periodIndex,
-                periodIndex + 24
+                periodIndex + maturityMonths,
+                credit.rating(),
+                annualRateBps
         ));
         cashLedgerService.deposit(
                 company,
                 "bond:" + bond.getId() + ":issue",
                 CompanyCashFlowType.FINANCING,
-                "회사채 발행",
+                "회사채 발행 (" + credit.rating() + " · " + maturityMonths + "개월)",
                 issueAmount
         );
-        return "회사채 발행 완료 · " + issueAmount + "원";
+        return String.format("회사채 발행 완료 · 등급 %s · 연 %.1f%% · %d개월 만기 · %d원",
+                credit.rating(), annualRateBps / 100.0, maturityMonths, issueAmount);
     }
 
     @Transactional
@@ -242,8 +409,8 @@ public class CompanyFinanceService {
         if (company.isOperationsSuspended()) {
             return "기업 운영중단 중에는 채권을 상환할 수 없습니다.";
         }
-        CompanyBond bond = bondRepository.findById(bondId).orElseThrow();
-        if (!bond.getCompany().getId().equals(company.getId())
+        CompanyBond bond = bondRepository.findById(bondId).orElse(null);
+        if (bond == null || !bond.getCompany().getId().equals(company.getId())
                 || bond.getStatus() != CompanyBondStatus.ACTIVE) {
             return "중도상환 가능한 회사채가 아닙니다.";
         }
@@ -258,6 +425,80 @@ public class CompanyFinanceService {
         }
         bond.repay();
         return "회사채 원금 전액 상환 완료";
+    }
+
+    /** 활성 회사채 원금의 50%를 조기 상환하고 월 이자 부담을 절반으로 줄인다. */
+    @Transactional
+    public String partialRepayBond(long playerId, long bondId) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
+        if (company.isOperationsSuspended()) {
+            return "기업 운영중단 중에는 채권을 부분 상환할 수 없습니다.";
+        }
+        CompanyBond bond = bondRepository.findById(bondId).orElse(null);
+        if (bond == null || !bond.getCompany().getId().equals(company.getId())
+                || bond.getStatus() != CompanyBondStatus.ACTIVE
+                || bond.getPrincipal() < 200_000_000L) {
+            return "50% 부분 상환이 가능한 회사채가 아닙니다.";
+        }
+        long halfPrincipal = bond.getPrincipal() / 2L;
+        if (!cashLedgerService.withdraw(
+                company,
+                "bond:" + bond.getId() + ":partial:" + bond.getPrincipal(),
+                CompanyCashFlowType.FINANCING,
+                "회사채 50% 부분 조기상환",
+                halfPrincipal
+        )) {
+            return "부분 상환에 필요한 법인 현금이 부족합니다.";
+        }
+        bond.partialRepay(halfPrincipal);
+        return "회사채 50% 부분 상환 완료 · 잔여 원금 " + bond.getPrincipal() + "원 · 월 이자 절감";
+    }
+
+    /** 현재 개선된 신용등급 금리로 기존 고금리 회사채를 차환(리파이낸싱)한다. */
+    @Transactional
+    public String refinanceBond(long playerId, long bondId, int newMaturityMonths) {
+        return refinanceBond(playerId, bondId, newMaturityMonths, 0L);
+    }
+
+    @Transactional
+    public String refinanceBond(long playerId, long bondId, int newMaturityMonths, long essentialMonthlyCost) {
+        if (!BOND_MATURITY_OPTIONS.contains(newMaturityMonths)) {
+            return "차환 만기는 12개월, 24개월, 36개월 중 선택해야 합니다.";
+        }
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
+        if (company.isOperationsSuspended()) {
+            return "기업 운영중단 중에는 회사채를 차환할 수 없습니다.";
+        }
+        CompanyBond bond = bondRepository.findById(bondId).orElse(null);
+        if (bond == null || !bond.getCompany().getId().equals(company.getId())
+                || bond.getStatus() != CompanyBondStatus.ACTIVE) {
+            return "차환 가능한 활성 회사채가 아닙니다.";
+        }
+        var valuation = valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company);
+        var reports = quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company);
+        long ev = valuation.map(CompanyValuationSnapshot::getEnterpriseValue).orElse(0L);
+        CreditProfile credit = evaluateCreditProfile(company, reports, essentialMonthlyCost, ev);
+        int newAnnualRateBps = annualRateBpsForMaturity(credit.baseAnnualRateBps(), newMaturityMonths);
+        if (newAnnualRateBps > bond.getAnnualRateBps() - 30) {
+            return "현재 신용등급 금리가 기존 채권 대비 0.3%p 이상 낮을 때만 차환할 수 있습니다.";
+        }
+        long fee = Math.max(10_000_000L, bond.getPrincipal() * 5L / 1000L);
+        if (!cashLedgerService.withdraw(
+                company,
+                "bond:" + bond.getId() + ":refi:" + newAnnualRateBps + ":" + periodIndex(player),
+                CompanyCashFlowType.FINANCING,
+                "회사채 차환 수수료",
+                fee
+        )) {
+            return "차환 수수료를 지급할 법인 현금이 부족합니다.";
+        }
+        long oldMonthly = bond.getMonthlyInterest();
+        long newMonthly = monthlyInterestForRate(bond.getPrincipal(), newAnnualRateBps);
+        bond.refinance(newMonthly, periodIndex(player) + newMaturityMonths, credit.rating(), newAnnualRateBps);
+        return String.format("회사채 차환 완료 · 등급 %s · 연 %.1f%% · 월 이자 %d원 절감",
+                credit.rating(), newAnnualRateBps / 100.0, Math.max(0L, oldMonthly - newMonthly));
     }
 
     @Transactional(readOnly = true)
@@ -301,23 +542,51 @@ public class CompanyFinanceService {
     @Transactional(readOnly = true)
     public FinanceView view(PlayerCompany company, long essentialMonthlyCost) {
         PlayerCompany managedCompany = companyRepository.findById(company.getId()).orElseThrow();
-        var valuation = valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(managedCompany);
-        var reports = quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(managedCompany);
+        var valuation = CompanyReadCache.forCompany(managedCompany.getId(), "latestValuation",
+                () -> valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(managedCompany));
+        var reports = CompanyReadCache.forCompany(managedCompany.getId(), "quarterlyReportsAll",
+                () -> quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(managedCompany));
         int currentPeriodIndex = periodIndex(managedCompany.getPlayer());
-        var bonds = bondRepository.findByCompanyOrderByIdDesc(managedCompany).stream()
-                .map(bond -> new BondView(
-                        bond.getId(),
-                        bondStatusText(bond.getStatus()),
-                        bond.getPrincipal(),
-                        bond.getMonthlyInterest(),
-                        Math.max(0, bond.getMaturityPeriodIndex() - currentPeriodIndex),
-                        bond.getStatus() == CompanyBondStatus.ACTIVE
-                )).toList();
-        DividendPolicy dividendPolicy = dividendPolicy(managedCompany, reports, essentialMonthlyCost);
         long enterpriseValue = valuation.map(CompanyValuationSnapshot::getEnterpriseValue).orElse(0L);
+        CreditProfile credit = evaluateCreditProfile(managedCompany, reports, essentialMonthlyCost, enterpriseValue);
+        int current24RateBps = annualRateBpsForMaturity(credit.baseAnnualRateBps(), 24);
+        var allBonds = bondRepository.findByCompanyOrderByIdDesc(managedCompany);
+        var visibleBonds = new java.util.ArrayList<CompanyBond>();
+        int repaidShown = 0;
+        for (CompanyBond b : allBonds) {
+            if (b.getStatus() == CompanyBondStatus.ACTIVE || b.getStatus() == CompanyBondStatus.DEFAULTED) {
+                visibleBonds.add(b);
+            } else if (repaidShown < 10) {
+                visibleBonds.add(b);
+                repaidShown++;
+            }
+        }
+        var bonds = visibleBonds.stream()
+                .map(bond -> {
+                    boolean active = bond.getStatus() == CompanyBondStatus.ACTIVE;
+                    boolean partialOk = active && bond.getPrincipal() >= 200_000_000L;
+                    boolean refiOk = active && current24RateBps <= bond.getAnnualRateBps() - 30;
+                    long refiMonthly = monthlyInterestForRate(bond.getPrincipal(), current24RateBps);
+                    long refiFee = Math.max(10_000_000L, bond.getPrincipal() * 5L / 1000L);
+                    return new BondView(
+                            bond.getId(),
+                            bondStatusText(bond.getStatus()),
+                            bond.getPrincipal(),
+                            bond.getMonthlyInterest(),
+                            Math.max(0, bond.getMaturityPeriodIndex() - currentPeriodIndex),
+                            active,
+                            bond.getCreditRating(),
+                            String.format("연 %.1f%%", bond.getAnnualRateBps() / 100.0),
+                            partialOk,
+                            refiOk,
+                            refiMonthly,
+                            refiFee
+                    );
+                }).toList();
+        DividendPolicy dividendPolicy = dividendPolicy(managedCompany, reports, essentialMonthlyCost);
         long remainingBondCapacity = Math.max(0, enterpriseValue * 10 / 100 - outstandingPrincipal(managedCompany));
         List<BondOption> bondOptions = BOND_ISSUE_OPTIONS.stream().sorted()
-                .map(percent -> bondOption(managedCompany, enterpriseValue, remainingBondCapacity, percent))
+                .map(percent -> bondOption(managedCompany, enterpriseValue, remainingBondCapacity, percent, current24RateBps))
                 .toList();
         return new FinanceView(
                 valuation.orElse(null),
@@ -331,6 +600,9 @@ public class CompanyFinanceService {
                 bondOptions,
                 listingBenefitService.isListed(managedCompany),
                 listingBenefitService.bondMonthlyInterestBasisPoints(managedCompany),
+                credit.rating(),
+                credit.summary(),
+                String.format("연 %.1f%%", credit.baseAnnualRateBps() / 100.0),
                 dividendPolicy.decisionPending(),
                 dividendPolicy.positiveDividendAvailable(),
                 dividendPolicy.period(),
@@ -430,10 +702,11 @@ public class CompanyFinanceService {
             PlayerCompany company,
             long enterpriseValue,
             long remainingCapacity,
-            int percent
+            int percent,
+            int annualRateBps
     ) {
         long principal = enterpriseValue * percent / 100;
-        return new BondOption(percent, principal, listingBenefitService.monthlyBondInterest(company, principal),
+        return new BondOption(percent, principal, monthlyInterestForRate(principal, annualRateBps),
                 principal > 0 && principal <= remainingCapacity);
     }
 
@@ -558,8 +831,9 @@ public class CompanyFinanceService {
     }
 
     private List<CompanyBond> outstandingBonds(PlayerCompany company) {
-        return bondRepository.findByCompanyAndStatusInOrderByIdAsc(
-                company, List.of(CompanyBondStatus.ACTIVE, CompanyBondStatus.DEFAULTED));
+        return CompanyReadCache.forCompany(company.getId(), "outstandingBonds",
+                () -> bondRepository.findByCompanyAndStatusInOrderByIdAsc(
+                        company, List.of(CompanyBondStatus.ACTIVE, CompanyBondStatus.DEFAULTED)));
     }
 
     private boolean hasMaturedUnpaidBond(PlayerCompany company) {
@@ -619,6 +893,9 @@ public class CompanyFinanceService {
             List<BondOption> bondOptions,
             boolean listedBenefitsActive,
             int bondMonthlyInterestBasisPoints,
+            String creditRating,
+            String creditSummary,
+            String baseAnnualRateText,
             boolean dividendPending,
             boolean positiveDividendAvailable,
             String dividendPeriod,
@@ -651,7 +928,13 @@ public class CompanyFinanceService {
             long principal,
             long monthlyInterest,
             int remainingMonths,
-            boolean repayable
+            boolean repayable,
+            String creditRating,
+            String annualRateText,
+            boolean partialRepayable,
+            boolean refinanceable,
+            long refinanceNewMonthlyInterest,
+            long refinanceFee
     ) {
     }
 

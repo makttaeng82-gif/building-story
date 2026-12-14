@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 주식 가격 캔들 이력 저장소다.
@@ -17,6 +18,12 @@ import java.util.Optional;
  */
 public interface StockPriceHistoryRepository extends JpaRepository<StockPriceHistory, Long> {
     boolean existsByPlayerAndStockKey(Player player, String stockKey);
+
+    @Query("select distinct history.stockKey from StockPriceHistory history where history.player = :player")
+    Set<String> findDistinctStockKeysByPlayer(@Param("player") Player player);
+
+    @Query("select history.stockKey, count(history) from StockPriceHistory history where history.player = :player group by history.stockKey")
+    List<Object[]> countByPlayerGroupedByStockKey(@Param("player") Player player);
 
     long countByPlayer(Player player);
 

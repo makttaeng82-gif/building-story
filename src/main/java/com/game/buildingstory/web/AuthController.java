@@ -26,7 +26,10 @@ public class AuthController {
     }
 
     @GetMapping("/login")
-    public String login() {
+    public String login(@RequestParam(required = false) String loggedOut, org.springframework.ui.Model model) {
+        if ("1".equals(loggedOut) || "true".equalsIgnoreCase(loggedOut)) {
+            model.addAttribute("loggedOut", true);
+        }
         return "login";
     }
 
@@ -56,9 +59,8 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
+    public String logout(HttpSession session) {
         session.invalidate();
-        redirectAttributes.addFlashAttribute("loggedOut", true);
-        return "redirect:/login";
+        return "redirect:/login?loggedOut=1";
     }
 }

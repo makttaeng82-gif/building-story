@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="extra">
+    <details id="info-start" class="panel info-section collapsible-panel" data-collapsible-key="info-start">
+        <summary class="info-section-summary"><span><b>게임 시작과 공통 조작</b><small>시간·화면·자산 구분·저장·도움말 사용법</small></span></summary>
+        <div class="info-guide-block">
+            <h3>시간과 진행</h3>
+            <dl class="info-rule-grid">
+                <div><dt>1일</dt><dd>기본 1배속에서 약 5초입니다. 화면의 배속 버튼으로 2배속을 켜고 끌 수 있습니다.</dd></div>
+                <div><dt>일시정지</dt><dd>팝업·인터뷰·주주총회·경매·주문 확인창이 열리면 시간이 멈춥니다. 결정을 끝내고 진행 상태를 확인하세요.</dd></div>
+                <div><dt>자동 저장</dt><dd>진행 상황은 게임 폴더의 data 영역에 자동 저장됩니다. 별도의 수동 저장 버튼은 없습니다.</dd></div>
+                <div><dt>월간 흐름</dt><dd>매월 1일에는 부동산 월세·관리 평판·비서 급여·기업 결산이 처리됩니다. 개인 급여일 등 화면에 표시되는 날짜 이벤트도 함께 확인하세요.</dd></div>
+                <div><dt>시간 일시정지 중</dt><dd>팝업을 닫기 전에는 다음 날로 넘어가지 않습니다. 중요한 선택을 놓치지 않도록 팝업 내용을 끝까지 읽으세요.</dd></div>
+            </dl>
+        </div>
+        <div class="info-guide-block">
+            <h3>세 가지 자금</h3>
+            <dl class="info-rule-grid">
+                <div><dt>개인 현금</dt><dd>부동산 구매·생활비·증권 입금·기업 출자에 쓰는 개인 자금입니다.</dd></div>
+                <div><dt>법인 현금</dt><dd>기업 운영 자금입니다. 개인 현금과 분리되며, 기업의 매출·비용·투자·차입·배당이 이 계좌에서 움직입니다.</dd></div>
+                <div><dt>증권 예수금</dt><dd>주식 매수와 수수료에 쓰는 증권계좌 현금입니다. 개인 현금에서 입금하고 다시 출금할 수 있으며, 입출금 창이 열린 동안 시간이 정지됩니다.</dd></div>
+                <div><dt>자산 흐름</dt><dd>월세·운영비·대출이자·급여 등 반복 현금 흐름을 한 화면에서 확인합니다. 실제 입금 내역과 예상 금액은 구분해서 표시됩니다.</dd></div>
+            </dl>
+        </div>
+        <div class="info-guide-block">
+            <h3>도움말 사용법</h3>
+            <dl class="info-rule-grid">
+                <div><dt>검색</dt><dd>상단 검색창에 단어를 입력하면 제목과 본문이 일치하는 항목만 남습니다. 예: 월세, 배당, 채용, 주총, 해외.</dd></div>
+                <div><dt>목차</dt><dd>상단 목차를 누르면 해당 도움말이 펼쳐지고 그 위치로 이동합니다.</dd></div>
+                <div><dt>접기/펼치기</dt><dd>각 항목 제목을 누르면 접거나 펼칠 수 있습니다. 모바일에서는 화면 폭에 맞춰 목차가 줄바꿈됩니다.</dd></div>
+                <div><dt>기준 시점</dt><dd>가격·월세·종목·비서 목록은 현재 게임 데이터 기준입니다. 확률·효과는 이후 밸런스 조정으로 달라질 수 있습니다.</dd></div>
+            </dl>
+        </div>
+    </details>
+
+    <details id="info-property-advanced" class="panel info-section collapsible-panel" data-collapsible-key="info-property-advanced">
+        <summary class="info-section-summary"><span><b>부동산 심화</b><small>도시 해금·장기 보유·월세 조정·반전세·노후·리모델링·재개발·특별임대·경매</small></span></summary>
+        <div class="info-guide-block">
+            <h3>도시와 건물 슬롯 해금</h3>
+            <p class="company-control-note">도시의 1호 건물이 열리면 해당 도시에 진입할 수 있습니다. 아래 표는 각 도시 1~4호 건물이 열리는 평판입니다. 칭호·해금 표의 도시/슬롯 열과 같은 기준입니다.</p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>도시</th><th>1호</th><th>2호</th><th>3호</th><th>4호</th></tr></thead>
+                    <tbody>
+                    <tr><td>청주</td><td>기본 해금</td><td>40</td><td>90</td><td>190</td></tr>
+                    <tr><td>세종</td><td>375</td><td>600 (퇴사 필요)</td><td>900</td><td>1,275</td></tr>
+                    <tr><td>대전</td><td>1,725</td><td>2,250</td><td>2,850</td><td>3,600</td></tr>
+                    <tr><td>부산</td><td>4,500</td><td>5,625</td><td>6,750</td><td>8,250</td></tr>
+                    <tr><td>인천</td><td>10,125</td><td>12,000</td><td>14,250</td><td>16,875</td></tr>
+                    <tr><td>서울</td><td>19,500</td><td>22,500</td><td>26,250</td><td>31,500</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="company-control-note">평판 37,500은 최종 칭호 구간입니다. 일부 구간은 퇴사 상태가 추가로 필요하며, 정확한 조건은 ‘칭호와 해금 조건’ 표에서 확인할 수 있습니다.</p>
+        </div>
+        <div class="info-guide-block">
+            <h3>정부지원과 장기 보유</h3>
+            <dl class="info-rule-grid">
+                <div><dt>지원금</dt><dd>도시 첫 진입 시 1회 지급. 청주 3,000만원·세종 1억 5,000만원·대전 4억원·부산 10억원·인천 25억원·서울 100억원.</dd></div>
+                <div><dt>지원금 회수</dt><dd>지원받은 건물을 구매 후 365일 이내에 매도하면 정부지원금이 매도 정산에서 회수됩니다.</dd></div>
+                <div><dt>1년 보유</dt><dd>매도수수료 -20%, 세입자 퇴거확률 -3%p.</dd></div>
+                <div><dt>2년 보유</dt><dd>매도수수료 -30%, 월세 +5%, 세입자 퇴거확률 -3%p.</dd></div>
+                <div><dt>매도 비용</dt><dd>기본 매각가의 1%입니다. 장기 보유 할인과 대출원금 상환액이 함께 반영됩니다.</dd></div>
+                <div><dt>매수 비용</dt><dd>실제 구매가의 1.5%를 별도 지출합니다. 현금·대출 구매 모두 동일합니다.</dd></div>
+            </dl>
+        </div>
+        <div class="info-guide-block">
+            <h3>월세 조정</h3>
+            <dl class="info-rule-grid">
+                <div><dt>범위</dt><dd>기준 월세의 -20%부터 +20%까지 5% 단위로 조정합니다.</dd></div>
+                <div><dt>쿨타임</dt><dd>입주 건물의 월세를 바꾸면 30일 동안 다시 조정할 수 없습니다.</dd></div>
+                <div><dt>입주 영향</dt><dd>월세를 낮추면 입주확률이 오르고, 올리면 입주확률이 내려갑니다.</dd></div>
+                <div><dt>퇴거 영향</dt><dd>월세를 올리면 퇴거확률이 오르고, 낮추면 퇴거확률이 내려갑니다. 계약 중인 세입자에게도 적용됩니다.</dd></div>
+                <div><dt>계약 월세</dt><dd>입주 시점의 조정률이 계약 월세로 고정되며, 이후 조정은 갱신·신규 입주부터 반영됩니다.</dd></div>
+            </dl>
+        </div>
+        <div class="info-guide-block">
+            <h3>반전세(보증금) 모드</h3>
+            <dl class="info-rule-grid">
+                <div><dt>설정 조건</dt><dd>공실 건물에서만 설정할 수 있습니다. 입주·특별임대·계약이 있는 동안에는 바꿀 수 없습니다.</dd></div>
+                <div><dt>보증금</dt><dd>건물 시세의 15%를 보증금으로 보유합니다. 세입자 퇴거 시 보증금이 반환됩니다.</dd></div>
+                <div><dt>월세</dt><dd>반전세 계약은 일반 월세보다 40% 낮은 월세를 받습니다.</dd></div>
+                <div><dt>퇴거 예고</dt><dd>반전세 세입자의 퇴거는 15일 전 예고가 발생합니다. 예고 기간이 끝나면 공실이 됩니다.</dd></div>
+                <div><dt>현금 흐름</dt><dd>보증금은 보유 중 현금처럼 다시 쓸 수 없고, 퇴거 시에만 돌아옵니다. 월세는 낮지만 공실 위험과 초기 보증금 부담을 함께 봐야 합니다.</dd></div>
+            </dl>
+        </div>
+        <div class="info-guide-block">
+            <h3>노후·수리·리모델링·재개발</h3>
+            <dl class="info-rule-grid">
+                <div><dt>노후 단계</dt><dd>구매 또는 마지막 리모델링 후 1년마다 1단계씩 올라 최대 3단계입니다.</dd></div>
+                <div><dt>노후 영향</dt><dd>단계마다 수리요청 확률 +3%p, 수리비 +10%가 적용됩니다.</dd></div>
+                <div><dt>리모델링</dt><dd>노후 1단계부터 Lv.1~3까지 가능합니다. 단계마다 월세 +5%, 가치 +5%가 붙고 노후 진행이 처음부터 다시 시작됩니다.</dd></div>
+                <div><dt>Lv.3 이후</dt><dd>추가 리모델링 대신 유지보수 공사로 노후를 되돌립니다.</dd></div>
+                <div><dt>재개발</dt><dd>재개발은 3단계 장기 이벤트입니다. 추진위원회·건설사 수주·안전진단 보류·승인·취소 등의 단계가 진행되며, 단계에 따라 건물 가치와 월세 보너스가 달라집니다. 모든 재개발이 성공하는 것은 아닙니다.</dd></div>
+                <div><dt>매도 주의</dt><dd>특별임대·재개발·반전세 계약이 있는 건물은 매도 시 위약금·보증금 반환·진행 조건을 확인해야 합니다.</dd></div>
+            </dl>
+        </div>
+        <div class="info-guide-block">
+            <h3>특별임대</h3>
+            <dl class="info-rule-grid">
+                <div><dt>제안 시점</dt><dd>매월 일정 확률로 15일간 유효한 특별임대 제안이 발생합니다. 공실이 5건 이상이면 제안 확률이 높아집니다.</dd></div>
+                <div><dt>임차 유형</dt><dd>기업·컨설팅·스타트업 유형이 있으며 유형별로 제시 월세와 협상 여지가 다릅니다.</dd></div>
+                <div><dt>협상</dt><dd>최대 3라운드까지 월세·계약기간·선납 조건을 협상합니다. 상대가 수용하지 않으면 거절될 수 있습니다.</dd></div>
+                <div><dt>계약 조건</dt><dd>기준 월세의 60~130% 범위에서 계약이 만들어지며, 선납 0~2개월 조건이 붙을 수 있습니다.</dd></div>
+                <div><dt>부대 효과</dt><dd>특별임대는 일반 세입자보다 노후를 빠르게 진행시킬 수 있고, 계약 중 매도 시 위약금이 발생합니다.</dd></div>
+                <div><dt>갱신</dt><dd>만료 시 일정 확률로 갱신 제안이 발생합니다. 갱신 여부와 조건을 확인하세요.</dd></div>
+            </dl>
+        </div>
+        <div class="info-guide-block">
+            <h3>경매</h3>
+            <dl class="info-rule-grid">
+                <div><dt>발생</dt><dd>해금된 도시에서 주기적으로 경매가 열립니다. 시장가보다 낮게 낙찰받을 수도 있지만 경쟁이 붙으면 가격이 올라갑니다.</dd></div>
+                <div><dt>진행</dt><dd>경매사와 경쟁 입찰자의 대화로 진행됩니다. 시작가는 시장가의 일정 비율이며, 라운드마다 입찰·관망을 선택합니다.</dd></div>
+                <div><dt>관망</dt><dd>경매당 1회만 가능하며, 최고가일 때는 관망할 수 없습니다.</dd></div>
+                <div><dt>포기</dt><dd>경매를 포기하면 평판 -10이 적용됩니다. 섣부른 입찰보다 여유 현금과 대출 한도를 먼저 확인하세요.</dd></div>
+                <div><dt>낙찰</dt><dd>낙찰가와 취득 비용이 즉시 정산됩니다. 낙찰 후 취소는 없으며, 대출 한도·현금 부족을 미리 확인해야 합니다.</dd></div>
+            </dl>
+        </div>
+        <div class="info-guide-block">
+            <h3>임대·관리 핵심 요약</h3>
+            <dl class="info-rule-grid">
+                <div><dt>입주</dt><dd>매월 두 번 판정합니다. 기본 입주확률 35%, 입주 후 45일간 일반 퇴거 보호가 적용됩니다.</dd></div>
+                <div><dt>퇴거</dt><dd>매월 두 번 판정합니다. 기본 퇴거확률 18%이며 보호기간·장기보유·월세 조정·반전세 예고가 반영됩니다.</dd></div>
+                <div><dt>수리요청</dt><dd>입주 건물을 대상으로 매월 두 번 판정합니다. 기본 10%이며 노후 단계마다 +3%p, 수리비는 기준 시가의 0.1%에 노후 할증이 붙습니다.</dd></div>
+                <div><dt>방치</dt><dd>수리요청을 2개월 이상 방치하고 퇴거 보호가 끝나면 세입자가 퇴거합니다.</dd></div>
+                <div><dt>관리직원</dt><dd>서울 해금 후 비서 6명을 모두 고용하면 도시별 관리직원에게 자동수리를 인계할 수 있습니다.</dd></div>
+                <div><dt>평판</dt><dd>입주 건물을 정상 운영하면 건물마다 월 평판 2~4, 배치 비서는 추가 1~3을 획득합니다.</dd></div>
+            </dl>
+        </div>
+    </details>
+</th:block>
+</body>
+</html>

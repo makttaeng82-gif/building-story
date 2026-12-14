@@ -48,6 +48,7 @@ public class GameController {
     private final TitleService titleService;
     private final com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService;
     private final com.game.buildingstory.service.CompanyEventChainService companyEventChainService;
+    private final com.game.buildingstory.service.PlayerCompanyService playerCompanyService;
 
     public GameController(
             GameService gameService,
@@ -59,7 +60,8 @@ public class GameController {
             MoneyText moneyText,
             TitleService titleService,
             com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService,
-            com.game.buildingstory.service.CompanyEventChainService companyEventChainService
+            com.game.buildingstory.service.CompanyEventChainService companyEventChainService,
+            com.game.buildingstory.service.PlayerCompanyService playerCompanyService
     ) {
         this.gameService = gameService;
         this.mainPageModelAssembler = mainPageModelAssembler;
@@ -71,6 +73,7 @@ public class GameController {
         this.titleService = titleService;
         this.companyMilestoneService = companyMilestoneService;
         this.companyEventChainService = companyEventChainService;
+        this.playerCompanyService = playerCompanyService;
     }
 
     @GetMapping("/")
@@ -563,6 +566,23 @@ public class GameController {
         return stockRedirect(stockKey);
     }
 
+    @GetMapping(value = "/stocks/{stockKey}/order-preview", produces = "application/json")
+    @ResponseBody
+    public com.game.buildingstory.service.StockService.StockOrderPreview previewStockOrder(
+            @PathVariable String stockKey,
+            @RequestParam String side,
+            @RequestParam(defaultValue = "1") long quantity,
+            HttpSession session,
+            HttpServletResponse response
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        response.setHeader("Cache-Control", "no-store");
+        return gameService.stockOrderPreview(gameService.player(playerId), side, stockKey, quantity);
+    }
+
     @PostMapping(value = "/stocks/{stockKey}/order", produces = "application/json")
     @ResponseBody
     public com.game.buildingstory.service.GameService.StockOrderResult orderStock(
@@ -906,6 +926,7 @@ public class GameController {
         var player = gameService.player(playerId);
         model.addAttribute("player", player);
         model.addAttribute("offers", gameService.offers(player));
+        model.addAttribute("purchaseCooldownsByKey", gameService.purchaseCooldownDaysLeftByKey(player));
         model.addAttribute("availableLoanLimit", gameService.availableLoanLimit(player));
         return "fragments/main-market :: market";
     }
@@ -939,6 +960,7 @@ public class GameController {
         var beforePlayer = gameService.player(playerId);
         boolean cityView = "city".equals(view);
         boolean stockView = "stocks".equals(view);
+        boolean companyView = "company".equals(view);
         int beforeMarketDay = beforePlayer.isStockContentUnlocked() ? gameService.lastStockMarketUpdateDay(beforePlayer) : -1;
         int beforeOfferRefreshDay = beforePlayer.getNextOfferRefreshDay();
         long beforeCash = beforePlayer.getCash();
@@ -954,7 +976,7 @@ public class GameController {
         if (beforeReputation != player.getReputation()) refreshReasons.add("reputation");
         boolean stockPriceUpdated = player.isStockContentUnlocked() && beforeMarketDay != gameService.lastStockMarketUpdateDay(player);
         if (stockPriceUpdated) {
-            if ((!cityView && !stockView) || !refreshReasons.isEmpty() || !beforePlayer.isStockContentUnlocked()
+            if ((!cityView && !stockView && !companyView) || !refreshReasons.isEmpty() || !beforePlayer.isStockContentUnlocked()
                     || gameService.pendingNpcIpoResult(player).isPresent()
                     || (cityView && hasCityControlsAffectedByTime(player, beforeMarketDay))) {
                 refreshReasons.add("stock-price");
@@ -982,12 +1004,23 @@ public class GameController {
         body.put("reputation", gameService.reputationText(player.getReputation()));
         body.put("title", titleService.sync(player).currentTitle());
         body.put("marketRefresh", marketRefresh);
-        if (cityView && !refresh) {
+        if (!refresh) {
             body.put("marketCountdown", Map.of("dueText", player.ddayText(player.offerRefreshDday()),
                     "progressPercent", player.offerRefreshProgressPercent()));
         }
         if (stockView && !refresh) {
             body.put("stockStatus", gameService.stockMarketStatus(player));
+        }
+        if (companyView && !refresh) {
+            playerCompanyService.company(player).ifPresent(company -> {
+                if (company.getTutorialStage().isOperational()) {
+                    body.put("companyLive", Map.of(
+                            "corporateCash", moneyText.format(company.getCorporateCash()),
+                            "paidUsers", String.format("%,d명", company.getPaidUsers()),
+                            "mrr", moneyText.format(company.getMonthlyRecurringRevenue())
+                    ));
+                }
+            });
         }
         String terminal = result.terminalSignal();
         if (terminal.startsWith("EVENT:")) {

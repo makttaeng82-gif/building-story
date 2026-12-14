@@ -1,4 +1,4 @@
-/* 기업 화면 전용 배치와 색상이다. 도시·주식 화면의 규칙과 섞이지 않도록 view-company 아래에 둔다. */
+﻿/* 기업 화면 전용 배치와 색상이다. 도시·주식 화면의 규칙과 섞이지 않도록 view-company 아래에 둔다. */
 .view-company {
     --company-bg: #0b141e;
     --company-surface: #14202c;
@@ -635,7 +635,7 @@
 
 .company-preview-status.muted {
     border-color: var(--company-line);
-    background: var(--company-panel-soft);
+    background: var(--company-surface-2);
     color: var(--company-muted);
 }
 
@@ -928,9 +928,8 @@
     top: 0;
     z-index: 3;
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(76px, 1fr);
-    gap: 4px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--company-line);
     background: var(--company-surface);
@@ -938,18 +937,34 @@
 
 .company-detail-section-tabs button {
     min-height: 30px;
+    min-width: 0;
+    padding: 0 6px;
     border: 1px solid var(--company-line);
     border-radius: 4px;
     background: var(--company-surface-2);
     color: var(--company-muted);
     font-size: 10px;
     font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.company-detail-section-tabs button.is-alert {
+    border-color: var(--company-red);
+    color: var(--company-red);
 }
 
 .company-detail-section-tabs button.active {
     border-color: var(--company-blue);
     background: var(--company-blue-soft);
     color: var(--company-blue);
+}
+
+.company-detail-section-tabs button.is-alert.active {
+    border-color: var(--company-red);
+    background: rgba(239, 68, 68, 0.14);
+    color: var(--company-red);
 }
 
 [data-company-detail-section][hidden] {
@@ -1290,7 +1305,88 @@
 }
 
 .company-dividend-policy .company-control-note.is-unavailable {
-    color: var(--company-warning);
+    color: var(--company-orange);
+}
+
+.company-dividend-policy dl > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.company-dividend-policy dl dd {
+    white-space: nowrap;
+}
+
+.company-ipo-requirement-guide {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+.company-inline-nav-btn {
+    padding: 2px 7px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface);
+    color: var(--company-blue);
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.company-inline-nav-btn:hover {
+    border-color: var(--company-blue);
+    background: var(--company-blue-soft);
+}
+
+.company-hiring-guidance {
+    margin: 6px 0 0;
+    font-size: 11px;
+    color: var(--company-orange);
+}
+
+.company-hiring-guidance.ready {
+    color: var(--company-green);
+}
+
+.company-cloud-preview {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--company-line);
+    border-radius: 6px;
+    background: var(--company-surface-2);
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--company-text);
+}
+
+.company-report-diagnosis {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--company-line);
+    border-radius: 6px;
+    background: var(--company-surface-2);
+    display: grid;
+    gap: 8px;
+}
+
+.company-report-diagnosis-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.status-subline.danger {
+    color: var(--company-red, #ef4444);
+    font-weight: 700;
 }
 
 .company-ipo-panel {
@@ -1794,7 +1890,7 @@
 }
 
 .company-product-options small em {
-    color: var(--company-yellow);
+    color: var(--company-orange);
     font-style: normal;
 }
 
@@ -2779,14 +2875,14 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
     .company-operation-group > header,
     .company-operation-row {
-        grid-template-columns: minmax(120px, 1.2fr) 46px 72px 108px 96px 106px 88px;
-        gap: 7px;
+        grid-template-columns: minmax(96px, 1.15fr) 38px 60px minmax(76px, 0.9fr) minmax(72px, 0.85fr) minmax(76px, 0.9fr) 72px;
+        gap: 5px;
     }
 
     .company-operation-group.business-group > header,
     .company-operation-group.business-group .company-operation-row {
-        grid-template-columns: minmax(130px, 1.3fr) 76px 115px 102px 112px 96px;
-        gap: 7px;
+        grid-template-columns: minmax(106px, 1.2fr) 62px minmax(82px, 1fr) minmax(76px, 0.9fr) minmax(82px, 1fr) 76px;
+        gap: 5px;
     }
 
     .company-secretary-profile img {
@@ -2884,4 +2980,3193 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     font-size: 10px;
     font-weight: 800;
     text-decoration: none;
+}
+
+/* CEO 경영 딜레마 결재 배너 & 모달 (다크/라이트 공용) */
+.view-company .company-dilemma-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--company-orange);
+    border-left: 4px solid var(--company-orange);
+    background: var(--company-surface);
+    color: var(--company-text);
+}
+
+.view-company .company-dilemma-banner-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    min-width: 0;
+}
+
+.view-company .company-dilemma-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--company-orange) 18%, transparent);
+    color: var(--company-orange);
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.view-company .company-dilemma-banner-copy strong {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.view-company .company-dilemma-banner-copy small {
+    font-size: 10px;
+    color: var(--company-muted);
+    white-space: nowrap;
+}
+
+.view-company .company-dilemma-open-btn {
+    flex: 0 0 auto;
+    min-height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--company-orange);
+    border-radius: 3px;
+    background: var(--company-orange);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.view-company .company-dilemma-modal {
+    width: min(760px, calc(100vw - 32px));
+    max-width: 100%;
+    padding: 0;
+    border: 1px solid var(--company-line);
+    border-radius: 6px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+
+.view-company .company-dilemma-modal::backdrop {
+    background: rgba(0, 0, 0, 0.58);
+}
+
+.view-company .company-dilemma-modal-box {
+    display: grid;
+    gap: 12px;
+    padding: 18px;
+}
+
+.view-company .company-dilemma-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--company-line);
+    padding-bottom: 10px;
+}
+
+.view-company .company-dilemma-modal-head h3 {
+    margin: 6px 0 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.view-company .company-dilemma-modal-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.view-company .company-dilemma-modal-meta small {
+    font-size: 10px;
+    color: var(--company-muted);
+    white-space: nowrap;
+}
+
+.view-company .company-dilemma-close-btn {
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--company-line);
+    border-radius: 3px;
+    background: var(--company-surface-2);
+    color: var(--company-text);
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.view-company .company-dilemma-desc {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--company-muted);
+}
+
+.view-company .company-dilemma-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+@media (max-width: 720px) {
+    .view-company .company-dilemma-options {
+        grid-template-columns: 1fr;
+    }
+}
+
+.view-company .company-dilemma-option {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface-2);
+}
+
+.view-company .company-dilemma-option-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.view-company .company-dilemma-option-head strong {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.view-company .company-dilemma-cash {
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.view-company .company-dilemma-cash.good { color: var(--company-green); }
+.view-company .company-dilemma-cash.warn { color: var(--company-orange); }
+.view-company .company-dilemma-cash.muted { color: var(--company-muted); }
+
+.view-company .company-dilemma-option p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--company-muted);
+}
+
+.view-company .company-dilemma-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: auto;
+}
+
+.view-company .company-dilemma-badge {
+    display: inline-flex;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    border: 1px solid var(--company-line);
+}
+
+.view-company .company-dilemma-badge.good {
+    color: var(--company-green);
+    border-color: color-mix(in srgb, var(--company-green) 45%, var(--company-line));
+}
+
+.view-company .company-dilemma-badge.danger {
+    color: var(--company-red);
+    border-color: color-mix(in srgb, var(--company-red) 45%, var(--company-line));
+}
+
+.view-company .company-dilemma-option button[type="submit"] {
+    min-height: 32px;
+    margin-top: 6px;
+    border: 1px solid var(--company-blue);
+    border-radius: 3px;
+    background: var(--company-blue);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-dilemma-option button[type="submit"]:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* 일반인력 원클릭 채용 UX & 프리셋 */
+.view-company .company-workforce-limits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.view-company .company-workforce-limits span {
+    display: grid;
+    gap: 2px;
+    padding: 6px 8px;
+    border: 1px solid var(--company-line);
+    border-radius: 3px;
+    background: var(--company-surface);
+    color: var(--company-muted);
+    font-size: 9px;
+}
+
+.view-company .company-workforce-limits strong {
+    color: var(--company-text);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.view-company .company-workforce-guide {
+    margin: 0;
+    color: var(--company-muted);
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.view-company .company-workforce-guide strong {
+    color: var(--company-text);
+}
+
+.view-company .company-workforce-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.view-company .company-workforce-presets button {
+    min-width: auto;
+    min-height: 26px;
+    padding: 0 9px;
+    border: 1px solid var(--company-line);
+    border-radius: 3px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.view-company .company-workforce-presets button.is-recommend {
+    border-color: var(--company-orange);
+    color: var(--company-orange);
+}
+
+.view-company .company-workforce-presets button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.view-company .company-workforce-preview {
+    margin: 0;
+    padding: 6px 8px;
+    border-left: 3px solid var(--company-blue);
+    background: var(--company-surface);
+    color: var(--company-text);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.view-company .company-workforce-blocked {
+    margin: 0;
+    color: var(--company-orange);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.view-company .company-workforce-advanced {
+    border-top: 1px solid var(--company-line);
+    padding-top: 8px;
+}
+
+.view-company .company-workforce-advanced summary {
+    color: var(--company-muted);
+    font-size: 10px;
+    cursor: pointer;
+    margin-bottom: 6px;
+}
+
+/* 부서 고유 월간 업무 카드 (영업마케팅·인사조직·전략재무) */
+.view-company .company-dept-actions {
+    display: grid;
+    gap: 9px;
+    margin: 12px 13px 0;
+    padding: 12px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.view-company .company-dept-actions > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.view-company .company-dept-actions > header div {
+    display: grid;
+    gap: 3px;
+}
+
+.view-company .company-dept-actions > header span {
+    color: var(--company-blue);
+    font-size: 9px;
+    font-weight: 800;
+}
+
+.view-company .company-dept-actions > header strong {
+    color: var(--company-text);
+    font-size: 13px;
+}
+
+.view-company .company-dept-actions > header small {
+    color: var(--company-muted);
+    font-size: 9px;
+}
+
+.view-company .company-dept-action-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.view-company .company-dept-action-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface);
+}
+
+.view-company .company-dept-action-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.view-company .company-dept-action-head strong {
+    color: var(--company-text);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.view-company .company-dept-action-cost {
+    color: var(--company-orange);
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.view-company .company-dept-action-card p {
+    margin: 0;
+    color: var(--company-muted);
+    font-size: 10px;
+    line-height: 1.45;
+}
+
+.view-company .company-dept-action-card small {
+    color: var(--company-green);
+    font-size: 10px;
+    font-weight: 700;
+    margin-bottom: auto;
+}
+
+.view-company .company-dept-action-card button[type="submit"] {
+    min-height: 30px;
+    margin-top: 4px;
+    border: 1px solid var(--company-blue);
+    border-radius: 3px;
+    background: var(--company-blue);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-dept-action-card button[type="submit"]:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* 부서 ↔ 담당 사업 원클릭 바로가기 바 */
+.view-company .company-dept-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 13px 0;
+}
+
+.view-company .company-dept-shortcuts button {
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--company-blue);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
+    color: var(--company-blue);
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+/* 대표실 실시간 시장 이슈 · 긴급 대응 카드 */
+.view-company .company-market-pulse {
+    display: grid;
+    gap: 9px;
+    margin: 12px 13px 0;
+    padding: 12px;
+    border: 1px solid var(--company-orange);
+    border-left: 3px solid var(--company-orange);
+    background: var(--company-surface-2);
+}
+
+.view-company .company-market-pulse > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.view-company .company-market-pulse > header div {
+    display: grid;
+    gap: 3px;
+}
+
+.view-company .company-market-pulse > header span {
+    color: var(--company-orange);
+    font-size: 9px;
+    font-weight: 800;
+}
+
+.view-company .company-market-pulse > header strong {
+    color: var(--company-text);
+    font-size: 13px;
+}
+
+.view-company .company-market-pulse > header small {
+    color: var(--company-muted);
+    font-size: 9px;
+}
+
+.view-company .company-market-pulse-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+}
+
+.view-company .company-market-pulse-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface);
+}
+
+.view-company .company-market-pulse-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.view-company .company-market-pulse-tag {
+    display: inline-flex;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--company-orange) 16%, transparent);
+    color: var(--company-orange);
+    font-size: 9px;
+    font-weight: 800;
+}
+
+.view-company .company-market-pulse-head small {
+    color: var(--company-muted);
+    font-size: 9px;
+}
+
+.view-company .company-market-pulse-card strong {
+    color: var(--company-text);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.view-company .company-market-pulse-card p {
+    margin: 0;
+    color: var(--company-muted);
+    font-size: 10px;
+}
+
+.view-company .company-market-pulse-effect {
+    color: var(--company-green);
+    font-size: 10px;
+    font-weight: 700;
+    margin-bottom: auto;
+}
+
+.view-company .company-market-pulse-card button[type="submit"] {
+    min-height: 30px;
+    margin-top: 4px;
+    border: 1px solid var(--company-orange);
+    border-radius: 3px;
+    background: var(--company-orange);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-market-pulse-card button[type="submit"]:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* 기업 연혁 마일스톤 & 전사 HR 일괄 관리 보드 */
+.view-company .company-milestones,
+.view-company .company-hr-board,
+.view-company .company-series-funding,
+.view-company .company-earnings-guidance {
+    display: grid;
+    gap: 8px;
+    margin: 12px 13px 0;
+    padding: 12px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.view-company .company-milestones > header,
+.view-company .company-hr-board > header,
+.view-company .company-series-funding > header,
+.view-company .company-earnings-guidance > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.view-company .company-milestones > header div,
+.view-company .company-hr-board > header div,
+.view-company .company-series-funding > header div,
+.view-company .company-earnings-guidance > header div {
+    display: grid;
+    gap: 2px;
+}
+
+.view-company .company-milestones > header span,
+.view-company .company-hr-board > header span,
+.view-company .company-series-funding > header span,
+.view-company .company-earnings-guidance > header span {
+    color: var(--company-blue);
+    font-size: 9px;
+    font-weight: 800;
+}
+
+.view-company .company-milestones > header strong,
+.view-company .company-hr-board > header strong,
+.view-company .company-series-funding > header strong,
+.view-company .company-earnings-guidance > header strong {
+    color: var(--company-text);
+    font-size: 13px;
+}
+
+.view-company .company-milestones > header small,
+.view-company .company-hr-board > header small,
+.view-company .company-series-funding > header small,
+.view-company .company-earnings-guidance > header small {
+    color: var(--company-muted);
+    font-size: 9px;
+}
+
+.view-company .company-milestone-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 6px;
+}
+
+.view-company .company-milestone-item {
+    display: grid;
+    gap: 2px;
+    padding: 7px 8px;
+    border: 1px solid var(--company-line);
+    border-radius: 3px;
+    background: var(--company-surface);
+    opacity: 0.65;
+}
+
+.view-company .company-milestone-item.is-done {
+    border-color: var(--company-green);
+    opacity: 1;
+}
+
+.view-company .company-milestone-item strong {
+    color: var(--company-text);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.view-company .company-milestone-item.is-done strong {
+    color: var(--company-green);
+}
+
+.view-company .company-milestone-item small {
+    color: var(--company-muted);
+    font-size: 9px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.view-company .company-hr-board-list {
+    display: grid;
+    gap: 6px;
+}
+
+.view-company .company-hr-board-row {
+    display: grid;
+    grid-template-columns: minmax(82px, 1.1fr) auto minmax(88px, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border: 1px solid var(--company-line);
+    border-radius: 3px;
+    background: var(--company-surface);
+}
+
+.view-company .company-hr-board-name {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--company-text);
+    font-size: 11px;
+    font-weight: 800;
+    text-align: left;
+    cursor: pointer;
+}
+
+.view-company .company-hr-board-count {
+    color: var(--company-muted);
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.view-company .company-hr-board-util {
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.view-company .company-hr-board-util.good { color: var(--company-green); }
+.view-company .company-hr-board-util.warn { color: var(--company-orange); }
+.view-company .company-hr-board-util.danger { color: var(--company-red); }
+
+.view-company .company-hr-board-btn {
+    min-height: 26px;
+    padding: 0 9px;
+    border: 1px solid var(--company-orange);
+    border-radius: 3px;
+    background: var(--company-orange);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.view-company .company-hr-board-btn.is-secondary {
+    border-color: var(--company-line);
+    background: var(--company-surface-2);
+    color: var(--company-text);
+}
+
+/* 시리즈 투자 & 어닝콜 가이던스 & 가격 전략 */
+.view-company .company-series-vc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.view-company .company-series-vc-grid form {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface);
+}
+
+.view-company .company-series-vc-grid strong {
+    color: var(--company-text);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.view-company .company-series-vc-grid small {
+    color: var(--company-green);
+    font-size: 9px;
+    margin-bottom: auto;
+}
+
+.view-company .company-series-vc-grid button {
+    min-height: 28px;
+    margin-top: 4px;
+    border: 1px solid var(--company-blue);
+    border-radius: 3px;
+    background: var(--company-blue);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-guidance-form,
+.view-company .company-pricing-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.view-company .company-guidance-form button,
+.view-company .company-pricing-buttons button {
+    min-height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--company-line);
+    border-radius: 3px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.view-company .company-guidance-form button.active,
+.view-company .company-pricing-buttons button.active {
+    border-color: var(--company-blue);
+    background: var(--company-blue);
+    color: #fff;
+}
+
+.view-company .company-pricing-strategy {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0;
+    padding: 9px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.view-company .company-pricing-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.view-company .company-pricing-head span {
+    color: var(--company-text);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.view-company .company-pricing-head small {
+    color: var(--company-muted);
+    font-size: 9px;
+}
+
+.view-company .company-competitor-row.is-player {
+    border-left: 3px solid var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 10%, var(--company-surface));
+}
+
+.view-company .company-market-cta {
+    margin-top: 8px;
+}
+
+.view-company .company-market-cta button {
+    width: 100%;
+    min-height: 30px;
+    border: 1px solid var(--company-blue);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
+    color: var(--company-blue);
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+/* 글로벌 해외 거점 확장 & 정기 주주총회(AGM) */
+.view-company .company-global-branches,
+.view-company .company-agm-panel {
+    display: grid;
+    gap: 8px;
+    margin: 12px 13px 0;
+    padding: 12px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.view-company .company-global-branches > header,
+.view-company .company-agm-panel > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.view-company .company-global-branches > header div,
+.view-company .company-agm-panel > header div {
+    display: grid;
+    gap: 2px;
+}
+
+.view-company .company-global-branches > header span,
+.view-company .company-agm-panel > header span {
+    color: var(--company-green);
+    font-size: 9px;
+    font-weight: 800;
+}
+
+.view-company .company-global-branches > header strong,
+.view-company .company-agm-panel > header strong {
+    color: var(--company-text);
+    font-size: 13px;
+}
+
+.view-company .company-global-branches > header small,
+.view-company .company-agm-panel > header small {
+    color: var(--company-muted);
+    font-size: 9px;
+}
+
+.view-company .company-branch-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.view-company .company-branch-chips span {
+    padding: 2px 8px;
+    border: 1px solid var(--company-green);
+    border-radius: 3px;
+    color: var(--company-green);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.view-company .company-global-branches button[type="submit"] {
+    width: 100%;
+    min-height: 32px;
+    border: 1px solid var(--company-green);
+    border-radius: 3px;
+    background: var(--company-green);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-global-branches button[type="submit"]:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* 대화형 정기 주주총회 (AGM) 버튼 & 모달 */
+.view-company .company-agm-open-btn {
+    width: 100%;
+    min-height: 34px;
+    border: 1px solid var(--company-blue);
+    border-radius: 3px;
+    background: var(--company-blue);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-agm-open-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.view-company .company-agm-modal {
+    width: min(740px, calc(100vw - 32px));
+    max-width: 100%;
+    padding: 0;
+    border: 1px solid var(--company-line);
+    border-radius: 6px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+}
+
+.view-company .company-agm-modal::backdrop {
+    background: rgba(0, 0, 0, 0.62);
+}
+
+.view-company .company-agm-modal-box {
+    display: grid;
+    gap: 12px;
+    padding: 18px;
+}
+
+.view-company .company-agm-modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    border-bottom: 1px solid var(--company-line);
+    padding-bottom: 10px;
+}
+
+.view-company .company-agm-modal-head h3 {
+    margin: 6px 0 0;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.view-company .company-agm-meter {
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface-2);
+}
+
+.view-company .company-agm-meter-top,
+.view-company .company-agm-meter-sub {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+}
+
+.view-company .company-agm-meter-top small,
+.view-company .company-agm-meter-sub small {
+    color: var(--company-muted);
+    font-size: 10px;
+}
+
+.view-company .company-agm-meter-top strong {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--company-blue);
+}
+
+.view-company .company-agm-bar {
+    position: relative;
+    height: 10px;
+    border-radius: 99px;
+    background: var(--company-line);
+    overflow: hidden;
+}
+
+.view-company .company-agm-bar i {
+    display: block;
+    height: 100%;
+    background: var(--company-blue);
+    transition: width 0.2s ease;
+}
+
+.view-company .company-agm-bar i.is-landslide { background: var(--company-green); }
+.view-company .company-agm-bar i.is-pass { background: var(--company-blue); }
+.view-company .company-agm-bar i.is-fail { background: var(--company-red); }
+
+.view-company .company-agm-bar .agm-mark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--company-text);
+    opacity: 0.45;
+}
+
+.view-company .company-agm-bar .agm-mark.m50 { left: 50%; }
+.view-company .company-agm-bar .agm-mark.m75 { left: 75%; }
+
+.view-company .company-agm-log {
+    display: grid;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+.view-company .company-agm-log b { color: var(--company-text); }
+.view-company .company-agm-log em { font-style: normal; color: var(--company-blue); }
+
+.view-company .company-agm-speaker {
+    padding: 12px;
+    border-left: 3px solid var(--company-orange);
+    background: var(--company-surface-2);
+    border-radius: 3px;
+}
+
+.view-company .company-agm-speaker span {
+    color: var(--company-orange);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.view-company .company-agm-speaker p {
+    margin: 5px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--company-text);
+}
+
+.view-company .company-agm-choices {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.view-company .company-agm-choice-btn {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface-2);
+    color: var(--company-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.view-company .company-agm-choice-btn:hover {
+    border-color: var(--company-blue);
+}
+
+.view-company .company-agm-choice-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.view-company .company-agm-choice-top strong { font-size: 12px; font-weight: 800; }
+.view-company .company-agm-choice-top span { font-size: 10px; font-weight: 800; color: var(--company-orange); }
+.view-company .company-agm-choice-btn p { margin: 0; font-size: 11px; color: var(--company-muted); }
+.view-company .company-agm-choice-btn small { font-size: 10px; font-weight: 700; color: var(--company-green); }
+
+.view-company .company-agm-final {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--company-blue);
+    border-radius: 4px;
+    background: var(--company-surface-2);
+}
+
+.view-company .company-agm-final-summary {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.view-company .company-agm-final-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.view-company .company-agm-submit-btn {
+    min-height: 32px;
+    padding: 0 14px;
+    border: 1px solid var(--company-blue);
+    border-radius: 3px;
+    background: var(--company-blue);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-agm-submit-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* 전략 노선 & 1:1 라이벌 대결 보드 + 핵심인재 1:1 면담 */
+.view-company .company-rival-board {
+    display: grid;
+    gap: 8px;
+    margin: 12px 13px 0;
+    padding: 12px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.view-company .company-rival-board > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.view-company .company-rival-board > header div {
+    display: grid;
+    gap: 2px;
+}
+
+.view-company .company-rival-board > header span {
+    color: var(--company-blue);
+    font-size: 9px;
+    font-weight: 800;
+}
+
+.view-company .company-rival-board > header strong {
+    color: var(--company-text);
+    font-size: 13px;
+}
+
+.view-company .company-rival-board > header small {
+    color: var(--company-muted);
+    font-size: 9px;
+}
+
+.view-company .company-rival-compare {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--company-line);
+    border-radius: 3px;
+    background: var(--company-surface);
+}
+
+.view-company .company-rival-badge {
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--company-orange) 18%, transparent);
+    color: var(--company-orange);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.view-company .company-rival-badge.is-lead {
+    background: color-mix(in srgb, var(--company-green) 18%, transparent);
+    color: var(--company-green);
+}
+
+.view-company .company-rival-compare strong {
+    color: var(--company-text);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.view-company .company-rival-compare small {
+    color: var(--company-muted);
+    font-size: 10px;
+}
+
+.view-company .company-interview-open-btn {
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--company-blue);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
+    color: var(--company-blue);
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-interview-open-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.view-company .company-interview-modal {
+    width: min(620px, calc(100vw - 32px));
+    max-width: 100%;
+    padding: 0;
+    border: 1px solid var(--company-line);
+    border-radius: 6px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+}
+
+.view-company .company-interview-modal::backdrop {
+    background: rgba(0, 0, 0, 0.62);
+}
+
+/* 기업 손맛 피드백: 버튼 눌림감 · 결재 도장 스탬프 · 플로팅 스탯 · 지표 플래시 */
+.view-company button:not(:disabled) {
+    transition: transform 0.08s ease, filter 0.12s ease, border-color 0.12s ease;
+}
+
+.view-company button:not(:disabled):active {
+    transform: translateY(1px) scale(0.985);
+}
+
+.view-company .company-agm-react {
+    font-size: 10px;
+    font-weight: 700;
+    padding-left: 8px;
+}
+
+.view-company .company-agm-react.is-good { color: var(--company-green); }
+.view-company .company-agm-react.is-warn { color: var(--company-orange); }
+
+.company-tactile-stage {
+    position: fixed;
+    top: 76px;
+    right: 24px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.company-stamp-fx {
+    padding: 8px 16px;
+    border: 3px solid var(--company-blue, #3b82f6);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--company-surface, #161b22) 92%, transparent);
+    color: var(--company-blue, #3b82f6);
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    animation: companyStampSlam 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.company-stamp-fx.is-landslide {
+    border-color: var(--company-green, #22c55e);
+    color: var(--company-green, #22c55e);
+}
+
+.company-stamp-fx.is-warn {
+    border-color: var(--company-red, #ef4444);
+    color: var(--company-red, #ef4444);
+}
+
+.company-float-chips {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.company-float-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--company-surface, #161b22) 94%, transparent);
+    border: 1px solid var(--company-green, #22c55e);
+    color: var(--company-green, #22c55e);
+    font-size: 11px;
+    font-weight: 800;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    animation: companyFloatUp 2.1s ease-out forwards;
+}
+
+.company-float-chip.is-down {
+    border-color: var(--company-orange, #f59e0b);
+    color: var(--company-orange, #f59e0b);
+}
+
+.company-metric-flash {
+    animation: companyMetricPulse 1.3s ease-out;
+}
+
+@keyframes companyStampSlam {
+    0% { opacity: 0; transform: scale(1.7) rotate(-10deg); }
+    14% { opacity: 1; transform: scale(0.96) rotate(-4deg); }
+    22% { opacity: 1; transform: scale(1) rotate(-3deg); }
+    80% { opacity: 1; transform: scale(1) rotate(-3deg); }
+    100% { opacity: 0; transform: scale(0.95) translateY(-10px) rotate(-3deg); }
+}
+
+@keyframes companyFloatUp {
+    0% { opacity: 0; transform: translateY(10px); }
+    18% { opacity: 1; transform: translateY(0); }
+    78% { opacity: 1; transform: translateY(-12px); }
+    100% { opacity: 0; transform: translateY(-22px); }
+}
+
+@keyframes companyMetricPulse {
+    0% { color: var(--company-green, #22c55e); text-shadow: 0 0 10px color-mix(in srgb, var(--company-green, #22c55e) 50%, transparent); }
+    100% { text-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .company-stamp-fx, .company-float-chip, .company-metric-flash {
+        animation: none !important;
+    }
+}
+
+/* ===== 8단계: 대표실 2x2 섹션 그룹 · 기업 서사 연혁 · 2라운드 면담 · 주총 테마 ===== */
+.company-exec-tab-group {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+
+.company-exec-tab-group[hidden] {
+    display: none;
+}
+
+.company-chronicle {
+    display: grid;
+    gap: 8px;
+    margin: 0 13px;
+    padding: 12px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.company-chronicle header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.company-chronicle header span {
+    display: block;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--company-blue);
+}
+
+.company-chronicle header strong {
+    font-size: 13px;
+    color: var(--company-text);
+}
+
+.company-chronicle header small {
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+.company-chronicle-list {
+    display: grid;
+    gap: 6px;
+}
+
+.company-chronicle-item {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--company-line-soft);
+    background: var(--company-surface);
+    color: var(--company-text);
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.company-chronicle-item:hover {
+    border-color: var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 8%, var(--company-surface));
+}
+
+.company-chronicle-date {
+    font-size: 10px;
+    color: var(--company-muted);
+    white-space: nowrap;
+}
+
+.company-chronicle-cat {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--company-blue) 14%, transparent);
+    color: var(--company-blue);
+    white-space: nowrap;
+}
+
+.company-chronicle-item strong {
+    font-size: 11px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.company-agm-theme-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--company-muted);
+}
+
+.company-interview-step {
+    display: grid;
+    gap: 10px;
+}
+
+.company-interview-step[hidden] {
+    display: none;
+}
+
+.company-interview-step-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--company-blue);
+}
+
+.company-interview-reply {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--company-blue);
+    background: var(--company-surface-2);
+}
+
+.company-interview-reply.is-good {
+    border-left-color: var(--company-green);
+}
+
+.company-interview-reply.is-warn {
+    border-left-color: var(--company-orange);
+}
+
+.company-interview-reply span {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--company-muted);
+}
+
+.company-interview-reply p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--company-text);
+}
+
+/* ===== 9단계: 비서 말풍선 능동 제안 · 팀장 지휘 · 전배 · 회사채 · 주총 안건 표결 ===== */
+.company-secretary-bubble-deck {
+    margin: 10px 14px 0;
+}
+
+.company-secretary-bubble {
+    position: relative;
+    display: grid;
+    gap: 8px;
+    padding: 12px 13px;
+    border: 1px solid var(--company-blue);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--company-blue) 9%, var(--company-surface-2));
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+}
+
+.company-secretary-bubble::before {
+    content: "";
+    position: absolute;
+    top: -7px;
+    left: 24px;
+    width: 12px;
+    height: 12px;
+    background: color-mix(in srgb, var(--company-blue) 9%, var(--company-surface-2));
+    border-left: 1px solid var(--company-blue);
+    border-top: 1px solid var(--company-blue);
+    transform: rotate(45deg);
+}
+
+.company-secretary-bubble[hidden] {
+    display: none;
+}
+
+.company-secretary-bubble.is-warn {
+    border-color: var(--company-orange);
+    background: color-mix(in srgb, var(--company-orange) 10%, var(--company-surface-2));
+}
+
+.company-secretary-bubble.is-warn::before {
+    background: color-mix(in srgb, var(--company-orange) 10%, var(--company-surface-2));
+    border-color: var(--company-orange);
+}
+
+.company-secretary-bubble.is-danger {
+    border-color: var(--company-red);
+    background: color-mix(in srgb, var(--company-red) 11%, var(--company-surface-2));
+}
+
+.company-secretary-bubble.is-danger::before {
+    background: color-mix(in srgb, var(--company-red) 11%, var(--company-surface-2));
+    border-color: var(--company-red);
+}
+
+.company-secretary-bubble.is-good {
+    border-color: var(--company-green);
+}
+
+.company-secretary-bubble.is-good::before {
+    border-color: var(--company-green);
+}
+
+.company-secretary-bubble-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.company-secretary-bubble-badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--company-blue) 18%, transparent);
+    color: var(--company-blue);
+}
+
+.company-secretary-bubble.is-warn .company-secretary-bubble-badge {
+    background: color-mix(in srgb, var(--company-orange) 20%, transparent);
+    color: var(--company-orange);
+}
+
+.company-secretary-bubble.is-danger .company-secretary-bubble-badge {
+    background: color-mix(in srgb, var(--company-red) 20%, transparent);
+    color: var(--company-red);
+}
+
+.company-secretary-bubble.is-good .company-secretary-bubble-badge {
+    background: color-mix(in srgb, var(--company-green) 18%, transparent);
+    color: var(--company-green);
+}
+
+.company-secretary-bubble-next {
+    padding: 2px 7px;
+    border: 1px solid var(--company-line);
+    border-radius: 999px;
+    background: var(--company-surface);
+    color: var(--company-muted);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.company-secretary-bubble-next:hover {
+    border-color: var(--company-blue);
+    color: var(--company-text);
+}
+
+.company-secretary-bubble p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.55;
+    color: var(--company-text);
+}
+
+.company-secretary-bubble-act {
+    justify-self: start;
+    padding: 5px 10px;
+    border: 1px solid var(--company-blue);
+    border-radius: 4px;
+    background: var(--company-blue);
+    color: #fff;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.company-leader-directive {
+    display: grid;
+    gap: 6px;
+    padding: 9px 10px;
+    border: 1px solid var(--company-line-soft);
+    background: var(--company-surface);
+}
+
+.company-leader-directive-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.company-leader-directive-head strong {
+    font-size: 11px;
+    color: var(--company-text);
+}
+
+.company-leader-directive-head small {
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+.company-transfer-box {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 10px;
+    border: 1px solid var(--company-line-soft);
+    background: var(--company-surface);
+}
+
+.company-transfer-box strong {
+    font-size: 11px;
+    color: var(--company-text);
+}
+
+.company-transfer-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    align-items: end;
+}
+
+.company-transfer-form label {
+    display: grid;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+.company-bond-maturity-select {
+    margin-bottom: 6px;
+    padding: 5px 8px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface);
+    color: var(--company-text);
+    font: inherit;
+    font-size: 11px;
+}
+
+.company-bond-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.company-agm-agenda-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: end;
+    margin: 6px 0;
+}
+
+.company-agm-agenda-form label {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+.company-agm-agenda-form select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    font: inherit;
+    font-size: 11px;
+    text-overflow: ellipsis;
+}
+
+.company-agm-agenda-form button {
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface-soft);
+    color: var(--company-text);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.company-agm-agenda-form button:hover:not(:disabled) {
+    border-color: var(--company-blue);
+    color: var(--company-blue);
+}
+
+.company-agm-agenda-form button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.company-agm-ballot {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.company-agm-ballot-opt {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    padding: 8px 10px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface);
+    cursor: pointer;
+}
+
+.company-agm-ballot-opt.is-ceo {
+    border-color: var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 8%, var(--company-surface));
+}
+
+.company-agm-ballot-opt small {
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--company-blue);
+}
+
+.company-agm-ballot-opt strong {
+    display: block;
+    font-size: 12px;
+    color: var(--company-text);
+}
+
+.company-agm-ballot-opt span {
+    display: block;
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+/* ===== 자금·손익 한눈에 보기 & 핵심인재 체감 가이드 ===== */
+.company-cashflow-summary,
+.company-cashflow-ledger {
+    display: grid;
+    gap: 10px;
+    margin: 0 13px;
+    padding: 12px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.company-cashflow-summary header,
+.company-cashflow-ledger header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.company-cashflow-summary header span,
+.company-cashflow-ledger header span {
+    display: block;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--company-blue);
+}
+
+.company-cashflow-summary header strong,
+.company-cashflow-ledger header strong {
+    font-size: 13px;
+    color: var(--company-text);
+}
+
+.company-cashflow-summary header small,
+.company-cashflow-ledger header small {
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+.company-cashflow-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+}
+
+.company-cashflow-kpis > div {
+    display: grid;
+    gap: 3px;
+    padding: 8px 10px;
+    border: 1px solid var(--company-line-soft);
+    background: var(--company-surface);
+}
+
+.company-cashflow-kpis dt {
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+.company-cashflow-kpis dd {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.company-cashflow-kpis dd.good { color: var(--company-green); }
+.company-cashflow-kpis dd.warn { color: var(--company-orange); }
+.company-cashflow-kpis dd.danger { color: var(--company-red); }
+
+.company-cashflow-kpis small {
+    font-size: 10px;
+    color: var(--company-muted);
+}
+
+.company-cashflow-bars {
+    display: grid;
+    gap: 6px;
+}
+
+.company-cashflow-bar-row {
+    display: grid;
+    grid-template-columns: minmax(110px, 1.1fr) minmax(70px, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+}
+
+.company-cashflow-bar-row span {
+    color: var(--company-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.company-cashflow-track {
+    height: 7px;
+    border-radius: 999px;
+    background: var(--company-surface);
+    overflow: hidden;
+}
+
+.company-cashflow-track i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--company-blue);
+}
+
+.company-cashflow-track i.warn { background: var(--company-orange); }
+.company-cashflow-track i.good { background: var(--company-green); }
+.company-cashflow-track i.danger { background: var(--company-red); }
+.company-cashflow-track i.muted { background: var(--company-muted); }
+
+.company-cashflow-bar-row b {
+    font-size: 10px;
+    color: var(--company-muted);
+    white-space: nowrap;
+}
+
+.company-ledger-list {
+    display: grid;
+    gap: 5px;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.company-ledger-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 9px;
+    border: 1px solid var(--company-line-soft);
+    background: var(--company-surface);
+    font-size: 11px;
+}
+
+.company-ledger-date {
+    font-size: 10px;
+    color: var(--company-muted);
+    white-space: nowrap;
+}
+
+.company-ledger-flow {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--company-blue) 14%, transparent);
+    color: var(--company-blue);
+    white-space: nowrap;
+}
+
+.company-ledger-row strong {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--company-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.company-ledger-row b {
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.company-ledger-row b.good { color: var(--company-green); }
+.company-ledger-row b.danger { color: var(--company-orange); }
+
+.company-talent-guide {
+    display: grid;
+    gap: 6px;
+    padding: 10px 11px;
+    border: 1px solid var(--company-line-soft);
+    border-left: 3px solid var(--company-blue);
+    background: var(--company-surface);
+}
+
+.company-talent-guide-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+}
+
+.company-talent-guide-row span {
+    color: var(--company-muted);
+    font-weight: 700;
+}
+
+.company-talent-guide-row strong {
+    color: var(--company-text);
+}
+
+.company-talent-guide-row strong.good { color: var(--company-green); }
+.company-talent-guide-row strong.warn { color: var(--company-orange); }
+
+.company-talent-guide-note {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--company-text);
+}
+
+.company-talent-guide-formula {
+    font-size: 10px;
+    line-height: 1.45;
+    color: var(--company-muted);
+}
+
+.company-talent-impact {
+    color: var(--company-blue) !important;
+    font-weight: 700;
+}
+
+/* ===== 10단계: 가독성 UI/UX 개편 · 경영회의 다이제스트 · 자율 운영 · 비서 쌍방향 대화 ===== */
+[data-company-detail-section] {
+    scroll-margin-top: 16px;
+}
+
+.company-detail-section-tabs > button:last-child:nth-child(odd) {
+    grid-column: span 2;
+}
+
+.company-detail-metrics dt {
+    font-size: 11px;
+}
+
+.company-detail-metrics dd {
+    font-size: 16px;
+}
+
+.company-detail-metrics small,
+.company-control-note {
+    font-size: 11.5px;
+    line-height: 1.5;
+}
+
+.company-secretary-bubble p {
+    font-size: 12.5px;
+    line-height: 1.6;
+}
+
+.company-board-digest {
+    display: grid;
+    gap: 10px;
+    margin: 0 13px;
+    padding: 13px;
+    border: 1px solid var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 6%, var(--company-surface-2));
+}
+
+.company-board-digest header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.company-board-digest header span {
+    display: block;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--company-blue);
+}
+
+.company-board-digest header strong {
+    font-size: 14px;
+    color: var(--company-text);
+}
+
+.company-streak-badge {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--company-green) 16%, transparent);
+    border: 1px solid var(--company-green);
+    color: var(--company-green) !important;
+    font-size: 11px !important;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.company-board-digest-list {
+    display: grid;
+    gap: 6px;
+}
+
+.company-board-digest-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 9px;
+    border: 1px solid var(--company-line-soft);
+    background: var(--company-surface);
+}
+
+.company-board-digest-row strong {
+    font-size: 11.5px;
+    color: var(--company-text);
+    white-space: nowrap;
+}
+
+.company-board-digest-row p {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--company-muted);
+    flex: 1 1 180px;
+}
+
+.company-auto-pill {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--company-green) 18%, transparent);
+    color: var(--company-green);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.company-board-auto-log {
+    margin: 0;
+    padding: 7px 9px;
+    border-left: 3px solid var(--company-green);
+    background: var(--company-surface);
+    font-size: 11px;
+    color: var(--company-text);
+}
+
+.company-board-mediation {
+    display: grid;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface);
+}
+
+.company-board-mediation-head span {
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--company-orange);
+}
+
+.company-board-mediation-head strong {
+    font-size: 12.5px;
+    color: var(--company-text);
+}
+
+.company-board-mediation p {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--company-muted);
+}
+
+.company-board-mediation-actions {
+    display: grid;
+    gap: 6px;
+}
+
+.company-board-mediation-actions button {
+    width: 100%;
+    display: grid;
+    gap: 2px;
+    text-align: left;
+    padding: 8px 10px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+    color: var(--company-text);
+    cursor: pointer;
+    font: inherit;
+}
+
+.company-board-mediation-actions button:hover {
+    border-color: var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 10%, var(--company-surface-2));
+}
+
+.company-board-mediation-actions button b {
+    font-size: 11.5px;
+}
+
+.company-board-mediation-actions button small {
+    font-size: 10.5px;
+    color: var(--company-muted);
+}
+
+.company-autonomous-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border: 1px solid var(--company-line-soft);
+    background: var(--company-surface);
+}
+
+.company-autonomous-bar strong {
+    display: block;
+    font-size: 12px;
+    color: var(--company-text);
+}
+
+.company-autonomous-bar small {
+    font-size: 10.5px;
+    color: var(--company-muted);
+}
+
+.company-secretary-talk {
+    display: grid;
+    gap: 8px;
+    margin: 10px 14px 0;
+    padding: 11px 12px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.company-secretary-talk-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.company-secretary-talk-head span {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--company-blue);
+}
+
+.company-secretary-talk-head b {
+    font-size: 10.5px;
+    color: var(--company-green);
+}
+
+.company-secretary-talk p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--company-text);
+}
+
+.company-secretary-talk-choices {
+    display: grid;
+    gap: 6px;
+}
+
+.company-secretary-talk-choices button {
+    width: 100%;
+    display: grid;
+    gap: 2px;
+    text-align: left;
+    padding: 7px 9px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface);
+    color: var(--company-text);
+    cursor: pointer;
+    font: inherit;
+}
+
+.company-secretary-talk-choices button:hover {
+    border-color: var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 10%, var(--company-surface));
+}
+
+.company-secretary-talk-choices button strong {
+    font-size: 11.5px;
+}
+
+.company-secretary-talk-choices button small {
+    font-size: 10.5px;
+    color: var(--company-muted);
+}
+
+/* 1264/1440px 경영 보고 패널 가로 오버플로 방지 */
+.company-bottom-grid .company-list-panel {
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+.company-bottom-grid .company-table-head.report-columns,
+.company-bottom-grid .company-information-row.report-columns {
+    grid-template-columns: minmax(48px, 0.7fr) minmax(64px, 0.9fr) minmax(64px, 0.9fr) minmax(0, 1.3fr);
+    gap: 6px;
+}
+
+.company-bottom-grid .company-information-row.report-columns > * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.company-bottom-grid .company-waterfall-row {
+    grid-template-columns: minmax(64px, 0.85fr) minmax(44px, 1fr) auto;
+    min-width: 0;
+}
+
+.company-bottom-grid .company-financial-forecast > div {
+    min-width: 0;
+}
+
+.company-bottom-grid .company-financial-forecast p {
+    min-width: 0;
+    gap: 6px;
+}
+
+/* 초기 레이아웃·리플로우 절감: 숨겨진 상세 패널·닫힌 모달의 레이아웃 스킵 */
+.company-detail-view[hidden],
+.company-reporting-dialog:not([open]),
+.company-agm-modal:not([open]),
+.company-interview-modal:not([open]),
+.company-dilemma-modal:not([open]) {
+    content-visibility: hidden;
+}
+
+.company-list-panel,
+.company-detail-panel {
+    contain: layout style;
+}
+
+/* 기업 뉴스 & 경영 보고 공통 밑줄 탭 바 (주식 시장 뉴스 UI 스타일) */
+.company-wire-tabs {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    border-bottom: 1px solid var(--company-line-soft);
+    background: var(--company-surface-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.company-wire-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.company-wire-tabs button {
+    position: relative;
+    flex: 1 1 0;
+    min-width: max-content;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--company-muted);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.company-wire-tabs button:hover {
+    color: var(--company-text);
+    background: var(--company-surface-soft);
+}
+
+.company-wire-tabs button.active {
+    color: var(--company-blue);
+    border-bottom-color: var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 8%, transparent);
+    font-weight: 800;
+}
+
+.company-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--company-orange) 22%, var(--company-surface));
+    color: var(--company-orange);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.company-analytics-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 13px 6px;
+}
+
+.company-analytics-head strong {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.company-analytics-head span {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--company-blue) 14%, var(--company-surface));
+    color: var(--company-blue);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.company-analytics-head span.good {
+    background: color-mix(in srgb, var(--company-green) 16%, var(--company-surface));
+    color: var(--company-green);
+}
+
+.company-analytics-head span.danger,
+.company-analytics-head span.warn {
+    background: color-mix(in srgb, var(--company-orange) 16%, var(--company-surface));
+    color: var(--company-orange);
+}
+
+.company-unread-jump-btn {
+    padding: 3px 8px;
+    border: 1px solid color-mix(in srgb, var(--company-orange) 65%, var(--company-line));
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--company-orange) 16%, var(--company-surface));
+    color: var(--company-orange);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.company-unread-jump-btn:hover {
+    background: color-mix(in srgb, var(--company-orange) 26%, var(--company-surface));
+}
+
+/* 수익(+입금) / 비용(-지출) 방향성 명확화 색상 유틸 */
+.company-money-in {
+    color: var(--company-green) !important;
+    font-style: normal;
+    font-weight: 800;
+}
+
+.company-money-out {
+    color: var(--company-orange) !important;
+    font-style: normal;
+    font-weight: 800;
+}
+
+.company-money-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 800;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+
+.company-money-tag.is-in {
+    background: color-mix(in srgb, var(--company-green) 16%, var(--company-surface));
+    color: var(--company-green);
+}
+
+.company-money-tag.is-out {
+    background: color-mix(in srgb, var(--company-orange) 18%, var(--company-surface));
+    color: var(--company-orange);
+}
+
+/* 비서 전략 대화 완료 인라인 반응 배너 */
+.company-secretary-reply-banner {
+    display: grid;
+    gap: 5px;
+    padding: 9px 11px;
+    border: 1px solid color-mix(in srgb, var(--company-green) 55%, var(--company-line));
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--company-green) 12%, var(--company-surface));
+    margin-top: 6px;
+}
+
+.company-secretary-reply-banner.is-warn {
+    border-color: color-mix(in srgb, var(--company-orange) 60%, var(--company-line));
+    background: color-mix(in srgb, var(--company-orange) 12%, var(--company-surface));
+}
+
+.company-secretary-reply-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--company-green);
+}
+
+.company-secretary-reply-banner.is-warn .company-secretary-reply-head {
+    color: var(--company-orange);
+}
+
+.company-secretary-reply-banner p {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--company-text);
+}
+
+/* CEO 결재 데스크 퀵 바 & 통합 모달 */
+.company-desk-quickbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 8px 14px;
+    border: 1px solid var(--company-line);
+    border-radius: 6px;
+    background: var(--company-surface);
+}
+
+.company-desk-quickbar-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.company-desk-quickbar-title span {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: var(--company-blue);
+    letter-spacing: 0.05em;
+}
+
+.company-desk-quickbar-title strong {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.company-desk-quickbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.company-desk-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border: 1px solid var(--company-line);
+    border-radius: 999px;
+    background: var(--company-surface-2);
+    color: var(--company-text);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.company-desk-pill:hover {
+    border-color: var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
+}
+
+.company-desk-pill b {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--company-surface-soft);
+    color: var(--company-muted);
+    font-size: 10.5px;
+    font-weight: 800;
+}
+
+.company-desk-pill.has-pending {
+    border-color: color-mix(in srgb, var(--company-orange) 60%, var(--company-line));
+    background: color-mix(in srgb, var(--company-orange) 10%, var(--company-surface));
+}
+
+.company-desk-pill.has-pending b {
+    background: var(--company-orange);
+    color: #fff;
+}
+
+.view-company .company-desk-modal {
+    width: min(760px, calc(100vw - 32px));
+    max-height: min(82vh, 720px);
+    padding: 0;
+    border: 1px solid var(--company-line);
+    border-radius: 10px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+}
+
+.view-company .company-desk-modal::backdrop {
+    background: rgba(5, 10, 18, 0.68);
+}
+
+.view-company .company-desk-modal:not([open]) {
+    content-visibility: hidden;
+}
+
+.view-company .company-desk-modal-box {
+    display: flex;
+    flex-direction: column;
+    max-height: min(82vh, 720px);
+    overflow: hidden;
+}
+
+.view-company .company-desk-modal-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--company-line);
+}
+
+.view-company .company-desk-modal-box > .company-wire-tabs {
+    flex: 0 0 44px;
+    height: 44px;
+}
+
+.view-company .company-desk-modal-head span {
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--company-blue);
+}
+
+.view-company .company-desk-modal-head h3 {
+    margin: 2px 0 0;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.view-company .company-desk-pause-chip {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--company-surface-2);
+    color: var(--company-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+}
+
+.view-company .company-desk-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 18px 20px;
+}
+
+.view-company .company-desk-pane[hidden] {
+    display: none !important;
+}
+
+/* 결재 데스크 탭 1: 실시간 시장 이슈 카드 */
+.view-company .company-desk-modal .company-external-event-list {
+    display: grid;
+    gap: 12px;
+}
+
+.view-company .company-desk-modal .company-external-event-card {
+    display: grid;
+    gap: 8px;
+    padding: 14px 16px;
+    border: 1px solid var(--company-line);
+    border-left: 3px solid var(--company-orange);
+    border-radius: 8px;
+    background: var(--company-surface-2);
+}
+
+.view-company .company-desk-modal .company-external-event-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.view-company .company-desk-modal .company-external-event-top span {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--company-orange) 18%, var(--company-surface));
+    color: var(--company-orange);
+    font-size: 10.5px;
+    font-weight: 800;
+}
+
+.view-company .company-desk-modal .company-external-event-top small {
+    font-size: 11px;
+    color: var(--company-muted);
+}
+
+.view-company .company-desk-modal .company-external-event-card strong {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.view-company .company-desk-modal .company-external-event-card p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--company-muted);
+}
+
+.view-company .company-desk-modal .company-external-event-effect {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--company-green);
+}
+
+.view-company .company-desk-modal .company-external-event-btn {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid color-mix(in srgb, var(--company-orange) 75%, var(--company-line));
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--company-orange) 20%, var(--company-surface));
+    color: var(--company-orange);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.view-company .company-desk-modal .company-external-event-btn:hover {
+    background: var(--company-orange);
+    color: #fff;
+}
+
+/* 결재 데스크 탭 2: 부서 간 의견 충돌 중재 카드 */
+.view-company .company-desk-modal .company-board-conflict {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--company-line);
+    border-radius: 8px;
+    background: var(--company-surface-2);
+}
+
+.view-company .company-desk-modal .company-board-conflict-chip {
+    justify-self: start;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--company-orange) 18%, var(--company-surface));
+    color: var(--company-orange);
+    font-size: 10.5px;
+    font-weight: 800;
+}
+
+.view-company .company-desk-modal .company-board-conflict > strong {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.view-company .company-desk-modal .company-board-conflict > p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--company-muted);
+}
+
+.view-company .company-desk-modal .company-board-conflict-choices {
+    display: grid;
+    gap: 8px;
+}
+
+.view-company .company-desk-modal .company-board-conflict-choices button {
+    width: 100%;
+    display: grid;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--company-line);
+    border-radius: 7px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.view-company .company-desk-modal .company-board-conflict-choices button:hover:not(:disabled) {
+    border-color: var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
+}
+
+.view-company .company-desk-modal .company-board-conflict-choices button strong {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.view-company .company-desk-modal .company-board-conflict-choices button small {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--company-green);
+}
+
+/* 결재 데스크 탭 3: 전 부서 월간 고유업무 2열 그리드 */
+.view-company .company-desk-action-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.view-company .company-desk-modal .company-dept-action-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 13px 14px;
+    border: 1px solid var(--company-line);
+    border-radius: 8px;
+    background: var(--company-surface-2);
+}
+
+.view-company .company-desk-modal .company-dept-action-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.view-company .company-desk-modal .company-dept-action-card strong {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.view-company .company-desk-modal .company-dept-action-card p {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--company-muted);
+}
+
+.view-company .company-desk-modal .company-dept-action-effect {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--company-green);
+}
+
+.view-company .company-desk-modal .company-dept-action-card form {
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+.view-company .company-desk-modal .company-dept-action-card button {
+    width: 100%;
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--company-blue);
+    border-radius: 6px;
+    background: var(--company-blue);
+    color: #fff;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-desk-modal .company-dept-action-card button:disabled {
+    border-color: var(--company-line);
+    background: var(--company-surface);
+    color: var(--company-muted);
+    cursor: not-allowed;
+}
+
+.view-company .company-desk-dept-tag {
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--company-blue) 16%, var(--company-surface));
+    color: var(--company-blue);
+    font-size: 10.5px;
+    font-weight: 800;
+}
+
+/* 해외 거점 다음 도시 상세 프리뷰 */
+.view-company .company-branch-next-preview {
+    display: grid;
+    gap: 4px;
+    padding: 9px 11px;
+    border: 1px solid var(--company-line-soft);
+    border-radius: 5px;
+    background: var(--company-surface);
+}
+
+.view-company .company-branch-next-preview strong {
+    font-size: 11.5px;
+    color: var(--company-text);
+}
+
+.view-company .company-branch-next-preview small {
+    font-size: 10.5px;
+    line-height: 1.45;
+}
+
+/* 자율 운영 ON/OFF 시각적 명확화 */
+.view-company .company-autonomous-bar.is-on {
+    border-color: color-mix(in srgb, var(--company-green) 60%, var(--company-line));
+    background: color-mix(in srgb, var(--company-green) 9%, var(--company-surface-2));
+}
+
+.view-company .company-autonomous-bar.is-off {
+    border-color: var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.view-company .company-autonomous-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 3px;
+}
+
+.view-company .company-auto-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.view-company .company-auto-status-pill.is-on {
+    background: color-mix(in srgb, var(--company-green) 20%, var(--company-surface));
+    border: 1px solid color-mix(in srgb, var(--company-green) 65%, var(--company-line));
+    color: var(--company-green);
+}
+
+.view-company .company-auto-status-pill.is-off {
+    background: var(--company-surface);
+    border: 1px solid var(--company-line);
+    color: var(--company-muted);
+}
+
+.view-company .company-auto-toggle-btn {
+    min-height: 34px;
+    padding: 0 13px;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.view-company .company-auto-toggle-btn.is-on {
+    border: 1px solid var(--company-green);
+    background: color-mix(in srgb, var(--company-green) 22%, var(--company-surface));
+    color: var(--company-green);
+}
+
+.view-company .company-auto-toggle-btn.is-off {
+    border: 1px solid var(--company-blue);
+    background: var(--company-blue);
+    color: #fff;
+}
+
+.view-company .company-auto-toggle-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* 주총 대화형 말풍선 로그 & 분위기 배지 (임대차 제안 스타일) */
+.view-company .company-agm-head-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.view-company .company-agm-mood-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+    color: var(--company-text);
+    white-space: nowrap;
+}
+
+.view-company .company-agm-mood-pill.is-landslide {
+    background: color-mix(in srgb, var(--company-green) 16%, var(--company-surface));
+    border-color: color-mix(in srgb, var(--company-green) 55%, var(--company-line));
+    color: var(--company-green);
+}
+
+.view-company .company-agm-mood-pill.is-pass {
+    background: color-mix(in srgb, var(--company-blue) 16%, var(--company-surface));
+    border-color: color-mix(in srgb, var(--company-blue) 55%, var(--company-line));
+    color: var(--company-blue);
+}
+
+.view-company .company-agm-mood-pill.is-fail {
+    background: color-mix(in srgb, var(--company-red) 16%, var(--company-surface));
+    border-color: color-mix(in srgb, var(--company-red) 55%, var(--company-line));
+    color: var(--company-red);
+}
+
+.view-company .company-agm-chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 12px;
+    border: 1px solid var(--company-line);
+    border-radius: 8px;
+    background: var(--company-surface-2);
+}
+
+.view-company .agm-bubble {
+    max-width: 86%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.view-company .agm-bubble-sender {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--company-muted);
+}
+
+.view-company .agm-bubble p {
+    margin: 0;
+    color: var(--company-text);
+}
+
+.view-company .agm-bubble.is-shareholder {
+    align-self: flex-start;
+    background: var(--company-surface);
+    border: 1px solid var(--company-line);
+    border-left: 3px solid var(--company-orange);
+    border-top-left-radius: 3px;
+}
+
+.view-company .agm-bubble.is-ceo {
+    align-self: flex-end;
+    background: color-mix(in srgb, var(--company-blue) 16%, var(--company-surface));
+    border: 1px solid color-mix(in srgb, var(--company-blue) 45%, var(--company-line));
+    border-top-right-radius: 3px;
+}
+
+.view-company .agm-bubble-meta {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--company-surface);
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--company-blue);
+}
+
+.view-company .agm-bubble.is-system {
+    align-self: center;
+    max-width: 96%;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+    background: var(--company-surface-soft);
+    color: var(--company-muted);
+}
+
+.view-company .agm-bubble.is-system.is-good {
+    background: color-mix(in srgb, var(--company-green) 16%, var(--company-surface));
+    color: var(--company-green);
+}
+
+.view-company .agm-bubble.is-system.is-warn {
+    background: color-mix(in srgb, var(--company-orange) 16%, var(--company-surface));
+    color: var(--company-orange);
+}
+
+.view-company .agm-bubble.is-system.is-danger {
+    background: color-mix(in srgb, var(--company-red) 16%, var(--company-surface));
+    color: var(--company-red);
+}
+
+/* 주총 완료 중앙 결과 모달 (임대차 제안 체결 결과 스타일) */
+.view-company .company-agm-result-modal {
+    width: min(500px, calc(100vw - 32px));
+    padding: 0;
+    border: 1px solid var(--company-line);
+    border-radius: 12px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.view-company .company-agm-result-modal::backdrop {
+    background: rgba(5, 10, 18, 0.72);
+    backdrop-filter: blur(3px);
+}
+
+.view-company .company-agm-result-modal.is-landslide {
+    border-color: color-mix(in srgb, var(--company-green) 70%, var(--company-line));
+}
+
+.view-company .company-agm-result-modal.is-pass {
+    border-color: color-mix(in srgb, var(--company-blue) 70%, var(--company-line));
+}
+
+.view-company .company-agm-result-modal.is-fail {
+    border-color: color-mix(in srgb, var(--company-red) 70%, var(--company-line));
+}
+
+.view-company .company-agm-result-box {
+    display: grid;
+    gap: 14px;
+    padding: 24px 22px 20px;
+    text-align: center;
+}
+
+.view-company .company-agm-result-stamp {
+    display: inline-grid;
+    place-items: center;
+    margin: 0 auto;
+    padding: 10px 22px;
+    border: 2px solid var(--company-blue);
+    border-radius: 8px;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: var(--company-blue);
+    background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
+    transform: rotate(-2deg);
+}
+
+.view-company .company-agm-result-modal.is-landslide .company-agm-result-stamp {
+    border-color: var(--company-green);
+    color: var(--company-green);
+    background: color-mix(in srgb, var(--company-green) 14%, var(--company-surface));
+}
+
+.view-company .company-agm-result-modal.is-fail .company-agm-result-stamp {
+    border-color: var(--company-red);
+    color: var(--company-red);
+    background: color-mix(in srgb, var(--company-red) 14%, var(--company-surface));
+}
+
+.view-company .company-agm-result-box h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.view-company .company-agm-result-detail {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--company-line);
+    border-radius: 8px;
+    background: var(--company-surface-2);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--company-text);
+}
+
+.view-company .company-agm-result-sub {
+    margin: 0;
+    font-size: 11px;
+    color: var(--company-muted);
+}
+
+.view-company .company-agm-result-confirm-btn {
+    min-height: 38px;
+    padding: 0 24px;
+    border: 1px solid var(--company-blue);
+    border-radius: 6px;
+    background: var(--company-blue);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.view-company .company-agm-result-modal.is-landslide .company-agm-result-confirm-btn {
+    border-color: var(--company-green);
+    background: var(--company-green);
+}
+
+.view-company .company-agm-result-modal.is-fail .company-agm-result-confirm-btn {
+    border-color: var(--company-red);
+    background: var(--company-red);
 }

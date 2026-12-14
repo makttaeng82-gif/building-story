@@ -61,12 +61,16 @@ public class CompanyReportingService {
      */
     @Transactional(readOnly = true)
     public CompanyFinancialForecastView financialForecast(PlayerCompany company) {
-        if (departmentRepository.findByCompanyAndDepartmentType(
-                company, CompanyDepartmentType.STRATEGY_FINANCE).isEmpty()) {
+        boolean hasFinance = CompanyReadCache.forCompany(company.getId(), "departments",
+                        () -> departmentRepository.findByCompanyOrderById(company))
+                .stream()
+                .anyMatch(d -> d.getDepartmentType() == CompanyDepartmentType.STRATEGY_FINANCE);
+        if (!hasFinance) {
             return CompanyFinancialForecastView.unavailable("전략재무팀 설립 후 전망을 제공합니다.");
         }
-        List<CompanyMonthlySettlement> months =
-                monthlyRepository.findTop3ByCompanyOrderByPeriodIndexDesc(company);
+        var cachedRecent = CompanyReadCache.forCompany(company.getId(), "monthlySettlementsTop12",
+                () -> monthlyRepository.findTop12ByCompanyOrderByPeriodIndexDesc(company));
+        List<CompanyMonthlySettlement> months = cachedRecent.size() <= 3 ? cachedRecent : cachedRecent.subList(0, 3);
         if (months.isEmpty()) {
             return CompanyFinancialForecastView.unavailable("첫 월 결산 후 전망을 제공합니다.");
         }
@@ -102,23 +106,46 @@ public class CompanyReportingService {
     @Transactional(readOnly = true)
     public List<CompanyManagementReportView> reports(PlayerCompany company) {
         PlayerCompany managedCompany = companyRepository.findById(company.getId()).orElseThrow();
-        List<CompanyQuarterlyReport> reports =
-                quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(managedCompany);
+        List<CompanyQuarterlyReport> reports = CompanyReadCache.forCompany(managedCompany.getId(), "quarterlyReportsAll",
+                () -> quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(managedCompany));
+        if (reports.isEmpty()) {
+            return List.of();
+        }
+        // 20년(80분기) 누적 시 분기별 N+1 조회를 없애기 위해 월 정산 목록을 1회만 일괄 로드해 메모리에서 슬라이스한다.
+        List<CompanyMonthlySettlement> allMonths = monthlyRepository.findByCompanyOrderByPeriodIndexDesc(managedCompany);
         List<CompanyManagementReportView> result = new ArrayList<>(
-                reports.stream().limit(8).map(report -> view(managedCompany, report)).toList());
+                reports.stream().limit(8).map(report -> view(managedCompany, report, recentMonthsUpTo(allMonths, report.getEndingPeriodIndex()))).toList());
         Map<Integer, List<CompanyQuarterlyReport>> olderByYear = new LinkedHashMap<>();
         reports.stream().skip(8).forEach(report ->
-                olderByYear.computeIfAbsent(gameYear(report), ignored -> new ArrayList<>()).add(report));
-        olderByYear.forEach((year, annualReports) -> {
+                olderByYear.computeIfAbsent(gameYear(managedCompany, report), ignored -> new ArrayList<>()).add(report));
+        int expandedUnreadYears = 0;
+        for (var entry : olderByYear.entrySet()) {
+            if (result.size() >= 20) break;
+            int year = entry.getKey();
+            List<CompanyQuarterlyReport> annualReports = entry.getValue();
             boolean completeAndRead = annualReports.size() == 4
                     && annualReports.stream().noneMatch(CompanyQuarterlyReport::isUnread);
-            if (completeAndRead) {
+            if (completeAndRead || (annualReports.size() >= 4 && expandedUnreadYears >= 1)) {
+                result.add(annualView(year, annualReports));
+            } else if (annualReports.size() > 4) {
                 result.add(annualView(year, annualReports));
             } else {
-                annualReports.forEach(report -> result.add(view(managedCompany, report)));
+                expandedUnreadYears++;
+                annualReports.forEach(report -> result.add(view(managedCompany, report, recentMonthsUpTo(allMonths, report.getEndingPeriodIndex()))));
             }
-        });
+        }
         return result;
+    }
+
+    private List<CompanyMonthlySettlement> recentMonthsUpTo(List<CompanyMonthlySettlement> descMonths, int endingPeriodIndex) {
+        List<CompanyMonthlySettlement> picked = new ArrayList<>(3);
+        for (CompanyMonthlySettlement m : descMonths) {
+            if (m.getPeriodIndex() <= endingPeriodIndex) {
+                picked.add(m);
+                if (picked.size() == 3) break;
+            }
+        }
+        return picked;
     }
 
     @Transactional
@@ -136,11 +163,9 @@ public class CompanyReportingService {
 
     private CompanyManagementReportView view(
             PlayerCompany company,
-            CompanyQuarterlyReport report
+            CompanyQuarterlyReport report,
+            List<CompanyMonthlySettlement> months
     ) {
-        List<CompanyMonthlySettlement> months =
-                monthlyRepository.findTop3ByCompanyAndPeriodIndexLessThanEqualOrderByPeriodIndexDesc(
-                        company, report.getEndingPeriodIndex());
         long openingCash = months.isEmpty() ? report.getClosingCash() : months.getLast().getOpeningCash();
         boolean hasLedgerSnapshot = report.getOperatingCashFlow() != null;
         long operatingCashFlow = hasLedgerSnapshot
@@ -163,6 +188,7 @@ public class CompanyReportingService {
         long projectCost = sum(months, CompanyMonthlySettlement::getProjectCost);
         long contractCost = sum(months, CompanyMonthlySettlement::getContractCost);
         long incidentCost = sum(months, CompanyMonthlySettlement::getIncidentCost);
+        long globalBranchCost = sum(months, CompanyMonthlySettlement::getGlobalBranchCost);
         String cause = primaryCause(
                 report.getOperatingProfit(),
                 List.of(
@@ -176,6 +202,7 @@ public class CompanyReportingService {
                         new Amount("제품개발비", development),
                         new Amount("마케팅비", marketing),
                         new Amount("플랫폼 운영비", platform),
+                        new Amount("해외 거점 운영비", globalBranchCost),
                         new Amount("단기 사업비", projectCost),
                         new Amount("계약 수행비", contractCost),
                         new Amount("장애 대응비", incidentCost)
@@ -191,6 +218,9 @@ public class CompanyReportingService {
         lines.add(line("연산비", infrastructure, ""));
         lines.add(line("개발·마케팅비", development + marketing, ""));
         lines.add(line("플랫폼 운영비", platform, ""));
+        if (globalBranchCost > 0) {
+            lines.add(line("해외 거점 운영비", globalBranchCost, ""));
+        }
         lines.add(line("사업·계약·장애비", projectCost + contractCost + incidentCost, ""));
         lines.add(line("영업이익", report.getOperatingProfit(),
                 report.getOperatingProfit() >= 0 ? "good" : "danger"));
@@ -256,13 +286,13 @@ public class CompanyReportingService {
         );
     }
 
-    private int gameYear(CompanyQuarterlyReport report) {
+    private int gameYear(PlayerCompany company, CompanyQuarterlyReport report) {
         if (report.getPublishedElapsedDay() > 0) {
             return com.game.buildingstory.domain.GameCalendar.year(
-                    Math.min(report.getPublishedElapsedDay(), report.getCompany().getPlayer().getElapsedDays()));
+                    Math.min(report.getPublishedElapsedDay(), company.getPlayer().getElapsedDays()));
         }
-        int currentMonthIndex = (report.getCompany().getPlayer().getYear() - 1) * 12
-                + report.getCompany().getPlayer().getMonth() - 1;
+        int currentMonthIndex = (company.getPlayer().getYear() - 1) * 12
+                + company.getPlayer().getMonth() - 1;
         return Math.min(report.getEndingPeriodIndex(), currentMonthIndex) / 12 + 1;
     }
 

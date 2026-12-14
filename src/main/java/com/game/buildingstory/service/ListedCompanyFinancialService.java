@@ -219,14 +219,20 @@ public class ListedCompanyFinancialService {
      * 기준 실적은 재무 이벤트나 배당을 발생시키지 않고, 실제 발표가 쌓이면 최근 4분기에서 자연스럽게 밀려난다.
      */
     public void ensureBaselineHistory(Player player) {
-        for (ListedCompany company : listedCompanyRepository.findByPlayer(player)) {
+        List<ListedCompany> companies = listedCompanyRepository.findByPlayer(player);
+        Map<String, List<ListedCompanyQuarterlyReport>> reportsByStockKey = reportRepository
+                .findByListedCompany_PlayerOrderByFiscalPeriodIndexDesc(player).stream()
+                .collect(java.util.stream.Collectors.groupingBy(report -> report.getListedCompany().getStockKey()));
+        java.util.Set<String> existingValuationKeys = valuationService.existingSnapshotKeys(player);
+        for (ListedCompany company : companies) {
             // 플레이어 기업 등 동적 종목은 실제 기업 분기보고서를 사용하므로 NPC 기준실적을 만들지 않는다.
             if (!financialCatalog.supports(company.getStockKey())) {
                 continue;
             }
-            List<ListedCompanyQuarterlyReport> reports = reportRepository
-                    .findByListedCompanyOrderByFiscalPeriodIndexDesc(company);
+            List<ListedCompanyQuarterlyReport> reports = reportsByStockKey.getOrDefault(company.getStockKey(), List.of());
+            boolean created = false;
             if (reports.size() < 4) {
+                created = true;
                 if (reports.isEmpty()) {
                     createBaselineHistory(
                             player, company, 4, company.getLatestSettledFiscalPeriod(), company.getQuarterlyRevenue(),
@@ -249,9 +255,12 @@ public class ListedCompanyFinancialService {
                     );
                 }
             }
-            ListedCompanyQuarterlyReport latest = reportRepository
-                    .findFirstByListedCompanyOrderByFiscalPeriodIndexDesc(company).orElseThrow();
-            valuationService.refresh(player, company, latest.getFiscalPeriodIndex(), latest.isBaselineHistory());
+            ListedCompanyQuarterlyReport latest = created
+                    ? reportRepository.findFirstByListedCompanyOrderByFiscalPeriodIndexDesc(company).orElseThrow()
+                    : reports.getFirst();
+            if (created || !existingValuationKeys.contains(company.getStockKey() + ":" + latest.getFiscalPeriodIndex())) {
+                valuationService.refresh(player, company, latest.getFiscalPeriodIndex(), latest.isBaselineHistory());
+            }
         }
     }
 

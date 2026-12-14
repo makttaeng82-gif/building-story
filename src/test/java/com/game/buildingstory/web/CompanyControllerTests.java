@@ -79,7 +79,7 @@ class CompanyControllerTests {
     @Test
     void bondCommandBindsInputAndBlocksImmediateDuplicateSubmission() throws Exception {
         MockHttpSession session = authenticatedSession();
-        when(companyFinanceService.issueBond(PLAYER_ID, 10)).thenReturn("회사채 발행 완료");
+        when(companyFinanceService.issueBond(PLAYER_ID, 10, 24, 0L)).thenReturn("회사채 발행 완료");
 
         mockMvc.perform(post("/companies/finance/bonds")
                         .session(session)
@@ -94,7 +94,7 @@ class CompanyControllerTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("notice", "같은 기업 명령의 중복 제출을 차단함"));
 
-        verify(companyFinanceService).issueBond(PLAYER_ID, 10);
+        verify(companyFinanceService).issueBond(PLAYER_ID, 10, 24, 0L);
     }
 
     @Test

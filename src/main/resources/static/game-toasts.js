@@ -59,10 +59,35 @@ function formatRawWonNumbers(text) {
     });
 }
 
+const LIMIT_ORDER_HEAD_RE = /^예약\s*(?:일부\s*체결|체결|미체결(?:\(취소\))?)(?:\s*:|$)/;
+const LIMIT_ORDER_LEGACY_HEAD_RE = /^예약\s*(?:일부\s*체결|체결|미체결(?:\(취소\))?)$/;
+const LIMIT_ORDER_REMAINING_RE = /^\d+주\s*대기$/;
+
+function groupLimitOrderParts(rawParts) {
+    const grouped = [];
+    for (let i = 0; i < rawParts.length; i += 1) {
+        const part = rawParts[i];
+        if (LIMIT_ORDER_LEGACY_HEAD_RE.test(part) && i + 1 < rawParts.length && !LIMIT_ORDER_HEAD_RE.test(rawParts[i + 1])) {
+            let combined = `${part} · ${rawParts[i + 1]}`;
+            i += 1;
+            if (i + 1 < rawParts.length && LIMIT_ORDER_REMAINING_RE.test(rawParts[i + 1])) {
+                combined += ` · ${rawParts[i + 1]}`;
+                i += 1;
+            }
+            grouped.push(combined);
+            continue;
+        }
+        grouped.push(part);
+    }
+    return grouped;
+}
+
 function splitAndCompactNotice(rawMessage) {
     const trimmed = formatRawWonNumbers((rawMessage || "").trim());
     if (!trimmed) return [];
-    const rawParts = trimmed.split(/\s*·\s*/).map((part) => part.trim()).filter(Boolean);
+    const rawParts = groupLimitOrderParts(
+        trimmed.split(/\s*·\s*/).map((part) => part.trim()).filter(Boolean)
+    );
     if (rawParts.length <= 1) {
         if (NOISE_RE.test(trimmed)) return [];
         return [{ text: trimmed, tone: classifyTone(trimmed) }];
@@ -70,13 +95,17 @@ function splitAndCompactNotice(rawMessage) {
 
     const warnings = [];
     const settlementParts = [];
+    const limitOrderItems = [];
     const highlights = [];
     const normals = [];
     let hasMonthlySettlement = rawParts.some((part) => part.includes("월간 정산"));
 
     for (const part of rawParts) {
         if (NOISE_RE.test(part)) continue;
-        if (DANGER_RE.test(part)) {
+        if (LIMIT_ORDER_HEAD_RE.test(part)) {
+            const isCancel = /미체결|취소/.test(part);
+            limitOrderItems.push({ text: part, tone: isCancel ? "danger" : "highlight" });
+        } else if (DANGER_RE.test(part)) {
             warnings.push(part);
         } else if (hasMonthlySettlement && SETTLEMENT_PART_RE.test(part)) {
             settlementParts.push(part);
@@ -90,6 +119,9 @@ function splitAndCompactNotice(rawMessage) {
     const items = [];
     for (const warning of warnings) {
         items.push({ text: warning, tone: "danger" });
+    }
+    for (const orderItem of limitOrderItems) {
+        items.push(orderItem);
     }
     if (settlementParts.length > 0) {
         items.push({ text: settlementParts.slice(0, 4).join(" · "), tone: "highlight" });
@@ -107,17 +139,24 @@ function splitCustomNotice(rawMessage, type) {
     const text = formatRawWonNumbers(rawMessage.trim());
     if (toastTypeLabel(type)) return [{ text, type, tone: type === "warnings" ? "danger" : classifyTone(text) }];
 
-    const parts = text.split(/\s*·\s*/).filter(Boolean);
+    const parts = groupLimitOrderParts(text.split(/\s*·\s*/).filter(Boolean));
     const items = [];
     for (const part of parts) {
         if (NOISE_RE.test(part)) continue;
         if (part === "월간 정산" && parts.length > 1) continue;
 
+        if (LIMIT_ORDER_HEAD_RE.test(part)) {
+            const isCancel = /미체결|취소/.test(part);
+            items.push({ text: part, type: "stock-orders", tone: isCancel ? "danger" : "highlight" });
+            continue;
+        }
+
         const tone = classifyTone(part);
         const classified = classifyToastType(part);
         const previous = items.at(-1);
         const listingDetail = previous?.type === "stock-ipo" && /^법인\s*조달금/.test(part);
-        if (previous && (listingDetail || classified === previous.type || (!classified && tone !== "danger"))) {
+        const previousIsLimitOrder = previous && LIMIT_ORDER_HEAD_RE.test(previous.text);
+        if (previous && !previousIsLimitOrder && (listingDetail || classified === previous.type || (!classified && tone !== "danger"))) {
             previous.text += ` · ${part}`;
             if (tone === "danger" || (tone === "highlight" && previous.tone === "info")) previous.tone = tone;
         } else {

@@ -362,6 +362,26 @@ public class ListedCompany {
         founderShares = Math.addExact(founderShares, quantity);
     }
 
+    /** 법인 자사주 매입·소각: 일반시장 유통 주식을 소각해 총발행주식을 줄인다. */
+    public boolean cancelMarketShares(long quantity) {
+        if (quantity <= 0 || quantity > marketParticipantShares || quantity >= issuedShares) {
+            return false;
+        }
+        marketParticipantShares -= quantity;
+        issuedShares -= quantity;
+        return true;
+    }
+
+    /** 창업자 구주 블록딜: 창업자 보유 주식을 일반시장 유통 물량으로 이전한다. */
+    public boolean transferFounderSharesToMarket(long quantity) {
+        if (quantity <= 0 || quantity > founderShares) {
+            return false;
+        }
+        founderShares -= quantity;
+        marketParticipantShares = Math.addExact(marketParticipantShares, quantity);
+        return true;
+    }
+
     public boolean hasConservedShares(long personalPlayerShares) {
         try {
             return accountedShares(personalPlayerShares) == issuedShares;

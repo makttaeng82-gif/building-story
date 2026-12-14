@@ -81,6 +81,7 @@ class StockCompanyNewsBalanceTests {
             return report;
         });
         when(reports.findByListedCompanyOrderByFiscalPeriodIndexDesc(company)).thenAnswer(call -> List.copyOf(ledger));
+        when(reports.findByListedCompany_PlayerOrderByFiscalPeriodIndexDesc(player)).thenAnswer(call -> List.copyOf(ledger));
         when(reports.findTop4ByListedCompanyOrderByFiscalPeriodIndexDesc(company))
                 .thenAnswer(call -> List.copyOf(ledger.subList(0, Math.min(4, ledger.size()))));
         when(reports.findFirstByListedCompanyOrderByFiscalPeriodIndexDesc(company))

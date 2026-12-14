@@ -11,7 +11,7 @@ import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=10";
 import { setupScreenPet } from "./screen-pet.js?v=12";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-reply";
-import { playAnnualFanfareSound, playAuctionSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=8";
+import { playAnnualFanfareSound, playAuctionSound, playCompanyStampSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=9";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
 
 /*
@@ -454,7 +454,8 @@ document.addEventListener("submit", (event) => {
     if (!(form instanceof HTMLFormElement)) {
         return;
     }
-    if (form.method === "dialog" || form.hasAttribute("data-stock-exchange-form") || form.hasAttribute("data-shortcut-form")) {
+    if (form.method === "dialog" || form.hasAttribute("data-stock-exchange-form")
+            || form.hasAttribute("data-shortcut-form") || isCompanySoftForm(form)) {
         return;
     }
     // 일반 폼 제출 직전에 5초 자동 리로드(/tick)가 끼어들어 요청이 취소되는 경합을 막는다.
@@ -682,7 +683,7 @@ function setupRecordPanel() {
     });
 }
 
-setupRecordPanel();
+if (document.body.classList.contains("view-city")) setupRecordPanel();
 
 function setupCollapsiblePanels() {
     const panels = document.querySelectorAll(".collapsible-panel[data-collapsible-key]");
@@ -924,7 +925,7 @@ function setupStockPanel() {
     }
 }
 
-setupStockPanel();
+if (document.body.classList.contains("view-stocks")) setupStockPanel();
 
 let disposeStockChart = setupStockChart({ onNewsOpen: syncGamePauseState });
 document.querySelector("[data-stock-detail]")?.addEventListener("click", (event) => {
@@ -967,7 +968,7 @@ function setupStockOrderTabs() {
     });
 }
 
-setupStockOrderTabs();
+if (document.body.classList.contains("view-stocks")) setupStockOrderTabs();
 
 function setupStockAccountDialog() {
     const dialog = document.querySelector("[data-stock-account-dialog]");
@@ -1001,7 +1002,7 @@ function setupStockAccountDialog() {
     });
 }
 
-setupStockAccountDialog();
+if (document.body.classList.contains("view-stocks")) setupStockAccountDialog();
 
 function setupStockIpoDialog() {
     const dialog = document.querySelector("[data-stock-ipo-dialog]");
@@ -1059,7 +1060,7 @@ function setupStockIpoDialog() {
     });
 }
 
-setupStockIpoDialog();
+if (document.body.classList.contains("view-stocks")) setupStockIpoDialog();
 followScheduleLink((target) => {
     if (target !== "notice-ipo") return false;
     const button = document.querySelector("[data-stock-ipo-open]");
@@ -1233,7 +1234,7 @@ function setupStockNewsPanel() {
         ? savedNewsFilter : "all");
 }
 
-setupStockNewsPanel();
+if (document.body.classList.contains("view-stocks")) setupStockNewsPanel();
 
 function setupCompanyInformationDialog(kind) {
     const dialog = document.querySelector(`[data-company-${kind}-dialog]`);
@@ -1296,8 +1297,10 @@ function setupCompanyInformationDialog(kind) {
     dialog.addEventListener("close", syncGamePauseState);
 }
 
-setupCompanyInformationDialog("news");
-setupCompanyInformationDialog("report");
+if (document.body.classList.contains("view-company")) {
+    setupCompanyInformationDialog("news");
+    setupCompanyInformationDialog("report");
+}
 
 function setupStockExchangeTabs() {
     const dialog = document.querySelector("[data-stock-account-dialog]");
@@ -1315,7 +1318,7 @@ function setupStockExchangeTabs() {
     });
 }
 
-setupStockExchangeTabs();
+if (document.body.classList.contains("view-stocks")) setupStockExchangeTabs();
 
 function formatStockAmount(amount, unit) {
     const safeAmount = Math.max(0, Math.trunc(Number(amount) || 0));
@@ -1437,9 +1440,49 @@ function restoreStockExchangeQuantities() {
     });
 }
 
+const stockPreviewTimers = new WeakMap();
+const stockPreviewSeq = new WeakMap();
+
+function scheduleStockOrderPreview(context, form, stockKey, side, quantity) {
+    const prevTimer = stockPreviewTimers.get(form);
+    if (prevTimer) window.clearTimeout(prevTimer);
+    if (!stockKey || !Number.isSafeInteger(quantity) || quantity <= 0) {
+        delete form.dataset.previewQuantity;
+        delete form.dataset.previewAveragePrice;
+        delete form.dataset.previewGrossAmount;
+        delete form.dataset.previewFee;
+        delete form.dataset.previewNetAmount;
+        return;
+    }
+    const seq = (stockPreviewSeq.get(form) || 0) + 1;
+    stockPreviewSeq.set(form, seq);
+    const timer = window.setTimeout(async () => {
+        try {
+            const url = `/stocks/${encodeURIComponent(stockKey)}/order-preview?side=${encodeURIComponent(side)}&quantity=${quantity}`;
+            const response = await fetch(url, { headers: { Accept: "application/json" } });
+            if (!response.ok || stockPreviewSeq.get(form) !== seq) return;
+            const preview = await response.json();
+            if (stockPreviewSeq.get(form) !== seq || !preview?.valid) return;
+            form.dataset.previewQuantity = String(quantity);
+            form.dataset.previewAveragePrice = String(preview.averagePrice);
+            form.dataset.previewGrossAmount = String(preview.grossAmount);
+            form.dataset.previewFee = String(preview.fee);
+            form.dataset.previewNetAmount = String(preview.netAmount);
+            form.querySelector("[data-stock-order-gross-output]").textContent = formatStockAmount(preview.grossAmount, "원");
+            form.querySelector("[data-stock-order-fee-output]").textContent = formatStockAmount(preview.fee, "원");
+            form.querySelector("[data-stock-order-net-output]").textContent = formatStockAmount(preview.netAmount, "원");
+            form.dispatchEvent(new CustomEvent("stock-order-preview-updated", { bubbles: true, detail: { side, quantity, ...preview } }));
+        } catch (error) {
+            console.debug("[ignored]", error);
+        }
+    }, 60);
+    stockPreviewTimers.set(form, timer);
+}
+
 function updateStockTradeEstimates() {
     // 비율을 현재 주문 가능한 최대 수량으로 환산한다. 서버는 전달된 최종 수량을 다시 검증한다.
     document.querySelectorAll("[data-stock-order-context]").forEach((context) => {
+        const stockKey = context.dataset.stockOrderContext || "";
         const price = Number(context.dataset.stockPrice || 0);
         const ownedQuantity = Number(context.dataset.ownedQuantity || 0);
         const marketBuyLimit = Number(context.dataset.marketBuyLimit || 0);
@@ -1450,6 +1493,7 @@ function updateStockTradeEstimates() {
         const cash = playerSecuritiesCashBalance();
         context.querySelectorAll(".stock-order-form").forEach((form) => {
             const isBuy = form.hasAttribute("data-stock-buy-form");
+            const side = isBuy ? "buy" : "sell";
             const maximum = isBuy ? marketBuyLimit : Math.min(ownedQuantity, marketSellLimit);
             const range = form.querySelector("[data-stock-order-percent]");
             const quantityInput = form.querySelector("[data-stock-order-quantity]");
@@ -1464,14 +1508,26 @@ function updateStockTradeEstimates() {
             const quantity = quantityInput.valueAsNumber;
             const validQuantity = Number.isSafeInteger(quantity) && quantity > 0;
             const orderable = validQuantity && quantity <= maximum;
+            const hasMatchingPreview = orderable && Number(form.dataset.previewQuantity) === quantity;
             const singleBuy = isBuy && quantity === 1 && oneShareBuyPrice > 0;
-            const grossAmount = orderable ? (singleBuy ? oneShareBuyPrice : price * quantity) : 0;
-            const fee = stockTradeFee(grossAmount);
-            const netAmount = isBuy ? grossAmount + fee : Math.max(0, grossAmount - fee);
+            const grossAmount = !orderable ? 0
+                : hasMatchingPreview ? Number(form.dataset.previewGrossAmount)
+                : (singleBuy ? oneShareBuyPrice : price * quantity);
+            const fee = !orderable ? 0
+                : hasMatchingPreview ? Number(form.dataset.previewFee)
+                : stockTradeFee(grossAmount);
+            const netAmount = !orderable ? 0
+                : hasMatchingPreview ? Number(form.dataset.previewNetAmount)
+                : (isBuy ? grossAmount + fee : Math.max(0, grossAmount - fee));
             form.querySelector("[data-stock-order-percent-output]").textContent = byPercent ? `${percent}%` : "직접 입력";
             form.querySelector("[data-stock-order-gross-output]").textContent = orderable ? formatStockAmount(grossAmount, "원") : "—";
             form.querySelector("[data-stock-order-fee-output]").textContent = orderable ? formatStockAmount(fee, "원") : "—";
             form.querySelector("[data-stock-order-net-output]").textContent = orderable ? formatStockAmount(netAmount, "원") : "—";
+            if (orderable && stockKey && stockKey !== "player-company") {
+                scheduleStockOrderPreview(context, form, stockKey, side, quantity);
+            } else {
+                scheduleStockOrderPreview(context, form, "", side, 0);
+            }
             const needsDeposit = isBuy && maximum === 0 && availableBuy > 0 && cash < oneShareCost;
             const hint = form.querySelector("[data-stock-order-hint]");
             const deposit = form.querySelector("[data-stock-account-open]");
@@ -1712,7 +1768,7 @@ function setupStockEstimateInputs() {
     updateStockExchangeEstimates();
 }
 
-setupStockEstimateInputs();
+if (document.body.classList.contains("view-stocks")) setupStockEstimateInputs();
 
 document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-exchange-action]");
@@ -1796,7 +1852,7 @@ function setupStockTradeHistoryFilters() {
     applyHistoryFilter();
 }
 
-setupStockTradeHistoryFilters();
+if (document.body.classList.contains("view-stocks")) setupStockTradeHistoryFilters();
 
 function setupStockExchangeForms() {
     // 증권계좌 입출금은 fetch로 처리해 페이지 전체를 새로고침하지 않고 잔액과 미리보기만 갱신한다.
@@ -1881,7 +1937,7 @@ function setupStockExchangeForms() {
     });
 }
 
-setupStockExchangeForms();
+if (document.body.classList.contains("view-stocks")) setupStockExchangeForms();
 
 function hasBlockingOverlay() {
     return !!document.querySelector(".event-modal-backdrop:not([hidden])")
@@ -1899,6 +1955,11 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-company-news-dialog][open]")
         || !!document.querySelector("[data-company-report-dialog][open]")
         || !!document.querySelector("[data-company-command-dialog][open]")
+        || !!document.querySelector("[data-company-dilemma-modal][open]")
+        || !!document.querySelector("[data-company-agm-modal][open]")
+        || !!document.querySelector("[data-company-agm-result-modal][open]")
+        || !!document.querySelector("[data-company-desk-modal][open]")
+        || !!document.querySelector("[data-company-interview-modal][open]")
         || !!document.querySelector("[data-company-activity-dialog][open]")
         || !!document.querySelector("[data-stock-price-confirm][open]")
         || !!document.querySelector("[data-loan-help-dialog][open]")
@@ -2052,14 +2113,45 @@ function setupLocalUpdateNotifier() {
             const result = await response.json();
             if (result.started) {
                 navigating = true;
+                const previousVersion = latestUpdate?.currentVersion || "";
                 if (status) {
-                    status.textContent = result.message;
+                    status.textContent = "업데이트 적용 중입니다. 재시작이 완료되면 이 창이 자동으로 새로고침됩니다...";
                 }
-                const restartWatcher = window.setInterval(() => {
-                    fetch("/local-updates/status", { cache: "no-store" })
-                        .then((res) => { if (!res.ok) throw new Error("down"); })
-                        .catch(() => {
+                let sawDown = false;
+                let attempts = 0;
+                const restartWatcher = window.setInterval(async () => {
+                    attempts += 1;
+                    try {
+                        const res = await fetch("/local-updates/status", { cache: "no-store" });
+                        if (!res.ok) throw new Error("down");
+                        const data = await res.json();
+                        const versionChanged = previousVersion && data?.currentVersion && data.currentVersion !== previousVersion;
+                        if (sawDown || versionChanged) {
                             window.clearInterval(restartWatcher);
+                            if (status) {
+                                status.textContent = "업데이트 완료! 새 버전으로 이동합니다...";
+                            }
+                            window.location.reload();
+                            return;
+                        }
+                        if (!sawDown && attempts >= 2 && data && data.updating === false) {
+                            window.clearInterval(restartWatcher);
+                            navigating = false;
+                            if (applyButton) {
+                                applyButton.disabled = false;
+                                applyButton.textContent = "다시 시도";
+                            }
+                            if (status) {
+                                status.textContent = "자동 업데이트에 실패했습니다. 잠시 후 다시 시도하거나 릴리즈 페이지에서 직접 다운로드해 주세요.";
+                            }
+                            return;
+                        }
+                    } catch {
+                        sawDown = true;
+                    }
+                    if (attempts >= 60) {
+                        window.clearInterval(restartWatcher);
+                        if (sawDown) {
                             if (status) {
                                 status.textContent = "업데이트가 완료되어 새 창에서 게임이 실행되었습니다. 이 창은 닫으셔도 됩니다.";
                             }
@@ -2068,9 +2160,18 @@ function setupLocalUpdateNotifier() {
                                 applyButton.textContent = "이 창 닫기";
                                 applyButton.onclick = () => window.close();
                             }
-                            window.close();
-                        });
-                }, 1500);
+                        } else {
+                            navigating = false;
+                            if (applyButton) {
+                                applyButton.disabled = false;
+                                applyButton.textContent = "다시 시도";
+                            }
+                            if (status) {
+                                status.textContent = "업데이트 응답 시간이 초과되었습니다. 다시 시도해 주세요.";
+                            }
+                        }
+                    }
+                }, 700);
             } else {
                 applyButton.disabled = false;
                 applyButton.textContent = "지금 업데이트";
@@ -2120,7 +2221,7 @@ function setupCityOpsDock() {
     activate(readStorage(window.sessionStorage, STORAGE_KEY) || "market", false);
 }
 
-setupCityOpsDock();
+if (document.body.classList.contains("view-city")) setupCityOpsDock();
 setupSeasonAmbientCanvas();
 setupCashDeltaFeedback();
 setupBackgroundMusic();
@@ -2638,6 +2739,9 @@ function setupCompanyDashboard() {
             const button = document.createElement("button");
             button.type = "button";
             button.textContent = section.dataset.companyDetailSection;
+            if (section.dataset.companyDetailBadge === "danger") {
+                button.classList.add("is-alert");
+            }
             button.addEventListener("click", () => selectDetailSection(view, index, true));
             navigation.append(button);
             return button;
@@ -2668,13 +2772,25 @@ function setupCompanyDashboard() {
         });
         writeStorage(window.sessionStorage, scrollKey(detailSectionStorageKey, view.dataset.companyDetailKey), String(index));
         if (focusNavigation) {
-            controller.buttons[index].focus({ preventScroll: true });
+            const targetSection = controller.sections[index];
+            if (targetSection) {
+                const highlightTarget = targetSection.classList.contains("company-exec-tab-group")
+                    ? (targetSection.querySelector(":scope > section") || targetSection)
+                    : targetSection;
+                window.requestAnimationFrame(() => {
+                    highlightTarget.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                    pulseFocusElement(highlightTarget);
+                });
+            }
         }
     }
 
     function revealActionSection(action) {
         const view = action.closest("[data-company-detail-key]");
         const section = action.closest("[data-company-detail-section]");
+        if (view && !detailSectionControllers.has(view)) {
+            setupDetailSections(view);
+        }
         const controller = detailSectionControllers.get(view);
         if (!section || !controller) {
             return;
@@ -2682,7 +2798,7 @@ function setupCompanyDashboard() {
         selectDetailSection(view, controller.sections.indexOf(section), false);
     }
 
-    detailViews.forEach(setupDetailSections);
+    // 성능 최적화: 숨겨진 10개 상세 뷰의 탭 DOM을 초기 로드 시 전부 생성하지 않고, 선택 시점에 지연 초기화한다.
 
     function selectCompanyItem(key) {
         if (!availableKeys.has(key)) {
@@ -2697,6 +2813,9 @@ function setupCompanyDashboard() {
         secretaryViews.forEach((view) => view.classList.toggle("active", view.dataset.companySecretaryKey === key));
         const selectedSecretary = secretaryViews.find((view) => view.dataset.companySecretaryKey === key);
         const selectedDetail = detailViews.find((view) => view.dataset.companyDetailKey === key);
+        if (selectedDetail && !detailSectionControllers.has(selectedDetail)) {
+            setupDetailSections(selectedDetail);
+        }
         const selectedOperation = operationButtons.find((button) => button.dataset.companyOperationKey === key);
         if (selectedStatus && selectedOperation) {
             selectedStatus.textContent = selectedOperation.dataset.companyOperationStatus || "상태 확인";
@@ -2767,41 +2886,180 @@ function setupCompanyDashboard() {
     operationButtons.forEach((button) => {
         button.addEventListener("click", () => selectCompanyItem(button.dataset.companyOperationKey));
     });
+    function openCompanyDeskModal(tabKey = "issues") {
+        const deskModal = document.querySelector("[data-company-desk-modal]");
+        if (!deskModal) return false;
+        const resolved = (tabKey === "conflict" || tabKey === "actions") ? tabKey : "issues";
+        deskModal.querySelectorAll("[data-company-desk-tab]").forEach((btn) => {
+            const active = btn.dataset.companyDeskTab === resolved;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        deskModal.querySelectorAll("[data-company-desk-pane]").forEach((pane) => {
+            pane.hidden = pane.dataset.companyDeskPane !== resolved;
+        });
+        if (!deskModal.open) {
+            deskModal.showModal();
+            syncGamePauseState();
+        }
+        return true;
+    }
+
+    const companyDeskModal = document.querySelector("[data-company-desk-modal]");
+    if (companyDeskModal) {
+        document.querySelectorAll("[data-company-desk-open]").forEach((btn) => {
+            btn.addEventListener("click", () => openCompanyDeskModal(btn.dataset.companyDeskOpen || "issues"));
+        });
+        companyDeskModal.querySelectorAll("[data-company-desk-tab]").forEach((btn) => {
+            btn.addEventListener("click", () => openCompanyDeskModal(btn.dataset.companyDeskTab || "issues"));
+        });
+        companyDeskModal.querySelectorAll("[data-company-desk-close]").forEach((btn) => {
+            btn.addEventListener("click", () => companyDeskModal.close());
+        });
+        companyDeskModal.addEventListener("close", syncGamePauseState);
+        companyDeskModal.addEventListener("click", (event) => {
+            if (event.target === companyDeskModal) companyDeskModal.close();
+        });
+    }
+
+    function navigateToCompanyTarget(rawTargetKey, titleText = "") {
+        if (!rawTargetKey) return;
+        if (rawTargetKey.startsWith("desk:")) {
+            const deskTab = rawTargetKey.slice("desk:".length);
+            if (openCompanyDeskModal(deskTab)) return;
+        }
+        if (rawTargetKey === "work-queue") {
+            const queue = dashboard.querySelector(".company-work-queue, .company-reporting-grid");
+            queue?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            pulseFocusElement(queue);
+            return;
+        }
+        if (rawTargetKey.startsWith("department:")) {
+            const deptType = rawTargetKey.slice("department:".length);
+            const launchRow = dashboard.querySelector(`[data-department-launch-key="${deptType}"]`);
+            if (launchRow) {
+                launchRow.scrollIntoView({ block: "center", behavior: "smooth" });
+                pulseFocusElement(launchRow);
+                return;
+            }
+        }
+        const [targetKey, subSection] = rawTargetKey.split(":");
+        if (!availableKeys.has(targetKey)) {
+            if (targetKey === "finance") {
+                navigateToCompanyTarget("department:STRATEGY_FINANCE", titleText);
+            }
+            return;
+        }
+        selectCompanyItem(targetKey);
+        const opRow = dashboard.querySelector(`[data-company-operation-key="${targetKey}"]`);
+        opRow?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        pulseFocusElement(opRow);
+
+        window.requestAnimationFrame(() => {
+            const targetDetail = detailViews.find((view) => view.dataset.companyDetailKey === targetKey);
+            if (!targetDetail) return;
+            let focusTarget = null;
+            if (subSection === "incident" || titleText.includes("장애") || titleText.includes("인시던트")) {
+                focusTarget = targetDetail.querySelector(".company-incident-summary") || targetDetail.querySelector(".company-incident-control");
+            } else if (subSection === "agm" || titleText.includes("주주총회") || titleText.includes("주총")) {
+                focusTarget = targetDetail.querySelector(".company-agm-panel");
+            } else if (titleText.includes("배당")) {
+                focusTarget = targetDetail.querySelector(".company-dividend-policy");
+            } else if (targetKey === "contracts" || targetKey === "projects") {
+                focusTarget = targetDetail.querySelector(".company-product-project");
+            } else if (targetKey === "compute") {
+                focusTarget = targetDetail.querySelector('[data-company-detail-section]') || targetDetail;
+            }
+            if (!focusTarget) {
+                focusTarget = targetDetail.querySelector('form button[type="submit"]:not(:disabled)')?.closest("section, article") || targetDetail;
+            }
+            if (focusTarget) {
+                revealActionSection(focusTarget);
+                window.requestAnimationFrame(() => {
+                    focusTarget.scrollIntoView({ block: "center", behavior: "smooth" });
+                    pulseFocusElement(focusTarget);
+                });
+            }
+        });
+    }
+
     workQueueButtons.forEach((button) => {
         button.addEventListener("click", () => {
             const targetKey = button.dataset.companyWorkTarget;
             const titleText = button.querySelector("strong")?.textContent || "";
-            selectCompanyItem(targetKey);
-            const opRow = dashboard.querySelector(`[data-company-operation-key="${targetKey}"]`);
-            opRow?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-            pulseFocusElement(opRow);
-
-            window.requestAnimationFrame(() => {
-                const targetDetail = detailViews.find((view) => view.dataset.companyDetailKey === targetKey);
-                if (!targetDetail) return;
-                let focusTarget = null;
-                if (titleText.includes("배당")) {
-                    focusTarget = targetDetail.querySelector(".company-dividend-policy");
-                } else if (targetKey === "contracts" || targetKey === "projects") {
-                    focusTarget = targetDetail.querySelector(".company-product-project");
-                } else if (titleText.includes("장애") || titleText.includes("인시던트")) {
-                    focusTarget = targetDetail.querySelector(".company-incident-summary") || targetDetail.querySelector('[data-company-detail-section]');
-                } else if (targetKey === "compute") {
-                    focusTarget = targetDetail.querySelector('[data-company-detail-section]') || targetDetail;
-                }
-                if (!focusTarget) {
-                    focusTarget = targetDetail.querySelector('form button[type="submit"]:not(:disabled)')?.closest("section, article") || targetDetail;
-                }
-                if (focusTarget) {
-                    revealActionSection(focusTarget);
-                    window.requestAnimationFrame(() => {
-                        focusTarget.scrollIntoView({ block: "center", behavior: "smooth" });
-                        pulseFocusElement(focusTarget);
-                    });
-                }
-            });
+            navigateToCompanyTarget(targetKey, titleText);
         });
     });
+
+    document.querySelectorAll("[data-company-nav-target]").forEach((button) => {
+        button.addEventListener("click", () => {
+            if (button.hasAttribute("data-company-close-report")) {
+                button.closest("dialog")?.close();
+            }
+            navigateToCompanyTarget(button.dataset.companyNavTarget, button.textContent || "");
+        });
+    });
+
+    try {
+        const pendingNav = window.sessionStorage.getItem("buildingStory.pendingCompanyNavTarget");
+        if (pendingNav) {
+            window.sessionStorage.removeItem("buildingStory.pendingCompanyNavTarget");
+            window.requestAnimationFrame(() => navigateToCompanyTarget(pendingNav, ""));
+        }
+    } catch {}
+
+    const cloudForm = dashboard.querySelector("[data-cloud-plan-form]");
+    const cloudSelect = cloudForm?.querySelector("[data-cloud-plan-select]");
+    const cloudPreview = cloudForm?.querySelector("[data-cloud-plan-preview]");
+    if (cloudSelect && cloudPreview) {
+        const currentOption = [...cloudSelect.options].find((opt) => opt.dataset.planCurrent === "true") || cloudSelect.selectedOptions[0];
+        const parseKoreanNum = (text) => {
+            if (!text) return null;
+            const clean = String(text).replace(/,/g, "").trim();
+            let total = 0;
+            let matched = false;
+            const jo = clean.match(/(\d+)\s*조/);
+            const eok = clean.match(/(\d+)\s*억/);
+            const man = clean.match(/(\d+)\s*만/);
+            if (jo) { total += Number(jo[1]) * 1_000_000_000_000; matched = true; }
+            if (eok) { total += Number(eok[1]) * 100_000_000; matched = true; }
+            if (man) { total += Number(man[1]) * 10_000; matched = true; }
+            if (matched) return total;
+            const plain = clean.match(/\d+/);
+            return plain ? Number(plain[0]) : null;
+        };
+        const formatDeltaWon = (delta) => {
+            const abs = Math.abs(delta);
+            const sign = delta > 0 ? "+" : (delta < 0 ? "-" : "");
+            if (abs >= 100_000_000) return `${sign}${(abs / 100_000_000).toLocaleString("ko-KR")}억원`;
+            if (abs >= 10_000) return `${sign}${(abs / 10_000).toLocaleString("ko-KR")}만원`;
+            return `${sign}${abs.toLocaleString("ko-KR")}원`;
+        };
+        const renderCloudPreview = () => {
+            const selected = cloudSelect.selectedOptions[0];
+            if (!selected) return;
+            const same = selected === currentOption;
+            const demandText = cloudPreview.dataset.currentDemand || "-";
+            const currentCapText = cloudPreview.dataset.currentCloudCapacity || "-";
+            const demandNum = parseKoreanNum(demandText);
+            const nextCapNum = parseKoreanNum(selected.dataset.planCapacity);
+            const spareText = (demandNum != null && nextCapNum != null)
+                ? ` · 남는 클라우드 용량 ${(nextCapNum - demandNum).toLocaleString("ko-KR")}`
+                : "";
+            if (same) {
+                cloudPreview.textContent = `현재 요금제 유지 · 클라우드 한도 ${selected.dataset.planCapacity} · 월 ${selected.dataset.planMonthlyCost}${spareText}`;
+            } else {
+                const curCost = parseKoreanNum(currentOption?.dataset.planMonthlyCost);
+                const nextCost = parseKoreanNum(selected.dataset.planMonthlyCost);
+                const profitDeltaText = (curCost != null && nextCost != null)
+                    ? ` · 월 영업손익 영향 ${formatDeltaWon(curCost - nextCost)}`
+                    : "";
+                cloudPreview.textContent = `변경 후 예상: 클라우드 한도 ${currentCapText} → ${selected.dataset.planCapacity} · 월 비용 ${currentOption?.dataset.planMonthlyCost || "-"} → ${selected.dataset.planMonthlyCost}${profitDeltaText}${spareText}`;
+            }
+        };
+        cloudSelect.addEventListener("change", renderCloudPreview);
+        renderCloudPreview();
+    }
     executiveCommandButtons.forEach((button) => {
         button.addEventListener("click", () => {
             const targetKey = button.dataset.companyExecutiveCommandTarget;
@@ -2916,24 +3174,52 @@ function setupCompanyDashboard() {
     });
 }
 
+const COMPANY_PREP_DRAFT_KEY = "buildingStory.companyPrepDraft";
+const COMPANY_HIRING_DRAFT_KEY = "buildingStory.companyHiringDraft";
+
 function setupCompanyPreparation() {
     const preparation = document.querySelector("[data-company-preparation]");
     if (!preparation) {
         return;
     }
 
+    const form = preparation.querySelector("form[action='/companies']");
+    const companyNameInput = preparation.querySelector('input[name="companyName"]');
+    const serviceNameInput = preparation.querySelector('input[name="serviceName"]');
     const amountInput = preparation.querySelector("#companyInvestmentAmount");
     const presetButtons = [...preparation.querySelectorAll("[data-company-investment-preset]")];
     const allButton = preparation.querySelector("[data-company-investment-all]");
     const validation = preparation.querySelector("#companyInvestmentValidation");
+    const transferPreview = preparation.querySelector("#companyTransferPreview");
+    const personalRemainingPreview = preparation.querySelector("#companyPersonalRemainingPreview");
     const corporateCash = preparation.querySelector("#companyCorporateCashPreview");
     const twelveMonthCash = preparation.querySelector("#companyTwelveMonthCashPreview");
     const runway = preparation.querySelector("#companyRunwayPreview");
     const runwayTone = preparation.querySelector("#companyRunwayTone");
-    const personalCash = Number(preparation.dataset.personalCash);
+    const readPersonalCash = () => Number(preparation.dataset.personalCash);
     const minimumInvestment = Number(preparation.dataset.minimumInvestment);
     const trainingCost = Number(preparation.dataset.trainingCost);
     const monthlyFixedCost = Number(preparation.dataset.monthlyFixedCost);
+
+    function saveDraft() {
+        try {
+            window.sessionStorage.setItem(COMPANY_PREP_DRAFT_KEY, JSON.stringify({
+                companyName: companyNameInput?.value ?? "",
+                serviceName: serviceNameInput?.value ?? "",
+                investment: amountInput?.value ?? ""
+            }));
+        } catch {}
+    }
+
+    try {
+        const raw = window.sessionStorage.getItem(COMPANY_PREP_DRAFT_KEY);
+        if (raw) {
+            const draft = JSON.parse(raw);
+            if (companyNameInput && typeof draft.companyName === "string") companyNameInput.value = draft.companyName;
+            if (serviceNameInput && typeof draft.serviceName === "string") serviceNameInput.value = draft.serviceName;
+            if (amountInput && typeof draft.investment === "string" && draft.investment !== "") amountInput.value = draft.investment;
+        }
+    } catch {}
 
     function formatCompanyMoney(value) {
         const sign = value < 0 ? "-" : "";
@@ -2952,12 +3238,17 @@ function setupCompanyPreparation() {
     }
 
     function renderPreview() {
+        const personalCash = readPersonalCash();
+        const maxSteppedCash = Math.floor(personalCash / 100_000_000) * 100_000_000;
         const investment = Math.max(0, Math.trunc(Number(amountInput.value) || 0));
+        const remainingPersonal = Math.max(0, personalCash - investment);
         const afterTraining = investment - trainingCost;
         const afterTwelveMonths = afterTraining - monthlyFixedCost * 12;
         const runwayMonths = afterTraining > 0 ? afterTraining / monthlyFixedCost : 0;
-        const valid = investment >= minimumInvestment && investment <= personalCash;
+        const valid = investment >= minimumInvestment && investment <= personalCash && (investment % 100_000_000 === 0);
 
+        if (transferPreview) transferPreview.textContent = formatCompanyMoney(investment);
+        if (personalRemainingPreview) personalRemainingPreview.textContent = `${remainingPersonal.toLocaleString("ko-KR")}원`;
         corporateCash.textContent = formatCompanyMoney(afterTraining);
         twelveMonthCash.textContent = formatCompanyMoney(afterTwelveMonths);
         twelveMonthCash.classList.toggle("negative", afterTwelveMonths < 0);
@@ -2966,60 +3257,133 @@ function setupCompanyPreparation() {
         runwayTone.classList.toggle("warn", runwayMonths < 12);
 
         if (investment < minimumInvestment) {
-            validation.textContent = "최소 출자금은 1,500억원입니다.";
+            validation.textContent = `최소 출자금은 ${formatCompanyMoney(minimumInvestment)}입니다.`;
         } else if (investment > personalCash) {
             validation.textContent = "보유한 개인 현금을 초과할 수 없습니다.";
+        } else if (investment % 100_000_000 !== 0) {
+            validation.textContent = "출자금은 1억원 단위로 입력해 주세요.";
         } else {
-            validation.textContent = "출자 가능한 금액입니다.";
+            validation.textContent = `출자 가능한 금액입니다 · 출자 후 개인 잔액 ${formatCompanyMoney(remainingPersonal)}`;
         }
         validation.classList.toggle("valid", valid);
         presetButtons.forEach((button) => button.classList.toggle("active", Number(button.dataset.amount) === investment));
-        allButton.classList.toggle("active", investment === personalCash);
+        allButton.classList.toggle("active", maxSteppedCash > 0 && investment === maxSteppedCash);
     }
 
     presetButtons.forEach((button) => {
         button.addEventListener("click", () => {
             amountInput.value = button.dataset.amount;
+            saveDraft();
             renderPreview();
         });
     });
     allButton.addEventListener("click", () => {
-        amountInput.value = String(personalCash);
+        const personalCash = readPersonalCash();
+        const maxSteppedCash = Math.floor(personalCash / 100_000_000) * 100_000_000;
+        amountInput.value = String(maxSteppedCash >= minimumInvestment ? maxSteppedCash : personalCash);
+        saveDraft();
         renderPreview();
     });
-    amountInput.addEventListener("input", renderPreview);
+    companyNameInput?.addEventListener("input", saveDraft);
+    serviceNameInput?.addEventListener("input", saveDraft);
+    amountInput.addEventListener("input", () => {
+        saveDraft();
+        renderPreview();
+    });
+    form?.addEventListener("submit", () => {
+        try { window.sessionStorage.removeItem(COMPANY_PREP_DRAFT_KEY); } catch {}
+    });
     renderPreview();
 }
 
 function setupCompanyHiring() {
     const hiring = document.querySelector("[data-company-hiring]");
     if (!hiring) return;
+    const form = hiring.querySelector("form[action='/companies/tutorial/team']");
     const checkboxes = [...hiring.querySelectorAll('input[name="candidateKeys"]')];
     const submit = hiring.querySelector("[data-company-hiring-submit]");
     const selectedCount = hiring.querySelector("[data-company-selected-count]");
     const signingTotal = hiring.querySelector("[data-company-signing-total]");
+    const monthlySalaryTotal = hiring.querySelector("[data-company-monthly-salary-total]");
+    const hiringGuidance = hiring.querySelector("[data-company-hiring-guidance]");
+
+    function saveDraft() {
+        try {
+            const keys = checkboxes.filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.value);
+            window.sessionStorage.setItem(COMPANY_HIRING_DRAFT_KEY, JSON.stringify(keys));
+        } catch {}
+    }
+
+    try {
+        const raw = window.sessionStorage.getItem(COMPANY_HIRING_DRAFT_KEY);
+        if (raw) {
+            const savedKeys = new Set(JSON.parse(raw));
+            checkboxes.forEach((checkbox) => {
+                checkbox.checked = savedKeys.has(checkbox.value);
+            });
+        }
+    } catch {}
 
     function renderHiring() {
         const selected = checkboxes.filter((checkbox) => checkbox.checked);
         const counts = { AI_DEVELOPMENT: 0, SALES_MARKETING: 0, SERVICE_OPERATIONS: 0 };
         let total = 0;
+        let annualSalarySum = 0;
         selected.forEach((checkbox) => {
             const row = checkbox.closest("[data-department]");
             counts[row.dataset.department] += 1;
-            total += Number(row.dataset.signingBonus);
+            total += Number(row.dataset.signingBonus || 0);
+            annualSalarySum += Number(row.dataset.annualSalary || 0);
         });
         selectedCount.textContent = String(selected.length);
         Object.entries(counts).forEach(([department, count]) => {
             hiring.querySelector(`[data-company-count="${department}"]`).textContent = String(count);
         });
         signingTotal.textContent = new Intl.NumberFormat("ko-KR").format(total) + "원";
+        if (monthlySalaryTotal) {
+            monthlySalaryTotal.textContent = new Intl.NumberFormat("ko-KR").format(Math.round(annualSalarySum / 12)) + "원";
+        }
         checkboxes.forEach((checkbox) => {
             checkbox.disabled = !checkbox.checked && selected.length >= 6;
         });
-        submit.disabled = !(selected.length === 6 && counts.AI_DEVELOPMENT >= 2
-            && counts.SALES_MARKETING >= 1 && counts.SERVICE_OPERATIONS >= 1);
+        const needDev = Math.max(0, 2 - counts.AI_DEVELOPMENT);
+        const needSales = Math.max(0, 1 - counts.SALES_MARKETING);
+        const needOps = Math.max(0, 1 - counts.SERVICE_OPERATIONS);
+        const ready = selected.length === 6 && needDev === 0 && needSales === 0 && needOps === 0;
+        submit.disabled = !ready;
+        if (hiringGuidance) {
+            hiringGuidance.classList.toggle("ready", ready);
+            if (ready) {
+                hiringGuidance.textContent = "창업팀 구성 조건을 충족했습니다. 확정할 수 있습니다.";
+            } else {
+                const missing = [];
+                if (needDev > 0) missing.push(`개발 ${needDev}명`);
+                if (needSales > 0) missing.push(`영업 ${needSales}명`);
+                if (needOps > 0) missing.push(`운영 ${needOps}명`);
+                const missingCount = needDev + needSales + needOps;
+                const freeSlots = 6 - selected.length;
+                if (missingCount > freeSlots) {
+                    const releaseCount = missingCount - freeSlots;
+                    const excess = [];
+                    if (counts.AI_DEVELOPMENT > 2) excess.push(`개발`);
+                    if (counts.SALES_MARKETING > 1) excess.push(`영업`);
+                    if (counts.SERVICE_OPERATIONS > 1) excess.push(`운영`);
+                    hiringGuidance.textContent = `${excess.join("·") || "초과 부서"} ${releaseCount}명 해제 후 ${missing.join(" · ")} 필요`;
+                } else if (missing.length > 0) {
+                    hiringGuidance.textContent = `추가 선택 필요: ${missing.join(" · ")} (총 6명 구성)`;
+                } else {
+                    hiringGuidance.textContent = `자유 포지션 ${freeSlots}명 추가 선택 가능 (총 6명 구성)`;
+                }
+            }
+        }
     }
-    checkboxes.forEach((checkbox) => checkbox.addEventListener("change", renderHiring));
+    checkboxes.forEach((checkbox) => checkbox.addEventListener("change", () => {
+        saveDraft();
+        renderHiring();
+    }));
+    form?.addEventListener("submit", () => {
+        try { window.sessionStorage.removeItem(COMPANY_HIRING_DRAFT_KEY); } catch {}
+    });
     renderHiring();
 }
 
@@ -3057,37 +3421,37 @@ function setupCompanyCommandConfirmation() {
     let pendingSubmitter = null;
 
     const normalizedText = (value) => (value || "").replace(/\s+/g, " ").trim();
-    const matchingSummary = (source, pattern, fallback) => {
-        const match = source.match(pattern);
-        return match ? normalizedText(match[0]) : fallback;
-    };
-    const commandContext = (form) => {
-        const container = form.closest("li, article, section") || form.parentElement;
-        return normalizedText(container ? container.textContent : "");
-    };
     const renderCommandSummary = (form, submitter, message) => {
-        const context = commandContext(form);
-        const departmentNames = ["AI개발팀", "영업마케팅팀", "서비스운영팀", "인사조직팀", "전략재무팀"]
-            .filter((name) => context.includes(name));
+        const pick = (key) => submitter?.dataset?.[key] || form.dataset?.[key] || "";
         commandName.textContent = normalizedText(submitter?.textContent) || "기업 명령";
-        periodText.textContent = form.dataset.companyPeriod
-            || matchingSummary(context, /(?:기간|기한)[^·|]{0,20}\d+개월|\d+개월(?:간| 동안)?/, "별도 표기 없음");
+        periodText.textContent = pick("companyPeriod") || "즉시 반영";
         const budgetDevelopment = form.closest("[data-company-budget-policy]")
             ?.querySelector("[data-company-development-cost-preview]")?.textContent;
         const budgetMarketing = form.closest("[data-company-budget-policy]")
             ?.querySelector("[data-company-marketing-cost-preview]")?.textContent;
         const selectedCloudPlan = form.matches('[action="/companies/infrastructure/cloud-plan"]')
             ? form.querySelector('select[name="plan"] option:checked')?.textContent : "";
-        costText.textContent = form.dataset.companyCost
-            || matchingSummary(context, /(?:착공금|계약금|수행비용|교육비|보너스|원금|비용)[^·|]{0,30}[0-9,]+(?:(?:조|억|만)[0-9,]*)*원/, "별도 표기 없음");
-        monthlyCostText.textContent = form.dataset.companyMonthlyCost
+        const applyMoneyTone = (el, txt) => {
+            el.classList.remove("company-money-in", "company-money-out");
+            if (!txt) return;
+            if (txt.includes("지출 -") || txt.includes("차감")) {
+                el.classList.add("company-money-out");
+            } else if (txt.includes("+") || txt.includes("입금") || txt.includes("수익")) {
+                el.classList.add("company-money-in");
+            }
+        };
+        const resolvedCost = pick("companyCost") || "별도 즉시 비용 없음";
+        const resolvedMonthly = pick("companyMonthlyCost")
             || (budgetDevelopment && budgetMarketing
                 ? `개발비 ${normalizedText(budgetDevelopment)} · 마케팅비 ${normalizedText(budgetMarketing)}`
                 : normalizedText(selectedCloudPlan))
-            || matchingSummary(context, /(?:월 비용|월 운영비|월 이자|월 이용료|월급|연봉)[^·|]{0,30}[0-9,]+(?:(?:조|억|만)[0-9,]*)*원/, "별도 표기 없음");
-        departmentsText.textContent = form.dataset.companyDepartments
-            || (departmentNames.length ? departmentNames.join(" · ") : "별도 표기 없음");
-        riskText.textContent = form.dataset.companyRisk || message;
+            || "변동 없음";
+        costText.textContent = resolvedCost;
+        monthlyCostText.textContent = resolvedMonthly;
+        applyMoneyTone(costText, resolvedCost);
+        applyMoneyTone(monthlyCostText, resolvedMonthly);
+        departmentsText.textContent = pick("companyDepartments") || "해당 부서";
+        riskText.textContent = pick("companyRisk") || message;
     };
 
     const closeDialog = () => {
@@ -3160,10 +3524,216 @@ function setupCompanyCommandConfirmation() {
     });
 }
 
-setupCompanyDashboard();
-setupCompanyPreparation();
-setupCompanyHiring();
-setupCompanyCommandConfirmation();
+const COMPANY_SOFT_FORM_PATHS = new Set([
+    "/companies/pricing-strategy",
+    "/companies/ipo/guidance",
+    "/companies/strategic-positioning",
+    "/companies/workforce/leader-directive",
+    "/companies/budget-policy"
+]);
+
+function isCompanySoftForm(form) {
+    if (!form || !document.body.classList.contains("view-company")) return false;
+    if (form.hasAttribute("data-company-confirm")) return false;
+    try {
+        const path = new URL(form.action, window.location.origin).pathname;
+        return COMPANY_SOFT_FORM_PATHS.has(path) || /^\/companies\/news\/\d+\/read$/.test(path);
+    } catch {
+        return false;
+    }
+}
+
+function setupCompanySoftForms() {
+    if (!document.body.classList.contains("view-company")) return;
+    document.addEventListener("submit", async (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !isCompanySoftForm(form)) return;
+        event.preventDefault();
+        const submitter = event.submitter instanceof HTMLButtonElement ? event.submitter : form.querySelector("button[type='submit']");
+        const body = new FormData(form);
+        if (submitter && submitter.name) {
+            body.set(submitter.name, submitter.value);
+        }
+        const buttons = [...form.querySelectorAll("button[type='submit']")];
+        buttons.forEach((b) => { b.disabled = true; });
+        try {
+            const res = await fetch(form.action, {
+                method: "POST",
+                body,
+                headers: { "X-Requested-With": "fetch-company-soft" }
+            });
+            if (res.status === 401) {
+                window.location.assign("/login");
+                return;
+            }
+            if (!res.ok) {
+                form.submit();
+                return;
+            }
+            const data = await res.json();
+            const path = new URL(form.action, window.location.origin).pathname;
+            if (data.ok) {
+                if (path === "/companies/departments/autonomous" && submitter) {
+                    const turnedOn = String(data.message || "").includes("활성화");
+                    submitter.classList.toggle("is-on", turnedOn);
+                    submitter.textContent = turnedOn ? "자율 운영 ON" : "자율 운영 OFF";
+                } else if (submitter && buttons.length > 1) {
+                    buttons.forEach((b) => b.classList.toggle("active", b === submitter));
+                } else if (/^\/companies\/news\/\d+\/read$/.test(path)) {
+                    const row = form.closest("article, li, .company-news-item, tr");
+                    row?.classList.remove("is-unread", "unread");
+                    form.remove();
+                }
+                if (typeof playCompanyStampSound === "function") playCompanyStampSound("tick");
+            }
+            if (data.message && typeof gameToasts?.show === "function") {
+                gameToasts.show(data.message);
+            } else if (data.message) {
+                const toastEl = document.getElementById("toast");
+                const msgEl = toastEl?.querySelector("[data-toast-message]");
+                if (toastEl && msgEl) {
+                    msgEl.textContent = data.message;
+                    toastEl.classList.add("show");
+                    window.setTimeout(() => toastEl.classList.remove("show"), 3200);
+                }
+            }
+        } catch {
+            form.submit();
+        } finally {
+            buttons.forEach((b) => { b.disabled = false; });
+        }
+    });
+}
+
+if (document.body.classList.contains("view-company")) {
+    setupCompanyDashboard();
+    setupCompanyPreparation();
+    setupCompanyHiring();
+    setupCompanyCommandConfirmation();
+    setupCompanySoftForms();
+
+    // 기업 화면 <select> 선택값 보존 (날짜 갱신 리로드 시 드롭다운 초기화 방지)
+    try {
+        const SELECT_DRAFT_KEY = "buildingStory.companySelectDrafts";
+        const savedSelects = JSON.parse(window.sessionStorage.getItem(SELECT_DRAFT_KEY) || "{}");
+        document.querySelectorAll(".company-workspace form select[name]").forEach((sel) => {
+            const form = sel.closest("form");
+            if (!form) return;
+            const key = `${new URL(form.action, window.location.origin).pathname}:${sel.name}`;
+            if (savedSelects[key] && [...sel.options].some((o) => o.value === savedSelects[key])) {
+                sel.value = savedSelects[key];
+                sel.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            sel.addEventListener("change", () => {
+                try {
+                    const cur = JSON.parse(window.sessionStorage.getItem(SELECT_DRAFT_KEY) || "{}");
+                    cur[key] = sel.value;
+                    window.sessionStorage.setItem(SELECT_DRAFT_KEY, JSON.stringify(cur));
+                } catch {}
+            });
+            form.addEventListener("submit", () => {
+                try {
+                    const cur = JSON.parse(window.sessionStorage.getItem(SELECT_DRAFT_KEY) || "{}");
+                    delete cur[key];
+                    window.sessionStorage.setItem(SELECT_DRAFT_KEY, JSON.stringify(cur));
+                } catch {}
+            });
+        });
+    } catch {}
+
+    // 기업 뉴스 분류별 탭 필터 (주식 시장 뉴스 스타일, 세부 시장 카테고리 포함)
+    const newsTabBar = document.querySelector("[data-company-news-tabs]");
+    const newsList = document.querySelector("[data-company-news-list]");
+    if (newsTabBar && newsList) {
+        const NEWS_TAB_KEY = "buildingStory.companyNewsCategoryTab";
+        const MARKET_SUB_CATS = new Set(["시장", "AI시장", "AI 시장", "설비", "규제", "기업수요"]);
+        const tabBtns = [...newsTabBar.querySelectorAll("[data-company-news-tab]")];
+        const rows = [...newsList.querySelectorAll("[data-company-news-category]")];
+        const filterEmpty = newsList.querySelector("[data-company-news-filter-empty]");
+        const matchesNewsTab = (rowCat, tabCat) => {
+            if (tabCat === "전체") return true;
+            if (tabCat === "시장") return MARKET_SUB_CATS.has(rowCat);
+            return rowCat === tabCat;
+        };
+        const applyNewsTab = (cat) => {
+            tabBtns.forEach((b) => {
+                const active = b.dataset.companyNewsTab === cat;
+                b.classList.toggle("active", active);
+                b.setAttribute("aria-selected", active ? "true" : "false");
+            });
+            let visibleCount = 0;
+            rows.forEach((r) => {
+                const hide = !matchesNewsTab(r.dataset.companyNewsCategory || "", cat);
+                r.hidden = hide;
+                if (!hide) visibleCount += 1;
+            });
+            if (filterEmpty) {
+                filterEmpty.hidden = rows.length === 0 || visibleCount > 0;
+            }
+            try { window.sessionStorage.setItem(NEWS_TAB_KEY, cat); } catch {}
+        };
+        tabBtns.forEach((btn) => btn.addEventListener("click", () => applyNewsTab(btn.dataset.companyNewsTab)));
+        try {
+            const savedCat = window.sessionStorage.getItem(NEWS_TAB_KEY);
+            if (savedCat && tabBtns.some((b) => b.dataset.companyNewsTab === savedCat)) {
+                applyNewsTab(savedCat);
+            }
+        } catch {}
+    }
+
+    // 경영 보고 2탭 전환 ('분기 경영보고' / '손익 추이 · 전망') & 미확인 바로가기
+    const reportTabBar = document.querySelector("[data-company-report-tabs]");
+    const reportPanes = [...document.querySelectorAll("[data-company-report-pane]")];
+    const applyReportTab = (tabKey) => {
+        if (!reportTabBar || !reportPanes.length) return;
+        reportTabBar.querySelectorAll("[data-company-report-tab]").forEach((b) => {
+            const active = b.dataset.companyReportTab === tabKey;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        reportPanes.forEach((p) => {
+            p.hidden = p.dataset.companyReportPane !== tabKey;
+        });
+        try { window.sessionStorage.setItem("buildingStory.companyReportTab", tabKey); } catch {}
+    };
+    if (reportTabBar && reportPanes.length) {
+        reportTabBar.querySelectorAll("[data-company-report-tab]").forEach((btn) => {
+            btn.addEventListener("click", () => applyReportTab(btn.dataset.companyReportTab));
+        });
+        try {
+            const savedReportTab = window.sessionStorage.getItem("buildingStory.companyReportTab");
+            if (savedReportTab === "reports" || savedReportTab === "analytics") {
+                applyReportTab(savedReportTab);
+            }
+        } catch {}
+    }
+
+    document.querySelector("[data-company-report-unread-jump]")?.addEventListener("click", () => {
+        applyReportTab("reports");
+        const reportList = document.querySelector("[data-company-report-list]");
+        const firstUnread = reportList?.querySelector(".unread") || document.querySelector("[data-company-report-list-anchor]");
+        if (firstUnread) {
+            window.requestAnimationFrame(() => {
+                if (reportList && firstUnread.closest("[data-company-report-list]")) {
+                    const topOffset = firstUnread.offsetTop - reportList.offsetTop;
+                    reportList.scrollTo({ top: Math.max(0, topOffset - 8), behavior: "smooth" });
+                }
+                firstUnread.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                pulseFocusElement(firstUnread);
+            });
+        }
+    });
+
+    // 비서 전략 대화 완료 인라인 반응 배너 포커스 & 사운드
+    const secReplyBanner = document.querySelector("[data-company-secretary-reply-banner]");
+    if (secReplyBanner) {
+        window.requestAnimationFrame(() => {
+            secReplyBanner.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            pulseFocusElement(secReplyBanner);
+            playCompanyStampSound(secReplyBanner.classList.contains("is-warn") ? "warn" : "stamp");
+        });
+    }
+}
 
 const DAY_ADVANCE_KEY = "buildingStory.dayAdvance";
 
@@ -3201,26 +3771,52 @@ function replaceMarketPanel() {
 }
 
 function updateMarketCountdown(countdown, elapsedDays) {
-    if (!countdown) return false;
-    document.querySelectorAll("[data-market-countdown]").forEach(node => {
-        node.textContent = countdown.dueText;
-    });
-    const bar = document.querySelector("[data-market-progress-bar]");
-    const text = document.querySelector("[data-market-progress-text]");
-    if (bar) bar.style.width = `${countdown.progressPercent}%`;
-    if (text) text.textContent = `${countdown.progressPercent}%`;
-    let expired = false;
-    document.querySelectorAll("[data-market-cooldown-until]").forEach(card => {
-        const remaining = Number(card.dataset.marketCooldownUntil) - elapsedDays;
-        if (remaining <= 0) {
-            expired = true;
-            return;
-        }
-        card.querySelectorAll("[data-market-cooldown-text]").forEach(node => {
-            node.textContent = `${card.dataset.marketCooldownDate} · D-${remaining}`;
+    let cooldownExpired = false;
+    let needsFullReload = false;
+    if (countdown) {
+        document.querySelectorAll("[data-market-countdown]").forEach(node => {
+            node.textContent = countdown.dueText;
         });
-    });
-    return expired;
+        document.querySelectorAll('[data-ticker-countdown="market"]').forEach(node => {
+            const prefix = node.dataset.tickerPrefix || "";
+            node.textContent = `${prefix}${countdown.dueText}`;
+        });
+        const bar = document.querySelector("[data-market-progress-bar]");
+        const text = document.querySelector("[data-market-progress-text]");
+        if (bar) bar.style.width = `${countdown.progressPercent}%`;
+        if (text) text.textContent = `${countdown.progressPercent}%`;
+    }
+    if (elapsedDays != null) {
+        document.querySelectorAll("[data-market-cooldown-until]").forEach(card => {
+            const remaining = Number(card.dataset.marketCooldownUntil) - elapsedDays;
+            if (remaining <= 0) {
+                cooldownExpired = true;
+                return;
+            }
+            card.querySelectorAll("[data-market-cooldown-text]").forEach(node => {
+                node.textContent = `${card.dataset.marketCooldownDate} · D-${remaining}`;
+            });
+        });
+        document.querySelectorAll('[data-ticker-countdown="day"][data-ticker-target-day]').forEach(node => {
+            const remaining = Number(node.dataset.tickerTargetDay) - elapsedDays;
+            if (remaining <= 0) {
+                needsFullReload = true;
+                return;
+            }
+            const prefix = node.dataset.tickerPrefix || "";
+            node.textContent = `${prefix}D-${remaining}`;
+        });
+        document.querySelectorAll("[data-resign-target-day]").forEach(node => {
+            const remaining = Number(node.dataset.resignTargetDay) - elapsedDays;
+            if (remaining <= 0) {
+                needsFullReload = true;
+                return;
+            }
+            const prefix = node.dataset.resignCountdownPrefix || "";
+            node.textContent = `${prefix}D-${remaining}`;
+        });
+    }
+    return { cooldownExpired, needsFullReload };
 }
 
 async function applySoftTick(result) {
@@ -3240,6 +3836,13 @@ async function applySoftTick(result) {
             cash.dataset.cashRaw = result.cashRaw;
             cashChanged = true;
             refreshGiftPurchases();
+            const companyPrep = document.querySelector("[data-company-preparation]");
+            if (companyPrep) {
+                companyPrep.dataset.personalCash = result.cashRaw;
+                const headingCash = companyPrep.querySelector(".company-field-heading strong");
+                if (headingCash && result.cash) headingCash.textContent = `보유 현금 ${result.cash}`;
+                companyPrep.querySelector("#companyInvestmentAmount")?.dispatchEvent(new Event("input"));
+            }
         }
     }
     const securitiesCash = document.querySelector("#securitiesCashValue");
@@ -3283,8 +3886,8 @@ async function applySoftTick(result) {
             const quotes = await refreshStockPrices(result, () => disposeStockChart?.(), () => navigating);
             if (!quotes) return;
             if (result.stockNewsRefresh) {
-                setupStockNewsPanel();
-                setupStockIpoDialog();
+                if (document.body.classList.contains("view-stocks")) setupStockNewsPanel();
+                if (document.body.classList.contains("view-stocks")) setupStockIpoDialog();
             }
             disposeStockChart = setupStockChart({ onNewsOpen: syncGamePauseState });
             updateStockTradeEstimates();
@@ -3295,7 +3898,47 @@ async function applySoftTick(result) {
             return;
         }
     }
-    const cooldownExpired = updateMarketCountdown(result.marketCountdown, result.elapsedDays);
+    if (result.dateText) {
+        const match = String(result.dateText).match(/^(\d+년\s*\d+월)\s*(\d+)일/);
+        if (match) {
+            const [, ymText, dayStr] = match;
+            const homeDate = document.querySelector("[data-phone-home-date]");
+            if (homeDate) {
+                const suffix = homeDate.textContent.includes(" · ") ? homeDate.textContent.slice(homeDate.textContent.indexOf(" · ")) : "";
+                homeDate.textContent = `${result.dateText}${suffix}`;
+            }
+            const widgetDate = document.querySelector("[data-phone-widget-date]");
+            if (widgetDate) widgetDate.textContent = result.dateText;
+            const tileDay = document.querySelector("[data-phone-cal-tile-day]");
+            if (tileDay) tileDay.textContent = dayStr;
+            const calMonth = document.querySelector("[data-phone-cal-month]");
+            const calToday = document.querySelector("[data-phone-cal-today]");
+            if (calToday) calToday.textContent = `오늘 ${dayStr}일`;
+            if (calMonth && calMonth.textContent.trim() === ymText.trim()) {
+                document.querySelectorAll("[data-phone-cal-day]").forEach((cell) => {
+                    cell.classList.toggle("is-today", cell.dataset.phoneCalDay === dayStr);
+                });
+            }
+        }
+    }
+    if (result.companyLive) {
+        const patchMetric = (el, nextText) => {
+            if (el && nextText && el.textContent !== nextText) {
+                el.textContent = nextText;
+                el.classList.add("company-metric-flash");
+                window.setTimeout(() => el.classList.remove("company-metric-flash"), 1200);
+            }
+        };
+        patchMetric(document.querySelector("[data-company-live-cash]"), result.companyLive.corporateCash);
+        patchMetric(document.querySelector("[data-company-metric-label='법인현금'], [data-company-metric-label='법인 현금']"), result.companyLive.corporateCash);
+        patchMetric(document.querySelector("[data-company-metric-label='유료 이용자']"), result.companyLive.paidUsers);
+        patchMetric(document.querySelector("[data-company-metric-label='최근 월매출']"), result.companyLive.mrr);
+    }
+    const { cooldownExpired, needsFullReload } = updateMarketCountdown(result.marketCountdown, result.elapsedDays);
+    if (needsFullReload) {
+        finishDayNavigation(result);
+        return;
+    }
     if (result.marketRefresh || cooldownExpired || cashChanged) {
         await replaceMarketPanel();
     }
@@ -3308,6 +3951,13 @@ async function applySoftTick(result) {
 function finishDayNavigation(result) {
     if (stockOrderSubmitting) {
         deferredDayNavigation = result;
+        return;
+    }
+    const activeEl = document.activeElement;
+    if (activeEl && activeEl.tagName === "SELECT" && activeEl.closest(".company-workspace")) {
+        activeEl.addEventListener("blur", () => {
+            if (!navigating) finishDayNavigation(result);
+        }, { once: true });
         return;
     }
     navigating = true;
@@ -3359,7 +4009,7 @@ async function advanceDay() {
         gameToasts.push(result.notice, { defer: true });
         gameToasts.push(result.secretaryPayrollNotice, { defer: true, type: "staff-salary", customOnly: true });
         if (navigating) return;
-        if ((view === "stocks" || view === "city") && result.refresh === false && !result.event && !result.auction) {
+        if ((view === "stocks" || view === "city" || view === "company") && result.refresh === false && !result.event && !result.auction) {
             await applySoftTick(result);
             return;
         }
@@ -3565,10 +4215,950 @@ if (titleDialog) {
         }
     });
 }
+// CEO 경영 딜레마 결재 모달 (열려 있는 동안 자동 일시정지 동기화)
+const companyDilemmaModal = document.querySelector("[data-company-dilemma-modal]");
+if (companyDilemmaModal) {
+    document.querySelectorAll("[data-company-dilemma-open]").forEach((button) => {
+        button.addEventListener("click", () => {
+            if (!companyDilemmaModal.open) {
+                companyDilemmaModal.showModal();
+                syncGamePauseState();
+            }
+        });
+    });
+    companyDilemmaModal.querySelectorAll("[data-company-dilemma-close]").forEach((button) => {
+        button.addEventListener("click", () => companyDilemmaModal.close());
+    });
+    companyDilemmaModal.addEventListener("close", syncGamePauseState);
+    companyDilemmaModal.addEventListener("click", (event) => {
+        if (event.target === companyDilemmaModal) {
+            companyDilemmaModal.close();
+        }
+    });
+}
+// 일반인력 원클릭 채용 프리셋 & 예상 비용 실시간 프리뷰
+document.querySelectorAll("[data-company-workforce-card]").forEach((card) => {
+    const feeRaw = Number(card.dataset.feeRaw || 0);
+    const monthlyRaw = Number(card.dataset.monthlyRaw || 0);
+    const quickMax = Number(card.dataset.quickMax || 0);
+    const input = card.querySelector("[data-company-hire-input]");
+    const preview = card.querySelector("[data-company-hire-preview]");
+    const fmt = (won) => {
+        const abs = Math.abs(Math.round(won));
+        if (abs >= 100_000_000) {
+            const eok = Math.floor(abs / 100_000_000);
+            const man = Math.floor((abs % 100_000_000) / 10_000);
+            return man > 0 ? `${eok.toLocaleString("ko-KR")}억 ${man.toLocaleString("ko-KR")}만원` : `${eok.toLocaleString("ko-KR")}억원`;
+        }
+        if (abs >= 10_000) {
+            return `${Math.round(abs / 10_000).toLocaleString("ko-KR")}만원`;
+        }
+        return `${abs.toLocaleString("ko-KR")}원`;
+    };
+    const updatePreview = () => {
+        if (!input || !preview) return;
+        const n = Math.max(0, Math.min(quickMax, Number(input.value || 0)));
+        if (n <= 0) {
+            preview.textContent = "채용할 인원을 입력하거나 프리셋 버튼을 선택하세요.";
+            return;
+        }
+        preview.textContent = `${n}명 채용 시 즉시 채용비 ${fmt(feeRaw * n)} · 입사 후 월 인건비 +${fmt(monthlyRaw * n)}`;
+    };
+    if (input) {
+        input.addEventListener("input", updatePreview);
+        updatePreview();
+    }
+    card.querySelectorAll("[data-company-hire-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (!input) return;
+            const preset = Math.min(quickMax, Number(btn.dataset.companyHirePreset || 1));
+            input.value = String(Math.max(1, preset));
+            updatePreview();
+        });
+    });
+});
+// 대화형 정기 주주총회 (임대차 제안 스타일 말풍선 대화 + 실시간 찬성률 게이지)
+const companyAgmModal = document.querySelector("[data-company-agm-modal]");
+if (companyAgmModal) {
+    const initialApproval = Number(companyAgmModal.dataset.agmInitialApproval || 50);
+    const corporateCash = Number(companyAgmModal.dataset.agmCash || 0);
+    const approvalText = companyAgmModal.querySelector("[data-agm-approval-text]");
+    const approvalBar = companyAgmModal.querySelector("[data-agm-approval-bar]");
+    const moodPill = companyAgmModal.querySelector("[data-agm-mood-pill]");
+    const costText = companyAgmModal.querySelector("[data-agm-cost-text]");
+    const logEl = companyAgmModal.querySelector("[data-agm-log]");
+    const finalForm = companyAgmModal.querySelector("[data-agm-final]");
+    const finalSummary = companyAgmModal.querySelector("[data-agm-final-summary]");
+    const submitBtn = companyAgmModal.querySelector("[data-agm-submit]");
+    const rounds = [...companyAgmModal.querySelectorAll("[data-agm-round]")];
+    let picks = {};
+
+    const fmtWon = (won) => {
+        if (won <= 0) return "0원";
+        if (won >= 100_000_000) {
+            const eok = Math.floor(won / 100_000_000);
+            const man = Math.floor((won % 100_000_000) / 10_000);
+            return man > 0 ? `${eok.toLocaleString("ko-KR")}억 ${man.toLocaleString("ko-KR")}만원` : `${eok.toLocaleString("ko-KR")}억원`;
+        }
+        return `${won.toLocaleString("ko-KR")}원`;
+    };
+
+    const appendAgmBubble = (cls, sender, text, meta) => {
+        if (!logEl) return;
+        const wrap = document.createElement("div");
+        wrap.className = `agm-bubble ${cls}`;
+        if (sender) {
+            const s = document.createElement("span");
+            s.className = "agm-bubble-sender";
+            s.textContent = sender;
+            wrap.append(s);
+        }
+        const p = document.createElement("p");
+        p.textContent = text;
+        wrap.append(p);
+        if (meta) {
+            const m = document.createElement("span");
+            m.className = "agm-bubble-meta";
+            m.textContent = meta;
+            wrap.append(m);
+        }
+        logEl.append(wrap);
+    };
+
+    const renderAgmState = () => {
+        let approval = initialApproval;
+        let totalCost = 0;
+        for (let r = 1; r <= 3; r++) {
+            const p = picks[r];
+            if (!p) continue;
+            approval += p.delta;
+            totalCost += p.cost;
+        }
+        approval = Math.max(5, Math.min(99, approval));
+        const verdictClass = approval >= 75 ? "is-landslide" : (approval >= 50 ? "is-pass" : "is-fail");
+        if (approvalText) approvalText.textContent = `${approval}%`;
+        if (approvalBar) {
+            approvalBar.style.width = `${approval}%`;
+            approvalBar.className = verdictClass;
+        }
+        if (moodPill) {
+            moodPill.className = `company-agm-mood-pill ${verdictClass}`;
+            moodPill.textContent = approval >= 75 ? "😊 압도적 우호" : (approval >= 50 ? "🙂 가결권" : "😠 부결 위기");
+        }
+        if (costText) costText.textContent = `누적 예상 집행비: ${fmtWon(totalCost)}`;
+
+        const nextRound = !picks[1] ? 1 : (!picks[2] ? 2 : (!picks[3] ? 3 : 4));
+        if (logEl) {
+            logEl.replaceChildren();
+            appendAgmBubble("is-system", "", `정기 주주총회가 개회되었습니다. (초기 우호 찬성률 ${initialApproval}%)`);
+            for (let r = 1; r <= Math.min(3, nextRound); r++) {
+                const roundEl = rounds.find((el) => Number(el.dataset.agmRound) === r);
+                if (roundEl) {
+                    const speaker = roundEl.dataset.agmRoundSpeaker || "주주 대표";
+                    const question = roundEl.dataset.agmRoundQuestion || "";
+                    appendAgmBubble("is-shareholder", `ROUND ${r} / 3 · ${speaker}`, `“${question}”`);
+                }
+                const p = picks[r];
+                if (p) {
+                    appendAgmBubble("is-ceo", "대표이사 (나)", `“${p.speech}”`, `찬성률 ${p.delta >= 0 ? "+" : ""}${p.delta}% · ${p.costText}`);
+                    const reactTone = p.delta >= 10 ? "is-good" : (p.delta > 0 ? "is-warn" : "is-danger");
+                    const reactText = p.delta >= 10
+                        ? "👏 장내 주주석에서 박수와 환호가 터져 나옵니다!"
+                        : (p.delta > 0 ? "👍 주주들이 고개를 끄덕이며 긍정적으로 반응합니다."
+                        : "💬 주주석 일부에서 웅성거림과 우려의 목소리가 나옵니다...");
+                    appendAgmBubble(`is-system ${reactTone}`, "", reactText);
+                }
+            }
+            if (nextRound === 4) {
+                const finalTone = approval >= 75 ? "is-good" : (approval >= 50 ? "is-warn" : "is-danger");
+                appendAgmBubble(`is-system ${finalTone}`, "", `질의응답 종료 — 최종 찬성률 ${approval}% (${approval >= 75 ? "압도적 가결권" : (approval >= 50 ? "가결권" : "부결 위험")}). 아래 운영 방향성 안건을 선택해 표결을 확정하세요.`);
+            }
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        rounds.forEach((el) => {
+            el.hidden = Number(el.dataset.agmRound) !== nextRound;
+        });
+        if (finalForm) {
+            finalForm.hidden = nextRound !== 4;
+            if (nextRound === 4) {
+                for (let r = 1; r <= 3; r++) {
+                    const inp = finalForm.querySelector(`[data-agm-input="${r}"]`);
+                    if (inp) inp.value = picks[r].key;
+                }
+                const shortCash = approval >= 50 && totalCost > corporateCash;
+                if (submitBtn) submitBtn.disabled = shortCash;
+                if (finalSummary) {
+                    if (shortCash) {
+                        finalSummary.textContent = `최종 찬성률 ${approval}% (가결)이나 법인 현금이 부족합니다. (필요 ${fmtWon(totalCost)}) 다시 답변해 주세요.`;
+                    } else if (approval >= 75) {
+                        finalSummary.textContent = `예상 최종 찬성률 ${approval}% — 압도적 가결! 추가 브랜드 +2.5 · 주가 호재 보너스가 적용됩니다.`;
+                    } else if (approval >= 50) {
+                        finalSummary.textContent = `예상 최종 찬성률 ${approval}% — 안건 가결! 선택한 3개 결의안이 즉시 집행됩니다.`;
+                    } else {
+                        finalSummary.textContent = `예상 최종 찬성률 ${approval}% — 50% 미달로 부결 예상! 집행비는 차감되지 않지만 브랜드 -3.0 · 주가 약세가 발생합니다.`;
+                    }
+                }
+            }
+        }
+    };
+
+    const resetAgm = () => {
+        picks = {};
+        renderAgmState();
+    };
+
+    document.querySelectorAll("[data-company-agm-open]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            resetAgm();
+            if (!companyAgmModal.open) {
+                companyAgmModal.showModal();
+                syncGamePauseState();
+            }
+        });
+    });
+    companyAgmModal.querySelectorAll("[data-company-agm-close]").forEach((btn) => {
+        btn.addEventListener("click", () => companyAgmModal.close());
+    });
+    companyAgmModal.querySelector("[data-agm-reset]")?.addEventListener("click", resetAgm);
+    companyAgmModal.querySelectorAll("[data-agm-pick-round]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const r = Number(btn.dataset.agmPickRound);
+            const delta = Number(btn.dataset.agmDelta || 0);
+            picks[r] = {
+                key: btn.dataset.agmKey,
+                label: btn.dataset.agmLabel,
+                speech: btn.dataset.agmSpeech,
+                delta,
+                cost: Number(btn.dataset.agmCost || 0),
+                costText: btn.dataset.agmCostText || "0원",
+                speaker: btn.dataset.agmSpeaker || ""
+            };
+            playCompanyStampSound(delta >= 0 ? "tick" : "warn");
+            renderAgmState();
+        });
+    });
+    companyAgmModal.addEventListener("close", syncGamePauseState);
+    companyAgmModal.addEventListener("click", (event) => {
+        if (event.target === companyAgmModal) companyAgmModal.close();
+    });
+}
+
+// 주주총회 완료 중앙 결과 모달 자동 표시 (임대차 제안 체결 결과 스타일)
+const companyAgmResultModal = document.querySelector("[data-company-agm-result-modal]");
+if (companyAgmResultModal) {
+    companyAgmResultModal.querySelectorAll("[data-company-agm-result-close]").forEach((btn) => {
+        btn.addEventListener("click", () => companyAgmResultModal.close());
+    });
+    companyAgmResultModal.addEventListener("close", syncGamePauseState);
+    companyAgmResultModal.addEventListener("click", (event) => {
+        if (event.target === companyAgmResultModal) companyAgmResultModal.close();
+    });
+    window.requestAnimationFrame(() => {
+        if (!companyAgmResultModal.open) {
+            companyAgmResultModal.showModal();
+            syncGamePauseState();
+            const tone = companyAgmResultModal.dataset.agmResultTone || "pass";
+            playCompanyStampSound(tone === "fail" ? "warn" : "stamp");
+        }
+    });
+}
+// 핵심인재 1:1 2라운드 대화형 면담 모달 (열람 중 자동 일시정지, textContent 전용)
+const companyInterviewModal = document.querySelector("[data-company-interview-modal]");
+if (companyInterviewModal) {
+    const roleEl = companyInterviewModal.querySelector("[data-interview-role]");
+    const nameEl = companyInterviewModal.querySelector("[data-interview-name]");
+    const riskEl = companyInterviewModal.querySelector("[data-interview-risk-label]");
+    const promptEl = companyInterviewModal.querySelector("[data-interview-prompt]");
+    const bonusEl = companyInterviewModal.querySelector("[data-interview-bonus-text]");
+    const step1El = companyInterviewModal.querySelector('[data-interview-step="1"]');
+    const step2El = companyInterviewModal.querySelector('[data-interview-step="2"]');
+    const replySpeakerEl = companyInterviewModal.querySelector("[data-interview-reply-speaker]");
+    const replyTextEl = companyInterviewModal.querySelector("[data-interview-reply-text]");
+    const replyBoxEl = companyInterviewModal.querySelector("[data-interview-reply-box]");
+    const empInputs = [...companyInterviewModal.querySelectorAll("[data-interview-emp-id]")];
+    const toneInputs = [...companyInterviewModal.querySelectorAll("[data-interview-tone-input]")];
+
+    let activeEmp = { name: "", persona: "", risk: 0, trust: 50 };
+
+    function showInterviewStep(step) {
+        if (step1El) step1El.hidden = step !== 1;
+        if (step2El) step2El.hidden = step !== 2;
+    }
+
+    function buildEmployeeReply(tone) {
+        const highRisk = activeEmp.risk >= 55;
+        const highTrust = activeEmp.trust >= 70;
+        if (tone === "EMPATHY") {
+            if (highRisk) {
+                return "“…사실 최근엔 여기서 더 버틸 수 있을지 고민이 많았습니다. 그래도 대표님이 직접 제 얘기를 들어주시니 마음이 조금 풀리네요. 구체적인 방향을 말씀해 주시겠습니까?”";
+            }
+            if (highTrust) {
+                return "“대표님께서 늘 현장을 챙겨주셔서 팀원들도 믿고 따르고 있습니다. 앞으로 더 큰 역할을 맡겨주셔도 자신 있습니다.”";
+            }
+            return "“바쁘실 텐데 먼저 공감해 주셔서 감사합니다. 현장의 병목만 조금 풀리면 지금보다 훨씬 좋은 결과를 낼 수 있습니다.”";
+        }
+        if (tone === "TOUGH") {
+            if (highRisk) {
+                return "“(표정이 굳어지며) 결과로 증명하라는 말씀은 알겠습니다만, 지금 여건에서 더 압박하시면 저도 선택을 고민할 수밖에 없습니다.”";
+            }
+            return "“냉정하지만 맞는 말씀입니다. 기대치가 높다는 뜻으로 받아들이고, 이번 분기 안에 확실한 성과로 답하겠습니다.”";
+        }
+        // CANDID
+        if (highTrust) {
+            return "“지표를 투명하게 공유해 주시니 우선순위가 명확해집니다. 회사가 나아갈 방향에 맞춰 팀을 바로 정렬하겠습니다.”";
+        }
+        return "“현황을 솔직하게 말씀해 주셔서 납득이 됩니다. 그렇다면 이번 면담에서 어떤 지원이나 합의를 기대할 수 있을까요?”";
+    }
+
+    document.querySelectorAll("[data-company-interview-open]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            activeEmp = {
+                name: btn.dataset.empName || "핵심인재",
+                persona: btn.dataset.empPersona || "핵심인재",
+                risk: Number(btn.dataset.empRisk || 0),
+                trust: Number(btn.dataset.empTrust || 50)
+            };
+            if (roleEl) roleEl.textContent = `${btn.dataset.empRole || "핵심인재"} · ${activeEmp.persona}`;
+            if (nameEl) nameEl.textContent = `${activeEmp.name} 님과의 1:1 면담`;
+            if (riskEl) riskEl.textContent = `퇴사 위험 ${activeEmp.risk} / 100 · 대표 신뢰도 ${activeEmp.trust} / 100`;
+            if (promptEl) promptEl.textContent = `“${btn.dataset.empPrompt || ""}”`;
+            if (bonusEl) bonusEl.textContent = btn.dataset.empBonus || "";
+            empInputs.forEach((inp) => { inp.value = btn.dataset.empId || ""; });
+            toneInputs.forEach((inp) => { inp.value = "CANDID"; });
+            showInterviewStep(1);
+            if (!companyInterviewModal.open) {
+                companyInterviewModal.showModal();
+                syncGamePauseState();
+            }
+        });
+    });
+
+    companyInterviewModal.querySelectorAll("[data-interview-tone]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const tone = btn.dataset.interviewTone || "CANDID";
+            toneInputs.forEach((inp) => { inp.value = tone; });
+            if (replySpeakerEl) {
+                replySpeakerEl.textContent = `${activeEmp.name} (${activeEmp.persona})의 반응`;
+            }
+            if (replyTextEl) {
+                replyTextEl.textContent = buildEmployeeReply(tone);
+            }
+            if (replyBoxEl) {
+                replyBoxEl.classList.toggle("is-warn", tone === "TOUGH");
+                replyBoxEl.classList.toggle("is-good", tone === "EMPATHY");
+            }
+            playCompanyStampSound(tone === "TOUGH" ? "warn" : "tick");
+            showInterviewStep(2);
+        });
+    });
+
+    companyInterviewModal.querySelector("[data-interview-back]")?.addEventListener("click", () => {
+        playCompanyStampSound("tick");
+        showInterviewStep(1);
+    });
+
+    companyInterviewModal.querySelectorAll("[data-company-interview-close]").forEach((btn) => {
+        btn.addEventListener("click", () => companyInterviewModal.close());
+    });
+    companyInterviewModal.addEventListener("close", syncGamePauseState);
+    companyInterviewModal.addEventListener("click", (event) => {
+        if (event.target === companyInterviewModal) companyInterviewModal.close();
+    });
+}
+// 비서 말풍선 제안 카드 넘기기 ("다른 이야기 →")
+document.querySelectorAll("[data-secretary-bubble-deck]").forEach((deck) => {
+    const slides = [...deck.querySelectorAll("[data-secretary-bubble-slide]")];
+    if (slides.length <= 1) return;
+    let currentIndex = 0;
+    deck.querySelectorAll("[data-secretary-bubble-next]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            slides[currentIndex].hidden = true;
+            currentIndex = (currentIndex + 1) % slides.length;
+            slides[currentIndex].hidden = false;
+            playCompanyStampSound("tick");
+        });
+    });
+});
+// 기업 손맛 피드백: 결재 도장 스탬프 · 플로팅 수치 배지 · 상단 지표 증감 플래시 (textContent 전용)
+if (document.body.classList.contains("view-company")) {
+    const noticeText = (
+        document.getElementById("toast")?.dataset?.actionNotice
+        || document.querySelector("[data-action-notice]")?.dataset?.actionNotice
+        || document.querySelector(".notice-banner")?.textContent
+        || ""
+    ).trim();
+
+    if (noticeText) {
+        let stampLabel = "";
+        let stampTone = "good";
+        if (noticeText.includes("압도적 가결") || noticeText.includes("투자 유치 완료") || noticeText.includes("개설 완료")) {
+            stampLabel = noticeText.includes("압도적 가결") ? "압도적 가결" : (noticeText.includes("투자 유치") ? "투자 유치!" : "해외 거점 개설!");
+            stampTone = "landslide";
+        } else if (noticeText.includes("부결")) {
+            stampLabel = "안건 부결";
+            stampTone = "warn";
+        } else if (noticeText.includes("결재 완료") || noticeText.includes("가결") || noticeText.includes("면담 완료")
+                || noticeText.includes("채용 승인") || noticeText.includes("자사주") || noticeText.includes("블록딜")
+                || noticeText.includes("전략 노선 확정") || noticeText.includes("완료 ·")) {
+            stampLabel = noticeText.includes("채용 승인") ? "채용 승인"
+                : noticeText.includes("면담 완료") ? "1:1 면담 완료"
+                : noticeText.includes("가결") ? "총회 가결"
+                : "결재 완료";
+            stampTone = "good";
+        }
+
+        if (stampLabel) {
+            const stage = document.createElement("div");
+            stage.className = "company-tactile-stage";
+            stage.setAttribute("aria-hidden", "true");
+
+            const stamp = document.createElement("div");
+            stamp.className = `company-stamp-fx is-${stampTone}`;
+            stamp.textContent = stampLabel;
+            stage.append(stamp);
+
+            const parts = noticeText.split("·").map((s) => s.trim()).filter((s) => /[+-]\d|지분|벤치마크|브랜드|퇴사위험|연산효율|신뢰도/.test(s)).slice(0, 3);
+            if (parts.length > 0) {
+                const chips = document.createElement("div");
+                chips.className = "company-float-chips";
+                parts.forEach((part, idx) => {
+                    const chip = document.createElement("span");
+                    chip.className = part.includes("-") && !part.includes("퇴사위험 -") && !part.includes("기술부채 -")
+                        ? "company-float-chip is-down"
+                        : "company-float-chip is-up";
+                    chip.style.animationDelay = `${idx * 90}ms`;
+                    chip.textContent = part;
+                    chips.append(chip);
+                });
+                stage.append(chips);
+            }
+            document.body.append(stage);
+            playCompanyStampSound(stampTone);
+            window.setTimeout(() => stage.remove(), 2400);
+        }
+    }
+
+    // 상단 핵심 지표 변화 플래시 (sessionStorage 스냅샷 비교, 0 SQL)
+    try {
+        const SNAP_KEY = "buildingStory.companyTopMetricsSnap";
+        const prev = JSON.parse(window.sessionStorage.getItem(SNAP_KEY) || "{}");
+        const next = {};
+        document.querySelectorAll(".status-bar .status-item, .company-top-metrics .status-item").forEach((el, idx) => {
+            const label = el.querySelector("span, dt")?.textContent?.trim() || String(idx);
+            const valEl = el.querySelector("strong, dd");
+            if (!valEl) return;
+            const val = valEl.textContent.trim();
+            next[label] = val;
+            if (prev[label] && prev[label] !== val) {
+                valEl.classList.add("company-metric-flash");
+                window.setTimeout(() => valEl.classList.remove("company-metric-flash"), 1400);
+            }
+        });
+        window.sessionStorage.setItem(SNAP_KEY, JSON.stringify(next));
+    } catch {}
+}
+
+// ═══ 전 화면 공통 드래그 가능 스마트폰 (홈 · 단체방 · 알림함 3탭 · 인터뷰 · 쇼케이스 · 지갑 · 설정/스킨 · 푸시) ═══
+(() => {
+    const phoneShell = document.querySelector("[data-company-phone-shell]");
+    const phoneOpenBtn = document.querySelector("[data-company-phone-open]");
+    if (!phoneShell || !phoneOpenBtn) return;
+
+    const phonePlayerId = document.body?.dataset?.shortcutPlayer || "default";
+    const STORAGE_POS = "buildingStory.phonePos";
+    const STORAGE_TAB = "buildingStory.phoneAlertTab";
+    const STORAGE_SKIN = "buildingStory.phoneSkin";
+    const STORAGE_DND = "buildingStory.phoneDnd";
+    const STORAGE_MEMBERS = `buildingStory.phoneMembers.${phonePlayerId}`;
+    const STORAGE_LAST_PUSH = `buildingStory.phoneLastPush.${phonePlayerId}`;
+    const SESSION_PHONE_OPEN = "buildingStory.phoneOpen";
+    const SESSION_PHONE_APP = "buildingStory.phoneApp";
+
+    const appbar = phoneShell.querySelector("[data-phone-appbar]");
+    const headerTitle = phoneShell.querySelector("[data-phone-header-title]");
+    const topicLabel = phoneShell.querySelector("[data-phone-topic-label]");
+    const chatScroll = phoneShell.querySelector("[data-phone-chat-scroll]");
+    const welcomeArea = phoneShell.querySelector("[data-phone-welcome-area]");
+    const liveReplies = phoneShell.querySelector("[data-phone-live-replies]");
+    const threads = [...phoneShell.querySelectorAll("[data-phone-thread-index]")];
+    const apps = [...phoneShell.querySelectorAll("[data-phone-app]")];
+    const dockBtns = [...phoneShell.querySelectorAll("[data-phone-dock-btn]")];
+    const alertTabs = [...phoneShell.querySelectorAll("[data-phone-alert-tab]")];
+    const alertPanes = [...phoneShell.querySelectorAll("[data-phone-alert-pane]")];
+    const dndBtn = phoneShell.querySelector("[data-phone-dnd-toggle]");
+    const skinBtns = [...phoneShell.querySelectorAll("[data-phone-skin-pick]")];
+    const pushToast = document.querySelector("[data-phone-push-preview]");
+
+    const isDnd = () => {
+        try { return window.localStorage.getItem(STORAGE_DND) === "1"; } catch { return false; }
+    };
+    const safeTick = () => {
+        if (!isDnd() && typeof playCompanyStampSound === "function") playCompanyStampSound("tick");
+    };
+
+    const companyOp = phoneShell.dataset.phoneCompanyOp === "true";
+    const appTitles = {
+        home: "홈",
+        chat: headerTitle?.textContent?.trim() || (companyOp ? "비서실 단체방" : "부동산·투자 단체방"),
+        approvals: "알림함",
+        interview: companyOp ? "기자 긴급 인터뷰" : "스페셜 인터뷰",
+        showcase: "성과 쇼케이스",
+        calendar: "캘린더",
+        wallet: "내 지갑",
+        settings: "설정 · 케이스 스킨"
+    };
+    let currentThreadIdx = 0;
+
+    // 1) 저장된 위치 · 스킨 · 방해금지 · 마지막 알림 탭 복원
+    const clampPosition = (left, top) => {
+        const w = phoneShell.offsetWidth || 372;
+        const h = phoneShell.offsetHeight || 684;
+        return {
+            left: Math.max(10, Math.min(window.innerWidth - w - 10, left)),
+            top: Math.max(10, Math.min(window.innerHeight - h - 10, top))
+        };
+    };
+    const applySavedPos = () => {
+        try {
+            const raw = window.localStorage.getItem(STORAGE_POS);
+            if (!raw) return;
+            const pos = JSON.parse(raw);
+            if (typeof pos.left === "number" && typeof pos.top === "number") {
+                const c = clampPosition(pos.left, pos.top);
+                phoneShell.style.left = `${c.left}px`;
+                phoneShell.style.top = `${c.top}px`;
+                phoneShell.style.right = "auto";
+                phoneShell.style.bottom = "auto";
+            }
+        } catch {}
+    };
+    const applySkin = (skinKey) => {
+        const btn = skinBtns.find((b) => b.dataset.phoneSkinPick === skinKey && !b.disabled);
+        const resolved = btn ? skinKey : "midnight";
+        phoneShell.dataset.phoneSkin = resolved;
+        skinBtns.forEach((b) => b.classList.toggle("is-selected", b.dataset.phoneSkinPick === resolved));
+        try { window.localStorage.setItem(STORAGE_SKIN, resolved); } catch {}
+    };
+    try { applySkin(window.localStorage.getItem(STORAGE_SKIN) || "midnight"); } catch { applySkin("midnight"); }
+
+    const syncDndUi = () => {
+        const on = isDnd();
+        if (dndBtn) {
+            dndBtn.textContent = on ? "ON" : "OFF";
+            dndBtn.classList.toggle("is-on", on);
+        }
+    };
+    syncDndUi();
+
+    const switchAlertTab = (tabKey, persist = true) => {
+        const valid = ["realestate", "stock", "company"].includes(tabKey) ? tabKey : (companyOp ? "company" : "realestate");
+        alertTabs.forEach((t) => t.classList.toggle("is-active", t.dataset.phoneAlertTab === valid));
+        alertPanes.forEach((p) => { p.hidden = p.dataset.phoneAlertPane !== valid; });
+        if (persist) {
+            try { window.localStorage.setItem(STORAGE_TAB, valid); } catch {}
+        }
+    };
+    try {
+        switchAlertTab(window.localStorage.getItem(STORAGE_TAB) || (companyOp ? "company" : "realestate"), false);
+    } catch {
+        switchAlertTab(companyOp ? "company" : "realestate", false);
+    }
+
+    // 2) 화면 전환 (홈 ↔ 앱)
+    const switchPhoneApp = (appKey, optAlertTab, silent = false) => {
+        const target = apps.some((a) => a.dataset.phoneApp === appKey) ? appKey : "home";
+        apps.forEach((sec) => { sec.hidden = sec.dataset.phoneApp !== target; });
+        if (appbar) appbar.hidden = target === "home";
+        dockBtns.forEach((btn) => btn.classList.toggle("is-active", btn.dataset.phoneDockBtn === target));
+        if (headerTitle && appTitles[target]) headerTitle.textContent = appTitles[target];
+        try { window.sessionStorage.setItem(SESSION_PHONE_APP, target); } catch {}
+        if (target === "approvals") {
+            if (optAlertTab) switchAlertTab(optAlertTab, true);
+            else {
+                try { switchAlertTab(window.localStorage.getItem(STORAGE_TAB) || (companyOp ? "company" : "realestate"), false); } catch {}
+            }
+        }
+        if (!silent) safeTick();
+    };
+
+    const openPhone = (appKey = "home", optAlertTab = "", silent = false) => {
+        phoneShell.hidden = false;
+        applySavedPos();
+        switchPhoneApp(appKey, optAlertTab, silent);
+        try { window.sessionStorage.setItem(SESSION_PHONE_OPEN, "1"); } catch {}
+        window.requestAnimationFrame(() => phoneShell.classList.add("is-open"));
+        if (pushToast) {
+            pushToast.classList.remove("is-show");
+            pushToast.hidden = true;
+        }
+    };
+    const closePhone = () => {
+        try { window.sessionStorage.setItem(SESSION_PHONE_OPEN, "0"); } catch {}
+        phoneShell.classList.remove("is-open");
+        window.setTimeout(() => { phoneShell.hidden = true; }, 180);
+    };
+
+    // 날짜 갱신 리로드 후에도 열려 있던 스마트폰과 현재 앱을 그대로 복원
+    try {
+        if (window.sessionStorage.getItem(SESSION_PHONE_OPEN) === "1") {
+            const savedApp = window.sessionStorage.getItem(SESSION_PHONE_APP) || "home";
+            openPhone(savedApp, "", true);
+        }
+    } catch {}
+
+    phoneOpenBtn.addEventListener("click", () => {
+        if (phoneShell.hidden) openPhone("home");
+        else closePhone();
+    });
+    phoneShell.querySelectorAll("[data-company-phone-close], [data-company-phone-close-on-click]").forEach((btn) => {
+        btn.addEventListener("click", closePhone);
+    });
+    phoneShell.querySelectorAll("[data-phone-go-home]").forEach((btn) => {
+        btn.addEventListener("click", () => switchPhoneApp("home"));
+    });
+    phoneShell.querySelectorAll("[data-phone-open-app]").forEach((btn) => {
+        btn.addEventListener("click", () => switchPhoneApp(btn.dataset.phoneOpenApp));
+    });
+    phoneShell.querySelectorAll("[data-phone-jump-app]").forEach((btn) => {
+        btn.addEventListener("click", () => switchPhoneApp(btn.dataset.phoneJumpApp, btn.dataset.phoneJumpTab || ""));
+    });
+    dockBtns.forEach((btn) => {
+        btn.addEventListener("click", () => switchPhoneApp(btn.dataset.phoneDockBtn));
+    });
+    alertTabs.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            switchAlertTab(btn.dataset.phoneAlertTab, true);
+            safeTick();
+        });
+    });
+    dndBtn?.addEventListener("click", () => {
+        try { window.localStorage.setItem(STORAGE_DND, isDnd() ? "0" : "1"); } catch {}
+        syncDndUi();
+    });
+    phoneShell.querySelector("[data-phone-reset-pos]")?.addEventListener("click", () => {
+        try { window.localStorage.removeItem(STORAGE_POS); } catch {}
+        phoneShell.style.left = "";
+        phoneShell.style.top = "";
+        phoneShell.style.right = "22px";
+        phoneShell.style.bottom = "78px";
+        safeTick();
+    });
+    skinBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (btn.disabled) return;
+            applySkin(btn.dataset.phoneSkinPick);
+            safeTick();
+        });
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !phoneShell.hidden) closePhone();
+    });
+
+    // 3) 자유 드래그 이동 (상태바/앱바 핸들)
+    let dragState = null;
+    phoneShell.querySelectorAll("[data-phone-drag-handle]").forEach((handle) => {
+        handle.addEventListener("pointerdown", (e) => {
+            if (e.target.closest("button")) return;
+            const rect = phoneShell.getBoundingClientRect();
+            dragState = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+            phoneShell.classList.add("is-dragging");
+            handle.setPointerCapture?.(e.pointerId);
+        });
+    });
+    window.addEventListener("pointermove", (e) => {
+        if (!dragState) return;
+        const c = clampPosition(e.clientX - dragState.dx, e.clientY - dragState.dy);
+        phoneShell.style.left = `${c.left}px`;
+        phoneShell.style.top = `${c.top}px`;
+        phoneShell.style.right = "auto";
+        phoneShell.style.bottom = "auto";
+    });
+    const finishDrag = () => {
+        if (!dragState) return;
+        dragState = null;
+        phoneShell.classList.remove("is-dragging");
+        const rect = phoneShell.getBoundingClientRect();
+        const c = clampPosition(rect.left, rect.top);
+        phoneShell.style.left = `${c.left}px`;
+        phoneShell.style.top = `${c.top}px`;
+        try { window.localStorage.setItem(STORAGE_POS, JSON.stringify({ left: Math.round(c.left), top: Math.round(c.top) })); } catch {}
+    };
+    window.addEventListener("pointerup", finishDrag);
+    window.addEventListener("pointercancel", finishDrag);
+    phoneShell.querySelectorAll("[data-phone-drag-handle]").forEach((handle) => {
+        handle.addEventListener("lostpointercapture", finishDrag);
+    });
+    window.addEventListener("resize", () => {
+        if (!phoneShell.hidden && phoneShell.style.left) {
+            const rect = phoneShell.getBoundingClientRect();
+            const c = clampPosition(rect.left, rect.top);
+            phoneShell.style.left = `${c.left}px`;
+            phoneShell.style.top = `${c.top}px`;
+        }
+    });
+
+    // 4) 비서 로스터 + 신규 비서 입장 환영 연출
+    const secRoster = {};
+    phoneShell.querySelectorAll("[data-phone-sec-roster] [data-sec-key]").forEach((el) => {
+        secRoster[el.dataset.secKey] = {
+            name: el.dataset.secName || "",
+            avatar: el.dataset.secAvatar || `/images/secretaries/${el.dataset.secKey}.png`,
+            role: el.dataset.secRole || ""
+        };
+    });
+    const currentMembers = (phoneShell.dataset.phoneMembers || "").split(",").filter(Boolean);
+    try {
+        const prevRaw = window.localStorage.getItem(STORAGE_MEMBERS);
+        if (prevRaw !== null && currentMembers.length > 0) {
+            const prevSet = new Set(prevRaw.split(",").filter(Boolean));
+            const joined = currentMembers.filter((k) => !prevSet.has(k));
+            if (joined.length > 0 && welcomeArea) {
+                joined.forEach((k) => {
+                    const info = secRoster[k] || { name: "새 비서" };
+                    const pill = document.createElement("div");
+                    pill.className = "phone-system-notice";
+                    pill.textContent = `🎉 ${info.name} 비서님이 단체방에 입장했습니다!`;
+                    welcomeArea.append(pill);
+                });
+            }
+        }
+        window.localStorage.setItem(STORAGE_MEMBERS, currentMembers.join(","));
+    } catch {}
+
+    // 4-2) 사용자 PC 실시간 시계 동기화 (상태바 · 홈 화면 시계)
+    const syncPhonePcClock = () => {
+        const now = new Date();
+        const h24 = now.getHours();
+        const ampm = h24 < 12 ? "오전" : "오후";
+        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const formatted = `${ampm} ${h12}:${mm}`;
+        phoneShell.querySelectorAll("[data-phone-clock]").forEach((el) => {
+            el.textContent = formatted;
+        });
+    };
+    syncPhonePcClock();
+    window.setInterval(syncPhonePcClock, 15000);
+
+    // 5) 단체방 스레드 넘기기 + 실용 퀵 질문 · 감성 빠른 답장 (100% textContent)
+    phoneShell.querySelector("[data-phone-thread-next]")?.addEventListener("click", () => {
+        if (threads.length <= 1) return;
+        threads[currentThreadIdx].hidden = true;
+        currentThreadIdx = (currentThreadIdx + 1) % threads.length;
+        const nextEl = threads[currentThreadIdx];
+        nextEl.hidden = false;
+        if (topicLabel) topicLabel.textContent = nextEl.dataset.phoneThreadTopic || "단체방";
+        if (liveReplies) liveReplies.replaceChildren();
+        if (chatScroll) chatScroll.scrollTop = 0;
+        safeTick();
+    });
+
+    const pickActiveSec = (preferred, fallbackIdx = 0) => {
+        if (companyOp) return preferred;
+        if (currentMembers.length === 0) return null;
+        if (currentMembers.includes(preferred)) return preferred;
+        return currentMembers[fallbackIdx % currentMembers.length];
+    };
+
+    const appendLiveBubble = (isCeo, secKey, role, text) => {
+        if (!liveReplies) return;
+        const art = document.createElement("article");
+        art.className = isCeo ? "company-phone-msg is-ceo" : "company-phone-msg";
+        if (!isCeo && secKey) {
+            const info = secRoster[secKey] || {};
+            const img = document.createElement("img");
+            img.className = "company-phone-msg-avatar";
+            img.src = info.avatar || `/images/secretaries/${secKey}.png`;
+            img.alt = info.name || role;
+            art.append(img);
+        }
+        const body = document.createElement("div");
+        body.className = "company-phone-msg-body";
+        if (!isCeo) {
+            const info = (secKey && secRoster[secKey]) || {};
+            const meta = document.createElement("div");
+            meta.className = "company-phone-msg-meta";
+            const strong = document.createElement("strong");
+            strong.textContent = info.name || role;
+            const span = document.createElement("span");
+            span.textContent = role;
+            meta.append(strong, span);
+            body.append(meta);
+        }
+        const row = document.createElement("div");
+        row.className = "company-phone-bubble-row";
+        const p = document.createElement("p");
+        p.className = "company-phone-bubble";
+        p.textContent = text;
+        const t = document.createElement("time");
+        t.textContent = "방금";
+        row.append(p, t);
+        body.append(row);
+        art.append(body);
+        liveReplies.append(art);
+        if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+    };
+
+    const preCompanyQuickReactions = {
+        COFFEE: [
+            [
+                (city) => city ? `우와 사장님 최고예요!! ${city} 현장 돌고 나서 아아 벤티 사이즈 바로 시키겠습니다 ☕🔥` : "우와 사장님 최고예요!! 아아 벤티 사이즈 바로 시키겠습니다 ☕🔥",
+                (city) => city ? `카페인 수혈 감사합니다 사장님! ${city} 임장·시세 점검도 꼼꼼히 챙길게요 🙌` : "카페인 수혈 감사합니다 사장님! 오늘 임장·시세 점검도 꼼꼼히 챙길게요 🙌"
+            ],
+            [
+                (city) => city ? `사장님 덕분에 힘이 확 나네요! ${city} 임대 관리랑 매물 체크 바로 이어가겠습니다 ☕` : "사장님 덕분에 힘이 확 나네요! 임대 관리랑 매물 체크 바로 이어가겠습니다 ☕",
+                (city) => city ? `감사합니다 사장님! ${city} 쪽 좋은 매물 뜨면 제일 먼저 알려드릴게요 ✨` : "감사합니다 사장님! 오늘도 좋은 매물 뜨면 제일 먼저 알려드릴게요 ✨"
+            ],
+            [
+                (city) => city ? `${city} 현장 뛰다가 당 떨어지던 참이었는데 센스 최고세요 사장님!! ☕💛` : "당 떨어지던 참이었는데 센스 최고세요 사장님!! ☕💛",
+                (city) => city ? `잘 마시겠습니다! ${city} 건물주님 체면 서게 공실 0%로 지켜볼게요 💪` : "잘 마시겠습니다! 오늘도 수익률 꽉 잡아두겠습니다 💪"
+            ]
+        ],
+        DINNER: [
+            [
+                (city) => city ? `와아!! 사장님 회식 쏘시는 건가요?! ${city} 맛집 예약 바로 알아보겠습니다 😍` : "와아!! 사장님 회식 쏘시는 건가요?! 맛집 예약 바로 알아보겠습니다 😍",
+                (city) => city ? `${city} 월세 수익도 쏠쏠하니 오늘은 든든하게 한우 가시죠 사장님 🥩` : "월세 수익도 쏠쏠하니 오늘은 든든하게 한우 가시죠 사장님 🥩"
+            ],
+            [
+                (city) => city ? `사장님 최고예요!! ${city} 현장 정리 끝내고 바로 달려가겠습니다 🎉` : "사장님 최고예요!! 일정 맞춰서 분위기 좋은 곳으로 잡아둘게요 🎉",
+                (city) => city ? `감사합니다 사장님! 회식 자리에서 ${city} 다음 투자처 이야기도 나눠요 🍻` : "감사합니다 사장님! 회식 자리에서 다음 투자처 이야기도 나눠요 🍻"
+            ],
+            [
+                (city) => city ? `우와 회식!! ${city} 임차 계약 따낸 기념으로 제대로 즐기겠습니다 🍖🔥` : "우와 회식!! 오늘 제대로 재충전하겠습니다 🍖🔥",
+                (city) => city ? `사장님 덕분에 일할 맛 납니다! ${city} 쪽도 더 열심히 챙길게요 🥂` : "사장님 덕분에 일할 맛 납니다! 내일도 열심히 챙길게요 🥂"
+            ]
+        ]
+    };
+
+    const roleForSec = (secKey, fallbackRole) => {
+        const info = secRoster[secKey];
+        return (info && info.role) ? info.role : fallbackRole;
+    };
+
+    const cityFromRole = (role) => {
+        if (!role || !role.endsWith(" 담당")) return "";
+        return role.replace(/ 담당$/, "").trim();
+    };
+
+    const ceoReplyPresets = {
+        URGENT: {
+            ceo: "지금 제일 급하게 챙겨야 할 일 보고해줘 📋",
+            dynamic: () => {
+                const secKey = pickActiveSec("secretary-6", 0);
+                if (!secKey) return [];
+                return [{ secKey, role: companyOp ? "총괄" : roleForSec(secKey, "전담비서"), text: phoneShell.dataset.phoneUrgent || "현재 급한 안건이 없습니다!" }];
+            }
+        },
+        ASSETS: {
+            ceo: "오늘 기준 내 자산·시세 요약해줘 📊",
+            dynamic: () => {
+                const secKey = pickActiveSec("secretary-5", 1);
+                if (!secKey) return [];
+                return [{ secKey, role: companyOp ? "전략재무" : roleForSec(secKey, "전담비서"), text: phoneShell.dataset.phoneAsset || "지갑 앱에서 상세 자산을 확인하실 수 있습니다!" }];
+            }
+        },
+        COFFEE: {
+            ceo: "다들 고생 많았어! 오늘 오후 커피는 내가 쏜다 ☕",
+            reactions: [
+                [
+                    { secKey: "secretary-3", role: "영업마케팅", text: "오예!! 대표님 최고예요!! 아아 벤티 사이즈 바로 시키겠습니다 🔥" },
+                    { secKey: "secretary-2", role: "AI개발", text: "카페인 수혈 감사합니다 대표님… 업무 속도가 두 배 빨라질 듯요 ☕" }
+                ],
+                [
+                    { secKey: "secretary-1", role: "서비스운영", text: "야간조 몫까지 넉넉히 챙겨두겠습니다! 감사해요 대표님 🙌" },
+                    { secKey: "secretary-5", role: "전략재무", text: "복리후생비 한도 내에서 깔끔하게 처리했습니다. 맛있게 드세요!" }
+                ]
+            ]
+        },
+        DINNER: {
+            ceo: "이번 주 고생 많았는데 다 같이 회식 한 번 쏠게! 메뉴 골라봐 🍖",
+            reactions: [
+                [
+                    { secKey: "secretary-3", role: "영업마케팅", text: "와아!! 한우 오마카세 예약 바로 알아볼까요?! 😍" },
+                    { secKey: "secretary-5", role: "전략재무", text: "진정하세요… 그래도 실적이 좋으니 한우까지 승인하겠습니다 🥩" }
+                ],
+                [
+                    { secKey: "secretary-4", role: "인사조직", text: "전원 자율 참여로 공지 올리겠습니다! 벌써 단톡방이 들썩이네요 🎉" },
+                    { secKey: "secretary-6", role: "총괄", text: "대표님 덕분에 분위기가 정말 좋습니다. 일정 조율해서 올릴게요!" }
+                ]
+            ]
+        }
+    };
+
+    let replySeq = 0;
+    phoneShell.querySelectorAll("[data-phone-ceo-reply]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (!companyOp && currentMembers.length === 0) return;
+            const replyKey = btn.dataset.phoneCeoReply;
+            const preset = ceoReplyPresets[replyKey];
+            if (!preset) return;
+            appendLiveBubble(true, null, companyOp ? "CEO" : "사장님", preset.ceo);
+            safeTick();
+            let list;
+            if (preset.dynamic) {
+                list = preset.dynamic();
+            } else if (!companyOp && preCompanyQuickReactions[replyKey]) {
+                const prePool = preCompanyQuickReactions[replyKey];
+                const template = prePool[replySeq % prePool.length];
+                const maxResponders = Math.min(template.length, currentMembers.length);
+                list = [];
+                for (let i = 0; i < maxResponders; i += 1) {
+                    const secKey = currentMembers[(replySeq + i) % currentMembers.length];
+                    const secRole = roleForSec(secKey, "전담비서");
+                    const secCity = cityFromRole(secRole);
+                    list.push({ secKey, role: secRole, text: template[i](secCity) });
+                }
+            } else {
+                list = preset.reactions[replySeq % preset.reactions.length].map((item, idx) => ({
+                    ...item,
+                    secKey: pickActiveSec(item.secKey, idx)
+                })).filter((item) => item.secKey);
+            }
+            replySeq += 1;
+            list.forEach((item, idx) => {
+                window.setTimeout(() => {
+                    appendLiveBubble(false, item.secKey, item.role, item.text);
+                    if (idx === 0) safeTick();
+                }, 300 + idx * 440);
+            });
+        });
+    });
+
+    // 6) 닫힌 상태 3.5초 미니 푸시 프리뷰 (같은 소식 반복 방지 + 방해금지 준수)
+    if (pushToast && !isDnd()) {
+        const pushKey = pushToast.dataset.pushKey || "";
+        let lastPush = "";
+        try { lastPush = window.sessionStorage.getItem(STORAGE_LAST_PUSH) || ""; } catch {}
+        if (pushKey && pushKey !== lastPush) {
+            try { window.sessionStorage.setItem(STORAGE_LAST_PUSH, pushKey); } catch {}
+            pushToast.hidden = false;
+            window.requestAnimationFrame(() => pushToast.classList.add("is-show"));
+            const hideTimer = window.setTimeout(() => {
+                pushToast.classList.remove("is-show");
+                window.setTimeout(() => { pushToast.hidden = true; }, 240);
+            }, 3800);
+            pushToast.addEventListener("click", () => {
+                window.clearTimeout(hideTimer);
+                openPhone(pushToast.dataset.pushApp || "approvals", pushToast.dataset.pushTab || "");
+            });
+        }
+    }
+})();
 const titlePromotion = document.querySelector("[data-title-promotion]");
 if (titlePromotion) {
     titlePromotion.hidden = false;
     window.requestAnimationFrame(() => titlePromotion.classList.add("show"));
     window.setTimeout(() => titlePromotion.classList.remove("show"), 2600);
     window.setTimeout(() => { titlePromotion.hidden = true; }, 3100);
+}
+if (!document.querySelector(".company-workspace")) {
+    document.querySelectorAll("[data-company-nav-target]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const target = btn.dataset.companyNavTarget || "";
+            if (!target) return;
+            try { window.sessionStorage.setItem("buildingStory.pendingCompanyNavTarget", target); } catch {}
+            window.location.href = "/main?view=company";
+        });
+    });
 }

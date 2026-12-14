@@ -28,7 +28,7 @@
     </div>
     <div class="market-list">
         <article class="market-card" th:each="offer : ${offers}"
-                 th:with="offerUnlocked=${@gameService.isOfferUnlocked(player, offer)}, purchaseCooldown=${@gameService.purchaseCooldownDaysLeft(player, offer)}, purchaseWaiting=${purchaseCooldown > 0}"
+                 th:with="offerUnlocked=${@gameService.isOfferUnlocked(player, offer)}, purchaseCooldown=${purchaseCooldownsByKey != null ? (purchaseCooldownsByKey.get(offer.city + ':' + offer.buildingSlot) ?: 0) : @gameService.purchaseCooldownDaysLeft(player, offer)}, purchaseWaiting=${purchaseCooldown > 0}"
                  th:attr="data-market-cooldown-until=${purchaseWaiting ? player.elapsedDays + purchaseCooldown : null},data-market-cooldown-date=${purchaseWaiting ? player.dateTextAfterDays(purchaseCooldown) : null}"
                  th:classappend="${!offerUnlocked} ? ' locked-offer' : (${purchaseWaiting} ? ' waiting-offer' : (${offer.valuationStatus.isBargain()} ? ' low bargain' : (${offer.valuationStatus.isDiscounted()} ? ' low' : (${offer.valuationStatus.isOverheat()} ? ' high overheat' : (${offer.valuationStatus.isPremium()} ? ' high' : ' normal')))))">
             <img class="market-image" th:src="${@gameService.buildingImagePath(offer)}" th:alt="${offer.name} + ' 이미지'">

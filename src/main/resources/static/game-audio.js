@@ -373,3 +373,32 @@ export function setupBackgroundMusic() {
         if (event.detail?.trackId) playTrack(event.detail.trackId);
     });
 }
+
+/**
+ * 기업 경영 결재·가결·채용·면담용 촉각 효과음 (Web Audio 합성, 기존 음소거·볼륨 설정 준수).
+ * tone: "good" | "landslide" | "warn" | "tick"
+ */
+export function playCompanyStampSound(tone = "good") {
+    if (!isSoundEnabled()) return;
+    const ctx = ensureContext();
+    if (!ctx) return;
+    const vol = Math.max(0.05, getSoundVolume() * 0.22);
+    if (tone === "tick") {
+        playTone(ctx, { freq: 523.25, startOffset: 0, duration: 0.09, gain: vol * 0.7, type: "triangle" });
+        playTone(ctx, { freq: 659.25, startOffset: 0.05, duration: 0.11, gain: vol * 0.8, type: "triangle" });
+        return;
+    }
+    if (tone === "warn") {
+        playTone(ctx, { freq: 220, startOffset: 0, duration: 0.16, gain: vol * 0.85, type: "sawtooth" });
+        playTone(ctx, { freq: 185, startOffset: 0.12, duration: 0.22, gain: vol * 0.7, type: "triangle" });
+        return;
+    }
+    // 도장 '탁!' 타격음 + 상승 화음
+    playTone(ctx, { freq: 145, startOffset: 0, duration: 0.07, gain: vol * 1.0, type: "triangle" });
+    playTone(ctx, { freq: 523.25, startOffset: 0.05, duration: 0.14, gain: vol * 0.75, type: "sine" });
+    playTone(ctx, { freq: 659.25, startOffset: 0.11, duration: 0.16, gain: vol * 0.8, type: "sine" });
+    if (tone === "landslide") {
+        playTone(ctx, { freq: 783.99, startOffset: 0.17, duration: 0.22, gain: vol * 0.9, type: "sine" });
+        playTone(ctx, { freq: 1046.5, startOffset: 0.23, duration: 0.28, gain: vol * 0.85, type: "triangle" });
+    }
+}

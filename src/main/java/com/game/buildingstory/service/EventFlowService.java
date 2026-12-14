@@ -78,10 +78,16 @@ public class EventFlowService {
     }
 
     public void completeEvent(long playerId, long eventId) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
-        GameEvent event = gameEventRepository.findById(eventId).orElseThrow();
-        if (!event.getPlayer().getId().equals(player.getId()) || event.getStatus() != GameEventStatus.ACTIVE) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        GameEvent event = gameEventRepository.findById(eventId).orElse(null);
+        if (event == null) {
+            return;
+        }
+        if (!event.getPlayer().getId().equals(player.getId())) {
             throw new IllegalArgumentException("잘못된 이벤트");
+        }
+        if (event.getStatus() != GameEventStatus.ACTIVE) {
+            return;
         }
         applyEventEffect(player, event);
         event.complete();
@@ -91,10 +97,16 @@ public class EventFlowService {
     }
 
     public void cancelEvent(long playerId, long eventId) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
-        GameEvent event = gameEventRepository.findById(eventId).orElseThrow();
-        if (!event.getPlayer().getId().equals(player.getId()) || event.getStatus() != GameEventStatus.ACTIVE) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        GameEvent event = gameEventRepository.findById(eventId).orElse(null);
+        if (event == null) {
+            return;
+        }
+        if (!event.getPlayer().getId().equals(player.getId())) {
             throw new IllegalArgumentException("잘못된 이벤트");
+        }
+        if (event.getStatus() != GameEventStatus.ACTIVE) {
+            return;
         }
         if (!RESIGN_CONFIRM_EFFECT.equals(event.getEffectKey())) {
             throw new IllegalArgumentException("취소할 수 없는 이벤트");
@@ -104,12 +116,19 @@ public class EventFlowService {
     }
 
     public String resign(long playerId) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         if (!player.isEmployed()) {
             return "이미 퇴사 상태";
         }
         if (!player.canResign()) {
             return "가입 후 한 달간 퇴사 불가 · D-" + player.daysUntilResignAvailable();
+        }
+        boolean alreadyPending = activeEvent(player)
+                .filter(event -> RESIGN_CONFIRM_EFFECT.equals(event.getEffectKey()))
+                .isPresent();
+        if (alreadyPending) {
+            player.pause();
+            return "퇴사 여부를 선택하세요.";
         }
         long severance = severanceAmount(player);
         gameEventRepository.save(new GameEvent(

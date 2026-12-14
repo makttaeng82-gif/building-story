@@ -33,7 +33,9 @@
             <button class="secondary" type="button"
                     data-auction-history-open aria-haspopup="dialog" aria-controls="auction-history-dialog">경매 기록</button>
             <form method="post" action="/resign" th:if="${player.employed}">
-                <button class="danger-button" type="submit" th:disabled="${!player.canResign()}" th:text="${player.canResign() ? '퇴사' : '퇴사 ' + player.ddayText(player.daysUntilResignAvailable())}">퇴사</button>
+                <button class="danger-button" type="submit" th:disabled="${!player.canResign()}"
+                        th:attr="data-resign-countdown-prefix=${player.canResign() ? null : '퇴사 '},data-resign-target-day=${player.canResign() ? null : player.getElapsedDays() + player.daysUntilResignAvailable()}"
+                        th:text="${player.canResign() ? '퇴사' : '퇴사 ' + player.ddayText(player.daysUntilResignAvailable())}">퇴사</button>
             </form>
         </div>
     </div>

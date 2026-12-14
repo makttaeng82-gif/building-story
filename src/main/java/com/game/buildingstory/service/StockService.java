@@ -263,8 +263,9 @@ public class StockService {
         listedCompanyService.ensureCompaniesInitialized(player);
         listedCompanyFinancialService.ensureBaselineHistory(player);
         stockMarketRegimeService.ensureInitialized(player);
-        stockUniverseService.stocks(player).forEach(stock -> {
-            if (!stockPriceHistoryRepository.existsByPlayerAndStockKey(player, stock.key())) {
+        java.util.Set<String> existingPriceKeys = stockPriceHistoryRepository.findDistinctStockKeysByPlayer(player);
+        stockUniverseService.baseStocks(player).forEach(stock -> {
+            if (!existingPriceKeys.contains(stock.key())) {
                 stockPriceHistoryRepository.save(new StockPriceHistory(
                         player,
                         stock.key(),
@@ -493,7 +494,9 @@ public class StockService {
         if (stock == null) {
             return ActionResult.failure("현재 거래할 수 없는 종목입니다.");
         }
-        ensureMarketInitialized(player);
+        if (!stockLiquidityService.hasState(player, stockKey)) {
+            ensureMarketInitialized(player);
+        }
         if (expectedPrice > 0 && currentPrice(player, stock) != expectedPrice) {
             return ActionResult.failure("시세가 갱신되었습니다 · 현재가 " + stockPriceText(currentPrice(player, stock))
                     + " · 다시 확인 후 주문하세요");
@@ -561,7 +564,9 @@ public class StockService {
         if (stock == null) {
             return ActionResult.failure("현재 거래할 수 없는 종목입니다.");
         }
-        ensureMarketInitialized(player);
+        if (!stockLiquidityService.hasState(player, stockKey)) {
+            ensureMarketInitialized(player);
+        }
         long ownedQuantity = ownedStockRepository.findByPlayerAndStockKey(player, stockKey)
                 .map(OwnedStock::getQuantity)
                 .orElse(0L);
@@ -614,7 +619,9 @@ public class StockService {
         if (stock == null) {
             return ActionResult.failure("현재 거래할 수 없는 종목입니다.");
         }
-        ensureMarketInitialized(player);
+        if (!stockLiquidityService.hasState(player, stockKey)) {
+            ensureMarketInitialized(player);
+        }
         if (expectedPrice > 0 && currentPrice(player, stock) != expectedPrice) {
             return ActionResult.failure("시세가 갱신되었습니다 · 현재가 " + stockPriceText(currentPrice(player, stock))
                     + " · 다시 확인 후 주문하세요");
@@ -1173,16 +1180,95 @@ public class StockService {
         }
     }
 
-    public long maxAffordableBuyQuantity(Player player, String stockKey) {
+    public record StockOrderPreview(
+            boolean valid,
+            long averagePrice,
+            long finalPrice,
+            long grossAmount,
+            long fee,
+            long netAmount,
+            int impactBasisPoints
+    ) {
+        static StockOrderPreview invalid() {
+            return new StockOrderPreview(false, 0L, 0L, 0L, 0L, 0L, 0);
+        }
+    }
+
+    public record BuyLimitCapacity(
+            long remainingMarketQuantity,
+            long availableLiquidity,
+            long affordableQuantity,
+            boolean canAffordOneShare
+    ) {
+    }
+
+    public StockOrderPreview orderPreview(Player player, String side, String stockKey, long quantity) {
+        if (quantity <= 0 || !player.isStockContentUnlocked() || stockKey == null
+                || stockUniverseService.isPlayerCompany(stockKey)
+                || stockUniverseService.find(player, stockKey).isEmpty()) {
+            return StockOrderPreview.invalid();
+        }
+        boolean isBuy = "buy".equalsIgnoreCase(side);
+        boolean isSell = "sell".equalsIgnoreCase(side);
+        if (!isBuy && !isSell) {
+            return StockOrderPreview.invalid();
+        }
+        long ownedQuantity = ownedStockRepository.findByPlayerAndStockKey(player, stockKey)
+                .map(OwnedStock::getQuantity).orElse(0L);
+        if (isBuy) {
+            ListedCompany company = listedCompanyService.requireCompany(player, stockKey);
+            long marketLimit = Math.min(remainingMarketBuyQuantity(company, ownedQuantity),
+                    stockLiquidityService.availableBuyQuantity(player, company));
+            if (quantity > marketLimit) {
+                return StockOrderPreview.invalid();
+            }
+            StockLiquidityService.Execution execution = stockLiquidityService.preview(player, stockKey, quantity);
+            Long gross = safeMultiply(execution.averagePrice(), quantity);
+            if (gross == null) {
+                return StockOrderPreview.invalid();
+            }
+            long fee = tradeFee(gross);
+            Long total = safeAdd(gross, fee);
+            if (total == null) {
+                return StockOrderPreview.invalid();
+            }
+            return new StockOrderPreview(true, execution.averagePrice(), execution.finalPrice(),
+                    gross, fee, total, execution.averageImpactBasisPoints());
+        }
+        long sellLimit = Math.min(ownedQuantity, stockLiquidityService.availableSellQuantity(player, stockKey));
+        if (quantity > sellLimit) {
+            return StockOrderPreview.invalid();
+        }
+        StockLiquidityService.Execution execution = stockLiquidityService.preview(player, stockKey, -quantity);
+        Long gross = safeMultiply(execution.averagePrice(), quantity);
+        if (gross == null) {
+            return StockOrderPreview.invalid();
+        }
+        long fee = tradeFee(gross);
+        long net = Math.max(0L, gross - fee);
+        return new StockOrderPreview(true, execution.averagePrice(), execution.finalPrice(),
+                gross, fee, net, execution.averageImpactBasisPoints());
+    }
+
+    public BuyLimitCapacity buyLimitCapacity(Player player, String stockKey) {
         if (!player.isStockContentUnlocked() || stockKey == null || stockUniverseService.isPlayerCompany(stockKey)
                 || stockUniverseService.find(player, stockKey).isEmpty()) {
-            return 0;
+            return new BuyLimitCapacity(0L, 0L, 0L, false);
         }
         long ownedQuantity = ownedStockRepository.findByPlayerAndStockKey(player, stockKey)
                 .map(OwnedStock::getQuantity).orElse(0L);
         ListedCompany company = listedCompanyService.requireCompany(player, stockKey);
-        return maxAffordableQuantity(player, stockKey, Math.min(remainingMarketBuyQuantity(company, ownedQuantity),
-                stockLiquidityService.availableBuyQuantity(player, company)));
+        long remainingMarket = remainingMarketBuyQuantity(company, ownedQuantity);
+        long availableLiquidity = stockLiquidityService.availableBuyQuantity(player, company);
+        long currentPrice = currentPriceForKey(player, stockKey);
+        boolean canAffordOne = currentPrice > 0 && projectedBuyCost(currentPrice, 1L) <= player.getSecuritiesCash();
+        long orderLimit = Math.min(remainingMarket, availableLiquidity);
+        long affordable = orderLimit > 0 ? maxAffordableQuantity(player, stockKey, orderLimit) : 0L;
+        return new BuyLimitCapacity(remainingMarket, availableLiquidity, affordable, canAffordOne);
+    }
+
+    public long maxAffordableBuyQuantity(Player player, String stockKey) {
+        return buyLimitCapacity(player, stockKey).affordableQuantity();
     }
 
     private long maxAffordableQuantity(Player player, String stockKey, long orderLimit) {

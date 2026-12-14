@@ -13,6 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** 최근 재무상태와 상장 경과기간을 종목의 현재 베타와 고유 변동성으로 변환한다. */
 @Service
@@ -43,6 +46,38 @@ public class StockRiskProfileService {
         this.listingRepository = listingRepository;
     }
 
+    public List<StockSpec> currentSpecs(Player player, List<StockSpec> bases) {
+        if (bases.isEmpty()) {
+            return List.of();
+        }
+        Map<String, ListedCompany> companiesByKey = listedCompanyRepository.findByPlayer(player).stream()
+                .collect(Collectors.toMap(ListedCompany::getStockKey, Function.identity()));
+        boolean hasInitializedNpc = companiesByKey.values().stream().anyMatch(ListedCompany::isFinancialInitialized);
+        Map<String, List<ListedCompanyQuarterlyReport>> reportsByStockKey = hasInitializedNpc
+                ? listedReportRepository.findByListedCompany_PlayerOrderByFiscalPeriodIndexDesc(player).stream()
+                        .collect(Collectors.groupingBy(report -> report.getListedCompany().getStockKey()))
+                : Map.of();
+        return bases.stream().map(base -> {
+            Adjustment adjustment = new Adjustment();
+            if (CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(base.key())) {
+                adjustPlayerCompany(player, adjustment);
+            } else {
+                ListedCompany company = companiesByKey.get(base.key());
+                if (company != null && company.isFinancialInitialized()) {
+                    adjustNpcCompanyWithReports(company, reportsByStockKey.getOrDefault(company.getStockKey(), List.of()), adjustment);
+                }
+            }
+            return new StockSpec(
+                    base.key(), base.industry(), base.name(), base.riskType(),
+                    clamp(base.beta() + adjustment.beta, MIN_BETA, MAX_BETA),
+                    base.industryBeta(),
+                    clamp(base.idiosyncraticVolatilityPercent() + adjustment.volatility,
+                            MIN_VOLATILITY, MAX_VOLATILITY),
+                    base.basePrice(), base.issuedShares(), base.description(), adjustment.reason()
+            );
+        }).toList();
+    }
+
     public StockSpec currentSpec(Player player, StockSpec base) {
         Adjustment adjustment = new Adjustment();
         if (CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(base.key())) {
@@ -65,6 +100,16 @@ public class StockRiskProfileService {
         if (company == null || !company.isFinancialInitialized()) {
             return;
         }
+        List<ListedCompanyQuarterlyReport> reports =
+                listedReportRepository.findTop4ByListedCompanyOrderByFiscalPeriodIndexDesc(company);
+        adjustNpcCompanyWithReports(company, reports, adjustment);
+    }
+
+    private void adjustNpcCompanyWithReports(
+            ListedCompany company,
+            List<ListedCompanyQuarterlyReport> reports,
+            Adjustment adjustment
+    ) {
         long assets = Math.max(1, company.getCash() + company.getNonCashAssets());
         double debtRatio = company.getDebt() / (double) assets;
         if (debtRatio >= 0.55) {
@@ -78,8 +123,6 @@ public class StockRiskProfileService {
             adjustment.add(-0.04, -0.10, "완만한 성장률");
         }
 
-        List<ListedCompanyQuarterlyReport> reports =
-                listedReportRepository.findTop4ByListedCompanyOrderByFiscalPeriodIndexDesc(company);
         if (!reports.isEmpty() && reports.getFirst().getNetIncome() < 0) {
             adjustment.add(0.12, 0.50, "최근 분기 적자");
         } else if (reports.size() >= 3 && reports.stream().limit(3)

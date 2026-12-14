@@ -76,12 +76,27 @@ public class ShopService {
         return maxGiftQuantityForSecretary(secretary, gift, ownedQuantity);
     }
 
+    public java.util.Set<String> ownedLuxuryItemKeys(Player player) {
+        return ownedLuxuryItemRepository.findByPlayerOrderById(player).stream()
+                .map(OwnedLuxuryItem::getItemKey)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    public java.util.Map<String, Integer> ownedGiftQuantitiesByKey(Player player) {
+        return ownedGiftItemRepository.findByPlayerOrderById(player).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        OwnedGiftItem::getGiftKey,
+                        OwnedGiftItem::getQuantity,
+                        Integer::sum
+                ));
+    }
+
     public boolean isLuxuryItemOwned(Player player, LuxuryItemSpec item) {
         return ownedLuxuryItemRepository.findByPlayerAndItemKey(player, item.key()).isPresent();
     }
 
     public String donate(long playerId, int multiplier) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         int safeMultiplier = switch (multiplier) {
             case 10, 100, 1000 -> multiplier;
             default -> 1;

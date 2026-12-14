@@ -14,6 +14,8 @@ import com.game.buildingstory.service.CompanyCustomerContractService;
 import com.game.buildingstory.service.CompanyDepartmentService;
 import com.game.buildingstory.service.CompanyFinanceService;
 import com.game.buildingstory.service.CompanyInfrastructureService;
+import com.game.buildingstory.service.CompanyDepartmentActionService;
+import com.game.buildingstory.service.CompanyDilemmaService;
 import com.game.buildingstory.service.CompanyIpoService;
 import com.game.buildingstory.service.CompanyNewsService;
 import com.game.buildingstory.service.CompanyOrganizationService;
@@ -57,6 +59,8 @@ public class CompanyController {
     private final CompanyOrganizationService companyOrganizationService;
     private final CompanyFinanceService companyFinanceService;
     private final CompanyIpoService companyIpoService;
+    private final CompanyDilemmaService companyDilemmaService;
+    private final CompanyDepartmentActionService companyDepartmentActionService;
 
     public CompanyController(
             GameService gameService,
@@ -75,7 +79,9 @@ public class CompanyController {
             CompanyDepartmentService companyDepartmentService,
             CompanyOrganizationService companyOrganizationService,
             CompanyFinanceService companyFinanceService,
-            CompanyIpoService companyIpoService
+            CompanyIpoService companyIpoService,
+            CompanyDilemmaService companyDilemmaService,
+            CompanyDepartmentActionService companyDepartmentActionService
     ) {
         this.gameService = gameService;
         this.playerCompanyService = playerCompanyService;
@@ -94,6 +100,8 @@ public class CompanyController {
         this.companyOrganizationService = companyOrganizationService;
         this.companyFinanceService = companyFinanceService;
         this.companyIpoService = companyIpoService;
+        this.companyDilemmaService = companyDilemmaService;
+        this.companyDepartmentActionService = companyDepartmentActionService;
     }
 
     @PostMapping("/companies/ipo")
@@ -144,6 +152,42 @@ public class CompanyController {
         }
         redirectAttributes.addFlashAttribute("notice", companyIpoService.confirmListing(playerId));
         redirectAttributes.addFlashAttribute("noticeType", "stock-ipo");
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/ipo/buyback")
+    public String buybackCompanyShares(
+            @RequestParam(defaultValue = "2") int percent,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "ipo:buyback:" + percent, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        redirectAttributes.addFlashAttribute("notice", companyIpoService.buybackShares(playerId, percent));
+        redirectAttributes.addFlashAttribute("noticeType", "company-finance");
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/ipo/block-deal")
+    public String sellCompanyBlockDeal(
+            @RequestParam(defaultValue = "5") int percent,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "ipo:block-deal:" + percent, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        redirectAttributes.addFlashAttribute("notice", companyIpoService.sellBlockDeal(playerId, percent));
+        redirectAttributes.addFlashAttribute("noticeType", "company-finance");
         return "redirect:/main?view=company";
     }
 
@@ -490,6 +534,7 @@ public class CompanyController {
     @PostMapping("/companies/finance/bonds")
     public String issueCompanyBond(
             @RequestParam int valuationPercent,
+            @RequestParam(defaultValue = "24") int maturityMonths,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
@@ -498,11 +543,15 @@ public class CompanyController {
             return "redirect:/login";
         }
         if (rejectDuplicateCompanyCommand(
-                session, "bond:" + valuationPercent, redirectAttributes)) {
+                session, "bond:" + valuationPercent + ":" + maturityMonths, redirectAttributes)) {
             return "redirect:/main?view=company";
         }
+        var player = gameService.player(playerId);
+        long essentialMonthlyCost = player == null ? 0L : playerCompanyService.company(player)
+                .map(company -> companySettlementService.essentialMonthlyCost(company, player))
+                .orElse(0L);
         redirectAttributes.addFlashAttribute("notice",
-                companyFinanceService.issueBond(playerId, valuationPercent));
+                companyFinanceService.issueBond(playerId, valuationPercent, maturityMonths, essentialMonthlyCost));
         return "redirect:/main?view=company";
     }
 
@@ -522,6 +571,47 @@ public class CompanyController {
         }
         redirectAttributes.addFlashAttribute("notice",
                 companyFinanceService.repayOrdinaryBond(playerId, bondId));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/finance/bonds/{bondId}/partial-repay")
+    public String partialRepayCompanyBond(
+            @PathVariable long bondId,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "bond-partial:" + bondId, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        redirectAttributes.addFlashAttribute("notice",
+                companyFinanceService.partialRepayBond(playerId, bondId));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/finance/bonds/{bondId}/refinance")
+    public String refinanceCompanyBond(
+            @PathVariable long bondId,
+            @RequestParam(defaultValue = "24") int maturityMonths,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "bond-refi:" + bondId + ":" + maturityMonths, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var player = gameService.player(playerId);
+        long essentialMonthlyCost = player == null ? 0L : playerCompanyService.company(player)
+                .map(company -> companySettlementService.essentialMonthlyCost(company, player))
+                .orElse(0L);
+        redirectAttributes.addFlashAttribute("notice",
+                companyFinanceService.refinanceBond(playerId, bondId, maturityMonths, essentialMonthlyCost));
         return "redirect:/main?view=company";
     }
 
@@ -702,6 +792,522 @@ public class CompanyController {
         redirectAttributes.addFlashAttribute("notice",
                 companyInfrastructureService.purchaseReserveCapacity(playerId, percentage));
         return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/workforce/quick-hire")
+    public String quickHireGeneralEmployees(
+            @RequestParam CompanyDepartmentType departmentType,
+            @RequestParam int count,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "quick-hire:" + departmentType.name() + ":" + count, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyWorkforceService.quickHireGeneralResult(playerId, departmentType, count);
+        if (result.succeeded()) {
+            session.removeAttribute("companyActionError");
+            redirectAttributes.addFlashAttribute("notice", result.message());
+        } else {
+            session.setAttribute("companyActionError", Map.of(
+                    "target", departmentType.name(),
+                    "action", "hire",
+                    "message", result.message()
+            ));
+            redirectAttributes.addFlashAttribute("freshActionError", true);
+        }
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/strategic-positioning")
+    public String changeCompanyStrategicPositioning(
+            @RequestParam String positioning,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", playerCompanyService.changeStrategicPositioning(playerId, positioning));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/workforce/interview")
+    public String conductCoreEmployeeInterview(
+            @RequestParam long employeeId,
+            @RequestParam(defaultValue = "CANDID") String toneKey,
+            @RequestParam String responseKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "core-interview:" + employeeId + ":" + toneKey + ":" + responseKey, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyWorkforceService.conductCoreInterview(playerId, employeeId, toneKey, responseKey);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/global-branch/expand")
+    public String expandCompanyGlobalBranch(
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "global-branch:expand", redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyDepartmentActionService.expandGlobalBranch(playerId);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/workforce/leader-directive")
+    public String changeCompanyLeaderDirective(
+            @RequestParam CompanyDepartmentType departmentType,
+            @RequestParam String directive,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var result = companyWorkforceService.changeLeaderDirective(playerId, departmentType, directive);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/workforce/transfer")
+    public String transferCompanyGeneralEmployees(
+            @RequestParam CompanyDepartmentType fromDepartment,
+            @RequestParam CompanyDepartmentType toDepartment,
+            @RequestParam int count,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "transfer:" + fromDepartment + ":" + toDepartment + ":" + count, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyWorkforceService.transferGeneralEmployees(playerId, fromDepartment, toDepartment, count);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/workforce/voluntary-retire")
+    public String voluntaryRetireCompanyGeneralEmployees(
+            @RequestParam CompanyDepartmentType departmentType,
+            @RequestParam int count,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "voluntary-retire:" + departmentType + ":" + count, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyWorkforceService.voluntaryRetireGeneralEmployees(playerId, departmentType, count);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/workforce/core-retire")
+    public String retireCompanyCoreEmployee(
+            @RequestParam long employeeId,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "core-retire:" + employeeId, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyWorkforceService.retireCoreEmployee(playerId, employeeId);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/ipo/agm/agenda")
+    public String submitCompanyAgmAgenda(
+            @RequestParam String agendaKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var result = companyDepartmentActionService.submitAgmAgenda(playerId, agendaKey);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/ipo/agm/conclude")
+    public String concludeCompanyInteractiveAgm(
+            @RequestParam String r1,
+            @RequestParam String r2,
+            @RequestParam String r3,
+            @RequestParam(required = false) String adoptedAgendaKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "agm-conclude:" + r1 + ":" + r2 + ":" + r3 + ":" + adoptedAgendaKey, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var player = gameService.player(playerId);
+        long essentialMonthlyCost = playerCompanyService.company(player)
+                .map(company -> companySettlementService.essentialMonthlyCost(company, player))
+                .orElse(0L);
+        var result = companyDepartmentActionService.concludeInteractiveAgm(
+                playerId, r1, r2, r3, adoptedAgendaKey, essentialMonthlyCost);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        if (result.succeeded()) {
+            String msg = result.message();
+            String tone = msg.contains("압도적 가결") ? "landslide" : (msg.contains("부결") ? "fail" : "pass");
+            String stampText = switch (tone) {
+                case "landslide" -> "🎉 압도적 가결";
+                case "fail" -> "⚠️ 안건 부결";
+                default -> "✅ 주주총회 가결";
+            };
+            String headline = switch (tone) {
+                case "landslide" -> "정기 주주총회 압도적 가결!";
+                case "fail" -> "정기 주주총회 안건이 부결되었습니다.";
+                default -> "정기 주주총회 안건이 가결되었습니다.";
+            };
+            String subText = switch (tone) {
+                case "landslide" -> "주주들의 압도적 지지로 추가 브랜드·주가 호재 보너스와 채택 운영 기조가 즉시 반영되었습니다.";
+                case "fail" -> "집행비는 차감되지 않았으나 주주 신뢰 하락(브랜드 -3.0 · 주가 약세)이 반영되었습니다.";
+                default -> "결의안 집행과 채택된 회사 운영 방향성 기조가 즉시 반영되었습니다.";
+            };
+            redirectAttributes.addFlashAttribute("companyAgmResult", java.util.Map.of(
+                    "tone", tone,
+                    "stampText", stampText,
+                    "headline", headline,
+                    "detail", msg,
+                    "subText", subText
+            ));
+        }
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/pricing-strategy")
+    public String changeCompanyPricingStrategy(
+            @RequestParam String strategy,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", playerCompanyService.changePricingStrategy(playerId, strategy));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/finance/series-funding")
+    public String raiseCompanySeriesFunding(
+            @RequestParam String investorType,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "series-funding:" + investorType, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        redirectAttributes.addFlashAttribute("notice", companyFinanceService.raiseSeriesFunding(playerId, investorType));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/ipo/guidance")
+    public String changeCompanyEarningsGuidance(
+            @RequestParam String guidance,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", playerCompanyService.changeEarningsGuidance(playerId, guidance));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/external-events/{eventId}/respond")
+    public String respondToCompanyExternalEvent(
+            @PathVariable long eventId,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "ext-resp:" + eventId, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var player = gameService.player(playerId);
+        long essentialMonthlyCost = playerCompanyService.company(player)
+                .map(company -> companySettlementService.essentialMonthlyCost(company, player))
+                .orElse(0L);
+        var result = companyDepartmentActionService.respondToExternalEvent(playerId, eventId, essentialMonthlyCost);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/secretary/reply")
+    public String replyToCompanySecretaryTalk(
+            @RequestParam String secretaryKey,
+            @RequestParam String choiceKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "sec-talk:" + secretaryKey + ":" + choiceKey, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyDepartmentActionService.replyToSecretaryTalk(playerId, secretaryKey, choiceKey);
+        redirectAttributes.addFlashAttribute("companySecretaryReply", java.util.Map.of(
+                "secretaryKey", secretaryKey,
+                "message", result.message(),
+                "succeeded", result.succeeded()
+        ));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/departments/autonomous")
+    public String toggleCompanyDepartmentAutonomous(
+            @RequestParam CompanyDepartmentType departmentType,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "dept-auto:" + departmentType.name(), redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyDepartmentActionService.toggleDepartmentAutonomousMode(playerId, departmentType);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/board-digest/mediate")
+    public String mediateCompanyCrossDeptConflict(
+            @RequestParam String conflictKey,
+            @RequestParam String choiceKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "board-mediate:" + conflictKey + ":" + choiceKey, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyDepartmentActionService.mediateCrossDeptConflict(playerId, conflictKey, choiceKey);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/departments/actions")
+    public String executeCompanyDepartmentAction(
+            @RequestParam String actionKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "dept-action:" + actionKey, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var player = gameService.player(playerId);
+        long essentialMonthlyCost = playerCompanyService.company(player)
+                .map(company -> companySettlementService.essentialMonthlyCost(company, player))
+                .orElse(0L);
+        var result = companyDepartmentActionService.execute(playerId, actionKey, essentialMonthlyCost);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/dilemmas/{dilemmaId}/choose")
+    public String chooseCompanyDilemma(
+            @PathVariable long dilemmaId,
+            @RequestParam String optionKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "dilemma:" + dilemmaId + ":" + optionKey, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var player = gameService.player(playerId);
+        long essentialMonthlyCost = playerCompanyService.company(player)
+                .map(company -> companySettlementService.essentialMonthlyCost(company, player))
+                .orElse(0L);
+        var result = companyDilemmaService.choose(playerId, dilemmaId, optionKey, essentialMonthlyCost);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/phone/press-interview")
+    public String answerCompanyPressInterview(
+            @RequestParam String stanceKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "press-interview:" + stanceKey, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyDepartmentActionService.answerPressInterview(playerId, stanceKey);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    // ═══ 고빈도 기업 설정/토글 AJAX 소프트 제출 (전체 리로드·427KB 재렌더 제거, 기존 폼 리다이렉트 100% 보존) ═══
+
+    private org.springframework.http.ResponseEntity<java.util.Map<String, Object>> softJson(
+            boolean ok,
+            String message
+    ) {
+        return org.springframework.http.ResponseEntity.ok(java.util.Map.of(
+                "ok", ok,
+                "message", message == null ? "" : message
+        ));
+    }
+
+    private org.springframework.http.ResponseEntity<java.util.Map<String, Object>> softUnauthorized() {
+        return org.springframework.http.ResponseEntity.status(401)
+                .body(java.util.Map.of("ok", false, "message", "로그인이 필요합니다."));
+    }
+
+    @PostMapping(value = "/companies/departments/autonomous", headers = "X-Requested-With=fetch-company-soft")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> toggleCompanyDepartmentAutonomousSoft(
+            @RequestParam CompanyDepartmentType departmentType,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) return softUnauthorized();
+        if (isDuplicateCompanyCommand(session, "dept-auto:" + departmentType.name())) {
+            return softJson(false, DUPLICATE_COMMAND);
+        }
+        var result = companyDepartmentActionService.toggleDepartmentAutonomousMode(playerId, departmentType);
+        return softJson(result.succeeded(), result.message());
+    }
+
+    @PostMapping(value = "/companies/pricing-strategy", headers = "X-Requested-With=fetch-company-soft")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> changeCompanyPricingStrategySoft(
+            @RequestParam String strategy,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) return softUnauthorized();
+        String msg = playerCompanyService.changePricingStrategy(playerId, strategy);
+        return softJson(msg != null && msg.startsWith("요금제 가격 전략 변경 완료"), msg);
+    }
+
+    @PostMapping(value = "/companies/ipo/guidance", headers = "X-Requested-With=fetch-company-soft")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> changeCompanyEarningsGuidanceSoft(
+            @RequestParam String guidance,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) return softUnauthorized();
+        String msg = playerCompanyService.changeEarningsGuidance(playerId, guidance);
+        return softJson(msg != null && msg.startsWith("분기 어닝콜 가이던스 설정 완료"), msg);
+    }
+
+    @PostMapping(value = "/companies/strategic-positioning", headers = "X-Requested-With=fetch-company-soft")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> changeCompanyStrategicPositioningSoft(
+            @RequestParam String positioning,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) return softUnauthorized();
+        String msg = playerCompanyService.changeStrategicPositioning(playerId, positioning);
+        return softJson(msg != null && msg.startsWith("기업 전략 노선 확정"), msg);
+    }
+
+    @PostMapping(value = "/companies/workforce/leader-directive", headers = "X-Requested-With=fetch-company-soft")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> changeCompanyLeaderDirectiveSoft(
+            @RequestParam CompanyDepartmentType departmentType,
+            @RequestParam String directive,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) return softUnauthorized();
+        var result = companyWorkforceService.changeLeaderDirective(playerId, departmentType, directive);
+        return softJson(result.succeeded(), result.message());
+    }
+
+    @PostMapping(value = "/companies/budget-policy", headers = "X-Requested-With=fetch-company-soft")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> changeCompanyBudgetPolicySoft(
+            @RequestParam CompanyDevelopmentBudgetPolicy developmentPolicy,
+            @RequestParam CompanyMarketingBudgetPolicy marketingPolicy,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) return softUnauthorized();
+        String msg = companySettlementService.changeBudgetPolicies(playerId, developmentPolicy, marketingPolicy);
+        return softJson(msg != null && msg.startsWith("다음 월 비용정책 변경"), msg);
+    }
+
+    @PostMapping(value = "/companies/news/{articleId}/read", headers = "X-Requested-With=fetch-company-soft")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> markCompanyNewsReadSoft(
+            @PathVariable long articleId,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) return softUnauthorized();
+        boolean ok = companyNewsService.markRead(playerId, articleId);
+        return softJson(ok, ok ? "뉴스를 읽음 처리했습니다." : "읽음 처리할 뉴스를 찾을 수 없습니다.");
     }
 
     private Long currentPlayerId(HttpSession session) {

@@ -43,3 +43,42 @@ test("custom filters distinguish close event types and keep explicit errors mark
         { text: message, type: "warnings", tone: "danger" }
     ]);
 });
+
+test("limit order notices stay grouped in important and custom modes and stay separate across multiple orders", () => {
+    for (const partial of [
+        "예약 일부 체결: 한빛 저점 매수 10주 (15주 대기)",
+        "예약 일부 체결 · 한빛 저점 매수 10주 · 15주 대기"
+    ]) {
+        const importantItems = parseToastNotice(partial, { mode: "important" });
+        assert.equal(importantItems.length, 1);
+        assert.equal(importantItems[0].tone, "highlight");
+        assert.match(importantItems[0].text, /한빛 저점 매수 10주/);
+        assert.match(importantItems[0].text, /15주 대기/);
+
+        const customItems = parseToastNotice(partial, { mode: "custom" });
+        assert.equal(customItems.length, 1);
+        assert.equal(customItems[0].type, "stock-orders");
+    }
+
+    for (const canceled of [
+        "예약 미체결(취소): 한빛 (예수금 부족)",
+        "예약 미체결(취소) · 한빛 (예수금 부족)"
+    ]) {
+        const customItems = parseToastNotice(canceled, { mode: "custom" });
+        assert.equal(customItems.length, 1);
+        assert.equal(customItems[0].type, "stock-orders");
+        assert.equal(customItems[0].tone, "danger");
+        assert.match(customItems[0].text, /예수금 부족/);
+    }
+
+    const multi = "예약 체결: 한빛 저점 매수 10주 · 예약 일부 체결: 바이트코어 익절 매도 5주 (10주 대기)";
+    const importantMulti = parseToastNotice(multi, { mode: "important" });
+    assert.equal(importantMulti.length, 2);
+    assert.match(importantMulti[0].text, /한빛/);
+    assert.match(importantMulti[1].text, /바이트코어/);
+
+    const customMulti = parseToastNotice(multi, { mode: "custom" });
+    assert.equal(customMulti.length, 2);
+    assert.equal(customMulti[0].type, "stock-orders");
+    assert.equal(customMulti[1].type, "stock-orders");
+});

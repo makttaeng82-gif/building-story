@@ -140,25 +140,40 @@ public class StockLimitOrderService {
                 continue;
             }
             if (StockLimitOrder.TYPE_BUY_LIMIT.equals(order.getOrderType())) {
-                // 매도와 같이 체결 가능한 만큼만 사고, 남은 수량은 다음 기회로 넘긴다.
-                long executable = Math.min(order.getQuantity(),
-                        stockService.maxAffordableBuyQuantity(player, order.getStockKey()));
-                var result = executable > 0
-                        ? stockService.buyStockFromLimitOrder(player, order.getStockKey(), executable)
-                        : null;
-                if (result == null || !result.succeeded()) {
+                // 매도와 같이 유동성 소진은 대기하고, 매집 한도 초과·예수금 부족은 취소한다.
+                StockService.BuyLimitCapacity capacity = stockService.buyLimitCapacity(player, order.getStockKey());
+                if (capacity.remainingMarketQuantity() <= 0) {
                     limitOrderRepository.delete(order);
-                    appendNotice(notices, "예약 미체결(취소) · " + order.getStockName()
-                            + " (" + (result == null ? "예수금 또는 유동성 부족" : result.message()) + ")");
+                    appendNotice(notices, "예약 미체결(취소): " + order.getStockName() + " (일반시장 매집 한도 초과)");
+                    continue;
+                }
+                if (!capacity.canAffordOneShare()) {
+                    limitOrderRepository.delete(order);
+                    appendNotice(notices, "예약 미체결(취소): " + order.getStockName() + " (예수금 부족)");
+                    continue;
+                }
+                if (capacity.availableLiquidity() <= 0) {
+                    continue;
+                }
+                if (capacity.affordableQuantity() <= 0) {
+                    limitOrderRepository.delete(order);
+                    appendNotice(notices, "예약 미체결(취소): " + order.getStockName() + " (예수금 부족)");
+                    continue;
+                }
+                long executable = Math.min(order.getQuantity(), capacity.affordableQuantity());
+                var result = stockService.buyStockFromLimitOrder(player, order.getStockKey(), executable);
+                if (!result.succeeded()) {
+                    limitOrderRepository.delete(order);
+                    appendNotice(notices, "예약 미체결(취소): " + order.getStockName() + " (" + result.message() + ")");
                 } else {
                     long remaining = order.getQuantity() - executable;
                     if (remaining > 0) {
                         order.keepRemainingQuantity(remaining);
-                        appendNotice(notices, "예약 일부 체결 · " + order.getStockName() + " 저점 매수 "
-                                + executable + "주 · " + remaining + "주 대기");
+                        appendNotice(notices, "예약 일부 체결: " + order.getStockName() + " 저점 매수 "
+                                + executable + "주 (" + remaining + "주 대기)");
                     } else {
                         limitOrderRepository.delete(order);
-                        appendNotice(notices, "예약 체결 · " + order.getStockName() + " 저점 매수 " + executable + "주");
+                        appendNotice(notices, "예약 체결: " + order.getStockName() + " 저점 매수 " + executable + "주");
                     }
                 }
             } else {
@@ -173,22 +188,22 @@ public class StockLimitOrderService {
         long sellable = Math.min(order.getQuantity(), stockService.ownedQuantity(player, stockKey));
         if (sellable <= 0) {
             limitOrderRepository.delete(order);
-            return "예약 미체결(취소) · " + order.getStockName() + " (보유 주식 없음)";
+            return "예약 미체결(취소): " + order.getStockName() + " (보유 주식 없음)";
         }
         long quantity = Math.min(sellable, stockLiquidityService.availableSellQuantity(player, stockKey));
         if (quantity <= 0) return "";
         var result = stockService.sellStockFromLimitOrder(player, stockKey, quantity);
         if (!result.succeeded()) {
             limitOrderRepository.delete(order);
-            return "예약 미체결(취소) · " + order.getStockName() + " (" + result.message() + ")";
+            return "예약 미체결(취소): " + order.getStockName() + " (" + result.message() + ")";
         }
         long remaining = sellable - quantity;
         if (remaining > 0) {
             order.keepRemainingQuantity(remaining);
-            return "예약 일부 체결 · " + order.getStockName() + " " + order.typeLabel() + " " + quantity + "주 · " + remaining + "주 대기";
+            return "예약 일부 체결: " + order.getStockName() + " " + order.typeLabel() + " " + quantity + "주 (" + remaining + "주 대기)";
         }
         limitOrderRepository.delete(order);
-        return "예약 체결 · " + order.getStockName() + " " + order.typeLabel() + " " + quantity + "주";
+        return "예약 체결: " + order.getStockName() + " " + order.typeLabel() + " " + quantity + "주";
     }
 
     private String priceText(long amount) {

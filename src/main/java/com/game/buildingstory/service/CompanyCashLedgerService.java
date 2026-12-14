@@ -91,4 +91,9 @@ public class CompanyCashLedgerService {
     private int periodIndex(Player player) {
         return (player.getYear() - 1) * 12 + player.getMonth() - 1;
     }
+
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public java.util.List<CompanyCashTransaction> recentTransactions(PlayerCompany company) {
+        return transactionRepository.findTop20ByCompanyOrderByIdDesc(company);
+    }
 }

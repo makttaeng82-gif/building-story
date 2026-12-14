@@ -2,6 +2,7 @@ package com.game.buildingstory.web;
 
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.domain.CompanyCoreEmployee;
 import com.game.buildingstory.domain.CompanyDepartment;
 import com.game.buildingstory.domain.CompanyDepartmentType;
 import com.game.buildingstory.domain.CompanyDevelopmentDirection;
@@ -32,6 +33,13 @@ import com.game.buildingstory.service.CompanyFinanceService;
 import com.game.buildingstory.service.CompanyIpoOverview;
 import com.game.buildingstory.service.CompanyIpoPolicy;
 import com.game.buildingstory.service.CompanyIpoRequirement;
+import com.game.buildingstory.service.CompanyDepartmentActionService;
+import com.game.buildingstory.service.CompanySecretaryAdvisorService;
+import com.game.buildingstory.service.CompanyPhoneService;
+import com.game.buildingstory.service.CompanyReadCache;
+import com.game.buildingstory.service.CompanyCashLedgerService;
+import com.game.buildingstory.repo.OwnedSecretaryRepository;
+import com.game.buildingstory.service.CompanyDilemmaService;
 import com.game.buildingstory.service.CompanyIpoService;
 import com.game.buildingstory.service.CompanyFoundationEligibilityService;
 import org.springframework.stereotype.Component;
@@ -73,6 +81,12 @@ public class CompanyPageModelAssembler {
     private final CompanyOrganizationService companyOrganizationService;
     private final CompanyFinanceService companyFinanceService;
     private final CompanyIpoService companyIpoService;
+    private final CompanyDilemmaService companyDilemmaService;
+    private final CompanyDepartmentActionService companyDepartmentActionService;
+    private final CompanySecretaryAdvisorService companySecretaryAdvisorService;
+    private final CompanyPhoneService companyPhoneService;
+    private final CompanyCashLedgerService companyCashLedgerService;
+    private final OwnedSecretaryRepository ownedSecretaryRepository;
     private final CompanyFoundationEligibilityService foundationEligibilityService;
     private final SecretaryDisplay secretaryDisplay;
 
@@ -97,6 +111,12 @@ public class CompanyPageModelAssembler {
             CompanyOrganizationService companyOrganizationService,
             CompanyFinanceService companyFinanceService,
             CompanyIpoService companyIpoService,
+            CompanyDilemmaService companyDilemmaService,
+            CompanyDepartmentActionService companyDepartmentActionService,
+            CompanySecretaryAdvisorService companySecretaryAdvisorService,
+            CompanyPhoneService companyPhoneService,
+            CompanyCashLedgerService companyCashLedgerService,
+            OwnedSecretaryRepository ownedSecretaryRepository,
             CompanyFoundationEligibilityService foundationEligibilityService,
             SecretaryDisplay secretaryDisplay
     ) {
@@ -120,6 +140,12 @@ public class CompanyPageModelAssembler {
         this.companyOrganizationService = companyOrganizationService;
         this.companyFinanceService = companyFinanceService;
         this.companyIpoService = companyIpoService;
+        this.companyDilemmaService = companyDilemmaService;
+        this.companyDepartmentActionService = companyDepartmentActionService;
+        this.companySecretaryAdvisorService = companySecretaryAdvisorService;
+        this.companyPhoneService = companyPhoneService;
+        this.companyCashLedgerService = companyCashLedgerService;
+        this.ownedSecretaryRepository = ownedSecretaryRepository;
         this.foundationEligibilityService = foundationEligibilityService;
         this.secretaryDisplay = secretaryDisplay;
     }
@@ -159,12 +185,19 @@ public class CompanyPageModelAssembler {
     }
 
     private void addEstablishedCompanyAttributes(Player player, PlayerCompany company, Model model) {
+        try (var ignored = CompanyReadCache.openScope(player.getId(), company.getId())) {
+            addEstablishedCompanyAttributesInScope(player, company, model);
+        }
+    }
+
+    private void addEstablishedCompanyAttributesInScope(Player player, PlayerCompany company, Model model) {
         boolean operational = company.getTutorialStage().isOperational();
         var growthStage = operational
                 ? companyGrowthService.stage(company) : null;
         model.addAttribute("companyPreparation", null);
         model.addAttribute("playerCompany", company);
-        model.addAttribute("companySecretaryOverview", operational ? companySecretaryService.overview(company) : null);
+        var secretaryOverview = operational ? companySecretaryService.overview(company) : null;
+        model.addAttribute("companySecretaryOverview", secretaryOverview);
         model.addAttribute("companyTopMetrics", List.of(
                 metric("법인 현금", moneyText.format(company.getCorporateCash()), "교육비 차감 완료", ""),
                 metric("발행 지분", shareCountText(company.getIssuedShares()),
@@ -175,33 +208,51 @@ public class CompanyPageModelAssembler {
         ));
         model.addAttribute("companyEstablishedMonth", Math.max(1,
                 (player.getElapsedDays() - company.getEstablishedElapsedDay()) / 30 + 1));
+        var coreEmployees = companyTutorialService.coreEmployees(company);
+        var departments = companyTutorialService.departments(company);
         model.addAttribute("companyCandidates", companyTutorialService.candidates());
-        model.addAttribute("companyCoreEmployees", companyTutorialService.coreEmployees(company));
-        model.addAttribute("companyDepartments", companyTutorialService.departments(company));
+        model.addAttribute("companyCoreEmployees", coreEmployees);
+        model.addAttribute("companyDepartments", departments);
         model.addAttribute("companyDepartmentOpportunities",
                 operational
                         ? companyDepartmentService.opportunities(company)
                         : List.of());
         model.addAttribute("companyMonthlyTutorialCost", companyTutorialService.monthlyCommercializationCost(company));
         model.addAttribute("companyCommercializationProgress", company.getCommercializationMonthsCompleted() * 25);
-        var monthlySettlements = operational ? companySettlementService.monthlySettlements(company)
+        var recentSettlements = operational ? companySettlementService.recentMonthlySettlements(company)
                 : List.<com.game.buildingstory.domain.CompanyMonthlySettlement>of();
+        var monthlySettlements = recentSettlements.size() <= 2 ? recentSettlements : recentSettlements.subList(0, 2);
+        boolean hasEverMadeProfit = operational && companySettlementService.hasEverMadeOperatingProfit(company);
         long essentialMonthlyCost = companySettlementService.essentialMonthlyCost(company, player);
+        var ipoOverview = operational ? companyIpoService.overview(company) : null;
+        var agmSchedule = operational && ipoOverview != null && ipoOverview.isListed()
+                ? companyDepartmentActionService.agmSchedule(company, player.getElapsedDays(), true)
+                : null;
         CompanyDashboardView dashboard = operational
-                ? liveDashboard(player, company, monthlySettlements, essentialMonthlyCost)
+                ? liveDashboard(player, company, monthlySettlements, essentialMonthlyCost, agmSchedule)
                 : previewDashboard(player);
         var financeView = operational
                 ? companyFinanceService.view(company, essentialMonthlyCost)
                 : null;
-        var ipoOverview = operational ? companyIpoService.overview(company) : null;
         model.addAttribute("companyDashboard", dashboard);
         model.addAttribute("companyDepartmentSlots",
                 operational ? departmentSlotUsage(company) : Map.of());
         model.addAttribute("companyExecutiveOffice",
                 operational ? executiveOffice(player, company, dashboard, financeView, ipoOverview) : null);
-        model.addAttribute("companyWorkforceByKey", operational
-                ? workforceViews(company)
-                : Map.of());
+        var workforceByKey = operational ? workforceViews(company, departments, coreEmployees) : Map.<String, CompanyWorkforceView>of();
+        model.addAttribute("companyWorkforceByKey", workforceByKey);
+        model.addAttribute("companyHrBoard",
+                operational ? buildHrBoard(dashboard, workforceByKey) : List.of());
+        model.addAttribute("companyMilestones",
+                operational ? buildMilestones(company, hasEverMadeProfit, ipoOverview) : List.of());
+        model.addAttribute("companySeriesFunding",
+                operational ? companyFinanceService.seriesFundingView(company) : null);
+        model.addAttribute("companyGlobalExpansion",
+                operational ? companyDepartmentActionService.globalExpansionView(company) : null);
+        model.addAttribute("companyAgm",
+                agmSchedule != null
+                        ? companyDepartmentActionService.annualGeneralMeetingView(company, agmSchedule, essentialMonthlyCost)
+                        : null);
         model.addAttribute("companyCoreTalentByKey", operational
                 ? coreTalentViews(company, player.getElapsedDays())
                 : Map.of());
@@ -223,14 +274,41 @@ public class CompanyPageModelAssembler {
                 financeView);
         model.addAttribute("companyIpo",
                 operational ? ipoView(company, ipoOverview) : null);
+        model.addAttribute("companyListedActions",
+                operational && ipoOverview != null && ipoOverview.isListed()
+                        ? companyIpoService.listedCapitalActions(company)
+                        : null);
+        var activeDilemma = operational && !company.isOperationsSuspended()
+                ? companyDilemmaService.activeView(company, essentialMonthlyCost).orElse(null)
+                : null;
+        model.addAttribute("companyDilemma", activeDilemma);
+        var deptActionsByKey = operational
+                ? companyDepartmentActionService.viewsByDepartmentKey(
+                        company, essentialMonthlyCost, ipoOverview != null && ipoOverview.isListed())
+                : Map.<String, List<CompanyDepartmentActionService.DepartmentActionView>>of();
+        model.addAttribute("companyDepartmentActionsByKey", deptActionsByKey);
+        var externalEventResponses = operational
+                ? companyDepartmentActionService.activeExternalEventResponses(company, essentialMonthlyCost)
+                : List.<CompanyDepartmentActionService.ExternalEventResponseView>of();
+        model.addAttribute("companyExternalEventResponses", externalEventResponses);
         model.addAttribute("companyGrowthProgress",
                 operational
                         ? growthProgress(company)
                         : null);
         companyReportingModelAssembler.addAttributes(company, player, operational, model);
+        model.addAttribute("companyPerformanceAnalytics",
+                operational ? CompanyPerformanceAnalyticsView.from(company, recentSettlements, moneyText)
+                        : CompanyPerformanceAnalyticsView.empty());
+        model.addAttribute("companyCashFlowSummary",
+                operational ? buildCashFlowSummary(company, recentSettlements) : null);
+        double cloudUtilPercent = 0.0;
+        String cloudPlanName = company.getCloudPlanType().getDisplayName();
         if (operational) {
             var infrastructure = companyInfrastructureService.snapshot(company, player.getElapsedDays());
-            model.addAttribute("companyMarket", marketView(companyMarketService.snapshot(company)));
+            cloudUtilPercent = infrastructure.utilizationPercent();
+            var marketSnapshot = companyMarketService.snapshot(company);
+            model.addAttribute("companyMarket", marketView(marketSnapshot));
+            model.addAttribute("companyRivalComparison", buildRivalComparison(company, marketSnapshot));
             model.addAttribute("companyInfrastructure", infrastructureView(
                     company, infrastructure, player.getElapsedDays()));
             model.addAttribute("companyProductProject", productProjectView(company));
@@ -244,9 +322,95 @@ public class CompanyPageModelAssembler {
         }
         model.addAttribute("companyResumeRequiredAmount", Math.addExact(
                 company.getUnpaidSettlementAmount(), essentialMonthlyCost));
-        var highestLoad = companyTutorialService.departments(company).stream()
-                .map(department -> companyWorkforceService.departmentLoad(company, department))
+        Map<CompanyDepartmentType, CompanyWorkforceService.DepartmentLoad> loadsByType = new java.util.EnumMap<>(CompanyDepartmentType.class);
+        for (CompanyDepartment department : departments) {
+            loadsByType.put(department.getDepartmentType(), companyWorkforceService.departmentLoad(company, department));
+        }
+        var highestLoad = loadsByType.values().stream()
                 .max(java.util.Comparator.comparingDouble(CompanyWorkforceService.DepartmentLoad::utilizationPercent));
+        if (operational) {
+            Map<String, com.game.buildingstory.domain.OwnedSecretary> secMap = new LinkedHashMap<>();
+            CompanyReadCache.forPlayer(player.getId(), "ownedSecretaries",
+                    () -> ownedSecretaryRepository.findByPlayerOrderById(player))
+                    .forEach(s -> secMap.put(s.getSecretaryKey(), s));
+            var advisorCtx = new CompanySecretaryAdvisorService.Context(
+                    company,
+                    player.getElapsedDays(),
+                    departments,
+                    loadsByType,
+                    coreEmployees,
+                    secMap,
+                    agmSchedule,
+                    financeView,
+                    activeDilemma != null,
+                    secretaryOverview != null && secretaryOverview.chiefResidenceActive(),
+                    cloudUtilPercent,
+                    cloudPlanName
+            );
+            Map<String, List<CompanySecretaryAdvisorService.SecretaryBubble>> bubblesByKey = new LinkedHashMap<>();
+            Map<String, CompanySecretaryAdvisorService.SecretaryTalkPrompt> talkByKey = new LinkedHashMap<>();
+            for (String k : List.of("executive-office", "executive", "development", "sales", "operations", "hr", "finance",
+                    "core-product", "projects", "contracts", "compute")) {
+                bubblesByKey.put(k, companySecretaryAdvisorService.bubblesForKey(k, advisorCtx));
+                talkByKey.put(k, companySecretaryAdvisorService.talkPromptForKey(k, advisorCtx));
+            }
+            model.addAttribute("companySecretaryBubblesByKey", bubblesByKey);
+            model.addAttribute("companySecretaryTalkByKey", talkByKey);
+            var boardDigest = companySecretaryAdvisorService.boardDigestView(advisorCtx);
+            model.addAttribute("companyBoardDigest", boardDigest);
+            // CEO 결재 데스크 집계 (추가 SQL 0건 — 이미 로드된 리스트/맵 재사용)
+            int deskIssueCount = (int) externalEventResponses.stream()
+                    .filter(CompanyDepartmentActionService.ExternalEventResponseView::available)
+                    .count();
+            int deskConflictCount = (boardDigest != null && boardDigest.mediation() != null && boardDigest.mediation().available()) ? 1 : 0;
+            java.util.Set<String> launchedDeptKeys = departments.stream()
+                    .map(d -> switch (d.getDepartmentType()) {
+                        case AI_DEVELOPMENT -> "development";
+                        case SALES_MARKETING -> "sales";
+                        case SERVICE_OPERATIONS -> "operations";
+                        case HR_ORGANIZATION -> "hr";
+                        case STRATEGY_FINANCE -> "finance";
+                    })
+                    .collect(java.util.stream.Collectors.toSet());
+            List<Map<String, Object>> deskDeptActions = new java.util.ArrayList<>();
+            Map<String, String> deptLabels = Map.of(
+                    "development", "AI개발팀",
+                    "sales", "영업마케팅팀",
+                    "operations", "서비스운영팀",
+                    "hr", "인사조직팀",
+                    "finance", "전략재무팀"
+            );
+            int deskActionAvailCount = 0;
+            for (String dk : List.of("development", "sales", "operations", "hr", "finance")) {
+                if (!launchedDeptKeys.contains(dk)) continue;
+                for (var act : deptActionsByKey.getOrDefault(dk, List.of())) {
+                    if (act.available()) deskActionAvailCount++;
+                    deskDeptActions.add(Map.of(
+                            "deptKey", dk,
+                            "deptLabel", deptLabels.getOrDefault(dk, dk),
+                            "action", act
+                    ));
+                }
+            }
+            model.addAttribute("companyDeskDeptActions", deskDeptActions);
+            model.addAttribute("companyDeskCounts", Map.of(
+                    "issues", deskIssueCount,
+                    "conflict", deskConflictCount,
+                    "actions", deskActionAvailCount,
+                    "total", deskIssueCount + deskConflictCount + deskActionAvailCount
+            ));
+            int precomputedMaxHire = Math.min(
+                    companyWorkforceService.remainingMonthlyHireLimit(company),
+                    companyWorkforceService.remainingOrganizationSlots(company));
+            model.addAttribute("_phoneCompanyCtx", advisorCtx);
+            model.addAttribute("_phoneCompanyMaxHire", precomputedMaxHire);
+        } else {
+            model.addAttribute("companySecretaryBubblesByKey", Map.of());
+            model.addAttribute("companySecretaryTalkByKey", Map.of());
+            model.addAttribute("companyBoardDigest", null);
+            model.addAttribute("companyDeskDeptActions", List.of());
+            model.addAttribute("companyDeskCounts", Map.of("issues", 0, "conflict", 0, "actions", 0, "total", 0));
+        }
         model.addAttribute("companyOverallUtilizationText", highestLoad
                 .map(load -> "최고 " + Math.round(load.utilizationPercent()) + "% · " + load.status())
                 .orElse("업무량 없음"));
@@ -255,6 +419,19 @@ public class CompanyPageModelAssembler {
                 .orElse("muted"));
         model.addAttribute("companyActiveMajorWorkCount", company.getActiveMajorWorkCount());
         model.addAttribute("companyMajorWorkSlotLimit", companyWorkforceService.companyMajorWorkSlotLimit(company));
+    }
+
+    /** 비기업 뷰(부동산·주식)에서 스마트폰에 기업 경영 모드/법인현금을 표시하기 위한 경량 컨텍스트 (최대 1 SQL). */
+    CompanySecretaryAdvisorService.Context lightweightPhoneContext(Player player) {
+        var opt = playerCompanyService.company(player);
+        if (opt.isEmpty() || !opt.get().getTutorialStage().isOperational()) {
+            return null;
+        }
+        var c = opt.get();
+        return new CompanySecretaryAdvisorService.Context(
+                c, player.getElapsedDays(), List.of(), Map.of(), List.of(), Map.of(),
+                null, null, false, false, 0.0, c.getCloudPlanType().getDisplayName()
+        );
     }
 
     private String shareCountText(long shares) {
@@ -270,22 +447,40 @@ public class CompanyPageModelAssembler {
                         requirementLabel(check.requirement()),
                         requirementValue(check.requirement(), check.currentValue()),
                         requirementTarget(check.requirement(), check.requiredValue()),
-                        check.met()
+                        check.met(),
+                        requirementGuidance(check),
+                        requirementActionTarget(check),
+                        requirementActionLabel(check)
                 ))
                 .toList());
         if (!overview.hasApplication()) {
+            boolean prereqMet = overview.strategyFinanceAvailable();
+            int activeSlots = company.getActiveMajorWorkCount();
+            int maxSlots = companyWorkforceService.companyMajorWorkSlotLimit(company);
+            String capCurrent = !prereqMet ? "판정 전" : (overview.workCapacityAvailable() ? "충족" : "부족");
+            String capTarget = !prereqMet
+                    ? "전략재무팀 출범·전문성 확보 후 판정"
+                    : "전사 " + activeSlots + "/" + maxSlots + " · 전략재무 슬롯 필요";
+            String capGuidance = !prereqMet
+                    ? "전략재무팀을 출범하고 전문성을 확보하면 슬롯을 판정합니다."
+                    : (overview.workCapacityAvailable() ? "" : "진행 중인 주요 업무 완료 후 신청 가능합니다.");
+            String capActionTarget = !prereqMet ? "department:STRATEGY_FINANCE" : "work-queue";
+            String capActionLabel = !prereqMet ? "부서 출범 확인" : (overview.workCapacityAvailable() ? "" : "진행 업무 확인");
             requirements.add(new CompanyIpoRequirementView(
                     "IPO 업무 여력",
-                    overview.workCapacityAvailable() ? "충족" : "부족",
-                    "전사·전략재무 슬롯 필수",
-                    overview.workCapacityAvailable()
+                    capCurrent,
+                    capTarget,
+                    prereqMet && overview.workCapacityAvailable(),
+                    capGuidance,
+                    capActionTarget,
+                    capActionLabel
             ));
         }
         var options = overview.offerOptions().stream()
                 .map(option -> new CompanyIpoOfferView(
                         option.percent(),
-                        moneyText.format(option.offerPrice()),
-                        moneyText.format(option.proceeds()),
+                        String.format(java.util.Locale.ROOT, "%,d원", option.offerPrice()),
+                        moneyText.formatKoreanExact(option.proceeds()),
                         String.format("%.1f%%", option.playerOwnershipPercent()),
                         option.newShares(),
                         option.preservesMinimumOwnership()
@@ -309,10 +504,52 @@ public class CompanyPageModelAssembler {
                 overview.isPreparing() || overview.isReady(),
                 overview.isReady() && overview.qualification().canApply(),
                 overview.isListed(),
-                moneyText.format(overview.confirmedOfferPrice()),
-                moneyText.format(overview.confirmedProceeds()),
+                String.format(java.util.Locale.ROOT, "%,d원", overview.confirmedOfferPrice()),
+                moneyText.formatKoreanExact(overview.confirmedProceeds()),
                 String.format("%.1f%%", company.getPlayerOwnershipPercent())
         );
+    }
+
+    private String requirementGuidance(com.game.buildingstory.service.CompanyIpoQualification.RequirementCheck check) {
+        if (check.met()) return "";
+        long gap = Math.max(0L, check.requiredValue() - check.currentValue());
+        return switch (check.requirement()) {
+            case STRATEGY_FINANCE -> check.currentValue() <= 0
+                    ? "전략재무팀 출범 및 인력 배치·교육 필요"
+                    : "전문성 " + gap + " 부족 · 채용·교육으로 보강";
+            case GROWTH_STAGE -> "반복매출·유료 이용자 확대로 성장단계 승급 필요";
+            case REPORT_HISTORY -> gap + "분기 추가 결산 필요";
+            case RECURRING_REVENUE -> "월 반복매출 " + moneyText.format(gap) + " 부족 · 제품·영업 확대";
+            case PAID_USERS -> String.format("유료 이용자 %,d명 부족 · 마케팅·계약 확대", gap);
+            case BENCHMARK -> "벤치마크 " + gap + "점 부족 · AI개발·제품 개선";
+            case EQUITY_VALUE -> "기업가치 " + moneyText.format(gap) + " 부족 · 매출·수익 개선 필요";
+            case PROFITABILITY -> "최근 분기 영업이익 흑자 전환 필요";
+            case FINANCIAL_HEALTH -> "법인현금·재무 건전성 확보 필요";
+            case NO_CRITICAL_INCIDENT -> "진행 중인 긴급 장애 해결 후 신청 가능";
+            case NO_EXISTING_LISTING -> "이미 상장 진행 또는 완료 상태";
+        };
+    }
+
+    private String requirementActionTarget(com.game.buildingstory.service.CompanyIpoQualification.RequirementCheck check) {
+        if (check.met()) return "";
+        return switch (check.requirement()) {
+            case STRATEGY_FINANCE -> check.currentValue() <= 0 ? "department:STRATEGY_FINANCE" : "finance";
+            case GROWTH_STAGE, RECURRING_REVENUE, PAID_USERS, BENCHMARK, EQUITY_VALUE -> "core-product";
+            case PROFITABILITY, FINANCIAL_HEALTH -> "finance";
+            case NO_CRITICAL_INCIDENT -> "core-product:incident";
+            default -> "";
+        };
+    }
+
+    private String requirementActionLabel(com.game.buildingstory.service.CompanyIpoQualification.RequirementCheck check) {
+        if (check.met()) return "";
+        return switch (check.requirement()) {
+            case STRATEGY_FINANCE -> check.currentValue() <= 0 ? "부서 출범" : "채용·교육";
+            case GROWTH_STAGE, RECURRING_REVENUE, PAID_USERS, BENCHMARK, EQUITY_VALUE -> "제품·매출 확인";
+            case PROFITABILITY, FINANCIAL_HEALTH -> "재무 관리";
+            case NO_CRITICAL_INCIDENT -> "장애 대응";
+            default -> "";
+        };
     }
 
     private String ipoStatusLabel(CompanyIpoOverview overview) {
@@ -389,8 +626,14 @@ public class CompanyPageModelAssembler {
             String label,
             String current,
             String target,
-            boolean met
+            boolean met,
+            String guidance,
+            String actionTarget,
+            String actionLabel
     ) {
+        public CompanyIpoRequirementView(String label, String current, String target, boolean met) {
+            this(label, current, target, met, "", "", "");
+        }
     }
 
     public record CompanyIpoOfferView(
@@ -416,7 +659,8 @@ public class CompanyPageModelAssembler {
     }
 
     private CompanyDashboardView liveDashboard(Player player, PlayerCompany company,
-            List<com.game.buildingstory.domain.CompanyMonthlySettlement> settlements, long essentialMonthlyCost) {
+            List<com.game.buildingstory.domain.CompanyMonthlySettlement> settlements, long essentialMonthlyCost,
+            CompanyDepartmentActionService.AgmSchedule agmSchedule) {
         var growthStage = companyGrowthService.stage(company);
         var market = companyMarketService.snapshot(company);
         var infrastructure = companyInfrastructureService.snapshot(company, player.getElapsedDays());
@@ -648,6 +892,19 @@ public class CompanyPageModelAssembler {
                 construction.getStatus() == CompanyComputeConstructionStatus.PAYMENT_DUE ? "완공 대기" : construction.progressPercent() + "%",
                 "compute"
         )));
+        if (agmSchedule != null && agmSchedule.upcomingWithin60Days()) {
+            workQueue.addFirst(new CompanyDashboardView.WorkItem(
+                    agmSchedule.windowOpen() ? "높음" : "예정",
+                    agmSchedule.windowOpen() ? "good" : "warn",
+                    agmSchedule.windowOpen()
+                            ? "제" + agmSchedule.fiscalYear() + "기 정기 주주총회 개회"
+                            : "정기 주주총회 D-" + agmSchedule.daysUntilOpen() + "일",
+                    "전략재무팀 · 주주총회",
+                    agmSchedule.windowOpen() ? "개회 가능" : "D-" + agmSchedule.daysUntilOpen() + "일",
+                    agmSchedule.windowOpen() ? "3라운드 질의응답" : "설립 기념일 예정",
+                    "finance"
+            ));
+        }
         companyWorkforceService.resignationWarnings(company).forEach(employee -> workQueue.add(
                 new CompanyDashboardView.WorkItem(
                         "높음", "danger", employee.getName() + " 잔류 협상",
@@ -703,13 +960,17 @@ public class CompanyPageModelAssembler {
         }
         var financeView = companyFinanceService.view(company, essentialMonthlyCost);
         if (financeView.dividendPending()) {
-            String dividendStatus = financeView.maximumDividend() > 0
-                    ? "배당 가능 " + moneyText.format(financeView.maximumDividend())
-                    : "배당 가능 0원 · 사유 확인";
+            boolean financeLaunched = departments.stream()
+                    .anyMatch(department -> "finance".equals(department.key()));
+            String dividendStatus = !financeLaunched
+                    ? "전략재무팀 출범 필요"
+                    : (financeView.maximumDividend() > 0
+                            ? "배당 가능 " + moneyText.format(financeView.maximumDividend())
+                            : "배당 가능 0원 · 사유 확인");
             workQueue.add(new CompanyDashboardView.WorkItem(
                     "높음", "warn", "분기 배당 결정",
                     "전략재무팀", "결정 필요",
-                    dividendStatus, "finance"
+                    dividendStatus, financeLaunched ? "finance" : "department:STRATEGY_FINANCE"
             ));
         }
         workQueue.sort(java.util.Comparator.comparingInt(item -> switch (item.priority()) {
@@ -729,7 +990,13 @@ public class CompanyPageModelAssembler {
                 new CompanyDashboardView.Identity(company.getCompanyName(), growthStage.getDisplayName(), company.getServiceName(),
                         "설립 " + Math.max(1, (player.getElapsedDays() - company.getEstablishedElapsedDay()) / 30 + 1) + "개월차", "서울", "플레이어"),
                 List.of(
-                        metric("법인현금", moneyText.format(company.getCorporateCash()), company.isOperationsSuspended() ? "현재 잔액 · 운영중단" : "현재 잔액 · 정상 운영", company.isOperationsSuspended() ? "danger" : ""),
+                        metric("법인현금", moneyText.format(company.getCorporateCash()),
+                                company.isOperationsSuspended() ? "현재 잔액 · 운영중단"
+                                        : (activeIncident.filter(inc -> inc.getSeverity() == com.game.buildingstory.domain.CompanyServiceIncidentSeverity.CRITICAL).isPresent()
+                                                ? "현재 잔액 · 긴급 장애 대응 필요" : "현재 잔액 · 정상 운영"),
+                                (company.isOperationsSuspended()
+                                        || activeIncident.filter(inc -> inc.getSeverity() == com.game.buildingstory.domain.CompanyServiceIncidentSeverity.CRITICAL).isPresent())
+                                        ? "danger" : ""),
                         metric(latest == null ? "월 반복매출" : "최근 월매출", moneyText.format(latestRevenue),
                                 latest == null
                                         ? "현재 구독 기준 · 첫 정산 전"
@@ -1309,12 +1576,41 @@ public class CompanyPageModelAssembler {
         return total == 0 ? "0.0%" : String.format("%.1f%%", value * 100.0 / total);
     }
 
-    private Map<String, CompanyWorkforceView> workforceViews(PlayerCompany company) {
+    private Map<String, CompanyWorkforceView> workforceViews(
+            PlayerCompany company,
+            List<CompanyDepartment> departments,
+            List<CompanyCoreEmployee> coreEmployees
+    ) {
         Map<String, CompanyWorkforceView> views = new LinkedHashMap<>();
+        boolean hasHrDepartment = departments.stream()
+                .anyMatch(d -> d.getDepartmentType() == CompanyDepartmentType.HR_ORGANIZATION);
         int remainingMonthlyHires = companyWorkforceService.remainingMonthlyHireLimit(company);
-        for (CompanyDepartment department : companyTutorialService.departments(company)) {
-            int vacancy = Math.max(0, department.getApprovedHeadcount()
-                    - department.getGeneralEmployeeCount() - department.getPendingHireCount());
+        int remainingOrgSlots = companyWorkforceService.remainingOrganizationSlots(company);
+        int orgLimit = companyWorkforceService.organizationLimit(company);
+        int activeCoreCount = (int) coreEmployees.stream().filter(e -> !e.isResigned()).count();
+        int globalQuickHireMax = Math.min(remainingMonthlyHires, remainingOrgSlots);
+        for (CompanyDepartment department : departments) {
+            int maxApproved = companyWorkforceService.maximumApprovedHeadcount(
+                    company, department, activeCoreCount, departments, orgLimit);
+            int committed = department.getGeneralEmployeeCount() + department.getPendingHireCount();
+            int vacancy = Math.max(0, department.getApprovedHeadcount() - committed);
+            int deptQuickHireMax = Math.min(globalQuickHireMax, Math.max(0, maxApproved - committed));
+            int availableToHire = Math.min(vacancy, deptQuickHireMax);
+            long feeRaw = companyWorkforceService.hiringFeePerPerson(company, department.getDepartmentType(), hasHrDepartment);
+            long monthlyCostRaw = companyWorkforceService.effectiveGeneralMonthlyCost(company, department.getDepartmentType());
+            long severancePerPerson = Math.multiplyExact(
+                    companyWorkforceService.generalMonthlySalary(company, department.getDepartmentType()), 2L);
+            boolean hasLeader = coreEmployees.stream()
+                    .anyMatch(e -> e.isActive() && e.isTeamLeader() && e.getDepartmentType() == department.getDepartmentType());
+            int recommended = companyWorkforceService.recommendedHireCount(company, department, deptQuickHireMax);
+            String unavailableReason = "";
+            if (remainingOrgSlots <= 0) {
+                unavailableReason = "전사 조직관리 한도(" + orgLimit + "명)에 도달했습니다. 인사조직팀에서 조직관리 시스템을 확장하세요.";
+            } else if (remainingMonthlyHires <= 0) {
+                unavailableReason = "이번 달 채용 가능 한도를 모두 사용했습니다. 다음 월 정산 후 추가 채용할 수 있습니다.";
+            } else if (deptQuickHireMax <= 0) {
+                unavailableReason = "해당 부서의 최대 승인 정원(" + maxApproved + "명)에 도달했습니다.";
+            }
             String key = departmentKey(department.getDepartmentType());
             views.put(key, new CompanyWorkforceView(
                     department.getDepartmentType().name(),
@@ -1322,15 +1618,104 @@ public class CompanyPageModelAssembler {
                     department.getAdaptingEmployeeCount(),
                     department.getPendingHireCount(),
                     department.getApprovedHeadcount(),
-                    companyWorkforceService.maximumApprovedHeadcount(company, department),
-                    Math.min(vacancy, remainingMonthlyHires),
-                    moneyText.format(companyWorkforceService.hiringFeePerPerson(
-                            company, department.getDepartmentType())),
+                    maxApproved,
+                    availableToHire,
+                    remainingMonthlyHires,
+                    remainingOrgSlots,
+                    orgLimit,
+                    deptQuickHireMax,
+                    recommended,
+                    moneyText.format(feeRaw),
+                    feeRaw,
+                    moneyText.format(monthlyCostRaw),
+                    monthlyCostRaw,
+                    unavailableReason,
                     department.getLastGeneralResignations(),
-                    String.format("%.1f%%", department.getLastGeneralResignationRate() * 100)
+                    String.format("%.1f%%", department.getLastGeneralResignationRate() * 100),
+                    hasLeader,
+                    department.getLeaderDirective(),
+                    department.getLeaderDirectiveLabel(),
+                    moneyText.format(severancePerPerson),
+                    department.isAutonomousMode()
             ));
         }
         return views;
+    }
+
+    private CompanyCashFlowSummaryView buildCashFlowSummary(
+            PlayerCompany company,
+            List<com.game.buildingstory.domain.CompanyMonthlySettlement> monthlySettlements
+    ) {
+        var recentTx = companyCashLedgerService.recentTransactions(company);
+        List<CompanyCashFlowSummaryView.LedgerRow> ledgerRows = recentTx.stream()
+                .limit(15)
+                .map(tx -> {
+                    String flowLabel = tx.getFlowType() == null ? "기타" : switch (tx.getFlowType()) {
+                        case OPERATING -> "영업";
+                        case INVESTING -> "투자";
+                        case FINANCING -> "재무";
+                    };
+                    boolean inflow = tx.getAmount() >= 0;
+                    String amountText = (inflow ? "+" : "-") + moneyText.format(Math.abs(tx.getAmount()));
+                    return new CompanyCashFlowSummaryView.LedgerRow(
+                            com.game.buildingstory.domain.GameCalendar.dateText(tx.getElapsedDay()),
+                            flowLabel,
+                            tx.getDescription(),
+                            amountText,
+                            inflow
+                    );
+                })
+                .toList();
+
+        if (monthlySettlements == null || monthlySettlements.isEmpty()) {
+            return new CompanyCashFlowSummaryView(
+                    false,
+                    "첫 월 정산 대기 중",
+                    "-", "-", "-", "", "-", "-", "",
+                    List.of(),
+                    ledgerRows
+            );
+        }
+
+        var latest = monthlySettlements.getFirst();
+        long totalRev = latest.getTotalRevenue();
+        long payroll = latest.getPayrollCost();
+        long cloud = latest.getCloudCost();
+        long dev = latest.getDevelopmentCost();
+        long mkt = latest.getMarketingCost();
+        long other = Math.max(0L, latest.getPlatformCost() + latest.getProjectCost()
+                + latest.getContractCost() + latest.getIncidentCost());
+        long totalExp = Math.max(1L, payroll + cloud + dev + mkt + other);
+
+        List<CompanyCashFlowSummaryView.CostRow> costRows = List.of(
+                new CompanyCashFlowSummaryView.CostRow("인건비 (일반+핵심+복리)", moneyText.format(payroll),
+                        (int) Math.round(payroll * 100.0 / totalExp), "warn"),
+                new CompanyCashFlowSummaryView.CostRow("클라우드·연산 인프라", moneyText.format(cloud),
+                        (int) Math.round(cloud * 100.0 / totalExp), "muted"),
+                new CompanyCashFlowSummaryView.CostRow("제품 개발비 (R&D)", moneyText.format(dev),
+                        (int) Math.round(dev * 100.0 / totalExp), "good"),
+                new CompanyCashFlowSummaryView.CostRow("마케팅·홍보비", moneyText.format(mkt),
+                        (int) Math.round(mkt * 100.0 / totalExp), "good"),
+                new CompanyCashFlowSummaryView.CostRow("플랫폼·사업·장애 기타", moneyText.format(other),
+                        (int) Math.round(other * 100.0 / totalExp), "danger")
+        );
+
+        long op = latest.getOperatingProfit();
+        long ni = latest.getNetIncome();
+        String opMargin = totalRev > 0 ? String.format("영업이익률 %.1f%%", op * 100.0 / totalRev) : "매출 집계 전";
+        return new CompanyCashFlowSummaryView(
+                true,
+                latest.getGameYear() + "년 " + latest.getGameMonth() + "월 결산 기준",
+                moneyText.format(totalRev),
+                moneyText.format(payroll + cloud + dev + mkt + other),
+                (op >= 0 ? "+" : "-") + moneyText.format(Math.abs(op)),
+                op >= 0 ? "good" : "danger",
+                opMargin,
+                (ni >= 0 ? "+" : "-") + moneyText.format(Math.abs(ni)),
+                ni >= 0 ? "good" : "danger",
+                costRows,
+                ledgerRows
+        );
     }
 
     private Map<String, CompanyCoreTalentView> coreTalentViews(PlayerCompany company, int elapsedDays) {
@@ -1342,32 +1727,134 @@ public class CompanyPageModelAssembler {
         for (CompanyDepartment department : companyTutorialService.departments(company)) {
             var type = department.getDepartmentType();
             var employees = companyWorkforceService.allEmployees(company, type);
+            var deptLoad = companyWorkforceService.departmentLoad(company, department);
+            int deptExpertise = companyWorkforceService.departmentExpertise(company, type);
+            int capBoostPct = (int) Math.round((deptExpertise / 200.0) / 0.75 * 100.0);
+            String expertiseCapacityBonus = deptExpertise == 0
+                    ? "핵심인재 미배치 (기본 처리능력 75%)"
+                    : "부서 전문성 " + deptExpertise + "점 → 처리능력 +" + capBoostPct + "% 증폭";
+
+            var appointedLeader = employees.stream().filter(CompanyCoreEmployee::isTeamLeader).findFirst();
+            boolean leaderAppointed = appointedLeader.isPresent();
+            String leaderStatusTitle;
+            String leaderStatusReason;
+            if (leaderAppointed) {
+                var ldr = appointedLeader.get();
+                double ldrBonus = 5.0 + ldr.getLeadership() / 10.0;
+                leaderStatusTitle = "팀장 배치 중 · " + ldr.getName() + String.format(" (처리능력 +%.1f%%)", ldrBonus);
+                leaderStatusReason = "리더십 " + ldr.getLeadership() + " 반영 · 팀장 지휘 방침(품질/속도) 활성화됨";
+            } else {
+                leaderStatusTitle = "팀장 미배치";
+                var eligible = employees.stream()
+                        .filter(e -> e.isActive() && e.getGrade() >= 5 && e.getLeadership() >= 40)
+                        .findFirst();
+                if (eligible.isPresent()) {
+                    leaderStatusReason = eligible.get().getName() + " 님이 임명 조건(5등급·리더십 40+)을 충족했습니다! 아래에서 [팀장 임명]을 눌러주세요.";
+                } else if (employees.isEmpty()) {
+                    leaderStatusReason = "임명 조건: 5등급 & 리더십 40 이상. 먼저 핵심인재를 채용해 경험치를 쌓아 5등급으로 육성하세요.";
+                } else {
+                    var best = employees.stream()
+                            .max(java.util.Comparator.comparingInt(CompanyCoreEmployee::getGrade)
+                                    .thenComparingInt(CompanyCoreEmployee::getLeadership))
+                            .orElse(employees.getFirst());
+                    String lack = best.getGrade() < 5
+                            ? ("현재 최고 " + best.getName() + " " + best.getGrade() + "등급 → 5등급 승급 필요 (연수·프로젝트로 경험치 획득)")
+                            : ("현재 최고 " + best.getName() + " 리더십 " + best.getLeadership() + " → 리더십 40 이상 인재 필요");
+                    leaderStatusReason = "임명 조건: 5등급 & 리더십 40 이상 · " + lack;
+                }
+            }
+
             String key = departmentKey(type);
             views.put(key, new CompanyCoreTalentView(
                     employees.size(),
                     5,
-                    employees.stream().map(employee -> new CompanyCoreTalentView.Employee(
-                            employee.getId(), employee.getName(), employee.getGrade(), employee.getAbility(),
-                            employee.getLeadership(), growthSpeedText(employee.getGrowthSpeed(), hrExpertise),
-                            employee.getTrainingMonthsRemaining() > 0
-                                    ? "전문 연수 " + employee.getTrainingMonthsRemaining() + "개월"
-                                    : employee.getResignationNoticeMonths() > 0
-                                    ? "퇴사 협상" : (employee.isActive() ? "재직" : "입사 대기"),
-                            employee.isTeamLeader(),
-                            employee.isActive() && employee.getGrade() >= 5 && employee.getLeadership() >= 40,
-                            employee.getResignationRisk(), employee.getResignationNoticeMonths() > 0,
-                            moneyText.format(employee.retentionBonusCost()),
-                            employee.canStartTraining(elapsedDays),
-                            moneyText.format(employee.trainingCost())
-                    )).toList(),
+                    deptExpertise,
+                    expertiseCapacityBonus,
+                    leaderAppointed,
+                    leaderStatusTitle,
+                    leaderStatusReason,
+                    employees.stream().map(employee -> {
+                        boolean canLead = employee.isActive() && employee.getGrade() >= 5 && employee.getLeadership() >= 40;
+                        String leadBlockReason = !employee.isActive() ? "입사 대기 중"
+                                : employee.getGrade() < 5 ? "5등급 필요"
+                                : employee.getLeadership() < 40 ? "리더십 40 필요"
+                                : "";
+                        String riskHint = employee.getResignationRisk() >= 60
+                                ? (deptLoad.utilizationPercent() >= 110
+                                    ? "부서 과부하 누적 · 인력 증원 권장"
+                                    : "처우/적합도 관리 필요 · 80 이상 시 퇴사 협상")
+                                : "안정적 · 과부하·연봉 격차 시 위험 상승";
+                        int currentMonth = Math.max(1, company.getMarketMonthsProcessed());
+                        boolean canInterview = employee.canInterviewAt(currentMonth);
+                        int trust = employee.getInterviewTrust();
+                        String interviewPersona = switch (type) {
+                            case AI_DEVELOPMENT -> employee.isTeamLeader() ? "기술 아키텍트 팀장" : "핵심 AI 연구원";
+                            case SALES_MARKETING -> employee.isTeamLeader() ? "그로스 총괄 팀장" : "핵심 사업개발 매니저";
+                            case SERVICE_OPERATIONS -> employee.isTeamLeader() ? "SRE 인프라 팀장" : "핵심 운영·보안 엔지니어";
+                            case HR_ORGANIZATION -> employee.isTeamLeader() ? "피플·컬처 팀장" : "핵심 HR 파트너";
+                            case STRATEGY_FINANCE -> employee.isTeamLeader() ? "전략·IR 팀장" : "핵심 재무 애널리스트";
+                        };
+                        String interviewPrompt;
+                        if (employee.getResignationRisk() >= 60) {
+                            interviewPrompt = "대표님, 솔직히 말씀드리겠습니다. 최근 강도와 처우를 두고 타사 제안까지 고민 중입니다. 대표님의 진심을 듣고 싶습니다.";
+                        } else if (trust >= 70) {
+                            interviewPrompt = "대표님, 지난 면담 이후 신뢰가 깊어졌습니다. 이번 분기에 우리 " + type.displayName() + "이 한 단계 더 도약할 방안을 제안드리고 싶습니다.";
+                        } else if (employee.isTeamLeader()) {
+                            interviewPrompt = "대표님, " + type.displayName() + " 팀원들의 사기와 다음 로드맵 우선순위에 대해 직접 결단을 여쭙고 싶습니다.";
+                        } else {
+                            interviewPrompt = switch (type) {
+                                case AI_DEVELOPMENT -> "대표님, 모델 성능 개선과 기술부채 정리 사이에서 제가 어떤 역할에 집중하면 좋을지 방향을 듣고 싶습니다.";
+                                case SALES_MARKETING -> "대표님, 경쟁사 공세가 만만치 않습니다. 현장에서 더 공격적으로 뛸 수 있는 권한과 전략을 논의하고 싶습니다.";
+                                case SERVICE_OPERATIONS -> "대표님, 트래픽이 늘어나는 만큼 안정성과 보안 투자가 절실합니다. 제 커리어와 팀 방향을 상의드리고 싶습니다.";
+                                default -> "대표님, 다음 분기 제 역할과 커리어 성장 방향에 대해 직접 조언을 구하고 싶습니다.";
+                            };
+                        }
+                        int contribScore = (int) Math.round(employee.getAbility() * employee.gradeEfficiency()
+                                * (0.9 + employee.getOrganizationFit() / 500.0) / 1.35);
+                        double leaderBonusPct = 5.0 + employee.getLeadership() / 10.0;
+                        String impactSummary = employee.isTeamLeader()
+                                ? String.format("전문성 기여 약 %d점 · 팀장 보너스 처리능력 +%.1f%% 적용 중", contribScore, leaderBonusPct)
+                                : (employee.getLeadership() >= 40
+                                    ? String.format("전문성 기여 약 %d점 · 5등급 팀장 임명 시 처리능력 +%.1f%%", contribScore, leaderBonusPct)
+                                    : String.format("전문성 기여 약 %d점 · 실무 전문가형 (리더십 %d)", contribScore, employee.getLeadership()));
+                        return new CompanyCoreTalentView.Employee(
+                                employee.getId(), employee.getName(), employee.getGrade(), employee.getAbility(),
+                                employee.getLeadership(), growthSpeedText(employee.getGrowthSpeed(), hrExpertise),
+                                employee.getTrainingMonthsRemaining() > 0
+                                        ? "전문 연수 " + employee.getTrainingMonthsRemaining() + "개월"
+                                        : employee.getResignationNoticeMonths() > 0
+                                        ? "퇴사 협상" : (employee.isActive() ? "재직" : "입사 대기"),
+                                employee.isTeamLeader(),
+                                canLead,
+                                leadBlockReason,
+                                employee.getResignationRisk(), employee.getResignationNoticeMonths() > 0,
+                                moneyText.format(employee.retentionBonusCost()),
+                                riskHint,
+                                employee.canStartTraining(elapsedDays),
+                                moneyText.format(employee.trainingCost()),
+                                canInterview,
+                                trust,
+                                moneyText.format(employee.interviewBonusCost()),
+                                interviewPrompt,
+                                interviewPersona,
+                                impactSummary
+                        );
+                    }).toList(),
                     companyWorkforceService.availableCandidates(company, type).stream()
-                            .map(candidate -> new CompanyCoreTalentView.Candidate(
-                                    candidate.key(), candidate.name(), candidate.specialty(), candidate.grade(),
-                                    candidate.ability(), candidate.leadership(),
-                                    growthSpeedText(candidate.growthSpeed(), hrExpertise),
-                                    moneyText.format(candidate.annualSalary()),
-                                    moneyText.format(candidate.signingBonus())
-                            )).toList()
+                            .map(candidate -> {
+                                String preview = candidate.leadership() >= 40
+                                        ? String.format("능력 %d(부서 전문성↑) · 리더십 %d(5등급 팀장 시 +%.1f%%)",
+                                        candidate.ability(), candidate.leadership(), 5.0 + candidate.leadership() / 10.0)
+                                        : String.format("능력 %d(부서 전문성·처리능력 상승) · 실무 집중형", candidate.ability());
+                                return new CompanyCoreTalentView.Candidate(
+                                        candidate.key(), candidate.name(), candidate.specialty(), candidate.grade(),
+                                        candidate.ability(), candidate.leadership(),
+                                        growthSpeedText(candidate.growthSpeed(), hrExpertise),
+                                        moneyText.format(candidate.annualSalary()),
+                                        moneyText.format(candidate.signingBonus()),
+                                        preview
+                                );
+                            }).toList()
             ));
         }
         return views;
@@ -1454,7 +1941,8 @@ public class CompanyPageModelAssembler {
                         metric("신규 가용능력", String.valueOf(load.availableCapacity()), "처리능력 100% 기준", ""),
                         metric("주요 업무 슬롯", load.usedSlots() + " / " + load.slotLimit(), "남은 " + load.availableSlots() + "개", ""),
                         metric("일반인력", department.getGeneralEmployeeCount() + "명", "승인 정원 " + department.getApprovedHeadcount() + "명", ""),
-                        metric("일반 평균숙련", String.valueOf(department.getAverageGeneralSkill()), "초기 조직", ""),
+                        metric("일반 평균숙련", String.valueOf(department.getAverageGeneralSkill()),
+                                generalSkillTierLabel(department.getAverageGeneralSkill()), ""),
                         metric("핵심 월급", moneyText.format(employees.stream().mapToLong(employee -> employee.getAnnualSalary() / 12).sum()), "월 환산", "")
                 ), secretary);
     }
@@ -1539,7 +2027,7 @@ public class CompanyPageModelAssembler {
         List<CompanyExecutiveOfficeView.DepartmentCommand> commands = dashboard.departments().stream()
                 .map(item -> new CompanyExecutiveOfficeView.DepartmentCommand(
                         item.name(),
-                        executiveCommandTarget(item.key()),
+                        executiveCommandTarget(item.key(), item.progressPercent()),
                         item.status(),
                         item.tone(),
                         executiveRecommendation(item.status(), item.progressPercent())
@@ -1611,7 +2099,7 @@ public class CompanyPageModelAssembler {
     private String companyProficiencyText(com.game.buildingstory.domain.OwnedSecretary secretary) {
         int level = secretary.getCompanyProficiencyLevel();
         if (level >= 5) {
-            return "기업 숙련도 5단계 · 경력 24/24개월";
+            return "기업 숙련도 5단계 · 경력 48/48개월";
         }
         return "기업 숙련도 " + level + "단계 · 경력 "
                 + secretary.getCompanyCareerMonths() + "/"
@@ -1626,7 +2114,129 @@ public class CompanyPageModelAssembler {
                 + "개월이 필요합니다. 정상 운영 월마다 기업 경력이 1개월 누적됩니다.";
     }
 
-    private String executiveCommandTarget(String departmentKey) {
+    private List<HrBoardRow> buildHrBoard(
+            CompanyDashboardView dashboard,
+            Map<String, CompanyWorkforceView> workforceByKey
+    ) {
+        List<HrBoardRow> rows = new java.util.ArrayList<>();
+        for (CompanyDashboardView.OperationItem dept : dashboard.departments()) {
+            CompanyWorkforceView wf = workforceByKey.get(dept.key());
+            if (wf == null) continue;
+            rows.add(new HrBoardRow(
+                    dept.key(),
+                    wf.departmentType(),
+                    dept.name(),
+                    wf.currentEmployees(),
+                    wf.pendingEmployees(),
+                    dept.progressPercent(),
+                    dept.status(),
+                    dept.tone(),
+                    wf.recommendedHireCount(),
+                    wf.quickHireMax()
+            ));
+        }
+        return rows;
+    }
+
+    private List<MilestoneItem> buildMilestones(
+            PlayerCompany company,
+            boolean hasProfit,
+            CompanyIpoOverview ipoOverview
+    ) {
+        boolean millionUsers = company.getPaidUsers() >= 1_000_000L;
+        boolean funded = company.getSeriesFundingRound() > 0;
+        boolean listed = ipoOverview != null && ipoOverview.isListed();
+        boolean globalStage = company.getGrowthStage() == CompanyGrowthStage.GLOBAL;
+        return List.of(
+                new MilestoneItem("법인 설립", company.getCompanyName(), true),
+                new MilestoneItem("제품 출시", company.getModelVersionLabel(), company.getTutorialStage().isOperational()),
+                new MilestoneItem("첫 월 흑자", hasProfit ? "흑자 달성" : "적자 돌파 도전", hasProfit),
+                new MilestoneItem("유료 100만", millionUsers ? "100만 돌파" : String.format("%,d명", company.getPaidUsers()), millionUsers),
+                new MilestoneItem("외부 투자",
+                        funded ? (company.getSeriesFundingRound() == 1 ? "시리즈 A 완료" : "시리즈 A·B 완료") : "시리즈 A 대기",
+                        funded),
+                new MilestoneItem("IPO 상장", listed ? "코스피 상장 완료" : "상장 준비", listed),
+                new MilestoneItem("글로벌 도약", globalStage ? "글로벌 달성" : company.getGrowthStage().getDisplayName(), globalStage)
+        );
+    }
+
+    public record HrBoardRow(
+            String navKey,
+            String departmentType,
+            String name,
+            int currentEmployees,
+            int pendingEmployees,
+            int utilizationPercent,
+            String status,
+            String tone,
+            int recommendedHireCount,
+            int quickHireMax
+    ) {}
+
+    private RivalComparisonView buildRivalComparison(
+            PlayerCompany company,
+            CompanyMarketService.MarketSnapshot market
+    ) {
+        String rivalName = switch (company.getStrategicPositioning()) {
+            case "FOUNDATION_MODEL" -> "프론티어AI";
+            case "MASS_PLATFORM" -> "모두AI";
+            case "ENTERPRISE_TRUST" -> "트러스트랩";
+            default -> "";
+        };
+        if (rivalName.isEmpty() || market == null) {
+            return new RivalComparisonView(false, company.getStrategicPositioning(), company.getStrategicPositioningLabel(),
+                    "", 0, 0, "0.0%", "0.0%", false, "전략 노선을 선택하면 전담 라이벌과 1:1 경쟁 지표가 활성화됩니다.");
+        }
+        var rival = market.competitors().stream()
+                .filter(c -> rivalName.equals(c.name()))
+                .findFirst()
+                .orElse(null);
+        if (rival == null) {
+            return new RivalComparisonView(false, company.getStrategicPositioning(), company.getStrategicPositioningLabel(),
+                    rivalName, company.getPrototypeBenchmark(), 0,
+                    String.format("%.1f%%", company.getMarketShare()), "0.0%", false, "라이벌 시장 데이터 초기화 대기 중");
+        }
+        boolean leading = company.getPrototypeBenchmark() >= rival.benchmark()
+                && company.getMarketShare() >= rival.marketShare();
+        String summary = leading
+                ? rivalName + " 대비 벤치마크와 점유율 모두 우세!"
+                : String.format("%s 대비 벤치마크 %+d점 · 점유율 %+.1f%%p",
+                        rivalName, company.getPrototypeBenchmark() - rival.benchmark(),
+                        company.getMarketShare() - rival.marketShare());
+        return new RivalComparisonView(
+                true,
+                company.getStrategicPositioning(),
+                company.getStrategicPositioningLabel(),
+                rivalName,
+                company.getPrototypeBenchmark(),
+                rival.benchmark(),
+                String.format("%.1f%%", company.getMarketShare()),
+                String.format("%.1f%%", rival.marketShare()),
+                leading,
+                summary
+        );
+    }
+
+    public record RivalComparisonView(
+            boolean selected,
+            String positioningKey,
+            String positioningLabel,
+            String rivalName,
+            int playerBenchmark,
+            int rivalBenchmark,
+            String playerShareText,
+            String rivalShareText,
+            boolean leading,
+            String summaryText
+    ) {}
+
+    public record MilestoneItem(String title, String detail, boolean achieved) {}
+
+    private String executiveCommandTarget(String departmentKey, int utilizationPercent) {
+        // 과부하(100%+) 상태라면 사업 화면 대신 즉시 인력 증원이 가능한 해당 부서로 바로 이동시킨다.
+        if (utilizationPercent >= 100) {
+            return departmentKey;
+        }
         return switch (departmentKey) {
             case "development" -> "core-product";
             case "sales" -> "projects";
@@ -1637,15 +2247,22 @@ public class CompanyPageModelAssembler {
         };
     }
 
+    private String generalSkillTierLabel(int skill) {
+        if (skill >= 80) return "베테랑 조직";
+        if (skill >= 60) return "숙련 조직";
+        if (skill >= 40) return "중급 조직";
+        return "초기 조직";
+    }
+
     private String executiveRecommendation(String status, int utilizationPercent) {
         if (status.contains("인력 과잉")) {
             return "여유 인력을 활용할 신규 업무를 검토하십시오.";
         }
-        if (status.contains("인력 부족")) {
-            return "신규 업무보다 인력 증원을 우선하십시오.";
+        if (status.contains("위험") || utilizationPercent >= 115) {
+            return "과부하 위험 — 즉시 부서 인력 증원을 우선하십시오.";
         }
-        if (utilizationPercent >= 100) {
-            return "업무량 조정 또는 인력 증원이 필요합니다.";
+        if (status.contains("과부하") || utilizationPercent >= 100) {
+            return "업무량 조정 또는 부서 인력 증원이 필요합니다.";
         }
         if (utilizationPercent >= 85) {
             return "신규 착수 전에 진행 업무를 확인하십시오.";

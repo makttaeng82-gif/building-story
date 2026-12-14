@@ -9,5 +9,6 @@ import java.util.Optional;
 
 public interface CompanyNewsArticleRepository extends JpaRepository<CompanyNewsArticle, Long> {
     List<CompanyNewsArticle> findByCompanyOrderByOccurredMarketMonthDescIdDesc(PlayerCompany company);
+    List<CompanyNewsArticle> findTop80ByCompanyOrderByOccurredMarketMonthDescIdDesc(PlayerCompany company);
     Optional<CompanyNewsArticle> findByCompanyAndEventKey(PlayerCompany company, String eventKey);
 }

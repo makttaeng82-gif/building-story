@@ -38,19 +38,18 @@ public class StockUniverseService {
         this.npcListingRepository = npcListingRepository;
     }
 
-    public List<StockSpec> stocks(Player player) {
-        List<StockSpec> stocks = new ArrayList<>(stockCatalog.initial().stream()
-                .map(stock -> riskProfileService.currentSpec(player, stock))
-                .toList());
+    public List<StockSpec> baseStocks(Player player) {
+        List<StockSpec> stocks = new ArrayList<>(stockCatalog.initial());
         npcListingRepository.findByPlayerAndStage(player, com.game.buildingstory.domain.NpcCompanyListingStage.LISTED)
                 .stream()
                 .map(listing -> stockCatalog.find(listing.getStockKey()).orElseThrow())
-                .map(stock -> riskProfileService.currentSpec(player, stock))
                 .forEach(stocks::add);
-        playerCompanyStock(player)
-                .map(stock -> riskProfileService.currentSpec(player, stock))
-                .ifPresent(stocks::add);
+        playerCompanyStock(player).ifPresent(stocks::add);
         return List.copyOf(stocks);
+    }
+
+    public List<StockSpec> stocks(Player player) {
+        return List.copyOf(riskProfileService.currentSpecs(player, baseStocks(player)));
     }
 
     public Optional<StockSpec> find(Player player, String stockKey) {

@@ -3,6 +3,7 @@ package com.game.buildingstory.service;
 import com.game.buildingstory.domain.CompanyCloudPlan;
 import com.game.buildingstory.domain.CompanyCashFlowType;
 import com.game.buildingstory.domain.CompanyDepartmentType;
+import com.game.buildingstory.domain.CompanyOrganizationSystem;
 import com.game.buildingstory.domain.CompanyTutorialStage;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
@@ -188,10 +189,32 @@ public class CompanyInfrastructureService {
     }
 
     private long operationsCapacity(PlayerCompany company) {
-        return departmentRepository.findByCompanyAndDepartmentType(company, CompanyDepartmentType.SERVICE_OPERATIONS)
-                .map(department -> Math.multiplyExact((long) workforceService.monthlyCapacity(company, department),
-                        USERS_PER_OPERATIONS_CAPACITY))
+        long automationMultiplier = operationsAutomationMultiplier(company.getOrganizationSystem());
+        return CompanyReadCache.forCompany(company.getId(), "departments",
+                        () -> departmentRepository.findByCompanyOrderById(company))
+                .stream()
+                .filter(d -> d.getDepartmentType() == CompanyDepartmentType.SERVICE_OPERATIONS)
+                .findFirst()
+                .map(department -> Math.multiplyExact(
+                        Math.multiplyExact((long) workforceService.monthlyCapacity(company, department),
+                                USERS_PER_OPERATIONS_CAPACITY),
+                        automationMultiplier))
                 .orElse(0L);
+    }
+
+    /** 조직관리 시스템 고도화에 따라 서비스운영팀 1단위당 수용 가능한 자동화 운영 용량이 확장된다. */
+    private long operationsAutomationMultiplier(CompanyOrganizationSystem system) {
+        if (system == null) {
+            return 1L;
+        }
+        return switch (system) {
+            case MANUAL -> 1L;
+            case RECRUITING_PAYROLL -> 2L;
+            case INTEGRATED_HR -> 6L;
+            case ENTERPRISE -> 15L;
+            case REGIONAL -> 35L;
+            case INTELLIGENT -> 70L;
+        };
     }
 
     private long permanentCapacity(PlayerCompany company) {

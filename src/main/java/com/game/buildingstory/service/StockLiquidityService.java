@@ -36,16 +36,30 @@ public class StockLiquidityService {
         this.listedCompanyRepository = listedCompanyRepository;
     }
 
+    @Transactional(readOnly = true)
+    public boolean hasState(Player player, String stockKey) {
+        return stateRepository.findByPlayerAndStockKey(player, stockKey).isPresent();
+    }
+
     public void ensureInitialized(Player player) {
-        for (StockSpec stock : stockUniverseService.stocks(player)) {
-            long currentCapacity = capacity(player, stock);
-            stateRepository.findByPlayerAndStockKey(player, stock.key())
-                    .ifPresentOrElse(
-                            state -> state.updateCapacity(currentCapacity),
-                            () -> stateRepository.save(new StockLiquidityState(
-                                    player, stock.key(), currentCapacity, currentPrice(player, stock)
-                            ))
-                    );
+        java.util.Map<String, ListedCompany> companiesByKey = listedCompanyRepository.findByPlayer(player).stream()
+                .collect(java.util.stream.Collectors.toMap(ListedCompany::getStockKey, java.util.function.Function.identity()));
+        java.util.Map<String, StockLiquidityState> statesByKey = stateRepository.findByPlayer(player).stream()
+                .collect(java.util.stream.Collectors.toMap(StockLiquidityState::getStockKey, java.util.function.Function.identity()));
+        for (StockSpec stock : stockUniverseService.baseStocks(player)) {
+            ListedCompany company = companiesByKey.get(stock.key());
+            long tradableShares = company != null
+                    ? Math.max(1L, company.getIssuedShares() - company.getFounderShares())
+                    : stock.issuedShares();
+            long currentCapacity = policy.capacity(stock, tradableShares);
+            StockLiquidityState existing = statesByKey.get(stock.key());
+            if (existing != null) {
+                existing.updateCapacity(currentCapacity);
+            } else {
+                stateRepository.save(new StockLiquidityState(
+                        player, stock.key(), currentCapacity, currentPrice(player, stock)
+                ));
+            }
         }
     }
 

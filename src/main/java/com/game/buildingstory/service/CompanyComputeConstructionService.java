@@ -144,19 +144,20 @@ public class CompanyComputeConstructionService {
 
     @Transactional(readOnly = true)
     public Optional<CompanyComputeConstruction> activeConstruction(PlayerCompany company) {
-        return constructionRepository.findFirstByCompanyAndStatusInOrderByIdDesc(company, IN_PROGRESS_STATUSES);
+        return CompanyReadCache.forCompany(company.getId(), "activeComputeConstruction",
+                () -> constructionRepository.findFirstByCompanyAndStatusInOrderByIdDesc(company, IN_PROGRESS_STATUSES));
     }
 
     @Transactional(readOnly = true)
     public NetworkState networkState(PlayerCompany company) {
-        return constructionRepository
+        return CompanyReadCache.forCompany(company.getId(), "computeNetworkState", () -> constructionRepository
                 .findFirstByCompanyAndStatusOrderByIdDesc(company, CompanyComputeConstructionStatus.COMPLETED)
                 .map(construction -> new NetworkState(
                         construction.getTier().getDisplayName() + " " + construction.getTier().phaseName(construction.getPhase()),
                         construction.getTier().capacity(construction.getPhase()),
                         construction.getTier().monthlyCost(construction.getPhase())
                 ))
-                .orElse(new NetworkState("미보유", 0, 0));
+                .orElse(new NetworkState("미보유", 0, 0)));
     }
 
     @Transactional(readOnly = true)

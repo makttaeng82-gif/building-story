@@ -50,6 +50,8 @@ public class CompanyCoreEmployee {
     private Integer retentionAgreementExpiresDay;
     private Integer trainingMonthsRemaining;
     private Integer trainingCooldownUntilElapsedDay;
+    private Integer lastInterviewedMarketMonth;
+    private Integer interviewTrust;
     private Integer salaryReviewYearsApplied;
 
     protected CompanyCoreEmployee() {
@@ -213,6 +215,26 @@ public class CompanyCoreEmployee {
         resignedElapsedDay = elapsedDay;
         resignationNoticeMonths = 0;
         teamLeader = false;
+    }
+
+    public boolean canInterviewAt(int currentMarketMonth) {
+        return isActive() && (lastInterviewedMarketMonth == null || currentMarketMonth - lastInterviewedMarketMonth >= 2);
+    }
+
+    public void recordInterview(int currentMarketMonth) {
+        this.lastInterviewedMarketMonth = currentMarketMonth;
+    }
+
+    public int getInterviewTrust() {
+        return interviewTrust == null ? 50 : interviewTrust;
+    }
+
+    public void addInterviewTrust(int delta) {
+        this.interviewTrust = Math.max(0, Math.min(100, getInterviewTrust() + delta));
+    }
+
+    public long interviewBonusCost() {
+        return Math.max(10_000_000L, Math.multiplyExact(annualSalary, 15L) / 100L);
     }
 
     public boolean prefersManagement() {

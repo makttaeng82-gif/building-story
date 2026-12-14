@@ -19,9 +19,10 @@ public class CompanyListingBenefitService {
     }
 
     public boolean isListed(PlayerCompany company) {
-        return listingRepository.findByCompany(company)
-                .map(listing -> listing.getStatus() == CompanyListingStatus.LISTED)
-                .orElse(false);
+        return CompanyReadCache.forCompany(company.getId(), "isListed",
+                () -> listingRepository.findByCompany(company)
+                        .map(listing -> listing.getStatus() == CompanyListingStatus.LISTED)
+                        .orElse(false));
     }
 
     public int bondMonthlyInterestBasisPoints(PlayerCompany company) {

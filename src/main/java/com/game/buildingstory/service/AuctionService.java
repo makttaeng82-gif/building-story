@@ -242,8 +242,8 @@ public class AuctionService {
     @Transactional
     public String raiseBid(long playerId, long auctionId, int increment) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElseThrow();
-        if (!auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() != AuctionStatus.ACTIVE) {
+        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElse(null);
+        if (auction == null || !auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() != AuctionStatus.ACTIVE) {
             return "진행 중인 경매가 아닙니다";
         }
         if (!auction.isDialogueAuction()) {
@@ -307,8 +307,8 @@ public class AuctionService {
     @Transactional
     public String passTurn(long playerId, long auctionId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElseThrow();
-        if (!auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() != AuctionStatus.ACTIVE
+        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElse(null);
+        if (auction == null || !auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() != AuctionStatus.ACTIVE
                 || !auction.isDialogueAuction()) {
             return "진행 중인 경매가 아닙니다";
         }
@@ -336,8 +336,8 @@ public class AuctionService {
     @Transactional
     public String withdraw(long playerId, long auctionId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElseThrow();
-        if (!auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() != AuctionStatus.ACTIVE
+        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElse(null);
+        if (auction == null || !auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() != AuctionStatus.ACTIVE
                 || !auction.isDialogueAuction()) {
             return "진행 중인 경매가 아닙니다";
         }
@@ -498,8 +498,8 @@ public class AuctionService {
     @Transactional
     public String sign(long playerId, long auctionId, boolean signed) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElseThrow();
-        if (!auction.getPlayer().getId().equals(player.getId()) || !auction.isSigningPending()) {
+        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElse(null);
+        if (auction == null || !auction.getPlayer().getId().equals(player.getId()) || !auction.isSigningPending()) {
             return "서명할 낙찰이 없습니다";
         }
         if (!signed) {
@@ -522,7 +522,10 @@ public class AuctionService {
 
     public String bid(long playerId, long auctionId, int rate) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElseThrow();
+        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElse(null);
+        if (auction == null) {
+            return "진행 중인 경매가 아닙니다";
+        }
         if (!auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() != AuctionStatus.ACTIVE) {
             throw new IllegalArgumentException("잘못된 경매");
         }
@@ -586,7 +589,10 @@ public class AuctionService {
     @Transactional
     public String cancel(long playerId, long auctionId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElseThrow();
+        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElse(null);
+        if (auction == null) {
+            return "진행 중인 경매가 아닙니다";
+        }
         if (!auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() == AuctionStatus.COMPLETED) {
             throw new IllegalArgumentException("잘못된 경매");
         }
@@ -606,7 +612,10 @@ public class AuctionService {
 
     public void completeResult(long playerId, long auctionId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElseThrow();
+        AuctionEvent auction = auctionEventRepository.findById(auctionId).orElse(null);
+        if (auction == null) {
+            return;
+        }
         if (!auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() != AuctionStatus.RESULT) {
             throw new IllegalArgumentException("잘못된 경매");
         }

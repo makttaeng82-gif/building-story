@@ -191,18 +191,24 @@ public class CompanyProductProjectService {
 
     @Transactional(readOnly = true)
     public Optional<CompanyProductProject> activeProject(PlayerCompany company) {
-        return projectRepository.findFirstByCompanyAndStatusOrderByIdDesc(company, CompanyProductProjectStatus.ACTIVE);
+        return projects(company).stream()
+                .filter(p -> p.getStatus() == CompanyProductProjectStatus.ACTIVE)
+                .findFirst();
     }
 
     @Transactional(readOnly = true)
     public List<CompanyProductProject> projects(PlayerCompany company) {
-        return projectRepository.findByCompanyOrderByIdDesc(company);
+        return CompanyReadCache.forCompany(company.getId(), "productProjects",
+                () -> projectRepository.findByCompanyOrderByIdDesc(company));
     }
 
     @Transactional(readOnly = true)
     public int availableMonthlyWork(PlayerCompany company) {
-        CompanyDepartment development = departmentRepository
-                .findByCompanyAndDepartmentType(company, CompanyDepartmentType.AI_DEVELOPMENT)
+        CompanyDepartment development = CompanyReadCache.forCompany(company.getId(), "departments",
+                        () -> departmentRepository.findByCompanyOrderById(company))
+                .stream()
+                .filter(d -> d.getDepartmentType() == CompanyDepartmentType.AI_DEVELOPMENT)
+                .findFirst()
                 .orElseThrow();
         var load = workforceService.departmentLoad(company, development);
         return Math.min(MAXIMUM_MONTHLY_ASSIGNMENT,
@@ -244,7 +250,7 @@ public class CompanyProductProjectService {
 
     private int modelRefinementsSinceLastGeneration(PlayerCompany company) {
         int completedRefinements = 0;
-        for (CompanyProductProject project : projectRepository.findByCompanyOrderByIdDesc(company)) {
+        for (CompanyProductProject project : projects(company)) {
             if (project.getStatus() != CompanyProductProjectStatus.COMPLETED) {
                 continue;
             }

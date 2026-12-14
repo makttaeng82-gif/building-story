@@ -26,7 +26,7 @@ public class PlayerCompanyService {
     public static final long AGGRESSIVE_INVESTMENT = 1_200_000_000_000L;
     public static final long SECRETARY_TRAINING_COST = 300_000_000L;
     public static final long INITIAL_ISSUED_SHARES = 10_000_000L;
-    public static final long ESTIMATED_MONTHLY_FIXED_COST = 11_960_000_000L;
+    public static final long ESTIMATED_MONTHLY_FIXED_COST = 9_460_000_000L;
 
     private static final int RECORD_RETENTION_DAYS = 62;
 
@@ -149,6 +149,60 @@ public class PlayerCompanyService {
         boolean duplicatesListedCompany = stockCatalog.all().stream()
                 .anyMatch(spec -> spec.name().equalsIgnoreCase(companyName));
         return duplicatesListedCompany ? "기존 상장기업과 같은 회사명은 사용할 수 없음" : null;
+    }
+
+    @Transactional
+    public String changePricingStrategy(long playerId, String strategy) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) {
+            return "플레이어 정보를 찾을 수 없습니다.";
+        }
+        PlayerCompany company = playerCompanyRepository.findByPlayer(player).orElse(null);
+        if (company == null || !company.getTutorialStage().isOperational()) {
+            return "운영 중인 기업만 가격 전략을 변경할 수 있습니다.";
+        }
+        try {
+            company.changePricingStrategy(strategy);
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+        return "요금제 가격 전략 변경 완료 · " + company.getPricingStrategyLabel();
+    }
+
+    @Transactional
+    public String changeEarningsGuidance(long playerId, String guidance) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) {
+            return "플레이어 정보를 찾을 수 없습니다.";
+        }
+        PlayerCompany company = playerCompanyRepository.findByPlayer(player).orElse(null);
+        if (company == null || !company.getTutorialStage().isOperational()) {
+            return "운영 중인 기업만 어닝콜 가이던스를 설정할 수 있습니다.";
+        }
+        try {
+            company.changeEarningsGuidance(guidance);
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+        return "분기 어닝콜 가이던스 설정 완료 · " + company.getEarningsGuidanceLabel();
+    }
+
+    @Transactional
+    public String changeStrategicPositioning(long playerId, String positioning) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) {
+            return "플레이어 정보를 찾을 수 없습니다.";
+        }
+        PlayerCompany company = playerCompanyRepository.findByPlayer(player).orElse(null);
+        if (company == null || !company.getTutorialStage().isOperational()) {
+            return "운영 중인 기업만 전략 노선을 선택할 수 있습니다.";
+        }
+        try {
+            company.changeStrategicPositioning(positioning);
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+        return "기업 전략 노선 확정 · " + company.getStrategicPositioningLabel();
     }
 
     private boolean validName(String value) {

@@ -68,7 +68,7 @@ public class PropertyManagementService {
     }
 
     public String hire(long playerId, String city) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         if (!isFeatureVisible(player)) {
             return "서울 해금 후 관리직원을 채용할 수 있음";
         }

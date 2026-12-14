@@ -73,14 +73,23 @@ public class CompanyMarketService {
             competitors.get(index).changeMarketShare(movedCompetitorShares.get(index) * 100.0 / movedTotal);
         }
 
+        double marketingMarketBoost = 1.0 + Math.max(0.0, company.getMarketingEffect() - 40.0) * 0.004;
+        double pricingGrowthBoost = "AGGRESSIVE_GROWTH".equals(company.getPricingStrategy()) ? 1.10 : 1.0;
+        double mandateGrowthBoost = ("SH_GROWTH_REINVEST".equals(company.getActiveAgmMandate())
+                || "CEO_GLOBAL_BLITZ".equals(company.getActiveAgmMandate())) ? 1.04 : 1.0;
         double marketGrowthRate = marketGrowthRate(company.getTotalMarketUsers(), marketBenchmark)
-                * externalEventService.marketGrowthMultiplier(company, processingMarketMonth);
+                * externalEventService.marketGrowthMultiplier(company, processingMarketMonth)
+                * CompanyDepartmentActionService.globalBranchGrowthMultiplier(company.getGlobalBranchCount())
+                * marketingMarketBoost
+                * pricingGrowthBoost
+                * mandateGrowthBoost;
         long totalMarketUsers = Math.min(MAXIMUM_MARKET_USERS,
                 Math.round(company.getTotalMarketUsers() * (1.0 + marketGrowthRate)));
         long targetPaidUsers = Math.round(totalMarketUsers * newPlayerShare / 100.0);
         PlanMix mix = planMix(company, marketBenchmark, targetPaidUsers);
         var accepted = infrastructureService.applyCapacity(company, mix.normal(), mix.pro(), mix.max());
-        long revenue = subscriptionRevenue(accepted.normal(), accepted.pro(), accepted.max());
+        double pricingRevenueMultiplier = pricingRevenueMultiplier(company);
+        long revenue = Math.round(subscriptionRevenue(accepted.normal(), accepted.pro(), accepted.max()) * pricingRevenueMultiplier);
         company.updateMarketResult(totalMarketUsers, newPlayerShare,
                 accepted.normal(), accepted.pro(), accepted.max(), revenue);
 
@@ -110,14 +119,15 @@ public class CompanyMarketService {
         CompanyGrowthStage growthStage = company.getGrowthStage();
         double targetPro = 0.0;
         double targetMax = 0.0;
+        double marketingUpsellBoost = Math.max(0.0, company.getMarketingEffect() - 40.0) / 60.0;
         if (growthStage.isProPlanAvailable() && company.getProductCompleteness() >= 40) {
-            targetPro = 0.10;
+            targetPro = 0.10 + marketingUpsellBoost * 0.05;
         }
         if (growthStage.isMaxPlanAvailable()
                 && company.getProductCompleteness() >= 70 && company.getProductStability() >= 75
                 && company.getProductSecurity() >= 70 && relativeTechnology >= 1.0) {
-            targetPro = 0.11;
-            targetMax = 0.01;
+            targetPro = 0.11 + marketingUpsellBoost * 0.05;
+            targetMax = 0.01 + marketingUpsellBoost * 0.006;
         }
         long currentTotal = Math.max(1, company.getPaidUsers());
         double currentPro = growthStage.isProPlanAvailable()
@@ -143,11 +153,39 @@ public class CompanyMarketService {
     }
 
     private double playerCompetitiveness(PlayerCompany company, double marketBenchmark) {
-        return relativeTechnologyScore(company.getPrototypeBenchmark(), marketBenchmark) * 0.35
-                + company.getProductCompleteness() * 0.25
-                + company.getProductStability() * 0.15
-                + company.getMarketingEffect() * 0.15
-                + company.getBrandScore() * 0.10;
+        double techScore = relativeTechnologyScore(company.getPrototypeBenchmark(), marketBenchmark);
+        double completeness = company.getProductCompleteness();
+        double stability = company.getProductStability();
+        double security = company.getProductSecurity();
+        double marketing = company.getMarketingEffect();
+        double brand = company.getBrandScore();
+
+        double base = switch (company.getStrategicPositioning()) {
+            case "FOUNDATION_MODEL" -> techScore * 0.38 + completeness * 0.24 + stability * 0.13
+                    + marketing * 0.15 + brand * 0.10;
+            case "MASS_PLATFORM" -> techScore * 0.28 + completeness * 0.22 + stability * 0.12
+                    + marketing * 0.25 + brand * 0.13;
+            case "ENTERPRISE_TRUST" -> techScore * 0.29 + completeness * 0.21 + stability * 0.17
+                    + security * 0.11 + marketing * 0.12 + brand * 0.10;
+            default -> techScore * 0.32 + completeness * 0.23 + stability * 0.14
+                    + marketing * 0.21 + brand * 0.10;
+        };
+        double pricingAppeal = switch (company.getPricingStrategy()) {
+            case "AGGRESSIVE_GROWTH" -> 1.28;
+            case "PREMIUM_MARGIN" -> 0.88;
+            default -> 1.0;
+        };
+        double globalBranchBonus = CompanyDepartmentActionService.globalBranchCompetitivenessMultiplier(company.getGlobalBranchCount());
+        double mandateCompBonus = "CEO_RD_SURGE".equals(company.getActiveAgmMandate()) ? 1.03 : 1.0;
+        return clamp(base * pricingAppeal * globalBranchBonus * mandateCompBonus, 1.0, 100.0);
+    }
+
+    private double pricingRevenueMultiplier(PlayerCompany company) {
+        return switch (company.getPricingStrategy()) {
+            case "AGGRESSIVE_GROWTH" -> 0.90;
+            case "PREMIUM_MARGIN" -> 1.18;
+            default -> 1.0;
+        };
     }
 
     private double competitorCompetitiveness(

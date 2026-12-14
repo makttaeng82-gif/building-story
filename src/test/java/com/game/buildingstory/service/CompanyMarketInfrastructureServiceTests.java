@@ -247,13 +247,13 @@ class CompanyMarketInfrastructureServiceTests {
         long openingCash = company.getCorporateCash();
 
         assertThat(infrastructureService.purchaseReserveCapacity(player.getId(), 50))
-                .contains("30일간 200,000 추가");
+                .contains("30일간 250,000 추가");
         var active = infrastructureService.snapshot(company);
 
-        assertThat(company.getCorporateCash()).isEqualTo(openingCash - 8_100_000_000L);
-        assertThat(active.permanentCapacity()).isEqualTo(400_000L);
-        assertThat(active.reserveCapacity()).isEqualTo(200_000L);
-        assertThat(active.totalCapacity()).isEqualTo(600_000L);
+        assertThat(company.getCorporateCash()).isEqualTo(openingCash - 5_850_000_000L);
+        assertThat(active.permanentCapacity()).isEqualTo(500_000L);
+        assertThat(active.reserveCapacity()).isEqualTo(250_000L);
+        assertThat(active.totalCapacity()).isEqualTo(750_000L);
         assertThat(active.reserveRemainingDays()).isEqualTo(30);
         assertThat(infrastructureService.purchaseReserveCapacity(player.getId(), 10))
                 .contains("활성 예비용량");

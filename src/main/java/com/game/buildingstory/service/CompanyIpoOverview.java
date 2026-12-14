@@ -39,6 +39,12 @@ public record CompanyIpoOverview(
         return status == CompanyListingStatus.LISTED;
     }
 
+    public boolean strategyFinanceAvailable() {
+        return qualification.checks().stream()
+                .filter(check -> check.requirement() == CompanyIpoRequirement.STRATEGY_FINANCE)
+                .anyMatch(check -> check.currentValue() > 0);
+    }
+
     public record OfferOption(
             int percent,
             long newShares,

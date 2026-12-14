@@ -34,6 +34,12 @@ public class ListedCompanyValuationService {
         this.stockCatalog = stockCatalog;
     }
 
+    public java.util.Set<String> existingSnapshotKeys(Player player) {
+        return snapshotRepository.findByListedCompany_Player(player).stream()
+                .map(s -> s.getListedCompany().getStockKey() + ":" + s.getFiscalPeriodIndex())
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
     public ListedCompanyValuationSnapshot refresh(Player player, ListedCompany company, int fiscalPeriodIndex, boolean baseline) {
         Optional<ListedCompanyValuationSnapshot> existing =
                 snapshotRepository.findByListedCompanyAndFiscalPeriodIndex(company, fiscalPeriodIndex);

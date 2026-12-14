@@ -522,6 +522,11 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.Map<String, Integer> cityMarketIndexPointsByCity(Player player) {
+        return cityMarketIndexService.indexPointsByCity(player);
+    }
+
+    @Transactional(readOnly = true)
     public int cityMarketIndexPoints(Player player, String city) {
         return cityMarketIndexService.indexPoints(player, city);
     }
@@ -825,6 +830,11 @@ public class GameService {
         return sellStockResult(playerId, stockKey, quantity, 0L);
     }
 
+    @Transactional(readOnly = true)
+    public StockService.StockOrderPreview stockOrderPreview(Player player, String side, String stockKey, long quantity) {
+        return stockService.orderPreview(player, side, stockKey, quantity);
+    }
+
     @Transactional
     public StockOrderResult orderStock(long playerId, String side, String stockKey, long quantity,
                                        long expectedPrice) {
@@ -832,8 +842,11 @@ public class GameService {
         if (!player.isStockContentUnlocked()) {
             return stockOrderFailure("주식 미개방", expectedPrice, quantity);
         }
-        stockService.ensureMarketInitialized(player);
         long currentPrice = stockService.currentPriceForKey(player, stockKey);
+        if (currentPrice <= 0) {
+            stockService.ensureMarketInitialized(player);
+            currentPrice = stockService.currentPriceForKey(player, stockKey);
+        }
         if (currentPrice <= 0) {
             return stockOrderFailure("현재 거래할 수 없는 종목입니다.", expectedPrice, quantity);
         }
@@ -1065,6 +1078,21 @@ public class GameService {
     public void dismissSecretaryOffer(long playerId, String secretaryKey) {
         Player player = playerRepository.findById(playerId).orElseThrow();
         player.dismissSecretaryOffer(secretaryKey);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Set<String> ownedLuxuryItemKeys(Player player) {
+        return shopService.ownedLuxuryItemKeys(player);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Integer> ownedGiftQuantitiesByKey(Player player) {
+        return shopService.ownedGiftQuantitiesByKey(player);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Integer> purchaseCooldownDaysLeftByKey(Player player) {
+        return buildingTradeService.purchaseCooldownDaysLeftByKey(player);
     }
 
     @Transactional

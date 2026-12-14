@@ -133,6 +133,14 @@ public class CompanyExternalEventService {
         return activeEvents(company, Math.max(1, company.getMarketMonthsProcessed()));
     }
 
+    public String title(String catalogKey) {
+        return CATALOG.stream()
+                .filter(spec -> spec.key().equals(catalogKey))
+                .map(EventSpec::title)
+                .findFirst()
+                .orElse("시장 이슈");
+    }
+
     public double marketGrowthMultiplier(PlayerCompany company, int marketMonth) {
         return multiplier(company, marketMonth, "market-adoption", 1.15)
                 * multiplier(company, marketMonth, "market-fatigue", 0.85);
@@ -375,7 +383,9 @@ public class CompanyExternalEventService {
     }
 
     private List<CompanyExternalEvent> activeEvents(PlayerCompany company, int month) {
-        return eventRepository.findByCompanyOrderByStartMarketMonthDescIdDesc(company).stream()
+        return CompanyReadCache.forCompany(company.getId(), "externalEventsAll",
+                        () -> eventRepository.findByCompanyOrderByStartMarketMonthDescIdDesc(company))
+                .stream()
                 .filter(event -> event.isActiveAt(month))
                 .toList();
     }

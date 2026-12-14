@@ -67,13 +67,15 @@ public class CompanyIpoService {
      */
     @Transactional(readOnly = true)
     public CompanyIpoOverview overview(PlayerCompany company) {
-        CompanyListing listing = listingRepository.findByCompany(company).orElse(null);
+        CompanyListing listing = CompanyReadCache.forCompany(company.getId(), "listing",
+                () -> listingRepository.findByCompany(company)).orElse(null);
         boolean activeApplication = listing != null
                 && listing.getStatus() != CompanyListingStatus.CANCELLED;
         CompanyIpoQualification qualification = activeApplication
                 ? qualificationService.evaluateForFinalReview(company)
                 : qualificationService.evaluate(company);
-        long valuation = valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company)
+        long valuation = CompanyReadCache.forCompany(company.getId(), "latestValuation",
+                        () -> valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company))
                 .map(snapshot -> snapshot.getEnterpriseValue())
                 .orElse(0L);
         List<CompanyIpoOverview.OfferOption> options = valuation <= 0
@@ -105,6 +107,145 @@ public class CompanyIpoService {
                 workCapacityAvailable,
                 options
         );
+    }
+
+    public record ListedCapitalActionSnapshot(
+            long currentPrice,
+            long buyback2Shares,
+            long buyback2Cost,
+            double buyback2AfterOwnership,
+            boolean buyback2Available,
+            long blockDeal5Shares,
+            long blockDeal5Price,
+            long blockDeal5Proceeds,
+            double blockDeal5AfterOwnership,
+            boolean blockDeal5Available
+    ) {
+    }
+
+    @Transactional(readOnly = true)
+    public ListedCapitalActionSnapshot listedCapitalActions(PlayerCompany company) {
+        CompanyListing listing = listingRepository.findByCompany(company).orElse(null);
+        if (listing == null || listing.getStatus() != CompanyListingStatus.LISTED) {
+            return null;
+        }
+        long currentPrice = currentListedPrice(company.getPlayer(), listing);
+        ListedCompany listed = listedCompanyRepository.findByPlayerAndStockKey(company.getPlayer(), listing.getStockKey()).orElse(null);
+        long marketShares = listed == null ? Math.max(0L, company.getIssuedShares() - company.getPlayerShares()) : listed.getMarketParticipantShares();
+        long buybackShares = Math.min(company.getIssuedShares() * 2L / 100L, marketShares);
+        long buybackCost = buybackShares > 0 ? Math.multiplyExact(buybackShares, currentPrice) : 0L;
+        long issuedAfterBuyback = Math.max(1L, company.getIssuedShares() - buybackShares);
+        double buybackAfterOwnership = company.getPlayerShares() * 100.0 / issuedAfterBuyback;
+        boolean buybackAvailable = !company.isOperationsSuspended() && buybackShares > 0 && company.getCorporateCash() >= buybackCost;
+
+        long blockShares = company.getIssuedShares() * 5L / 100L;
+        long dealPrice = Math.max(1_000L, currentPrice * 95L / 100L);
+        long blockProceeds = blockShares > 0 ? Math.multiplyExact(blockShares, dealPrice) : 0L;
+        long playerAfterBlock = Math.max(0L, company.getPlayerShares() - blockShares);
+        double blockAfterOwnership = playerAfterBlock * 100.0 / Math.max(1L, company.getIssuedShares());
+        boolean blockAvailable = !company.isOperationsSuspended()
+                && blockShares > 0
+                && company.getPlayerShares() >= blockShares
+                && (listed == null || listed.getFounderShares() >= blockShares)
+                && CompanyIpoPolicy.preservesMinimumPlayerOwnership(playerAfterBlock, company.getIssuedShares());
+
+        return new ListedCapitalActionSnapshot(
+                currentPrice,
+                buybackShares,
+                buybackCost,
+                buybackAfterOwnership,
+                buybackAvailable,
+                blockShares,
+                dealPrice,
+                blockProceeds,
+                blockAfterOwnership,
+                blockAvailable
+        );
+    }
+
+    @Transactional
+    public String buybackShares(long playerId, int percent) {
+        if (percent != 2 && percent != 5) {
+            return "자사주 매입 비율은 2% 또는 5%만 가능합니다.";
+        }
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null || company.isOperationsSuspended()) {
+            return "정상 운영 중인 상장 기업만 자사주를 매입할 수 있습니다.";
+        }
+        CompanyListing listing = listingRepository.findByCompany(company).orElse(null);
+        if (listing == null || listing.getStatus() != CompanyListingStatus.LISTED) {
+            return "상장 완료된 기업만 자사주를 매입할 수 있습니다.";
+        }
+        ListedCompany listed = listedCompanyRepository.findByPlayerAndStockKey(player, listing.getStockKey()).orElse(null);
+        if (listed == null) {
+            return "상장 주식 정보를 찾을 수 없습니다.";
+        }
+        long shares = Math.min(company.getIssuedShares() * percent / 100L, listed.getMarketParticipantShares());
+        if (shares <= 0) {
+            return "매입 가능한 시장 유통 주식이 없습니다.";
+        }
+        long currentPrice = currentListedPrice(player, listing);
+        long cost = Math.multiplyExact(shares, currentPrice);
+        if (!cashLedgerService.withdraw(
+                company,
+                "ipo-buyback:" + player.getElapsedDays() + ":" + shares + ":" + company.getIssuedShares(),
+                CompanyCashFlowType.FINANCING,
+                "자사주 매입·소각",
+                cost)) {
+            return "자사주 매입 법인현금 부족 · 필요 " + String.format("%,d원", cost);
+        }
+        if (!listed.cancelMarketShares(shares)) {
+            throw new IllegalStateException("상장사 시장 유통 주식 소각 실패");
+        }
+        company.cancelMarketShares(shares);
+        return String.format("자사주 %,d주 매입·소각 완료 · 창업자 지분 %.1f%%", shares, company.getPlayerOwnershipPercent());
+    }
+
+    @Transactional
+    public String sellBlockDeal(long playerId, int percent) {
+        if (percent != 5 && percent != 10) {
+            return "구주 블록딜 비율은 5% 또는 10%만 가능합니다.";
+        }
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null || company.isOperationsSuspended()) {
+            return "정상 운영 중인 상장 기업만 구주 블록딜을 진행할 수 있습니다.";
+        }
+        CompanyListing listing = listingRepository.findByCompany(company).orElse(null);
+        if (listing == null || listing.getStatus() != CompanyListingStatus.LISTED) {
+            return "상장 완료된 기업만 구주 블록딜을 진행할 수 있습니다.";
+        }
+        ListedCompany listed = listedCompanyRepository.findByPlayerAndStockKey(player, listing.getStockKey()).orElse(null);
+        if (listed == null) {
+            return "상장 주식 정보를 찾을 수 없습니다.";
+        }
+        long shares = company.getIssuedShares() * percent / 100L;
+        if (shares <= 0 || company.getPlayerShares() < shares || listed.getFounderShares() < shares) {
+            return "매각할 수 있는 창업자 보유 지분이 부족합니다.";
+        }
+        long remainingPlayerShares = company.getPlayerShares() - shares;
+        if (!CompanyIpoPolicy.preservesMinimumPlayerOwnership(remainingPlayerShares, company.getIssuedShares())) {
+            return "구주 매각 후에도 창업자 지분은 20% 이상 유지해야 합니다.";
+        }
+        long currentPrice = currentListedPrice(player, listing);
+        long dealPrice = Math.max(1_000L, currentPrice * 95L / 100L);
+        long proceeds = Math.multiplyExact(shares, dealPrice);
+        if (!listed.transferFounderSharesToMarket(shares)) {
+            throw new IllegalStateException("상장사 창업자 지분 이전 실패");
+        }
+        company.sellPlayerShares(shares);
+        player.addCash(proceeds);
+        return String.format("구주 블록딜 %,d주 매각 완료 · 개인 현금 +%,d원 · 남은 지분 %.1f%%",
+                shares, proceeds, company.getPlayerOwnershipPercent());
+    }
+
+    private long currentListedPrice(Player player, CompanyListing listing) {
+        return priceHistoryRepository
+                .findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, listing.getStockKey())
+                .map(StockPriceHistory::getClosePrice)
+                .filter(price -> price > 0)
+                .orElse(Math.max(1_000L, listing.getOfferPrice()));
     }
 
     private CompanyIpoOverview.OfferOption offerOption(

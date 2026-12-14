@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="phone" th:if="${gamePhone != null}">
+
+    <!-- 닫힌 상태 미니 푸시 프리뷰 (방해금지 OFF일 때 3.5초 스르륵 표시) -->
+    <button type="button"
+            class="game-phone-push"
+            data-phone-push-preview
+            th:if="${gamePhone.pushPreviewTitle != null}"
+            th:attr="data-push-app=${gamePhone.pushPreviewApp},data-push-tab=${gamePhone.pushPreviewTab},data-push-key=${gamePhone.pushPreviewTitle}"
+            hidden>
+        <span class="game-phone-push-icon">📱</span>
+        <span class="game-phone-push-body">
+            <strong th:text="${gamePhone.pushPreviewTitle}">알림</strong>
+            <small th:text="${gamePhone.pushPreviewSub}">내용</small>
+        </span>
+    </button>
+
+    <!-- 우측 하단 플로팅 스마트폰 버튼 -->
+    <button type="button"
+            class="company-phone-fab"
+            data-company-phone-open
+            aria-label="스마트폰 열기">
+        <span class="company-phone-fab-icon" aria-hidden="true">📱</span>
+        <span class="company-phone-fab-label" th:text="${gamePhone.companyOperational ? 'CEO 폰' : '내 폰'}">내 폰</span>
+        <em class="company-phone-fab-badge"
+            th:if="${gamePhone.unreadBadgeCount > 0}"
+            th:text="${gamePhone.unreadBadgeCount}">2</em>
+    </button>
+
+    <!-- 전 화면 공통 드래그 가능 실물 스마트폰 베젤 -->
+    <aside class="company-phone-shell"
+           data-company-phone-shell
+           data-phone-skin="midnight"
+           th:attr="data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational}"
+           hidden
+           aria-label="스마트폰">
+        <div class="company-phone-bezel">
+            <!-- 상단 상태바 (드래그 핸들) + 다이나믹 아일랜드 -->
+            <div class="company-phone-statusbar" data-phone-drag-handle title="드래그해서 스마트폰 위치 이동">
+                <span class="company-phone-time" data-phone-clock th:text="${gamePhone.clockText}">오전 9:41</span>
+                <span class="company-phone-island" aria-hidden="true"></span>
+                <span class="company-phone-sysicons" aria-hidden="true">
+                    <span class="sig-bars"><i></i><i></i><i></i><i></i></span>
+                    <span class="sig-bat"><b></b></span>
+                </span>
+            </div>
+
+            <!-- 앱 헤더 (홈 화면에서는 숨김, 앱 내부에서 표시 · 드래그 가능) -->
+            <header class="company-phone-appbar" data-phone-appbar data-phone-drag-handle hidden>
+                <button type="button" class="company-phone-back" data-phone-go-home aria-label="홈 화면으로">‹</button>
+                <div class="company-phone-title">
+                    <img class="company-phone-header-avatar"
+                         th:if="${gamePhone.headerAvatarPath != null and !gamePhone.headerAvatarPath.isBlank()}"
+                         th:src="${gamePhone.headerAvatarPath}"
+                         alt="비서실">
+                    <span class="company-phone-header-emoji"
+                          th:if="${gamePhone.headerAvatarPath == null or gamePhone.headerAvatarPath.isBlank()}"
+                          aria-hidden="true">📱</span>
+                    <strong data-phone-header-title th:text="${gamePhone.chatTitle}">비서실 단체방</strong>
+                    <span class="company-phone-chevron">›</span>
+                </div>
+                <button type="button" class="company-phone-call-icon" data-company-phone-close title="스마트폰 닫기" aria-label="닫기">✕</button>
+            </header>
+
+            <!-- 스마트폰 화면 본문 -->
+            <div class="company-phone-screen">
+
+                <!-- ═══ 홈 화면 (시계 · 날짜 · 오늘 브리핑 위젯 · 앱 아이콘 그리드 · 하단 독) ═══ -->
+                <section class="company-phone-app company-phone-home" data-phone-app="home">
+                    <div class="phone-home-top">
+                        <span class="phone-home-stage-pill" th:text="${gamePhone.stageLabel}">부동산 · 투자 모드</span>
+                        <button type="button" class="phone-home-close-btn" data-company-phone-close aria-label="닫기">✕</button>
+                    </div>
+                    <div class="phone-home-clock-block">
+                        <strong class="phone-home-clock" data-phone-clock th:text="${gamePhone.clockText}">오전 9:41</strong>
+                        <span class="phone-home-date" data-phone-home-date th:text="${gamePhone.dateWeatherText}">1년 4월 19일 · 봄 · ☀️ 맑음</span>
+                    </div>
+
+                    <!-- 오늘 브리핑 위젯 카드 -->
+                    <div class="phone-home-widget">
+                        <header>
+                            <strong>오늘</strong>
+                            <small data-phone-widget-date th:text="${player.currentDateText}">1년 4월 19일</small>
+                        </header>
+                        <div class="phone-home-widget-list">
+                            <button type="button"
+                                    class="phone-home-widget-row"
+                                    th:each="b : ${gamePhone.todayBriefings}"
+                                    th:attr="data-phone-jump-app=${b.targetApp},data-phone-jump-tab=${b.targetTab}">
+                                <span th:text="${b.text}">브리핑 내용</span>
+                                <em th:text="${b.appLabel}">알림함</em>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4열 앱 아이콘 그리드 (추후 SNS · 주식 · 갤러리 확장 공간) -->
+                    <div class="phone-home-grid">
+                        <button type="button" class="phone-app-tile" data-phone-open-app="calendar">
+                            <span class="phone-tile-icon is-cal"><b data-phone-cal-tile-day th:text="${gamePhone.calendar.todayDay}">19</b></span>
+                            <small>캘린더</small>
+                        </button>
+                        <button type="button" class="phone-app-tile" data-phone-open-app="wallet">
+                            <span class="phone-tile-icon is-orange">💳</span>
+                            <small>내 지갑</small>
+                        </button>
+                        <button type="button" class="phone-app-tile" data-phone-open-app="showcase">
+                            <span class="phone-tile-icon is-gold">🏆</span>
+                            <small>쇼케이스</small>
+                        </button>
+                        <button type="button" class="phone-app-tile" data-phone-open-app="settings">
+                            <span class="phone-tile-icon is-slate">⚙️</span>
+                            <small>설정·스킨</small>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- ═══ 앱 1: 시점별 단체방 ═══ -->
+                <section class="company-phone-app" data-phone-app="chat" hidden>
+                    <div class="company-phone-topic-bar" th:if="${gamePhone.memberCount > 0}">
+                        <span class="company-phone-topic-pill" data-phone-topic-label
+                              th:text="${!#lists.isEmpty(gamePhone.chatThreads) ? gamePhone.chatThreads[0].topicTag : '단체방'}">단체방</span>
+                        <button type="button" class="company-phone-next-btn"
+                                th:if="${#lists.size(gamePhone.chatThreads) > 1}"
+                                data-phone-thread-next>다른 대화 →</button>
+                    </div>
+                    <div class="company-phone-chat-scroll" data-phone-chat-scroll>
+                        <div class="company-phone-welcome-area" data-phone-welcome-area></div>
+                        <div class="company-phone-empty" th:if="${gamePhone.memberCount == 0}">
+                            <span>💬</span>
+                            <strong>아직 초대된 비서가 없습니다</strong>
+                            <p>상점 · 비서실에서 첫 비서를 고용하면 부동산·투자 단체방이 열리고 실시간 브리핑과 대화를 나눌 수 있습니다.</p>
+                        </div>
+                        <div class="company-phone-thread"
+                             th:each="thread, stat : ${gamePhone.chatThreads}"
+                             th:attr="data-phone-thread-index=${stat.index},data-phone-thread-topic=${thread.topicTag}"
+                             th:hidden="${stat.index != 0}">
+                            <article class="company-phone-msg" th:each="m : ${thread.messages}">
+                                <img class="company-phone-msg-avatar" th:src="${m.avatarPath}" th:alt="${m.speakerName}">
+                                <div class="company-phone-msg-body">
+                                    <div class="company-phone-msg-meta">
+                                        <strong th:text="${m.speakerName}">비서</strong>
+                                        <span th:text="${m.speakerRole}">담당</span>
+                                    </div>
+                                    <div class="company-phone-bubble-row">
+                                        <p class="company-phone-bubble" th:text="${m.text}">대화 내용</p>
+                                        <time th:text="${m.timeText}">10:12</time>
+                                    </div>
+                                </div>
+                            </article>
+                        </div>
+                        <div class="company-phone-live-replies" data-phone-live-replies></div>
+                        <div hidden data-phone-sec-roster>
+                            <i th:each="entry : ${gamePhone.secretaryNames}"
+                               th:attr="data-sec-key=${entry.key},data-sec-name=${entry.value},data-sec-avatar=${gamePhone.secretaryAvatars[entry.key]},data-sec-role=${gamePhone.secretaryRoles[entry.key]}"></i>
+                        </div>
+                    </div>
+                    <div class="company-phone-quick-replies" th:if="${gamePhone.memberCount > 0}">
+                        <button type="button" class="is-practical" data-phone-ceo-reply="URGENT">급한 일 보고해줘 📋</button>
+                        <button type="button" class="is-practical" data-phone-ceo-reply="ASSETS">오늘 자산 요약 📊</button>
+                        <button type="button" data-phone-ceo-reply="COFFEE">수고했어 ☕</button>
+                        <button type="button" data-phone-ceo-reply="DINNER">회식 쏜다 🍖</button>
+                    </div>
+                </section>
+
+                <!-- ═══ 앱 2: 알림함 (부동산 / 주식 / 기업 3탭 + 마지막 탭 기억) ═══ -->
+                <section class="company-phone-app" data-phone-app="approvals" hidden>
+                    <div class="phone-alert-tabs" role="tablist" aria-label="알림 분류">
+                        <button type="button" role="tab" class="is-active" data-phone-alert-tab="realestate">
+                            부동산 <em th:if="${!#lists.isEmpty(gamePhone.realEstateAlerts)}" th:text="${#lists.size(gamePhone.realEstateAlerts)}">1</em>
+                        </button>
+                        <button type="button" role="tab" data-phone-alert-tab="stock">
+                            주식 <em th:if="${!#lists.isEmpty(gamePhone.stockAlerts)}" th:text="${#lists.size(gamePhone.stockAlerts)}">1</em>
+                        </button>
+                        <button type="button" role="tab" data-phone-alert-tab="company">
+                            기업 <em th:if="${!#lists.isEmpty(gamePhone.quickApprovals)}" th:text="${#lists.size(gamePhone.quickApprovals)}">1</em>
+                        </button>
+                    </div>
+
+                    <!-- 탭 A: 부동산 소식 -->
+                    <div class="phone-alert-pane" data-phone-alert-pane="realestate">
+                        <div class="company-phone-empty" th:if="${#lists.isEmpty(gamePhone.realEstateAlerts)}">
+                            <span>🏢</span>
+                            <strong>새로운 부동산 속보가 없습니다.</strong>
+                            <small>급매·재개발·특별임대 제안이 오면 여기에 표시됩니다.</small>
+                        </div>
+                        <div class="company-phone-card-list" th:unless="${#lists.isEmpty(gamePhone.realEstateAlerts)}">
+                            <article class="company-phone-card" th:each="al : ${gamePhone.realEstateAlerts}">
+                                <div class="company-phone-card-top">
+                                    <span class="company-phone-pill" th:text="${al.badge}">부동산</span>
+                                </div>
+                                <p th:text="${al.title}">속보</p>
+                                <form th:if="${al.city != null}" method="post" action="/city">
+                                    <input type="hidden" name="city" th:value="${al.city}">
+                                    <button type="submit" class="company-phone-action-btn secondary" th:text="${al.city + ' 바로가기 →'}">도시 이동</button>
+                                </form>
+                                <a th:if="${al.city == null}" class="company-phone-action-btn secondary" th:href="${al.href}">부동산 화면 보기 →</a>
+                            </article>
+                        </div>
+                    </div>
+
+                    <!-- 탭 B: 주식 소식 -->
+                    <div class="phone-alert-pane" data-phone-alert-pane="stock" hidden>
+                        <div class="company-phone-empty" th:if="${#lists.isEmpty(gamePhone.stockAlerts)}">
+                            <span>📈</span>
+                            <strong>새로운 주식 속보가 없습니다.</strong>
+                            <small>보유주 급등락·공모주 청약·예약주문 소식이 여기 모입니다.</small>
+                        </div>
+                        <div class="company-phone-card-list" th:unless="${#lists.isEmpty(gamePhone.stockAlerts)}">
+                            <article class="company-phone-card" th:each="al : ${gamePhone.stockAlerts}">
+                                <div class="company-phone-card-top">
+                                    <span class="company-phone-pill" th:text="${al.badge}">주식</span>
+                                </div>
+                                <p th:text="${al.title}">속보</p>
+                                <a class="company-phone-action-btn secondary" href="/main?view=stocks">주식시장 보기 →</a>
+                            </article>
+                        </div>
+                    </div>
+
+                    <!-- 탭 C: 기업 빠른 결재함 -->
+                    <div class="phone-alert-pane" data-phone-alert-pane="company" hidden>
+                        <div class="company-phone-empty" th:if="${!gamePhone.companyOperational}">
+                            <span>🏭</span>
+                            <strong>기업 설립 후 결재함이 열립니다.</strong>
+                            <small>기업을 운영하면 과부하 증원·차환·딜레마·주총 결재를 원클릭으로 처리할 수 있어요.</small>
+                        </div>
+                        <div class="company-phone-empty" th:if="${gamePhone.companyOperational and #lists.isEmpty(gamePhone.quickApprovals)}">
+                            <span>✨</span>
+                            <strong>지금 대기 중인 긴급 기업 결재가 없습니다.</strong>
+                            <small>회사가 안정적으로 굴러가고 있어요!</small>
+                        </div>
+                        <div class="company-phone-card-list" th:if="${gamePhone.companyOperational and !#lists.isEmpty(gamePhone.quickApprovals)}">
+                            <article class="company-phone-card" th:each="item : ${gamePhone.quickApprovals}">
+                                <div class="company-phone-card-top">
+                                    <span class="company-phone-pill" th:text="${item.badge}">결재</span>
+                                    <strong th:text="${item.title}">안건명</strong>
+                                </div>
+                                <p th:text="${item.detail}">상세</p>
+                                <form th:if="${item.kind == 'post'}" method="post" th:action="${item.actionUrl}">
+                                    <input type="hidden" th:if="${item.paramName1 != null}" th:name="${item.paramName1}" th:value="${item.paramValue1}">
+                                    <input type="hidden" th:if="${item.paramName2 != null}" th:name="${item.paramName2}" th:value="${item.paramValue2}">
+                                    <button type="submit" class="company-phone-action-btn" th:text="${item.actionLabel}">바로 결재 ✔</button>
+                                </form>
+                                <button th:if="${item.kind == 'dilemma'}" type="button" class="company-phone-action-btn"
+                                        data-company-dilemma-open data-company-phone-close-on-click
+                                        th:text="${item.actionLabel}">안건 열기</button>
+                                <button th:if="${item.kind == 'nav'}" type="button" class="company-phone-action-btn secondary"
+                                        th:attr="data-company-nav-target=${item.navTarget}"
+                                        data-company-phone-close-on-click
+                                        th:text="${item.actionLabel}">이동 →</button>
+                            </article>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ 앱 3: 시점별 인터뷰 ═══ -->
+                <section class="company-phone-app" data-phone-app="interview" hidden>
+                    <div class="company-phone-press-head">
+                        <span class="company-phone-pill is-live" th:text="${gamePhone.pressInterview.companyMode ? 'LIVE PRESS' : 'SPECIAL INTERVIEW'}">LIVE PRESS</span>
+                        <strong th:text="${gamePhone.pressInterview.headline}">속보 헤드라인</strong>
+                        <p th:text="${gamePhone.pressInterview.reporterQuestion}">기자 질문</p>
+                    </div>
+                    <div class="company-phone-empty" th:if="${gamePhone.pressInterview.companyMode and !gamePhone.pressInterview.available}">
+                        <span>🎙️</span>
+                        <strong>이번 달 기자 인터뷰를 완료했습니다.</strong>
+                        <small>다음 달 새로운 라이벌 도발·언론 질의가 도착합니다.</small>
+                    </div>
+                    <div class="company-phone-card-list" th:if="${gamePhone.pressInterview.companyMode and gamePhone.pressInterview.available}">
+                        <form class="company-phone-press-choice"
+                              th:each="ch : ${gamePhone.pressInterview.choices}"
+                              method="post" action="/companies/phone/press-interview">
+                            <input type="hidden" name="stanceKey" th:value="${ch.key}">
+                            <strong th:text="${ch.label}">대응 기조</strong>
+                            <p th:text="${ch.quote}">멘트</p>
+                            <small th:text="${ch.effectHint}">효과</small>
+                            <button type="submit" class="company-phone-action-btn">이 멘트로 공식 인터뷰 →</button>
+                        </form>
+                    </div>
+                    <div class="company-phone-card-list" th:if="${!gamePhone.pressInterview.companyMode}">
+                        <div class="company-phone-press-choice" th:each="ch : ${gamePhone.pressInterview.choices}">
+                            <strong th:text="${ch.label}">대응</strong>
+                            <p th:text="${ch.quote}">멘트</p>
+                            <small th:text="${ch.effectHint}">안내</small>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ 앱 4: 시점별 성과 쇼케이스 ═══ -->
+                <section class="company-phone-app" data-phone-app="showcase" hidden>
+                    <div class="company-phone-app-intro">
+                        <strong th:text="${gamePhone.companyOperational ? '기업 성과 쇼케이스' : '건물주 · 투자 쇼케이스'}">성과 쇼케이스</strong>
+                        <small>주요 마일스톤 달성 현황과 비서의 축하 코멘트가 기록됩니다.</small>
+                    </div>
+                    <div class="company-phone-showcase-list">
+                        <article class="company-phone-showcase"
+                                 th:each="sc : ${gamePhone.showcases}"
+                                 th:classappend="${sc.achieved} ? ' is-done' : ''">
+                            <div class="company-phone-card-top">
+                                <span class="company-phone-pill" th:text="${sc.badge}">MODEL</span>
+                                <strong th:text="${sc.title}">성과</strong>
+                                <em th:text="${sc.achieved ? '달성 ✔' : '진행 중'}">진행 중</em>
+                            </div>
+                            <div class="company-phone-showcase-metric" th:text="${sc.metric}">지표</div>
+                            <p th:text="${sc.chiefComment}">코멘트</p>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- ═══ 앱 5: 원터치 자산 지갑 & 뷰 점프 ═══ -->
+                <section class="company-phone-app" data-phone-app="wallet" hidden>
+                    <div class="company-phone-app-intro">
+                        <strong>원터치 자산 지갑</strong>
+                        <small>어느 화면에서든 내 자산을 확인하고 바로 이동할 수 있습니다.</small>
+                    </div>
+                    <div class="company-phone-card-list">
+                        <a class="phone-wallet-card" th:each="w : ${gamePhone.walletItems}" th:href="${w.href}">
+                            <div>
+                                <span th:text="${w.label}">항목</span>
+                                <strong th:text="${w.value}">0원</strong>
+                            </div>
+                            <small th:text="${w.sub}">설명</small>
+                        </a>
+                    </div>
+                </section>
+
+                <!-- ═══ 앱 7: 캘린더 (월간 미니 달력 + D-Day 타임라인) ═══ -->
+                <section class="company-phone-app" data-phone-app="calendar" hidden>
+                    <div class="phone-cal-header">
+                        <strong data-phone-cal-month th:text="${gamePhone.calendar.monthTitle}">1년 4월</strong>
+                        <small data-phone-cal-today th:text="${'오늘 ' + gamePhone.calendar.todayDay + '일'}">오늘 19일</small>
+                    </div>
+                    <div class="phone-cal-grid" aria-label="월간 미니 달력">
+                        <span class="phone-cal-dow is-sun">일</span>
+                        <span class="phone-cal-dow">월</span>
+                        <span class="phone-cal-dow">화</span>
+                        <span class="phone-cal-dow">수</span>
+                        <span class="phone-cal-dow">목</span>
+                        <span class="phone-cal-dow">금</span>
+                        <span class="phone-cal-dow is-sat">토</span>
+                        <span class="phone-cal-cell"
+                              th:each="cell : ${gamePhone.calendar.days}"
+                              th:classappend="${(cell.blank ? ' is-blank' : '') + (cell.today ? ' is-today' : '') + (cell.hasEvent ? ' has-event' : '')}"
+                              th:attr="data-phone-cal-day=${cell.blank ? null : cell.day},title=${cell.hasEvent ? cell.markerTitle : null}">
+                            <b th:if="${!cell.blank}" th:text="${cell.day}">1</b>
+                            <i th:if="${cell.hasEvent}"></i>
+                        </span>
+                    </div>
+                    <div class="phone-cal-legend">
+                        <span>● 정산·일정 표시일 (마우스를 올리면 상세 확인)</span>
+                    </div>
+                    <div class="company-phone-card-list">
+                        <a class="phone-cal-event" th:each="ev : ${gamePhone.calendar.events}" th:href="${ev.href}">
+                            <div class="company-phone-card-top">
+                                <span class="company-phone-pill" th:text="${ev.category}">정산</span>
+                                <strong th:text="${ev.title}">일정명</strong>
+                                <em class="phone-cal-dday" th:classappend="' is-' + ${ev.tone}" th:text="${ev.ddayLabel}">D-3</em>
+                            </div>
+                            <p th:text="${ev.detail}">설명</p>
+                        </a>
+                    </div>
+                </section>
+
+                <!-- ═══ 앱 6: 폰 설정 · 방해금지 · 케이스 스킨 ═══ -->
+                <section class="company-phone-app" data-phone-app="settings" hidden>
+                    <div class="company-phone-app-intro">
+                        <strong>스마트폰 설정 &amp; 케이스 스킨</strong>
+                        <small>알림 푸시와 자산 등급에 따라 해금되는 베젤 스킨을 설정하세요.</small>
+                    </div>
+                    <div class="company-phone-card">
+                        <div class="company-phone-card-top">
+                            <strong>🌙 방해금지 모드 (푸시/효과음 끄기)</strong>
+                            <button type="button" class="phone-toggle-btn" data-phone-dnd-toggle>OFF</button>
+                        </div>
+                        <p>켜두면 폰이 닫혀 있을 때 미니 푸시 프리뷰가 뜨지 않습니다.</p>
+                    </div>
+                    <div class="company-phone-card">
+                        <div class="company-phone-card-top">
+                            <strong>📱 위치 초기화</strong>
+                            <button type="button" class="phone-toggle-btn" data-phone-reset-pos>기본 위치</button>
+                        </div>
+                        <p>드래그로 옮긴 스마트폰을 우측 하단 기본 위치로 되돌립니다.</p>
+                    </div>
+                    <div class="phone-skin-grid">
+                        <button type="button"
+                                class="phone-skin-card"
+                                th:each="sk : ${gamePhone.skins}"
+                                th:disabled="${!sk.unlocked}"
+                                th:attr="data-phone-skin-pick=${sk.key}">
+                            <i class="phone-skin-swatch" th:classappend="' is-' + ${sk.key}"></i>
+                            <strong th:text="${sk.name}">스킨</strong>
+                            <small th:text="${sk.unlocked ? '적용 가능' : sk.conditionText}">조건</small>
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 하단 스마트폰 글래스 앱 독 -->
+            <nav class="company-phone-dock" aria-label="스마트폰 주요 앱">
+                <button type="button" data-phone-dock-btn="chat">
+                    <span class="dock-ico is-green">💬</span><small>단체방</small>
+                </button>
+                <button type="button" data-phone-dock-btn="approvals">
+                    <span class="dock-ico is-red">🔔</span><small>알림함</small>
+                    <em th:if="${gamePhone.unreadBadgeCount > 0}" th:text="${gamePhone.unreadBadgeCount}">1</em>
+                </button>
+                <button type="button" data-phone-dock-btn="interview">
+                    <span class="dock-ico is-pink">🎙️</span><small>인터뷰</small>
+                    <em th:if="${gamePhone.pressInterview.companyMode and gamePhone.pressInterview.available}">N</em>
+                </button>
+                <button type="button" data-phone-dock-btn="showcase">
+                    <span class="dock-ico is-gold">🏆</span><small>쇼케이스</small>
+                </button>
+            </nav>
+
+            <!-- 하단 홈 인디케이터 바 (클릭 시 홈 화면 복귀) -->
+            <button type="button" class="company-phone-homebar" data-phone-go-home aria-label="홈 화면으로"><span></span></button>
+        </div>
+    </aside>
+
+</th:block>
+</body>
+</html>

@@ -1168,6 +1168,93 @@ html[data-company-theme="light"] body.view-company {
     color: #fde68a; font-size: 10px;
 }
 
+/* 문자 앱: 대화 목록 + 1:1 비서 대화 */
+.phone-chat-inbox,
+.phone-chat-conversation,
+.phone-chat-group-pane,
+.phone-chat-dm-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+.phone-chat-conversation { gap: 4px; }
+.phone-chat-group-pane { gap: 10px; }
+.phone-chat-dm-pane { gap: 8px; }
+.phone-chat-inbox { overflow-y: auto; gap: 7px; padding: 2px 0 8px; }
+.phone-chat-inbox[hidden],
+.phone-chat-conversation[hidden],
+.phone-chat-group-pane[hidden],
+.phone-chat-dm-pane[hidden],
+.is-chat-continue[hidden] { display: none; }
+.phone-chat-inbox-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 4px 4px 2px;
+}
+.phone-chat-inbox-head strong { font-size: 15px; }
+.phone-chat-inbox-head small { color: var(--phone-muted); font-size: 9.5px; }
+.phone-chat-inbox-row {
+    display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px;
+    background: var(--phone-surface); color: var(--phone-text); cursor: pointer;
+    text-align: left; font: inherit;
+}
+.phone-chat-inbox-row:hover { background: var(--phone-surface-2); border-color: rgba(96, 165, 250, 0.35); }
+.phone-chat-inbox-avatar {
+    display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 38px; height: 38px; border-radius: 999px; overflow: hidden;
+    background: rgba(96, 165, 250, 0.18); font-size: 18px;
+}
+.phone-chat-inbox-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 999px; }
+.phone-chat-inbox-body { display: grid; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.phone-chat-inbox-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.phone-chat-inbox-top strong { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-chat-inbox-top small { flex: 0 0 auto; color: var(--phone-muted); font-size: 9px; }
+.phone-chat-inbox-preview { color: var(--phone-muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-chat-inbox-empty { margin: 10px 4px; color: var(--phone-muted); font-size: 10px; text-align: center; }
+.phone-chat-dm-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 3px 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.phone-chat-dm-role { color: var(--phone-muted); font-size: 10px; font-weight: 700; }
+.phone-chat-dm-status {
+    font-style: normal; font-size: 9.5px; font-weight: 700;
+    padding: 2px 8px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07); color: var(--phone-muted);
+}
+.phone-chat-dm-status.is-ready {
+    background: rgba(74, 222, 128, 0.16); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.3);
+}
+.phone-chat-dm-quick { padding-top: 8px; }
+.phone-chat-dm-quick button.is-dm-briefing { grid-column: 1 / -1; }
+.phone-chat-dm-quick button:disabled { opacity: 0.55; cursor: default; }
+.phone-dm-actions {
+    display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px;
+}
+.phone-dm-action-chip {
+    padding: 4px 9px; border-radius: 999px;
+    border: 1px solid rgba(96, 165, 250, 0.42);
+    background: rgba(96, 165, 250, 0.16); color: #dbeafe;
+    font: inherit; font-size: 9.5px; font-weight: 700; cursor: pointer;
+}
+.phone-dm-action-chip:hover { background: rgba(96, 165, 250, 0.28); }
+.phone-chat-dm-empty {
+    margin: 18px 6px; padding: 14px 10px; border-radius: 12px; text-align: center;
+    background: rgba(255, 255, 255, 0.04); color: var(--phone-muted); font-size: 10.5px; line-height: 1.5;
+}
+.company-phone-header-avatar[hidden],
+.company-phone-header-emoji[hidden] { display: none; }
+.phone-chat-dm-scroll {
+    display: grid; align-content: start; gap: 10px; flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; padding: 4px 1px 8px;
+}
+.phone-chat-dm-scroll .company-phone-msg { max-width: 100%; }
+.phone-chat-dm-scroll .phone-typing-indicator {
+    justify-self: start;
+    width: fit-content;
+    max-width: 80%;
+}
+
 /* 홈 배경화면(월페이퍼) 6종 + 설정 스와치 */
 .phone-settings-section-title {
     margin: 4px 2px -2px;

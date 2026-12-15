@@ -74,3 +74,18 @@
 - `node --check src/main/resources/static/app.js` 통과
 - 성능 실측: `[PERF] SQL=129`, `[PERF-10Y] SQL=133, HTML_KB=341` (가드 140/350KB 이내)
 - 남은 P3: 신규 기능 전용 자동화 테스트 부재, HTML 341KB 여유 9KB, 실제 브라우저 시각 검증 미실시.
+
+## E2E 검수 후 7건 수정 + SQL 회수 재검수
+- F-01 계산기 overflow: `calcSafe`로 1e18 초과/NaN/Infinity 결과 차단 및 범위 초과 안내.
+- F-02 전 화면 기업 요약/SQL: `lightweightPhoneBundle`로 도시·주식에서도 동일 결재·재무 기준 적용. 회사 화면은 기존 `companyEssentialMonthlyCost`를 재사용해 SQL 121/125로 회수.
+- F-04 긴급 필터: QuickApprovalItem/AlertItem `urgent` 플래그를 서버에서 전달하고 JS가 우선 사용(딜레마 포함).
+- F-03 모바일 390px: `width:min(372px, calc(100% - 20px))`, `max-width`, 480px 이하 `right:10px`, clamp에 clientWidth/clientHeight 사용.
+- F-05 운영중단 인터뷰: `PressInterviewView.suspended` 추가, 회사 카드·인터뷰 앱에서 중단 안내와 완료 안내 분리.
+- F-06 계정 전환: 폰 열림/현재 앱 sessionStorage 키에 `phonePlayerId` 포함.
+- F-07 월세 계산기: `매입가` → `건물 가치 (자동 채움: 시장가 합계)` 라벨/안내 일치.
+
+### 재검수 결과
+- `gradlew clean test`: **452건 / 실패 0 / 에러 0**
+- `node --check src/main/resources/static/app.js`: 통과
+- `[PERF] SQL=121`, `[PERF-10Y] SQL=125, HTML_KB=341` (가드 140 / 350KB 이내)
+- 참고 P3: `1e309`(Infinity) 입력은 `calcNumber`가 0으로 처리해 NaN/∞는 없지만 overflow 전용 문구 대신 입력 안내가 나옴. 신규 수정 전용 자동화 테스트 없음. 도시/주식 SQL 실측은 별도 확인 필요.

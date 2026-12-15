@@ -70,7 +70,7 @@ public class PropertyManagementService {
     public String hire(long playerId, String city) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         if (!isFeatureVisible(player)) {
-            return "서울 해금 후 관리직원을 채용할 수 있음";
+            return handoffStatusText(player, city);
         }
         if (!buildingCatalog.cities().contains(city)) {
             return "존재하지 않는 도시";
@@ -96,14 +96,14 @@ public class PropertyManagementService {
 
     @Transactional(readOnly = true)
     public boolean isFeatureVisible(Player player) {
-        return reputationCatalog.isCityUnlocked("서울", player.getReputation(), !player.isEmployed());
+        return reputationCatalog.isCityUnlocked("서울", player.getReputation(), !player.isEmployed())
+                && companyAccessService.isUnlocked(player);
     }
 
     @Transactional(readOnly = true)
     public boolean isHandoffReady(Player player, String city) {
         if (!isFeatureVisible(player)
-                || ownedSecretaryRepository.findByPlayerOrderById(player).size() < 6
-                || !companyAccessService.isUnlocked(player)) {
+                || ownedSecretaryRepository.findByPlayerOrderById(player).size() < 6) {
             return false;
         }
         return ownedSecretaryRepository.findByPlayerAndAssignedCityOrderById(player, city).stream()
@@ -112,14 +112,14 @@ public class PropertyManagementService {
 
     @Transactional(readOnly = true)
     public String handoffStatusText(Player player, String city) {
-        if (!isFeatureVisible(player)) {
+        if (!reputationCatalog.isCityUnlocked("서울", player.getReputation(), !player.isEmployed())) {
             return "서울 해금 후 관리직원을 채용할 수 있음";
-        }
-        if (ownedSecretaryRepository.findByPlayerOrderById(player).size() < 6) {
-            return "비서 6명 고용 후 부동산 관리를 인계할 수 있음";
         }
         if (!companyAccessService.isUnlocked(player)) {
             return "기업 설립 제안을 수락한 뒤 부동산 관리를 인계할 수 있음";
+        }
+        if (ownedSecretaryRepository.findByPlayerOrderById(player).size() < 6) {
+            return "비서 6명 고용 후 부동산 관리를 인계할 수 있음";
         }
         return ownedSecretaryRepository.findByPlayerAndAssignedCityOrderById(player, city).stream()
                 .filter(secretary -> secretary.getProficiency() >= 30 && secretary.getAffinity() >= 30)

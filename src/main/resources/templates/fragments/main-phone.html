@@ -34,7 +34,7 @@
            data-company-phone-shell
            data-phone-skin="midnight"
            data-phone-wallpaper="default"
-           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational}"
+           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-phone-employed=${player.employed}"
            hidden
            aria-label="스마트폰">
         <div class="company-phone-bezel">
@@ -147,7 +147,7 @@
                     <details class="phone-sec-profiles" th:if="${!#lists.isEmpty(gamePhone.secretaryProfiles)}">
                         <summary>비서 프로필 · 대화 쿨다운</summary>
                         <div class="phone-sec-profile-list">
-                            <article class="phone-sec-profile" th:each="sp : ${gamePhone.secretaryProfiles}">
+                            <article class="phone-sec-profile" th:each="sp : ${gamePhone.secretaryProfiles}" th:attr="data-sec-key=${sp.key}">
                                 <img th:src="${sp.avatarPath}" th:alt="${sp.name}">
                                 <div>
                                     <strong th:text="${sp.name}">비서</strong>
@@ -199,7 +199,7 @@
                         <button type="button" class="is-practical" data-phone-ceo-reply="ASSETS">오늘 자산 요약 📊</button>
                         <button type="button" data-phone-ceo-reply="COFFEE">수고했어 ☕</button>
                         <button type="button" data-phone-ceo-reply="DINNER">회식 쏜다 🍖</button>
-                        <button type="button" class="is-chat-continue" th:if="${#lists.size(gamePhone.chatThreads) > 1}" data-phone-chat-continue>요즘 다들 어때? 💬</button>
+                    <button type="button" class="is-chat-continue" th:if="${gamePhone.memberCount > 0}" data-phone-chat-continue>요즘 다들 어때? 💬</button>
                     </div>
                 </section>
 
@@ -552,7 +552,7 @@
                     <span class="dock-ico is-blue">🏠</span><small>홈</small>
                 </button>
                 <button type="button" data-phone-dock-btn="chat">
-                    <span class="dock-ico is-green">💬</span><small>단체방</small>
+                    <span class="dock-ico is-green">💬</span><small>문자</small>
                 </button>
                 <button type="button" data-phone-dock-btn="approvals">
                     <span class="dock-ico is-red">🔔</span><small>알림</small>

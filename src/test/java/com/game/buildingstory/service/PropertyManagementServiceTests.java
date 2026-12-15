@@ -148,13 +148,14 @@ class PropertyManagementServiceTests {
 
         player.setReputationForTest(1_000_000);
         player.resign();
+        assertThat(propertyManagementService.isFeatureVisible(player)).isFalse();
+        assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("기업 설립 제안");
+
+        player.unlockCompanyContent();
         assertThat(propertyManagementService.isFeatureVisible(player)).isTrue();
         assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("비서 6명 고용 후");
 
         prepareSecretaries(player);
-        assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("기업 설립 제안");
-
-        player.unlockCompanyContent();
         OwnedSecretary secretary = ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, "secretary-1").orElseThrow();
         secretary.setProficiencyForTest(29);
         assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("숙련도와 호감도");

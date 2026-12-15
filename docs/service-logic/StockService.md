@@ -35,10 +35,10 @@ private static final int STOCK_UNLOCK_REPUTATION = 8_250;
 주식 기본 기능은 순자산 30억원과 평판 8,250을 함께 충족해야 개방 예약된다. 평판 8,250은 부산 4단계 해금값이다.
 
 ```java
-private static final double TRADE_FEE_RATE = 0.0025;
+private static final double TRADE_FEE_RATE = 0.003;
 ```
 
-거래 수수료 0.3%.
+거래 수수료 0.3%(원 단위 올림).
 
 ## 주요 메서드
 

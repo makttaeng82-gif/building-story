@@ -744,12 +744,19 @@ public class GameController {
     }
 
     @PostMapping("/auctions/{auctionId}/raise")
-    public String raiseAuctionBid(@PathVariable long auctionId, @RequestParam int increment, HttpSession session, RedirectAttributes redirectAttributes) {
+    public String raiseAuctionBid(
+            @PathVariable long auctionId,
+            @RequestParam int increment,
+            @RequestParam(required = false) Integer expectedRate,
+            @RequestParam(required = false) Integer expectedTurn,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        addNotice(redirectAttributes, gameService.raiseAuctionBid(playerId, auctionId, increment));
+        addNotice(redirectAttributes, gameService.raiseAuctionBid(playerId, auctionId, increment, expectedRate, expectedTurn));
         return "redirect:/main";
     }
 

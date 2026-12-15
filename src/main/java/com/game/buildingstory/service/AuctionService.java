@@ -241,6 +241,11 @@ public class AuctionService {
 
     @Transactional
     public String raiseBid(long playerId, long auctionId, int increment) {
+        return raiseBid(playerId, auctionId, increment, null, null);
+    }
+
+    @Transactional
+    public String raiseBid(long playerId, long auctionId, int increment, Integer expectedRate, Integer expectedTurn) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         AuctionEvent auction = auctionEventRepository.findById(auctionId).orElse(null);
         if (auction == null || !auction.getPlayer().getId().equals(player.getId()) || auction.getStatus() != AuctionStatus.ACTIVE) {
@@ -254,6 +259,10 @@ public class AuctionService {
         }
         if (auction.isSigningPending()) {
             return "이미 낙찰되어 서명을 기다리고 있습니다";
+        }
+        if ((expectedRate != null && auction.getCurrentRatePercent() != expectedRate)
+                || (expectedTurn != null && auction.dialogueLines().size() != expectedTurn)) {
+            return "경매 호가가 이미 갱신되었습니다. 최신 화면을 확인해 주세요";
         }
         // 도시가 꽉 찼으면 더 진행하지 않는다. 낙찰시켜 놓고 건물을 못 주는 상황을 막는다.
         if (cityIsFull(player, auction.getCity())) {

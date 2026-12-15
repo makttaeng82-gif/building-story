@@ -218,6 +218,8 @@
                 <div class="auction-dialogue-actions" th:unless="${d.signing()}">
                     <form th:each="option : ${d.raises()}" method="post" th:action="@{/auctions/{id}/raise(id=${activeAuction.id})}">
                         <input type="hidden" name="increment" th:value="${option.increment()}">
+                        <input type="hidden" name="expectedRate" th:value="${activeAuction.currentRatePercent}">
+                        <input type="hidden" name="expectedTurn" th:value="${d.lines().size()}">
                         <button type="submit" th:disabled="${d.playerTop() or d.playerOut() or !option.affordable()}">
                             <span th:text="'시장가 ' + ${option.rate()} + '% (+' + ${option.increment()} + ')'">인상</span>
                             <strong th:text="${@moneyText.format(option.total())}">금액</strong>

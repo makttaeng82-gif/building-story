@@ -735,7 +735,7 @@ public class SpecialLeaseService {
         }
         List<String> lines = switch (lease.getTenantType()) {
             case SpecialLease.TYPE_ENTERPRISE -> List.of(
-                    "안녕하세요, " + lease.getTenantName() + " " + lease.getRepresentativeLabel() + "입니다. 임원 사택으로 " + building.getName() + "을 검토 중입니다. 수리는 저희가 자체 부담하는 조건으로 월세 " + lease.getRentRatePercent() + "% · " + lease.getTermMonths() + "개월 제안드립니다.",
+                    "안녕하세요, " + lease.getTenantName() + " " + lease.getRepresentativeLabel() + "입니다. 임원 사택으로 " + withJosa(building.getName(), "을", "를") + " 검토 중입니다. 수리는 저희가 자체 부담하는 조건으로 월세 " + lease.getRentRatePercent() + "% · " + lease.getTermMonths() + "개월 제안드립니다.",
                     "반갑습니다. 태성그룹 파견 임원 숙소로 입지가 딱 맞더군요. 시설 관리·수리 부담 없이 " + lease.getTermMonths() + "개월 안정적으로 계약하고 싶습니다. 월세는 " + lease.getRentRatePercent() + "%로 맞춰 주실 수 있을까요?",
                     "본사 총무팀에서 장기 임차할 건물을 찾고 있었습니다. " + lease.getTermMonths() + "개월간 공실·수리 걱정 없이 깔끔하게 쓰겠습니다. 월세 " + lease.getRentRatePercent() + "% 조건 검토 부탁드립니다."
             );
@@ -747,10 +747,23 @@ public class SpecialLeaseService {
             default -> List.of(
                     "안녕하세요! 넥스트웨이브 랩스 " + lease.getRepresentativeLabel() + "입니다. 신규 서비스 런칭 전 합숙 공간이 급해서 시세보다 높은 월세 " + lease.getRentRatePercent() + "%를 드릴게요! 대신 인원이 좀 많아서 시설을 활발하게 쓸 것 같습니다.",
                     "반갑습니다 대표님! 투자 유치 직후라 예산은 넉넉합니다. 월세 " + lease.getRentRatePercent() + "% 프리미엄으로 " + lease.getTermMonths() + "개월 바로 계약하고 싶습니다. 야근·합숙이 잦은 점만 양해 부탁드려요!",
-                    "개발팀 전원 합숙 프로젝트라 " + building.getName() + "이 딱입니다. 월세 " + lease.getRentRatePercent() + "%로 후하게 맞춰드릴 테니 " + lease.getTermMonths() + "개월 계약 진행하시죠!"
+                    "개발팀 전원 합숙 프로젝트라 " + withJosa(building.getName(), "이", "가") + " 딱입니다. 월세 " + lease.getRentRatePercent() + "%로 후하게 맞춰드릴 테니 " + lease.getTermMonths() + "개월 계약 진행하시죠!"
             );
         };
         return lines.get(rng.nextInt(lines.size()));
+    }
+
+    private static String withJosa(String word, String withBatchim, String withoutBatchim) {
+        if (word == null || word.isBlank()) {
+            return "";
+        }
+        String trimmed = word.trim();
+        char last = trimmed.charAt(trimmed.length() - 1);
+        if (last >= 0xAC00 && last <= 0xD7A3) {
+            boolean hasBatchim = (last - 0xAC00) % 28 != 0;
+            return trimmed + (hasBatchim ? withBatchim : withoutBatchim);
+        }
+        return trimmed + withBatchim;
     }
 
     private String pickDialogue(String tenantType, String outcome, int reqRate, int reqTerm,

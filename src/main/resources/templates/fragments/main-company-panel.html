@@ -171,7 +171,7 @@
                     <div><span>연산효율</span><strong>55</strong></div><div><span>기술부채</span><strong>15</strong></div>
                 </div>
                 <p class="company-project-note">예상 유료 이용자 24만명 · 예상 월 반복매출 48억원</p>
-                <form method="post" action="/companies/tutorial/launch"><button class="company-foundation-submit" type="submit">인공지능 AI 플랫폼 정식 출시</button></form>
+                <form method="post" action="/companies/tutorial/launch"><button class="company-foundation-submit" type="submit" th:text="${playerCompany.serviceName} + ' 정식 출시'">정식 출시</button></form>
             </section>
 
             <section th:case="'LAUNCHED'">
@@ -554,7 +554,7 @@
                                     <input type="hidden" name="count" th:value="${row.recommendedHireCount}">
                                     <button type="submit" class="company-hr-board-btn"
                                             th:disabled="${playerCompany.operationsSuspended}"
-                                            th:text="'+' + ${row.recommendedHireCount} + '명 즉시 증원'">+1명 증원</button>
+                                            th:text="'+' + ${row.recommendedHireCount} + '명 채용 승인'">+1명 채용 승인</button>
                                 </form>
                                 <button type="button" class="company-hr-board-btn is-secondary"
                                         th:if="${row.recommendedHireCount == 0}"
@@ -669,14 +669,14 @@
                               data-company-quick-hire-form>
                             <input type="hidden" name="departmentType" th:value="${workforce.departmentType}">
                             <label>
-                                <span>즉시 채용 인원 (정원 자동 조정)</span>
+                                <span>채용 승인 인원 (정원 자동 조정 · 다음 달 입사)</span>
                                 <input name="count" type="number" min="1"
                                        th:max="${workforce.quickHireMax}"
                                        th:value="${workforce.recommendedHireCount > 0 ? workforce.recommendedHireCount : (workforce.quickHireMax > 0 ? 1 : 0)}"
                                        data-company-hire-input required>
                             </label>
                             <button type="submit"
-                                    th:disabled="${playerCompany.operationsSuspended || workforce.quickHireMax == 0}">즉시 채용</button>
+                                    th:disabled="${playerCompany.operationsSuspended || workforce.quickHireMax == 0}">채용 승인</button>
                         </form>
                         <div class="company-workforce-presets" th:if="${workforce.quickHireMax > 0}">
                             <button type="button" data-company-hire-preset="1">+1명</button>
@@ -1470,10 +1470,10 @@
                                 </p>
                                 <form method="post" action="/companies/projects/short-term"
                                       data-company-departments="영업마케팅팀"
-                                      th:attr="data-company-period=${offer.expiresText},
-                                               data-company-cost=${'법인 지출 -' + offer.totalCost + ' (수행비 차감)'},
-                                               data-company-monthly-cost=${'완료 시 매출 +' + offer.expectedRevenue + ' 입금'},
-                                               data-company-risk=${offer.work}">
+                                      th:attr="data-company-period=${offer.expectedPeriodText + ' (제안 마감 ' + offer.expiresText + ')'},
+                                               data-company-cost=${'즉시 지출 없음 (수행 기간 분할 지출)'},
+                                               data-company-monthly-cost=${'월 수행비 -' + offer.monthlyCost + ' (총 -' + offer.totalCost + ') · 완료 후 3개월 매출 +' + offer.expectedRevenue},
+                                               data-company-risk=${offer.work + ' · 완료 후 사후 지원/환불 위험 가능'}">
                                     <input type="hidden" name="projectId" th:value="${offer.id}">
                                     <button type="submit"
                                             th:disabled="${playerCompany.operationsSuspended || !offer.available}"

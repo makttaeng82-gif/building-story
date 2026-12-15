@@ -73,6 +73,8 @@ class AuditV048RegressionTests {
     @Autowired private BuildingTradeService buildingTradeService;
     @Autowired private StockService stockService;
     @Autowired private StockLimitOrderService stockLimitOrderService;
+    @Autowired private com.game.buildingstory.service.AuctionService auctionService;
+    @Autowired private com.game.buildingstory.repo.AuctionEventRepository auctionEventRepository;
     @Autowired private PlatformTransactionManager transactionManager;
 
     private Player createCommittedPlayer(String username, boolean unlockStock, boolean unlockCompany, long cash, long securitiesCash) {
@@ -411,6 +413,34 @@ class AuditV048RegressionTests {
                 .andReturn().getResponse().getContentAsString();
         assertThat(mainHtml).contains("data-ticker-countdown=\"market\"");
         assertThat(mainHtml).contains("data-resign-target-day=");
+    }
+
+    @Test
+    void auditV050_p1_duplicateAuctionRaiseWithStaleExpectedRateIsRejected() throws Exception {
+        Player player = createCommittedPlayer("v050_auction_dup", false, false, 10_000_000_000L, 0L);
+        var auction = new TransactionTemplate(transactionManager).execute(status -> {
+            Player p = playerRepository.findById(player.getId()).orElseThrow();
+            return auctionService.open(p);
+        });
+        assertThat(auction).isNotNull();
+        int initialRate = auction.getCurrentRatePercent();
+        int initialTurn = auction.dialogueLines().size();
+
+        // 첫 번째 요청은 정상 처리
+        String first = gameService.raiseAuctionBid(player.getId(), auction.getId(), 1, initialRate, initialTurn);
+        assertThat(first).doesNotContain("이미 갱신");
+
+        var afterFirst = auctionEventRepository.findById(auction.getId()).orElseThrow();
+        int rateAfterFirst = afterFirst.getCurrentRatePercent();
+        int turnAfterFirst = afterFirst.dialogueLines().size();
+
+        // 같은 화면의 구 expectedRate/expectedTurn으로 중복 도착한 두 번째 요청은 차단되어 추가 인상 없음
+        String second = gameService.raiseAuctionBid(player.getId(), auction.getId(), 1, initialRate, initialTurn);
+        assertThat(second).contains("이미 갱신");
+
+        var afterSecond = auctionEventRepository.findById(auction.getId()).orElseThrow();
+        assertThat(afterSecond.getCurrentRatePercent()).isEqualTo(rateAfterFirst);
+        assertThat(afterSecond.dialogueLines().size()).isEqualTo(turnAfterFirst);
     }
 
     private JsonNode fetchPreview(MockHttpSession session, String stockKey, String side, long quantity) throws Exception {

@@ -22,6 +22,8 @@ public record CompanyShortTermProjectView(
             String work,
             String expectedRevenue,
             String totalCost,
+            String monthlyCost,
+            String expectedPeriodText,
             String expiresText,
             boolean available,
             String availabilityReason

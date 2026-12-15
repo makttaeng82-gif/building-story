@@ -821,13 +821,32 @@ public class CompanyWorkforceService {
             CompanyDepartmentType type,
             int reservedWork
     ) {
+        return effectiveMajorWork(company, type, reservedWork, 0);
+    }
+
+    /** 신규 주요 업무 착수 전(예약 전) 시점에서 해당 업무량 예약 후 예상 실효 처리량을 계산한다. */
+    @Transactional(readOnly = true)
+    public int projectedEffectiveMajorWork(
+            PlayerCompany company,
+            CompanyDepartmentType type,
+            int additionalReservedWork
+    ) {
+        return effectiveMajorWork(company, type, additionalReservedWork, additionalReservedWork);
+    }
+
+    private int effectiveMajorWork(
+            PlayerCompany company,
+            CompanyDepartmentType type,
+            int reservedWork,
+            int additionalAllocated
+    ) {
         if (reservedWork <= 0) {
             return 0;
         }
         CompanyDepartment department = department(company, type);
         DepartmentLoad load = departmentLoad(company, department);
         int availableForMajorWork = Math.max(0, load.capacity() - load.baseWorkload());
-        int allocated = department.getAllocatedMajorWorkload();
+        int allocated = department.getAllocatedMajorWorkload() + Math.max(0, additionalAllocated);
         if (availableForMajorWork == 0 || allocated == 0) {
             return 0;
         }

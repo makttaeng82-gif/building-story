@@ -1180,8 +1180,8 @@ public class CompanyPageModelAssembler {
         var active = companyProductProjectService.activeProject(company);
         if (active.isPresent()) {
             var project = active.get();
-            int expectedMonths = (int) Math.ceil(
-                    project.getRemainingWork() / (double) project.getMonthlyAssignedWork());
+            int expectedMonths = companyProductProjectService.estimateActiveMonths(
+                    company, project.getRemainingWork(), project.getMonthlyAssignedWork());
             return new CompanyProductProjectView(
                     true,
                     project.getImprovementType().getDisplayName(),
@@ -1211,14 +1211,17 @@ public class CompanyPageModelAssembler {
                 java.util.Arrays.stream(CompanyProductImprovementType.values())
                         .map(type -> {
                             var eligibility = companyProductProjectService.eligibility(company, type);
-                            int totalWork = companyProductProjectService.totalWork(type, company.getPrototypeBenchmark());
+                            int totalWork = companyProductProjectService.effectiveTotalWork(company, type);
                             boolean available = monthlyWork > 0 && eligibility.available();
                             String reason = monthlyWork <= 0 ? "AI개발팀 업무 여유 부족" : eligibility.reason();
+                            int projectedMonths = monthlyWork <= 0
+                                    ? 0
+                                    : companyProductProjectService.estimateProjectedMonths(company, type, monthlyWork);
                             return new CompanyProductProjectView.Option(
                                     type.name(),
                                     type.getDisplayName(),
                                     "작업량 " + totalWork,
-                                    monthlyWork <= 0 ? "시작 불가" : (int) Math.ceil(totalWork / (double) monthlyWork) + "개월",
+                                    monthlyWork <= 0 ? "시작 불가" : projectedMonths + "개월",
                                     type.getResult(),
                                     type.getRisk(),
                                     type.supportsDevelopmentDirection(),
@@ -1340,6 +1343,7 @@ public class CompanyPageModelAssembler {
         String reason = available ? "수락 가능"
                 : company.getActiveMajorWorkCount() >= companyWorkforceService.companyMajorWorkSlotLimit(company)
                 ? "회사 주요 업무 슬롯 부족" : "영업마케팅팀 업무 여유 부족";
+        int assignedShortTermWork = companyShortTermProjectService.availableMonthlyWork(company);
         return new CompanyShortTermProjectView(
                 "제안 검토",
                 "",
@@ -1352,16 +1356,27 @@ public class CompanyPageModelAssembler {
                 "",
                 "",
                 companyShortTermProjectService.offeredProjects(company).stream()
-                        .map(project -> new CompanyShortTermProjectView.Offer(
-                                project.getId(),
-                                project.getName(),
-                                "작업량 " + project.getTotalWork(),
-                                moneyText.format(project.getFirstMonthRevenue() * 210 / 100),
-                                moneyText.format(project.getTotalCost()),
-                                Math.max(0, project.getExpiresMarketMonth() - company.getMarketMonthsProcessed()) + "개월 남음",
-                                available,
-                                reason
-                        ))
+                        .map(project -> {
+                            int estMonths = assignedShortTermWork > 0
+                                    ? (int) Math.ceil(project.getTotalWork() / (double) assignedShortTermWork)
+                                    : 0;
+                            long estMonthlyCost = estMonths > 0
+                                    ? Math.round(project.getTotalCost() / (double) estMonths)
+                                    : project.getTotalCost();
+                            String periodText = estMonths > 0 ? "약 " + estMonths + "개월 수행" : "영업팀 여력 부족";
+                            return new CompanyShortTermProjectView.Offer(
+                                    project.getId(),
+                                    project.getName(),
+                                    "작업량 " + project.getTotalWork(),
+                                    moneyText.format(project.getFirstMonthRevenue() * 210 / 100),
+                                    moneyText.format(project.getTotalCost()),
+                                    moneyText.format(estMonthlyCost),
+                                    periodText,
+                                    Math.max(0, project.getExpiresMarketMonth() - company.getMarketMonthsProcessed()) + "개월 남음",
+                                    available,
+                                    reason
+                            );
+                        })
                         .toList()
         );
     }

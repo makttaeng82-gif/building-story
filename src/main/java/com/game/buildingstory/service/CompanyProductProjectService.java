@@ -99,19 +99,44 @@ public class CompanyProductProjectService {
         }
 
         workforceService.reserveMajorWork(company, CompanyDepartmentType.AI_DEVELOPMENT, assignedWorkload);
-        int totalWork = Math.max(1, (int) Math.round(
-                totalWork(type, company.getPrototypeBenchmark())
-                        * externalEventService.productWorkMultiplier(company)
-                        * secretaryService.developmentWorkMultiplier(company)));
+        int totalWork = effectiveTotalWork(company, type);
         projectRepository.save(new CompanyProductProject(
                 company, type, appliedDirection, totalWork, assignedWorkload, player.getElapsedDays()));
-        int effectiveMonthlyWork = workforceService.effectiveMajorWork(
-                company, CompanyDepartmentType.AI_DEVELOPMENT, assignedWorkload);
-        int expectedMonths = (int) Math.ceil(totalWork / (double) Math.max(1, effectiveMonthlyWork));
+        int expectedMonths = estimateActiveMonths(company, totalWork, assignedWorkload);
         String directionText = type.supportsDevelopmentDirection()
                 ? " · " + appliedDirection.getDisplayName()
                 : "";
         return type.getDisplayName() + directionText + " 시작 · 예상 " + expectedMonths + "개월";
+    }
+
+    /** 외부 이벤트·비서 숙련도 보정이 반영된 실제 총 작업량(제안·착수·진행판 공통 산식). */
+    public int effectiveTotalWork(PlayerCompany company, CompanyProductImprovementType type) {
+        return Math.max(1, (int) Math.round(
+                totalWork(type, company.getPrototypeBenchmark())
+                        * externalEventService.productWorkMultiplier(company)
+                        * secretaryService.developmentWorkMultiplier(company)));
+    }
+
+    /** 착수 전(예약 전) 조건에서 현재 부서 부하·개발비 정책 기준 예상 소요 개월 수. */
+    public int estimateProjectedMonths(PlayerCompany company, CompanyProductImprovementType type, int assignedWorkload) {
+        if (assignedWorkload <= 0) {
+            return 0;
+        }
+        int totalWork = effectiveTotalWork(company, type);
+        int departmentWork = workforceService.projectedEffectiveMajorWork(
+                company, CompanyDepartmentType.AI_DEVELOPMENT, assignedWorkload);
+        int effectiveMonthly = Math.max(1, (int) Math.round(
+                departmentWork * company.getDevelopmentBudgetPolicy().effectMultiplier()));
+        return (int) Math.ceil(totalWork / (double) effectiveMonthly);
+    }
+
+    /** 착수 후(진행 중) 조건에서 현재 부서 실효 처리량·개발비 정책 기준 잔여 예상 개월 수. */
+    public int estimateActiveMonths(PlayerCompany company, int remainingWork, int assignedWorkload) {
+        int departmentWork = workforceService.effectiveMajorWork(
+                company, CompanyDepartmentType.AI_DEVELOPMENT, assignedWorkload);
+        int effectiveMonthly = Math.max(1, (int) Math.round(
+                departmentWork * company.getDevelopmentBudgetPolicy().effectMultiplier()));
+        return (int) Math.ceil(remainingWork / (double) effectiveMonthly);
     }
 
     @Transactional

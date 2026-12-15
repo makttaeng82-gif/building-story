@@ -243,6 +243,11 @@ public class GameService {
     }
 
     @Transactional
+    public String raiseAuctionBid(long playerId, long auctionId, int increment, Integer expectedRate, Integer expectedTurn) {
+        return auctionService.raiseBid(playerId, auctionId, increment, expectedRate, expectedTurn);
+    }
+
+    @Transactional
     public String passAuctionTurn(long playerId, long auctionId) {
         return auctionService.passTurn(playerId, auctionId);
     }

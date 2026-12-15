@@ -84,6 +84,10 @@ public class SettlementService {
     }
 
     public String runDailySettlement(Player player) {
+        return runDailySettlement(player, false);
+    }
+
+    public String runDailySettlement(Player player, boolean deferCityEvents) {
         // 랜덤 입주/퇴거/수리 이벤트 날짜는 매달 한 번만 확정한다.
         ensureMonthlyEventSchedule(player);
         String notice = processMoveOutNotices(player);
@@ -189,7 +193,7 @@ public class SettlementService {
         }
         notice = appendNotice(notice, specialLeaseService.offerOnScheduledDay(player,
                 building -> effectiveMonthlyRent(player, building)));
-        String eventNotice = runMonthlyRandomBuildingEvent(player);
+        String eventNotice = runMonthlyRandomBuildingEvent(player, deferCityEvents);
         if (!eventNotice.isBlank()) {
             notice = notice.isBlank() ? eventNotice : notice + " · " + eventNotice;
         }
@@ -365,10 +369,10 @@ public class SettlementService {
         return day;
     }
 
-    private String runMonthlyRandomBuildingEvent(Player player) {
+    private String runMonthlyRandomBuildingEvent(Player player, boolean deferCityEvents) {
         String notice = "";
         if (player.isMarketNewsEventDay()) {
-            notice = activateMarketNews(player);
+            notice = activateMarketNews(player, deferCityEvents);
         }
         if (player.isMoveInEventDay()) {
             notice = appendNotice(notice, attemptMoveIn(player));
@@ -380,7 +384,7 @@ public class SettlementService {
         return notice;
     }
 
-    private String activateMarketNews(Player player) {
+    private String activateMarketNews(Player player, boolean deferCityEvents) {
         if (activeEvent(player).isPresent()) {
             return "";
         }
@@ -402,13 +406,15 @@ public class SettlementService {
                 "NONE",
                 "확인"
         ));
-        player.pause();
+        if (!deferCityEvents) {
+            player.pause();
+        }
         return city + " 부동산 " + trendLabel + " 속보 (" + shockPercentText + ")";
     }
 
     public String activateMarketNewsForTest(Player player, String trend) {
         player.scheduleMonthlyMarketNews(player.getDay(), player.getCurrentCity(), trend);
-        return activateMarketNews(player);
+        return activateMarketNews(player, false);
     }
 
     private String attemptMoveIn(Player player) {

@@ -33,7 +33,7 @@ public class DailySettlementProcessor implements DailyGameProcessor {
     public DailyProcessResult process(DailyProcessContext context) {
         Player player = context.player();
         settlementService.clearVacantRepairRequests(player);
-        String notice = settlementService.runDailySettlement(player);
+        String notice = settlementService.runDailySettlement(player, context.deferCityEvents());
         notice = appendNotice(notice, eventFlowService.processAutoResignation(player));
 
         if (player.getElapsedDays() >= player.getNextOfferRefreshDay()) {

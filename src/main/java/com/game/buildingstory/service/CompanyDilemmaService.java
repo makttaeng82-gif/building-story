@@ -178,8 +178,9 @@ public class CompanyDilemmaService {
         if (followUp != null) {
             spec = followUp;
         } else {
+            int occurrenceIndex = Math.max(0, (currentMonth - MIN_MARKET_MONTH) / COOLDOWN_MONTHS);
             int index = Math.floorMod(
-                    Long.hashCode(company.getId() == null ? 1L : company.getId()) + currentMonth,
+                    Long.hashCode(company.getId() == null ? 1L : company.getId()) + occurrenceIndex,
                     CATALOG.size()
             );
             if (latest.isPresent() && CATALOG.get(index).key().equals(latest.get().getDilemmaKey())) {

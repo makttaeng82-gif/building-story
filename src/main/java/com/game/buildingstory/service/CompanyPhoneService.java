@@ -1026,7 +1026,7 @@ public class CompanyPhoneService {
                         : "주간 재테크 리포트: \"보유 건물 " + buildings.size() + "채 달성, 다음 투자처는 어디?\""
         );
         String headline = headlines.get(Math.floorMod(seed, headlines.size()));
-        String question = "사장님, 요즘 시장에서 주목받는 투자 비결을 독자들께 한 말씀 들려주실 수 있을까요? (기업 설립 후에는 매월 스탯·주가에 반영되는 공식 기자 인터뷰가 해금됩니다!)";
+        String question = "사장님, 요즘 시장에서 주목받는 투자 비결을 독자들께 한 말씀 들려주실 수 있을까요? (기업 설립 후에는 분기마다 스탯·주가에 반영되는 공식 기자 인터뷰가 해금됩니다!)";
         List<InterviewChoice> choices = List.of(
                 new InterviewChoice("RE_STEADY", "안정적인 월세 현금흐름이 핵심",
                         "“무리한 투기보다 우량 입지와 꾸준한 월세 현금흐름을 지키는 게 정답입니다.”",
@@ -1039,7 +1039,7 @@ public class CompanyPhoneService {
     }
 
     private PressInterviewView buildCompanyPressInterview(PlayerCompany c, int seed) {
-        int currentMonth = Math.max(1, c.getMarketMonthsProcessed());
+        int currentMonth = c.getMarketMonthsProcessed();
         boolean available = c.canAnswerPressInterviewAt(currentMonth) && !c.isOperationsSuspended();
         String rival = switch (c.getStrategicPositioning()) {
             case "FOUNDATION_MODEL" -> "프론티어AI";

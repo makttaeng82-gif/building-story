@@ -106,7 +106,7 @@ public class StockChartDataService {
                             article.getPriceImpactBasisPoints() == 0 ? "" :
                                     GameCalendar.month(price.getElapsedDays()) + "/" + GameCalendar.day(price.getElapsedDays())))
                     .toList());
-            int dividendEndDay = CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(stock.key()) && price == selectedHistory.getLast()
+            int dividendEndDay = price == selectedHistory.getLast()
                     ? Math.max(player.getElapsedDays(), price.getElapsedDays()) : price.getElapsedDays();
             for (var article : dividendNews) {
                 int day = article.getDividendUpdateElapsedDay();

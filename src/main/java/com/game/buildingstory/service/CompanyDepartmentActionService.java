@@ -202,6 +202,7 @@ public class CompanyDepartmentActionService {
         )) {
             return new ActionResult(false, "법인 현금 출금에 실패했습니다.");
         }
+        String appliedSummary = effectiveEffectSummary(company, spec);
         int effStab = softCappedInt(company.getProductStability(), spec.stabilityDelta());
         int effSec = softCappedInt(company.getProductSecurity(), spec.securityDelta());
         int effComp = softCappedInt(company.getProductCompleteness(), spec.completenessDelta());
@@ -226,7 +227,7 @@ public class CompanyDepartmentActionService {
             }
         }
         companyRepository.save(company);
-        return new ActionResult(true, spec.title() + " 완료 · " + spec.effectSummary());
+        return new ActionResult(true, spec.title() + " 완료 · " + appliedSummary);
     }
 
     private static final int DEPT_ACTION_SOFT_CEILING = 85;
@@ -1446,7 +1447,7 @@ public class CompanyDepartmentActionService {
         if (sec == null) {
             return new ActionResult(false, "해당 비서를 찾을 수 없습니다.");
         }
-        int currentMonth = Math.max(1, company.getMarketMonthsProcessed());
+        int currentMonth = company.getMarketMonthsProcessed();
         if (!sec.canCompanyTalkAt(currentMonth)) {
             return new ActionResult(false, "해당 비서와의 전략 대화는 2개월마다 진행할 수 있습니다.");
         }
@@ -1741,7 +1742,7 @@ public class CompanyDepartmentActionService {
         if (company.isOperationsSuspended()) {
             return new ActionResult(false, "운영중단 상태에서는 기자 인터뷰에 응할 수 없습니다.");
         }
-        int currentMonth = Math.max(1, company.getMarketMonthsProcessed());
+        int currentMonth = company.getMarketMonthsProcessed();
         if (!company.canAnswerPressInterviewAt(currentMonth)) {
             return new ActionResult(false, "이번 분기 기자 긴급 인터뷰를 이미 완료했습니다. (분기 1회 · 3개월 쿨다운)");
         }

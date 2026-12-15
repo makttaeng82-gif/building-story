@@ -136,7 +136,7 @@ public class NpcCompanyListingService {
         financialService.ensureBaselineHistory(player);
         publish(player, listing, "announce", StockNewsDirection.NEUTRAL, "거래소 예비 공시",
                 stock.name() + ", 신규상장 준비 착수",
-                stock.description() + "인 " + stock.name() + "이 거래소 상장을 위한 예비 절차에 들어갔다.",
+                stock.description() + "인 " + withJosa(stock.name(), "이", "가") + " 거래소 상장을 위한 예비 절차에 들어갔다.",
                 "상장 전 실적과 재무상태가 순차적으로 공개될 예정이며 아직 공모 조건은 확정되지 않았다.");
         listing.advanceTo(NpcCompanyListingStage.ANNOUNCED);
     }
@@ -148,7 +148,7 @@ public class NpcCompanyListingService {
                 ? "영업흑자 구조" : "수익성 검증 필요";
         publish(player, listing, "information", StockNewsDirection.NEUTRAL, "기업설명서",
                 stock.name() + ", 상장 전 주요 재무정보 공개",
-                stock.name() + "은 최근 사업 규모와 자산·부채 현황을 담은 기업설명서를 공개했다.",
+                withJosa(stock.name(), "은", "는") + " 최근 사업 규모와 자산·부채 현황을 담은 기업설명서를 공개했다.",
                 "현재 기준은 " + profitability + "이며 최종 기업가치는 심사 시점의 최근 4개 분기로 계산된다.");
         listing.advanceTo(NpcCompanyListingStage.INFORMATION_PUBLISHED);
     }
@@ -328,5 +328,18 @@ public class NpcCompanyListingService {
     private long seed(Player player, String stockKey, int day) {
         long seed = player.getId() == null ? 0 : player.getId();
         return (seed * 31 + stockKey.hashCode()) * 31 + day;
+    }
+
+    private static String withJosa(String word, String withBatchim, String withoutBatchim) {
+        if (word == null || word.isBlank()) {
+            return "";
+        }
+        String trimmed = word.trim();
+        char last = trimmed.charAt(trimmed.length() - 1);
+        if (last >= 0xAC00 && last <= 0xD7A3) {
+            boolean hasBatchim = (last - 0xAC00) % 28 != 0;
+            return trimmed + (hasBatchim ? withBatchim : withoutBatchim);
+        }
+        return trimmed + withBatchim;
     }
 }

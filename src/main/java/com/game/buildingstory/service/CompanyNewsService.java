@@ -465,7 +465,7 @@ public class CompanyNewsService {
                 "ipo-listed-" + listing.getApplicationSequence(),
                 CompanyNewsCategory.FINANCE,
                 company.getCompanyName() + ", 주식시장 상장 완료",
-                "공모가 " + moneyText.format(listing.getOfferPrice()) + "에 신주 "
+                "공모가 " + String.format("%,d원", listing.getOfferPrice()) + "에 신주 "
                         + String.format("%,d주", listing.getNewShares()) + "를 발행해 법인자금 "
                         + moneyText.format(listing.getProceeds()) + "을 조달했다.",
                 "회사 공시",

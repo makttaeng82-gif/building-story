@@ -101,7 +101,7 @@ public class CompanySecretaryAdvisorService {
         };
         OwnedSecretary sec = ctx.secretariesByKey() == null ? null : ctx.secretariesByKey().get(secKey);
         int trust = sec == null ? 50 : sec.getCompanyTrust();
-        int currentMonth = Math.max(1, ctx.company().getMarketMonthsProcessed());
+        int currentMonth = ctx.company().getMarketMonthsProcessed();
         boolean canTalk = sec != null && sec.canCompanyTalkAt(currentMonth);
         String trustLabel = trust >= 75 ? "신뢰 파트너 (" + trust + ")"
                 : (trust >= 55 ? "든든한 조력자 (" + trust + ")" : "호흡 맞추는 중 (" + trust + ")");
@@ -111,29 +111,29 @@ public class CompanySecretaryAdvisorService {
                     "대표님, 이번 달 전사 비서실 브리핑 초점을 어디에 맞출까요? 정해주시면 각 부서에 먼저 공유해 두겠습니다.",
                     List.of(
                             new TalkChoice("TECH_PUSH", "기술·제품 혁신 최우선", "벤치마크 +3 · 신뢰 +5"),
-                            new TalkChoice("STABILITY_GUARD", "안정·내실·현금 방어", "안정성 +2 · 기술부채 -2 · 신뢰 +5"),
-                            new TalkChoice("BRAND_GROWTH", "브랜드·시장 존재감 확대", "브랜드 +1.2 · 마케팅 +3 · 신뢰 +5")
+                            new TalkChoice("STABILITY_GUARD", "안정·내실·현금 방어", "안정성 +1 · 기술부채 -1 · 신뢰 +5"),
+                            new TalkChoice("BRAND_GROWTH", "브랜드·시장 존재감 확대", "브랜드 +1.0 · 마케팅 +2.5 · 신뢰 +5")
                     ));
             case "secretary-2" -> new SecretaryTalkPrompt(secKey, viewKey, trust, trustLabel, canTalk,
                     "대표님, 개발팀장님과 의견이 조금 갈려요. 팀장님은 신기능 속도를 높이자고 하고, 저는 기술부채부터 갚자는 입장인데 누구 손을 들어주실래요?",
                     List.of(
-                            new TalkChoice("SIDE_SECRETARY", "비서 의견 지지 (기술부채 정리)", "기술부채 -3 · 안정성 +1 · 비서 신뢰 +8"),
-                            new TalkChoice("SIDE_LEADER", "팀장 의견 지지 (성능·벤치마크)", "벤치마크 +4 · 기술부채 +1 · 비서 신뢰 +2"),
-                            new TalkChoice("COMPROMISE", "절충안 제시 (연산 효율 집중)", "연산효율 +2 · 기술부채 -1 · 비서 신뢰 +5")
+                            new TalkChoice("SIDE_SECRETARY", "비서 의견 지지 (기술부채 정리)", "기술부채 -2 · 안정성 +1 · 비서 신뢰 +8"),
+                            new TalkChoice("SIDE_LEADER", "팀장 의견 지지 (성능·벤치마크)", "벤치마크 +3 · 기술부채 +1 · 비서 신뢰 +2"),
+                            new TalkChoice("COMPROMISE", "절충안 제시 (연산 효율 집중)", "연산효율 +1 · 기술부채 -1 · 비서 신뢰 +5")
                     ));
             case "secretary-3" -> new SecretaryTalkPrompt(secKey, viewKey, trust, trustLabel, canTalk,
                     "대표님! 대형 고객사 리드가 들어왔는데, 신규 수주 공세에 올인할까요 아니면 기존 유료 구독자 만족도 방어에 집중할까요?",
                     List.of(
-                            new TalkChoice("NEW_LEADS", "신규 대형 리드 공격 수주", "마케팅 +4.5 · 신뢰 +6"),
-                            new TalkChoice("RETAIN_USERS", "기존 유료 고객 유지·브랜드 강화", "브랜드 +1.8 · 신뢰 +6"),
-                            new TalkChoice("BALANCED_SALES", "균형 영업 · 팀 사기 케어", "브랜드 +0.8 · 마케팅 +2.0 · 신뢰 +5")
+                            new TalkChoice("NEW_LEADS", "신규 대형 리드 공격 수주", "마케팅 +3.5 · 신뢰 +6"),
+                            new TalkChoice("RETAIN_USERS", "기존 유료 고객 유지·브랜드 강화", "브랜드 +1.5 · 신뢰 +6"),
+                            new TalkChoice("BALANCED_SALES", "균형 영업 · 팀 사기 케어", "브랜드 +0.7 · 마케팅 +1.5 · 신뢰 +5")
                     ));
             case "secretary-1" -> new SecretaryTalkPrompt(secKey, viewKey, trust, trustLabel, canTalk,
                     "대표님, 무사고 기록을 이어가려면 온콜 교대를 빡빡하게 돌려야 하는데 팀원 피로도가 걱정입니다. 어떤 기조로 갈까요?",
                     List.of(
-                            new TalkChoice("ZERO_INCIDENT", "철통 무사고 · 보안 최우선", "안정성 +2 · 보안성 +2 · 신뢰 +6"),
+                            new TalkChoice("ZERO_INCIDENT", "철통 무사고 · 보안 최우선", "안정성 +1 · 보안성 +1 · 신뢰 +6"),
                             new TalkChoice("AUTOMATION", "장애 복구 자동화 스크립트 투자", "연산효율 +2 · 안정성 +1 · 신뢰 +7"),
-                            new TalkChoice("TEAM_CARE", "운영팀 피로도 케어 · 안정 균형", "핵심인재 퇴사위험 -6 · 신뢰 +6")
+                            new TalkChoice("TEAM_CARE", "운영팀 피로도 케어 · 안정 균형", "전 핵심인재 퇴사위험 -6 · 신뢰 +7")
                     ));
             case "secretary-4" -> new SecretaryTalkPrompt(secKey, viewKey, trust, trustLabel, canTalk,
                     "대표님, 이번 달 채용·조직 기조를 여쭙고 싶어요. 빠른 증원에 초점을 맞출까요, 아니면 조직문화와 핵심인재 케어에 집중할까요?",

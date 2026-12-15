@@ -912,6 +912,20 @@ public class GameService {
 
     @Transactional
     public void ensureStockUnlockSchedule(Player player) {
+        if (player == null || player.isStockContentUnlocked() || player.hasStockUnlockSchedule()) {
+            return;
+        }
+        if (player.getId() != null) {
+            Player managed = playerRepository.findById(player.getId()).orElse(null);
+            if (managed != null) {
+                stockService.ensureUnlockSchedule(managed);
+                if (managed.hasStockUnlockSchedule()) {
+                    playerRepository.save(managed);
+                    player.scheduleStockUnlock(managed.getStockUnlockAvailableDay());
+                }
+                return;
+            }
+        }
         stockService.ensureUnlockSchedule(player);
     }
 

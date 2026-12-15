@@ -4345,7 +4345,11 @@ if (companyAgmModal) {
             moodPill.className = `company-agm-mood-pill ${verdictClass}`;
             moodPill.textContent = approval >= 75 ? "😊 압도적 우호" : (approval >= 50 ? "🙂 가결권" : "😠 부결 위기");
         }
-        if (costText) costText.textContent = `누적 예상 집행비: ${fmtWon(totalCost)}`;
+        if (costText) {
+            costText.textContent = approval >= 50
+                ? `누적 예상 집행비: ${fmtWon(totalCost)}`
+                : `부결 시 안건 집행비 미차감 · 회의 진행비 최대 1억원`;
+        }
 
         const nextRound = !picks[1] ? 1 : (!picks[2] ? 2 : (!picks[3] ? 3 : 4));
         if (logEl) {
@@ -4396,7 +4400,7 @@ if (companyAgmModal) {
                     } else if (approval >= 50) {
                         finalSummary.textContent = `예상 최종 찬성률 ${approval}% — 안건 가결! 선택한 3개 결의안이 즉시 집행됩니다.`;
                     } else {
-                        finalSummary.textContent = `예상 최종 찬성률 ${approval}% — 50% 미달로 부결 예상! 집행비는 차감되지 않지만 브랜드 -3.0 · 주가 약세가 발생합니다.`;
+                        finalSummary.textContent = `예상 최종 찬성률 ${approval}% — 50% 미달로 부결 예상! 안건 집행비는 차감되지 않지만 회의 진행비 최대 1억원(법인 현금 한도 내) · 브랜드 -3.0 · 주가 약세가 발생합니다.`;
                     }
                 }
             }
@@ -4666,10 +4670,10 @@ if (document.body.classList.contains("view-company")) {
     if (!phoneShell || !phoneOpenBtn) return;
 
     const phonePlayerId = document.body?.dataset?.shortcutPlayer || "default";
-    const STORAGE_POS = "buildingStory.phonePos";
-    const STORAGE_TAB = "buildingStory.phoneAlertTab";
-    const STORAGE_SKIN = "buildingStory.phoneSkin";
-    const STORAGE_DND = "buildingStory.phoneDnd";
+    const STORAGE_POS = `buildingStory.phonePos.${phonePlayerId}`;
+    const STORAGE_TAB = `buildingStory.phoneAlertTab.${phonePlayerId}`;
+    const STORAGE_SKIN = `buildingStory.phoneSkin.${phonePlayerId}`;
+    const STORAGE_DND = `buildingStory.phoneDnd.${phonePlayerId}`;
     const STORAGE_MEMBERS = `buildingStory.phoneMembers.${phonePlayerId}`;
     const STORAGE_LAST_PUSH = `buildingStory.phoneLastPush.${phonePlayerId}`;
     const SESSION_PHONE_OPEN = "buildingStory.phoneOpen";
@@ -4733,14 +4737,16 @@ if (document.body.classList.contains("view-company")) {
             }
         } catch {}
     };
-    const applySkin = (skinKey) => {
+    const applySkin = (skinKey, persist = true) => {
         const btn = skinBtns.find((b) => b.dataset.phoneSkinPick === skinKey && !b.disabled);
         const resolved = btn ? skinKey : "midnight";
         phoneShell.dataset.phoneSkin = resolved;
         skinBtns.forEach((b) => b.classList.toggle("is-selected", b.dataset.phoneSkinPick === resolved));
-        try { window.localStorage.setItem(STORAGE_SKIN, resolved); } catch {}
+        if (persist && btn) {
+            try { window.localStorage.setItem(STORAGE_SKIN, resolved); } catch {}
+        }
     };
-    try { applySkin(window.localStorage.getItem(STORAGE_SKIN) || "midnight"); } catch { applySkin("midnight"); }
+    try { applySkin(window.localStorage.getItem(STORAGE_SKIN) || "midnight", false); } catch { applySkin("midnight", false); }
 
     const syncDndUi = () => {
         const on = isDnd();

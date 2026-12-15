@@ -100,8 +100,7 @@ public class StockFinancialDataService {
             ListedCompany listedCompany
     ) {
         if (!CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(stock.key())) {
-            return npcFinancialService.recentReports(listedCompany).stream()
-                    .filter(report -> !report.isBaselineHistory())
+            return npcFinancialService.dividendReports(listedCompany, 0).stream()
                     .map(this::npcQuarter)
                     .toList();
         }

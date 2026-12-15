@@ -32,6 +32,7 @@ public class NpcIpoSubscriptionService {
     private final ListedCompanyValuationService valuationService;
     private final OwnedStockRepository ownedStockRepository;
     private final StockTradeHistoryRepository tradeHistoryRepository;
+    private final com.game.buildingstory.repo.StockPriceHistoryRepository priceRepository;
 
     public NpcIpoSubscriptionService(
             NpcCompanyListingRepository listingRepository,
@@ -40,7 +41,8 @@ public class NpcIpoSubscriptionService {
             ListedCompanyFinancialService financialService,
             ListedCompanyValuationService valuationService,
             OwnedStockRepository ownedStockRepository,
-            StockTradeHistoryRepository tradeHistoryRepository
+            StockTradeHistoryRepository tradeHistoryRepository,
+            com.game.buildingstory.repo.StockPriceHistoryRepository priceRepository
     ) {
         this.listingRepository = listingRepository;
         this.stockCatalog = stockCatalog;
@@ -49,6 +51,7 @@ public class NpcIpoSubscriptionService {
         this.valuationService = valuationService;
         this.ownedStockRepository = ownedStockRepository;
         this.tradeHistoryRepository = tradeHistoryRepository;
+        this.priceRepository = priceRepository;
     }
 
     @Transactional(readOnly = true)
@@ -158,9 +161,10 @@ public class NpcIpoSubscriptionService {
         long expectedRefund = listing.hasSubscription()
                 ? listing.getSubscriptionReservedAmount() - expectedAllocation * listing.getOfferPrice()
                 : 0;
+        int expectedListingDay = expectedListingElapsedDay(player, listing.getTargetElapsedDay());
         return new NpcIpoSubscriptionView(
                 stock.key(), stock.name(), stock.industry(), stock.description(), stock.riskType().label(),
-                com.game.buildingstory.domain.GameCalendar.dateText(listing.getTargetElapsedDay()),
+                com.game.buildingstory.domain.GameCalendar.dateText(expectedListingDay),
                 listing.getOfferPrice(), moneyText(listing.getOfferPrice()),
                 marketCapText(Math.multiplyExact(listing.getOfferPrice(), company.getIssuedShares())),
                 moneyText(valuation.getFairValueLower()) + " - " + moneyText(valuation.getFairValueUpper()),
@@ -179,6 +183,20 @@ public class NpcIpoSubscriptionService {
                 moneyText(listing.getSubscriptionReservedAmount() + listing.getSubscriptionFee()),
                 moneyText(expectedRefund)
         );
+    }
+
+    private int expectedListingElapsedDay(Player player, int targetElapsedDay) {
+        String referenceKey = stockCatalog.initial().getFirst().key();
+        return priceRepository.findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, referenceKey)
+                .map(history -> {
+                    int lastRefreshDay = history.getElapsedDays();
+                    if (targetElapsedDay <= lastRefreshDay) {
+                        return targetElapsedDay;
+                    }
+                    int steps = (int) Math.ceil((targetElapsedDay - lastRefreshDay) / 5.0);
+                    return lastRefreshDay + steps * 5;
+                })
+                .orElse(targetElapsedDay);
     }
 
     private NpcIpoQuarterView quarterView(ListedCompanyQuarterlyReport report) {

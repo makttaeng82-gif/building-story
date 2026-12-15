@@ -895,8 +895,8 @@ class CompanyPolishEnhancementsTests {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(infoHtml).contains("id=\"info-phone\"");
-        assertThat(infoHtml).contains("시리즈 A·B·C");
-        assertThat(infoHtml).contains("신용등급(AAA~B)");
+        assertThat(infoHtml).contains("시리즈 A·B");
+        assertThat(infoHtml).contains("신용등급(AAA~BB)");
         assertThat(infoHtml).doesNotContain("초기 IPO 범위에서는 제공하지 않습니다");
         assertThat(infoHtml).doesNotContain("만기 전에는 원금 전액만 중도상환할 수 있습니다");
 

@@ -208,6 +208,28 @@
             경영 보고 열기
         </button>
     </aside>
+    <section class="company-panel company-suspended-resume-banner"
+             data-company-resume-panel
+             th:if="${playerCompany.operationsSuspended}"
+             aria-label="운영중단 재가동 유상증자">
+        <header class="company-panel-head">
+            <div>
+                <span>OPERATIONS SUSPENDED</span>
+                <h2>기업 운영중단 · 개인 유상증자로 재가동</h2>
+            </div>
+            <b th:text="'미지급 ' + ${@moneyText.format(playerCompany.unpaidSettlementAmount)}">미지급</b>
+        </header>
+        <p class="company-project-note danger"
+           th:text="'재가동에는 미지급 정산금(' + ${@moneyText.format(playerCompany.unpaidSettlementAmount)} + ') + 다음 달 필수 고정비(' + ${@moneyText.format(companyEssentialMonthlyCost)} + ') = 총 ' + ${@moneyText.format(companyResumeRequiredTotal)} + '이 필요합니다. 현재 법인현금 ' + ${@moneyText.format(playerCompany.corporateCash)} + ' · 부족액 ' + ${@moneyText.format(companyResumeShortfall)} + ' (보유 개인 현금 ' + ${@moneyText.format(player.cash)} + ')'">
+            재가동 필요 금액 안내
+        </p>
+        <form method="post" action="/companies/funding" class="company-funding-form">
+            <input type="number" name="amount" min="1" step="1"
+                   th:value="${companyResumeShortfall > 0 ? companyResumeShortfall : 10000000000L}"
+                   aria-label="유상증자 및 재가동 금액" required>
+            <button class="company-foundation-submit" type="submit">유상증자 및 재가동</button>
+        </form>
+    </section>
     <section class="company-summary-band" aria-label="법인 요약">
         <header class="company-identity">
             <span class="company-eyebrow">CORPORATE OVERVIEW</span>
@@ -434,6 +456,25 @@
                 <div class="company-exec-tab-group" data-company-detail-section="자금·손익"
                      th:if="${companyCashFlowSummary != null}"
                      th:with="cf=${companyCashFlowSummary}">
+                    <section class="company-cashflow-summary">
+                        <header>
+                            <div><span>CAPITAL INJECTION</span><strong>개인 유상증자 (추가 출자)</strong></div>
+                            <small th:text="'개인 현금 ' + ${@moneyText.format(player.cash)}">개인 현금</small>
+                        </header>
+                        <p class="company-control-note"
+                           th:text="${playerCompany.operationsSuspended}
+                                ? '운영중단 해제 필요 부족액: ' + ${@moneyText.format(companyResumeShortfall)} + ' · 개인 자금을 법인에 출자해 신주를 발행하고 운영을 재개합니다.'
+                                : '개인 자금을 법인에 추가 출자하면 최신 주당 기업가치 기준으로 플레이어 신주가 발행됩니다.'">
+                            개인 유상증자 안내
+                        </p>
+                        <form method="post" action="/companies/funding" class="company-funding-form">
+                            <input type="number" name="amount" min="1" step="1"
+                                   th:value="${playerCompany.operationsSuspended and companyResumeShortfall > 0 ? companyResumeShortfall : 10000000000L}"
+                                   aria-label="개인 유상증자 금액" required>
+                            <button class="company-foundation-submit" type="submit"
+                                    th:text="${playerCompany.operationsSuspended} ? '유상증자 및 재가동' : '개인 유상증자'">개인 유상증자</button>
+                        </form>
+                    </section>
                     <section class="company-cashflow-summary">
                         <header>
                             <div><span>PROFIT &amp; LOSS OVERVIEW</span><strong>월간 매출 · 영업이익 · 비용 구조</strong></div>
@@ -709,15 +750,15 @@
                                           th:classappend="${workforce.autonomousMode ? ' is-on' : ' is-off'}"
                                           th:text="${workforce.autonomousMode ? '● ON · 자동 집행 중' : '○ OFF · 직접 지시'}">○ OFF</span>
                                 </div>
-                                <small th:text="${workforce.autonomousMode ? '매월 안전 현금선(필수 고정비 3개월) 초과 시 부서가 상태를 판단해 고유 업무 1건을 자동 집행합니다' : '직접 지시 모드 · 켜면 매월 부서가 스스로 판단해 고유 업무를 집행합니다'}">자율 운영 안내</small>
+                                <small th:text="${workforce.autonomousMode ? '매월 안전 현금선(총지출·필수비·100억 중 최댓값 × 3) 초과 시 전역 긴급도 순으로 전사 월 최대 2건 자동 집행합니다' : '직접 지시 모드 · 켜면 매월 안전 현금선 초과 시 전역 긴급도 순으로 전사 월 최대 2건 자동 집행합니다'}">자율 운영 안내</small>
                             </div>
                             <form method="post" action="/companies/departments/autonomous"
-                                  data-company-period="매월 정산 시 적용"
+                                  data-company-period="매월 정산 시 적용 (전사 월 최대 2건)"
                                   data-company-cost="즉시 비용 없음"
-                                  data-company-monthly-cost="여유 현금 있을 때만 부서업무 자동 집행"
+                                  data-company-monthly-cost="총지출(필수비·세금·채권 포함) 3개월 안전선 초과 시 자동 집행"
                                   th:attr="data-company-departments=${item.name},
-                                           data-company-risk=${workforce.autonomousMode ? '자율 운영을 끄고 CEO 직접 지시 모드로 전환합니다.' : '안전 현금선(고정비 3개월) 초과 시 월간 고유업무 1건을 자동 집행합니다.'},
-                                           data-company-confirm=${workforce.autonomousMode ? item.name + '의 자율 운영을 끄시겠습니까(OFF)? 다음 달부터 자동 집행이 중단됩니다.' : item.name + '에 자율 운영을 위임하시겠습니까(ON)? 안전 현금선 초과 시 매월 고유업무 1건을 자동 집행합니다.'}">
+                                           data-company-risk=${workforce.autonomousMode ? '자율 운영을 끄고 CEO 직접 지시 모드로 전환합니다.' : '안전 현금선(총지출·필수비·100억 중 최댓값 × 3) 초과 시 전역 긴급도 순으로 전사 월 최대 2건 자동 집행합니다(우선순위가 낮으면 대기).'},
+                                           data-company-confirm=${workforce.autonomousMode ? item.name + '의 자율 운영을 끄시겠습니까(OFF)? 다음 달부터 자동 집행이 중단됩니다.' : item.name + '에 자율 운영을 위임하시겠습니까(ON)? 총지출 3개월 안전 현금선 초과 시 전역 긴급도 순으로 전사 월 최대 2건 자동 집행합니다.'}">
                                 <input type="hidden" name="departmentType" th:value="${workforce.departmentType}">
                                 <button type="submit"
                                         class="company-auto-toggle-btn"
@@ -1902,7 +1943,7 @@
                              th:text="${companySecretaryReply.succeeded ? '✅ 결재 완료 · 전략 대화 반영' : '⚠️ 확인 필요'}">✅ 결재 완료</div>
                         <p th:text="${companySecretaryReply.message}">전략 대화 결과</p>
                     </div>
-                    <small class="company-control-note" th:unless="${talk.canTalk}">이번 달 전략 대화를 마쳤습니다. 다음 달 새 질문이 도착합니다.</small>
+                    <small class="company-control-note" th:unless="${talk.canTalk}">최근 전략 대화를 마쳤습니다. 마지막 대화로부터 2개월 뒤 새 질문이 도착합니다.</small>
                 </div>
                 <div class="company-secretary-details">
                     <dl class="company-secretary-stats">
@@ -1965,7 +2006,7 @@
                                  th:text="${companySecretaryReply.succeeded ? '✅ 결재 완료 · 전략 대화 반영' : '⚠️ 확인 필요'}">✅ 결재 완료</div>
                             <p th:text="${companySecretaryReply.message}">전략 대화 결과</p>
                         </div>
-                        <small class="company-control-note" th:unless="${talk.canTalk}">이번 달 전략 대화를 마쳤습니다. 다음 달 새 질문이 도착합니다.</small>
+                        <small class="company-control-note" th:unless="${talk.canTalk}">최근 전략 대화를 마쳤습니다. 마지막 대화로부터 2개월 뒤 새 질문이 도착합니다.</small>
                     </div>
                     <div class="company-secretary-details">
                         <dl class="company-secretary-stats">
@@ -2308,7 +2349,7 @@
                         <strong th:text="${companyBoardDigest.mediation.title}">갈등 제목</strong>
                         <p th:text="${companyBoardDigest.mediation.summary}">갈등 설명</p>
                         <div class="company-board-conflict-choices" th:if="${companyBoardDigest.mediation.available}">
-                            <form method="post" action="/companies/departments/mediate"
+                            <form method="post" action="/companies/board-digest/mediate"
                                   th:each="ch : ${companyBoardDigest.mediation.choices}">
                                 <input type="hidden" name="conflictKey" th:value="${companyBoardDigest.mediation.conflictKey}">
                                 <input type="hidden" name="choiceKey" th:value="${ch.key}">

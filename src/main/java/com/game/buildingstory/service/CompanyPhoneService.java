@@ -55,7 +55,8 @@ public class CompanyPhoneService {
             String paramValue1,
             String paramName2,
             String paramValue2,
-            String navTarget
+            String navTarget,
+            boolean urgent
     ) {}
 
     public record AlertItem(
@@ -63,7 +64,8 @@ public class CompanyPhoneService {
             String title,
             String tone,
             String href,
-            String city
+            String city,
+            boolean urgent
     ) {}
 
     public record HomeBriefingItem(
@@ -92,6 +94,7 @@ public class CompanyPhoneService {
     public record PressInterviewView(
             boolean available,
             boolean companyMode,
+            boolean suspended,
             String rivalName,
             String headline,
             String reporterQuestion,
@@ -134,17 +137,6 @@ public class CompanyPhoneService {
             int specialLeaseCount,
             String monthlyRentText,
             List<RealEstateBuildingItem> buildings
-    ) {}
-
-    public record CalculatorDefaults(
-            long corporateCash,
-            long enterpriseValue,
-            long issuedShares,
-            double ownershipPercent,
-            long loanPrincipal,
-            long monthlyRent,
-            long buildingValue,
-            long essentialMonthlyCost
     ) {}
 
     public record CompanySummary(
@@ -218,6 +210,7 @@ public class CompanyPhoneService {
             List<ShowcaseItem> showcases,
             List<WalletItem> walletItems,
             List<SkinItem> skins,
+            String wallpapersCsv,
             CalendarView calendar,
             String urgentReportText,
             String assetSummaryText,
@@ -230,15 +223,10 @@ public class CompanyPhoneService {
             Map<String, String> secretaryRoles,
             List<SecretaryProfile> secretaryProfiles,
             RealEstateSummary realEstateSummary,
-            CalculatorDefaults calculatorDefaults,
             CompanySummary companySummary
     ) {}
 
     public PhoneView buildUniversalPhoneView(UniversalInput in) {
-        return buildUniversalPhoneView(in, 0L);
-    }
-
-    public PhoneView buildUniversalPhoneView(UniversalInput in, long essentialMonthlyCost) {
         if (in == null || in.player() == null) return null;
         Player p = in.player();
         boolean companyOp = in.companyCtx() != null && in.companyCtx().company() != null
@@ -300,7 +288,6 @@ public class CompanyPhoneService {
                 companyOp ? company.getMarketMonthsProcessed() : 0
         );
         RealEstateSummary realEstateSummary = buildRealEstateSummary(p, in.allOwnedBuildings(), in.totalMonthlyRent());
-        CalculatorDefaults calculatorDefaults = buildCalculatorDefaults(in, company, essentialMonthlyCost);
         CompanySummary companySummary = buildCompanySummary(company, companyOp);
 
         // 2) 기업 빠른 결재함 (추가 SQL 0건!)
@@ -339,6 +326,14 @@ public class CompanyPhoneService {
                 new SkinItem("titanium", "티타늄 실버", "총자산 10억 달성", totalAsset >= 1_000_000_000L),
                 new SkinItem("gold", "샴페인 골드", "총자산 100억 달성", totalAsset >= 10_000_000_000L),
                 new SkinItem("ceo-blackgold", "CEO 블랙골드", "기업 운영 개시 또는 상장", companyOp || listed)
+        );
+        String wallpapersCsv = String.join(",",
+                "default:1",
+                "cheongju-sunset:" + (!in.allOwnedBuildings().isEmpty() ? "1" : "0"),
+                "yeouido-neon:" + (in.stockUnlocked() ? "1" : "0"),
+                "seoul-skyline:" + (totalAsset >= 5_000_000_000L ? "1" : "0"),
+                "ai-datacenter:" + (companyOp ? "1" : "0"),
+                "aurora-ceo:" + ((totalAsset >= 50_000_000_000L || listed) ? "1" : "0")
         );
 
         // 7) 캘린더 (월간 미니 달력 + D-Day 타임라인, 추가 SQL 0건)
@@ -397,6 +392,7 @@ public class CompanyPhoneService {
                 showcases,
                 walletItems,
                 skins,
+                wallpapersCsv,
                 calendar,
                 urgentReportText,
                 assetSummaryText,
@@ -409,7 +405,6 @@ public class CompanyPhoneService {
                 Map.copyOf(roleBySecKey),
                 secretaryProfiles,
                 realEstateSummary,
-                calculatorDefaults,
                 companySummary
         );
     }
@@ -503,30 +498,6 @@ public class CompanyPhoneService {
         );
     }
 
-    private CalculatorDefaults buildCalculatorDefaults(UniversalInput in, PlayerCompany company, long essentialMonthlyCost) {
-        long loanPrincipal = in.loans() == null ? 0L : in.loans().stream().mapToLong(Loan::getPrincipal).sum();
-        long buildingValue = in.allOwnedBuildings() == null ? 0L
-                : in.allOwnedBuildings().stream().mapToLong(OwnedBuilding::getMarketPrice).sum();
-        long enterpriseValue = 0L;
-        if (company != null && in.companyCtx() != null && in.companyCtx().financeView() != null
-                && in.companyCtx().financeView().valuation() != null) {
-            enterpriseValue = in.companyCtx().financeView().valuation().getEnterpriseValue();
-        }
-        if (company != null && enterpriseValue <= 0L) {
-            enterpriseValue = Math.max(company.getPaidInCapital(), company.getCorporateCash());
-        }
-        return new CalculatorDefaults(
-                company == null ? 0L : company.getCorporateCash(),
-                enterpriseValue,
-                company == null ? 0L : company.getIssuedShares(),
-                company == null ? 0.0 : company.getPlayerOwnershipPercent(),
-                loanPrincipal,
-                in.totalMonthlyRent(),
-                buildingValue,
-                essentialMonthlyCost
-        );
-    }
-
     private CompanySummary buildCompanySummary(PlayerCompany company, boolean operational) {
         if (company == null) {
             return new CompanySummary(false, false, "0원", "0원", "-", "0%", "0원");
@@ -552,14 +523,16 @@ public class CompanyPhoneService {
             String tag = it.tag() == null ? "소식" : it.tag();
             boolean isStock = tag.contains("주식") || tag.contains("공모") || tag.contains("보유주")
                     || tag.contains("예약") || tag.contains("상장");
+            boolean isUrgent = "danger".equals(it.tone()) || "warn".equals(it.tone())
+                    || tag.contains("긴급") || tag.contains("수리") || tag.contains("연체") || tag.contains("만기");
             if (isStock) {
                 if (stockAlerts.size() < 10) {
-                    stockAlerts.add(new AlertItem(tag, it.text(), it.tone(), "/main?view=stocks", null));
+                    stockAlerts.add(new AlertItem(tag, it.text(), it.tone(), "/main?view=stocks", null, isUrgent));
                 }
             } else {
                 if (realEstateAlerts.size() < 10) {
                     realEstateAlerts.add(new AlertItem(tag, it.text(), it.tone(),
-                            it.reportUrl() != null ? it.reportUrl() : "/main?view=city", it.city()));
+                            it.reportUrl() != null ? it.reportUrl() : "/main?view=city", it.city(), isUrgent));
                 }
             }
         }
@@ -1148,26 +1121,26 @@ public class CompanyPhoneService {
         PlayerCompany c = ctx.company();
         if (c.isOperationsSuspended()) {
             items.add(new QuickApprovalItem("nav", "긴급", "법인 운영 중단 해소", "미지급 정산금을 해결해야 운영이 재개됩니다.",
-                    "재무 이동", null, null, null, null, null, "finance"));
+                    "재무 이동", null, null, null, null, null, "finance", true));
             return items;
         }
         if (ctx.hasActiveDilemma()) {
             items.add(new QuickApprovalItem("dilemma", "결재", "경영 딜레마 안건 도착", "책상 위 긴급 결재 안건이 대기 중입니다.",
-                    "안건 열기", null, null, null, null, null, null));
+                    "안건 열기", null, null, null, null, null, null, true));
         }
         if (ctx.agmSchedule() != null && ctx.agmSchedule().windowOpen()) {
             items.add(new QuickApprovalItem("nav", "주총", "정기 주주총회 개회 가능", "설립 기념일 주총 개회 창이 열렸습니다.",
-                    "주총 이동", null, null, null, null, null, "finance:agm"));
+                    "주총 이동", null, null, null, null, null, "finance:agm", true));
         }
         int curMarketMonth = Math.max(1, c.getMarketMonthsProcessed());
         if (c.canMediateCrossDeptAt(curMarketMonth)) {
             items.add(new QuickApprovalItem("nav", "중재", "부서 간 의견 충돌 · CEO 중재 대기",
                     "이번 달 부서 간 이견이 접수되었습니다. 결재 데스크에서 바로 중재할 수 있습니다.",
-                    "결재 데스크 →", null, null, null, null, null, "desk:conflict"));
+                    "결재 데스크 →", null, null, null, null, null, "desk:conflict", true));
         }
         items.add(new QuickApprovalItem("nav", "데스크", "CEO 결재 데스크 · 이슈·부서업무",
                 "실시간 시장 이슈 긴급 대응과 전 부서 월간 고유업무를 한 화면에서 결재합니다.",
-                "결재 데스크 →", null, null, null, null, null, "desk:issues"));
+                "결재 데스크 →", null, null, null, null, null, "desk:issues", false));
         if (maxHire > 0 && ctx.departments() != null && ctx.loads() != null) {
             for (CompanyDepartment dept : ctx.departments()) {
                 var load = ctx.loads().get(dept.getDepartmentType());
@@ -1179,7 +1152,7 @@ public class CompanyPhoneService {
                             "가동률 " + Math.round(load.utilizationPercent()) + "% · 비서가 추천 증원 기안서를 작성했습니다.",
                             "바로 결재 ✔", "/companies/workforce/quick-hire",
                             "departmentType", dept.getDepartmentType().name(),
-                            "count", String.valueOf(rec), null));
+                            "count", String.valueOf(rec), null, true));
                 }
             }
         }
@@ -1191,7 +1164,7 @@ public class CompanyPhoneService {
                             "회사채 저금리 차환 기안 (" + bond.creditRating() + " → " + ctx.financeView().creditRating() + ")",
                             "월 이자 부담을 즉시 절감할 수 있습니다.",
                             "바로 차환 ✔", "/companies/finance/bonds/" + bond.id() + "/refinance",
-                            "maturityMonths", "24", null, null, null)));
+                            "maturityMonths", "24", null, null, null, false)));
         }
         if (ctx.coreEmployees() != null) {
             ctx.coreEmployees().stream()
@@ -1207,7 +1180,7 @@ public class CompanyPhoneService {
                                 case SERVICE_OPERATIONS -> "operations";
                                 case HR_ORGANIZATION -> "hr";
                                 case STRATEGY_FINANCE -> "finance";
-                            })));
+                            }, true)));
         }
         return items;
     }
@@ -1234,7 +1207,7 @@ public class CompanyPhoneService {
                         "“급매와 경매, 주식 저점 기회를 놓치지 않고 과감히 베팅한 덕분입니다.”",
                         "공격적 큰손 이미지 (기업 설립 후 공식 효과 해금)")
         );
-        return new PressInterviewView(false, false, "경제지 기자", headline, question, choices);
+        return new PressInterviewView(false, false, false, "경제지 기자", headline, question, choices);
     }
 
     private PressInterviewView buildCompanyPressInterview(PlayerCompany c, int seed) {
@@ -1264,7 +1237,7 @@ public class CompanyPhoneService {
                         "“곧 공개할 차세대 모델 아키텍처가 업계의 판도를 바꿀 것입니다.”",
                         "벤치마크 +2 · 마케팅 +1.5 (85 상한) · 기술주 호재 (+60bp · 분기 1회)")
         );
-        return new PressInterviewView(available, true, rival, headline, question, choices);
+        return new PressInterviewView(available, true, c.isOperationsSuspended(), rival, headline, question, choices);
     }
 
     private List<ShowcaseItem> buildPreCompanyShowcases(

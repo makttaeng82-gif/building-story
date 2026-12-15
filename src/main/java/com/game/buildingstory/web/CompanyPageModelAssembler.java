@@ -429,17 +429,43 @@ public class CompanyPageModelAssembler {
         model.addAttribute("companyMajorWorkSlotLimit", companyWorkforceService.companyMajorWorkSlotLimit(company));
     }
 
-    /** 비기업 뷰(부동산·주식)에서 스마트폰에 기업 경영 모드/법인현금을 표시하기 위한 경량 컨텍스트 (최대 1 SQL). */
-    CompanySecretaryAdvisorService.Context lightweightPhoneContext(Player player) {
+    record PhoneCompanyBundle(
+            CompanySecretaryAdvisorService.Context ctx,
+            int maxHire,
+            long essentialMonthlyCost
+    ) {}
+
+    /** 비기업 뷰(부동산·주식)에서도 기업 뷰와 동일한 대기 결재·재무 요약·런웨이 필수비를 계산한다 (CompanyReadCache 적용). */
+    PhoneCompanyBundle lightweightPhoneBundle(Player player) {
         var opt = playerCompanyService.company(player);
         if (opt.isEmpty() || !opt.get().getTutorialStage().isOperational()) {
             return null;
         }
         var c = opt.get();
-        return new CompanySecretaryAdvisorService.Context(
-                c, player.getElapsedDays(), List.of(), Map.of(), List.of(), Map.of(),
-                null, null, false, false, 0.0, c.getCloudPlanType().getDisplayName()
-        );
+        try (var ignored = CompanyReadCache.openScope(player.getId(), c.getId())) {
+            var departments = companyTutorialService.departments(c);
+            var coreEmployees = companyTutorialService.coreEmployees(c);
+            Map<com.game.buildingstory.domain.CompanyDepartmentType, CompanyWorkforceService.DepartmentLoad> loadsByType = new LinkedHashMap<>();
+            for (var department : departments) {
+                loadsByType.put(department.getDepartmentType(), companyWorkforceService.departmentLoad(c, department));
+            }
+            long essentialMonthlyCost = companySettlementService.essentialMonthlyCost(c, player);
+            var ipoOverview = companyIpoService.overview(c);
+            var agmSchedule = ipoOverview != null && ipoOverview.isListed()
+                    ? companyDepartmentActionService.agmSchedule(c, player.getElapsedDays(), true)
+                    : null;
+            var financeView = companyFinanceService.view(c, essentialMonthlyCost);
+            boolean hasActiveDilemma = !c.isOperationsSuspended()
+                    && companyDilemmaService.activeView(c, essentialMonthlyCost).isPresent();
+            int maxHire = Math.min(
+                    companyWorkforceService.remainingMonthlyHireLimit(c),
+                    companyWorkforceService.remainingOrganizationSlots(c));
+            var ctx = new CompanySecretaryAdvisorService.Context(
+                    c, player.getElapsedDays(), departments, loadsByType, coreEmployees, Map.of(),
+                    agmSchedule, financeView, hasActiveDilemma, false, 0.0, c.getCloudPlanType().getDisplayName()
+            );
+            return new PhoneCompanyBundle(ctx, maxHire, essentialMonthlyCost);
+        }
     }
 
     private String shareCountText(long shares) {

@@ -113,14 +113,20 @@ html[data-company-theme="light"] body.view-company {
     right: 22px;
     bottom: 78px;
     z-index: 96;
-    width: 372px;
-    max-width: calc(100vw - 24px);
+    width: min(372px, calc(100% - 20px));
+    max-width: calc(100% - 20px);
     height: 684px;
     max-height: calc(100vh - 96px);
     opacity: 0;
     transform: translateY(16px) scale(0.97);
     transition: opacity 0.18s ease, transform 0.18s ease;
     pointer-events: none;
+}
+
+@media (max-width: 480px) {
+    .company-phone-shell {
+        right: 10px;
+    }
 }
 
 .company-phone-shell.is-open {
@@ -1122,44 +1128,183 @@ html[data-company-theme="light"] body.view-company {
 .phone-stat-grid span { color: var(--phone-muted); font-size: 9px; }
 .phone-stat-grid strong { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-company-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.phone-company-actions .company-phone-action-btn { flex: 1 1 auto; text-align: center; }
+.phone-company-actions .company-phone-action-btn { width: auto; flex: 1 1 0; text-align: center; }
 .phone-company-interview-card { border-color: rgba(244, 114, 182, 0.3); }
 
-.phone-calc-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.phone-calc-tabs button {
-    padding: 5px 8px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
-    background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; font-size: 10px; cursor: pointer;
+.company-phone-shell select {
+    color-scheme: dark;
 }
-.phone-calc-tabs button.is-active { background: rgba(96, 165, 250, 0.22); border-color: rgba(96, 165, 250, 0.5); color: #bfdbfe; }
-.phone-calc-panel { display: grid; gap: 7px; }
-.phone-calc-panel[hidden] { display: none; }
-.phone-calc-panel label { display: grid; gap: 3px; font-size: 10px; color: var(--phone-muted); }
-.phone-calc-panel input {
-    width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(0, 0, 0, 0.2); color: var(--phone-text); font: inherit; font-size: 12px;
+.company-phone-shell select option {
+    background-color: #141a29;
+    color: #f1f5f9;
 }
-.phone-calc-result {
-    padding: 9px 10px; border-radius: 10px; background: rgba(96, 165, 250, 0.1);
-    border: 1px solid rgba(96, 165, 250, 0.2); font-size: 10.5px; line-height: 1.55;
-}
-.phone-calc-result.is-danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
-
 .phone-security-status { color: var(--phone-muted); font-size: 10px; }
-.phone-security-watch-add { display: flex; gap: 5px; align-items: center; }
+.phone-security-watch-add { display: flex; gap: 6px; align-items: center; }
 .phone-security-watch-add select {
     flex: 1 1 auto; min-width: 0; padding: 7px 8px; border-radius: 9px;
-    border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(0, 0, 0, 0.2); color: var(--phone-text); font: inherit; font-size: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(15, 23, 42, 0.72); color: var(--phone-text); font: inherit; font-size: 10.5px;
 }
-.phone-security-alert-row { display: flex; gap: 4px; align-items: center; margin-top: 6px; }
+.phone-security-watch-add .company-phone-action-btn {
+    width: auto; flex: 0 0 auto; white-space: nowrap; padding: 7px 11px; font-size: 10.5px;
+}
+.phone-security-alert-row {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) auto auto;
+    gap: 5px;
+    align-items: center;
+    margin-top: 7px;
+}
 .phone-security-alert-row select, .phone-security-alert-row input {
-    min-width: 0; padding: 5px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(0, 0, 0, 0.2); color: var(--phone-text); font: inherit; font-size: 9.5px;
+    min-width: 0; width: 100%; padding: 6px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(15, 23, 42, 0.72); color: var(--phone-text); font: inherit; font-size: 10px;
 }
-.phone-security-alert-row select { width: 48px; }
-.phone-security-alert-row input { flex: 1 1 auto; width: 60px; }
-.phone-security-alert-row button { flex: 0 0 auto; padding: 5px 7px; font-size: 9px; }
+.phone-security-alert-row .company-phone-action-btn,
+.phone-security-alert-row button {
+    width: auto; flex: 0 0 auto; white-space: nowrap; padding: 6px 8px; font-size: 9.5px;
+}
 .phone-security-hit {
     margin: 0 0 5px; padding: 8px 10px; border-radius: 10px;
     background: rgba(250, 204, 21, 0.13); border: 1px solid rgba(250, 204, 21, 0.3);
     color: #fde68a; font-size: 10px;
+}
+
+/* 홈 배경화면(월페이퍼) 6종 + 설정 스와치 */
+.phone-settings-section-title {
+    margin: 4px 2px -2px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--phone-muted);
+    letter-spacing: 0.02em;
+}
+.phone-wall-swatch {
+    display: block;
+    width: 100%;
+    height: 24px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.phone-wall-swatch.is-default,
+.company-phone-shell[data-phone-wallpaper="default"] .company-phone-home {
+    background: radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.24) 0%, rgba(15, 23, 42, 0.96) 58%, #0b0f19 100%);
+}
+.phone-wall-swatch.is-cheongju-sunset,
+.company-phone-shell[data-phone-wallpaper="cheongju-sunset"] .company-phone-home {
+    background: radial-gradient(circle at 72% 14%, rgba(251, 146, 60, 0.36) 0%, rgba(190, 24, 93, 0.22) 34%, rgba(30, 27, 75, 0.96) 72%, #0f1024 100%);
+}
+.phone-wall-swatch.is-yeouido-neon,
+.company-phone-shell[data-phone-wallpaper="yeouido-neon"] .company-phone-home {
+    background: radial-gradient(circle at 22% 16%, rgba(16, 185, 129, 0.3) 0%, rgba(6, 182, 212, 0.16) 36%, rgba(15, 23, 42, 0.97) 74%, #06101b 100%);
+}
+.phone-wall-swatch.is-seoul-skyline,
+.company-phone-shell[data-phone-wallpaper="seoul-skyline"] .company-phone-home {
+    background: radial-gradient(circle at 50% 96%, rgba(251, 191, 36, 0.26) 0%, transparent 40%),
+                radial-gradient(circle at 50% 10%, rgba(59, 130, 246, 0.28) 0%, rgba(15, 23, 42, 0.96) 62%, #080d1a 100%);
+}
+.phone-wall-swatch.is-ai-datacenter,
+.company-phone-shell[data-phone-wallpaper="ai-datacenter"] .company-phone-home {
+    background: linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px) 0 0 / 18px 18px,
+                linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px) 0 0 / 18px 18px,
+                radial-gradient(circle at 50% 15%, rgba(14, 165, 233, 0.32) 0%, rgba(12, 20, 38, 0.98) 65%, #050a14 100%);
+}
+.phone-wall-swatch.is-aurora-ceo,
+.company-phone-shell[data-phone-wallpaper="aurora-ceo"] .company-phone-home {
+    background: radial-gradient(circle at 18% 12%, rgba(52, 211, 153, 0.32) 0%, transparent 45%),
+                radial-gradient(circle at 82% 24%, rgba(168, 85, 247, 0.34) 0%, transparent 48%),
+                radial-gradient(circle at 52% 88%, rgba(250, 204, 21, 0.2) 0%, rgba(10, 14, 28, 0.98) 62%, #070a14 100%);
+}
+
+/* 단체방 손맛 3종: 읽음 숫자 · 입력 중... · 이모지 리액션 */
+.phone-bubble-meta-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    flex: 0 0 auto;
+}
+.phone-msg-unread {
+    font-style: normal;
+    font-size: 9px;
+    font-weight: 800;
+    color: #facc15;
+    line-height: 1;
+}
+.phone-typing-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--phone-muted);
+    font-size: 10px;
+    font-weight: 600;
+}
+.phone-typing-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.phone-typing-dots b {
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: #93c5fd;
+    animation: phoneTypingBounce 1s infinite ease-in-out;
+}
+.phone-typing-dots b:nth-child(2) { animation-delay: 0.16s; }
+.phone-typing-dots b:nth-child(3) { animation-delay: 0.32s; }
+@keyframes phoneTypingBounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+    40% { transform: translateY(-3px); opacity: 1; }
+}
+.phone-msg-reactions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 3px;
+}
+.phone-react-chip {
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--phone-text);
+    font: inherit;
+    font-size: 9.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.phone-react-chip:hover { transform: scale(1.06); background: rgba(255, 255, 255, 0.14); }
+.phone-react-chip.is-mine {
+    background: rgba(96, 165, 250, 0.24);
+    border-color: rgba(96, 165, 250, 0.55);
+    color: #dbeafe;
+}
+.phone-chat-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 6px 0 2px;
+}
+.phone-chat-divider span {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--phone-muted);
+    font-size: 9.5px;
+    font-weight: 700;
+}
+.company-phone-quick-replies button.is-chat-continue {
+    grid-column: 1 / -1;
+    border-color: rgba(148, 163, 184, 0.28);
+    background: rgba(255, 255, 255, 0.05);
+}
+.company-phone-quick-replies button.is-chat-continue:disabled {
+    opacity: 0.55;
+    cursor: default;
 }

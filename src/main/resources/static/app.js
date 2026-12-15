@@ -4673,6 +4673,7 @@ if (document.body.classList.contains("view-company")) {
     const STORAGE_POS = `buildingStory.phonePos.${phonePlayerId}`;
     const STORAGE_TAB = `buildingStory.phoneAlertTab.${phonePlayerId}`;
     const STORAGE_SKIN = `buildingStory.phoneSkin.${phonePlayerId}`;
+    const STORAGE_WALLPAPER = `buildingStory.phoneWallpaper.${phonePlayerId}`;
     const STORAGE_DND = `buildingStory.phoneDnd.${phonePlayerId}`;
     const STORAGE_MEMBERS = `buildingStory.phoneMembers.${phonePlayerId}`;
     const STORAGE_LAST_PUSH = `buildingStory.phoneLastPush.${phonePlayerId}`;
@@ -4680,8 +4681,8 @@ if (document.body.classList.contains("view-company")) {
     const STORAGE_NOTIFY_DELETED = `buildingStory.phoneNotifyDeleted.${phonePlayerId}`;
     const STORAGE_WATCHLIST = `buildingStory.phoneWatchlist.${phonePlayerId}`;
     const STORAGE_PRICE_ALERTS = `buildingStory.phonePriceAlerts.${phonePlayerId}`;
-    const SESSION_PHONE_OPEN = "buildingStory.phoneOpen";
-    const SESSION_PHONE_APP = "buildingStory.phoneApp";
+    const SESSION_PHONE_OPEN = `buildingStory.phoneOpen.${phonePlayerId}`;
+    const SESSION_PHONE_APP = `buildingStory.phoneApp.${phonePlayerId}`;
 
     const appbar = phoneShell.querySelector("[data-phone-appbar]");
     const headerTitle = phoneShell.querySelector("[data-phone-header-title]");
@@ -4696,6 +4697,42 @@ if (document.body.classList.contains("view-company")) {
     const alertPanes = [...phoneShell.querySelectorAll("[data-phone-alert-pane]")];
     const dndBtn = phoneShell.querySelector("[data-phone-dnd-toggle]");
     const skinBtns = [...phoneShell.querySelectorAll("[data-phone-skin-pick]")];
+    const wallpaperGrid = phoneShell.querySelector("[data-phone-wallpaper-grid]");
+    const WALLPAPER_CATALOG = [
+        { key: "default", name: "미드나잇 퍼플", cond: "기본 제공" },
+        { key: "cheongju-sunset", name: "청주 노을", cond: "건물 1채 보유" },
+        { key: "yeouido-neon", name: "여의도 증권가", cond: "주식 계좌 해금" },
+        { key: "seoul-skyline", name: "서울 야경", cond: "총자산 50억 달성" },
+        { key: "ai-datacenter", name: "AI 데이터센터", cond: "기업 운영 개시" },
+        { key: "aurora-ceo", name: "CEO 오로라", cond: "총자산 500억 또는 상장" }
+    ];
+    const wallpaperUnlocked = new Map(
+        (phoneShell.dataset.phoneWallpapers || "default:1").split(",").map((pair) => {
+            const [k, v] = pair.split(":");
+            return [k, v === "1"];
+        })
+    );
+    const wallpaperBtns = [];
+    if (wallpaperGrid) {
+        wallpaperGrid.replaceChildren();
+        WALLPAPER_CATALOG.forEach((wp) => {
+            const unlocked = wp.key === "default" || wallpaperUnlocked.get(wp.key) === true;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "phone-skin-card";
+            btn.disabled = !unlocked;
+            btn.dataset.phoneWallpaperPick = wp.key;
+            const swatch = document.createElement("i");
+            swatch.className = `phone-wall-swatch is-${wp.key}`;
+            const strong = document.createElement("strong");
+            strong.textContent = wp.name;
+            const small = document.createElement("small");
+            small.textContent = unlocked ? "적용 가능" : wp.cond;
+            btn.append(swatch, strong, small);
+            wallpaperGrid.append(btn);
+            wallpaperBtns.push(btn);
+        });
+    }
     const folderPopover = phoneShell.querySelector("[data-phone-folder]");
     const pushToast = document.querySelector("[data-phone-push-preview]");
     let securitiesQuotes = null;
@@ -4717,7 +4754,6 @@ if (document.body.classList.contains("view-company")) {
         company: "오늘의 회사",
         securities: "증권 감시",
         realestate: "내 건물 관리",
-        calculator: "금융 계산기",
         interview: companyOp ? "기자 긴급 인터뷰" : "스페셜 인터뷰",
         showcase: "성과 쇼케이스",
         calendar: "캘린더",
@@ -4728,11 +4764,13 @@ if (document.body.classList.contains("view-company")) {
 
     // 1) 저장된 위치 · 스킨 · 방해금지 · 마지막 알림 탭 복원
     const clampPosition = (left, top) => {
+        const vw = document.documentElement?.clientWidth || window.innerWidth;
+        const vh = document.documentElement?.clientHeight || window.innerHeight;
         const w = phoneShell.offsetWidth || 372;
         const h = phoneShell.offsetHeight || 684;
         return {
-            left: Math.max(10, Math.min(window.innerWidth - w - 10, left)),
-            top: Math.max(10, Math.min(window.innerHeight - h - 10, top))
+            left: Math.max(10, Math.min(Math.max(10, vw - w - 10), left)),
+            top: Math.max(10, Math.min(Math.max(10, vh - h - 10), top))
         };
     };
     const applySavedPos = () => {
@@ -4759,6 +4797,16 @@ if (document.body.classList.contains("view-company")) {
         }
     };
     try { applySkin(window.localStorage.getItem(STORAGE_SKIN) || "midnight", false); } catch { applySkin("midnight", false); }
+    const applyWallpaper = (wallKey, persist = true) => {
+        const btn = wallpaperBtns.find((b) => b.dataset.phoneWallpaperPick === wallKey && !b.disabled);
+        const resolved = btn ? wallKey : "default";
+        phoneShell.dataset.phoneWallpaper = resolved;
+        wallpaperBtns.forEach((b) => b.classList.toggle("is-selected", b.dataset.phoneWallpaperPick === resolved));
+        if (persist && btn) {
+            try { window.localStorage.setItem(STORAGE_WALLPAPER, resolved); } catch {}
+        }
+    };
+    try { applyWallpaper(window.localStorage.getItem(STORAGE_WALLPAPER) || "default", false); } catch { applyWallpaper("default", false); }
 
     const syncDndUi = () => {
         const on = isDnd();
@@ -4870,14 +4918,21 @@ if (document.body.classList.contains("view-company")) {
         try { window.localStorage.removeItem(STORAGE_POS); } catch {}
         phoneShell.style.left = "";
         phoneShell.style.top = "";
-        phoneShell.style.right = "22px";
-        phoneShell.style.bottom = "78px";
+        phoneShell.style.right = "";
+        phoneShell.style.bottom = "";
         safeTick();
     });
     skinBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
             if (btn.disabled) return;
             applySkin(btn.dataset.phoneSkinPick);
+            safeTick();
+        });
+    });
+    wallpaperBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (btn.disabled) return;
+            applyWallpaper(btn.dataset.phoneWallpaperPick);
             safeTick();
         });
     });
@@ -4971,17 +5026,152 @@ if (document.body.classList.contains("view-company")) {
     syncPhonePcClock();
     window.setInterval(syncPhonePcClock, 15000);
 
-    // 5) 단체방 스레드 넘기기 + 실용 퀵 질문 · 감성 빠른 답장 (100% textContent)
-    phoneShell.querySelector("[data-phone-thread-next]")?.addEventListener("click", () => {
-        if (threads.length <= 1) return;
-        threads[currentThreadIdx].hidden = true;
+    // 5) 단체방 스레드 넘기기 + 실용 퀵 질문 · 감성 빠른 답장 (100% textContent · 읽음/입력중/리액션 손맛)
+    let activeReplyTimers = [];
+    const clearReplyTimers = () => {
+        activeReplyTimers.forEach((id) => window.clearTimeout(id));
+        activeReplyTimers = [];
+        liveReplies?.querySelector("[data-phone-typing]")?.remove();
+    };
+    const scheduleReply = (fn, delay) => {
+        const id = window.setTimeout(fn, delay);
+        activeReplyTimers.push(id);
+        return id;
+    };
+    const showTypingIndicator = (speakerName) => {
+        if (!liveReplies) return;
+        let el = liveReplies.querySelector("[data-phone-typing]");
+        if (!el) {
+            el = document.createElement("div");
+            el.className = "phone-typing-indicator";
+            el.dataset.phoneTyping = "1";
+            const label = document.createElement("span");
+            const dots = document.createElement("i");
+            dots.className = "phone-typing-dots";
+            dots.append(document.createElement("b"), document.createElement("b"), document.createElement("b"));
+            el.append(label, dots);
+        }
+        const labelEl = el.querySelector("span");
+        if (labelEl) labelEl.textContent = `${speakerName || "비서"} 님이 입력 중`;
+        liveReplies.append(el);
+        if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+    };
+    const hideTypingIndicator = () => {
+        liveReplies?.querySelector("[data-phone-typing]")?.remove();
+    };
+    const appendReactions = (bubbleBody, replyKey, memberCount) => {
+        if (!bubbleBody || memberCount <= 0) return;
+        const presets = {
+            COFFEE: [["☕", Math.min(memberCount, 3)], ["🔥", Math.min(memberCount, 2)]],
+            DINNER: [["🍖", Math.min(memberCount, 3)], ["😍", Math.min(memberCount, 2)]],
+            URGENT: [["🫡", Math.min(memberCount, 2)]],
+            ASSETS: [["📊", Math.min(memberCount, 2)]]
+        };
+        const items = presets[replyKey];
+        if (!items || items.length === 0) return;
+        const bar = document.createElement("div");
+        bar.className = "phone-msg-reactions";
+        items.forEach(([emoji, baseCount]) => {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "phone-react-chip";
+            chip.dataset.baseCount = String(baseCount);
+            chip.dataset.emoji = emoji;
+            chip.textContent = `${emoji} ${baseCount}`;
+            chip.addEventListener("click", () => {
+                const mine = chip.classList.toggle("is-mine");
+                const count = Number(chip.dataset.baseCount || "1") + (mine ? 1 : 0);
+                chip.textContent = `${chip.dataset.emoji} ${count}`;
+                safeTick();
+            });
+            bar.append(chip);
+        });
+        bubbleBody.append(bar);
+        if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+    };
+
+    const appendChatDivider = (label) => {
+        if (!liveReplies) return;
+        const div = document.createElement("div");
+        div.className = "phone-chat-divider";
+        const span = document.createElement("span");
+        span.textContent = label || "새 화제";
+        div.append(span);
+        liveReplies.append(div);
+        if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+    };
+
+    const continueBtn = phoneShell.querySelector("[data-phone-chat-continue]");
+    const chatStarterLines = [
+        "다들 요즘 어때? 특이사항이나 재밌는 얘기 있어? 💬",
+        "잠깐 숨 좀 돌리자~ 현장 분위기 어때? 💬",
+        "다들 잘 지내? 시장이나 요즘 소식 좀 들려줘 💬",
+        "오늘도 고생 많네! 다른 얘기 나눌 거 있어? 💬"
+    ];
+    let starterSeq = 0;
+    let chatStreaming = false;
+    continueBtn?.addEventListener("click", () => {
+        if (threads.length <= 1 || chatStreaming) return;
+        if (!companyOp && currentMembers.length === 0) return;
+        chatStreaming = true;
+        continueBtn.disabled = true;
+        const origLabel = continueBtn.textContent;
+        continueBtn.textContent = "대화 이어지는 중...";
+
         currentThreadIdx = (currentThreadIdx + 1) % threads.length;
         const nextEl = threads[currentThreadIdx];
-        nextEl.hidden = false;
-        if (topicLabel) topicLabel.textContent = nextEl.dataset.phoneThreadTopic || "단체방";
-        if (liveReplies) liveReplies.replaceChildren();
-        if (chatScroll) chatScroll.scrollTop = 0;
+        const nextTopic = nextEl?.dataset?.phoneThreadTopic || "단체방";
+        const rawMsgs = [...(nextEl?.querySelectorAll(".company-phone-msg") || [])].map((el) => ({
+            secKey: el.dataset.msgSecKey || "",
+            name: el.dataset.msgName || "비서",
+            role: el.dataset.msgRole || "비서",
+            avatar: el.dataset.msgAvatar || "",
+            text: el.dataset.msgText || ""
+        })).filter((m) => m.text);
+
+        const activeCount = companyOp ? 6 : currentMembers.length;
+        const starterText = chatStarterLines[starterSeq % chatStarterLines.length];
+        starterSeq += 1;
+        const ceoBubble = appendLiveBubble(true, null, companyOp ? "CEO" : "사장님", starterText, activeCount);
         safeTick();
+
+        if (ceoBubble?.unreadEl) {
+            if (activeCount > 2) {
+                scheduleReply(() => {
+                    if (ceoBubble.unreadEl) ceoBubble.unreadEl.textContent = String(Math.max(1, Math.floor(activeCount / 2)));
+                }, 400);
+            }
+            scheduleReply(() => ceoBubble.unreadEl?.remove(), 820);
+        }
+
+        if (rawMsgs.length === 0) {
+            chatStreaming = false;
+            continueBtn.disabled = false;
+            continueBtn.textContent = origLabel;
+            return;
+        }
+
+        scheduleReply(() => {
+            if (topicLabel) topicLabel.textContent = nextTopic;
+            appendChatDivider(nextTopic);
+            showTypingIndicator(rawMsgs[0].name);
+        }, 620);
+
+        rawMsgs.forEach((m, idx) => {
+            const arriveAt = 2100 + idx * 1750;
+            scheduleReply(() => {
+                hideTypingIndicator();
+                appendLiveBubble(false, m.secKey, m.role, m.text, 0, m.name, m.avatar);
+                if (idx === 0) safeTick();
+                if (idx + 1 < rawMsgs.length) {
+                    scheduleReply(() => showTypingIndicator(rawMsgs[idx + 1].name), 360);
+                } else {
+                    chatStreaming = false;
+                    continueBtn.disabled = false;
+                    continueBtn.textContent = origLabel;
+                }
+            }, arriveAt);
+        });
     });
 
     const pickActiveSec = (preferred, fallbackIdx = 0) => {
@@ -4991,16 +5181,16 @@ if (document.body.classList.contains("view-company")) {
         return currentMembers[fallbackIdx % currentMembers.length];
     };
 
-    const appendLiveBubble = (isCeo, secKey, role, text) => {
-        if (!liveReplies) return;
+    const appendLiveBubble = (isCeo, secKey, role, text, unreadCount = 0, explicitName = "", explicitAvatar = "") => {
+        if (!liveReplies) return null;
         const art = document.createElement("article");
         art.className = isCeo ? "company-phone-msg is-ceo" : "company-phone-msg";
-        if (!isCeo && secKey) {
-            const info = secRoster[secKey] || {};
+        if (!isCeo && (secKey || explicitAvatar)) {
+            const info = (secKey && secRoster[secKey]) || {};
             const img = document.createElement("img");
             img.className = "company-phone-msg-avatar";
-            img.src = info.avatar || `/images/secretaries/${secKey}.png`;
-            img.alt = info.name || role;
+            img.src = explicitAvatar || info.avatar || `/images/secretaries/${secKey}.png`;
+            img.alt = explicitName || info.name || role;
             art.append(img);
         }
         const body = document.createElement("div");
@@ -5010,7 +5200,7 @@ if (document.body.classList.contains("view-company")) {
             const meta = document.createElement("div");
             meta.className = "company-phone-msg-meta";
             const strong = document.createElement("strong");
-            strong.textContent = info.name || role;
+            strong.textContent = explicitName || info.name || role;
             const span = document.createElement("span");
             span.textContent = role;
             meta.append(strong, span);
@@ -5021,13 +5211,24 @@ if (document.body.classList.contains("view-company")) {
         const p = document.createElement("p");
         p.className = "company-phone-bubble";
         p.textContent = text;
+        const metaStack = document.createElement("span");
+        metaStack.className = "phone-bubble-meta-stack";
+        let unreadEl = null;
+        if (isCeo && unreadCount > 0) {
+            unreadEl = document.createElement("em");
+            unreadEl.className = "phone-msg-unread";
+            unreadEl.textContent = String(unreadCount);
+            metaStack.append(unreadEl);
+        }
         const t = document.createElement("time");
         t.textContent = "방금";
-        row.append(p, t);
+        metaStack.append(t);
+        row.append(p, metaStack);
         body.append(row);
         art.append(body);
         liveReplies.append(art);
         if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+        return { art, body, unreadEl };
     };
 
     const preCompanyQuickReactions = {
@@ -5123,7 +5324,8 @@ if (document.body.classList.contains("view-company")) {
             const replyKey = btn.dataset.phoneCeoReply;
             const preset = ceoReplyPresets[replyKey];
             if (!preset) return;
-            appendLiveBubble(true, null, companyOp ? "CEO" : "사장님", preset.ceo);
+            const activeCount = companyOp ? 6 : currentMembers.length;
+            const ceoBubble = appendLiveBubble(true, null, companyOp ? "CEO" : "사장님", preset.ceo, activeCount);
             safeTick();
             let list;
             if (preset.dynamic) {
@@ -5146,11 +5348,35 @@ if (document.body.classList.contains("view-company")) {
                 })).filter((item) => item.secKey);
             }
             replySeq += 1;
+            const speakerNameOf = (item) => (item?.secKey && secRoster[item.secKey]?.name) || item?.role || "비서";
+            // ① 안 읽음 숫자 순차 감소 → 읽음 완료 (여유로운 리듬)
+            if (ceoBubble?.unreadEl) {
+                if (activeCount > 2) {
+                    scheduleReply(() => {
+                        if (ceoBubble.unreadEl) ceoBubble.unreadEl.textContent = String(Math.max(1, Math.floor(activeCount / 2)));
+                    }, 420);
+                }
+                scheduleReply(() => {
+                    ceoBubble.unreadEl?.remove();
+                }, 860);
+            }
+            // ② "OOO 님이 입력 중..." 충분히 노출 → 순차 답장 + ③ 말풍선 이모지 리액션
+            if (list.length > 0) {
+                scheduleReply(() => showTypingIndicator(speakerNameOf(list[0])), 620);
+            }
             list.forEach((item, idx) => {
-                window.setTimeout(() => {
+                const arriveAt = 2150 + idx * 1850;
+                scheduleReply(() => {
+                    hideTypingIndicator();
                     appendLiveBubble(false, item.secKey, item.role, item.text);
-                    if (idx === 0) safeTick();
-                }, 300 + idx * 440);
+                    if (idx === 0) {
+                        safeTick();
+                        appendReactions(ceoBubble?.body, replyKey, activeCount);
+                    }
+                    if (idx + 1 < list.length) {
+                        scheduleReply(() => showTypingIndicator(speakerNameOf(list[idx + 1])), 360);
+                    }
+                }, arriveAt);
             });
         });
     });
@@ -5197,9 +5423,11 @@ if (document.body.classList.contains("view-company")) {
     };
     notifyCards.forEach((card, idx) => {
         card.dataset.notifyKey = notifyKeyFor(card) || `card-${idx}`;
-        const pill = card.querySelector(".company-phone-pill")?.textContent?.trim() || "";
-        const title = card.querySelector("strong")?.textContent?.trim() || "";
-        card.dataset.notifyUrgent = /긴급|과부하|주총|중재|수리|운영.?중단|연체|만기/.test(`${pill} ${title}`) ? "1" : "0";
+        if (card.dataset.notifyUrgent !== "1" && card.dataset.notifyUrgent !== "0") {
+            const pill = card.querySelector(".company-phone-pill")?.textContent?.trim() || "";
+            const title = card.querySelector("strong")?.textContent?.trim() || "";
+            card.dataset.notifyUrgent = /긴급|과부하|주총|중재|수리|운영.?중단|연체|만기|딜레마/.test(`${pill} ${title}`) ? "1" : "0";
+        }
         const actions = document.createElement("div");
         actions.className = "phone-notify-actions";
         const readBtn = document.createElement("button");
@@ -5307,116 +5535,7 @@ if (document.body.classList.contains("view-company")) {
     });
     applyNotifyState();
 
-    // 8) 계산기 5종 + 현재 게임 수치 원클릭 채우기
-    const calcInput = (name) => phoneShell.querySelector(`[data-calc-input="${name}"]`);
-    const calcNumber = (name) => {
-        const el = calcInput(name);
-        const value = Number(el?.value);
-        return Number.isFinite(value) ? Math.max(0, value) : 0;
-    };
-    const calcWon = (value) => `${Math.round(value).toLocaleString("ko-KR")}원`;
-    const calcSet = (mode) => {
-        phoneShell.querySelectorAll("[data-phone-calc-mode]").forEach((b) => b.classList.toggle("is-active", b.dataset.phoneCalcMode === mode));
-        phoneShell.querySelectorAll("[data-phone-calc-panel]").forEach((p) => { p.hidden = p.dataset.phoneCalcPanel !== mode; });
-    };
-    const calcRecalc = () => {
-        const loanOut = phoneShell.querySelector('[data-calc-result="loan"]');
-        if (loanOut) {
-            const principal = calcNumber("loanPrincipal");
-            const rate = calcNumber("loanRate");
-            const months = Math.max(1, Math.floor(calcNumber("loanMonths")));
-            const monthly = principal * (rate / 100) / 12;
-            loanOut.textContent = principal > 0
-                ? `월 이자 ${calcWon(monthly)} · 총 이자 ${calcWon(monthly * months)} · 만기 상환 ${calcWon(principal + monthly * months)}`
-                : "원금을 입력하면 월 이자와 총 이자를 계산합니다.";
-        }
-        const rentOut = phoneShell.querySelector('[data-calc-result="rent"]');
-        if (rentOut) {
-            const price = calcNumber("rentPrice");
-            const monthly = calcNumber("rentMonthly");
-            const mgmt = Math.min(100, calcNumber("rentMgmt")) / 100;
-            const vacancy = Math.min(100, calcNumber("rentVacancy")) / 100;
-            const gross = price > 0 ? monthly * 12 * 100 / price : 0;
-            const netAnnual = monthly * 12 * (1 - mgmt) * (1 - vacancy);
-            const net = price > 0 ? netAnnual * 100 / price : 0;
-            rentOut.textContent = price > 0 && monthly > 0
-                ? `표면 ${gross.toFixed(1)}% · 관리/공실 반영 ${net.toFixed(1)}% · 회수 ${netAnnual > 0 ? (price / netAnnual).toFixed(1) + "년" : "-"}`
-                : "매입가와 월세를 입력하면 수익률을 계산합니다.";
-        }
-        const stockOut = phoneShell.querySelector('[data-calc-result="stock"]');
-        if (stockOut) {
-            const buy = calcNumber("stockBuy");
-            const qty = Math.max(1, Math.floor(calcNumber("stockQty")));
-            const sell = calcNumber("stockSell");
-            const buyAmount = buy * qty;
-            const sellAmount = sell * qty;
-            const buyFee = Math.ceil(buyAmount * 0.003);
-            const sellFee = Math.ceil(sellAmount * 0.003);
-            const profit = sellAmount - sellFee - buyAmount - buyFee;
-            const breakEven = qty > 0 ? Math.ceil((buyAmount + buyFee) / (qty * (1 - 0.003))) : 0;
-            stockOut.textContent = buy > 0 && sell > 0
-                ? `매수 ${calcWon(buyAmount)} + 수수료 ${calcWon(buyFee)} · 매도 ${calcWon(sellAmount)} - 수수료 ${calcWon(sellFee)} · 손익 ${calcWon(profit)} · 손익분기 ${calcWon(breakEven)}`
-                : "매수가·수량·매도가를 입력하면 손익분기를 계산합니다.";
-        }
-        const fundingOut = phoneShell.querySelector('[data-calc-result="funding"]');
-        if (fundingOut) {
-            const amount = calcNumber("fundingAmount");
-            const value = calcNumber("fundingValue");
-            const shares = Math.max(1, Math.floor(calcNumber("fundingShares")));
-            const ownership = Math.min(100, calcNumber("fundingOwnership"));
-            const pricePerShare = Math.max(1, Math.floor(value / shares));
-            const newShares = Math.floor(amount / pricePerShare);
-            const existingShares = shares * ownership / 100;
-            const postOwnership = (existingShares / (shares + newShares)) * 100;
-            fundingOut.textContent = amount > 0 && value > 0
-                ? (newShares <= 0
-                    ? "출자 금액이 최소 1주 가격보다 작아 신주를 발행할 수 없습니다."
-                    : `주당 ${calcWon(pricePerShare)} · 신규 ${newShares.toLocaleString("ko-KR")}주 · 출자 후 지분 ${postOwnership.toFixed(2)}%`)
-                : "출자 금액과 기업가치를 입력하면 희석 후 지분을 계산합니다.";
-        }
-        const runwayOut = phoneShell.querySelector('[data-calc-result="runway"]');
-        if (runwayOut) {
-            const cash = calcNumber("runwayCash");
-            const cost = calcNumber("runwayCost");
-            if (cash > 0 && cost > 0) {
-                const months = cash / cost;
-                runwayOut.textContent = `${months.toFixed(1)}개월${months < 3 ? " · 3개월 미만 주의" : ""}`;
-                runwayOut.classList.toggle("is-danger", months < 3);
-            } else {
-                runwayOut.textContent = "법인 현금과 월 필수비를 입력하면 생존 개월을 계산합니다.";
-                runwayOut.classList.remove("is-danger");
-            }
-        }
-    };
-    phoneShell.querySelectorAll("[data-phone-calc-mode]").forEach((btn) => {
-        btn.addEventListener("click", () => calcSet(btn.dataset.phoneCalcMode));
-    });
-    phoneShell.querySelectorAll("[data-calc-input]").forEach((input) => {
-        input.addEventListener("input", calcRecalc);
-    });
-    phoneShell.querySelectorAll("[data-phone-calc-fill]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            const mode = btn.dataset.phoneCalcFill;
-            const ds = phoneShell.dataset;
-            if (mode === "loan") {
-                if (calcInput("loanPrincipal")) calcInput("loanPrincipal").value = ds.calcLoanPrincipal || "0";
-            } else if (mode === "rent") {
-                if (calcInput("rentPrice")) calcInput("rentPrice").value = ds.calcBuildingValue || "0";
-                if (calcInput("rentMonthly")) calcInput("rentMonthly").value = ds.calcRent || "0";
-            } else if (mode === "funding") {
-                if (calcInput("fundingValue")) calcInput("fundingValue").value = ds.calcEnterprise || "0";
-                if (calcInput("fundingShares")) calcInput("fundingShares").value = ds.calcShares || "1";
-                if (calcInput("fundingOwnership")) calcInput("fundingOwnership").value = ds.calcOwnership || "0";
-            } else if (mode === "runway") {
-                if (calcInput("runwayCash")) calcInput("runwayCash").value = ds.calcCash || "0";
-                if (calcInput("runwayCost")) calcInput("runwayCost").value = ds.calcEssential || "0";
-            }
-            calcRecalc();
-        });
-    });
-    calcRecalc();
-
-    // 9) 증권 감시 앱 (지연 시세 조회 · 매매 버튼 없음)
+    // 8) 증권 감시 앱 (지연 시세 조회 · 매매 버튼 없음)
     const loadWatchlist = () => readJsonArray(STORAGE_WATCHLIST).filter((key) => typeof key === "string");
     const loadPriceAlerts = () => {
         try {

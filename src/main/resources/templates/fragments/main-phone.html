@@ -3,7 +3,7 @@
 <body>
 <th:block th:fragment="phone" th:if="${gamePhone != null}">
 
-    <!-- 닫힌 상태 미니 푸시 프리뷰 (방해금지 OFF일 때 3.5초 스르륵 표시) -->
+    <!--/* 닫힌 상태 미니 푸시 프리뷰 (방해금지 OFF일 때 3.5초 스르륵 표시) */-->
     <button type="button"
             class="game-phone-push"
             data-phone-push-preview
@@ -17,7 +17,7 @@
         </span>
     </button>
 
-    <!-- 우측 하단 플로팅 스마트폰 버튼 -->
+    <!--/* 우측 하단 플로팅 스마트폰 버튼 */-->
     <button type="button"
             class="company-phone-fab"
             data-company-phone-open
@@ -29,15 +29,16 @@
             th:text="${gamePhone.unreadBadgeCount}">2</em>
     </button>
 
-    <!-- 전 화면 공통 드래그 가능 실물 스마트폰 베젤 -->
+    <!--/* 전 화면 공통 드래그 가능 실물 스마트폰 베젤 */-->
     <aside class="company-phone-shell"
            data-company-phone-shell
            data-phone-skin="midnight"
-           th:attr="data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-calc-cash=${gamePhone.calculatorDefaults.corporateCash},data-calc-enterprise=${gamePhone.calculatorDefaults.enterpriseValue},data-calc-shares=${gamePhone.calculatorDefaults.issuedShares},data-calc-ownership=${gamePhone.calculatorDefaults.ownershipPercent},data-calc-loan-principal=${gamePhone.calculatorDefaults.loanPrincipal},data-calc-rent=${gamePhone.calculatorDefaults.monthlyRent},data-calc-building-value=${gamePhone.calculatorDefaults.buildingValue},data-calc-essential=${gamePhone.calculatorDefaults.essentialMonthlyCost}"
+           data-phone-wallpaper="default"
+           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational}"
            hidden
            aria-label="스마트폰">
         <div class="company-phone-bezel">
-            <!-- 상단 상태바 (드래그 핸들) + 다이나믹 아일랜드 -->
+            <!--/* 상단 상태바 (드래그 핸들) + 다이나믹 아일랜드 */-->
             <div class="company-phone-statusbar" data-phone-drag-handle title="드래그해서 스마트폰 위치 이동">
                 <span class="company-phone-time" data-phone-clock th:text="${gamePhone.clockText}">오전 9:41</span>
                 <span class="company-phone-island" aria-hidden="true"></span>
@@ -47,7 +48,7 @@
                 </span>
             </div>
 
-            <!-- 앱 헤더 (홈 화면에서는 숨김, 앱 내부에서 표시 · 드래그 가능) -->
+            <!--/* 앱 헤더 (홈 화면에서는 숨김, 앱 내부에서 표시 · 드래그 가능) */-->
             <header class="company-phone-appbar" data-phone-appbar data-phone-drag-handle hidden>
                 <button type="button" class="company-phone-back" data-phone-go-home aria-label="홈 화면으로">‹</button>
                 <div class="company-phone-title">
@@ -64,10 +65,10 @@
                 <button type="button" class="company-phone-call-icon" data-company-phone-close title="스마트폰 닫기" aria-label="닫기">✕</button>
             </header>
 
-            <!-- 스마트폰 화면 본문 -->
+            <!--/* 스마트폰 화면 본문 */-->
             <div class="company-phone-screen">
 
-                <!-- ═══ 홈 화면 (시계 · 날짜 · 오늘 브리핑 위젯 · 앱 아이콘 그리드 · 하단 독) ═══ -->
+                <!--/* ═══ 홈 화면 (시계 · 날짜 · 오늘 브리핑 위젯 · 앱 아이콘 그리드 · 하단 독) ═══ */-->
                 <section class="company-phone-app company-phone-home" data-phone-app="home">
                     <div class="phone-home-top">
                         <span class="phone-home-stage-pill" th:text="${gamePhone.stageLabel}">부동산 · 투자 모드</span>
@@ -78,7 +79,7 @@
                         <span class="phone-home-date" data-phone-home-date th:text="${gamePhone.dateWeatherText}">1년 4월 19일 · 봄 · ☀️ 맑음</span>
                     </div>
 
-                    <!-- 오늘 브리핑 위젯 카드 -->
+                    <!--/* 오늘 브리핑 위젯 카드 */-->
                     <div class="phone-home-widget">
                         <header>
                             <strong>오늘</strong>
@@ -95,7 +96,7 @@
                         </div>
                     </div>
 
-                    <!-- 4열 앱 아이콘 그리드 (추후 SNS · 주식 · 갤러리 확장 공간) -->
+                    <!--/* 4열 앱 아이콘 그리드 (추후 SNS · 주식 · 갤러리 확장 공간) */-->
                     <div class="phone-home-grid">
                         <button type="button" class="phone-app-tile" data-phone-open-app="wallet">
                             <span class="phone-tile-icon is-orange">💳</span>
@@ -116,7 +117,7 @@
                     </div>
                 </section>
 
-                <!-- 보관함: 고정 4칸 폴더 팝오버 -->
+                <!--/* 보관함: 고정 4칸 폴더 팝오버 */-->
                 <div class="phone-folder-popover" data-phone-folder hidden>
                     <div class="phone-folder-head">
                         <strong>보관함</strong>
@@ -131,23 +132,17 @@
                             <span class="phone-tile-icon is-pink">🏘️</span>
                             <small>부동산</small>
                         </button>
-                        <button type="button" class="phone-app-tile" data-phone-open-app="calculator">
-                            <span class="phone-tile-icon is-slate">🧮</span>
-                            <small>계산기</small>
-                        </button>
+                        <span class="phone-folder-empty" aria-hidden="true">＋</span>
                         <span class="phone-folder-empty" aria-hidden="true">＋</span>
                     </div>
                     <small class="phone-folder-note">최대 4개 · 고정 보관함</small>
                 </div>
 
-                <!-- ═══ 앱 1: 시점별 단체방 ═══ -->
+                <!--/* ═══ 앱 1: 시점별 단체방 ═══ */-->
                 <section class="company-phone-app" data-phone-app="chat" hidden>
                     <div class="company-phone-topic-bar" th:if="${gamePhone.memberCount > 0}">
                         <span class="company-phone-topic-pill" data-phone-topic-label
                               th:text="${!#lists.isEmpty(gamePhone.chatThreads) ? gamePhone.chatThreads[0].topicTag : '단체방'}">단체방</span>
-                        <button type="button" class="company-phone-next-btn"
-                                th:if="${#lists.size(gamePhone.chatThreads) > 1}"
-                                data-phone-thread-next>다른 대화 →</button>
                     </div>
                     <details class="phone-sec-profiles" th:if="${!#lists.isEmpty(gamePhone.secretaryProfiles)}">
                         <summary>비서 프로필 · 대화 쿨다운</summary>
@@ -178,7 +173,8 @@
                              th:each="thread, stat : ${gamePhone.chatThreads}"
                              th:attr="data-phone-thread-index=${stat.index},data-phone-thread-topic=${thread.topicTag}"
                              th:hidden="${stat.index != 0}">
-                            <article class="company-phone-msg" th:each="m : ${thread.messages}">
+                            <article class="company-phone-msg" th:each="m : ${thread.messages}"
+                                     th:attr="data-msg-sec-key=${m.speakerKey},data-msg-name=${m.speakerName},data-msg-role=${m.speakerRole},data-msg-avatar=${m.avatarPath},data-msg-text=${m.text}">
                                 <img class="company-phone-msg-avatar" th:src="${m.avatarPath}" th:alt="${m.speakerName}">
                                 <div class="company-phone-msg-body">
                                     <div class="company-phone-msg-meta">
@@ -203,10 +199,11 @@
                         <button type="button" class="is-practical" data-phone-ceo-reply="ASSETS">오늘 자산 요약 📊</button>
                         <button type="button" data-phone-ceo-reply="COFFEE">수고했어 ☕</button>
                         <button type="button" data-phone-ceo-reply="DINNER">회식 쏜다 🍖</button>
+                        <button type="button" class="is-chat-continue" th:if="${#lists.size(gamePhone.chatThreads) > 1}" data-phone-chat-continue>요즘 다들 어때? 💬</button>
                     </div>
                 </section>
 
-                <!-- ═══ 앱 2: 알림함 (부동산 / 주식 / 기업 3탭 + 마지막 탭 기억) ═══ -->
+                <!--/* ═══ 앱 2: 알림함 (부동산 / 주식 / 기업 3탭 + 마지막 탭 기억) ═══ */-->
                 <section class="company-phone-app" data-phone-app="approvals" hidden>
                     <div class="phone-alert-tabs" role="tablist" aria-label="알림 분류">
                         <button type="button" role="tab" class="is-active" data-phone-alert-tab="realestate">
@@ -225,7 +222,7 @@
                         <button type="button" data-phone-notify-mark-all>모두 읽음</button>
                     </div>
 
-                    <!-- 탭 A: 부동산 소식 -->
+                    <!--/* 탭 A: 부동산 소식 */-->
                     <div class="phone-alert-pane" data-phone-alert-pane="realestate">
                         <div class="company-phone-empty" th:if="${#lists.isEmpty(gamePhone.realEstateAlerts)}">
                             <span>🏢</span>
@@ -233,7 +230,8 @@
                             <small>급매·재개발·특별임대 제안이 오면 여기에 표시됩니다.</small>
                         </div>
                         <div class="company-phone-card-list" th:unless="${#lists.isEmpty(gamePhone.realEstateAlerts)}">
-                            <article class="company-phone-card" th:each="al : ${gamePhone.realEstateAlerts}">
+                            <article class="company-phone-card" th:each="al : ${gamePhone.realEstateAlerts}"
+                                     th:attr="data-notify-urgent=${al.urgent ? '1' : '0'}">
                                 <div class="company-phone-card-top">
                                     <span class="company-phone-pill" th:text="${al.badge}">부동산</span>
                                 </div>
@@ -247,7 +245,7 @@
                         </div>
                     </div>
 
-                    <!-- 탭 B: 주식 소식 -->
+                    <!--/* 탭 B: 주식 소식 */-->
                     <div class="phone-alert-pane" data-phone-alert-pane="stock" hidden>
                         <div class="company-phone-empty" th:if="${#lists.isEmpty(gamePhone.stockAlerts)}">
                             <span>📈</span>
@@ -255,7 +253,8 @@
                             <small>보유주 급등락·공모주 청약·예약주문 소식이 여기 모입니다.</small>
                         </div>
                         <div class="company-phone-card-list" th:unless="${#lists.isEmpty(gamePhone.stockAlerts)}">
-                            <article class="company-phone-card" th:each="al : ${gamePhone.stockAlerts}">
+                            <article class="company-phone-card" th:each="al : ${gamePhone.stockAlerts}"
+                                     th:attr="data-notify-urgent=${al.urgent ? '1' : '0'}">
                                 <div class="company-phone-card-top">
                                     <span class="company-phone-pill" th:text="${al.badge}">주식</span>
                                 </div>
@@ -265,7 +264,7 @@
                         </div>
                     </div>
 
-                    <!-- 탭 C: 기업 빠른 결재함 -->
+                    <!--/* 탭 C: 기업 빠른 결재함 */-->
                     <div class="phone-alert-pane" data-phone-alert-pane="company" hidden>
                         <div class="company-phone-empty" th:if="${!gamePhone.companyOperational}">
                             <span>🏭</span>
@@ -278,7 +277,8 @@
                             <small>회사가 안정적으로 굴러가고 있어요!</small>
                         </div>
                         <div class="company-phone-card-list" th:if="${gamePhone.companyOperational and !#lists.isEmpty(gamePhone.quickApprovals)}">
-                            <article class="company-phone-card" th:each="item : ${gamePhone.quickApprovals}">
+                            <article class="company-phone-card" th:each="item : ${gamePhone.quickApprovals}"
+                                     th:attr="data-notify-urgent=${item.urgent ? '1' : '0'}">
                                 <div class="company-phone-card-top">
                                     <span class="company-phone-pill" th:text="${item.badge}">결재</span>
                                     <strong th:text="${item.title}">안건명</strong>
@@ -301,14 +301,19 @@
                     </div>
                 </section>
 
-                <!-- ═══ 앱 3: 시점별 인터뷰 ═══ -->
+                <!--/* ═══ 앱 3: 시점별 인터뷰 ═══ */-->
                 <section class="company-phone-app" data-phone-app="interview" hidden>
                     <div class="company-phone-press-head">
                         <span class="company-phone-pill is-live" th:text="${gamePhone.pressInterview.companyMode ? 'LIVE PRESS' : 'SPECIAL INTERVIEW'}">LIVE PRESS</span>
                         <strong th:text="${gamePhone.pressInterview.headline}">속보 헤드라인</strong>
                         <p th:text="${gamePhone.pressInterview.reporterQuestion}">기자 질문</p>
                     </div>
-                    <div class="company-phone-empty" th:if="${gamePhone.pressInterview.companyMode and !gamePhone.pressInterview.available}">
+                    <div class="company-phone-empty" th:if="${gamePhone.pressInterview.companyMode and gamePhone.pressInterview.suspended}">
+                        <span>🚨</span>
+                        <strong>운영중단 상태에서는 기자 인터뷰에 응답할 수 없습니다.</strong>
+                        <small>회사 화면에서 미지급 정산금을 해결하고 운영을 재개하면 인터뷰에 응답할 수 있습니다.</small>
+                    </div>
+                    <div class="company-phone-empty" th:if="${gamePhone.pressInterview.companyMode and !gamePhone.pressInterview.suspended and !gamePhone.pressInterview.available}">
                         <span>🎙️</span>
                         <strong>이번 분기 기자 인터뷰를 완료했습니다.</strong>
                         <small>마지막 인터뷰로부터 3개월 뒤 새로운 라이벌 도발·언론 질의가 도착합니다.</small>
@@ -333,7 +338,7 @@
                     </div>
                 </section>
 
-                <!-- ═══ 앱 4: 시점별 성과 쇼케이스 ═══ -->
+                <!--/* ═══ 앱 4: 시점별 성과 쇼케이스 ═══ */-->
                 <section class="company-phone-app" data-phone-app="showcase" hidden>
                     <div class="company-phone-app-intro">
                         <strong th:text="${gamePhone.companyOperational ? '기업 성과 쇼케이스' : '건물주 · 투자 쇼케이스'}">성과 쇼케이스</strong>
@@ -354,7 +359,7 @@
                     </div>
                 </section>
 
-                <!-- ═══ 앱 5: 원터치 자산 지갑 & 뷰 점프 ═══ -->
+                <!--/* ═══ 앱 5: 원터치 자산 지갑 & 뷰 점프 ═══ */-->
                 <section class="company-phone-app" data-phone-app="wallet" hidden>
                     <div class="company-phone-app-intro">
                         <strong>원터치 자산 지갑</strong>
@@ -372,7 +377,7 @@
                     </div>
                 </section>
 
-                <!-- ═══ 앱 7: 캘린더 (월간 미니 달력 + D-Day 타임라인) ═══ -->
+                <!--/* ═══ 앱 7: 캘린더 (월간 미니 달력 + D-Day 타임라인) ═══ */-->
                 <section class="company-phone-app" data-phone-app="calendar" hidden>
                     <div class="phone-cal-header">
                         <strong data-phone-cal-month th:text="${gamePhone.calendar.monthTitle}">1년 4월</strong>
@@ -436,7 +441,7 @@
                         <article class="company-phone-card phone-company-interview-card" th:if="${gamePhone.pressInterview.companyMode}">
                             <div class="company-phone-card-top">
                                 <span class="company-phone-pill is-live">인터뷰</span>
-                                <strong th:text="${gamePhone.pressInterview.available ? '긴급 기자 인터뷰 도착' : '이번 분기 인터뷰 완료'}">긴급 기자 인터뷰</strong>
+                                <strong th:text="${gamePhone.pressInterview.available ? '긴급 기자 인터뷰 도착' : (gamePhone.pressInterview.suspended ? '운영중단 · 인터뷰 일시 중단' : '이번 분기 인터뷰 완료')}">긴급 기자 인터뷰</strong>
                             </div>
                             <p th:text="${gamePhone.pressInterview.reporterQuestion}">기자 질문</p>
                             <button type="button" class="company-phone-action-btn" data-phone-open-app="interview"
@@ -504,57 +509,7 @@
                     <a class="company-phone-action-btn secondary" href="/main?view=city">부동산 화면 이동 →</a>
                 </section>
 
-                <section class="company-phone-app" data-phone-app="calculator" hidden>
-                    <div class="company-phone-app-intro">
-                        <strong>금융 계산기</strong>
-                        <small>참고용 계산입니다. 실제 실행은 각 화면에서 확인하세요.</small>
-                    </div>
-                    <div class="phone-calc-tabs" role="tablist" aria-label="계산기 종류">
-                        <button type="button" class="is-active" data-phone-calc-mode="loan">대출</button>
-                        <button type="button" data-phone-calc-mode="rent">월세</button>
-                        <button type="button" data-phone-calc-mode="stock">주식</button>
-                        <button type="button" data-phone-calc-mode="funding">외부투자(희석)</button>
-                        <button type="button" data-phone-calc-mode="runway">런웨이</button>
-                    </div>
-                    <div class="phone-calc-panel" data-phone-calc-panel="loan">
-                        <button type="button" class="phone-toggle-btn" data-phone-calc-fill="loan">현재 수치 채우기</button>
-                        <label><span>대출 원금</span><input type="number" min="0" step="1" inputmode="numeric" data-calc-input="loanPrincipal" value="0"></label>
-                        <label><span>연 금리 (%)</span><input type="number" min="0" step="0.1" inputmode="decimal" data-calc-input="loanRate" value="4.8"></label>
-                        <label><span>기간 (개월)</span><input type="number" min="1" step="1" inputmode="numeric" data-calc-input="loanMonths" value="24"></label>
-                        <div class="phone-calc-result" data-calc-result="loan"></div>
-                    </div>
-                    <div class="phone-calc-panel" data-phone-calc-panel="rent" hidden>
-                        <button type="button" class="phone-toggle-btn" data-phone-calc-fill="rent">현재 수치 채우기</button>
-                        <label><span>매입가</span><input type="number" min="0" step="1" inputmode="numeric" data-calc-input="rentPrice" value="0"></label>
-                        <label><span>월세</span><input type="number" min="0" step="1" inputmode="numeric" data-calc-input="rentMonthly" value="0"></label>
-                        <label><span>관리비율 (%)</span><input type="number" min="0" max="100" step="1" inputmode="numeric" data-calc-input="rentMgmt" value="10"></label>
-                        <label><span>공실률 (%)</span><input type="number" min="0" max="100" step="1" inputmode="numeric" data-calc-input="rentVacancy" value="0"></label>
-                        <div class="phone-calc-result" data-calc-result="rent"></div>
-                    </div>
-                    <div class="phone-calc-panel" data-phone-calc-panel="stock" hidden>
-                        <label><span>매수가</span><input type="number" min="0" step="1" inputmode="numeric" data-calc-input="stockBuy" value="0"></label>
-                        <label><span>수량</span><input type="number" min="1" step="1" inputmode="numeric" data-calc-input="stockQty" value="1"></label>
-                        <label><span>매도가</span><input type="number" min="0" step="1" inputmode="numeric" data-calc-input="stockSell" value="0"></label>
-                        <div class="phone-calc-result" data-calc-result="stock"></div>
-                    </div>
-                    <div class="phone-calc-panel" data-phone-calc-panel="funding" hidden>
-                        <button type="button" class="phone-toggle-btn" data-phone-calc-fill="funding">현재 수치 채우기</button>
-                        <small class="phone-calc-note">외부 투자 유치 기준입니다. 신규 주식 발행으로 기존 지분이 희석됩니다. 본인 유상증자는 회사 화면에서 실행하세요.</small>
-                        <label><span>출자 금액</span><input type="number" min="0" step="1" inputmode="numeric" data-calc-input="fundingAmount" value="10000000000"></label>
-                        <label><span>기업가치</span><input type="number" min="0" step="1" inputmode="numeric" data-calc-input="fundingValue" value="0"></label>
-                        <label><span>발행주식수</span><input type="number" min="1" step="1" inputmode="numeric" data-calc-input="fundingShares" value="1"></label>
-                        <label><span>내 지분 (%)</span><input type="number" min="0" max="100" step="0.1" inputmode="decimal" data-calc-input="fundingOwnership" value="0"></label>
-                        <div class="phone-calc-result" data-calc-result="funding"></div>
-                    </div>
-                    <div class="phone-calc-panel" data-phone-calc-panel="runway" hidden>
-                        <button type="button" class="phone-toggle-btn" data-phone-calc-fill="runway">현재 수치 채우기</button>
-                        <label><span>법인 현금</span><input type="number" min="0" step="1" inputmode="numeric" data-calc-input="runwayCash" value="0"></label>
-                        <label><span>월 필수비</span><input type="number" min="0" step="1" inputmode="numeric" data-calc-input="runwayCost" value="0"></label>
-                        <div class="phone-calc-result" data-calc-result="runway"></div>
-                    </div>
-                </section>
-
-                <!-- ═══ 앱 6: 폰 설정 · 방해금지 · 케이스 스킨 ═══ -->
+                <!--/* ═══ 앱 6: 폰 설정 · 방해금지 · 케이스 스킨 ═══ */-->
                 <section class="company-phone-app" data-phone-app="settings" hidden>
                     <div class="company-phone-app-intro">
                         <strong>스마트폰 설정 &amp; 케이스 스킨</strong>
@@ -574,6 +529,7 @@
                         </div>
                         <p>드래그로 옮긴 스마트폰을 우측 하단 기본 위치로 되돌립니다.</p>
                     </div>
+                    <div class="phone-settings-section-title">베젤 케이스 스킨</div>
                     <div class="phone-skin-grid">
                         <button type="button"
                                 class="phone-skin-card"
@@ -585,10 +541,12 @@
                             <small th:text="${sk.unlocked ? '적용 가능' : sk.conditionText}">조건</small>
                         </button>
                     </div>
+                    <div class="phone-settings-section-title">홈 배경화면 (월페이퍼)</div>
+                    <div class="phone-skin-grid" data-phone-wallpaper-grid></div>
                 </section>
             </div>
 
-            <!-- 하단 스마트폰 글래스 앱 독 -->
+            <!--/* 하단 스마트폰 글래스 앱 독 */-->
             <nav class="company-phone-dock" aria-label="스마트폰 주요 앱">
                 <button type="button" data-phone-dock-btn="home">
                     <span class="dock-ico is-blue">🏠</span><small>홈</small>
@@ -605,7 +563,7 @@
                 </button>
             </nav>
 
-            <!-- 하단 홈 인디케이터 바 (클릭 시 홈 화면 복귀) -->
+            <!--/* 하단 홈 인디케이터 바 (클릭 시 홈 화면 복귀) */-->
             <button type="button" class="company-phone-homebar" data-phone-go-home aria-label="홈 화면으로"><span></span></button>
         </div>
     </aside>

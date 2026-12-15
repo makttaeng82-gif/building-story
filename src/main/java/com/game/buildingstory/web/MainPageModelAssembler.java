@@ -306,7 +306,11 @@ public class MainPageModelAssembler {
         Integer phoneMaxHireAttr = (Integer) model.getAttribute("_phoneCompanyMaxHire");
         int phoneMaxHire = phoneMaxHireAttr == null ? 0 : phoneMaxHireAttr;
         if (phoneCompanyCtx == null && companyUnlocked) {
-            phoneCompanyCtx = companyPageModelAssembler.lightweightPhoneContext(player);
+            var bundle = companyPageModelAssembler.lightweightPhoneBundle(player);
+            if (bundle != null) {
+                phoneCompanyCtx = bundle.ctx();
+                phoneMaxHire = bundle.maxHire();
+            }
         }
         java.util.Map<String, String> avatarBySecKey = new java.util.LinkedHashMap<>();
         java.util.Map<String, String> nameBySecKey = new java.util.LinkedHashMap<>();
@@ -315,10 +319,6 @@ public class MainPageModelAssembler {
             nameBySecKey.put(pres.key(), pres.name());
         }
         long phoneMonthlyRent = model.getAttribute("totalMonthlyRent") instanceof Long v ? v : 0L;
-        long phoneEssentialMonthlyCost = companyUnlocked && phoneCompanyCtx != null
-                && phoneCompanyCtx.company() != null
-                ? companySettlementService.essentialMonthlyCost(phoneCompanyCtx.company(), player)
-                : 0L;
         var gamePhone = companyPhoneService.buildUniversalPhoneView(
                 new com.game.buildingstory.service.CompanyPhoneService.UniversalInput(
                         player,
@@ -335,7 +335,7 @@ public class MainPageModelAssembler {
                         phoneMaxHire,
                         avatarBySecKey,
                         nameBySecKey
-                ), phoneEssentialMonthlyCost);
+                ));
         model.addAttribute("gamePhone", gamePhone);
     }
 

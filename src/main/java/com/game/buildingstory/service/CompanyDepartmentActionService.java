@@ -1342,8 +1342,8 @@ public class CompanyDepartmentActionService {
                 cashLedgerService.withdraw(company, "agm:y" + fiscalYear + ":REJECTED",
                         CompanyCashFlowType.OPERATING, "제" + fiscalYear + "기 주주총회 진행비 (안건 부결)", meetingFee);
             } else {
-                cashLedgerService.recordApplied(company, "agm:y" + fiscalYear + ":REJECTED",
-                        CompanyCashFlowType.OPERATING, "제" + fiscalYear + "기 주주총회 (안건 부결)", -1L);
+                cashLedgerService.recordZeroEvent(company, "agm:y" + fiscalYear + ":REJECTED",
+                        CompanyCashFlowType.OPERATING, "제" + fiscalYear + "기 주주총회 (안건 부결 · 진행비 0원)");
             }
             company.clearAgmSubmittedAgenda();
             company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, -3.0, -3.0);
@@ -1371,8 +1371,8 @@ public class CompanyDepartmentActionService {
                 cashLedgerService.withdraw(company, "agm:y" + fiscalYear + ":PASSED",
                         CompanyCashFlowType.OPERATING, "제" + fiscalYear + "기 주주총회 진행비", nominalFee);
             } else {
-                cashLedgerService.recordApplied(company, "agm:y" + fiscalYear + ":PASSED",
-                        CompanyCashFlowType.OPERATING, "제" + fiscalYear + "기 주주총회 가결", -1L);
+                cashLedgerService.recordZeroEvent(company, "agm:y" + fiscalYear + ":PASSED",
+                        CompanyCashFlowType.OPERATING, "제" + fiscalYear + "기 주주총회 가결 (진행비 0원)");
             }
         }
 

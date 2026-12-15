@@ -300,6 +300,15 @@ public class CompanyDilemmaService {
                     chosen.cashDelta()
             );
         }
+        int beforeBench = company.getPrototypeBenchmark();
+        int beforeStab = company.getProductStability();
+        int beforeSec = company.getProductSecurity();
+        int beforeComp = company.getProductCompleteness();
+        int beforeEff = company.getComputeEfficiency();
+        int beforeDebt = company.getTechnicalDebt();
+        double beforeBrand = company.getBrandScore();
+        double beforeMkt = company.getMarketingEffect();
+
         company.applyDilemmaOutcome(
                 chosen.benchmarkDelta(),
                 chosen.stabilityDelta(),
@@ -310,11 +319,50 @@ public class CompanyDilemmaService {
                 chosen.brandDelta(),
                 chosen.marketingDelta()
         );
-        String summary = chosen.label() + " 결재 완료 · " + chosen.effectSummary();
+        String actualEffect = buildActualEffectSummary(
+                chosen.cashDelta(),
+                company.getPrototypeBenchmark() - beforeBench,
+                company.getProductStability() - beforeStab,
+                company.getProductSecurity() - beforeSec,
+                company.getProductCompleteness() - beforeComp,
+                company.getComputeEfficiency() - beforeEff,
+                company.getTechnicalDebt() - beforeDebt,
+                company.getBrandScore() - beforeBrand,
+                company.getMarketingEffect() - beforeMkt,
+                chosen
+        );
+        String summary = chosen.label() + " 결재 완료 · " + actualEffect;
         event.resolve(chosen.key(), summary);
         dilemmaRepository.save(event);
         companyRepository.save(company);
         return new ActionResult(true, summary);
+    }
+
+    private String buildActualEffectSummary(
+            long cashDelta,
+            int dBench, int dStab, int dSec, int dComp, int dEff, int dDebt,
+            double dBrand, double dMkt,
+            ResolvedOption chosen
+    ) {
+        List<String> parts = new ArrayList<>();
+        if (cashDelta > 0) parts.add("현금 +" + moneyText.format(cashDelta));
+        else if (cashDelta < 0) parts.add("비용 -" + moneyText.format(-cashDelta));
+        if (dBench != 0) parts.add("벤치마크 " + (dBench > 0 ? "+" : "") + dBench);
+        if (dStab != 0) parts.add("안정성 " + (dStab > 0 ? "+" : "") + dStab);
+        else if (chosen.stabilityDelta() != 0) parts.add("안정성 변동없음(상·하한)");
+        if (dSec != 0) parts.add("보안성 " + (dSec > 0 ? "+" : "") + dSec);
+        else if (chosen.securityDelta() != 0) parts.add("보안성 변동없음(상·하한)");
+        if (dComp != 0) parts.add("완성도 " + (dComp > 0 ? "+" : "") + dComp);
+        else if (chosen.completenessDelta() != 0) parts.add("완성도 변동없음(상·하한)");
+        if (dEff != 0) parts.add("연산효율 " + (dEff > 0 ? "+" : "") + dEff);
+        else if (chosen.efficiencyDelta() != 0) parts.add("연산효율 변동없음(상·하한)");
+        if (dDebt != 0) parts.add("기술부채 " + (dDebt > 0 ? "+" : "") + dDebt);
+        else if (chosen.techDebtDelta() != 0) parts.add("기술부채 변동없음(하한 0)");
+        if (Math.abs(dBrand) >= 0.05) parts.add(String.format("브랜드 %+.1f", dBrand));
+        else if (Math.abs(chosen.brandDelta()) >= 0.05) parts.add("브랜드 변동없음(상·하한)");
+        if (Math.abs(dMkt) >= 0.05) parts.add(String.format("마케팅 %+.1f", dMkt));
+        else if (Math.abs(chosen.marketingDelta()) >= 0.05) parts.add("마케팅 변동없음(상·하한)");
+        return parts.isEmpty() ? chosen.effectSummary() : String.join(" · ", parts);
     }
 
     private DilemmaSpec followUpStoryArc(PlayerCompany company, CompanyDilemmaEvent latest) {

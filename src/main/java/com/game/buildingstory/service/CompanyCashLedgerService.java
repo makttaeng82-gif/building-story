@@ -65,6 +65,19 @@ public class CompanyCashLedgerService {
         save(company, eventKey, flowType, description, signedAmount);
     }
 
+    /** 현금 변동 없이(0원) 중복 방지·이력 기록용 이벤트만 장부에 남긴다. */
+    public void recordZeroEvent(
+            PlayerCompany company,
+            String eventKey,
+            CompanyCashFlowType flowType,
+            String description
+    ) {
+        if (alreadyRecorded(company, eventKey)) {
+            return;
+        }
+        save(company, eventKey, flowType, description, 0L);
+    }
+
     private boolean alreadyRecorded(PlayerCompany company, String eventKey) {
         return transactionRepository.findByCompanyAndEventKey(company, eventKey).isPresent();
     }

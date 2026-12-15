@@ -286,8 +286,12 @@ public class CompanyServiceIncidentService {
         if (developmentWork <= 0 || operationsWork <= 0) {
             return false;
         }
-        workforceService.reserveMajorWork(
-                company, CompanyDepartmentType.AI_DEVELOPMENT, developmentWork);
+        try {
+            workforceService.reserveMajorWork(
+                    company, CompanyDepartmentType.AI_DEVELOPMENT, developmentWork);
+        } catch (RuntimeException exception) {
+            return false;
+        }
         try {
             workforceService.reserveMajorWork(
                     company, CompanyDepartmentType.SERVICE_OPERATIONS, operationsWork);
@@ -307,6 +311,9 @@ public class CompanyServiceIncidentService {
     ) {
         CompanyDepartment department = department(company, type);
         var load = workforceService.departmentLoad(company, department);
+        if (load.availableSlots() <= 0 || load.capacity() <= load.baseWorkload()) {
+            return 0;
+        }
         return Math.min(maximumAssignment,
                 Math.max(0, (int) Math.floor(load.capacity() * 1.30) - load.totalWorkload()));
     }

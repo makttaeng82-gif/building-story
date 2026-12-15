@@ -160,7 +160,15 @@
                     <div><span>월 예상비용</span><strong th:text="${@moneyText.format(companyMonthlyTutorialCost)}">0원</strong></div>
                 </div>
                 <p class="company-project-note" th:classappend="${playerCompany.commercializationFundingPaused} ? ' danger'"
-                   th:text="${playerCompany.commercializationFundingPaused} ? '법인현금이 부족해 개발이 중단됐습니다.' : '매월 1일에 비용이 차감되고 개발이 한 단계 진행됩니다.'">진행 안내</p>
+                   th:text="${playerCompany.commercializationFundingPaused} ? '법인현금이 부족해 개발이 중단됐습니다. 아래에서 개인 유상증자로 자금을 보충하면 다음 월 정산부터 개발이 재개됩니다.' : '매월 1일에 비용이 차감되고 개발이 한 단계 진행됩니다.'">진행 안내</p>
+                <form method="post" action="/companies/funding" class="company-funding-form"
+                      th:if="${playerCompany.commercializationFundingPaused}"
+                      th:with="needAmt=${companyMonthlyTutorialCost > playerCompany.corporateCash ? (companyMonthlyTutorialCost - playerCompany.corporateCash) : 10000000000L}">
+                    <input type="number" name="amount" min="1" step="1"
+                           th:value="${needAmt > 1000000L ? needAmt : 1000000L}"
+                           aria-label="상용화 개발 재개 유상증자 금액" required>
+                    <button class="company-foundation-submit" type="submit">개인 유상증자 · 개발 재개</button>
+                </form>
             </section>
 
             <section th:case="'LAUNCH_REVIEW'">

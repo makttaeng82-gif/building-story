@@ -87,6 +87,9 @@ public class CompanyProductProjectService {
         if (load.availableSlots() <= 0) {
             return "AI개발팀 주요 업무 슬롯이 부족함";
         }
+        if (load.capacity() <= load.baseWorkload()) {
+            return "AI개발팀 업무 여유가 없어 프로젝트를 시작할 수 없음";
+        }
         int maximumAdditionalWorkload = Math.max(0,
                 (int) Math.floor(load.capacity() * 1.30) - load.totalWorkload());
         int assignedWorkload = Math.min(MAXIMUM_MONTHLY_ASSIGNMENT, maximumAdditionalWorkload);
@@ -236,6 +239,9 @@ public class CompanyProductProjectService {
                 .findFirst()
                 .orElseThrow();
         var load = workforceService.departmentLoad(company, development);
+        if (load.capacity() <= load.baseWorkload()) {
+            return 0;
+        }
         return Math.min(MAXIMUM_MONTHLY_ASSIGNMENT,
                 Math.max(0, (int) Math.floor(load.capacity() * 1.30) - load.totalWorkload()));
     }

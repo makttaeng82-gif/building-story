@@ -1357,9 +1357,8 @@ public class CompanyPageModelAssembler {
                 "",
                 companyShortTermProjectService.offeredProjects(company).stream()
                         .map(project -> {
-                            int estMonths = assignedShortTermWork > 0
-                                    ? (int) Math.ceil(project.getTotalWork() / (double) assignedShortTermWork)
-                                    : 0;
+                            int estMonths = companyShortTermProjectService.estimateProjectedMonths(
+                                    company, project.getTotalWork(), assignedShortTermWork);
                             long estMonthlyCost = estMonths > 0
                                     ? Math.round(project.getTotalCost() / (double) estMonths)
                                     : project.getTotalCost();

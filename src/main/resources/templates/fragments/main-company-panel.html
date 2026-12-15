@@ -1472,8 +1472,8 @@
                                       data-company-departments="영업마케팅팀"
                                       th:attr="data-company-period=${offer.expectedPeriodText + ' (제안 마감 ' + offer.expiresText + ')'},
                                                data-company-cost=${'즉시 지출 없음 (수행 기간 분할 지출)'},
-                                               data-company-monthly-cost=${'월 수행비 -' + offer.monthlyCost + ' (총 -' + offer.totalCost + ') · 완료 후 3개월 매출 +' + offer.expectedRevenue},
-                                               data-company-risk=${offer.work + ' · 완료 후 사후 지원/환불 위험 가능'}">
+                                               data-company-monthly-cost=${'월 수행비 -' + offer.monthlyCost + ' (총 -' + offer.totalCost + ')'},
+                                               data-company-risk=${offer.work + ' · 완료 후 3개월 매출 +' + offer.expectedRevenue + ' (사후 지원/환불 위험 가능)'}">
                                     <input type="hidden" name="projectId" th:value="${offer.id}">
                                     <button type="submit"
                                             th:disabled="${playerCompany.operationsSuspended || !offer.available}"

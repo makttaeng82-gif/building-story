@@ -103,8 +103,25 @@ public class CompanyShortTermProjectService {
         }
         workforceService.reserveMajorWork(company, CompanyDepartmentType.SALES_MARKETING, assignedWork);
         project.accept(assignedWork);
-        return project.getName() + " 수락 · 예상 "
-                + (int) Math.ceil(project.getTotalWork() / (double) assignedWork) + "개월";
+        int expectedMonths = estimateActiveMonths(company, project.getTotalWork(), assignedWork);
+        return project.getName() + " 수락 · 예상 " + expectedMonths + "개월";
+    }
+
+    /** 착수 전(예약 전) 영업마케팅팀 실효 처리량 기준 예상 소요 개월 수. */
+    public int estimateProjectedMonths(PlayerCompany company, int totalWork, int assignedWork) {
+        if (assignedWork <= 0) {
+            return 0;
+        }
+        int effective = workforceService.projectedEffectiveMajorWork(
+                company, CompanyDepartmentType.SALES_MARKETING, assignedWork);
+        return effective <= 0 ? 0 : (int) Math.ceil(totalWork / (double) effective);
+    }
+
+    /** 착수 후(진행 중) 영업마케팅팀 실효 처리량 기준 잔여 예상 개월 수. */
+    public int estimateActiveMonths(PlayerCompany company, int remainingWork, int assignedWork) {
+        int effective = workforceService.effectiveMajorWork(
+                company, CompanyDepartmentType.SALES_MARKETING, assignedWork);
+        return (int) Math.ceil(remainingWork / (double) Math.max(1, effective));
     }
 
     @Transactional
@@ -285,6 +302,9 @@ public class CompanyShortTermProjectService {
                 .findByCompanyAndDepartmentType(company, CompanyDepartmentType.SALES_MARKETING)
                 .orElseThrow();
         var load = workforceService.departmentLoad(company, sales);
+        if (load.capacity() <= load.baseWorkload()) {
+            return 0;
+        }
         return Math.min(MAXIMUM_MONTHLY_ASSIGNMENT,
                 Math.max(0, (int) Math.floor(load.capacity() * 1.30) - load.totalWorkload()));
     }

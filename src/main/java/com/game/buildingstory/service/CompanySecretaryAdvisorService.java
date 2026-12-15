@@ -193,17 +193,17 @@ public class CompanySecretaryAdvisorService {
                     "영업마케팅팀 vs AI개발팀 · 대형 고객사 맞춤 기능 일정 충돌",
                     "영업팀은 '이번 달 맞춤 기능을 넣어야 대형 계약을 따온다'고 하고, 개발팀은 '무리하면 기술부채와 장애 위험이 커진다'고 맞서고 있습니다.",
                     List.of(
-                            new TalkChoice("FAVOR_SALES", "영업팀 손 들기 (매출·마케팅 우선)", "마케팅 +5.0 · 브랜드 +1.5 · 기술부채 +3"),
-                            new TalkChoice("FAVOR_DEV", "개발팀 손 들기 (코드 품질·안정 우선)", "기술부채 -3 · 안정성 +2 · 마케팅 -1.5"),
-                            new TalkChoice("MED_BALANCE", "단계적 출시 절충안 지시", "완성도 +1 · 브랜드 +0.8 · 기술부채 -1")
+                            new TalkChoice("FAVOR_SALES", "영업팀 손 들기 (매출·마케팅 우선)", "마케팅 +4.0 · 브랜드 +1.2 · 기술부채 +2"),
+                            new TalkChoice("FAVOR_DEV", "개발팀 손 들기 (코드 품질·안정 우선)", "기술부채 -2 · 안정성 +1 · 마케팅 -1.5"),
+                            new TalkChoice("MED_BALANCE", "단계적 출시 절충안 지시", "안정/보안/완성도 +1 · 기술부채 -1 · 브랜드 +0.8 · 퇴사위험 -3")
                     ));
             case 1 -> new CrossDeptMediation(canMediate, "OPS_VS_FINANCE",
                     "서비스운영팀 vs 전략재무팀 · 서버 예비 용량 투자 공방",
                     "운영팀은 '트래픽 급증 대비 이중화 투자가 시급하다'고 하고, 재무팀은 '영업이익률 방어를 위해 보수적으로 가야 한다'고 주장합니다.",
                     List.of(
-                            new TalkChoice("FAVOR_OPS", "운영팀 손 들기 (안정·보안 강화)", "안정성 +3 · 보안성 +2 · 연산효율 +2"),
+                            new TalkChoice("FAVOR_OPS", "운영팀 손 들기 (안정·보안 강화)", "안정성 +2 · 보안성 +1 · 연산효율 +1"),
                             new TalkChoice("FAVOR_FIN", "재무팀 손 들기 (비용 절감·내실)", "연산효율 +3 · 기술부채 -1 · 안정성 -1"),
-                            new TalkChoice("MED_BALANCE", "핵심 구간만 선별 보강", "안정성 +1 · 보안성 +1 · 브랜드 +0.5")
+                            new TalkChoice("MED_BALANCE", "핵심 구간만 선별 보강", "안정/보안/완성도 +1 · 기술부채 -1 · 브랜드 +0.8 · 퇴사위험 -3")
                     ));
             default -> new CrossDeptMediation(canMediate, "DEV_VS_HR",
                     "AI개발팀 vs 인사조직팀 · 핵심인재 채용 기준 갈등",
@@ -211,7 +211,7 @@ public class CompanySecretaryAdvisorService {
                     List.of(
                             new TalkChoice("FAVOR_SPEED", "개발팀 손 들기 (빠른 투입·성과)", "벤치마크 +5 · 완성도 +1 · 퇴사위험 +3"),
                             new TalkChoice("FAVOR_HR", "인사팀 손 들기 (조직문화·이탈 방어)", "전 핵심인재 퇴사위험 -7 · 안정성 +1"),
-                            new TalkChoice("MED_BALANCE", "온보딩 멘토링 병행 절충", "완성도 +1 · 전 핵심인재 퇴사위험 -3")
+                            new TalkChoice("MED_BALANCE", "온보딩 멘토링 병행 절충", "안정/보안/완성도 +1 · 기술부채 -1 · 브랜드 +0.8 · 퇴사위험 -3")
                     ));
         };
 

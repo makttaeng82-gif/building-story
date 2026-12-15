@@ -225,7 +225,7 @@
         </p>
         <form method="post" action="/companies/funding" class="company-funding-form">
             <input type="number" name="amount" min="1" step="1"
-                   th:value="${companyResumeShortfall > 0 ? companyResumeShortfall : 10000000000L}"
+                   th:value="${companyResumePrefill}"
                    aria-label="유상증자 및 재가동 금액" required>
             <button class="company-foundation-submit" type="submit">유상증자 및 재가동</button>
         </form>
@@ -469,7 +469,7 @@
                         </p>
                         <form method="post" action="/companies/funding" class="company-funding-form">
                             <input type="number" name="amount" min="1" step="1"
-                                   th:value="${playerCompany.operationsSuspended and companyResumeShortfall > 0 ? companyResumeShortfall : 10000000000L}"
+                                   th:value="${playerCompany.operationsSuspended ? companyResumePrefill : 10000000000L}"
                                    aria-label="개인 유상증자 금액" required>
                             <button class="company-foundation-submit" type="submit"
                                     th:text="${playerCompany.operationsSuspended} ? '유상증자 및 재가동' : '개인 유상증자'">개인 유상증자</button>

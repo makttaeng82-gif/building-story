@@ -226,9 +226,12 @@ public class CompanyPageModelAssembler {
         long essentialMonthlyCost = companySettlementService.essentialMonthlyCost(company, player);
         long resumeRequiredTotal = company.getUnpaidSettlementAmount() + essentialMonthlyCost;
         long resumeShortfall = Math.max(0L, resumeRequiredTotal - company.getCorporateCash());
+        long minFundingUnit = Math.max(1_000_000L, company.getPaidInCapital() / Math.max(1L, company.getIssuedShares()));
+        long resumePrefill = resumeShortfall > 0 ? Math.max(resumeShortfall, minFundingUnit) : Math.max(10_000_000_000L, minFundingUnit);
         model.addAttribute("companyEssentialMonthlyCost", essentialMonthlyCost);
         model.addAttribute("companyResumeRequiredTotal", resumeRequiredTotal);
         model.addAttribute("companyResumeShortfall", resumeShortfall);
+        model.addAttribute("companyResumePrefill", resumePrefill);
         var ipoOverview = operational ? companyIpoService.overview(company) : null;
         var agmSchedule = operational && ipoOverview != null && ipoOverview.isListed()
                 ? companyDepartmentActionService.agmSchedule(company, player.getElapsedDays(), true)

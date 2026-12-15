@@ -87,7 +87,6 @@ class CompanyNewsServiceTests {
         when(company.getCompanyName()).thenReturn("플레이어 AI");
         when(company.getPlayer()).thenReturn(player);
         when(company.getMarketMonthsProcessed()).thenReturn(30);
-        when(moneyText.format(listing.getOfferPrice())).thenReturn("27만원");
         when(moneyText.format(listing.getProceeds())).thenReturn("9000억원");
 
         service.recordIpoListing(company, listing);
@@ -96,7 +95,7 @@ class CompanyNewsServiceTests {
         verify(newsRepository).save(captor.capture());
         CompanyNewsArticle article = captor.getValue();
         assertThat(article.getCategory()).isEqualTo(CompanyNewsCategory.FINANCE);
-        assertThat(article.getBody()).contains("3,333,334주", "9000억원");
+        assertThat(article.getBody()).contains(String.format("%,d원", listing.getOfferPrice()), "3,333,334주", "9000억원");
         verify(stockNewsBridgeService).publish(article, StockNewsDirection.NEUTRAL, 0, 0);
     }
 

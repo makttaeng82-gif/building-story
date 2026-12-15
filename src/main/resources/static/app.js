@@ -4676,6 +4676,10 @@ if (document.body.classList.contains("view-company")) {
     const STORAGE_DND = `buildingStory.phoneDnd.${phonePlayerId}`;
     const STORAGE_MEMBERS = `buildingStory.phoneMembers.${phonePlayerId}`;
     const STORAGE_LAST_PUSH = `buildingStory.phoneLastPush.${phonePlayerId}`;
+    const STORAGE_NOTIFY_READ = `buildingStory.phoneNotifyRead.${phonePlayerId}`;
+    const STORAGE_NOTIFY_DELETED = `buildingStory.phoneNotifyDeleted.${phonePlayerId}`;
+    const STORAGE_WATCHLIST = `buildingStory.phoneWatchlist.${phonePlayerId}`;
+    const STORAGE_PRICE_ALERTS = `buildingStory.phonePriceAlerts.${phonePlayerId}`;
     const SESSION_PHONE_OPEN = "buildingStory.phoneOpen";
     const SESSION_PHONE_APP = "buildingStory.phoneApp";
 
@@ -4692,7 +4696,11 @@ if (document.body.classList.contains("view-company")) {
     const alertPanes = [...phoneShell.querySelectorAll("[data-phone-alert-pane]")];
     const dndBtn = phoneShell.querySelector("[data-phone-dnd-toggle]");
     const skinBtns = [...phoneShell.querySelectorAll("[data-phone-skin-pick]")];
+    const folderPopover = phoneShell.querySelector("[data-phone-folder]");
     const pushToast = document.querySelector("[data-phone-push-preview]");
+    let securitiesQuotes = null;
+    let securitiesLoaded = false;
+    let securitiesLoading = false;
 
     const isDnd = () => {
         try { return window.localStorage.getItem(STORAGE_DND) === "1"; } catch { return false; }
@@ -4706,6 +4714,10 @@ if (document.body.classList.contains("view-company")) {
         home: "홈",
         chat: headerTitle?.textContent?.trim() || (companyOp ? "비서실 단체방" : "부동산·투자 단체방"),
         approvals: "알림함",
+        company: "오늘의 회사",
+        securities: "증권 감시",
+        realestate: "내 건물 관리",
+        calculator: "금융 계산기",
         interview: companyOp ? "기자 긴급 인터뷰" : "스페셜 인터뷰",
         showcase: "성과 쇼케이스",
         calendar: "캘린더",
@@ -4774,6 +4786,7 @@ if (document.body.classList.contains("view-company")) {
     // 2) 화면 전환 (홈 ↔ 앱)
     const switchPhoneApp = (appKey, optAlertTab, silent = false) => {
         const target = apps.some((a) => a.dataset.phoneApp === appKey) ? appKey : "home";
+        if (folderPopover) folderPopover.hidden = true;
         apps.forEach((sec) => { sec.hidden = sec.dataset.phoneApp !== target; });
         if (appbar) appbar.hidden = target === "home";
         dockBtns.forEach((btn) => btn.classList.toggle("is-active", btn.dataset.phoneDockBtn === target));
@@ -4784,6 +4797,9 @@ if (document.body.classList.contains("view-company")) {
             else {
                 try { switchAlertTab(window.localStorage.getItem(STORAGE_TAB) || (companyOp ? "company" : "realestate"), false); } catch {}
             }
+        }
+        if (target === "securities") {
+            loadPhoneSecurities();
         }
         if (!silent) safeTick();
     };
@@ -4824,13 +4840,21 @@ if (document.body.classList.contains("view-company")) {
         btn.addEventListener("click", () => switchPhoneApp("home"));
     });
     phoneShell.querySelectorAll("[data-phone-open-app]").forEach((btn) => {
-        btn.addEventListener("click", () => switchPhoneApp(btn.dataset.phoneOpenApp));
+        btn.addEventListener("click", () => switchPhoneApp(btn.dataset.phoneOpenApp, btn.dataset.phoneOpenTab || ""));
     });
     phoneShell.querySelectorAll("[data-phone-jump-app]").forEach((btn) => {
         btn.addEventListener("click", () => switchPhoneApp(btn.dataset.phoneJumpApp, btn.dataset.phoneJumpTab || ""));
     });
     dockBtns.forEach((btn) => {
         btn.addEventListener("click", () => switchPhoneApp(btn.dataset.phoneDockBtn));
+    });
+    phoneShell.querySelectorAll("[data-phone-open-folder]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (folderPopover) folderPopover.hidden = !folderPopover.hidden;
+        });
+    });
+    folderPopover?.querySelector("[data-phone-folder-close]")?.addEventListener("click", () => {
+        folderPopover.hidden = true;
     });
     alertTabs.forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -5150,6 +5174,461 @@ if (document.body.classList.contains("view-company")) {
             });
         }
     }
+
+    // 7) 알림 센터: 클릭 읽음/삭제 · 긴급 필터 · 모두 읽음 (로컬 저장)
+    const readJsonArray = (key, fallback = []) => {
+        try {
+            const value = JSON.parse(window.localStorage.getItem(key) || "null");
+            return Array.isArray(value) ? value : fallback;
+        } catch { return fallback; }
+    };
+    const saveJson = (key, value) => {
+        try { window.localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    };
+    const notifyRoot = phoneShell.querySelector('[data-phone-app="approvals"]');
+    const notifyCards = notifyRoot ? [...notifyRoot.querySelectorAll(".company-phone-card")] : [];
+    const notifyKeyFor = (card) => {
+        const pill = card.querySelector(".company-phone-pill")?.textContent?.trim() || "";
+        const title = card.querySelector("strong")?.textContent?.trim()
+            || card.querySelector("p")?.textContent?.trim() || "";
+        const link = card.querySelector("a")?.getAttribute("href") || "";
+        const action = card.querySelector("form")?.getAttribute("action") || "";
+        return `${pill}|${title}|${link}|${action}`;
+    };
+    notifyCards.forEach((card, idx) => {
+        card.dataset.notifyKey = notifyKeyFor(card) || `card-${idx}`;
+        const pill = card.querySelector(".company-phone-pill")?.textContent?.trim() || "";
+        const title = card.querySelector("strong")?.textContent?.trim() || "";
+        card.dataset.notifyUrgent = /긴급|과부하|주총|중재|수리|운영.?중단|연체|만기/.test(`${pill} ${title}`) ? "1" : "0";
+        const actions = document.createElement("div");
+        actions.className = "phone-notify-actions";
+        const readBtn = document.createElement("button");
+        readBtn.type = "button";
+        readBtn.dataset.phoneNotifyRead = "1";
+        readBtn.textContent = "읽음";
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.dataset.phoneNotifyDelete = "1";
+        deleteBtn.textContent = "삭제";
+        actions.append(readBtn);
+        // 기업 결재는 반복 발행되는 항목이므로 삭제 대신 읽음만 허용한다.
+        if (!card.closest('[data-phone-alert-pane="company"]')) actions.append(deleteBtn);
+        card.append(actions);
+    });
+    const updateNotifyBadges = () => {
+        const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
+        const deleted = new Set(readJsonArray(STORAGE_NOTIFY_DELETED));
+        const unread = notifyCards.filter((card) => {
+            const key = card.dataset.notifyKey;
+            return !read.has(key) && !deleted.has(key);
+        }).length;
+        const setBadge = (host, count) => {
+            if (!host) return;
+            let badge = host.querySelector(".company-phone-fab-badge, em");
+            if (count > 0) {
+                if (!badge) {
+                    badge = document.createElement("em");
+                    if (host === phoneOpenBtn) badge.className = "company-phone-fab-badge";
+                    host.append(badge);
+                }
+                badge.textContent = String(count);
+                badge.hidden = false;
+            } else if (badge) {
+                badge.remove();
+            }
+        };
+        setBadge(phoneOpenBtn, unread);
+        setBadge(phoneShell.querySelector('[data-phone-dock-btn="approvals"]'), unread);
+    };
+    const applyNotifyState = () => {
+        const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
+        const deleted = new Set(readJsonArray(STORAGE_NOTIFY_DELETED));
+        const urgentOnly = notifyRoot?.querySelector('[data-phone-notify-filter="urgent"].is-active');
+        notifyCards.forEach((card) => {
+            const key = card.dataset.notifyKey;
+            card.classList.toggle("is-notify-read", read.has(key));
+            card.hidden = deleted.has(key) || (!!urgentOnly && card.dataset.notifyUrgent !== "1");
+        });
+        if (notifyRoot) {
+            notifyRoot.querySelectorAll("[data-phone-alert-pane]").forEach((pane) => {
+                const cards = [...pane.querySelectorAll(".company-phone-card")];
+                if (cards.length === 0) return;
+                let empty = pane.querySelector("[data-phone-notify-empty]");
+                if (!empty) {
+                    empty = document.createElement("p");
+                    empty.className = "phone-notify-filter-empty";
+                    empty.dataset.phoneNotifyEmpty = "1";
+                    empty.textContent = "표시할 알림이 없습니다.";
+                    pane.append(empty);
+                }
+                empty.hidden = cards.some((card) => !card.hidden);
+            });
+        }
+        updateNotifyBadges();
+    };
+    notifyCards.forEach((card) => {
+        card.querySelector("[data-phone-notify-read]")?.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const key = card.dataset.notifyKey;
+            const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
+            read.add(key);
+            saveJson(STORAGE_NOTIFY_READ, [...read].slice(-100));
+            applyNotifyState();
+        });
+        card.querySelector("[data-phone-notify-delete]")?.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const key = card.dataset.notifyKey;
+            const deleted = new Set(readJsonArray(STORAGE_NOTIFY_DELETED));
+            deleted.add(key);
+            saveJson(STORAGE_NOTIFY_DELETED, [...deleted].slice(-100));
+            applyNotifyState();
+        });
+        card.addEventListener("click", () => {
+            const key = card.dataset.notifyKey;
+            const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
+            if (!read.has(key)) {
+                read.add(key);
+                saveJson(STORAGE_NOTIFY_READ, [...read].slice(-100));
+                applyNotifyState();
+            }
+        });
+    });
+    notifyRoot?.querySelectorAll("[data-phone-notify-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            notifyRoot.querySelectorAll("[data-phone-notify-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
+            applyNotifyState();
+        });
+    });
+    notifyRoot?.querySelector("[data-phone-notify-mark-all]")?.addEventListener("click", () => {
+        const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
+        notifyCards.forEach((card) => read.add(card.dataset.notifyKey));
+        saveJson(STORAGE_NOTIFY_READ, [...read].slice(-100));
+        applyNotifyState();
+    });
+    applyNotifyState();
+
+    // 8) 계산기 5종 + 현재 게임 수치 원클릭 채우기
+    const calcInput = (name) => phoneShell.querySelector(`[data-calc-input="${name}"]`);
+    const calcNumber = (name) => {
+        const el = calcInput(name);
+        const value = Number(el?.value);
+        return Number.isFinite(value) ? Math.max(0, value) : 0;
+    };
+    const calcWon = (value) => `${Math.round(value).toLocaleString("ko-KR")}원`;
+    const calcSet = (mode) => {
+        phoneShell.querySelectorAll("[data-phone-calc-mode]").forEach((b) => b.classList.toggle("is-active", b.dataset.phoneCalcMode === mode));
+        phoneShell.querySelectorAll("[data-phone-calc-panel]").forEach((p) => { p.hidden = p.dataset.phoneCalcPanel !== mode; });
+    };
+    const calcRecalc = () => {
+        const loanOut = phoneShell.querySelector('[data-calc-result="loan"]');
+        if (loanOut) {
+            const principal = calcNumber("loanPrincipal");
+            const rate = calcNumber("loanRate");
+            const months = Math.max(1, Math.floor(calcNumber("loanMonths")));
+            const monthly = principal * (rate / 100) / 12;
+            loanOut.textContent = principal > 0
+                ? `월 이자 ${calcWon(monthly)} · 총 이자 ${calcWon(monthly * months)} · 만기 상환 ${calcWon(principal + monthly * months)}`
+                : "원금을 입력하면 월 이자와 총 이자를 계산합니다.";
+        }
+        const rentOut = phoneShell.querySelector('[data-calc-result="rent"]');
+        if (rentOut) {
+            const price = calcNumber("rentPrice");
+            const monthly = calcNumber("rentMonthly");
+            const mgmt = Math.min(100, calcNumber("rentMgmt")) / 100;
+            const vacancy = Math.min(100, calcNumber("rentVacancy")) / 100;
+            const gross = price > 0 ? monthly * 12 * 100 / price : 0;
+            const netAnnual = monthly * 12 * (1 - mgmt) * (1 - vacancy);
+            const net = price > 0 ? netAnnual * 100 / price : 0;
+            rentOut.textContent = price > 0 && monthly > 0
+                ? `표면 ${gross.toFixed(1)}% · 관리/공실 반영 ${net.toFixed(1)}% · 회수 ${netAnnual > 0 ? (price / netAnnual).toFixed(1) + "년" : "-"}`
+                : "매입가와 월세를 입력하면 수익률을 계산합니다.";
+        }
+        const stockOut = phoneShell.querySelector('[data-calc-result="stock"]');
+        if (stockOut) {
+            const buy = calcNumber("stockBuy");
+            const qty = Math.max(1, Math.floor(calcNumber("stockQty")));
+            const sell = calcNumber("stockSell");
+            const buyAmount = buy * qty;
+            const sellAmount = sell * qty;
+            const buyFee = Math.ceil(buyAmount * 0.003);
+            const sellFee = Math.ceil(sellAmount * 0.003);
+            const profit = sellAmount - sellFee - buyAmount - buyFee;
+            const breakEven = qty > 0 ? Math.ceil((buyAmount + buyFee) / (qty * (1 - 0.003))) : 0;
+            stockOut.textContent = buy > 0 && sell > 0
+                ? `매수 ${calcWon(buyAmount)} + 수수료 ${calcWon(buyFee)} · 매도 ${calcWon(sellAmount)} - 수수료 ${calcWon(sellFee)} · 손익 ${calcWon(profit)} · 손익분기 ${calcWon(breakEven)}`
+                : "매수가·수량·매도가를 입력하면 손익분기를 계산합니다.";
+        }
+        const fundingOut = phoneShell.querySelector('[data-calc-result="funding"]');
+        if (fundingOut) {
+            const amount = calcNumber("fundingAmount");
+            const value = calcNumber("fundingValue");
+            const shares = Math.max(1, Math.floor(calcNumber("fundingShares")));
+            const ownership = Math.min(100, calcNumber("fundingOwnership"));
+            const pricePerShare = Math.max(1, Math.floor(value / shares));
+            const newShares = Math.floor(amount / pricePerShare);
+            const existingShares = shares * ownership / 100;
+            const postOwnership = (existingShares / (shares + newShares)) * 100;
+            fundingOut.textContent = amount > 0 && value > 0
+                ? (newShares <= 0
+                    ? "출자 금액이 최소 1주 가격보다 작아 신주를 발행할 수 없습니다."
+                    : `주당 ${calcWon(pricePerShare)} · 신규 ${newShares.toLocaleString("ko-KR")}주 · 출자 후 지분 ${postOwnership.toFixed(2)}%`)
+                : "출자 금액과 기업가치를 입력하면 희석 후 지분을 계산합니다.";
+        }
+        const runwayOut = phoneShell.querySelector('[data-calc-result="runway"]');
+        if (runwayOut) {
+            const cash = calcNumber("runwayCash");
+            const cost = calcNumber("runwayCost");
+            if (cash > 0 && cost > 0) {
+                const months = cash / cost;
+                runwayOut.textContent = `${months.toFixed(1)}개월${months < 3 ? " · 3개월 미만 주의" : ""}`;
+                runwayOut.classList.toggle("is-danger", months < 3);
+            } else {
+                runwayOut.textContent = "법인 현금과 월 필수비를 입력하면 생존 개월을 계산합니다.";
+                runwayOut.classList.remove("is-danger");
+            }
+        }
+    };
+    phoneShell.querySelectorAll("[data-phone-calc-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => calcSet(btn.dataset.phoneCalcMode));
+    });
+    phoneShell.querySelectorAll("[data-calc-input]").forEach((input) => {
+        input.addEventListener("input", calcRecalc);
+    });
+    phoneShell.querySelectorAll("[data-phone-calc-fill]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const mode = btn.dataset.phoneCalcFill;
+            const ds = phoneShell.dataset;
+            if (mode === "loan") {
+                if (calcInput("loanPrincipal")) calcInput("loanPrincipal").value = ds.calcLoanPrincipal || "0";
+            } else if (mode === "rent") {
+                if (calcInput("rentPrice")) calcInput("rentPrice").value = ds.calcBuildingValue || "0";
+                if (calcInput("rentMonthly")) calcInput("rentMonthly").value = ds.calcRent || "0";
+            } else if (mode === "funding") {
+                if (calcInput("fundingValue")) calcInput("fundingValue").value = ds.calcEnterprise || "0";
+                if (calcInput("fundingShares")) calcInput("fundingShares").value = ds.calcShares || "1";
+                if (calcInput("fundingOwnership")) calcInput("fundingOwnership").value = ds.calcOwnership || "0";
+            } else if (mode === "runway") {
+                if (calcInput("runwayCash")) calcInput("runwayCash").value = ds.calcCash || "0";
+                if (calcInput("runwayCost")) calcInput("runwayCost").value = ds.calcEssential || "0";
+            }
+            calcRecalc();
+        });
+    });
+    calcRecalc();
+
+    // 9) 증권 감시 앱 (지연 시세 조회 · 매매 버튼 없음)
+    const loadWatchlist = () => readJsonArray(STORAGE_WATCHLIST).filter((key) => typeof key === "string");
+    const loadPriceAlerts = () => {
+        try {
+            const value = JSON.parse(window.localStorage.getItem(STORAGE_PRICE_ALERTS) || "{}");
+            return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+        } catch { return {}; }
+    };
+    async function loadPhoneSecurities() {
+        if (securitiesLoading || securitiesLoaded) return;
+        const status = phoneShell.querySelector("[data-phone-securities-status]");
+        const empty = phoneShell.querySelector("[data-phone-securities-empty]");
+        const list = phoneShell.querySelector("[data-phone-securities-list]");
+        const select = phoneShell.querySelector("[data-phone-stock-select]");
+        const alertsEl = phoneShell.querySelector("[data-phone-securities-alerts]");
+        if (!list) return;
+        securitiesLoading = true;
+        if (status) status.textContent = "시세를 불러오는 중입니다...";
+        try {
+            const response = await fetch("/api/phone/stocks", { cache: "no-store" });
+            if (response.status === 401) {
+                window.location.href = "/login";
+                return;
+            }
+            if (!response.ok) throw new Error("http");
+            const data = await response.json();
+            if (data?.locked) {
+                securitiesLoaded = true;
+                list.replaceChildren();
+                const watchAdd = phoneShell.querySelector(".phone-security-watch-add");
+                if (watchAdd) watchAdd.hidden = true;
+                if (empty) { empty.hidden = false; empty.querySelector("strong").textContent = "주식 콘텐츠가 잠겨 있습니다."; empty.querySelector("small").textContent = "주식 계좌 개설 후 시세와 관심종목을 확인할 수 있습니다."; }
+                if (status) status.textContent = "";
+                return;
+            }
+            securitiesQuotes = Array.isArray(data?.quotes) ? data.quotes : [];
+            securitiesLoaded = true;
+            const watchAdd = phoneShell.querySelector(".phone-security-watch-add");
+            if (watchAdd) watchAdd.hidden = false;
+            if (status) status.textContent = "";
+            if (select) {
+                select.replaceChildren();
+                const placeholder = document.createElement("option");
+                placeholder.value = "";
+                placeholder.textContent = "관심종목 선택";
+                select.append(placeholder);
+                securitiesQuotes.forEach((q) => {
+                    const option = document.createElement("option");
+                    option.value = q.key;
+                    option.textContent = `${q.name} · ${q.priceText} (${q.changePercentText})`;
+                    select.append(option);
+                });
+            }
+            renderPhoneSecurities();
+        } catch {
+            if (status) status.textContent = "시세를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.";
+        } finally {
+            securitiesLoading = false;
+        }
+    }
+    function renderPhoneSecurities() {
+        const status = phoneShell.querySelector("[data-phone-securities-status]");
+        const empty = phoneShell.querySelector("[data-phone-securities-empty]");
+        const list = phoneShell.querySelector("[data-phone-securities-list]");
+        const alertsEl = phoneShell.querySelector("[data-phone-securities-alerts]");
+        if (!list) return;
+        const watchlist = loadWatchlist();
+        const alerts = loadPriceAlerts();
+        const quoteByKey = new Map((securitiesQuotes || []).map((q) => [q.key, q]));
+        const validKeys = watchlist.filter((key) => quoteByKey.has(key));
+        if (validKeys.length !== watchlist.length) saveJson(STORAGE_WATCHLIST, validKeys);
+        list.replaceChildren();
+        if (empty) empty.hidden = validKeys.length > 0;
+        const hitMessages = [];
+        validKeys.forEach((key) => {
+            const q = quoteByKey.get(key);
+            if (!q) return;
+            const card = document.createElement("article");
+            card.className = "company-phone-card";
+            const top = document.createElement("div");
+            top.className = "company-phone-card-top";
+            const pill = document.createElement("span");
+            pill.className = "company-phone-pill";
+            pill.textContent = "관심";
+            const name = document.createElement("strong");
+            name.textContent = q.name || key;
+            const change = document.createElement("em");
+            change.className = q.changeDirection === "up" ? "is-up" : q.changeDirection === "down" ? "is-down" : "";
+            change.textContent = q.changePercentText || "";
+            top.append(pill, name, change);
+            const price = document.createElement("p");
+            price.textContent = `${q.priceText || "-"} · 보유 ${Number(q.quantity || 0).toLocaleString("ko-KR")}주${Number(q.quantity || 0) > 0 ? ` · 평가 ${q.valuationProfitText || "-"}` : ""}`;
+            const alertRow = document.createElement("div");
+            alertRow.className = "phone-security-alert-row";
+            const dir = document.createElement("select");
+            dir.dataset.watchDir = "1";
+            [["above", "이상"], ["below", "이하"]].forEach(([value, label]) => {
+                const opt = document.createElement("option");
+                opt.value = value;
+                opt.textContent = label;
+                dir.append(opt);
+            });
+            const target = document.createElement("input");
+            target.type = "number";
+            target.min = "0";
+            target.step = "1";
+            target.placeholder = "목표가";
+            target.dataset.watchTarget = key;
+            const saved = alerts[key];
+            const savedTarget = Number(saved?.target);
+            const validSaved = saved && Number.isFinite(savedTarget) && savedTarget > 0;
+            if (validSaved) {
+                target.value = savedTarget;
+                dir.value = saved.direction === "below" ? "below" : "above";
+            } else if (saved) {
+                delete alerts[key];
+            }
+            const saveBtn = document.createElement("button");
+            saveBtn.type = "button";
+            saveBtn.className = "company-phone-action-btn secondary";
+            saveBtn.dataset.watchSave = key;
+            saveBtn.textContent = "목표 저장";
+            const removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "company-phone-action-btn secondary";
+            removeBtn.dataset.watchRemove = key;
+            removeBtn.textContent = "삭제";
+            alertRow.append(dir, target, saveBtn, removeBtn);
+            card.append(top, price, alertRow);
+            list.append(card);
+            if (validSaved) {
+                const targetValue = savedTarget;
+                const currentPrice = Number(q.currentPrice);
+                const hit = saved.direction === "below" ? currentPrice <= targetValue : currentPrice >= targetValue;
+                if (hit && !saved.triggered) {
+                    hitMessages.push(`${q.name} 목표가 ${targetValue.toLocaleString("ko-KR")}원 도달 (현재 ${q.priceText})`);
+                    alerts[key] = { ...saved, triggered: true };
+                } else if (!hit && saved.triggered) {
+                    alerts[key] = { ...saved, triggered: false };
+                }
+            }
+        });
+        saveJson(STORAGE_PRICE_ALERTS, alerts);
+        if (alertsEl) {
+            alertsEl.replaceChildren();
+            hitMessages.forEach((message) => {
+                const item = document.createElement("p");
+                item.className = "phone-security-hit";
+                item.textContent = `🎯 ${message}`;
+                alertsEl.append(item);
+            });
+        }
+        if (status) status.textContent = validKeys.length === 0 ? "관심종목을 추가하면 시세를 여기서 확인합니다." : "";
+    }
+    phoneShell.querySelector("[data-phone-stock-add]")?.addEventListener("click", () => {
+        const select = phoneShell.querySelector("[data-phone-stock-select]");
+        const key = select?.value;
+        if (!key) return;
+        const watchlist = loadWatchlist();
+        if (!watchlist.includes(key)) {
+            watchlist.push(key);
+            saveJson(STORAGE_WATCHLIST, watchlist);
+        }
+        select.value = "";
+        renderPhoneSecurities();
+    });
+    phoneShell.querySelector("[data-phone-securities-refresh]")?.addEventListener("click", () => {
+        securitiesLoaded = false;
+        loadPhoneSecurities();
+    });
+    phoneShell.querySelectorAll("[data-phone-city-jump]").forEach((link) => {
+        link.addEventListener("click", (event) => {
+            const city = link.dataset.phoneCityJump || "";
+            if (!city) return;
+            event.preventDefault();
+            const form = document.createElement("form");
+            form.method = "post";
+            form.action = "/city";
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = "city";
+            input.value = city;
+            form.append(input);
+            document.body.append(form);
+            form.submit();
+        });
+    });
+    phoneShell.querySelector("[data-phone-securities-list]")?.addEventListener("click", (event) => {
+        const save = event.target.closest("[data-watch-save]");
+        if (save) {
+            const key = save.dataset.watchSave;
+            const card = save.closest(".company-phone-card");
+            const target = Number(card?.querySelector("[data-watch-target]")?.value || 0);
+            const direction = card?.querySelector("[data-watch-dir]")?.value || "above";
+            const alerts = loadPriceAlerts();
+            if (Number.isFinite(target) && target > 0) {
+                alerts[key] = { target, direction, triggered: false };
+            } else {
+                // 목표가를 비우고 저장하면 해당 알림을 해제한다.
+                delete alerts[key];
+            }
+            saveJson(STORAGE_PRICE_ALERTS, alerts);
+            renderPhoneSecurities();
+        }
+        const remove = event.target.closest("[data-watch-remove]");
+        if (remove) {
+            saveJson(STORAGE_WATCHLIST, loadWatchlist().filter((key) => key !== remove.dataset.watchRemove));
+            const alerts = loadPriceAlerts();
+            delete alerts[remove.dataset.watchRemove];
+            saveJson(STORAGE_PRICE_ALERTS, alerts);
+            renderPhoneSecurities();
+        }
+    });
 })();
 const titlePromotion = document.querySelector("[data-title-promotion]");
 if (titlePromotion) {

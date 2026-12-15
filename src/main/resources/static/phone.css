@@ -1017,3 +1017,149 @@ html[data-company-theme="light"] body.view-company {
 .phone-cal-dday.is-warn { background: color-mix(in srgb, var(--phone-gold) 22%, var(--phone-surface)); color: var(--phone-gold); }
 .phone-cal-dday.is-good { background: color-mix(in srgb, var(--phone-green) 20%, var(--phone-surface)); color: var(--phone-green); }
 .phone-cal-dday.is-info { background: color-mix(in srgb, var(--phone-blue) 18%, var(--phone-surface)); color: var(--phone-blue); }
+
+/* v3: 보관함 · 알림 센터 · 계산기 · 증권 · 비서 프로필 · 회사/부동산 요약 */
+.company-phone-card[hidden],
+.company-phone-empty[hidden],
+.phone-security-hit[hidden],
+.phone-security-watch-add[hidden],
+.phone-notify-filter-empty[hidden] { display: none; }
+.company-phone-screen { position: relative; }
+
+.phone-tile-icon.is-green { background: linear-gradient(135deg, #4ade80, #16a34a); }
+.company-phone-dock .dock-ico.is-blue { background: linear-gradient(135deg, #60a5fa, #2563eb); }
+.company-phone-dock .dock-ico.is-cal {
+    position: relative;
+    overflow: hidden;
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.company-phone-dock .dock-ico.is-cal::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 9px;
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+}
+.company-phone-dock .dock-ico.is-cal b { margin-top: 7px; font-size: 14px; line-height: 1; }
+
+.phone-folder-popover {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 8;
+    width: min(232px, calc(100% - 32px));
+    transform: translate(-50%, -50%);
+    display: grid;
+    gap: 10px;
+    padding: 13px;
+    border-radius: 20px;
+    background: rgba(18, 24, 39, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+    color: #f5f7fb;
+}
+.phone-folder-popover[hidden] { display: none; }
+.phone-folder-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.phone-folder-head button {
+    width: 24px; height: 24px; border: 0; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer;
+}
+.phone-folder-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.phone-folder-empty {
+    display: flex; align-items: center; justify-content: center; min-height: 62px;
+    border: 1px dashed rgba(255, 255, 255, 0.22); border-radius: 13px;
+    color: rgba(255, 255, 255, 0.35); font-size: 22px;
+}
+.phone-folder-note { color: rgba(226, 232, 240, 0.6); font-size: 9.5px; text-align: center; }
+
+.phone-notify-tools {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 2px;
+}
+.phone-notify-tools button, .phone-notify-tools a {
+    padding: 5px 9px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06); color: inherit; font: inherit; font-size: 10px;
+    text-decoration: none; cursor: pointer;
+}
+.phone-notify-tools button.is-active { background: rgba(96, 165, 250, 0.22); border-color: rgba(96, 165, 250, 0.5); color: #bfdbfe; }
+.phone-notify-actions { display: flex; justify-content: flex-end; gap: 5px; margin-top: 6px; }
+.phone-notify-actions button {
+    padding: 3px 8px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
+    background: transparent; color: var(--phone-muted); font: inherit; font-size: 9.5px; cursor: pointer;
+}
+.company-phone-card.is-notify-read { opacity: 0.48; }
+.company-phone-card.is-notify-read .phone-notify-actions { opacity: 1; }
+.phone-notify-filter-empty {
+    margin: 8px 0 0; padding: 10px; border-radius: 10px; text-align: center;
+    background: rgba(255, 255, 255, 0.04); color: var(--phone-muted); font-size: 10px;
+}
+
+.phone-sec-profiles {
+    margin: 0 0 2px; padding: 8px 10px; border-radius: 14px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 10.5px;
+}
+.phone-sec-profiles summary { cursor: pointer; font-weight: 700; color: #e2e8f0; }
+.phone-sec-profile-list { display: grid; gap: 6px; margin-top: 8px; max-height: 164px; overflow-y: auto; }
+.phone-sec-profile {
+    display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 7px;
+    padding: 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.05);
+}
+.phone-sec-profile img { width: 28px; height: 28px; border-radius: 999px; object-fit: cover; }
+.phone-sec-profile > div { display: grid; gap: 1px; min-width: 0; }
+.phone-sec-profile strong { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-sec-profile small { color: var(--phone-muted); font-size: 9px; }
+.phone-sec-profile dl { display: flex; gap: 6px; margin: 0; }
+.phone-sec-profile dl div { display: grid; gap: 1px; text-align: right; }
+.phone-sec-profile dt { color: var(--phone-muted); font-size: 8px; }
+.phone-sec-profile dd { margin: 0; font-size: 9.5px; font-weight: 700; }
+.phone-sec-talk { grid-column: 2 / -1; justify-self: start; font-style: normal; font-size: 8.5px; color: var(--phone-muted); }
+.phone-sec-talk.is-ready { color: #86efac; }
+
+.phone-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.phone-stat-grid > div { display: grid; gap: 3px; padding: 8px; border-radius: 12px; background: var(--phone-surface); border: 1px solid rgba(255, 255, 255, 0.06); }
+.phone-stat-grid span { color: var(--phone-muted); font-size: 9px; }
+.phone-stat-grid strong { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-company-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.phone-company-actions .company-phone-action-btn { flex: 1 1 auto; text-align: center; }
+.phone-company-interview-card { border-color: rgba(244, 114, 182, 0.3); }
+
+.phone-calc-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.phone-calc-tabs button {
+    padding: 5px 8px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; font-size: 10px; cursor: pointer;
+}
+.phone-calc-tabs button.is-active { background: rgba(96, 165, 250, 0.22); border-color: rgba(96, 165, 250, 0.5); color: #bfdbfe; }
+.phone-calc-panel { display: grid; gap: 7px; }
+.phone-calc-panel[hidden] { display: none; }
+.phone-calc-panel label { display: grid; gap: 3px; font-size: 10px; color: var(--phone-muted); }
+.phone-calc-panel input {
+    width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(0, 0, 0, 0.2); color: var(--phone-text); font: inherit; font-size: 12px;
+}
+.phone-calc-result {
+    padding: 9px 10px; border-radius: 10px; background: rgba(96, 165, 250, 0.1);
+    border: 1px solid rgba(96, 165, 250, 0.2); font-size: 10.5px; line-height: 1.55;
+}
+.phone-calc-result.is-danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
+
+.phone-security-status { color: var(--phone-muted); font-size: 10px; }
+.phone-security-watch-add { display: flex; gap: 5px; align-items: center; }
+.phone-security-watch-add select {
+    flex: 1 1 auto; min-width: 0; padding: 7px 8px; border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(0, 0, 0, 0.2); color: var(--phone-text); font: inherit; font-size: 10px;
+}
+.phone-security-alert-row { display: flex; gap: 4px; align-items: center; margin-top: 6px; }
+.phone-security-alert-row select, .phone-security-alert-row input {
+    min-width: 0; padding: 5px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(0, 0, 0, 0.2); color: var(--phone-text); font: inherit; font-size: 9.5px;
+}
+.phone-security-alert-row select { width: 48px; }
+.phone-security-alert-row input { flex: 1 1 auto; width: 60px; }
+.phone-security-alert-row button { flex: 0 0 auto; padding: 5px 7px; font-size: 9px; }
+.phone-security-hit {
+    margin: 0 0 5px; padding: 8px 10px; border-radius: 10px;
+    background: rgba(250, 204, 21, 0.13); border: 1px solid rgba(250, 204, 21, 0.3);
+    color: #fde68a; font-size: 10px;
+}

@@ -31,6 +31,7 @@ public class MainPageModelAssembler {
     private final com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService;
     private final com.game.buildingstory.service.ProductLifecycleService productLifecycleService;
     private final com.game.buildingstory.service.CompanyPhoneService companyPhoneService;
+    private final com.game.buildingstory.service.CompanySettlementService companySettlementService;
     private final SecretaryDisplay secretaryDisplay;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
@@ -42,6 +43,7 @@ public class MainPageModelAssembler {
                                   com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService,
                                   com.game.buildingstory.service.ProductLifecycleService productLifecycleService,
                                   com.game.buildingstory.service.CompanyPhoneService companyPhoneService,
+                                  com.game.buildingstory.service.CompanySettlementService companySettlementService,
                                   SecretaryDisplay secretaryDisplay) {
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
@@ -54,6 +56,7 @@ public class MainPageModelAssembler {
         this.companyMilestoneService = companyMilestoneService;
         this.productLifecycleService = productLifecycleService;
         this.companyPhoneService = companyPhoneService;
+        this.companySettlementService = companySettlementService;
         this.secretaryDisplay = secretaryDisplay;
     }
 
@@ -312,6 +315,10 @@ public class MainPageModelAssembler {
             nameBySecKey.put(pres.key(), pres.name());
         }
         long phoneMonthlyRent = model.getAttribute("totalMonthlyRent") instanceof Long v ? v : 0L;
+        long phoneEssentialMonthlyCost = companyUnlocked && phoneCompanyCtx != null
+                && phoneCompanyCtx.company() != null
+                ? companySettlementService.essentialMonthlyCost(phoneCompanyCtx.company(), player)
+                : 0L;
         var gamePhone = companyPhoneService.buildUniversalPhoneView(
                 new com.game.buildingstory.service.CompanyPhoneService.UniversalInput(
                         player,
@@ -328,7 +335,7 @@ public class MainPageModelAssembler {
                         phoneMaxHire,
                         avatarBySecKey,
                         nameBySecKey
-                ));
+                ), phoneEssentialMonthlyCost);
         model.addAttribute("gamePhone", gamePhone);
     }
 

@@ -106,6 +106,57 @@ public class CompanyPhoneService {
             boolean achieved
     ) {}
 
+    public record SecretaryProfile(
+            String key,
+            String name,
+            String avatarPath,
+            String roleLine,
+            String stat1Label,
+            String stat1Value,
+            String stat2Label,
+            String stat2Value,
+            String talkStatus
+    ) {}
+
+    public record RealEstateBuildingItem(
+            String name,
+            String city,
+            String status,
+            String detail,
+            String href
+    ) {}
+
+    public record RealEstateSummary(
+            int ownedCount,
+            int occupiedCount,
+            int vacantCount,
+            int repairCount,
+            int specialLeaseCount,
+            String monthlyRentText,
+            List<RealEstateBuildingItem> buildings
+    ) {}
+
+    public record CalculatorDefaults(
+            long corporateCash,
+            long enterpriseValue,
+            long issuedShares,
+            double ownershipPercent,
+            long loanPrincipal,
+            long monthlyRent,
+            long buildingValue,
+            long essentialMonthlyCost
+    ) {}
+
+    public record CompanySummary(
+            boolean operational,
+            boolean suspended,
+            String corporateCashText,
+            String recurringRevenueText,
+            String growthStageLabel,
+            String ownershipText,
+            String unpaidText
+    ) {}
+
     public record CalendarDayCell(
             int day,
             boolean blank,
@@ -176,10 +227,18 @@ public class CompanyPhoneService {
             String pushPreviewTab,
             Map<String, String> secretaryNames,
             Map<String, String> secretaryAvatars,
-            Map<String, String> secretaryRoles
+            Map<String, String> secretaryRoles,
+            List<SecretaryProfile> secretaryProfiles,
+            RealEstateSummary realEstateSummary,
+            CalculatorDefaults calculatorDefaults,
+            CompanySummary companySummary
     ) {}
 
     public PhoneView buildUniversalPhoneView(UniversalInput in) {
+        return buildUniversalPhoneView(in, 0L);
+    }
+
+    public PhoneView buildUniversalPhoneView(UniversalInput in, long essentialMonthlyCost) {
         if (in == null || in.player() == null) return null;
         Player p = in.player();
         boolean companyOp = in.companyCtx() != null && in.companyCtx().company() != null
@@ -235,6 +294,14 @@ public class CompanyPhoneService {
         List<AlertItem> realEstateAlerts = new ArrayList<>();
         List<AlertItem> stockAlerts = new ArrayList<>();
         classifyTickerAlerts(in.newsTickerItems(), realEstateAlerts, stockAlerts);
+
+        List<SecretaryProfile> secretaryProfiles = buildSecretaryProfiles(
+                hired, roleBySecKey, av, nm, company,
+                companyOp ? company.getMarketMonthsProcessed() : 0
+        );
+        RealEstateSummary realEstateSummary = buildRealEstateSummary(p, in.allOwnedBuildings(), in.totalMonthlyRent());
+        CalculatorDefaults calculatorDefaults = buildCalculatorDefaults(in, company, essentialMonthlyCost);
+        CompanySummary companySummary = buildCompanySummary(company, companyOp);
 
         // 2) 기업 빠른 결재함 (추가 SQL 0건!)
         List<QuickApprovalItem> approvals = companyOp
@@ -339,7 +406,139 @@ public class CompanyPhoneService {
                 pushTab,
                 Map.copyOf(nm),
                 Map.copyOf(av),
-                Map.copyOf(roleBySecKey)
+                Map.copyOf(roleBySecKey),
+                secretaryProfiles,
+                realEstateSummary,
+                calculatorDefaults,
+                companySummary
+        );
+    }
+
+    private List<SecretaryProfile> buildSecretaryProfiles(
+            List<OwnedSecretary> hired,
+            Map<String, String> roleBySecKey,
+            Map<String, String> av,
+            Map<String, String> nm,
+            PlayerCompany company,
+            int currentMarketMonth
+    ) {
+        List<SecretaryProfile> profiles = new ArrayList<>();
+        for (OwnedSecretary sec : hired) {
+            String key = sec.getSecretaryKey();
+            String city = sec.getAssignedCity() == null ? "" : sec.getAssignedCity();
+            String role = roleBySecKey.getOrDefault(key, "미배치 비서");
+            String roleLine = roleLineFor(role, city);
+            String talkStatus;
+            if (company == null) {
+                talkStatus = "기업 설립 후 전략 대화";
+            } else if (sec.canCompanyTalkAt(currentMarketMonth)) {
+                talkStatus = "지금 대화 가능";
+            } else {
+                talkStatus = "2개월 주기 · 쿨다운";
+            }
+            profiles.add(new SecretaryProfile(
+                    key,
+                    nm.getOrDefault(key, key),
+                    av.getOrDefault(key, "/images/secretaries/" + key + ".png"),
+                    roleLine,
+                    "숙련",
+                    company == null ? "Lv." + sec.getProficiency() : "Lv." + sec.getCompanyProficiencyLevel() + "/5",
+                    company == null ? "호감" : "신뢰",
+                    company == null ? String.valueOf(sec.getAffinity()) : sec.getCompanyTrust() + "%",
+                    talkStatus
+            ));
+        }
+        return profiles;
+    }
+
+    private String roleLineFor(String role, String city) {
+        if (city == null || city.isBlank() || role == null || role.contains(city)) {
+            return role == null || role.isBlank() ? "미배치 비서" : role;
+        }
+        return role + " · " + city;
+    }
+
+    private RealEstateSummary buildRealEstateSummary(
+            Player player,
+            List<OwnedBuilding> buildings,
+            long monthlyRent
+    ) {
+        int occupied = 0;
+        int vacant = 0;
+        int repair = 0;
+        int specialLease = 0;
+        List<RealEstateBuildingItem> rows = new ArrayList<>();
+        for (OwnedBuilding building : buildings == null ? List.<OwnedBuilding>of() : buildings) {
+            boolean hasRepair = building.isRepairRequested();
+            boolean hasSpecial = building.hasSpecialLeaseOffer(player.getElapsedDays());
+            if (building.isOccupied()) occupied++; else vacant++;
+            if (hasRepair) repair++;
+            if (hasSpecial) specialLease++;
+            String status = hasRepair ? "수리 요청" : !building.isOccupied() ? "공실" : hasSpecial ? "특별임대 제안" : "임대 중";
+            String detail = "월세 " + moneyText.format(building.getMonthlyRent())
+                    + (hasRepair ? " · 방치 " + building.getRepairNeglectedMonths() + "개월" : "");
+            rows.add(new RealEstateBuildingItem(
+                    building.getName(),
+                    building.getCity(),
+                    status,
+                    detail,
+                    "/main?view=city"
+            ));
+        }
+        rows.sort(java.util.Comparator.comparingInt((RealEstateBuildingItem item) ->
+                "수리 요청".equals(item.status()) ? 0 : "공실".equals(item.status()) ? 1 : 2)
+                .thenComparing(RealEstateBuildingItem::city)
+                .thenComparing(RealEstateBuildingItem::name));
+        if (rows.size() > 12) {
+            rows = new ArrayList<>(rows.subList(0, 12));
+        }
+        return new RealEstateSummary(
+                buildings == null ? 0 : buildings.size(),
+                occupied,
+                vacant,
+                repair,
+                specialLease,
+                moneyText.format(monthlyRent),
+                List.copyOf(rows)
+        );
+    }
+
+    private CalculatorDefaults buildCalculatorDefaults(UniversalInput in, PlayerCompany company, long essentialMonthlyCost) {
+        long loanPrincipal = in.loans() == null ? 0L : in.loans().stream().mapToLong(Loan::getPrincipal).sum();
+        long buildingValue = in.allOwnedBuildings() == null ? 0L
+                : in.allOwnedBuildings().stream().mapToLong(OwnedBuilding::getMarketPrice).sum();
+        long enterpriseValue = 0L;
+        if (company != null && in.companyCtx() != null && in.companyCtx().financeView() != null
+                && in.companyCtx().financeView().valuation() != null) {
+            enterpriseValue = in.companyCtx().financeView().valuation().getEnterpriseValue();
+        }
+        if (company != null && enterpriseValue <= 0L) {
+            enterpriseValue = Math.max(company.getPaidInCapital(), company.getCorporateCash());
+        }
+        return new CalculatorDefaults(
+                company == null ? 0L : company.getCorporateCash(),
+                enterpriseValue,
+                company == null ? 0L : company.getIssuedShares(),
+                company == null ? 0.0 : company.getPlayerOwnershipPercent(),
+                loanPrincipal,
+                in.totalMonthlyRent(),
+                buildingValue,
+                essentialMonthlyCost
+        );
+    }
+
+    private CompanySummary buildCompanySummary(PlayerCompany company, boolean operational) {
+        if (company == null) {
+            return new CompanySummary(false, false, "0원", "0원", "-", "0%", "0원");
+        }
+        return new CompanySummary(
+                operational,
+                company.isOperationsSuspended(),
+                moneyText.format(company.getCorporateCash()),
+                moneyText.format(company.getMonthlyRecurringRevenue()),
+                company.getGrowthStage() == null ? "-" : company.getGrowthStage().getDisplayName(),
+                String.format(java.util.Locale.ROOT, "%.1f%%", company.getPlayerOwnershipPercent()),
+                moneyText.format(company.getUnpaidSettlementAmount())
         );
     }
 

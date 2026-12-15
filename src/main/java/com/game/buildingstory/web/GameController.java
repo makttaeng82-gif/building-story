@@ -691,6 +691,38 @@ public class GameController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
+    /** 폰 증권 감시 앱 전용 경량 시세. 폰에서 매매하지 않고 관심종목/목표가 확인만 한다. */
+    @GetMapping("/api/phone/stocks")
+    @ResponseBody
+    public Map<String, Object> phoneStocks(HttpSession session, HttpServletResponse response) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        Player player = gameService.player(playerId);
+        response.setHeader("Cache-Control", "no-store");
+        if (!gameService.stockContentUnlocked(player)) {
+            return Map.of("locked", true, "quotes", List.of());
+        }
+        List<Map<String, Object>> quotes = gameService.stockListQuotes(player).stream()
+                .map(q -> {
+                    Map<String, Object> row = new java.util.LinkedHashMap<>();
+                    row.put("key", q.stock().key());
+                    row.put("name", q.stock().name());
+                    row.put("industry", q.stock().industry());
+                    row.put("currentPrice", q.currentPrice());
+                    row.put("priceText", q.currentPriceText());
+                    row.put("changePercent", q.changePercent());
+                    row.put("changePercentText", q.changePercentText());
+                    row.put("changeDirection", q.changeDirection());
+                    row.put("quantity", q.quantity());
+                    row.put("averagePriceText", q.averagePriceText());
+                    row.put("valuationProfitText", q.valuationProfitText());
+                    row.put("returnPercentText", q.returnPercentText());
+                    return row;
+                })
+                .toList();
+        return Map.of("locked", false, "quotes", quotes);
+    }
+
     @PostMapping("/stocks/news/{articleId}/read")
     @ResponseBody
     public Map<String, Boolean> readStockNews(@PathVariable long articleId, HttpSession session) {
@@ -1088,4 +1120,3 @@ public class GameController {
     }
 
 }
-

@@ -60,12 +60,15 @@ public class CompanyMarketService {
         double playerTargetShare = cube(playerScore) * 100.0 / totalWeight;
         double playerMovementSpeed = Math.max(0.05, Math.min(
                 0.15, 0.05 + company.getMarketingEffect() * 0.001));
-        double newPlayerShare = moveShare(company.getMarketShare(), playerTargetShare, playerMovementSpeed);
+        boolean aggressiveShareMove = "AGGRESSIVE_GROWTH".equals(company.getPricingStrategy())
+                || "MASS_PLATFORM".equals(company.getStrategicPositioning());
+        double maxShareGain = aggressiveShareMove ? 1.6 : 1.0;
+        double newPlayerShare = moveShare(company.getMarketShare(), playerTargetShare, playerMovementSpeed, maxShareGain);
 
         List<Double> movedCompetitorShares = new ArrayList<>();
         for (int index = 0; index < competitors.size(); index++) {
             double target = cube(competitorScores.get(index)) * 100.0 / totalWeight;
-            movedCompetitorShares.add(moveShare(competitors.get(index).getMarketShare(), target, 0.10));
+            movedCompetitorShares.add(moveShare(competitors.get(index).getMarketShare(), target, 0.10, 1.0));
         }
         double movedTotal = newPlayerShare + movedCompetitorShares.stream().mapToDouble(Double::doubleValue).sum();
         newPlayerShare = newPlayerShare * 100.0 / movedTotal;
@@ -74,7 +77,8 @@ public class CompanyMarketService {
         }
 
         double marketingMarketBoost = 1.0 + Math.max(0.0, company.getMarketingEffect() - 40.0) * 0.004;
-        double pricingGrowthBoost = "AGGRESSIVE_GROWTH".equals(company.getPricingStrategy()) ? 1.10 : 1.0;
+        double pricingGrowthBoost = "AGGRESSIVE_GROWTH".equals(company.getPricingStrategy()) ? 1.18 : 1.0;
+        double positioningGrowthBoost = "MASS_PLATFORM".equals(company.getStrategicPositioning()) ? 1.06 : 1.0;
         double mandateGrowthBoost = ("SH_GROWTH_REINVEST".equals(company.getActiveAgmMandate())
                 || "CEO_GLOBAL_BLITZ".equals(company.getActiveAgmMandate())) ? 1.04 : 1.0;
         double marketGrowthRate = marketGrowthRate(company.getTotalMarketUsers(), marketBenchmark)
@@ -82,6 +86,7 @@ public class CompanyMarketService {
                 * CompanyDepartmentActionService.globalBranchGrowthMultiplier(company.getGlobalBranchCount())
                 * marketingMarketBoost
                 * pricingGrowthBoost
+                * positioningGrowthBoost
                 * mandateGrowthBoost;
         long totalMarketUsers = Math.min(MAXIMUM_MARKET_USERS,
                 Math.round(company.getTotalMarketUsers() * (1.0 + marketGrowthRate)));
@@ -120,14 +125,16 @@ public class CompanyMarketService {
         double targetPro = 0.0;
         double targetMax = 0.0;
         double marketingUpsellBoost = Math.max(0.0, company.getMarketingEffect() - 40.0) / 60.0;
+        double techUpsellBoost = clamp((relativeTechnology - 1.0) / 0.8, 0.0, 1.0);
+        double foundationSynergy = "FOUNDATION_MODEL".equals(company.getStrategicPositioning()) ? 1.35 : 1.0;
         if (growthStage.isProPlanAvailable() && company.getProductCompleteness() >= 40) {
-            targetPro = 0.10 + marketingUpsellBoost * 0.05;
+            targetPro = 0.10 + marketingUpsellBoost * 0.05 + techUpsellBoost * 0.05 * foundationSynergy;
         }
         if (growthStage.isMaxPlanAvailable()
                 && company.getProductCompleteness() >= 70 && company.getProductStability() >= 75
                 && company.getProductSecurity() >= 70 && relativeTechnology >= 1.0) {
-            targetPro = 0.11 + marketingUpsellBoost * 0.05;
-            targetMax = 0.01 + marketingUpsellBoost * 0.006;
+            targetPro = 0.11 + marketingUpsellBoost * 0.05 + techUpsellBoost * 0.06 * foundationSynergy;
+            targetMax = 0.01 + marketingUpsellBoost * 0.006 + techUpsellBoost * 0.014 * foundationSynergy;
         }
         long currentTotal = Math.max(1, company.getPaidUsers());
         double currentPro = growthStage.isProPlanAvailable()
@@ -171,19 +178,19 @@ public class CompanyMarketService {
                     + marketing * 0.21 + brand * 0.10;
         };
         double pricingAppeal = switch (company.getPricingStrategy()) {
-            case "AGGRESSIVE_GROWTH" -> 1.28;
-            case "PREMIUM_MARGIN" -> 0.88;
+            case "AGGRESSIVE_GROWTH" -> 1.32;
+            case "PREMIUM_MARGIN" -> 0.85;
             default -> 1.0;
         };
         double globalBranchBonus = CompanyDepartmentActionService.globalBranchCompetitivenessMultiplier(company.getGlobalBranchCount());
         double mandateCompBonus = "CEO_RD_SURGE".equals(company.getActiveAgmMandate()) ? 1.03 : 1.0;
-        return clamp(base * pricingAppeal * globalBranchBonus * mandateCompBonus, 1.0, 100.0);
+        return clamp(base * pricingAppeal * globalBranchBonus * mandateCompBonus, 1.0, 120.0);
     }
 
     private double pricingRevenueMultiplier(PlayerCompany company) {
         return switch (company.getPricingStrategy()) {
-            case "AGGRESSIVE_GROWTH" -> 0.90;
-            case "PREMIUM_MARGIN" -> 1.18;
+            case "AGGRESSIVE_GROWTH" -> 0.92;
+            case "PREMIUM_MARGIN" -> 1.14;
             default -> 1.0;
         };
     }
@@ -228,8 +235,8 @@ public class CompanyMarketService {
         return values[values.length - 1];
     }
 
-    private double moveShare(double current, double target, double speed) {
-        return current + clamp((target - current) * speed, -1.0, 1.0);
+    private double moveShare(double current, double target, double speed, double maxGain) {
+        return current + clamp((target - current) * speed, -1.0, maxGain);
     }
 
     private double cube(double value) { return value * value * value; }

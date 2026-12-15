@@ -1628,11 +1628,11 @@
                             </div>
                             <form method="post" action="/companies/pricing-strategy" class="company-pricing-buttons">
                                 <button type="submit" name="strategy" value="AGGRESSIVE_GROWTH"
-                                        th:classappend="${playerCompany.pricingStrategy == 'AGGRESSIVE_GROWTH'} ? ' active' : ''">저가 공략 (-15% / 확장 +20%)</button>
+                                        th:classappend="${playerCompany.pricingStrategy == 'AGGRESSIVE_GROWTH'} ? ' active' : ''">저가 공략 (-8% / 시장성장 +18%)</button>
                                 <button type="submit" name="strategy" value="BALANCED"
                                         th:classappend="${playerCompany.pricingStrategy == 'BALANCED'} ? ' active' : ''">표준 균형</button>
                                 <button type="submit" name="strategy" value="PREMIUM_MARGIN"
-                                        th:classappend="${playerCompany.pricingStrategy == 'PREMIUM_MARGIN'} ? ' active' : ''">프리미엄 (+18% / 확장 -12%)</button>
+                                        th:classappend="${playerCompany.pricingStrategy == 'PREMIUM_MARGIN'} ? ' active' : ''">프리미엄 (+14% / 매력 -15%)</button>
                             </form>
                         </div>
                         <div class="company-competitor-head"><span>기업</span><span>전략</span><span>벤치마크</span><span>점유율</span></div>

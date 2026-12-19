@@ -24,13 +24,20 @@ public record CompanyInfrastructureView(
         String tone,
         List<PlanOption> plans,
         List<ReserveOption> reserveOptions,
+        List<CapacityAlternative> capacityAlternatives,
         Construction construction,
         NextConstruction nextConstruction
 ) {
     public record PlanOption(String value, String name, String capacity, String monthlyCost, boolean current) {
     }
 
-    public record ReserveOption(int percentage, String capacity, String cost, boolean available, String reason) {
+    public record ReserveOption(int percentage, String capacity, String effectiveIncrease,
+                                boolean zeroEffective, boolean operationsBottlenecked,
+                                String cost, boolean available, String reason) {
+    }
+
+    public record CapacityAlternative(String label, String threeMonthCost, String effectiveGain,
+                                      String note, String actionTarget, boolean recommended) {
     }
 
     public record Construction(String name, String progress, int progressPercent, String remainingPayment, boolean paymentDue) {

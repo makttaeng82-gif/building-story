@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Comparator;
 
 @Service
 @Transactional
@@ -87,6 +88,17 @@ public class StockLimitOrderService {
         if (!buyLimit && quantity > ownedQuantity) {
             return "보유 수량(" + ownedQuantity + "주)보다 많이 예약할 수 없습니다";
         }
+        if (!buyLimit) {
+            long alreadyReserved = limitOrderRepository.findByPlayerAndStockKeyOrderByIdDesc(player, spec.key()).stream()
+                    .filter(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType())
+                            || StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()))
+                    .mapToLong(StockLimitOrder::getQuantity)
+                    .sum();
+            if (alreadyReserved + quantity > ownedQuantity) {
+                return "남은 매도 예약 가능 수량을 초과했습니다 · 보유 " + ownedQuantity + "주 / 기존 예약 "
+                        + alreadyReserved + "주";
+            }
+        }
         long currentPrice = stockService.currentPriceForKey(player, stockKey);
         // 반대편 목표가는 다음 날 바로 체결된다. 그런 주문은 예약이 아니라 즉시 주문과 같으므로 막는다.
         if (buyLimit && targetPrice >= currentPrice) {
@@ -113,6 +125,13 @@ public class StockLimitOrderService {
     }
 
     public String cancelOrder(long playerId, long orderId) {
+        return cancelOrder(playerId, orderId, false);
+    }
+
+    /**
+     * 예약 주문을 취소한다. linkedOpposite가 true이고 익절·손절 예약이면 같은 종목의 반대 매도 예약도 함께 취소한다.
+     */
+    public String cancelOrder(long playerId, long orderId, boolean linkedOpposite) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         Optional<StockLimitOrder> orderOpt = limitOrderRepository.findById(orderId);
         if (orderOpt.isEmpty() || !orderOpt.get().getPlayer().getId().equals(player.getId())) {
@@ -121,6 +140,23 @@ public class StockLimitOrderService {
         StockLimitOrder order = orderOpt.get();
         String name = order.getStockName();
         String label = order.typeLabel();
+        if (linkedOpposite
+                && (StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType())
+                || StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()))) {
+            String oppositeType = StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType())
+                    ? StockLimitOrder.TYPE_STOP_LOSS
+                    : StockLimitOrder.TYPE_TAKE_PROFIT;
+            Optional<StockLimitOrder> opposite = limitOrderRepository
+                    .findByPlayerAndStockKeyOrderByIdDesc(player, order.getStockKey()).stream()
+                    .filter(candidate -> oppositeType.equals(candidate.getOrderType()))
+                    .findFirst();
+            if (opposite.isPresent()) {
+                String oppositeLabel = opposite.get().typeLabel();
+                limitOrderRepository.delete(order);
+                limitOrderRepository.delete(opposite.get());
+                return "예약 연동 취소 · " + name + " " + label + "·" + oppositeLabel + " 2건";
+            }
+        }
         limitOrderRepository.delete(order);
         return "예약 취소 · " + name + " " + label;
     }
@@ -135,6 +171,12 @@ public class StockLimitOrderService {
         }
         StringBuilder notices = new StringBuilder();
         for (StockLimitOrder order : orders) {
+            if (order.getId() != null) {
+                order = limitOrderRepository.findById(order.getId()).orElse(null);
+                if (order == null) {
+                    continue;
+                }
+            }
             long currentPrice = stockService.currentPriceForKey(player, order.getStockKey());
             if (!order.isTriggeredBy(currentPrice)) {
                 continue;
@@ -197,13 +239,68 @@ public class StockLimitOrderService {
             limitOrderRepository.delete(order);
             return "예약 미체결(취소): " + order.getStockName() + " (" + result.message() + ")";
         }
-        long remaining = sellable - quantity;
-        if (remaining > 0) {
-            order.keepRemainingQuantity(remaining);
-            return "예약 일부 체결: " + order.getStockName() + " " + order.typeLabel() + " " + quantity + "주 (" + remaining + "주 대기)";
+        long ownedAfterSale = stockService.ownedQuantity(player, stockKey);
+        long remaining = Math.min(Math.max(0L, sellable - quantity), ownedAfterSale);
+        String reservationNotice = reconcileSellOrdersAfterSale(player, order, remaining, ownedAfterSale);
+        String message = remaining > 0
+                ? "예약 일부 체결: " + order.getStockName() + " " + order.typeLabel() + " " + quantity + "주 (" + remaining + "주 대기)"
+                : "예약 체결: " + order.getStockName() + " " + order.typeLabel() + " " + quantity + "주";
+        return reservationNotice.isBlank() ? message : message + " · " + reservationNotice;
+    }
+
+    /**
+     * 예약 매도 체결 직후 현재 주문의 잔량과 다른 익절·손절 예약을 실제 보유량에 맞춘다.
+     * 현재 주문의 잔량을 우선 배정하고 나머지 예약은 오래된 순서로 남은 수량만 유지한다.
+     */
+    private String reconcileSellOrdersAfterSale(
+            Player player,
+            StockLimitOrder currentOrder,
+            long currentRemaining,
+            long ownedAfterSale
+    ) {
+        List<StockLimitOrder> sellOrders = limitOrderRepository
+                .findByPlayerAndStockKeyOrderByIdDesc(player, currentOrder.getStockKey()).stream()
+                .filter(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType())
+                        || StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()))
+                .sorted(Comparator.comparing(StockLimitOrder::getId))
+                .toList();
+        long capacity = Math.max(0L, ownedAfterSale);
+        long currentKeep = Math.min(Math.max(0L, currentRemaining), capacity);
+        if (currentKeep <= 0L) {
+            limitOrderRepository.delete(currentOrder);
+        } else if (currentOrder.getQuantity() > currentKeep) {
+            currentOrder.keepRemainingQuantity(currentKeep);
         }
-        limitOrderRepository.delete(order);
-        return "예약 체결: " + order.getStockName() + " " + order.typeLabel() + " " + quantity + "주";
+        capacity -= currentKeep;
+        int canceled = 0;
+        int trimmedOrders = 0;
+        long trimmedQuantity = 0L;
+        for (StockLimitOrder order : sellOrders) {
+            if (order == currentOrder || (currentOrder.getId() != null && currentOrder.getId().equals(order.getId()))) {
+                continue;
+            }
+            long quantity = order.getQuantity();
+            if (capacity <= 0L) {
+                limitOrderRepository.delete(order);
+                canceled++;
+                continue;
+            }
+            if (quantity > capacity) {
+                trimmedQuantity += quantity - capacity;
+                order.keepRemainingQuantity(capacity);
+                trimmedOrders++;
+                capacity = 0L;
+            } else {
+                capacity -= quantity;
+            }
+        }
+        if (canceled == 0 && trimmedOrders == 0) {
+            return "";
+        }
+        List<String> parts = new java.util.ArrayList<>();
+        if (canceled > 0) parts.add("취소 " + canceled + "건");
+        if (trimmedOrders > 0) parts.add("수량 축소 " + trimmedOrders + "건(" + trimmedQuantity + "주 취소)");
+        return "매도 예약 정리(" + String.join(" · ", parts) + ")";
     }
 
     private String priceText(long amount) {

@@ -70,8 +70,29 @@ public class CompanySecretaryAdvisorService {
             boolean hasActiveDilemma,
             boolean chiefResidenceBonus,
             double cloudUtilizationPercent,
-            String cloudPlanName
-    ) {}
+            String cloudPlanName,
+            boolean operationsBottlenecked,
+            long essentialMonthlyCost
+    ) {
+        public Context(
+                PlayerCompany company,
+                int elapsedDays,
+                List<CompanyDepartment> departments,
+                Map<CompanyDepartmentType, CompanyWorkforceService.DepartmentLoad> loads,
+                List<CompanyCoreEmployee> coreEmployees,
+                Map<String, OwnedSecretary> secretariesByKey,
+                CompanyDepartmentActionService.AgmSchedule agmSchedule,
+                CompanyFinanceService.FinanceView financeView,
+                boolean hasActiveDilemma,
+                boolean chiefResidenceBonus,
+                double cloudUtilizationPercent,
+                String cloudPlanName
+        ) {
+            this(company, elapsedDays, departments, loads, coreEmployees, secretariesByKey,
+                    agmSchedule, financeView, hasActiveDilemma, chiefResidenceBonus,
+                    cloudUtilizationPercent, cloudPlanName, false, 0L);
+        }
+    }
 
     public List<SecretaryBubble> bubblesForKey(String viewKey, Context ctx) {
         if (ctx == null || ctx.company() == null) {
@@ -187,9 +208,9 @@ public class CompanySecretaryAdvisorService {
 
         int currentMonth = Math.max(1, c.getMarketMonthsProcessed());
         boolean canMediate = c.canMediateCrossDeptAt(currentMonth);
-        int conflictIdx = Math.floorMod(currentMonth + (int) (c.getId() == null ? 0L : c.getId()), 3);
-        CrossDeptMediation mediation = switch (conflictIdx) {
-            case 0 -> new CrossDeptMediation(canMediate, "SALES_VS_DEV",
+        String conflictKey = CompanyDepartmentActionService.resolveMonthlyConflictKey(c, ctx.departments());
+        CrossDeptMediation mediation = switch (conflictKey) {
+            case "SALES_VS_DEV" -> new CrossDeptMediation(canMediate, "SALES_VS_DEV",
                     "영업마케팅팀 vs AI개발팀 · 대형 고객사 맞춤 기능 일정 충돌",
                     "영업팀은 '이번 달 맞춤 기능을 넣어야 대형 계약을 따온다'고 하고, 개발팀은 '무리하면 기술부채와 장애 위험이 커진다'고 맞서고 있습니다.",
                     List.of(
@@ -197,13 +218,37 @@ public class CompanySecretaryAdvisorService {
                             new TalkChoice("FAVOR_DEV", "개발팀 손 들기 (코드 품질·안정 우선)", "기술부채 -2 · 안정성 +1 · 마케팅 -1.5"),
                             new TalkChoice("MED_BALANCE", "단계적 출시 절충안 지시", "안정/보안/완성도 +1 · 기술부채 -1 · 브랜드 +0.8 · 퇴사위험 -3")
                     ));
-            case 1 -> new CrossDeptMediation(canMediate, "OPS_VS_FINANCE",
+            case "DEV_VS_OPS" -> new CrossDeptMediation(canMediate, "DEV_VS_OPS",
+                    "AI개발팀 vs 서비스운영팀 · 신규 모델 배포 속도 vs 안정화 공방",
+                    "개발팀은 '경쟁사를 앞서려면 새 모델 배포를 서둘러야 한다'고 하고, 운영팀은 '기술부채를 먼저 정리하지 않으면 장애 위험이 치솟는다'고 맞서고 있습니다.",
+                    List.of(
+                            new TalkChoice("FAVOR_FEATURE", "개발팀 배포 지지 (벤치마크·완성도 우선)", "벤치마크 +4 · 완성도 +2 · 안정성 -1 · 기술부채 +2"),
+                            new TalkChoice("FAVOR_STABILITY", "운영팀 안정화 지지 (장애 예방·부채 정리)", "안정성 +2 · 보안성 +1 · 연산효율 +1 · 기술부채 -2"),
+                            new TalkChoice("MED_BALANCE", "카나리 점진 배포 절충", "안정/보안/완성도 +1 · 기술부채 -1 · 브랜드 +0.8 · 퇴사위험 -3")
+                    ));
+            case "SALES_VS_OPS" -> new CrossDeptMediation(canMediate, "SALES_VS_OPS",
+                    "영업마케팅팀 vs 서비스운영팀 · 대규모 유입 프로모션 vs 트래픽 보호",
+                    "영업팀은 '지금 공격적으로 프로모션을 열어야 점유율을 가져온다'고 하고, 운영팀은 '인프라 여유가 빡빡해 트래픽 급증 시 품질이 흔들린다'고 우려합니다.",
+                    List.of(
+                            new TalkChoice("FAVOR_PROMO", "영업팀 프로모션 강행 (유입·브랜드 우선)", "마케팅 +3.5 · 브랜드 +1.5 · 안정성/효율 -1"),
+                            new TalkChoice("FAVOR_TRAFFIC", "운영팀 트래픽 보호 지지 (품질·효율 우선)", "안정성 +2 · 보안성 +1 · 연산효율 +2 · 마케팅 -1.0"),
+                            new TalkChoice("MED_BALANCE", "초대제 순차 유입 절충", "안정/보안/완성도 +1 · 기술부채 -1 · 브랜드 +0.8 · 퇴사위험 -3")
+                    ));
+            case "OPS_VS_FINANCE" -> new CrossDeptMediation(canMediate, "OPS_VS_FINANCE",
                     "서비스운영팀 vs 전략재무팀 · 서버 예비 용량 투자 공방",
                     "운영팀은 '트래픽 급증 대비 이중화 투자가 시급하다'고 하고, 재무팀은 '영업이익률 방어를 위해 보수적으로 가야 한다'고 주장합니다.",
                     List.of(
                             new TalkChoice("FAVOR_OPS", "운영팀 손 들기 (안정·보안 강화)", "안정성 +2 · 보안성 +1 · 연산효율 +1"),
                             new TalkChoice("FAVOR_FIN", "재무팀 손 들기 (비용 절감·내실)", "연산효율 +3 · 기술부채 -1 · 안정성 -1"),
                             new TalkChoice("MED_BALANCE", "핵심 구간만 선별 보강", "안정/보안/완성도 +1 · 기술부채 -1 · 브랜드 +0.8 · 퇴사위험 -3")
+                    ));
+            case "HR_VS_FINANCE" -> new CrossDeptMediation(canMediate, "HR_VS_FINANCE",
+                    "인사조직팀 vs 전략재무팀 · 핵심인재 복지·보상 투자 공방",
+                    "인사팀은 '조직이 커진 만큼 복지와 보상 체계를 보강해야 이탈을 막는다'고 하고, 재무팀은 '고정 인건비 급증을 통제해야 한다'고 맞섭니다.",
+                    List.of(
+                            new TalkChoice("FAVOR_WELFARE", "인사팀 복지 지지 (이탈 방어·품질)", "전 핵심인재 퇴사위험 -6 · 안정성 +1 · 완성도 +1 · 브랜드 +0.6"),
+                            new TalkChoice("FAVOR_BUDGET", "재무팀 비용 통제 지지 (효율·내실)", "연산효율 +2 · 기술부채 -1 · 퇴사위험 +2"),
+                            new TalkChoice("MED_BALANCE", "성과 연동 보상 절충", "안정/보안/완성도 +1 · 기술부채 -1 · 브랜드 +0.8 · 퇴사위험 -3")
                     ));
             default -> new CrossDeptMediation(canMediate, "DEV_VS_HR",
                     "AI개발팀 vs 인사조직팀 · 핵심인재 채용 기준 갈등",

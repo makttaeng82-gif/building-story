@@ -270,7 +270,7 @@ public class CompanySettlementService {
                         Math.addExact(bondObligation.interest(), bondObligation.principal()))
         );
         companyDepartmentActionService.processAutonomousMonthlyActions(
-                company, essentialCost, totalMonthlyOutflow, incidentResult.active());
+                company, essentialCost, totalMonthlyOutflow, incidentResult.blocksIncidentFreeStreak());
         newsService.recordMonthlyEvents(
                 company,
                 marketResult,

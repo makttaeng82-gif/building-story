@@ -25,9 +25,22 @@ import java.util.Map;
 public class CompanyPhoneService {
 
     private final MoneyText moneyText;
+    private final NetWorthService netWorthService;
+    private final CompanyServiceIncidentService incidentService;
+    private final CompanyDilemmaService dilemmaService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
+                               CompanyServiceIncidentService incidentService,
+                               CompanyDilemmaService dilemmaService) {
+        this.moneyText = moneyText;
+        this.netWorthService = netWorthService;
+        this.incidentService = incidentService;
+        this.dilemmaService = dilemmaService;
+    }
 
     public CompanyPhoneService(MoneyText moneyText) {
-        this.moneyText = moneyText;
+        this(moneyText, null, null, null);
     }
 
     public record ChatMessage(
@@ -223,7 +236,9 @@ public class CompanyPhoneService {
             Map<String, String> secretaryRoles,
             List<SecretaryProfile> secretaryProfiles,
             RealEstateSummary realEstateSummary,
-            CompanySummary companySummary
+            CompanySummary companySummary,
+            String diagnosisSummary,
+            String diagnosisTarget
     ) {}
 
     public PhoneView buildUniversalPhoneView(UniversalInput in) {
@@ -305,39 +320,54 @@ public class CompanyPhoneService {
                 ? buildCompanyPressInterview(company, seed)
                 : buildPreCompanyPressInterview(p, in.allOwnedBuildings(), in.stockUnlocked(), seed);
 
-        long buildingValue = in.allOwnedBuildings().stream().mapToLong(OwnedBuilding::getMarketPrice).sum();
-        long loanRemain = in.loans().stream().mapToLong(Loan::remainingRepayment).sum();
+        long personalNetWorth;
+        long stockAssets;
+        long pendingSubscriptionAssets = 0L;
+        if (netWorthService != null) {
+            var netWorth = netWorthService.snapshot(p, in.allOwnedBuildings());
+            personalNetWorth = Math.max(0L, netWorth.total());
+            stockAssets = Math.max(0L, netWorth.stockAssets());
+            pendingSubscriptionAssets = Math.max(0L, netWorth.pendingSubscriptionAssets());
+        } else {
+            long buildingValue = in.allOwnedBuildings().stream().mapToLong(OwnedBuilding::getMarketPrice).sum();
+            long depositLiability = in.allOwnedBuildings().stream().mapToLong(OwnedBuilding::getHeldDepositAmount).sum();
+            long loanRemain = in.loans().stream().mapToLong(Loan::remainingRepayment).sum();
+            personalNetWorth = Math.max(0L, p.getCash() + p.getSecuritiesCash() + buildingValue - loanRemain - depositLiability);
+            stockAssets = 0L;
+        }
         long corpCash = company != null ? company.getCorporateCash() : 0L;
-        long totalAsset = Math.max(0L, p.getCash() + p.getSecuritiesCash() + buildingValue - loanRemain + corpCash);
+        // 기존 세이브에서 법인 현금 포함으로 이미 해금된 스킨·배경화면이 갑자기 잠기지 않도록 해금 판정만 보수적으로 보존한다.
+        long milestoneAsset = Math.max(personalNetWorth, personalNetWorth + corpCash);
 
         List<ShowcaseItem> showcases = companyOp
                 ? buildCompanyShowcases(company, in.companyCtx())
-                : buildPreCompanyShowcases(p, in.allOwnedBuildings(), hired, in.stockUnlocked(), totalAsset);
+                : buildPreCompanyShowcases(p, in.allOwnedBuildings(), hired, in.stockUnlocked(), personalNetWorth);
 
-        // 5) 원터치 자산 지갑
+        // 5) 원터치 자산 지갑 (개인 순자산은 공통 NetWorthService 산식, 법인 현금은 별도 표시)
         List<WalletItem> walletItems = buildWalletItems(p, in.allOwnedBuildings(), in.totalMonthlyRent(),
-                totalAsset, company, in.stockUnlocked(), in.companyUnlocked());
+                personalNetWorth, stockAssets, pendingSubscriptionAssets, company, in.stockUnlocked(), in.companyUnlocked());
 
         // 6) 자산·상장 연동 스마트폰 케이스 스킨
         boolean listed = companyOp && in.companyCtx().agmSchedule() != null
                 && !in.companyCtx().agmSchedule().scheduleLabel().contains("상장 후");
         List<SkinItem> skins = List.of(
                 new SkinItem("midnight", "미드나잇 블랙", "기본 제공", true),
-                new SkinItem("titanium", "티타늄 실버", "총자산 10억 달성", totalAsset >= 1_000_000_000L),
-                new SkinItem("gold", "샴페인 골드", "총자산 100억 달성", totalAsset >= 10_000_000_000L),
+                new SkinItem("titanium", "티타늄 실버", "순자산 10억 달성", milestoneAsset >= 1_000_000_000L),
+                new SkinItem("gold", "샴페인 골드", "순자산 100억 달성", milestoneAsset >= 10_000_000_000L),
                 new SkinItem("ceo-blackgold", "CEO 블랙골드", "기업 운영 개시 또는 상장", companyOp || listed)
         );
         String wallpapersCsv = String.join(",",
                 "default:1",
                 "cheongju-sunset:" + (!in.allOwnedBuildings().isEmpty() ? "1" : "0"),
                 "yeouido-neon:" + (in.stockUnlocked() ? "1" : "0"),
-                "seoul-skyline:" + (totalAsset >= 5_000_000_000L ? "1" : "0"),
+                "seoul-skyline:" + (milestoneAsset >= 5_000_000_000L ? "1" : "0"),
                 "ai-datacenter:" + (companyOp ? "1" : "0"),
-                "aurora-ceo:" + ((totalAsset >= 50_000_000_000L || listed) ? "1" : "0")
+                "aurora-ceo:" + ((milestoneAsset >= 50_000_000_000L || listed) ? "1" : "0")
         );
 
-        // 7) 캘린더 (월간 미니 달력 + D-Day 타임라인, 추가 SQL 0건)
-        CalendarView calendar = buildCalendarView(p, companyOp, in.companyCtx(), in.loans(), in.importantScheduleItems());
+        // 7) 캘린더 (월간 미니 달력 + D-Day 타임라인)
+        boolean hasStaffPayroll = !hired.isEmpty() || companyOp;
+        CalendarView calendar = buildCalendarView(p, companyOp, hasStaffPayroll, in.companyCtx(), in.loans(), in.importantScheduleItems());
 
         // 8) 실용 퀵 질문용 실제 수치 브리핑
         long vacantCount = in.allOwnedBuildings().stream().filter(b -> !b.isOccupied()).count();
@@ -345,7 +375,7 @@ public class CompanyPhoneService {
         String urgentReportText = buildUrgentReportText(companyOp, in.companyCtx(), approvals, vacantCount, repairCount,
                 realEstateAlerts.size(), stockAlerts.size());
         String assetSummaryText = buildAssetSummaryText(p, in.allOwnedBuildings().size(), in.totalMonthlyRent(),
-                totalAsset, company);
+                personalNetWorth, stockAssets, pendingSubscriptionAssets, company);
 
         // 8) 홈 화면 "오늘" 브리핑 위젯 + 닫힌 상태 미니 푸시 프리뷰
         List<HomeBriefingItem> todayBriefings = buildTodayBriefings(
@@ -373,6 +403,7 @@ public class CompanyPhoneService {
                 + (interview.companyMode() && interview.available() ? 1 : 0)
                 + Math.min(3, realEstateAlerts.size() + stockAlerts.size());
 
+        String[] phoneDiagnosis = buildCompanyDiagnosisForPhone(companyOp, in.companyCtx());
         return new PhoneView(
                 clockText,
                 dateWeatherText,
@@ -405,8 +436,59 @@ public class CompanyPhoneService {
                 Map.copyOf(roleBySecKey),
                 secretaryProfiles,
                 realEstateSummary,
-                companySummary
+                companySummary,
+                phoneDiagnosis[0],
+                phoneDiagnosis[1]
         );
+    }
+
+    private String[] buildCompanyDiagnosisForPhone(boolean companyOp, CompanySecretaryAdvisorService.Context ctx) {
+        if (!companyOp || ctx == null || ctx.company() == null) {
+            return new String[]{"", ""};
+        }
+        PlayerCompany c = ctx.company();
+        if (incidentService != null && incidentService.activeIncident(c).isPresent()) {
+            return new String[]{"미해결 서비스 장애 대응 필요", "operations"};
+        }
+        if (ctx.cloudUtilizationPercent() >= 85.0) {
+            boolean opsBottleneck = ctx.operationsBottlenecked();
+            return new String[]{
+                    "인프라 가동률 " + String.format("%.1f%%", ctx.cloudUtilizationPercent())
+                            + (opsBottleneck ? " (운영팀 병목)" : " (클라우드 병목)"),
+                    opsBottleneck ? "operations" : "compute"
+            };
+        }
+        if (ctx.essentialMonthlyCost() > 0L) {
+            long runwayMonths = c.getCorporateCash() / ctx.essentialMonthlyCost();
+            if (runwayMonths <= 6L) {
+                return new String[]{"법인 현금 런웨이 약 " + runwayMonths + "개월", "finance"};
+            }
+        }
+        if (ctx.loads() != null && !ctx.loads().isEmpty()) {
+            var top = ctx.loads().entrySet().stream()
+                    .max(java.util.Comparator.comparingDouble(e -> e.getValue().utilizationPercent()))
+                    .orElse(null);
+            if (top != null && top.getValue().utilizationPercent() >= 100.0) {
+                String dk = switch (top.getKey()) {
+                    case AI_DEVELOPMENT -> "development";
+                    case SALES_MARKETING -> "sales";
+                    case SERVICE_OPERATIONS -> "operations";
+                    case HR_ORGANIZATION -> "hr";
+                    case STRATEGY_FINANCE -> "finance";
+                };
+                return new String[]{
+                        top.getKey().displayName() + " 과부하 " + Math.round(top.getValue().utilizationPercent()) + "%",
+                        dk
+                };
+            }
+        }
+        if (c.getTechnicalDebt() >= 12) {
+            return new String[]{"기술부채 " + c.getTechnicalDebt() + " 누적 · 정리 권장", "development"};
+        }
+        if (c.getProductStability() < 70 || c.getProductSecurity() < 70) {
+            return new String[]{"안정성 " + c.getProductStability() + " / 보안성 " + c.getProductSecurity() + " 보강 필요", "operations"};
+        }
+        return new String[]{"", ""};
     }
 
     private List<SecretaryProfile> buildSecretaryProfiles(
@@ -527,7 +609,9 @@ public class CompanyPhoneService {
                     || tag.contains("긴급") || tag.contains("수리") || tag.contains("연체") || tag.contains("만기");
             if (isStock) {
                 if (stockAlerts.size() < 10) {
-                    stockAlerts.add(new AlertItem(tag, it.text(), it.tone(), "/main?view=stocks", null, isUrgent));
+                    String stockHref = it.reportUrl() != null && !it.reportUrl().isBlank()
+                            ? it.reportUrl() : "/main?view=stocks";
+                    stockAlerts.add(new AlertItem(tag, it.text(), it.tone(), stockHref, null, isUrgent));
                 }
             } else {
                 if (realEstateAlerts.size() < 10) {
@@ -573,6 +657,7 @@ public class CompanyPhoneService {
     private CalendarView buildCalendarView(
             Player p,
             boolean companyOp,
+            boolean hasStaffPayroll,
             CompanySecretaryAdvisorService.Context companyCtx,
             List<Loan> loans,
             List<ImportantSchedule.Item> importantItems
@@ -596,14 +681,33 @@ public class CompanyPhoneService {
         for (int b = 0; b < leadingBlanks; b++) {
             days.add(new CalendarDayCell(0, true, false, false, ""));
         }
+        boolean hasActiveDilemma = companyOp && companyCtx != null && companyCtx.hasActiveDilemma();
+        Integer latestDilemmaMonth = companyOp && companyCtx != null && companyCtx.company() != null
+                && dilemmaService != null
+                ? dilemmaService.latestOccurredMarketMonth(companyCtx.company()) : null;
+        int dilemmaMinMonth = dilemmaService != null ? dilemmaService.minimumMarketMonth() : 2;
+        int dilemmaCooldownMonths = dilemmaService != null ? dilemmaService.cooldownMonths() : 3;
+        int marketMonthsProcessed = companyCtx != null && companyCtx.company() != null
+                ? companyCtx.company().getMarketMonthsProcessed() : 0;
+        boolean dilemmaCooldownSatisfied = latestDilemmaMonth == null
+                || marketMonthsProcessed - latestDilemmaMonth >= dilemmaCooldownMonths;
+        boolean dilemmaCycleOpen = companyOp && companyCtx != null && companyCtx.company() != null
+                && marketMonthsProcessed >= dilemmaMinMonth && dilemmaCooldownSatisfied;
         for (int d = 1; d <= daysInMonth; d++) {
             List<String> marks = new ArrayList<>();
-            if (d == 1) marks.add(companyOp ? "월세·기업 월말 정산" : "월세 정산");
+            if (d == 1) {
+                if (companyOp) {
+                    marks.add(p.isEmployed() ? "월급(입금)·월세·기업 월말 정산" : "월세·기업 월말 정산");
+                } else {
+                    marks.add(p.isEmployed() ? "직장 월급(입금)·월세 정산" : "월세 정산");
+                }
+            }
             if (companyOp && d == 10) marks.add("기업 월중 현장 소식");
-            if (p.isEmployed() && d == 15) marks.add("직장 급여일");
+            if (hasStaffPayroll && d == 15) marks.add("비서·관리직원 급여(출금)");
             if (d == 20) {
                 if (loans != null && !loans.isEmpty()) marks.add("대출 이자 납부");
-                if (companyOp) marks.add("기업 월중 경영 안건");
+                if (hasActiveDilemma) marks.add("경영 안건 결재 대기");
+                else if (dilemmaCycleOpen) marks.add("기업 월중 경영 안건 예정(3개월 주기)");
             }
             if (d == offerRefreshDayInMonth) marks.add("매물 시장 갱신");
             if (d == agmDayInMonth) marks.add("정기 주주총회");
@@ -635,25 +739,35 @@ public class CompanyPhoneService {
                 offerRefreshDday
         ));
         int daysToNextMonth = (daysInMonth - today) + 1;
+        String firstDayTitle = companyOp
+                ? (p.isEmployed() ? "월급(입금) · 월세 · 기업 월말 정산" : "월세 · 기업 월말 정산")
+                : (p.isEmployed() ? "직장 월급(입금) · 월세 정산" : "다음 월세 정산일");
+        String firstDayDetail = companyOp
+                ? (p.isEmployed()
+                        ? "매월 1일 직장 월급(+300만원)·임대 수익 입금과 법인 월말 결산이 진행됩니다."
+                        : "매월 1일 임대 수익 입금과 법인 월말 결산이 진행됩니다.")
+                : (p.isEmployed()
+                        ? "매월 1일 직장 월급(+300만원)과 보유 건물 월세가 입금됩니다."
+                        : "매월 1일 보유 건물 월세가 입금됩니다.");
         events.add(new CalendarEventItem(
                 companyOp ? "정산" : "부동산",
-                companyOp ? "월세 · 기업 월말 정산" : "다음 월세 정산일",
-                companyOp ? "매월 1일 임대 수익과 법인 월말 결산이 진행됩니다." : "매월 1일 보유 건물 월세가 입금됩니다.",
+                firstDayTitle,
+                firstDayDetail,
                 "D-" + daysToNextMonth,
                 daysToNextMonth <= 3 ? "warn" : "info",
                 companyOp ? "/main?view=company" : "/main?view=city",
                 daysToNextMonth
         ));
-        if (p.isEmployed()) {
-            int daysToSalary = today <= 15 ? (15 - today) : (daysInMonth - today + 15);
+        if (hasStaffPayroll) {
+            int daysToPayroll = today <= 15 ? (15 - today) : (daysInMonth - today + 15);
             events.add(new CalendarEventItem(
-                    "정산",
-                    "직장 월급날",
-                    "매월 15일 급여가 개인 현금으로 입금됩니다.",
-                    daysToSalary == 0 ? "오늘" : "D-" + daysToSalary,
-                    daysToSalary <= 3 ? "good" : "info",
+                    "지출",
+                    "비서·관리직원 급여일 (출금)",
+                    "매월 15일 고용 중인 비서·부동산 관리직원 급여가 출금됩니다.",
+                    daysToPayroll == 0 ? "오늘" : "D-" + daysToPayroll,
+                    daysToPayroll <= 3 ? "warn" : "info",
                     "/main?view=city",
-                    daysToSalary
+                    daysToPayroll
             ));
         }
         if (loans != null && !loans.isEmpty()) {
@@ -666,6 +780,28 @@ public class CompanyPhoneService {
                     daysToLoan <= 3 ? "warn" : "info",
                     "/main?view=city",
                     daysToLoan
+            ));
+        }
+        if (hasActiveDilemma) {
+            events.add(new CalendarEventItem(
+                    "기업",
+                    "경영 안건 결재 대기",
+                    "현재 결재 가능한 경영 딜레마 안건이 대기 중입니다.",
+                    "결재 가능",
+                    "danger",
+                    "/main?view=company",
+                    0
+            ));
+        } else if (dilemmaCycleOpen) {
+            int daysToDilemma = today <= 20 ? (20 - today) : (daysInMonth - today + 20);
+            events.add(new CalendarEventItem(
+                    "기업",
+                    "경영 안건 검토 예정일",
+                    "최초 2개월차부터 3개월 주기(월초·20일 점검) · 진행 중 안건이 없을 때만 신규 발행됩니다.",
+                    daysToDilemma == 0 ? "오늘" : "D-" + daysToDilemma,
+                    daysToDilemma <= 3 ? "warn" : "info",
+                    "/main?view=company",
+                    daysToDilemma
             ));
         }
         if (companyOp && companyCtx != null && companyCtx.agmSchedule() != null) {
@@ -709,14 +845,16 @@ public class CompanyPhoneService {
             Player p,
             List<OwnedBuilding> buildings,
             long totalMonthlyRent,
-            long totalAsset,
+            long personalNetWorth,
+            long stockAssets,
+            long pendingSubscriptionAssets,
             PlayerCompany company,
             boolean stockUnlocked,
             boolean companyUnlocked
     ) {
         List<WalletItem> list = new ArrayList<>();
-        list.add(new WalletItem("추정 총자산", moneyText.format(totalAsset),
-                "개인현금 + 부동산 + 증권" + (company != null ? " + 법인현금" : ""), "/main?view=city"));
+        list.add(new WalletItem("개인 순자산", moneyText.format(personalNetWorth),
+                "현금 + 부동산 + 증권 - 대출·보증금" + (company != null ? " (법인 별도)" : ""), "/main?view=city"));
         list.add(new WalletItem("개인 현금", moneyText.format(p.getCash()),
                 "현재 도시: " + p.getCurrentCity() + " · 보유 건물 " + buildings.size() + "채", "/main?view=city"));
         list.add(new WalletItem("월세 합계", moneyText.format(totalMonthlyRent),
@@ -724,11 +862,17 @@ public class CompanyPhoneService {
         if (stockUnlocked) {
             list.add(new WalletItem("증권 예수금", moneyText.format(p.getSecuritiesCash()),
                     "주식시장 시세·보유종목 바로가기", "/main?view=stocks"));
+            list.add(new WalletItem("보유 주식 평가액", moneyText.format(stockAssets),
+                    "보유 종목 시가 합계 · 개인 순자산 포함", "/main?view=stocks"));
+            if (pendingSubscriptionAssets > 0) {
+                list.add(new WalletItem("공모주 청약 대기금", moneyText.format(pendingSubscriptionAssets),
+                        "상장·배정 전 청약 예약금 · 개인 순자산 포함", "/main?view=stocks"));
+            }
         }
         if (companyUnlocked && company != null) {
             list.add(new WalletItem("법인 현금 (" + company.getCompanyName() + ")",
                     moneyText.format(company.getCorporateCash()),
-                    "유료 이용자 " + String.format("%,d명", company.getPaidUsers()) + " · 기업 화면 이동",
+                    "유료 이용자 " + String.format("%,d명", company.getPaidUsers()) + " · 개인 순자산 별도",
                     "/main?view=company"));
         }
         return list;
@@ -767,18 +911,25 @@ public class CompanyPhoneService {
             Player p,
             int buildingCount,
             long totalMonthlyRent,
-            long totalAsset,
+            long personalNetWorth,
+            long stockAssets,
+            long pendingSubscriptionAssets,
             PlayerCompany company
     ) {
         StringBuilder sb = new StringBuilder();
-        sb.append("오늘 기준 브리핑입니다! 추정 총자산 ").append(moneyText.format(totalAsset))
+        sb.append("오늘 기준 브리핑입니다! 개인 순자산 ").append(moneyText.format(personalNetWorth))
                 .append(", 개인 현금 ").append(moneyText.format(p.getCash()))
                 .append(", 보유 건물 ").append(buildingCount).append("채(월세 ").append(moneyText.format(totalMonthlyRent)).append(")");
-        if (p.getSecuritiesCash() > 0) {
-            sb.append(", 증권 예수금 ").append(moneyText.format(p.getSecuritiesCash()));
+        if (p.getSecuritiesCash() > 0 || stockAssets > 0 || pendingSubscriptionAssets > 0) {
+            sb.append(", 증권(예수금 ").append(moneyText.format(p.getSecuritiesCash()))
+                    .append(" · 보유 주식 ").append(moneyText.format(stockAssets));
+            if (pendingSubscriptionAssets > 0) {
+                sb.append(" · 공모주 청약 대기금 ").append(moneyText.format(pendingSubscriptionAssets));
+            }
+            sb.append(")");
         }
         if (company != null) {
-            sb.append(", 법인 현금 ").append(moneyText.format(company.getCorporateCash()));
+            sb.append(", 법인 현금(별도) ").append(moneyText.format(company.getCorporateCash()));
         }
         sb.append("입니다 📊");
         return sb.toString();
@@ -1037,7 +1188,8 @@ public class CompanyPhoneService {
                     msg("secretary-6", "총괄", "두 분 또 시작이시네요 ㅎㅎ 대표님께서 판단해 주실 겁니다!", "10:15", av, nm)
             )));
         }
-        if (c.getIncidentFreeStreak() >= 3) {
+        boolean noActiveIncident = incidentService == null || incidentService.activeIncident(c).isEmpty();
+        if (noActiveIncident && c.getIncidentFreeStreak() >= 3) {
             pool.add(new ChatThread("🛡️ 무사고 " + c.getIncidentFreeStreak() + "개월 축하", List.of(
                     msg("secretary-1", "서비스운영", "여러분!! 우리 서비스운영팀 무사고 " + c.getIncidentFreeStreak() + "개월 연속 달성했습니다!! 🎉", "11:05", av, nm),
                     msg("secretary-3", "영업마케팅", "우와!! 덕분에 대기업 영업 미팅에서 '안정성 업계 최고'라고 자신 있게 말하고 있어요!", "11:06", av, nm),

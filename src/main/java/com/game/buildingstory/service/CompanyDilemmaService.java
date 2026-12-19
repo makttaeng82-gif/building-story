@@ -150,6 +150,27 @@ public class CompanyDilemmaService {
         this.moneyText = moneyText;
     }
 
+    /** 경영 안건 발행 최소 경과 월. CompanyPhoneService 달력 표시와 같은 기준을 사용한다. */
+    public int minimumMarketMonth() {
+        return MIN_MARKET_MONTH;
+    }
+
+    /** 경영 안건 재발행까지 필요한 경과 월. CompanyPhoneService 달력 표시와 같은 기준을 사용한다. */
+    public int cooldownMonths() {
+        return COOLDOWN_MONTHS;
+    }
+
+    /** 가장 최근에 발행된 경영 안건의 발생 월(시장 월). 발행 이력이 없으면 null. */
+    @Transactional(readOnly = true)
+    public Integer latestOccurredMarketMonth(PlayerCompany company) {
+        if (company == null) {
+            return null;
+        }
+        return dilemmaRepository.findFirstByCompanyOrderByOccurredMarketMonthDesc(company)
+                .map(CompanyDilemmaEvent::getOccurredMarketMonth)
+                .orElse(null);
+    }
+
     /** 월 결산 정상 완료 시 기존 딜레마 만료 체크 및 신규 딜레마 1건 발행. */
     @Transactional
     public Optional<CompanyDilemmaEvent> processSuccessfulMonth(PlayerCompany company) {

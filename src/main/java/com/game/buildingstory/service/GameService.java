@@ -273,6 +273,11 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public StockInvestmentPerformanceView stockInvestmentPerformance(Player player) {
+        return stockService.investmentPerformance(player);
+    }
+
+    @Transactional(readOnly = true)
     public java.util.List<AuctionService.AuctionHistoryView> auctionHistory(Player player) {
         return auctionService.history(player);
     }
@@ -550,6 +555,7 @@ public class GameService {
         if (stockContentUnlocked(player)) {
             var quotes = stockListQuotes(player);
             stocks += stockHoldingSummary(player, quotes).totalValuation();
+            stocks += stockService.pendingSubscriptionValue(player);
         }
         long debt = loanService.remainingPrincipal(player) + depositLiability;
         long totalAssets = cash + realEstate + stocks;

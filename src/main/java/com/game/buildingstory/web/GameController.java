@@ -657,6 +657,22 @@ public class GameController {
         return stockKey == null || stockKey.isBlank() ? "redirect:/main?view=stocks" : stockRedirect(stockKey);
     }
 
+    @PostMapping("/stocks/limit-orders/{orderId}/cancel-linked")
+    public String cancelStockLimitOrderLinked(
+            @PathVariable long orderId,
+            @RequestParam(required = false) String stockKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice",
+                stockLimitOrderService.cancelOrder(playerId, orderId, true));
+        return stockKey == null || stockKey.isBlank() ? "redirect:/main?view=stocks" : stockRedirect(stockKey);
+    }
+
     @PostMapping("/stocks/ipo/{stockKey}/subscribe")
     public String subscribeNpcIpo(
             @PathVariable String stockKey,

@@ -34,7 +34,7 @@
            data-company-phone-shell
            data-phone-skin="midnight"
            data-phone-wallpaper="default"
-           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-phone-employed=${player.employed}"
+           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-phone-employed=${player.employed},data-phone-diagnosis-summary=${gamePhone.diagnosisSummary},data-phone-diagnosis-target=${gamePhone.diagnosisTarget}"
            hidden
            aria-label="스마트폰">
         <div class="company-phone-bezel">
@@ -259,7 +259,8 @@
                                     <span class="company-phone-pill" th:text="${al.badge}">주식</span>
                                 </div>
                                 <p th:text="${al.title}">속보</p>
-                                <a class="company-phone-action-btn secondary" href="/main?view=stocks">주식시장 보기 →</a>
+                                <a class="company-phone-action-btn secondary" th:href="${al.href}"
+                                   th:text="${al.href != null and al.href.contains('stockKey=') ? '주식현황보기 →' : '주식시장 보기 →'}">주식현황보기 →</a>
                             </article>
                         </div>
                     </div>
@@ -402,8 +403,9 @@
                     <div class="phone-cal-legend">
                         <span>● 정산·일정 표시일 (마우스를 올리면 상세 확인)</span>
                     </div>
-                    <div class="company-phone-card-list">
-                        <a class="phone-cal-event" th:each="ev : ${gamePhone.calendar.events}" th:href="${ev.href}">
+                    <div class="company-phone-card-list" data-phone-cal-events>
+                        <a class="phone-cal-event" th:each="ev : ${gamePhone.calendar.events}" th:href="${ev.href}"
+                           th:attr="data-cal-sort=${ev.sortDays},data-cal-target-elapsed=${ev.sortDays < 500 ? (player.elapsedDays + ev.sortDays) : null},data-cal-fixed-label=${(ev.ddayLabel != null and !ev.ddayLabel.contains('D-') and !ev.ddayLabel.contains('오늘')) ? ev.ddayLabel : null}">
                             <div class="company-phone-card-top">
                                 <span class="company-phone-pill" th:text="${ev.category}">정산</span>
                                 <strong th:text="${ev.title}">일정명</strong>

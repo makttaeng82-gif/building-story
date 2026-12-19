@@ -143,13 +143,28 @@ public class CompanyInfrastructureService {
         if (demand <= capacity || subscriberDemand == 0) {
             return new SubscriberCapacity(normal, pro, max, false);
         }
-        double ratio = Math.max(0, capacity - contractDemand) / (double) subscriberDemand;
-        return new SubscriberCapacity(
-                Math.max(0, Math.round(normal * ratio)),
-                Math.max(0, Math.round(pro * ratio)),
-                Math.max(0, Math.round(max * ratio)),
-                true
-        );
+        long availableForSubscribers = Math.max(0L, capacity - contractDemand);
+        if (availableForSubscribers == 0L) {
+            return new SubscriberCapacity(0L, 0L, 0L, true);
+        }
+        int efficiency = company.getComputeEfficiency();
+        double ratio = availableForSubscribers / (double) subscriberDemand;
+        long acceptedNormal = Math.max(0L, (long) Math.floor(normal * ratio));
+        long acceptedPro = Math.max(0L, (long) Math.floor(pro * ratio));
+        long acceptedMax = Math.max(0L, (long) Math.floor(max * ratio));
+        // 반올림·부동소수점 오차로 가중 수요가 availableForSubscribers를 1단위라도 넘지 않도록 검산한다.
+        while (processingDemand(acceptedNormal, acceptedPro, acceptedMax, efficiency) > availableForSubscribers) {
+            if (acceptedNormal > 0) {
+                acceptedNormal--;
+            } else if (acceptedPro > 0) {
+                acceptedPro--;
+            } else if (acceptedMax > 0) {
+                acceptedMax--;
+            } else {
+                break;
+            }
+        }
+        return new SubscriberCapacity(acceptedNormal, acceptedPro, acceptedMax, true);
     }
 
     public long monthlyCloudCost(PlayerCompany company) {
@@ -175,16 +190,25 @@ public class CompanyInfrastructureService {
 
     public List<ReserveOption> reserveOptions(PlayerCompany company, int currentElapsedDay) {
         long permanentCapacity = permanentCapacity(company);
-        boolean active = company.getActiveReserveComputeCapacity(currentElapsedDay) > 0;
+        long currentReserve = company.getActiveReserveComputeCapacity(currentElapsedDay);
+        long currentTotal = Math.addExact(permanentCapacity, currentReserve);
+        long opsCapacity = operationsCapacity(company);
+        long currentUsable = Math.min(currentTotal, opsCapacity);
+        boolean active = currentReserve > 0;
         return RESERVE_PERCENTAGES.stream().map(percentage -> {
             long capacity = Math.max(1L, Math.multiplyExact(permanentCapacity, percentage) / 100L);
             long cost = reserveCost(capacity);
+            long nextUsable = Math.min(Math.addExact(currentTotal, capacity), opsCapacity);
+            long effectiveIncrease = Math.max(0L, nextUsable - currentUsable);
+            boolean opsBottlenecked = Math.addExact(currentTotal, capacity) > opsCapacity;
             boolean available = !active && !company.isOperationsSuspended() && company.getCorporateCash() >= cost;
             String reason = active ? "기존 예비용량 사용 중"
                     : company.isOperationsSuspended() ? "기업 운영중단"
                     : company.getCorporateCash() < cost ? "법인현금 부족"
+                    : effectiveIncrease == 0L ? "운영팀 한도 병목 · 즉시 실효 증가 0"
+                    : opsBottlenecked ? "운영팀 한도 도달 · 실효 +" + String.format("%,d", effectiveIncrease) + "까지만 반영"
                     : "즉시 구매 가능";
-            return new ReserveOption(percentage, capacity, cost, available, reason);
+            return new ReserveOption(percentage, capacity, effectiveIncrease, opsBottlenecked, cost, available, reason);
         }).toList();
     }
 
@@ -267,6 +291,10 @@ public class CompanyInfrastructureService {
     }
 
 
-    public record ReserveOption(int percentage, long capacity, long cost, boolean available, String reason) {
+    public record ReserveOption(int percentage, long capacity, long effectiveIncrease, boolean operationsBottlenecked,
+                                long cost, boolean available, String reason) {
+        public ReserveOption(int percentage, long capacity, long cost, boolean available, String reason) {
+            this(percentage, capacity, capacity, false, cost, available, reason);
+        }
     }
 }

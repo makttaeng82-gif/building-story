@@ -140,7 +140,7 @@ class CompanyBalanceSimulationTests {
     @Test
     void simB_operationsCapacityScalesPastLargeAndGlobalThresholds() {
         Player player = createLaunchedPlayer("sim_scale", PlayerCompanyService.RECOMMENDED_INVESTMENT);
-        long manualCap = new TransactionTemplate(transactionManager).execute(status -> {
+        long[] measured = new TransactionTemplate(transactionManager).execute(status -> {
             Player p = playerRepository.findById(player.getId()).orElseThrow();
             PlayerCompany c = playerCompanyRepository.findByPlayer(p).orElseThrow();
             CompanyDepartment ops = companyDepartmentRepository
@@ -150,16 +150,40 @@ class CompanyBalanceSimulationTests {
             ops.advanceHiringMonth();
             ops.advanceHiringMonth();
             companyDepartmentRepository.save(ops);
-            return companyInfrastructureService.snapshot(c).operationsCapacity();
+            long manualCap = companyInfrastructureService.snapshot(c).operationsCapacity();
+
+            // 실제 조직관리 시스템 승급(MANUAL -> RECRUITING_PAYROLL -> INTEGRATED_HR -> ... -> INTELLIGENT)을 거쳐 실측
+            c.addCorporateCash(100_000_000_000_000L);
+            for (var target : java.util.List.of(
+                    com.game.buildingstory.domain.CompanyOrganizationSystem.RECRUITING_PAYROLL,
+                    com.game.buildingstory.domain.CompanyOrganizationSystem.INTEGRATED_HR)) {
+                c.startOrganizationUpgrade(target, target.getConstructionCost(), 1, 1, 0, 0);
+                while (c.getPendingOrganizationSystem() != null) {
+                    c.advanceOrganizationUpgrade(0L, 1, 0);
+                }
+            }
+            playerCompanyRepository.save(c);
+            long integratedHrCap = companyInfrastructureService.snapshot(c).operationsCapacity();
+
+            for (var target : java.util.List.of(
+                    com.game.buildingstory.domain.CompanyOrganizationSystem.ENTERPRISE,
+                    com.game.buildingstory.domain.CompanyOrganizationSystem.REGIONAL,
+                    com.game.buildingstory.domain.CompanyOrganizationSystem.INTELLIGENT)) {
+                c.startOrganizationUpgrade(target, target.getConstructionCost(), 1, 1, 0, 0);
+                while (c.getPendingOrganizationSystem() != null) {
+                    c.advanceOrganizationUpgrade(0L, 1, 0);
+                }
+            }
+            playerCompanyRepository.save(c);
+            long intelligentCap = companyInfrastructureService.snapshot(c).operationsCapacity();
+            return new long[]{manualCap, integratedHrCap, intelligentCap};
         });
 
-        // 조직관리 시스템 승급에 따라 LARGE(1,500만) / GLOBAL(8,000만) 돌파 확인
-        // (MANUAL=1x, INTEGRATED_HR=6x, INTELLIGENT=70x)
-        System.out.printf("=== SIM B (운영 906명) === MANUAL=%,d, INTEGRATED_HR(6x)=%,d, INTELLIGENT(70x)=%,d%n",
-                manualCap, manualCap * 6L, manualCap * 70L);
-        assertThat(manualCap).isGreaterThan(1_500_000L);
-        assertThat(manualCap * 6L).isGreaterThan(15_000_000L);   // LARGE(1,500만) 돌파
-        assertThat(manualCap * 70L).isGreaterThan(80_000_000L);  // GLOBAL(8,000만) 돌파
+        System.out.printf("=== SIM B (운영 906명, 실제 조직 승급 실측) === MANUAL=%,d, INTEGRATED_HR=%,d, INTELLIGENT=%,d%n",
+                measured[0], measured[1], measured[2]);
+        assertThat(measured[0]).isGreaterThan(1_500_000L);
+        assertThat(measured[1]).isGreaterThan(15_000_000L);   // LARGE(1,500만) 돌파
+        assertThat(measured[2]).isGreaterThan(80_000_000L);   // GLOBAL(8,000만) 돌파
     }
 
     @Test

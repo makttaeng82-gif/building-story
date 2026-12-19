@@ -26,8 +26,8 @@ public final class PlayerCompanyLongTermSimulator {
     private static final double CORPORATE_TAX_RATE = 0.20;
 
     private static final CloudTier[] CLOUD_TIERS = {
-            new CloudTier("스타터", 400_000, 90),
-            new CloudTier("성장", 2_000_000, 250),
+            new CloudTier("스타터", 500_000, 65),
+            new CloudTier("성장", 2_000_000, 135),
             new CloudTier("스케일", 10_000_000, 700),
             new CloudTier("엔터프라이즈", 50_000_000, 3_000),
             new CloudTier("하이퍼스케일", 150_000_000, 9_000),

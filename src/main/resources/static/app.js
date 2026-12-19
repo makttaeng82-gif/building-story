@@ -1,6 +1,6 @@
 import { setupStockChart } from "./stock-chart.js?v=20";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
-import { setupStockEnhancements } from "./stock-enhancements.js?v=7";
+import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { refreshStockPrices } from "./stock-price-refresh.js?v=2";
 import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=gift-money-layout-v1";
 import { setupAchievements } from "./achievements.js";
@@ -58,7 +58,9 @@ let stockSearchComposing = false;
 const STOCK_LIST_SCROLL_KEY = "buildingStory.stockListScrollTop";
 const STOCK_ORDER_PERCENT_KEY = "buildingStory.stockOrderPercents";
 const STOCK_EXCHANGE_QUANTITY_KEY = "buildingStory.stockExchangeQuantities";
-const WATCHED_STOCKS_KEY = "buildingStory.watchedStocks";
+const STOCK_PLAYER_ID = document.body?.dataset?.shortcutPlayer || document.body?.dataset?.achievementPlayer || "default";
+const WATCHED_STOCKS_KEY = `buildingStory.phoneWatchlist.${STOCK_PLAYER_ID}`;
+const LEGACY_WATCHED_STOCKS_KEY = "buildingStory.watchedStocks";
 const STOCK_THEME_KEY = "buildingStory.stockTheme";
 const COMPANY_THEME_KEY = "buildingStory.companyTheme";
 const RECORD_PANEL_DOCKED_KEY = "buildingStory.recordPanelDocked";
@@ -214,6 +216,7 @@ function setupStockPortfolioDrawer() {
         quantity: Number(row.dataset.ownedQuantity || 0),
         price: Number(row.dataset.stockPrice || 0),
         average: Number(row.dataset.ownedAvgPrice || 0),
+        totalCost: Number(row.dataset.totalCostBasis || 0),
         yieldPct: Number(row.dataset.stockDividend || 0),
         realized: Number(row.dataset.stockRealized || 0),
         dividend: Number(row.dataset.stockDividendIncome || 0),
@@ -248,7 +251,8 @@ function setupStockPortfolioDrawer() {
             stockDl.innerHTML = "";
             return;
         }
-        const valuationProfit = item.quantity > 0 ? (item.price - item.average) * item.quantity : 0;
+        const costBasis = item.totalCost || item.average * item.quantity;
+        const valuationProfit = item.quantity > 0 ? item.price * item.quantity - costBasis : 0;
         stockDl.innerHTML = [
             statRow("현재 보유 평가손익", compactMoney(valuationProfit), tone(valuationProfit),
                     "남은 보유 수량의 평가손익입니다."),
@@ -265,7 +269,11 @@ function setupStockPortfolioDrawer() {
         if (!industryDl || !industrySelect) return;
         const items = rows.filter((row) => row.industry === industrySelect.value);
         const total = (pick) => items.reduce((sum, row) => sum + pick(row), 0);
-        const valuationProfit = total((row) => (row.quantity > 0 ? (row.price - row.average) * row.quantity : 0));
+        const valuationProfit = total((row) => {
+            if (row.quantity <= 0) return 0;
+            const costBasis = row.totalCost || row.average * row.quantity;
+            return row.price * row.quantity - costBasis;
+        });
         const realized = total((row) => row.realized);
         const dividend = total((row) => row.dividend);
         const expected = total((row) => expectedDividend(row));
@@ -716,6 +724,19 @@ setupCollapsiblePanels();
 function setupStockPanel() {
     const dividendDialog = document.querySelector("[data-stock-dividend-dialog]");
     document.querySelector("[data-stock-dividend-open]")?.addEventListener("click", () => dividendDialog?.showModal());
+    const performanceDialog = document.querySelector("[data-stock-performance-dialog]");
+    if (performanceDialog) {
+        document.querySelector("[data-stock-performance-open]")?.addEventListener("click", () => {
+            performanceDialog.showModal();
+            syncGamePauseState();
+        });
+        performanceDialog.addEventListener("click", (event) => {
+            if (event.target === performanceDialog) {
+                performanceDialog.close();
+            }
+        });
+        performanceDialog.addEventListener("close", syncGamePauseState);
+    }
     /*
      * 종목 목록은 모든 종목의 경량 시세만 가진다. 종목을 고르면 stockKey를 URL에 넣어
      * 서버가 선택 종목 하나의 차트와 주문 폼만 다시 렌더링한다.
@@ -730,18 +751,30 @@ function setupStockPanel() {
     const sortSelect = document.querySelector("[data-stock-sort]");
     const industrySelect = document.querySelector("[data-stock-industry-filter]");
     const watchButtons = document.querySelectorAll("[data-stock-watch]");
+    const watchImport = document.querySelector("[data-stock-watch-import]");
     const emptyMessage = document.querySelector(".stock-empty-message");
     if (!panel || buttons.length === 0) {
         return;
     }
 
     let currentFilter = readStorage(window.sessionStorage, "buildingStory.stockFilter") || "all";
-    let watchedStocks = new Set();
-    try {
-        watchedStocks = new Set(JSON.parse(window.localStorage.getItem(WATCHED_STOCKS_KEY) || "[]"));
-    } catch {
-        watchedStocks = new Set();
-    }
+    const readWatchSet = () => {
+        try {
+            const parsed = JSON.parse(window.localStorage.getItem(WATCHED_STOCKS_KEY) || "[]");
+            return new Set(Array.isArray(parsed) ? parsed.filter((key) => typeof key === "string") : []);
+        } catch {
+            return new Set();
+        }
+    };
+    const readLegacyWatchList = () => {
+        try {
+            const parsed = JSON.parse(window.localStorage.getItem(LEGACY_WATCHED_STOCKS_KEY) || "[]");
+            return Array.isArray(parsed) ? parsed.filter((key) => typeof key === "string") : [];
+        } catch {
+            return [];
+        }
+    };
+    let watchedStocks = readWatchSet();
 
     function selectStock(key) {
         const target = Array.from(buttons).find((button) => button.dataset.stockKey === key);
@@ -836,15 +869,25 @@ function setupStockPanel() {
             applyFilter(currentFilter);
         });
     }
-    watchButtons.forEach((button) => {
-        const key = button.dataset.stockWatchKey;
-        const applyWatchState = () => {
+    const syncWatchButtons = () => {
+        watchButtons.forEach((button) => {
+            const key = button.dataset.stockWatchKey;
             const watched = watchedStocks.has(key);
             button.classList.toggle("active", watched);
             button.textContent = watched ? "★" : "☆";
             button.setAttribute("aria-label", `${button.closest("[data-stock-row]")?.dataset.stockName || "종목"} 관심종목 ${watched ? "해제" : "추가"}`);
-        };
-        applyWatchState();
+        });
+        if (watchImport) {
+            watchImport.hidden = watchedStocks.size > 0 || readLegacyWatchList().length === 0;
+        }
+    };
+    const refreshWatchedStocks = () => {
+        watchedStocks = readWatchSet();
+        syncWatchButtons();
+        applyFilter(currentFilter);
+    };
+    watchButtons.forEach((button) => {
+        const key = button.dataset.stockWatchKey;
         button.addEventListener("click", () => {
             if (watchedStocks.has(key)) {
                 watchedStocks.delete(key);
@@ -852,9 +895,28 @@ function setupStockPanel() {
                 watchedStocks.add(key);
             }
             writeStorage(window.localStorage, WATCHED_STOCKS_KEY, JSON.stringify(Array.from(watchedStocks)));
-            applyWatchState();
+            syncWatchButtons();
             applyFilter(currentFilter);
+            document.dispatchEvent(new CustomEvent("stock-watchlist-updated", { detail: { source: "stock" } }));
         });
+    });
+    watchImport?.addEventListener("click", () => {
+        const validKeys = new Set(Array.from(rows).map((row) => row.dataset.stockRow));
+        const legacy = readLegacyWatchList().filter((key) => validKeys.has(key));
+        if (legacy.length === 0) {
+            watchImport.hidden = true;
+            return;
+        }
+        legacy.forEach((key) => watchedStocks.add(key));
+        writeStorage(window.localStorage, WATCHED_STOCKS_KEY, JSON.stringify(Array.from(watchedStocks)));
+        syncWatchButtons();
+        applyFilter(currentFilter);
+        document.dispatchEvent(new CustomEvent("stock-watchlist-updated", { detail: { source: "stock" } }));
+    });
+    syncWatchButtons();
+    document.addEventListener("stock-watchlist-updated", (event) => {
+        if (event.detail?.source === "stock") return;
+        refreshWatchedStocks();
     });
     if (industrySelect) {
         const industryKey = "buildingStory.stockIndustryFilter";
@@ -1444,36 +1506,72 @@ function restoreStockExchangeQuantities() {
 const stockPreviewTimers = new WeakMap();
 const stockPreviewSeq = new WeakMap();
 
+function clearStockOrderPreview(form) {
+    if (!form) return;
+    for (const key of Object.keys(form.dataset)) {
+        if (key.startsWith("preview")) {
+            delete form.dataset[key];
+        }
+    }
+}
+
 function scheduleStockOrderPreview(context, form, stockKey, side, quantity) {
     const prevTimer = stockPreviewTimers.get(form);
     if (prevTimer) window.clearTimeout(prevTimer);
-    if (!stockKey || !Number.isSafeInteger(quantity) || quantity <= 0) {
-        delete form.dataset.previewQuantity;
-        delete form.dataset.previewAveragePrice;
-        delete form.dataset.previewGrossAmount;
-        delete form.dataset.previewFee;
-        delete form.dataset.previewNetAmount;
-        return;
-    }
     const seq = (stockPreviewSeq.get(form) || 0) + 1;
     stockPreviewSeq.set(form, seq);
+    const notifyCleared = () => {
+        clearStockOrderPreview(form);
+        form.dataset.previewValid = "0";
+        form.dispatchEvent(new CustomEvent("stock-order-preview-updated", {
+            bubbles: true,
+            detail: { side, quantity: 0, valid: false }
+        }));
+    };
+    if (!stockKey || !Number.isSafeInteger(quantity) || quantity <= 0) {
+        clearStockOrderPreview(form);
+        form.dataset.previewValid = "0";
+        form.dispatchEvent(new CustomEvent("stock-order-preview-updated", {
+            bubbles: true,
+            detail: { side, quantity: 0, valid: false }
+        }));
+        return;
+    }
     const timer = window.setTimeout(async () => {
         try {
             const url = `/stocks/${encodeURIComponent(stockKey)}/order-preview?side=${encodeURIComponent(side)}&quantity=${quantity}`;
             const response = await fetch(url, { headers: { Accept: "application/json" } });
             if (!response.ok || stockPreviewSeq.get(form) !== seq) return;
             const preview = await response.json();
-            if (stockPreviewSeq.get(form) !== seq || !preview?.valid) return;
+            if (stockPreviewSeq.get(form) !== seq) return;
+            if (!preview?.valid) {
+                notifyCleared();
+                return;
+            }
             form.dataset.previewQuantity = String(quantity);
+            form.dataset.previewValid = "1";
+            form.dataset.previewSide = side;
+            form.dataset.previewStockKey = stockKey;
             form.dataset.previewAveragePrice = String(preview.averagePrice);
+            form.dataset.previewFinalPrice = String(preview.finalPrice);
             form.dataset.previewGrossAmount = String(preview.grossAmount);
             form.dataset.previewFee = String(preview.fee);
             form.dataset.previewNetAmount = String(preview.netAmount);
+            form.dataset.previewOwnedQuantity = String(preview.ownedQuantity);
+            form.dataset.previewOwnedTotalCostBasis = String(preview.ownedTotalCostBasis);
+            form.dataset.previewPostTradeQuantity = String(preview.postTradeQuantity);
+            form.dataset.previewPostTradeAveragePrice = String(preview.postTradeAveragePrice);
+            form.dataset.previewPostTradeTotalCostBasis = String(preview.postTradeTotalCostBasis);
+            form.dataset.previewPostTradeValuationPrice = String(preview.postTradeValuationPrice);
+            form.dataset.previewPostTradeValuationProfit = String(preview.postTradeValuationProfit);
+            form.dataset.previewSoldCostBasis = String(preview.soldCostBasis);
+            form.dataset.previewRealizedProfit = String(preview.realizedProfit);
             form.querySelector("[data-stock-order-gross-output]").textContent = formatStockAmount(preview.grossAmount, "원");
             form.querySelector("[data-stock-order-fee-output]").textContent = formatStockAmount(preview.fee, "원");
             form.querySelector("[data-stock-order-net-output]").textContent = formatStockAmount(preview.netAmount, "원");
             form.dispatchEvent(new CustomEvent("stock-order-preview-updated", { bubbles: true, detail: { side, quantity, ...preview } }));
         } catch (error) {
+            if (stockPreviewSeq.get(form) === seq) notifyCleared();
             console.debug("[ignored]", error);
         }
     }, 60);
@@ -1489,6 +1587,7 @@ function updateStockTradeEstimates() {
         const marketBuyLimit = Number(context.dataset.marketBuyLimit || 0);
         const marketSellLimit = Number(context.dataset.marketSellLimit || 0);
         const availableBuy = Number(context.dataset.marketBuyAvailable || 0);
+        const cashBuyLimit = Number(context.dataset.cashBuyLimit || 0);
         const oneShareBuyPrice = Number(context.dataset.stockOneShareBuyPrice || 0);
         const oneShareCost = oneShareBuyPrice + stockTradeFee(oneShareBuyPrice);
         const cash = playerSecuritiesCashBalance();
@@ -1509,7 +1608,10 @@ function updateStockTradeEstimates() {
             const quantity = quantityInput.valueAsNumber;
             const validQuantity = Number.isSafeInteger(quantity) && quantity > 0;
             const orderable = validQuantity && quantity <= maximum;
-            const hasMatchingPreview = orderable && Number(form.dataset.previewQuantity) === quantity;
+            const hasMatchingPreview = orderable
+                && form.dataset.previewSide === side
+                && form.dataset.previewStockKey === stockKey
+                && Number(form.dataset.previewQuantity) === quantity;
             const singleBuy = isBuy && quantity === 1 && oneShareBuyPrice > 0;
             const grossAmount = !orderable ? 0
                 : hasMatchingPreview ? Number(form.dataset.previewGrossAmount)
@@ -1537,10 +1639,18 @@ function updateStockTradeEstimates() {
                 message = `1주 매수에 필요한 예수금: ${formatCashAmount(oneShareCost)} (수수료 포함)`;
             } else if (maximum === 0) {
                 message = !isBuy && ownedQuantity === 0 ? "보유한 주식이 없습니다."
-                    : isBuy && availableBuy > 0 ? "현재 예수금으로 주문할 수 있는 수량이 없습니다."
+                    : isBuy && availableBuy > 0 ? "현재 예수금·가격 영향 기준으로 주문할 수 있는 수량이 없습니다."
                     : "현재 시장에서 주문할 수 있는 수량이 없습니다.";
             } else if (!orderable) {
-                message = `1~${maximum.toLocaleString("ko-KR")}주까지 주문할 수 있습니다.`;
+                if (isBuy && quantity > availableBuy) {
+                    message = `시장 유동성 한도(${availableBuy.toLocaleString("ko-KR")}주)를 초과했습니다.`;
+                } else if (isBuy && quantity > cashBuyLimit) {
+                    message = `예수금 한도(${cashBuyLimit.toLocaleString("ko-KR")}주, 현재가·수수료 기준)를 초과했습니다. 실제 최대 ${maximum.toLocaleString("ko-KR")}주.`;
+                } else if (isBuy) {
+                    message = `현재가·수수료 기준 예수금 한도(${cashBuyLimit.toLocaleString("ko-KR")}주) 내이지만 가격 영향으로 실제 최대 ${maximum.toLocaleString("ko-KR")}주입니다.`;
+                } else {
+                    message = `1~${maximum.toLocaleString("ko-KR")}주까지 주문할 수 있습니다.`;
+                }
             }
             hint.textContent = message;
             hint.hidden = !message;
@@ -1825,7 +1935,8 @@ function setupStockTradeHistoryFilters() {
         const stockKey = stockSelect?.value || "all";
         let visibleCount = 0;
         rows.forEach((row) => {
-            const typeMatches = currentType === "all" || row.dataset.tradeType === currentType;
+            const typeMatches = currentType === "all"
+                || (currentType === "예약" ? row.dataset.tradeReserved === "true" : row.dataset.tradeType === currentType);
             const stockMatches = stockKey === "all" || row.dataset.tradeStockKey === stockKey;
             const visible = typeMatches && stockMatches;
             row.hidden = !visible;
@@ -1951,6 +2062,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-stock-account-dialog][open]")
         || !!document.querySelector("[data-stock-news-dialog][open]")
         || !!document.querySelector("[data-stock-dividend-dialog][open]")
+        || !!document.querySelector("[data-stock-performance-dialog][open]")
         || !!document.querySelector("[data-stock-ipo-dialog][open]")
         || !!document.querySelector("[data-stock-ipo-result-dialog][open]")
         || !!document.querySelector("[data-company-news-dialog][open]")
@@ -2948,6 +3060,8 @@ function setupCompanyDashboard() {
         if (!availableKeys.has(targetKey)) {
             if (targetKey === "finance") {
                 navigateToCompanyTarget("department:STRATEGY_FINANCE", titleText);
+            } else if (targetKey === "hr") {
+                navigateToCompanyTarget("department:HR_ORGANIZATION", titleText);
             }
             return;
         }
@@ -3036,6 +3150,10 @@ function setupCompanyDashboard() {
             if (abs >= 10_000) return `${sign}${(abs / 10_000).toLocaleString("ko-KR")}만원`;
             return `${sign}${abs.toLocaleString("ko-KR")}원`;
         };
+        const bottleneckBox = document.querySelector("[data-cloud-bottleneck-actions]");
+        const cloudForm = cloudSelect.closest("form");
+        let lastEffectiveDelta = 0;
+        let lastIsUpgrade = false;
         const renderCloudPreview = () => {
             const selected = cloudSelect.selectedOptions[0];
             if (!selected) return;
@@ -3043,31 +3161,84 @@ function setupCompanyDashboard() {
             const demandText = cloudPreview.dataset.currentDemand || "-";
             const currentCapText = cloudPreview.dataset.currentCloudCapacity || "-";
             const demandNum = parseKoreanNum(demandText);
-            const nextCapNum = parseKoreanNum(selected.dataset.planCapacity);
-            const spareText = (demandNum != null && nextCapNum != null)
-                ? ` · 남는 클라우드 용량 ${(nextCapNum - demandNum).toLocaleString("ko-KR")}`
+            const curCloudNum = parseKoreanNum(currentCapText) ?? 0;
+            const nextCloudNum = parseKoreanNum(selected.dataset.planCapacity);
+            const opsCapNum = parseKoreanNum(cloudPreview.dataset.currentOpsCapacity);
+            const ownCapNum = parseKoreanNum(cloudPreview.dataset.currentOwnCapacity) ?? 0;
+            const reserveCapNum = parseKoreanNum(cloudPreview.dataset.currentReserveCapacity) ?? 0;
+            const curUsableNum = parseKoreanNum(cloudPreview.dataset.currentUsable);
+
+            const nextTotalNum = nextCloudNum != null ? (nextCloudNum + ownCapNum + reserveCapNum) : null;
+            const nextUsableNum = (nextTotalNum != null && opsCapNum != null)
+                ? Math.min(nextTotalNum, opsCapNum)
+                : nextTotalNum;
+            const effectiveDelta = (nextUsableNum != null && curUsableNum != null) ? (nextUsableNum - curUsableNum) : 0;
+            const opsBottlenecked = nextTotalNum != null && opsCapNum != null && nextTotalNum > opsCapNum;
+            lastEffectiveDelta = effectiveDelta;
+            lastIsUpgrade = !same && nextCloudNum != null && nextCloudNum > curCloudNum;
+
+            const spareText = (demandNum != null && nextUsableNum != null)
+                ? ` · 현재 인력 기준 실효 여유 ${(nextUsableNum - demandNum).toLocaleString("ko-KR")}`
                 : "";
+            const bottleneckText = opsBottlenecked
+                ? ` (⚠ 운영팀 한도 ${opsCapNum.toLocaleString("ko-KR")} 병목 · 실효 증가 ${effectiveDelta >= 0 ? "+" : ""}${effectiveDelta.toLocaleString("ko-KR")})`
+                : (lastIsUpgrade ? ` · 실효 증가 +${effectiveDelta.toLocaleString("ko-KR")}` : "");
+            if (bottleneckBox) {
+                bottleneckBox.hidden = !opsBottlenecked;
+            }
             if (same) {
-                cloudPreview.textContent = `현재 요금제 유지 · 클라우드 한도 ${selected.dataset.planCapacity} · 월 ${selected.dataset.planMonthlyCost}${spareText}`;
+                cloudPreview.textContent = `현재 요금제 유지 · 명목 클라우드 ${selected.dataset.planCapacity} · 월 ${selected.dataset.planMonthlyCost}${spareText}${bottleneckText}`;
             } else {
                 const curCost = parseKoreanNum(currentOption?.dataset.planMonthlyCost);
                 const nextCost = parseKoreanNum(selected.dataset.planMonthlyCost);
                 const profitDeltaText = (curCost != null && nextCost != null)
                     ? ` · 월 영업손익 영향 ${formatDeltaWon(curCost - nextCost)}`
                     : "";
-                cloudPreview.textContent = `변경 후 예상: 클라우드 한도 ${currentCapText} → ${selected.dataset.planCapacity} · 월 비용 ${currentOption?.dataset.planMonthlyCost || "-"} → ${selected.dataset.planMonthlyCost}${profitDeltaText}${spareText}`;
+                cloudPreview.textContent = `변경 후 예상: 명목 클라우드 ${currentCapText} → ${selected.dataset.planCapacity} · 월 비용 ${currentOption?.dataset.planMonthlyCost || "-"} → ${selected.dataset.planMonthlyCost}${profitDeltaText}${spareText}${bottleneckText}`;
             }
         };
         cloudSelect.addEventListener("change", renderCloudPreview);
+        if (cloudForm) {
+            cloudForm.addEventListener("submit", (event) => {
+                if (cloudForm.dataset.companyExpansionConfirmed === "1") {
+                    delete cloudForm.dataset.companyExpansionConfirmed;
+                    return;
+                }
+                if (lastIsUpgrade && lastEffectiveDelta <= 0) {
+                    const ok = window.confirm("현재 서비스운영팀 처리한도가 병목이라 이 클라우드 증설의 즉시 실효 증가량은 0입니다.\n운영팀 증원·자동화 없이 요금제 변경을 예약하시겠습니까?");
+                    if (!ok) {
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                    }
+                }
+            });
+        }
+        document.querySelectorAll('form[action="/companies/infrastructure/reserve-capacity"][data-zero-effective="1"]').forEach((form) => {
+            form.addEventListener("submit", (event) => {
+                if (form.dataset.companyExpansionConfirmed === "1") {
+                    delete form.dataset.companyExpansionConfirmed;
+                    return;
+                }
+                const ok = window.confirm("현재 서비스운영팀 처리한도가 병목이라 예비용량 구매의 즉시 실효 증가량은 0입니다.\n그래도 구매하시겠습니까?");
+                if (!ok) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            });
+        });
         renderCloudPreview();
     }
     executiveCommandButtons.forEach((button) => {
         button.addEventListener("click", () => {
             const targetKey = button.dataset.companyExecutiveCommandTarget;
+            const targetDetail = detailViews.find((view) => view.dataset.companyDetailKey === targetKey);
+            if (!targetDetail) {
+                navigateToCompanyTarget(targetKey);
+                return;
+            }
             selectCompanyItem(targetKey);
             window.requestAnimationFrame(() => {
-                const targetDetail = detailViews.find((view) => view.dataset.companyDetailKey === targetKey);
-                const firstCommand = targetDetail?.querySelector('form button[type="submit"]:not(:disabled)');
+                const firstCommand = targetDetail.querySelector('form button[type="submit"]:not(:disabled)');
                 if (firstCommand) {
                     revealActionSection(firstCommand);
                     const card = firstCommand.closest("section, article") || firstCommand;
@@ -3078,9 +3249,9 @@ function setupCompanyDashboard() {
                     });
                     return;
                 }
-                targetDetail?.scrollTo({ top: 0, behavior: "smooth" });
+                targetDetail.scrollTo({ top: 0, behavior: "smooth" });
                 pulseFocusElement(targetDetail);
-                targetDetail?.focus({ preventScroll: true });
+                targetDetail.focus({ preventScroll: true });
             });
         });
     });
@@ -3481,15 +3652,20 @@ function setupCompanyCommandConfirmation() {
         pendingForm = null;
         pendingSubmitter = null;
         confirmedForms.add(form);
+        form.dataset.companyExpansionConfirmed = "1";
         dialog.close();
-        if (typeof form.requestSubmit === "function") {
-            if (submitter) {
-                form.requestSubmit(submitter);
+        try {
+            if (typeof form.requestSubmit === "function") {
+                if (submitter) {
+                    form.requestSubmit(submitter);
+                } else {
+                    form.requestSubmit();
+                }
             } else {
-                form.requestSubmit();
+                form.submit();
             }
-        } else {
-            form.submit();
+        } finally {
+            delete form.dataset.companyExpansionConfirmed;
         }
     });
 
@@ -3899,6 +4075,7 @@ async function applySoftTick(result) {
             return;
         }
     }
+    let monthChanged = false;
     if (result.dateText) {
         const match = String(result.dateText).match(/^(\d+년\s*\d+월)\s*(\d+)일/);
         if (match) {
@@ -3915,12 +4092,54 @@ async function applySoftTick(result) {
             const calMonth = document.querySelector("[data-phone-cal-month]");
             const calToday = document.querySelector("[data-phone-cal-today]");
             if (calToday) calToday.textContent = `오늘 ${dayStr}일`;
-            if (calMonth && calMonth.textContent.trim() === ymText.trim()) {
-                document.querySelectorAll("[data-phone-cal-day]").forEach((cell) => {
-                    cell.classList.toggle("is-today", cell.dataset.phoneCalDay === dayStr);
-                });
+            if (calMonth) {
+                if (calMonth.textContent.trim() === ymText.trim()) {
+                    document.querySelectorAll("[data-phone-cal-day]").forEach((cell) => {
+                        cell.classList.toggle("is-today", cell.dataset.phoneCalDay === dayStr);
+                    });
+                } else {
+                    monthChanged = true;
+                }
             }
         }
+    }
+    if (Number.isFinite(Number(result.elapsedDays))) {
+        const curElapsed = Number(result.elapsedDays);
+        const calList = document.querySelector("[data-phone-cal-events]");
+        if (calList) {
+            const cards = [...calList.querySelectorAll(".phone-cal-event")];
+            cards.forEach((card) => {
+                const targetRaw = card.dataset.calTargetElapsed;
+                const fixedLabel = card.dataset.calFixedLabel;
+                if (targetRaw == null || targetRaw === "" || fixedLabel) return;
+                const targetElapsed = Number(targetRaw);
+                if (!Number.isFinite(targetElapsed)) return;
+                const rem = targetElapsed - curElapsed;
+                const ddayEl = card.querySelector(".phone-cal-dday");
+                if (ddayEl) {
+                    const tmpl = ddayEl.dataset.calTemplate ?? ddayEl.textContent;
+                    ddayEl.dataset.calTemplate = tmpl;
+                    if (/(D-\d+일?|오늘)/.test(tmpl)) {
+                        ddayEl.textContent = tmpl.replace(/(D-\d+(일?)|오늘)/, (_, __, unit) => {
+                            if (rem === 0) return "오늘";
+                            if (rem > 0) return `D-${rem}${unit || ""}`;
+                            return "완료";
+                        });
+                    } else {
+                        ddayEl.textContent = rem === 0 ? "오늘" : (rem > 0 ? `D-${rem}` : "완료");
+                    }
+                    ddayEl.classList.remove("is-danger", "is-warn", "is-good", "is-info");
+                    ddayEl.classList.add(rem === 0 ? "is-danger" : (rem > 0 && rem <= 3 ? "is-warn" : "is-info"));
+                }
+                card.dataset.calSort = String(rem < 0 ? 900 : rem);
+            });
+            cards.sort((a, b) => (Number(a.dataset.calSort || 500) - Number(b.dataset.calSort || 500)));
+            cards.forEach((card) => calList.appendChild(card));
+        }
+    }
+    if (monthChanged) {
+        finishDayNavigation(result);
+        return;
     }
     if (result.companyLive) {
         const patchMetric = (el, nextText) => {
@@ -5213,6 +5432,19 @@ if (document.body.classList.contains("view-company")) {
         if (stage === "co") return PHONE_DM_EXCHANGES[key] || [];
         return PHONE_DM_PRECOMPANY[key] || PHONE_DM_EXCHANGES[key] || [];
     };
+    const DM_ACTION_KINDS = new Set(["app", "city", "companyNav", "href"]);
+    const isSafeDmHref = (value) => typeof value === "string"
+            && value.startsWith("/") && !value.startsWith("//") && !value.includes("\\");
+    const sanitizeDmActions = (actions) => (Array.isArray(actions) ? actions : [])
+            .filter((act) => act && typeof act.label === "string" && typeof act.kind === "string"
+                    && DM_ACTION_KINDS.has(act.kind) && typeof act.value === "string"
+                    && (act.kind !== "href" || isSafeDmHref(act.value)))
+            .map((act) => ({
+                label: act.label,
+                kind: act.kind,
+                value: act.value,
+                ...(typeof act.tab === "string" ? { tab: act.tab } : {})
+            }));
     const readDmHistory = (key) => {
         try {
             const raw = window.localStorage.getItem(`${dmStorageBase(key)}.history`);
@@ -5220,13 +5452,24 @@ if (document.body.classList.contains("view-company")) {
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed)) {
                     return parsed
-                            .filter((entry) => entry && (entry.c === "work" || entry.c === "personal")
-                                    && Number.isInteger(entry.i) && entry.i >= 0)
-                            .map((entry) => ({
-                                c: entry.c,
-                                i: entry.i,
-                                s: entry.s === "co" || entry.s === "pre" ? entry.s : currentDmStage()
-                            }));
+                            .filter((entry) => entry && (
+                                    (entry.c === "briefing" && typeof entry.me === "string" && typeof entry.her === "string")
+                                    || ((entry.c === "work" || entry.c === "personal")
+                                            && Number.isInteger(entry.i) && entry.i >= 0)
+                            ))
+                            .map((entry) => {
+                                const stage = entry.s === "co" || entry.s === "pre" ? entry.s : currentDmStage();
+                                if (entry.c === "briefing") {
+                                    return {
+                                        c: "briefing",
+                                        me: entry.me,
+                                        her: entry.her,
+                                        actions: sanitizeDmActions(entry.actions),
+                                        s: stage
+                                    };
+                                }
+                                return { c: entry.c, i: entry.i, s: stage };
+                            });
                 }
             }
             // 이전 버전의 카테고리별 진행 수를 순서 기록으로 옮긴다.
@@ -5436,12 +5679,18 @@ if (document.body.classList.contains("view-company")) {
 
         const talkReady = isSecretaryTalkReady(key);
         const deptNav = deptNavForSecretary(key);
+        const diagSummary = (phoneShell.dataset.phoneDiagnosisSummary || "").trim();
+        const diagTarget = (phoneShell.dataset.phoneDiagnosisTarget || "").trim();
+        const diagAction = (diagSummary && diagTarget)
+            ? [{ label: "진단 해결 화면 →", kind: "companyNav", value: diagTarget }]
+            : [];
+        const diagNote = diagSummary ? ` [경영 진단: ${diagSummary}]` : "";
         const overloadList = snap.co.approvals.filter((a) => a.badge === "과부하");
         const talentAlert = snap.co.approvals.find((a) => a.badge === "인재");
         const refiAlert = snap.co.approvals.find((a) => a.badge === "차환");
         const dilemmaAlert = snap.co.approvals.find((a) => a.badge === "결재");
         const extraTalkAction = talkReady ? [{ label: "공식 전략 대화 →", kind: "companyNav", value: deptNav }] : [];
-        const talkNote = talkReady ? " 이번 달 공식 전략 대화도 열려 있어요!" : "";
+        const talkNote = (talkReady ? " 이번 달 공식 전략 대화도 열려 있어요!" : "") + diagNote;
 
         if (key === "secretary-1") {
             const opsOver = overloadList.find((a) => a.title.includes("서비스운영"));
@@ -5449,6 +5698,7 @@ if (document.body.classList.contains("view-company")) {
                 me: "서비스운영 현황이랑 급한 이슈 보고해 줘.",
                 her: `${honorific}, 현재 법인은 정상 가동 중이며 대기 결재는 ${snap.co.approvalsCount}건입니다. ${opsOver ? opsOver.title + "이 올라와 있어 증원 검토가 필요해요." : "서비스운영팀 과부하 경보는 없습니다."}${talkNote}`,
                 actions: [
+                    ...diagAction,
                     { label: "결재 데스크 →", kind: "companyNav", value: "desk:issues" },
                     { label: "서비스운영팀 →", kind: "companyNav", value: "operations" },
                     ...extraTalkAction
@@ -5461,6 +5711,7 @@ if (document.body.classList.contains("view-company")) {
                 me: "AI개발팀 현황이랑 필요한 지원 알려 줘.",
                 her: `${honorific}, 현재 기업 단계는 '${snap.co.stage}'입니다. ${devOver ? devOver.title + "이 대기 중이라 인력 보강이 시급합니다." : "AI개발팀 가동률은 안정권입니다."}${talkNote}`,
                 actions: [
+                    ...diagAction,
                     { label: "AI개발팀 →", kind: "companyNav", value: "development" },
                     { label: "결재 데스크 →", kind: "companyNav", value: "desk:issues" },
                     ...extraTalkAction
@@ -5468,7 +5719,7 @@ if (document.body.classList.contains("view-company")) {
             };
         }
         if (key === "secretary-3") {
-            const actions = [];
+            const actions = [...diagAction];
             if (snap.co.interviewAvailable) actions.push({ label: "기자 인터뷰 응답 →", kind: "app", value: "interview" });
             actions.push({ label: "영업마케팅팀 →", kind: "companyNav", value: "sales" });
             if (talkReady) actions.push(...extraTalkAction);
@@ -5486,6 +5737,7 @@ if (document.body.classList.contains("view-company")) {
                 me: "인력 과부하나 핵심인재 이탈 위험 체크해 줘.",
                 her: `${honorific}, ${msgParts.length > 0 ? msgParts.join(", ") + "이 확인되어 빠른 조치가 필요합니다." : "현재 과부하 증원 기안이나 핵심인재 이탈 경보 없이 조직이 안정적입니다."}${talkNote}`,
                 actions: [
+                    ...diagAction,
                     { label: "인사조직팀 →", kind: "companyNav", value: "hr" },
                     { label: "기업 알림함", kind: "app", value: "approvals", tab: "company" },
                     ...extraTalkAction
@@ -5497,6 +5749,7 @@ if (document.body.classList.contains("view-company")) {
                 me: "법인 현금이랑 재무 현황 브리핑해 줘.",
                 her: `${honorific}, 현재 법인 현금 ${snap.co.cash}, 월 반복매출 ${snap.co.mrr}, 내 지분 ${snap.co.ownership}, 미지급 정산 ${snap.co.unpaid}입니다. ${refiAlert ? refiAlert.title + "으로 월 이자를 절감할 수 있습니다." : "현재 차환 대기 채권은 없습니다."}${talkNote}`,
                 actions: [
+                    ...diagAction,
                     { label: "전략재무팀 →", kind: "companyNav", value: "finance" },
                     { label: "내 지갑", kind: "app", value: "wallet" },
                     ...extraTalkAction
@@ -5510,6 +5763,7 @@ if (document.body.classList.contains("view-company")) {
             me: "오늘 대표로서 제일 먼저 챙길 일 요약해 줘.",
             her: `${honorific}, 대기 결재 ${snap.co.approvalsCount}건${dilemmaAlert ? "(경영 딜레마 포함)" : ""}입니다.${cleanUrgent ? " " + cleanUrgent : ""}${eventNote}${talkNote}`,
             actions: [
+                ...diagAction,
                 { label: "기업 알림함", kind: "app", value: "approvals", tab: "company" },
                 { label: "캘린더 보기", kind: "app", value: "calendar" },
                 ...extraTalkAction
@@ -5576,7 +5830,7 @@ if (document.body.classList.contains("view-company")) {
                     if (act.kind === "app") switchPhoneApp(act.value, act.tab || "");
                     else if (act.kind === "city") submitPhoneCityJump(act.value);
                     else if (act.kind === "companyNav") triggerCompanyNav(act.value);
-                    else if (act.kind === "href" && act.value) window.location.href = act.value;
+                    else if (act.kind === "href" && isSafeDmHref(act.value)) window.location.href = act.value;
                 });
                 actionBar.append(chip);
             });
@@ -5624,6 +5878,11 @@ if (document.body.classList.contains("view-company")) {
             dmScroll.append(empty);
         } else {
             history.forEach((entry) => {
+                if (entry.c === "briefing") {
+                    appendDmBubble(key, true, fillChatTokens(entry.me, key));
+                    appendDmBubble(key, false, fillChatTokens(entry.her, key), { actions: entry.actions });
+                    return;
+                }
                 const list = getDmList(key, entry.c, entry.s);
                 if (list.length === 0) return;
                 const exchange = list[entry.i % list.length];
@@ -5646,6 +5905,14 @@ if (document.body.classList.contains("view-company")) {
             setDmQuickDisabled(true);
             dmScroll.querySelector(".phone-chat-dm-empty")?.remove();
             const myBubble = appendDmBubble(key, true, brief.me, { unread: true, timeText: "방금" });
+            writeDmHistory(key, [...readDmHistory(key), {
+                c: "briefing",
+                me: brief.me,
+                her: brief.her,
+                actions: sanitizeDmActions(brief.actions),
+                s: currentDmStage()
+            }]);
+            dmLastBriefPreviewByKey[key] = brief.her;
             dmScroll.scrollTop = dmScroll.scrollHeight;
             safeTick();
             scheduleReply(() => myBubble?.unreadEl?.remove(), 420);
@@ -5654,7 +5921,6 @@ if (document.body.classList.contains("view-company")) {
                 hideDmTyping();
                 appendDmBubble(key, false, brief.her, { timeText: "방금", actions: brief.actions });
                 dmScroll.scrollTop = dmScroll.scrollHeight;
-                dmLastBriefPreviewByKey[key] = brief.her;
                 dmStreaming = false;
                 setDmQuickDisabled(false);
                 renderChatInbox();
@@ -5756,10 +6022,14 @@ if (document.body.classList.contains("view-company")) {
                 preview = dmLastBriefPreviewByKey[key];
             } else if (history.length > 0) {
                 const last = history[history.length - 1];
-                const list = getDmList(key, last.c, last.s);
-                if (list.length > 0) {
-                    const exchange = list[last.i % list.length];
-                    if (exchange) preview = fillChatTokens(exchange.her, key);
+                if (last.c === "briefing") {
+                    preview = last.her;
+                } else {
+                    const list = getDmList(key, last.c, last.s);
+                    if (list.length > 0) {
+                        const exchange = list[last.i % list.length];
+                        if (exchange) preview = fillChatTokens(exchange.her, key);
+                    }
                 }
             }
             chatInbox.append(inboxRow(key, info.name || key, info.role || "비서", preview, info.avatar, false));
@@ -6339,7 +6609,11 @@ if (document.body.classList.contains("view-company")) {
         } catch { return {}; }
     };
     async function loadPhoneSecurities() {
-        if (securitiesLoading || securitiesLoaded) return;
+        if (securitiesLoading) return;
+        if (securitiesLoaded) {
+            renderPhoneSecurities();
+            return;
+        }
         const status = phoneShell.querySelector("[data-phone-securities-status]");
         const empty = phoneShell.querySelector("[data-phone-securities-empty]");
         const list = phoneShell.querySelector("[data-phone-securities-list]");
@@ -6458,7 +6732,11 @@ if (document.body.classList.contains("view-company")) {
             removeBtn.dataset.watchRemove = key;
             removeBtn.textContent = "삭제";
             alertRow.append(dir, target, saveBtn, removeBtn);
-            card.append(top, price, alertRow);
+            const detailLink = document.createElement("a");
+            detailLink.className = "company-phone-action-btn secondary phone-security-detail-link";
+            detailLink.href = `/main?view=stocks&stockKey=${encodeURIComponent(key)}`;
+            detailLink.textContent = "주식현황보기 →";
+            card.append(top, price, detailLink, alertRow);
             list.append(card);
             if (validSaved) {
                 const targetValue = savedTarget;
@@ -6492,6 +6770,7 @@ if (document.body.classList.contains("view-company")) {
         if (!watchlist.includes(key)) {
             watchlist.push(key);
             saveJson(STORAGE_WATCHLIST, watchlist);
+            document.dispatchEvent(new CustomEvent("stock-watchlist-updated", { detail: { source: "phone" } }));
         }
         select.value = "";
         renderPhoneSecurities();
@@ -6541,7 +6820,12 @@ if (document.body.classList.contains("view-company")) {
             delete alerts[remove.dataset.watchRemove];
             saveJson(STORAGE_PRICE_ALERTS, alerts);
             renderPhoneSecurities();
+            document.dispatchEvent(new CustomEvent("stock-watchlist-updated", { detail: { source: "phone" } }));
         }
+    });
+    document.addEventListener("stock-watchlist-updated", (event) => {
+        if (event.detail?.source === "phone") return;
+        if (securitiesLoaded) renderPhoneSecurities();
     });
 })();
 const titlePromotion = document.querySelector("[data-title-promotion]");

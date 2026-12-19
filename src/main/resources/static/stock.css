@@ -386,7 +386,7 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 }
 
 .view-stocks .stock-history-filter-tabs {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .view-stocks .stock-list-heading {
@@ -2319,7 +2319,7 @@ html[data-stock-theme="dark"] .view-stocks .chart-signal-chip.tone-hot { color: 
 }
 
 .view-stocks .stock-history-head {
-    grid-template-columns: auto minmax(220px, 260px) 120px;
+    grid-template-columns: auto minmax(260px, 320px) 120px;
 }
 
 .view-stocks .stock-history-filter-tabs button {
@@ -3753,6 +3753,7 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     font-weight: 800;
 }
 .stock-limit-summary > span { display: block; }
+.stock-limit-summary .stock-limit-warning { color: #f0a6a6; }
 .stock-sort-row {
     display: grid;
     grid-template-columns: 1.25fr 0.95fr;
@@ -3867,6 +3868,192 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 .limit-cancel-btn:hover {
     border-color: #ef4444;
     color: #ef4444;
+}
+
+.view-stocks .limit-order-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+.view-stocks .limit-cancel-btn.is-linked {
+    border-color: rgba(245, 158, 11, 0.5);
+    color: #fbbf24;
+}
+.view-stocks .limit-cancel-btn.is-linked:hover {
+    border-color: #f59e0b;
+    color: #fbbf24;
+}
+.view-stocks .stock-limit-manage-guide {
+    display: block;
+    margin: 2px 0 0;
+    color: var(--stock-subtle, #94a3b8);
+    font-size: 9.5px;
+    line-height: 1.4;
+}
+.view-stocks .stock-limit-manage-guide b {
+    color: var(--stock-text, inherit);
+    font-weight: 800;
+}
+
+.view-stocks .stock-capacity-note {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px 12px;
+    line-height: 1.45;
+}
+.view-stocks .stock-capacity-note span {
+    white-space: nowrap;
+}
+.view-stocks .stock-capacity-note strong {
+    color: var(--stock-text, inherit);
+    font-weight: 800;
+}
+.view-stocks .stock-capacity-note small {
+    color: var(--stock-subtle, #94a3b8);
+    font-size: 9px;
+}
+.view-stocks .stock-simulation-note {
+    margin-top: 4px;
+    line-height: 1.4;
+}
+
+.view-stocks .stock-performance-open {
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--stock-line);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--stock-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+.view-stocks .stock-performance-open:hover {
+    border-color: var(--stock-blue);
+    color: var(--stock-blue);
+}
+.view-stocks .stock-news-dialog.stock-performance-dialog {
+    width: min(620px, calc(100vw - 28px));
+}
+.view-stocks .stock-performance-body {
+    max-height: min(560px, calc(100dvh - 180px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 18px 16px;
+    display: grid;
+    gap: 14px;
+}
+.view-stocks .stock-performance-note {
+    margin: 0;
+    padding: 9px 11px;
+    border: 1px solid var(--stock-line-soft);
+    border-radius: 6px;
+    background: var(--stock-surface-2);
+    color: var(--stock-muted);
+    font-size: 11px;
+    line-height: 1.55;
+}
+.view-stocks .stock-performance-note strong {
+    color: var(--stock-text);
+}
+.view-stocks .stock-performance-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
+    margin: 0;
+}
+.view-stocks .stock-performance-summary > div {
+    padding: 10px 11px;
+    border: 1px solid var(--stock-line-soft);
+    border-radius: 7px;
+    background: var(--stock-surface-2);
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+.view-stocks .stock-performance-summary dt {
+    color: var(--stock-muted);
+    font-size: 10px;
+    font-weight: 700;
+}
+.view-stocks .stock-performance-summary dt small {
+    display: block;
+    margin-top: 2px;
+    color: var(--stock-subtle);
+    font-size: 9px;
+    font-weight: 600;
+}
+.view-stocks .stock-performance-summary dd {
+    margin: 0;
+    color: var(--stock-text);
+    font-size: 15px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+.view-stocks .stock-performance-summary dd.up,
+.view-stocks .stock-performance-month-row.is-up em,
+.view-stocks .stock-performance-month-row.is-up b {
+    color: #ef4444;
+}
+.view-stocks .stock-performance-summary dd.down,
+.view-stocks .stock-performance-month-row.is-down em,
+.view-stocks .stock-performance-month-row.is-down b {
+    color: #3b82f6;
+}
+.view-stocks .stock-performance-monthly {
+    display: grid;
+    gap: 7px;
+}
+.view-stocks .stock-performance-monthly > header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+.view-stocks .stock-performance-monthly h3 {
+    margin: 0;
+    color: var(--stock-text);
+    font-size: 12px;
+}
+.view-stocks .stock-performance-monthly > header small {
+    color: var(--stock-subtle);
+    font-size: 10px;
+}
+.view-stocks .stock-performance-monthly-list {
+    display: grid;
+    gap: 5px;
+}
+.view-stocks .stock-performance-month-row {
+    display: grid;
+    grid-template-columns: minmax(78px, 1fr) minmax(110px, 1.3fr) 72px 88px;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border: 1px solid var(--stock-line-soft);
+    border-radius: 6px;
+    background: var(--stock-surface-2);
+    font-size: 11px;
+}
+.view-stocks .stock-performance-month-row strong {
+    color: var(--stock-text);
+    font-weight: 800;
+}
+.view-stocks .stock-performance-month-row small {
+    color: var(--stock-muted);
+    font-size: 10px;
+}
+.view-stocks .stock-performance-month-row em {
+    font-style: normal;
+    font-weight: 800;
+    text-align: right;
+}
+.view-stocks .stock-performance-month-row b {
+    font-weight: 800;
+    text-align: right;
+    white-space: nowrap;
 }
 
 /* 기업 활동 로그: 기존 레이아웃을 밀지 않도록 헤더 위에 겹쳐 두고, 내용은 다이얼로그에서만 보여 준다. */

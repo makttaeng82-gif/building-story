@@ -86,12 +86,14 @@ public class CompanyServiceIncidentService {
             }
         }
 
-        boolean customerImpact = activeIncident(company)
+        Optional<CompanyServiceIncident> unresolvedAfter = activeIncident(company);
+        boolean customerImpact = unresolvedAfter
                 .map(CompanyServiceIncident::hasCustomerImpact)
                 .orElse(false);
-        boolean generated = activeIncident(company).isEmpty()
+        boolean generated = unresolvedAfter.isEmpty()
                 && generateIncidentIfDue(company, infrastructureUtilizationPercent, notice);
-        return new IncidentMonthResult(!notice.isEmpty(), generated, customerImpact, notice.toString());
+        boolean hasUnresolvedOrActive = generated || activeIncident(company).isPresent() || !notice.isEmpty();
+        return new IncidentMonthResult(!notice.isEmpty(), generated, customerImpact, hasUnresolvedOrActive, notice.toString());
     }
 
     @Transactional
@@ -360,7 +362,11 @@ public class CompanyServiceIncidentService {
             boolean active,
             boolean generated,
             boolean customerImpact,
+            boolean blocksIncidentFreeStreak,
             String notice
     ) {
+        public IncidentMonthResult(boolean active, boolean generated, boolean customerImpact, String notice) {
+            this(active, generated, customerImpact, active || generated, notice);
+        }
     }
 }

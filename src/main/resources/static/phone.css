@@ -1167,6 +1167,9 @@ html[data-company-theme="light"] body.view-company {
     background: rgba(250, 204, 21, 0.13); border: 1px solid rgba(250, 204, 21, 0.3);
     color: #fde68a; font-size: 10px;
 }
+.phone-security-detail-link {
+    margin-top: 7px;
+}
 
 /* 문자 앱: 대화 목록 + 1:1 비서 대화 */
 .phone-chat-inbox,

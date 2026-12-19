@@ -10,8 +10,14 @@ export function setupStockEnhancements() {
     }
 
     const readPrice = () => Number(sideDetail.dataset.stockPrice || 0);
+    const stockKey = sideDetail.dataset.stockSideDetail || "";
     const ownedQty = Number(sideDetail.dataset.ownedQuantity || 0);
     const ownedAvg = Number(sideDetail.dataset.ownedAvgPrice || 0);
+    const ownedTotalCost = Number(sideDetail.dataset.ownedTotalCostBasis || 0) > 0
+        ? Number(sideDetail.dataset.ownedTotalCostBasis)
+        : ownedQty * ownedAvg;
+    const maxBuyQuantity = Number(sideDetail.dataset.marketBuyLimit || 0);
+    const maxSellQuantity = Number(sideDetail.dataset.marketSellLimit || 0);
     const buyForm = sideDetail.querySelector("[data-stock-buy-form]");
     const qtyInput = buyForm?.querySelector("[data-stock-order-quantity]");
     const avgPreview = buyForm?.querySelector("[data-stock-avg-preview]");
@@ -25,41 +31,70 @@ export function setupStockEnhancements() {
         return `${rounded > 0 ? "+" : ""}${rounded.toLocaleString("ko-KR")}원`;
     }
 
+    function matchingPreview(form, side, quantity) {
+        return form.dataset.previewSide === side
+            && form.dataset.previewStockKey === stockKey
+            && Number(form.dataset.previewQuantity) === quantity
+            && Number(form.dataset.previewGrossAmount) > 0;
+    }
+
+    function formatPercent(value) {
+        return `${value > 0 ? "+" : ""}${Number(value || 0).toFixed(1)}%`;
+    }
+
     function updateAvgPreview() {
         if (!avgPreview || !qtyInput) return;
         const currentPrice = readPrice();
         const addQty = Math.max(0, Math.floor(Number(qtyInput.value || 0)));
-        const hasPreview = Number(buyForm.dataset.previewQuantity) === addQty && Number(buyForm.dataset.previewGrossAmount) > 0;
-        const addGross = hasPreview ? Number(buyForm.dataset.previewGrossAmount) : (addQty * currentPrice);
-        const addFee = hasPreview ? Number(buyForm.dataset.previewFee) : ((currentPrice > 0 && addQty > 0) ? Math.ceil(addGross * 0.003) : 0);
         const dashRow = (label, value) =>
             `<div class="stock-avg-row"><span>${label}</span><strong><em class="flat">${value}</em></strong></div>`;
         avgPreview.hidden = false;
-        if (ownedQty <= 0 || ownedAvg <= 0 || addQty <= 0 || currentPrice <= 0) {
+        const validQuantity = addQty > 0 && addQty <= maxBuyQuantity;
+        if (!validQuantity || currentPrice <= 0 || buyForm.dataset.previewValid === "0") {
             avgPreview.innerHTML =
+                dashRow("체결 예상가 · 거래 후 주가", "—") +
                 dashRow("예상 평단가", "—") +
-                dashRow("예상 수익률 · 손익", "—") +
-                dashRow("매수 수수료", addFee > 0 ? `-${formatWon(addFee)} (0.3%)` : "—");
+                dashRow("예상 수익률 · 평가손익", "—") +
+                dashRow("매수 수수료", "—");
             return;
         }
-        const totalQty = ownedQty + addQty;
-        const oldCost = ownedQty * ownedAvg;
-        const newCost = oldCost + addGross + addFee;
-        const newAvg = Math.round(newCost / totalQty);
-        const avgDiffPct = ((newAvg - ownedAvg) * 100) / ownedAvg;
-
-        const oldReturnPct = ((currentPrice - ownedAvg) * 100) / ownedAvg;
-        const newValuation = totalQty * currentPrice;
-        const newProfit = newValuation - newCost;
-        const newReturnPct = (newProfit * 100) / newCost;
+        const hasPreview = matchingPreview(buyForm, "buy", addQty);
+        const expectedAvgPrice = hasPreview ? Number(buyForm.dataset.previewAveragePrice) : currentPrice;
+        const addGross = hasPreview ? Number(buyForm.dataset.previewGrossAmount) : addQty * currentPrice;
+        const addFee = hasPreview ? Number(buyForm.dataset.previewFee) : Math.ceil(addGross * 0.003);
+        const oldCost = ownedTotalCost > 0 ? ownedTotalCost : ownedQty * ownedAvg;
+        const totalQty = hasPreview ? Number(buyForm.dataset.previewPostTradeQuantity) : ownedQty + addQty;
+        const newCost = hasPreview
+            ? Number(buyForm.dataset.previewPostTradeTotalCostBasis)
+            : oldCost + addGross + addFee;
+        const newAvg = hasPreview
+            ? Number(buyForm.dataset.previewPostTradeAveragePrice)
+            : Math.floor(newCost / totalQty);
+        const basisPrice = hasPreview ? Number(buyForm.dataset.previewFinalPrice) : currentPrice;
+        const newProfit = hasPreview
+            ? Number(buyForm.dataset.previewPostTradeValuationProfit)
+            : basisPrice * totalQty - newCost;
+        const oldProfit = ownedQty > 0 ? currentPrice * ownedQty - oldCost : 0;
+        const oldReturnPct = oldCost > 0 && ownedQty > 0 ? (oldProfit * 100) / oldCost : 0;
+        const newReturnPct = newCost > 0 ? (newProfit * 100) / newCost : 0;
+        const avgDiffPct = ownedQty > 0 && ownedAvg > 0 ? ((newAvg - ownedAvg) * 100) / ownedAvg : 0;
+        const basisLabel = hasPreview ? `기준 시세 ${formatWon(basisPrice)}` : `현재가 기준 ${formatWon(basisPrice)}`;
+        const priceTone = basisPrice > currentPrice ? "up" : (basisPrice < currentPrice ? "down" : "flat");
 
         const avgTone = avgDiffPct < -0.05 ? "down" : (avgDiffPct > 0.05 ? "up" : "flat");
         const profitTone = newProfit > 0 ? "up" : (newProfit < 0 ? "down" : "flat");
+        const avgText = ownedQty > 0 && ownedAvg > 0
+            ? `${formatWon(ownedAvg)} → <em class="${avgTone}">${formatWon(newAvg)} (${formatPercent(avgDiffPct)})</em>`
+            : `<em class="${avgTone}">${formatWon(newAvg)}</em>`;
+        const profitText = ownedQty > 0 && oldCost > 0
+            ? `${formatPercent(oldReturnPct)} → <em class="${profitTone}">${formatPercent(newReturnPct)} (${formatSignedWon(newProfit)})</em>`
+            : `<em class="${profitTone}">${formatPercent(newReturnPct)} (${formatSignedWon(newProfit)})</em>`;
 
         avgPreview.hidden = false;
         avgPreview.innerHTML =
-            `<div class="stock-avg-row"><span>예상 평단가</span><strong>${formatWon(ownedAvg)} → <em class="${avgTone}">${formatWon(newAvg)} (${avgDiffPct > 0 ? "+" : ""}${avgDiffPct.toFixed(1)}%)</em></strong></div>` +
-            `<div class="stock-avg-row"><span>예상 수익률 · 손익</span><strong>${oldReturnPct > 0 ? "+" : ""}${oldReturnPct.toFixed(1)}% → <em class="${profitTone}">${newReturnPct > 0 ? "+" : ""}${newReturnPct.toFixed(1)}% (${formatSignedWon(newProfit)})</em></strong></div>` +
+            `<div class="stock-avg-row"><span>체결 예상가 · 거래 후 주가</span><strong>${formatWon(expectedAvgPrice)} → <em class="${priceTone}">${formatWon(basisPrice)}</em></strong></div>` +
+            `<div class="stock-avg-row"><span>예상 평단가</span><strong>${avgText}</strong></div>` +
+            `<div class="stock-avg-row"><span>예상 수익률 · 평가손익 <small>(${basisLabel})</small></span><strong>${profitText}</strong></div>` +
             `<div class="stock-avg-row"><span>매수 수수료</span><strong><em class="flat">-${formatWon(addFee)} (0.3%)</em></strong></div>`;
     }
 
@@ -79,28 +114,41 @@ export function setupStockEnhancements() {
         if (!sellPreview || !sellQtyInput) return;
         const currentPrice = readPrice();
         const qty = Math.max(0, Math.floor(Number(sellQtyInput.value || 0)));
-        const hasPreview = Number(sellForm.dataset.previewQuantity) === qty && Number(sellForm.dataset.previewGrossAmount) > 0;
-        const gross = hasPreview ? Number(sellForm.dataset.previewGrossAmount) : (currentPrice * qty);
-        const fee = hasPreview ? Number(sellForm.dataset.previewFee) : ((currentPrice > 0 && qty > 0) ? Math.ceil(gross * 0.003) : 0);
         const dashRow = (label, value) =>
             `<div class="stock-avg-row"><span>${label}</span><strong><em class="flat">${value}</em></strong></div>`;
         sellPreview.hidden = false;
-        if (ownedQty <= 0 || ownedAvg <= 0 || qty <= 0 || currentPrice <= 0 || qty > ownedQty) {
+        if (ownedQty <= 0 || qty <= 0 || currentPrice <= 0 || qty > ownedQty || qty > maxSellQuantity
+                || sellForm.dataset.previewValid === "0") {
             sellPreview.innerHTML =
+                dashRow("체결 예상가 · 거래 후 주가", "—") +
                 dashRow("매도 후 보유", "—") +
-                dashRow("예상 실현손익", "—") +
+                dashRow("예상 실현손익 · 수익률", "—") +
                 dashRow("매도 수수료", "—");
             return;
         }
+        const hasPreview = matchingPreview(sellForm, "sell", qty);
+        const expectedAvgPrice = hasPreview ? Number(sellForm.dataset.previewAveragePrice) : currentPrice;
+        const gross = hasPreview ? Number(sellForm.dataset.previewGrossAmount) : currentPrice * qty;
+        const fee = hasPreview ? Number(sellForm.dataset.previewFee) : Math.ceil(gross * 0.003);
         const net = hasPreview ? Number(sellForm.dataset.previewNetAmount) : Math.max(0, gross - fee);
-        const cost = ownedAvg * qty;
-        const profit = net - cost;
+        const cost = hasPreview
+            ? Number(sellForm.dataset.previewSoldCostBasis)
+            : (ownedTotalCost > 0 && ownedQty > 0 ? Math.floor((ownedTotalCost * qty) / ownedQty) : 0);
+        const profit = hasPreview ? Number(sellForm.dataset.previewRealizedProfit) : net - cost;
         const pct = cost > 0 ? (profit * 100) / cost : 0;
-        const remaining = Math.max(0, ownedQty - qty);
+        const remaining = hasPreview ? Number(sellForm.dataset.previewPostTradeQuantity) : Math.max(0, ownedQty - qty);
+        const remainingCost = hasPreview ? Number(sellForm.dataset.previewPostTradeTotalCostBasis) : ownedTotalCost - cost;
+        const remainingAvg = remaining > 0 ? Math.floor(remainingCost / remaining) : 0;
+        const basisPrice = hasPreview ? Number(sellForm.dataset.previewPostTradeValuationPrice) : currentPrice;
+        const priceTone = basisPrice > currentPrice ? "up" : (basisPrice < currentPrice ? "down" : "flat");
+        const remainingText = remaining > 0
+            ? `${remaining.toLocaleString("ko-KR")}주 <em class="flat">(평단 ${formatWon(remainingAvg)})</em>`
+            : "전량 매도";
         sellPreview.hidden = false;
         sellPreview.innerHTML =
-            `<div class="stock-avg-row"><span>매도 후 보유</span><strong>${remaining > 0 ? remaining.toLocaleString("ko-KR") + "주" : "전량 매도"} <em class="flat">(평단 ${formatWon(ownedAvg)} 유지)</em></strong></div>` +
-            `<div class="stock-avg-row"><span>예상 실현손익</span><strong><em class="${profit > 0 ? "up" : profit < 0 ? "down" : "flat"}">${formatSignedWon(profit)} (${pct > 0 ? "+" : ""}${pct.toFixed(1)}%)</em></strong></div>` +
+            `<div class="stock-avg-row"><span>체결 예상가 · 거래 후 주가</span><strong>${formatWon(expectedAvgPrice)} → <em class="${priceTone}">${formatWon(basisPrice)}</em></strong></div>` +
+            `<div class="stock-avg-row"><span>매도 후 보유</span><strong>${remainingText}</strong></div>` +
+            `<div class="stock-avg-row"><span>예상 실현손익 · 수익률 <small>(기준 시세 ${formatWon(basisPrice)})</small></span><strong><em class="${profit > 0 ? "up" : profit < 0 ? "down" : "flat"}">${formatSignedWon(profit)} (${formatPercent(pct)})</em></strong></div>` +
             `<div class="stock-avg-row"><span>매도 수수료</span><strong><em class="flat">-${formatWon(fee)} (0.3%)</em></strong></div>`;
     }
 
@@ -126,6 +174,9 @@ export function setupStockEnhancements() {
         const priceInput = limitBox.querySelector("[data-limit-price]");
         const limitQtyInput = limitBox.querySelector("[data-limit-qty]");
         const summaryEl = limitBox.querySelector("[data-limit-summary]");
+        const limitSubmit = limitForm?.querySelector('button[type="submit"]');
+        const sellReservedQty = Math.max(0, Number(sideDetail.dataset.sellReservedQty || 0));
+        const remainingSellableQty = Math.max(0, ownedQty - sellReservedQty);
         const playerKey = document.body.dataset.achievementPlayer || "default";
         const stockActionKey = limitForm?.getAttribute("action") || "default";
         const draftStorageKey = `buildingStory.stockLimitDraft.${playerKey}.${stockActionKey}`;
@@ -177,14 +228,38 @@ export function setupStockEnhancements() {
             if (!summaryEl || !typeSelect || !priceInput || !limitQtyInput) return;
             const currentPrice = readPrice();
             const type = typeSelect.value;
+            const isBuy = type === "BUY_LIMIT";
             const price = Math.max(0, Math.floor(Number(priceInput.value || 0)));
             const qty = Math.max(0, Math.floor(Number(limitQtyInput.value || 0)));
             const diffPct = currentPrice > 0 ? ((price - currentPrice) * 100) / currentPrice : 0;
             const diffText = `${diffPct > 0 ? "+" : ""}${diffPct.toFixed(1)}%`;
             const cond = type === "TAKE_PROFIT" ? "이상 익절" : (type === "STOP_LOSS" ? "이하 손절" : "이하 매수");
+            let availability = "";
+            let invalid = false;
+            if (!isBuy) {
+                availability = `<span>남은 매도 예약 가능 <strong>${remainingSellableQty.toLocaleString("ko-KR")}주</strong>`
+                    + (sellReservedQty > 0
+                        ? ` <small>(기존 예약 ${sellReservedQty.toLocaleString("ko-KR")}주 제외)</small>`
+                        : "")
+                    + `</span>`;
+                if (remainingSellableQty <= 0) {
+                    availability += `<span class="stock-limit-warning">남은 매도 예약 가능 수량이 0주입니다. 기존 예약을 취소하거나 수량을 조정하세요.</span>`;
+                    invalid = true;
+                } else if (qty <= 0) {
+                    availability += `<span class="stock-limit-warning">예약 수량을 1주 이상 입력하세요.</span>`;
+                    invalid = true;
+                } else if (qty > remainingSellableQty) {
+                    availability += `<span class="stock-limit-warning">남은 매도 예약 가능 수량(${remainingSellableQty.toLocaleString("ko-KR")}주)을 초과했습니다.</span>`;
+                    invalid = true;
+                }
+            }
+            if (limitSubmit) {
+                limitSubmit.disabled = invalid;
+            }
             summaryEl.innerHTML =
                 `<span>현재가 ${formatWon(currentPrice)} → 목표가 <strong>${formatWon(price)}</strong> <em>(${diffText})</em></span>` +
-                `<span>목표가 ${cond} · <strong>${qty.toLocaleString("ko-KR")}주</strong></span>`;
+                `<span>목표가 ${cond} · <strong>${qty.toLocaleString("ko-KR")}주</strong></span>` +
+                availability;
         }
 
         limitBox.querySelectorAll("[data-limit-preset]").forEach((btn) => {
@@ -200,7 +275,7 @@ export function setupStockEnhancements() {
                     priceInput.value = String(Math.max(1, Math.round(raw)));
                 }
                 if (limitQtyInput) {
-                    limitQtyInput.value = type === "BUY_LIMIT" ? "1" : String(Math.max(1, ownedQty));
+                    limitQtyInput.value = type === "BUY_LIMIT" ? "1" : String(remainingSellableQty);
                 }
                 saveLimitDraft();
                 updateLimitSummary();
@@ -213,8 +288,10 @@ export function setupStockEnhancements() {
                 if (!limitQtyInput || !typeSelect) return;
                 const ratio = Number(btn.dataset.limitQtyPreset || 100) / 100;
                 const isBuy = typeSelect.value === "BUY_LIMIT";
-                const base = isBuy ? Number(sideDetail.dataset.marketBuyLimit || 0) : ownedQty;
-                const nextQty = Math.max(1, Math.floor(base * ratio));
+                const base = isBuy ? Number(sideDetail.dataset.marketBuyLimit || 0) : remainingSellableQty;
+                const nextQty = isBuy
+                    ? Math.max(1, Math.floor(base * ratio))
+                    : (base <= 0 ? 0 : Math.max(1, Math.floor(base * ratio)));
                 limitQtyInput.value = String(nextQty);
                 saveLimitDraft();
                 updateLimitSummary();
@@ -226,7 +303,13 @@ export function setupStockEnhancements() {
         limitQtyInput?.addEventListener("focus", () => { focusedField = "qty"; saveLimitDraft(); });
         limitQtyInput?.addEventListener("blur", () => { if (focusedField === "qty") { focusedField = null; saveLimitDraft(); } });
 
-        typeSelect?.addEventListener("change", () => { saveLimitDraft(); updateLimitSummary(); });
+        typeSelect?.addEventListener("change", () => {
+            if (typeSelect.value === "BUY_LIMIT" && limitQtyInput && Number(limitQtyInput.value || 0) <= 0) {
+                limitQtyInput.value = "1";
+            }
+            saveLimitDraft();
+            updateLimitSummary();
+        });
         priceInput?.addEventListener("input", () => { saveLimitDraft(); updateLimitSummary(); });
         limitQtyInput?.addEventListener("input", () => { saveLimitDraft(); updateLimitSummary(); });
         limitForm?.addEventListener("submit", clearLimitDraft);

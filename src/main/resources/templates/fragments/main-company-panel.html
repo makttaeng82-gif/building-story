@@ -340,10 +340,12 @@
                     th:classappend="${companyDeskCounts.actions > 0} ? ' has-pending' : ''"
                     data-company-desk-open="actions">
                 <span>📋 부서 고유업무</span>
-                <b th:text="${companyDeskCounts.actions}">0</b>
+                <b th:text="${companyDeskCounts.actionDepts + '부서 · 후보 ' + companyDeskCounts.actions}">0</b>
             </button>
         </div>
     </section>
+
+<details class="company-diagnosis-banner" th:if="${companyDiagnosis != null and companyDiagnosis.hasAlerts}" open><summary><strong>🩺 기업 경영 진단</strong><span th:text="${companyDiagnosis.summary}">요약</span></summary><div class="company-diagnosis-list"><article class="company-diagnosis-item" th:each="d : ${companyDiagnosis.items}" th:classappend="' is-' + ${d.tone}"><div><strong th:text="${d.title}">진단</strong><small th:text="${d.detail}">설명</small></div><button type="button" class="company-inline-link-btn" th:attr="data-company-executive-command-target=${d.actionTarget}" th:text="${d.actionLabel}">이동</button></article></div></details>
 
     <section class="company-workspace">
         <article class="company-panel company-detail-panel">
@@ -1725,7 +1727,11 @@
                             </select></label>
                             <button type="submit" th:disabled="${playerCompany.operationsSuspended}">변경 예약</button>
                             <p class="company-cloud-preview" data-cloud-plan-preview
-                               th:attr="data-current-demand=${companyInfrastructure.demand},data-current-cloud-capacity=${companyInfrastructure.cloudCapacity},data-current-usable=${companyInfrastructure.usableCapacity}"></p>
+                               th:attr="data-current-demand=${companyInfrastructure.demand},data-current-cloud-capacity=${companyInfrastructure.cloudCapacity},data-current-usable=${companyInfrastructure.usableCapacity},data-current-ops-capacity=${companyInfrastructure.operationsCapacity},data-current-own-capacity=${companyInfrastructure.ownCapacity},data-current-reserve-capacity=${companyInfrastructure.reserveCapacity}"></p>
+                            <div class="company-infra-bottleneck-actions" data-cloud-bottleneck-actions hidden>
+                                <button type="button" class="company-inline-link-btn" data-company-executive-command-target="operations">서비스운영팀 증원 바로가기 →</button>
+                                <button type="button" class="company-inline-link-btn" data-company-executive-command-target="hr">조직 자동화(인사조직팀) →</button>
+                            </div>
                         </form>
                         <section class="company-reserve-capacity">
                             <header><div><span>EMERGENCY CAPACITY</span><strong>30일 긴급 예비용량</strong></div><small th:text="${companyInfrastructure.reserveActive} ? '사용 중' : '구매 가능'">상태</small></header>
@@ -1736,13 +1742,14 @@
                             </dl>
                             <div class="company-reserve-options" th:unless="${companyInfrastructure.reserveActive}">
                                 <article th:each="option : ${companyInfrastructure.reserveOptions}">
-                                    <div><strong th:text="${option.percentage} + '%'">10%</strong><span th:text="'+' + ${option.capacity}">용량</span></div>
+                                    <div><strong th:text="${option.percentage} + '%'">10%</strong><span th:text="'명목 +' + ${option.capacity} + ' · 실효 +' + ${option.effectiveIncrease}">용량</span></div>
                                     <p><b th:text="${option.cost}">비용</b><small th:text="${option.reason}">구매 조건</small></p>
                                     <form method="post" action="/companies/infrastructure/reserve-capacity"
                                           data-company-period="30게임일"
                                           data-company-departments="서비스운영팀"
                                           th:attr="data-company-cost=${option.cost},
-                                                   data-company-risk=${option.reason}">
+                                                   data-company-risk=${option.reason},
+                                                   data-zero-effective=${option.zeroEffective ? '1' : '0'}">
                                         <input type="hidden" name="percentage" th:value="${option.percentage}">
                                         <button type="submit" th:disabled="${!option.available}">구매</button>
                                     </form>
@@ -1750,6 +1757,7 @@
                             </div>
                             <p>즉시 적용되고 30게임일 후 만료됩니다. 활성 중에는 추가 구매할 수 없습니다.</p>
                         </section>
+<details class="company-infra-compare" th:if="${companyInfrastructure.capacityAlternatives != null and !companyInfrastructure.capacityAlternatives.isEmpty()}"><summary>📊 증설 대안별 3개월 비용·실효 비교</summary><div class="company-infra-compare-list"><article th:each="alt : ${companyInfrastructure.capacityAlternatives}" th:classappend="${alt.recommended} ? ' is-recommended' : ''"><div><strong th:text="${alt.label}">대안</strong><span class="company-badge" th:if="${alt.recommended}">추천</span><small th:text="${alt.note}">메모</small></div><div class="company-infra-compare-meta"><b th:text="${alt.threeMonthCost}">비용</b><em th:text="${alt.effectiveGain}">실효</em><button type="button" class="company-inline-link-btn" th:attr="data-company-executive-command-target=${alt.actionTarget}">이동→</button></div></article></div></details>
                         <section class="company-compute-construction" th:if="${companyInfrastructure.construction != null}">
                             <header><strong th:text="${companyInfrastructure.construction.name}">연산망 공사</strong><b th:text="${companyInfrastructure.construction.progress}">0 / 0개월</b></header>
                             <p><span th:style="'width:min(' + ${companyInfrastructure.construction.progressPercent} + '%, 100%)'"></span></p>
@@ -2320,7 +2328,7 @@
                 </button>
                 <button type="button" role="tab" aria-selected="false" data-company-desk-tab="actions">
                     📋 전 부서 월간 고유업무
-                    <span class="company-tab-badge" th:if="${companyDeskCounts.actions > 0}" th:text="${companyDeskCounts.actions}">0</span>
+                    <span class="company-tab-badge" th:if="${companyDeskCounts.actionDepts > 0}" th:text="${companyDeskCounts.actionDepts + '부서 / 후보 ' + companyDeskCounts.actions}">0</span>
                 </button>
             </div>
             <div class="company-desk-body">
@@ -2373,10 +2381,12 @@
                 </div>
 
                 <div class="company-desk-pane" data-company-desk-pane="actions" hidden>
+                    <p class="company-desk-hint" th:if="${companyDeskDeptActions != null and !companyDeskDeptActions.isEmpty()}"
+                       th:text="'이번 달 실행 가능 ' + ${companyDeskCounts.actionDepts} + ' / ' + ${companyDeskCounts.launchedDepts} + '개 부서 (부서당 월 1회 · 전체 후보 ' + ${companyDeskCounts.actions} + '건)'">안내</p>
                     <div class="company-desk-action-grid" th:if="${companyDeskDeptActions != null and !companyDeskDeptActions.isEmpty()}">
                         <article class="company-dept-action-card" th:each="row : ${companyDeskDeptActions}" th:with="act=${row.action}">
                             <div class="company-dept-action-top">
-                                <span class="company-desk-dept-tag" th:text="${row.deptLabel}">부서</span>
+                                <span class="company-desk-dept-tag" th:text="${row.deptLabel + ' · ' + row.statusTag}">부서</span>
                                 <span class="company-money-out" th:text="'지출 -' + ${act.costText}">비용</span>
                             </div>
                             <strong th:text="${act.title}">업무명</strong>

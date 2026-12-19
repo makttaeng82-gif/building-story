@@ -4,15 +4,19 @@ import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.GameEvent;
 import com.game.buildingstory.domain.GameEventStatus;
 import com.game.buildingstory.domain.ListedCompany;
+import com.game.buildingstory.domain.NpcCompanyListing;
 import com.game.buildingstory.domain.OwnedStock;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.StockLimitOrder;
 import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.domain.StockTradeHistory;
 import com.game.buildingstory.repo.GameEventRepository;
 import com.game.buildingstory.repo.CompanyListingRepository;
 import com.game.buildingstory.repo.LoanRepository;
+import com.game.buildingstory.repo.NpcCompanyListingRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.OwnedStockRepository;
+import com.game.buildingstory.repo.StockLimitOrderRepository;
 import com.game.buildingstory.repo.StockPriceHistoryRepository;
 import com.game.buildingstory.repo.StockTradeHistoryRepository;
 import org.springframework.stereotype.Service;
@@ -84,6 +88,8 @@ public class StockService {
     private final LoanRepository loanRepository;
     private final CityMarketIndexService cityMarketIndexService;
     private final CompanyListingRepository companyListingRepository;
+    private final StockLimitOrderRepository stockLimitOrderRepository;
+    private final NpcCompanyListingRepository npcCompanyListingRepository;
 
     public StockService(
             StockCatalog stockCatalog,
@@ -113,7 +119,9 @@ public class StockService {
             OwnedBuildingRepository ownedBuildingRepository,
             LoanRepository loanRepository,
             CityMarketIndexService cityMarketIndexService,
-            CompanyListingRepository companyListingRepository
+            CompanyListingRepository companyListingRepository,
+            StockLimitOrderRepository stockLimitOrderRepository,
+            NpcCompanyListingRepository npcCompanyListingRepository
     ) {
         this.stockCatalog = stockCatalog;
         this.stockUniverseService = stockUniverseService;
@@ -143,6 +151,8 @@ public class StockService {
         this.loanRepository = loanRepository;
         this.cityMarketIndexService = cityMarketIndexService;
         this.companyListingRepository = companyListingRepository;
+        this.stockLimitOrderRepository = stockLimitOrderRepository;
+        this.npcCompanyListingRepository = npcCompanyListingRepository;
     }
 
     @Transactional(readOnly = true)
@@ -347,6 +357,22 @@ public class StockService {
         return value;
     }
 
+    /**
+     * 공모주 청약으로 예수금에서 빠져 대기 중인 예약금. 수수료는 이미 비용으로 확정됐으므로
+     * 환불·배정 대상인 예약금만 자산으로 집계한다. 정산된 청약은 환불/보유주식으로 이미 반영된다.
+     */
+    @Transactional(readOnly = true)
+    public long pendingSubscriptionValue(Player player) {
+        if (player == null || !isUnlocked(player)) return 0;
+        long total = 0;
+        for (NpcCompanyListing listing : npcCompanyListingRepository.findByPlayerOrderByTargetElapsedDayAsc(player)) {
+            if (listing.hasSubscription() && !listing.isSubscriptionSettled()) {
+                total = Math.addExact(total, listing.getSubscriptionReservedAmount());
+            }
+        }
+        return total;
+    }
+
     private List<StockPriceHistory> recentQuotes(
             Player player, String stockKey, Map<String, List<StockPriceHistory>> pricesByStock
     ) {
@@ -435,6 +461,93 @@ public class StockService {
                         row.getDividendIncome() == null ? 0 : row.getDividendIncome(),
                         row.getFees() == null ? 0 : row.getFees())));
         return stats;
+    }
+
+    @Transactional(readOnly = true)
+    public StockInvestmentPerformanceView investmentPerformance(Player player) {
+        if (player == null) {
+            return StockInvestmentPerformanceView.empty();
+        }
+        List<StockTradeHistory> trades = stockTradeHistoryRepository.findByPlayerOrderByElapsedDaysDescIdDesc(player);
+        long realized = 0L;
+        long fees = 0L;
+        long dividends = 0L;
+        long sellCount = 0L;
+        long winCount = 0L;
+        Map<Integer, long[]> monthlyByIndex = new HashMap<>();
+        for (StockTradeHistory trade : trades) {
+            fees = Math.addExact(fees, trade.getFee());
+            if ("배당".equals(trade.getTradeType())) {
+                dividends = Math.addExact(dividends, trade.getNetAmount());
+                continue;
+            }
+            if (!"매도".equals(trade.getTradeType())) {
+                continue;
+            }
+            long profit = trade.getRealizedProfit();
+            realized = Math.addExact(realized, profit);
+            sellCount++;
+            if (profit > 0L) {
+                winCount++;
+            }
+            int monthIndex = GameCalendar.monthIndex(Math.max(1, trade.getElapsedDays()));
+            long[] acc = monthlyByIndex.computeIfAbsent(monthIndex, ignored -> new long[4]);
+            acc[0] = Math.addExact(acc[0], profit);
+            acc[1] = Math.addExact(acc[1], trade.getCostBasis());
+            acc[2]++;
+            if (profit > 0L) {
+                acc[3]++;
+            }
+        }
+        long totalIncome = Math.addExact(realized, dividends);
+        int currentMonthIndex = GameCalendar.monthIndex(Math.max(1, player.getElapsedDays()));
+        List<StockInvestmentPerformanceView.MonthlyPerformance> monthly = new ArrayList<>();
+        for (int offset = 0; offset < 6; offset++) {
+            int index = currentMonthIndex - offset;
+            if (index < 0) {
+                break;
+            }
+            int year = index / 12 + 1;
+            int month = index % 12 + 1;
+            long[] acc = monthlyByIndex.getOrDefault(index, new long[4]);
+            boolean hasSells = acc[2] > 0L;
+            String detail = hasSells
+                    ? acc[2] + "건 매도 · " + acc[3] + "승"
+                    : "매도 없음";
+            String returnText = hasSells && acc[1] > 0L
+                    ? signedPercent(acc[0] * 100.0 / acc[1])
+                    : "—";
+            monthly.add(new StockInvestmentPerformanceView.MonthlyPerformance(
+                    year + "년 " + month + "월",
+                    detail,
+                    returnText,
+                    hasSells ? signedPrice(acc[0]) : "—",
+                    changeDirection(acc[0])
+            ));
+        }
+        String winRateText = sellCount == 0L
+                ? "—"
+                : String.format(Locale.ROOT, "%.1f%%", winCount * 100.0 / sellCount);
+        String winRateDetail = sellCount == 0L
+                ? "매도 이력 없음"
+                : winCount + "승 / " + sellCount + "매도";
+        return new StockInvestmentPerformanceView(
+                realized,
+                signedPrice(realized),
+                changeDirection(realized),
+                sellCount,
+                winCount,
+                winRateText,
+                winRateDetail,
+                fees,
+                stockPriceText(fees),
+                dividends,
+                stockPriceText(dividends),
+                totalIncome,
+                signedPrice(totalIncome),
+                changeDirection(totalIncome),
+                List.copyOf(monthly)
+        );
     }
 
     public record StockPortfolioStat(long realizedProfit, long dividendIncome, long fees) {
@@ -655,7 +768,61 @@ public class StockService {
                 player, stock.key(), stock.name(), "매도", quantity, price,
                 grossAmount, fee, payout, soldCostBasis, realizedProfit, execution.averageImpactBasisPoints(), reservedOrder
         ));
-        return ActionResult.success(stock.name() + " " + quantity + "주 매도");
+        String message = stock.name() + " " + quantity + "주 매도";
+        if (!reservedOrder) {
+            String reservationNotice = reconcileSellReservationsAfterSale(player, stockKey, ownedStock.getQuantity());
+            if (!reservationNotice.isBlank()) {
+                message += " · " + reservationNotice;
+            }
+        }
+        return ActionResult.success(message);
+    }
+
+    /**
+     * 수동 매도 뒤 남은 매도 예약(익절·손절)이 실제 보유량을 넘지 않도록 정리한다.
+     * 전량 매도면 전부 취소하고, 일부 매도면 오래된 예약부터 남은 수량을 배분해 초과분을 취소/축소한다.
+     * 매수 예약은 별개이므로 건드리지 않는다.
+     */
+    private String reconcileSellReservationsAfterSale(Player player, String stockKey, long ownedAfterSale) {
+        List<StockLimitOrder> sellOrders = stockLimitOrderRepository
+                .findByPlayerAndStockKeyOrderByIdDesc(player, stockKey).stream()
+                .filter(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType())
+                        || StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()))
+                .sorted(Comparator.comparing(StockLimitOrder::getId))
+                .toList();
+        if (sellOrders.isEmpty()) {
+            return "";
+        }
+        long capacity = Math.max(0L, ownedAfterSale);
+        int canceled = 0;
+        int trimmedOrders = 0;
+        long trimmedQuantity = 0L;
+        for (StockLimitOrder order : sellOrders) {
+            long quantity = order.getQuantity();
+            if (capacity <= 0L) {
+                stockLimitOrderRepository.delete(order);
+                canceled++;
+                continue;
+            }
+            if (quantity > capacity) {
+                trimmedQuantity += quantity - capacity;
+                order.keepRemainingQuantity(capacity);
+                trimmedOrders++;
+                capacity = 0L;
+            } else {
+                capacity -= quantity;
+            }
+        }
+        if (canceled == 0 && trimmedOrders == 0) {
+            return "";
+        }
+        if (ownedAfterSale <= 0L) {
+            return "매도 예약 " + canceled + "건 취소(전량 매도)";
+        }
+        List<String> parts = new ArrayList<>();
+        if (canceled > 0) parts.add("취소 " + canceled + "건");
+        if (trimmedOrders > 0) parts.add("수량 축소 " + trimmedOrders + "건(" + trimmedQuantity + "주 취소)");
+        return "매도 예약 정리(" + String.join(" · ", parts) + ")";
     }
 
     public String sellAllStock(Player player, String stockKey) {
@@ -850,6 +1017,9 @@ public class StockService {
         long maxAffordableBuyQuantity = playerCompanyStock
                 ? 0
                 : maxAffordableQuantity(player, stock.key(), availableBuyQuantity);
+        long cashAffordableBuyQuantity = playerCompanyStock
+                ? 0
+                : maxCashAffordableQuantity(player.getSecuritiesCash(), currentPrice);
         long oneSharePrice = availableBuyQuantity > 0
                 ? stockLiquidityService.preview(player, stock.key(), 1).averagePrice()
                 : 0;
@@ -911,6 +1081,7 @@ public class StockService {
                 availableBuyQuantity,
                 availableSellQuantity,
                 maxAffordableBuyQuantity,
+                cashAffordableBuyQuantity,
                 oneSharePrice,
                 stockQuantityText(availableBuyQuantity) + "주",
                 hasQuarterlyReport,
@@ -1135,6 +1306,24 @@ public class StockService {
         }
     }
 
+    /** 현재가와 수수료만 기준으로 예수금으로 살 수 있는 최대 수량. 가격 영향은 별도 실제 주문 가능 수량에 반영된다. */
+    private long maxCashAffordableQuantity(long securitiesCash, long currentPrice) {
+        if (securitiesCash <= 0L || currentPrice <= 0L) {
+            return 0L;
+        }
+        long low = 0L;
+        long high = Math.max(0L, securitiesCash / currentPrice);
+        while (low < high) {
+            long mid = low + (high - low + 1L) / 2L;
+            if (projectedBuyCost(currentPrice, mid) <= securitiesCash) {
+                low = mid;
+            } else {
+                high = mid - 1L;
+            }
+        }
+        return low;
+    }
+
     private long projectedNpcDividendPerShare(ListedCompany company) {
         return company == null ? 0L : NpcDividendPolicy.projectedPerShare(company);
     }
@@ -1187,10 +1376,20 @@ public class StockService {
             long grossAmount,
             long fee,
             long netAmount,
-            int impactBasisPoints
+            int impactBasisPoints,
+            long ownedQuantity,
+            long ownedTotalCostBasis,
+            long postTradeQuantity,
+            long postTradeAveragePrice,
+            long postTradeTotalCostBasis,
+            long postTradeValuationPrice,
+            long postTradeValuationProfit,
+            long soldCostBasis,
+            long realizedProfit
     ) {
         static StockOrderPreview invalid() {
-            return new StockOrderPreview(false, 0L, 0L, 0L, 0L, 0L, 0);
+            return new StockOrderPreview(false, 0L, 0L, 0L, 0L, 0L, 0,
+                    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L);
         }
     }
 
@@ -1213,8 +1412,9 @@ public class StockService {
         if (!isBuy && !isSell) {
             return StockOrderPreview.invalid();
         }
-        long ownedQuantity = ownedStockRepository.findByPlayerAndStockKey(player, stockKey)
-                .map(OwnedStock::getQuantity).orElse(0L);
+        OwnedStock ownedStock = ownedStockRepository.findByPlayerAndStockKey(player, stockKey).orElse(null);
+        long ownedQuantity = ownedStock == null ? 0L : ownedStock.getQuantity();
+        long ownedCostBasis = ownedStock == null ? 0L : ownedStock.getTotalCostBasis();
         if (isBuy) {
             ListedCompany company = listedCompanyService.requireCompany(player, stockKey);
             long marketLimit = Math.min(remainingMarketBuyQuantity(company, ownedQuantity),
@@ -1232,8 +1432,18 @@ public class StockService {
             if (total == null) {
                 return StockOrderPreview.invalid();
             }
+            Long postQuantity = safeAdd(ownedQuantity, quantity);
+            Long postCostBasis = safeAdd(ownedCostBasis, total);
+            Long postValuation = postQuantity == null ? null : safeMultiply(execution.finalPrice(), postQuantity);
+            if (postQuantity == null || postCostBasis == null || postValuation == null) {
+                return StockOrderPreview.invalid();
+            }
+            long postAverage = postQuantity > 0 ? postCostBasis / postQuantity : 0L;
+            long postProfit = Math.subtractExact(postValuation, postCostBasis);
             return new StockOrderPreview(true, execution.averagePrice(), execution.finalPrice(),
-                    gross, fee, total, execution.averageImpactBasisPoints());
+                    gross, fee, total, execution.averageImpactBasisPoints(),
+                    ownedQuantity, ownedCostBasis, postQuantity, postAverage, postCostBasis,
+                    execution.finalPrice(), postProfit, 0L, 0L);
         }
         long sellLimit = Math.min(ownedQuantity, stockLiquidityService.availableSellQuantity(player, stockKey));
         if (quantity > sellLimit) {
@@ -1246,8 +1456,23 @@ public class StockService {
         }
         long fee = tradeFee(gross);
         long net = Math.max(0L, gross - fee);
+        long soldCostBasis = BigInteger.valueOf(ownedCostBasis)
+                .multiply(BigInteger.valueOf(quantity))
+                .divide(BigInteger.valueOf(ownedQuantity))
+                .longValueExact();
+        long postQuantity = ownedQuantity - quantity;
+        long postCostBasis = ownedCostBasis - soldCostBasis;
+        long postAverage = postQuantity > 0 ? postCostBasis / postQuantity : 0L;
+        Long postValuation = postQuantity <= 0 ? 0L : safeMultiply(execution.finalPrice(), postQuantity);
+        if (postValuation == null) {
+            return StockOrderPreview.invalid();
+        }
+        long postProfit = postQuantity <= 0 ? 0L : Math.subtractExact(postValuation, postCostBasis);
+        long realizedProfit = Math.subtractExact(net, soldCostBasis);
         return new StockOrderPreview(true, execution.averagePrice(), execution.finalPrice(),
-                gross, fee, net, execution.averageImpactBasisPoints());
+                gross, fee, net, execution.averageImpactBasisPoints(),
+                ownedQuantity, ownedCostBasis, postQuantity, postAverage, postCostBasis,
+                execution.finalPrice(), postProfit, soldCostBasis, realizedProfit);
     }
 
     public BuyLimitCapacity buyLimitCapacity(Player player, String stockKey) {

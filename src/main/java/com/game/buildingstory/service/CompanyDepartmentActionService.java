@@ -1513,6 +1513,78 @@ public class CompanyDepartmentActionService {
         return new ActionResult(true, type.displayName() + " 자율 운영 " + (dept.isAutonomousMode() ? "활성화 (월 1회 자체 판단·집행)" : "중지 (CEO 직접 지시)"));
     }
 
+    /** 출범한 부서 조합과 실제 회사 상황(기술부채·안정/보안·채용대기·규모)에 따라 이번 달 경영회의 갈등 키를 결정론적으로 선택한다. */
+    public static String resolveMonthlyConflictKey(
+            PlayerCompany company,
+            java.util.Collection<com.game.buildingstory.domain.CompanyDepartment> departments
+    ) {
+        java.util.Set<CompanyDepartmentType> activeTypes = departments == null
+                ? java.util.Set.of()
+                : departments.stream()
+                        .map(com.game.buildingstory.domain.CompanyDepartment::getDepartmentType)
+                        .collect(java.util.stream.Collectors.toSet());
+        List<String> candidates = new ArrayList<>();
+        if (activeTypes.contains(CompanyDepartmentType.SALES_MARKETING)
+                && activeTypes.contains(CompanyDepartmentType.AI_DEVELOPMENT)) {
+            candidates.add("SALES_VS_DEV");
+        }
+        if (activeTypes.contains(CompanyDepartmentType.AI_DEVELOPMENT)
+                && activeTypes.contains(CompanyDepartmentType.SERVICE_OPERATIONS)) {
+            candidates.add("DEV_VS_OPS");
+        }
+        if (activeTypes.contains(CompanyDepartmentType.SALES_MARKETING)
+                && activeTypes.contains(CompanyDepartmentType.SERVICE_OPERATIONS)) {
+            candidates.add("SALES_VS_OPS");
+        }
+        if (activeTypes.contains(CompanyDepartmentType.SERVICE_OPERATIONS)
+                && activeTypes.contains(CompanyDepartmentType.STRATEGY_FINANCE)) {
+            candidates.add("OPS_VS_FINANCE");
+        }
+        if (activeTypes.contains(CompanyDepartmentType.AI_DEVELOPMENT)
+                && activeTypes.contains(CompanyDepartmentType.HR_ORGANIZATION)) {
+            candidates.add("DEV_VS_HR");
+        }
+        if (activeTypes.contains(CompanyDepartmentType.HR_ORGANIZATION)
+                && activeTypes.contains(CompanyDepartmentType.STRATEGY_FINANCE)) {
+            candidates.add("HR_VS_FINANCE");
+        }
+        if (candidates.isEmpty()) {
+            return "SALES_VS_DEV";
+        }
+        if (candidates.size() == 1) {
+            return candidates.get(0);
+        }
+        int currentMonth = Math.max(1, company.getMarketMonthsProcessed());
+        boolean hasPendingHires = departments != null && departments.stream()
+                .anyMatch(d -> d.getPendingHireCount() > 0);
+        int totalGeneral = departments == null ? 0 : departments.stream()
+                .mapToInt(com.game.buildingstory.domain.CompanyDepartment::getGeneralEmployeeCount).sum();
+
+        // 실상황 우선 후보 도출 (고착 방지를 위해 짝수 달에는 실상황 우선, 홀수 달에는 순환 후보 선택)
+        String situational = null;
+        if (candidates.contains("DEV_VS_OPS") && (company.getTechnicalDebt() >= 10 || company.getProductStability() < 78)) {
+            situational = "DEV_VS_OPS";
+        } else if (candidates.contains("OPS_VS_FINANCE") && (company.getProductSecurity() < 72 || company.getProductStability() < 75)) {
+            situational = "OPS_VS_FINANCE";
+        } else if (candidates.contains("SALES_VS_OPS") && (company.getComputeEfficiency() < 75 || company.getPaidUsers() >= 300_000L)) {
+            situational = "SALES_VS_OPS";
+        } else if (candidates.contains("DEV_VS_HR") && hasPendingHires) {
+            situational = "DEV_VS_HR";
+        } else if (candidates.contains("HR_VS_FINANCE") && totalGeneral >= 25) {
+            situational = "HR_VS_FINANCE";
+        }
+
+        int baseIdx = Math.floorMod(currentMonth + (int) (company.getId() == null ? 0L : company.getId()), candidates.size());
+        if (situational != null && currentMonth % 2 == 0) {
+            return situational;
+        }
+        String picked = candidates.get(baseIdx);
+        if (situational != null && picked.equals(situational) && candidates.size() > 1) {
+            picked = candidates.get((baseIdx + 1) % candidates.size());
+        }
+        return picked;
+    }
+
     /** 대표실 월간 경영회의: 부서 간 의견 충돌 중재 (월 1회). */
     @Transactional
     public ActionResult mediateCrossDeptConflict(long playerId, String conflictKey, String choiceKey) {
@@ -1529,18 +1601,17 @@ public class CompanyDepartmentActionService {
         if (!company.canMediateCrossDeptAt(currentMonth)) {
             return new ActionResult(false, "이번 달 부서 간 의견 충돌 중재를 이미 완료했습니다.");
         }
-        int conflictIdx = Math.floorMod(currentMonth + (int) (company.getId() == null ? 0L : company.getId()), 3);
-        String expectedConflict = switch (conflictIdx) {
-            case 0 -> "SALES_VS_DEV";
-            case 1 -> "OPS_VS_FINANCE";
-            default -> "DEV_VS_HR";
-        };
+        var activeDepartments = departmentRepository.findByCompanyOrderById(company);
+        String expectedConflict = resolveMonthlyConflictKey(company, activeDepartments);
         if (!expectedConflict.equals(conflictKey)) {
             return new ActionResult(false, "이번 달 경영회의에 상정된 갈등 안건이 아닙니다.");
         }
         Set<String> allowedMedChoices = switch (expectedConflict) {
             case "SALES_VS_DEV" -> Set.of("FAVOR_SALES", "FAVOR_DEV", "MED_BALANCE");
+            case "DEV_VS_OPS" -> Set.of("FAVOR_FEATURE", "FAVOR_STABILITY", "MED_BALANCE");
+            case "SALES_VS_OPS" -> Set.of("FAVOR_PROMO", "FAVOR_TRAFFIC", "MED_BALANCE");
             case "OPS_VS_FINANCE" -> Set.of("FAVOR_OPS", "FAVOR_FIN", "MED_BALANCE");
+            case "HR_VS_FINANCE" -> Set.of("FAVOR_WELFARE", "FAVOR_BUDGET", "MED_BALANCE");
             default -> Set.of("FAVOR_SPEED", "FAVOR_HR", "MED_BALANCE");
         };
         if (choiceKey == null || !allowedMedChoices.contains(choiceKey)) {
@@ -1550,8 +1621,26 @@ public class CompanyDepartmentActionService {
         switch (choiceKey == null ? "" : choiceKey) {
             case "FAVOR_SALES" -> { company.applyDilemmaOutcome(0, 0, 0, 0, 0, 2, 1.2, 4.0); summary = "영업팀 지지 · 마케팅 +4.0 · 브랜드 +1.2 · 기술부채 +2"; }
             case "FAVOR_DEV" -> { company.applyDilemmaOutcome(0, 1, 0, 0, 0, -2, 0.0, -1.5); summary = "개발팀 지지 · 기술부채 -2 · 안정성 +1 · 마케팅 -1.5"; }
+            case "FAVOR_FEATURE" -> { company.applyDilemmaOutcome(4, -1, 0, 2, 0, 2, 0.0, 0.0); summary = "개발팀 배포 지지 · 벤치마크 +4 · 완성도 +2 · 안정성 -1 · 기술부채 +2"; }
+            case "FAVOR_STABILITY" -> { company.applyDilemmaOutcome(0, 2, 1, 0, 1, -2, 0.0, 0.0); summary = "운영팀 안정화 지지 · 안정성 +2 · 보안성 +1 · 연산효율 +1 · 기술부채 -2"; }
+            case "FAVOR_PROMO" -> { company.applyDilemmaOutcome(0, -1, 0, 0, -1, 0, 1.5, 3.5); summary = "영업팀 프로모션 지지 · 마케팅 +3.5 · 브랜드 +1.5 · 안정성/효율 -1"; }
+            case "FAVOR_TRAFFIC" -> { company.applyDilemmaOutcome(0, 2, 1, 0, 2, 0, 0.0, -1.0); summary = "운영팀 트래픽 보호 지지 · 안정성 +2 · 보안성 +1 · 연산효율 +2 · 마케팅 -1.0"; }
             case "FAVOR_OPS" -> { company.applyDilemmaOutcome(0, 2, 1, 0, 1, 0, 0.0, 0.0); summary = "운영팀 지지 · 안정성 +2 · 보안성 +1 · 연산효율 +1"; }
             case "FAVOR_FIN" -> { company.applyDilemmaOutcome(0, -1, 0, 0, 3, -1, 0.0, 0.0); summary = "재무팀 지지 · 연산효율 +3 · 기술부채 -1 · 안정성 -1"; }
+            case "FAVOR_WELFARE" -> {
+                company.applyDilemmaOutcome(0, 1, 0, 1, 0, 0, 0.6, 0.0);
+                for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
+                    if (!emp.isResigned()) emp.updateResignationRisk(emp.getResignationRisk() - 6);
+                }
+                summary = "인사팀 복지 지지 · 퇴사위험 -6 · 안정성 +1 · 완성도 +1 · 브랜드 +0.6";
+            }
+            case "FAVOR_BUDGET" -> {
+                company.applyDilemmaOutcome(0, 0, 0, 0, 2, -1, 0.0, 0.0);
+                for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
+                    if (!emp.isResigned()) emp.updateResignationRisk(emp.getResignationRisk() + 2);
+                }
+                summary = "재무팀 비용 통제 지지 · 연산효율 +2 · 기술부채 -1 · 퇴사위험 +2";
+            }
             case "FAVOR_SPEED" -> {
                 company.applyDilemmaOutcome(5, 0, 0, 1, 0, 0, 0.0, 0.0);
                 for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {

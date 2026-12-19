@@ -20,6 +20,8 @@ public interface StockTradeHistoryRepository extends JpaRepository<StockTradeHis
 
     List<StockTradeHistory> findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(Player player, int elapsedDays);
 
+    List<StockTradeHistory> findByPlayerOrderByElapsedDaysDescIdDesc(Player player);
+
     interface AchievementTradeStats {
         String getKind();
         long getTradeCount();

@@ -3,6 +3,7 @@ package com.game.buildingstory.web;
 import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.StockLimitOrder;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.StockQuoteView;
 import com.game.buildingstory.service.TitleService;
@@ -243,8 +244,28 @@ public class MainPageModelAssembler {
             model.addAttribute("stockHoldingSummary", gameService.stockHoldingSummary(player, sharedStockQuotes));
             sharedLimitOrders = stockLimitOrderService.ordersForPlayer(player);
             model.addAttribute("stockLimitOrders", sharedLimitOrders);
+            model.addAttribute("stockSellReservedQuantityByKey", sharedLimitOrders.stream()
+                    .filter(order -> !StockLimitOrder.TYPE_BUY_LIMIT.equals(order.getOrderType()))
+                    .collect(Collectors.groupingBy(StockLimitOrder::getStockKey,
+                            Collectors.summingLong(StockLimitOrder::getQuantity))));
             model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
             model.addAttribute("stockPortfolioStats", gameService.stockPortfolioStats(player));
+            model.addAttribute("stockInvestmentPerformance", gameService.stockInvestmentPerformance(player));
+            java.util.Set<String> linkedSellOrderIds = new java.util.HashSet<>();
+            sharedLimitOrders.stream()
+                    .filter(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType())
+                            || StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()))
+                    .collect(Collectors.groupingBy(StockLimitOrder::getStockKey))
+                    .values().forEach(orders -> {
+                        boolean hasTakeProfit = orders.stream()
+                                .anyMatch(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType()));
+                        boolean hasStopLoss = orders.stream()
+                                .anyMatch(order -> StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()));
+                        if (hasTakeProfit && hasStopLoss && orders.stream().allMatch(order -> order.getId() != null)) {
+                            orders.forEach(order -> linkedSellOrderIds.add(String.valueOf(order.getId())));
+                        }
+                    });
+            model.addAttribute("stockLimitLinkedOrderIds", linkedSellOrderIds);
             model.addAttribute("selectedStockLimitOrders", sharedLimitOrders.stream()
                     .filter(order -> selectedStockKey.equals(order.getStockKey()))
                     .toList());
@@ -252,8 +273,12 @@ public class MainPageModelAssembler {
             model.addAttribute("stockSpecs", List.of());
             model.addAttribute("stockQuotes", List.of());
             model.addAttribute("stockLimitOrders", List.of());
+            model.addAttribute("stockSellReservedQuantityByKey", java.util.Map.of());
             model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
             model.addAttribute("stockPortfolioStats", java.util.Map.of());
+            model.addAttribute("stockInvestmentPerformance",
+                    com.game.buildingstory.service.StockInvestmentPerformanceView.empty());
+            model.addAttribute("stockLimitLinkedOrderIds", java.util.Set.of());
             model.addAttribute("selectedStockLimitOrders", List.of());
         }
         if (companyView) {
@@ -353,6 +378,10 @@ public class MainPageModelAssembler {
             this(tag, text, tone, null, null, null, null, null);
         }
 
+        NewsTickerItem(String tag, String text, String tone, String reportUrl) {
+            this(tag, text, tone, null, reportUrl, null, null, null);
+        }
+
         NewsTickerItem(String tag, String text, String tone, String city, String reportUrl) {
             this(tag, text, tone, city, reportUrl, null, null, null);
         }
@@ -435,17 +464,23 @@ public class MainPageModelAssembler {
             }
         }
         if (stockUnlocked) {
+            var quotes = sharedStockQuotes != null ? sharedStockQuotes : gameService.stockListQuotes(player);
             var activeIpo = sharedStockQuotes != null
                     ? java.util.Optional.ofNullable(sharedActiveNpcIpo)
                     : gameService.activeNpcIpoSubscription(player);
             activeIpo
                     .filter(ipo -> !ipo.subscribed())
-                    .ifPresent(ipo -> items.add(new NewsTickerItem(
-                            "공모주 청약",
-                            ipo.companyName() + " 공모 청약 접수 중 · 공모가 " + ipo.offerPriceText(),
-                            "bargain"
-                    )));
-            var quotes = sharedStockQuotes != null ? sharedStockQuotes : gameService.stockListQuotes(player);
+                    .ifPresent(ipo -> {
+                        String ipoStockUrl = quotes.stream()
+                                .anyMatch(q -> q.stock().key().equals(ipo.stockKey()))
+                                ? stockDetailLink(ipo.stockKey()) : null;
+                        items.add(new NewsTickerItem(
+                                "공모주 청약",
+                                ipo.companyName() + " 공모 청약 접수 중 · 공모가 " + ipo.offerPriceText(),
+                                "bargain",
+                                ipoStockUrl
+                        ));
+                    });
             quotes.stream()
                     .filter(q -> q.quantity() > 0 && Math.abs(q.changePercent()) >= 4.0)
                     .sorted(java.util.Comparator.comparingDouble((com.game.buildingstory.service.StockListQuoteView q) -> Math.abs(q.changePercent())).reversed())
@@ -453,25 +488,38 @@ public class MainPageModelAssembler {
                     .forEach(q -> items.add(new NewsTickerItem(
                             q.changePercent() > 0 ? "보유주 급등" : "보유주 급락",
                             q.stock().name() + " " + q.changePercentText() + " · 현재가 " + q.currentPriceText(),
-                            q.changePercent() > 0 ? "rise" : "fall"
+                            q.changePercent() > 0 ? "rise" : "fall",
+                            stockDetailLink(q.stock().key())
                     )));
             var activeOrders = sharedLimitOrders != null ? sharedLimitOrders : stockLimitOrderService.ordersForPlayer(player);
             if (!activeOrders.isEmpty()) {
+                long distinctStocks = activeOrders.stream()
+                        .map(com.game.buildingstory.domain.StockLimitOrder::getStockKey)
+                        .distinct().count();
+                String orderStockUrl = distinctStocks == 1L
+                        ? stockDetailLink(activeOrders.get(0).getStockKey()) : null;
                 items.add(new NewsTickerItem(
                         "주식 예약",
                         "자동 매수·익절·손절 예약 주문 " + activeOrders.size() + "건 대기 중",
-                        "info"
+                        "info",
+                        orderStockUrl
                 ));
             }
             var articles = sharedStockNews != null ? sharedStockNews : gameService.stockNewsArticles(player);
             articles.stream()
                     .filter(com.game.buildingstory.service.StockNewsArticleView::unread)
                     .limit(2)
-                    .forEach(article -> items.add(new NewsTickerItem(
-                            "주식 속보",
-                            article.title(),
-                            "up".equals(article.directionClass()) ? "rise" : ("down".equals(article.directionClass()) ? "fall" : "info")
-                    )));
+                    .forEach(article -> {
+                        String articleUrl = article.stockKey() != null
+                                && quotes.stream().anyMatch(q -> q.stock().key().equals(article.stockKey()))
+                                ? stockDetailLink(article.stockKey()) : null;
+                        items.add(new NewsTickerItem(
+                                "주식 속보",
+                                article.title(),
+                                "up".equals(article.directionClass()) ? "rise" : ("down".equals(article.directionClass()) ? "fall" : "info"),
+                                articleUrl
+                        ));
+                    });
         }
         items.add(new NewsTickerItem(
                 "매물 갱신",
@@ -491,5 +539,12 @@ public class MainPageModelAssembler {
             ));
         }
         return items;
+    }
+
+    private String stockDetailLink(String stockKey) {
+        if (stockKey == null || stockKey.isBlank()) {
+            return null;
+        }
+        return "/main?view=stocks&stockKey=" + stockKey;
     }
 }

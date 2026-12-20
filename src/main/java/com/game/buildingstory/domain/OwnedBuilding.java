@@ -56,6 +56,8 @@ public class OwnedBuilding {
     private Integer reconstructionValueBonusPercent;
     private Integer reconstructionRentBonusPercent;
     private Integer reconstructionNextEventDay;
+    private String specializedBusinessType;
+    private Integer specializedStartedDay;
 
     protected OwnedBuilding() {
     }
@@ -299,7 +301,7 @@ public class OwnedBuilding {
     }
 
     public boolean canReceiveNextMonthlyRent() {
-        return occupied && (!hasActiveSpecialLease() || specialLease.getRemainingPayments() > 0);
+        return isSpecializedBusiness() || (occupied && (!hasActiveSpecialLease() || specialLease.getRemainingPayments() > 0));
     }
 
     public void offerSpecialLease(int expiresDay, long normalRent, int termMonths) {
@@ -607,5 +609,48 @@ public class OwnedBuilding {
             case "CANCELLED" -> "재개발 백지화 (" + pct + ")";
             default -> "";
         };
+    }
+
+    public String getSpecializedBusinessType() {
+        return specializedBusinessType;
+    }
+
+    public SpecializedBusinessType specializedBusiness() {
+        return SpecializedBusinessType.fromKey(specializedBusinessType);
+    }
+
+    public boolean isSpecializedBusiness() {
+        return specializedBusiness() != null;
+    }
+
+    public Integer getSpecializedStartedDay() {
+        return specializedStartedDay;
+    }
+
+    /**
+     * 일반 공실/일반 세입자 건물을 특화 운영사업 건물로 즉시 전환한다.
+     * 일반 입주/퇴거/보증금 이벤트와 충돌하지 않도록 occupied=false로 정리하고
+     * 전용 isSpecializedBusiness() 상태로 수익·노후화만 독립 처리한다.
+     */
+    public void convertToSpecializedBusiness(SpecializedBusinessType type, int elapsedDays) {
+        if (type == null) {
+            throw new IllegalArgumentException("특화 운영사업 유형이 올바르지 않습니다.");
+        }
+        this.specializedBusinessType = type.name();
+        this.specializedStartedDay = elapsedDays;
+        this.occupied = false;
+        this.depositMode = false;
+        this.heldDepositAmount = 0L;
+        this.moveOutNoticeDaysLeft = null;
+        this.tenantMoveInDayCount = null;
+        this.rentAdjustmentPercent = 0;
+        this.tenantContractRentPercent = 0;
+    }
+
+    /** 특화 운영사업을 종료하고 일반 임대(공실) 상태로 복귀한다. */
+    public void revertToGeneralLease() {
+        this.specializedBusinessType = null;
+        this.specializedStartedDay = null;
+        this.occupied = false;
     }
 }

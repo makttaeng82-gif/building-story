@@ -28,19 +28,28 @@ public class CompanyPhoneService {
     private final NetWorthService netWorthService;
     private final CompanyServiceIncidentService incidentService;
     private final CompanyDilemmaService dilemmaService;
+    private final PersonalCreditService personalCreditService;
 
     @org.springframework.beans.factory.annotation.Autowired
     public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
                                CompanyServiceIncidentService incidentService,
-                               CompanyDilemmaService dilemmaService) {
+                               CompanyDilemmaService dilemmaService,
+                               PersonalCreditService personalCreditService) {
         this.moneyText = moneyText;
         this.netWorthService = netWorthService;
         this.incidentService = incidentService;
         this.dilemmaService = dilemmaService;
+        this.personalCreditService = personalCreditService;
+    }
+
+    public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
+                               CompanyServiceIncidentService incidentService,
+                               CompanyDilemmaService dilemmaService) {
+        this(moneyText, netWorthService, incidentService, dilemmaService, null);
     }
 
     public CompanyPhoneService(MoneyText moneyText) {
-        this(moneyText, null, null, null);
+        this(moneyText, null, null, null, null);
     }
 
     public record ChatMessage(
@@ -85,7 +94,24 @@ public class CompanyPhoneService {
             String text,
             String appLabel,
             String targetApp,
-            String targetTab
+            String targetTab,
+            String notifyKey
+    ) {
+        public HomeBriefingItem(String text, String appLabel, String targetApp, String targetTab) {
+            this(text, appLabel, targetApp, targetTab, "");
+        }
+    }
+
+    public record ProactiveReportItem(
+            String key,
+            String secretaryKey,
+            String secretaryName,
+            String role,
+            String message,
+            String actionLabel,
+            String actionKind,
+            String actionTarget,
+            String city
     ) {}
 
     public record WalletItem(
@@ -139,8 +165,14 @@ public class CompanyPhoneService {
             String city,
             String status,
             String detail,
-            String href
-    ) {}
+            String href,
+            Long buildingId,
+            String deepLinkKind
+    ) {
+        public RealEstateBuildingItem(String name, String city, String status, String detail, String href) {
+            this(name, city, status, detail, href, null, "DETAIL");
+        }
+    }
 
     public record RealEstateSummary(
             int ownedCount,
@@ -149,8 +181,23 @@ public class CompanyPhoneService {
             int repairCount,
             int specialLeaseCount,
             String monthlyRentText,
-            List<RealEstateBuildingItem> buildings
-    ) {}
+            List<RealEstateBuildingItem> buildings,
+            int totalSpecializedCount,
+            int currentCitySpecializedCount,
+            String specializedQuotaSummary
+    ) {
+        public RealEstateSummary(
+                int ownedCount,
+                int occupiedCount,
+                int vacantCount,
+                int repairCount,
+                int specialLeaseCount,
+                String monthlyRentText,
+                List<RealEstateBuildingItem> buildings
+        ) {
+            this(ownedCount, occupiedCount, vacantCount, repairCount, specialLeaseCount, monthlyRentText, buildings, 0, 0, "");
+        }
+    }
 
     public record CompanySummary(
             boolean operational,
@@ -201,8 +248,30 @@ public class CompanyPhoneService {
             CompanySecretaryAdvisorService.Context companyCtx,
             int precomputedCompanyMaxHire,
             Map<String, String> avatarBySecKey,
-            Map<String, String> nameBySecKey
-    ) {}
+            Map<String, String> nameBySecKey,
+            PersonalCreditService.CreditSnapshot personalCredit
+    ) {
+        public UniversalInput(
+                Player player,
+                String viewMode,
+                boolean stockUnlocked,
+                boolean companyUnlocked,
+                List<OwnedBuilding> allOwnedBuildings,
+                List<Loan> loans,
+                long totalMonthlyRent,
+                List<OwnedSecretary> ownedSecretaries,
+                List<MainPageModelAssembler.NewsTickerItem> newsTickerItems,
+                List<ImportantSchedule.Item> importantScheduleItems,
+                CompanySecretaryAdvisorService.Context companyCtx,
+                int precomputedCompanyMaxHire,
+                Map<String, String> avatarBySecKey,
+                Map<String, String> nameBySecKey
+        ) {
+            this(player, viewMode, stockUnlocked, companyUnlocked, allOwnedBuildings, loans, totalMonthlyRent,
+                    ownedSecretaries, newsTickerItems, importantScheduleItems, companyCtx, precomputedCompanyMaxHire,
+                    avatarBySecKey, nameBySecKey, null);
+        }
+    }
 
     public record PhoneView(
             String clockText,
@@ -238,7 +307,10 @@ public class CompanyPhoneService {
             RealEstateSummary realEstateSummary,
             CompanySummary companySummary,
             String diagnosisSummary,
-            String diagnosisTarget
+            String diagnosisTarget,
+            List<ProactiveReportItem> proactiveReports,
+            String creditSummaryText,
+            String specializedSummaryText
     ) {}
 
     public PhoneView buildUniversalPhoneView(UniversalInput in) {
@@ -294,7 +366,17 @@ public class CompanyPhoneService {
                 : (memberCount > 0 ? "부동산·투자 단체방 (" + memberCount + ")" : "비서실 단체방");
 
         // 1) 알림함 분류 (부동산 / 주식 / 기업)
+        // 비서가 1명 이상이면 신용등급 상승·특화운영 보너스는 이중 확인을 피하기 위해 1:1 문자로만 안내한다.
+        // 비서가 0명인 경우에만 알림함에 시스템 폴백으로 표시한다.
         List<AlertItem> realEstateAlerts = new ArrayList<>();
+        if (memberCount == 0) {
+            if (p.getPendingCreditGradeNotice() != null && !p.getPendingCreditGradeNotice().isBlank()) {
+                realEstateAlerts.add(new AlertItem("개인 신용등급", p.getPendingCreditGradeNotice(), "good", "/main?view=city#loan-panel", null, true));
+            }
+            if (p.getPendingSpecializedEventNotice() != null && !p.getPendingSpecializedEventNotice().isBlank()) {
+                realEstateAlerts.add(new AlertItem("특화운영 보너스", p.getPendingSpecializedEventNotice(), "good", "/main?view=city", null, false));
+            }
+        }
         List<AlertItem> stockAlerts = new ArrayList<>();
         classifyTickerAlerts(in.newsTickerItems(), realEstateAlerts, stockAlerts);
 
@@ -302,7 +384,7 @@ public class CompanyPhoneService {
                 hired, roleBySecKey, av, nm, company,
                 companyOp ? company.getMarketMonthsProcessed() : 0
         );
-        RealEstateSummary realEstateSummary = buildRealEstateSummary(p, in.allOwnedBuildings(), in.totalMonthlyRent());
+        RealEstateSummary realEstateSummary = buildRealEstateSummary(p, in.allOwnedBuildings(), in.loans(), in.totalMonthlyRent());
         CompanySummary companySummary = buildCompanySummary(company, companyOp);
 
         // 2) 기업 빠른 결재함 (추가 SQL 0건!)
@@ -344,8 +426,24 @@ public class CompanyPhoneService {
                 : buildPreCompanyShowcases(p, in.allOwnedBuildings(), hired, in.stockUnlocked(), personalNetWorth);
 
         // 5) 원터치 자산 지갑 (개인 순자산은 공통 NetWorthService 산식, 법인 현금은 별도 표시)
+        PersonalCreditService.CreditSnapshot effectiveCredit = in.personalCredit();
+        if (effectiveCredit == null && personalCreditService != null) {
+            long estGrossRent = in.totalMonthlyRent();
+            if (estGrossRent <= 0L && in.allOwnedBuildings() != null) {
+                for (OwnedBuilding b : in.allOwnedBuildings()) {
+                    if (b.isSpecializedBusiness()) {
+                        estGrossRent += b.specializedBusiness().applyRentMultiplier(b.getMonthlyRent());
+                    } else if (b.isOccupied()) {
+                        estGrossRent += b.getMonthlyRent();
+                    }
+                }
+            }
+            long estNetRent = Math.max(0L, estGrossRent - com.game.buildingstory.domain.EconomyBalanceRules.rentOperatingCost(estGrossRent));
+            effectiveCredit = personalCreditService.evaluate(p, in.allOwnedBuildings(), in.loans(), personalNetWorth, estNetRent);
+        }
         List<WalletItem> walletItems = buildWalletItems(p, in.allOwnedBuildings(), in.totalMonthlyRent(),
-                personalNetWorth, stockAssets, pendingSubscriptionAssets, company, in.stockUnlocked(), in.companyUnlocked());
+                personalNetWorth, stockAssets, pendingSubscriptionAssets, company, in.stockUnlocked(), in.companyUnlocked(),
+                effectiveCredit);
 
         // 6) 자산·상장 연동 스마트폰 케이스 스킨
         boolean listed = companyOp && in.companyCtx().agmSchedule() != null
@@ -370,16 +468,18 @@ public class CompanyPhoneService {
         CalendarView calendar = buildCalendarView(p, companyOp, hasStaffPayroll, in.companyCtx(), in.loans(), in.importantScheduleItems());
 
         // 8) 실용 퀵 질문용 실제 수치 브리핑
-        long vacantCount = in.allOwnedBuildings().stream().filter(b -> !b.isOccupied()).count();
+        long vacantCount = in.allOwnedBuildings().stream().filter(b -> !b.isOccupied() && !b.isSpecializedBusiness()).count();
         long repairCount = in.allOwnedBuildings().stream().filter(OwnedBuilding::isRepairRequested).count();
         String urgentReportText = buildUrgentReportText(companyOp, in.companyCtx(), approvals, vacantCount, repairCount,
                 realEstateAlerts.size(), stockAlerts.size());
         String assetSummaryText = buildAssetSummaryText(p, in.allOwnedBuildings().size(), in.totalMonthlyRent(),
                 personalNetWorth, stockAssets, pendingSubscriptionAssets, company);
 
-        // 8) 홈 화면 "오늘" 브리핑 위젯 + 닫힌 상태 미니 푸시 프리뷰
+        // 8) 홈 화면 "오늘" 브리핑 위젯 + 비서 능동 보고 + 닫힌 상태 미니 푸시 프리뷰
+        List<ProactiveReportItem> proactiveReports = buildProactiveReports(
+                p, companyOp, in.companyCtx(), in.allOwnedBuildings(), in.loans(), effectiveCredit, hired, roleBySecKey, nm);
         List<HomeBriefingItem> todayBriefings = buildTodayBriefings(
-                companyOp, memberCount, chatTitle, approvals, realEstateAlerts, stockAlerts, interview, p);
+                companyOp, memberCount, chatTitle, approvals, realEstateAlerts, stockAlerts, interview, p, proactiveReports);
 
         String pushTitle = null;
         String pushSub = null;
@@ -404,6 +504,8 @@ public class CompanyPhoneService {
                 + Math.min(3, realEstateAlerts.size() + stockAlerts.size());
 
         String[] phoneDiagnosis = buildCompanyDiagnosisForPhone(companyOp, in.companyCtx());
+        String creditSummaryText = buildCreditSummaryText(effectiveCredit);
+        String specializedSummaryText = realEstateSummary.specializedQuotaSummary();
         return new PhoneView(
                 clockText,
                 dateWeatherText,
@@ -438,7 +540,10 @@ public class CompanyPhoneService {
                 realEstateSummary,
                 companySummary,
                 phoneDiagnosis[0],
-                phoneDiagnosis[1]
+                phoneDiagnosis[1],
+                proactiveReports,
+                creditSummaryText,
+                specializedSummaryText
         );
     }
 
@@ -538,28 +643,80 @@ public class CompanyPhoneService {
     private RealEstateSummary buildRealEstateSummary(
             Player player,
             List<OwnedBuilding> buildings,
+            List<Loan> loans,
             long monthlyRent
     ) {
+        java.util.Set<Long> mortgageBuildingIds = new java.util.HashSet<>();
+        if (loans != null) {
+            for (Loan loan : loans) {
+                if (loan.getBuilding() != null && loan.getBuilding().getId() != null) {
+                    mortgageBuildingIds.add(loan.getBuilding().getId());
+                }
+            }
+        }
         int occupied = 0;
         int vacant = 0;
         int repair = 0;
         int specialLease = 0;
+        int totalSpec = 0;
+        int curCitySpec = 0;
+        Map<String, Long> specCountByCity = new java.util.HashMap<>();
+        Map<com.game.buildingstory.domain.SpecializedBusinessType, Integer> specCountByType = new java.util.EnumMap<>(com.game.buildingstory.domain.SpecializedBusinessType.class);
+        for (OwnedBuilding b : buildings == null ? List.<OwnedBuilding>of() : buildings) {
+            if (b.isSpecializedBusiness()) {
+                totalSpec++;
+                if (player.getCurrentCity() != null && player.getCurrentCity().equals(b.getCity())) {
+                    curCitySpec++;
+                }
+                specCountByCity.merge(b.getCity(), 1L, Long::sum);
+                specCountByType.merge(b.specializedBusiness(), 1, Integer::sum);
+            }
+        }
+        List<String> typeParts = new ArrayList<>();
+        for (var st : com.game.buildingstory.domain.SpecializedBusinessType.values()) {
+            int cnt = specCountByType.getOrDefault(st, 0);
+            if (cnt > 0) {
+                typeParts.add(st.getIcon() + st.getDisplayName() + " " + cnt + "/2");
+            }
+        }
+        String quotaSummary = (player.getCurrentCity() != null ? player.getCurrentCity() + " " + curCitySpec + "/2 · " : "")
+                + "전국 " + totalSpec + "/12"
+                + (typeParts.isEmpty() ? "" : " (" + String.join(" · ", typeParts) + ")");
         List<RealEstateBuildingItem> rows = new ArrayList<>();
         for (OwnedBuilding building : buildings == null ? List.<OwnedBuilding>of() : buildings) {
             boolean hasRepair = building.isRepairRequested();
             boolean hasSpecial = building.hasSpecialLeaseOffer(player.getElapsedDays());
-            if (building.isOccupied()) occupied++; else vacant++;
+            boolean isSpec = building.isSpecializedBusiness();
+            boolean isMortgage = building.getId() != null && mortgageBuildingIds.contains(building.getId());
+            if (isSpec || building.isOccupied()) occupied++; else vacant++;
             if (hasRepair) repair++;
             if (hasSpecial) specialLease++;
-            String status = hasRepair ? "수리 요청" : !building.isOccupied() ? "공실" : hasSpecial ? "특별임대 제안" : "임대 중";
-            String detail = "월세 " + moneyText.format(building.getMonthlyRent())
+            String status = hasRepair ? "수리 요청"
+                    : isSpec ? building.specializedBusiness().getIcon() + " " + building.specializedBusiness().getDisplayName()
+                    : !building.isOccupied() ? "공실"
+                    : hasSpecial ? "특별임대 제안" : "임대 중";
+            long displayRent = isSpec
+                    ? building.specializedBusiness().applyRentMultiplier(building.getMonthlyRent())
+                    : (building.hasActiveSpecialLease() ? building.getSpecialLease().getMonthlyRent() : building.getMonthlyRent());
+            if (specCountByCity.getOrDefault(building.getCity(), 0L) >= com.game.buildingstory.domain.SpecializedBusinessType.MAX_PER_CITY) {
+                displayRent = OwnedBuilding.roundRent(Math.round(displayRent * (100.0 + com.game.buildingstory.domain.SpecializedBusinessType.CITY_SYNERGY_BONUS_PERCENT) / 100.0));
+            }
+            String detail = (isSpec ? "특화수익 " : "월세 ") + moneyText.format(displayRent)
+                    + (isMortgage ? " · 🏦 담보" : "")
                     + (hasRepair ? " · 방치 " + building.getRepairNeglectedMonths() + "개월" : "");
+            String deepLinkKind = hasRepair ? "REPAIR"
+                    : hasSpecial ? "SPECIAL_LEASE"
+                    : isSpec ? "SPECIALIZED"
+                    : isMortgage ? "MORTGAGE"
+                    : "DETAIL";
             rows.add(new RealEstateBuildingItem(
                     building.getName(),
                     building.getCity(),
                     status,
                     detail,
-                    "/main?view=city"
+                    "/main?view=city",
+                    building.getId(),
+                    deepLinkKind
             ));
         }
         rows.sort(java.util.Comparator.comparingInt((RealEstateBuildingItem item) ->
@@ -576,7 +733,10 @@ public class CompanyPhoneService {
                 repair,
                 specialLease,
                 moneyText.format(monthlyRent),
-                List.copyOf(rows)
+                List.copyOf(rows),
+                totalSpec,
+                curCitySpec,
+                quotaSummary
         );
     }
 
@@ -630,26 +790,50 @@ public class CompanyPhoneService {
             List<AlertItem> realEstateAlerts,
             List<AlertItem> stockAlerts,
             PressInterviewView interview,
-            Player p
+            Player p,
+            List<ProactiveReportItem> proactiveReports
     ) {
         List<HomeBriefingItem> list = new ArrayList<>();
+        if (memberCount > 0 && proactiveReports != null && !proactiveReports.isEmpty()) {
+            List<String> distinctSenders = proactiveReports.stream()
+                    .map(ProactiveReportItem::secretaryName)
+                    .filter(n -> n != null && !n.isBlank())
+                    .distinct()
+                    .toList();
+            String msgLabel = distinctSenders.isEmpty()
+                    ? chatTitle + " 새 메시지"
+                    : (distinctSenders.size() == 1
+                        ? distinctSenders.get(0) + " 새 메시지"
+                        : distinctSenders.get(0) + " 외 " + (distinctSenders.size() - 1) + "명 새 메시지");
+            list.add(new HomeBriefingItem(msgLabel, "문자", "chat", "", "chat-unread-brief"));
+        }
         if (!approvals.isEmpty()) {
-            list.add(new HomeBriefingItem(approvals.get(0).title(), "알림함", "approvals", "company"));
+            var first = approvals.get(0);
+            String key = first.badge() + "|" + first.title() + "||" + (first.actionUrl() == null ? "" : first.actionUrl());
+            list.add(new HomeBriefingItem(first.title(), "알림함", "approvals", "company", key));
         }
         if (!stockAlerts.isEmpty()) {
-            list.add(new HomeBriefingItem(stockAlerts.get(0).title(), "주식", "approvals", "stock"));
+            var first = stockAlerts.get(0);
+            String key = first.badge() + "|" + first.title() + "|" + (first.href() == null ? "" : first.href()) + "|";
+            list.add(new HomeBriefingItem(first.title(), "주식", "approvals", "stock", key));
         }
+        boolean hasMarketRefreshInRealEstate = false;
         if (!realEstateAlerts.isEmpty()) {
-            list.add(new HomeBriefingItem(realEstateAlerts.get(0).title(), "부동산", "approvals", "realestate"));
+            var first = realEstateAlerts.get(0);
+            String link = first.city() != null ? "" : (first.href() == null ? "" : first.href());
+            String action = first.city() != null ? "/city" : "";
+            String key = first.badge() + "|" + first.title() + "|" + link + "|" + action;
+            list.add(new HomeBriefingItem(first.title(), "부동산", "approvals", "realestate", key));
+            hasMarketRefreshInRealEstate = first.title() != null && first.title().contains("매물 갱신");
         }
         if (companyOp && interview.available()) {
-            list.add(new HomeBriefingItem("기자 긴급 인터뷰 질의 도착", "인터뷰", "interview", ""));
+            list.add(new HomeBriefingItem("기자 긴급 인터뷰 질의 도착", "인터뷰", "interview", "", ""));
         }
-        if (memberCount > 0) {
-            list.add(new HomeBriefingItem(chatTitle + " 새 메시지 도착", "메시지", "chat", ""));
+        if (memberCount > 0 && (proactiveReports == null || proactiveReports.isEmpty())) {
+            list.add(new HomeBriefingItem(chatTitle + " 새 메시지", "문자", "chat", "", "chat-unread-brief"));
         }
-        if (list.size() < 4) {
-            list.add(new HomeBriefingItem("매물 시장 갱신 " + p.ddayText(p.offerRefreshDday()), "캘린더", "calendar", ""));
+        if (list.size() < 4 && !hasMarketRefreshInRealEstate) {
+            list.add(new HomeBriefingItem("매물 시장 갱신 " + p.ddayText(p.offerRefreshDday()), "캘린더", "calendar", "", ""));
         }
         return list.size() > 4 ? list.subList(0, 4) : list;
     }
@@ -850,7 +1034,8 @@ public class CompanyPhoneService {
             long pendingSubscriptionAssets,
             PlayerCompany company,
             boolean stockUnlocked,
-            boolean companyUnlocked
+            boolean companyUnlocked,
+            PersonalCreditService.CreditSnapshot personalCredit
     ) {
         List<WalletItem> list = new ArrayList<>();
         list.add(new WalletItem("개인 순자산", moneyText.format(personalNetWorth),
@@ -859,6 +1044,18 @@ public class CompanyPhoneService {
                 "현재 도시: " + p.getCurrentCity() + " · 보유 건물 " + buildings.size() + "채", "/main?view=city"));
         list.add(new WalletItem("월세 합계", moneyText.format(totalMonthlyRent),
                 "운영비 차감 전 기준 · 부동산 화면 이동", "/main?view=city"));
+        if (personalCredit != null) {
+            list.add(new WalletItem("개인 신용등급", personalCredit.grade().name() + " · " + personalCredit.grade().rateText(),
+                    "담보 LTV " + personalCredit.grade().getLtvPercent() + "% · 현재 LTV "
+                            + String.format(java.util.Locale.ROOT, "%.1f%%", personalCredit.ltvPercent()),
+                    "/main?view=city#loan-panel"));
+            list.add(new WalletItem("추가 담보대출 가능액", moneyText.format(personalCredit.availableTotalLimit()),
+                    "총 한도 " + moneyText.format(personalCredit.totalLimit())
+                            + (personalCredit.refinancableLoanCount() > 0
+                                ? " · 갈아타기 " + personalCredit.refinancableLoanCount() + "건 가능"
+                                : " · 은행 탭에서 관리"),
+                    "/main?view=city#loan-panel"));
+        }
         if (stockUnlocked) {
             list.add(new WalletItem("증권 예수금", moneyText.format(p.getSecuritiesCash()),
                     "주식시장 시세·보유종목 바로가기", "/main?view=stocks"));
@@ -876,6 +1073,160 @@ public class CompanyPhoneService {
                     "/main?view=company"));
         }
         return list;
+    }
+
+    private String buildCreditSummaryText(PersonalCreditService.CreditSnapshot credit) {
+        if (credit == null) {
+            return "";
+        }
+        String base = "개인 신용 " + credit.grade().name() + "(" + credit.grade().rateText()
+                + ", 추가한도 " + moneyText.format(credit.availableTotalLimit()) + ")";
+        if (credit.refinancableLoanCount() > 0 && credit.refinancableMonthlySavings() > 0L) {
+            base += " · 일괄 갈아타기 " + credit.refinancableLoanCount() + "건(월 -"
+                    + moneyText.format(credit.refinancableMonthlySavings()) + ")";
+        }
+        return base;
+    }
+
+    private List<ProactiveReportItem> buildProactiveReports(
+            Player p,
+            boolean companyOp,
+            CompanySecretaryAdvisorService.Context companyCtx,
+            List<OwnedBuilding> buildings,
+            List<Loan> loans,
+            PersonalCreditService.CreditSnapshot credit,
+            List<OwnedSecretary> hired,
+            Map<String, String> roleBySecKey,
+            Map<String, String> nm
+    ) {
+        if (hired == null || hired.isEmpty()) {
+            return List.of();
+        }
+        java.util.Set<Long> mortgageBuildingIds = new java.util.HashSet<>();
+        if (loans != null) {
+            for (Loan loan : loans) {
+                if (loan.getBuilding() != null && loan.getBuilding().getId() != null) {
+                    mortgageBuildingIds.add(loan.getBuilding().getId());
+                }
+            }
+        }
+        List<ProactiveReportItem> items = new ArrayList<>();
+        String honorific = companyOp ? "대표님" : "사장님";
+        OwnedSecretary leadSec = hired.get(0);
+        String leadKey = leadSec.getSecretaryKey();
+        String leadName = nm.getOrDefault(leadKey, leadKey);
+        String leadRole = roleBySecKey.getOrDefault(leadKey, "전담비서");
+
+        // 1) 신용등급 상승 톡 -> 실제 비서 1:1 DM 연동
+        if (p.getPendingCreditGradeNotice() != null && !p.getPendingCreditGradeNotice().isBlank()) {
+            items.add(new ProactiveReportItem(
+                    "credit-up|" + p.getHighestNotifiedCreditGrade() + "|" + p.getPendingCreditGradeNotice().hashCode(),
+                    leadKey, leadName, leadRole,
+                    p.getPendingCreditGradeNotice(),
+                    "은행 이동 →", "href", "/main?view=city#loan-panel", p.getCurrentCity()
+            ));
+        }
+
+        // 2) 특화사업 보너스 톡 -> 실제 비서 1:1 DM 연동
+        if (p.getPendingSpecializedEventNotice() != null && !p.getPendingSpecializedEventNotice().isBlank()) {
+            items.add(new ProactiveReportItem(
+                    "spec-bonus|" + p.getLastSpecializedEventMonth() + "|" + p.getPendingSpecializedEventNotice().hashCode(),
+                    leadKey, leadName, leadRole,
+                    p.getPendingSpecializedEventNotice(),
+                    "내 건물 확인 →", "app", "realestate", p.getCurrentCity()
+            ));
+        }
+
+        // 3) 능동 보고 A — 부동산 시너지 직전(1/2채 보유 + 실제 전환 가능한 일반 건물 및 가용 업종 존재 도시)
+        if (buildings != null && !buildings.isEmpty()) {
+            Map<com.game.buildingstory.domain.SpecializedBusinessType, Integer> globalTypeCounts =
+                    new java.util.EnumMap<>(com.game.buildingstory.domain.SpecializedBusinessType.class);
+            Map<String, List<OwnedBuilding>> byCity = new java.util.LinkedHashMap<>();
+            for (OwnedBuilding b : buildings) {
+                byCity.computeIfAbsent(b.getCity(), k -> new ArrayList<>()).add(b);
+                if (b.isSpecializedBusiness()) {
+                    globalTypeCounts.merge(b.specializedBusiness(), 1, Integer::sum);
+                }
+            }
+            for (var entry : byCity.entrySet()) {
+                String city = entry.getKey();
+                List<OwnedBuilding> list = entry.getValue();
+                long specCnt = list.stream().filter(OwnedBuilding::isSpecializedBusiness).count();
+                if (specCnt != 1L) continue;
+                var existingCityType = list.stream()
+                        .filter(OwnedBuilding::isSpecializedBusiness)
+                        .map(OwnedBuilding::specializedBusiness)
+                        .findFirst().orElse(null);
+                boolean hasAvailableType = false;
+                for (var st : com.game.buildingstory.domain.SpecializedBusinessType.values()) {
+                    if (st != existingCityType
+                            && globalTypeCounts.getOrDefault(st, 0) < com.game.buildingstory.domain.SpecializedBusinessType.MAX_GLOBAL_PER_TYPE) {
+                        hasAvailableType = true;
+                        break;
+                    }
+                }
+                OwnedBuilding candidate = list.stream()
+                        .filter(b -> !b.isSpecializedBusiness()
+                                && (b.getId() == null || !mortgageBuildingIds.contains(b.getId()))
+                                && !b.isProtectedTenant()
+                                && !b.isSecretaryResident()
+                                && !b.hasActiveSpecialLease()
+                                && !b.hasSpecialLeaseOffer(p.getElapsedDays())
+                                && !b.isReconstructionActive())
+                        .findFirst().orElse(null);
+                if (hasAvailableType && candidate != null) {
+                    long cityGrossBase = list.stream()
+                            .mapToLong(b -> b.isSpecializedBusiness()
+                                    ? b.specializedBusiness().applyRentMultiplier(b.getMonthlyRent())
+                                    : b.getMonthlyRent())
+                            .sum();
+                    long synergyNetGain = Math.max(1L, Math.round(cityGrossBase * 0.10 * 0.90));
+                    OwnedSecretary citySec = hired.stream()
+                            .filter(s -> city.equals(s.getAssignedCity()))
+                            .findFirst().orElse(leadSec);
+                    String cKey = citySec.getSecretaryKey();
+                    items.add(new ProactiveReportItem(
+                            "proactive-synergy|" + city + "|" + candidate.getId(),
+                            cKey, nm.getOrDefault(cKey, cKey), roleBySecKey.getOrDefault(cKey, city + " 담당"),
+                            honorific + ", " + city + "에 특화사업 1채만 더 전환하시면 상권 시너지(+10%)가 발동해 이 도시 예상 월 순수익이 약 +"
+                                    + moneyText.format(synergyNetGain) + " 이상 늘어납니다!",
+                            city + " 건물 확인 →", "city", city, city
+                    ));
+                    break;
+                }
+            }
+        }
+
+        // 4) 능동 보고 B — 자산관리: 일괄 우대금리 갈아타기 절감 기회
+        if (credit != null && credit.refinancableLoanCount() > 0 && credit.refinancableMonthlySavings() > 0L) {
+            OwnedSecretary finSec = hired.stream()
+                    .filter(s -> "secretary-2".equals(s.getSecretaryKey()) || "secretary-6".equals(s.getSecretaryKey()))
+                    .findFirst().orElse(leadSec);
+            String fKey = finSec.getSecretaryKey();
+            items.add(new ProactiveReportItem(
+                    "proactive-refi|" + credit.grade().name() + "|" + credit.refinancableLoanCount() + "|" + credit.refinancableMonthlySavings(),
+                    fKey, nm.getOrDefault(fKey, fKey), roleBySecKey.getOrDefault(fKey, "자산관리"),
+                    honorific + ", 개인 신용등급(" + credit.grade().name() + " · " + credit.grade().rateText()
+                            + ")으로 기존 대출 " + credit.refinancableLoanCount() + "건을 일괄 갈아타기하시면 월 이자 "
+                            + moneyText.format(credit.refinancableMonthlySavings()) + "을 아낄 수 있어요!",
+                    "은행 이동 →", "href", "/main?view=city#loan-panel", p.getCurrentCity()
+            ));
+        }
+
+        // 5) 능동 보고 C — 기업: 서비스운영팀 처리한도 병목
+        if (companyOp && companyCtx != null && companyCtx.operationsBottlenecked()) {
+            OwnedSecretary opsSec = hired.stream()
+                    .filter(s -> "secretary-4".equals(s.getSecretaryKey()) || "secretary-6".equals(s.getSecretaryKey()))
+                    .findFirst().orElse(leadSec);
+            String oKey = opsSec.getSecretaryKey();
+            items.add(new ProactiveReportItem(
+                    "proactive-ops-bottleneck|" + companyCtx.company().getMarketMonthsProcessed(),
+                    oKey, nm.getOrDefault(oKey, oKey), roleBySecKey.getOrDefault(oKey, "서비스운영"),
+                    "대표님, 현재 서비스운영팀의 처리한도가 병목입니다. 클라우드를 증설해도 당장 처리 가능한 용량은 늘어나지 않으니 운영팀 증원이나 조직 자동화를 먼저 검토해 주세요.",
+                    "운영팀 확인 →", "companyNav", "operations", null
+            ));
+        }
+        return items;
     }
 
     private String buildUrgentReportText(
@@ -1008,7 +1359,7 @@ public class CompanyPhoneService {
             List<OwnedBuilding> cityBuildings = in.allOwnedBuildings().stream()
                     .filter(b -> city.equals(b.getCity()))
                     .toList();
-            long cityVacant = cityBuildings.stream().filter(b -> !b.isOccupied()).count();
+            long cityVacant = cityBuildings.stream().filter(b -> !b.isOccupied() && !b.isSpecializedBusiness()).count();
             long cityRepair = cityBuildings.stream().filter(OwnedBuilding::isRepairRequested).count();
             boolean citySpecialLease = cityBuildings.stream().anyMatch(b -> b.hasSpecialLeaseOffer(p.getElapsedDays()));
 

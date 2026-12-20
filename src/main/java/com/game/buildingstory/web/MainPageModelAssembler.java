@@ -301,8 +301,37 @@ public class MainPageModelAssembler {
         model.addAttribute("loanPrincipal", loans.stream().mapToLong(Loan::getPrincipal).sum());
         model.addAttribute("loanMonthlyPayment", loans.stream().mapToLong(Loan::getMonthlyPayment).sum());
         model.addAttribute("loanRemainingRepayment", loans.stream().mapToLong(Loan::remainingRepayment).sum());
-        model.addAttribute("loanLimit", cityView ? gameService.loanLimit(player) : 0L);
-        model.addAttribute("availableLoanLimit", cityView ? gameService.availableLoanLimit(player) : 0L);
+        var specializedSlots = gameService.specializedBusinessSlots(allOwnedBuildings);
+        model.addAttribute("specializedSlots", specializedSlots);
+        model.addAttribute("specializedTypes", com.game.buildingstory.domain.SpecializedBusinessType.values());
+        model.addAttribute("cityHasSpecializedSynergy", specializedSlots.hasCitySynergy(player.getCurrentCity()));
+        model.addAttribute("mortgageLoans", loans.stream().filter(Loan::isMortgage).toList());
+        model.addAttribute("generalLoans", loans.stream().filter(l -> !l.isMortgage()).toList());
+
+        long phoneMonthlyRentVal = model.getAttribute("totalMonthlyRent") instanceof Long v ? v : 0L;
+        if (cityView) {
+            long estNetRent = Math.max(0L, phoneMonthlyRentVal - com.game.buildingstory.domain.EconomyBalanceRules.rentOperatingCost(phoneMonthlyRentVal));
+            var personalCredit = gameService.personalCreditSnapshot(player, allOwnedBuildings, loans, estNetRent);
+            model.addAttribute("personalCredit", personalCredit);
+            model.addAttribute("loanLimit", personalCredit.totalLimit());
+            model.addAttribute("availableLoanLimit", personalCredit.availableTotalLimit());
+            java.util.Map<Long, Long> addMortgageByBuildingId = new java.util.HashMap<>();
+            for (var b : buildings) {
+                if (b.isSpecializedBusiness()) {
+                    addMortgageByBuildingId.put(b.getId(), 0L);
+                    continue;
+                }
+                long mv = gameService.currentBuildingValue(player, b);
+                long existing = loanDebtByBuildingId.getOrDefault(b.getId(), 0L);
+                addMortgageByBuildingId.put(b.getId(), personalCredit.additionalLimitForBuilding(mv, existing));
+            }
+            model.addAttribute("additionalMortgageLimitByBuildingId", addMortgageByBuildingId);
+        } else {
+            model.addAttribute("personalCredit", null);
+            model.addAttribute("loanLimit", 0L);
+            model.addAttribute("availableLoanLimit", 0L);
+            model.addAttribute("additionalMortgageLimitByBuildingId", java.util.Map.of());
+        }
         model.addAttribute("activeEvent", cityView ? gameService.activeEvent(playerId).orElse(null) : null);
         // 주식·기업 화면에서는 도시 이벤트처럼 경매 모달도 미룬다.
         var activeAuction = cityView ? gameService.activeAuction(player).orElse(null) : null;
@@ -344,6 +373,11 @@ public class MainPageModelAssembler {
             nameBySecKey.put(pres.key(), pres.name());
         }
         long phoneMonthlyRent = model.getAttribute("totalMonthlyRent") instanceof Long v ? v : 0L;
+        var phonePersonalCredit = (com.game.buildingstory.service.PersonalCreditService.CreditSnapshot) model.getAttribute("personalCredit");
+        if (phonePersonalCredit == null && !companyView) {
+            long estNet = Math.max(0L, phoneMonthlyRent - com.game.buildingstory.domain.EconomyBalanceRules.rentOperatingCost(phoneMonthlyRent));
+            phonePersonalCredit = gameService.personalCreditSnapshot(player, allOwnedBuildings, loans, estNet);
+        }
         var gamePhone = companyPhoneService.buildUniversalPhoneView(
                 new com.game.buildingstory.service.CompanyPhoneService.UniversalInput(
                         player,
@@ -359,7 +393,8 @@ public class MainPageModelAssembler {
                         phoneCompanyCtx,
                         phoneMaxHire,
                         avatarBySecKey,
-                        nameBySecKey
+                        nameBySecKey,
+                        phonePersonalCredit
                 ));
         model.addAttribute("gamePhone", gamePhone);
     }

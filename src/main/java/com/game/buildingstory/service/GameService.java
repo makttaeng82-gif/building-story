@@ -60,6 +60,8 @@ public class GameService {
     private final CityMarketIndexService cityMarketIndexService;
     private final NetWorthService netWorthService;
     private final DailyGameOrchestrator dailyGameOrchestrator;
+    private final PersonalCreditService personalCreditService;
+    private final SpecializedBusinessService specializedBusinessService;
 
     public GameService(
             PlayerRepository playerRepository,
@@ -83,7 +85,9 @@ public class GameService {
             CompanyAccessService companyAccessService,
             CityMarketIndexService cityMarketIndexService,
             NetWorthService netWorthService,
-            DailyGameOrchestrator dailyGameOrchestrator
+            DailyGameOrchestrator dailyGameOrchestrator,
+            PersonalCreditService personalCreditService,
+            SpecializedBusinessService specializedBusinessService
     ) {
         this.playerRepository = playerRepository;
         this.ownedBuildingRepository = ownedBuildingRepository;
@@ -107,6 +111,8 @@ public class GameService {
         this.cityMarketIndexService = cityMarketIndexService;
         this.netWorthService = netWorthService;
         this.dailyGameOrchestrator = dailyGameOrchestrator;
+        this.personalCreditService = personalCreditService;
+        this.specializedBusinessService = specializedBusinessService;
     }
 
     @Transactional(readOnly = true)
@@ -219,7 +225,16 @@ public class GameService {
 
     @Transactional
     public String buyOffer(long playerId, long offerId, boolean loanPurchase) {
-        return buildingTradeService.buyOffer(playerId, offerId, loanPurchase);
+        long monthlyNetRent = 0L;
+        if (loanPurchase) {
+            Player player = playerRepository.findById(playerId).orElseThrow();
+            monthlyNetRent = settlementService.currentRentEstimate(player).net();
+        }
+        String result = buildingTradeService.buyOffer(playerId, offerId, loanPurchase, monthlyNetRent);
+        if (result != null && result.contains("완료")) {
+            syncPersonalCreditUpgradeIfNeeded(playerId);
+        }
+        return result;
     }
 
     @Transactional
@@ -1164,7 +1179,151 @@ public class GameService {
 
     @Transactional
     public String repayLoan(long playerId, long loanId) {
-        return loanService.repayLoan(playerId, loanId);
+        String result = loanService.repayLoan(playerId, loanId);
+        if (result != null && result.contains("완료")) {
+            syncPersonalCreditUpgradeIfNeeded(playerId);
+        }
+        return result;
+    }
+
+    @Transactional
+    public String repayLoanPartial(long playerId, long loanId, long amount) {
+        String result = loanService.repayLoanPartial(playerId, loanId, amount);
+        if (result != null && result.contains("완료")) {
+            syncPersonalCreditUpgradeIfNeeded(playerId);
+        }
+        return result;
+    }
+
+    private void syncPersonalCreditUpgradeIfNeeded(long playerId) {
+        Player player = playerRepository.findById(playerId).orElse(null);
+        if (player == null) {
+            return;
+        }
+        List<OwnedBuilding> allBuildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        List<Loan> loans = loanService.loans(player);
+        long netRent = settlementService.currentRentEstimate(player, allBuildings).net();
+        long netWorthTotal = netWorthService.snapshot(player, allBuildings).total();
+        var snap = personalCreditService.evaluate(player, allBuildings, loans, netWorthTotal, netRent);
+        String leadSecName = secretaryOperationsService.ownedSecretaries(player).stream()
+                .findFirst()
+                .flatMap(sec -> secretaryCatalog.find(sec.getSecretaryKey()))
+                .map(SecretarySpec::name)
+                .orElse(null);
+        personalCreditService.syncGradeUpgradeNotification(player, snap.grade(), leadSecName, false);
+    }
+
+    @Transactional(readOnly = true)
+    public PersonalCreditService.CreditSnapshot personalCreditSnapshot(Player player) {
+        List<OwnedBuilding> allBuildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        List<Loan> loans = loanService.loans(player);
+        long netRent = settlementService.currentRentEstimate(player).net();
+        return personalCreditSnapshot(player, allBuildings, loans, netRent);
+    }
+
+    @Transactional(readOnly = true)
+    public PersonalCreditService.CreditSnapshot personalCreditSnapshot(
+            Player player,
+            List<OwnedBuilding> allBuildings,
+            List<Loan> loans,
+            long monthlyNetRentIncome
+    ) {
+        long netWorthTotal = netWorthService.snapshot(player, allBuildings).total();
+        return personalCreditService.evaluate(player, allBuildings, loans, netWorthTotal, monthlyNetRentIncome);
+    }
+
+    @Transactional(readOnly = true)
+    public SpecializedBusinessService.SlotSummary specializedBusinessSlots(List<OwnedBuilding> allBuildings) {
+        return specializedBusinessService.summarize(allBuildings);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isSpecializedBusinessUnlocked(Player player, com.game.buildingstory.domain.SpecializedBusinessType type) {
+        return specializedBusinessService.isTypeUnlocked(player, type);
+    }
+
+    @Transactional(readOnly = true)
+    public String specializedBusinessBlockReason(Player player, OwnedBuilding building) {
+        return specializedBusinessService.conversionBlockReason(player, building);
+    }
+
+    @Transactional
+    public String borrowAgainstBuilding(long playerId, long buildingId, long requestedAmount) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        List<OwnedBuilding> allBuildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        OwnedBuilding building = allBuildings.stream()
+                .filter(b -> b.getId().equals(buildingId))
+                .findFirst().orElse(null);
+        if (building == null) {
+            return "보유 중인 건물이 아닙니다";
+        }
+        if (building.isSpecializedBusiness()) {
+            return "특화 운영사업 건물은 담보로 설정할 수 없습니다";
+        }
+        List<Loan> loans = loanService.loans(player);
+        long netRent = settlementService.currentRentEstimate(player, allBuildings).net();
+        long netWorthTotal = netWorthService.snapshot(player, allBuildings).total();
+        var credit = personalCreditService.evaluate(player, allBuildings, loans, netWorthTotal, netRent);
+        long marketVal = cityMarketIndexService.marketValue(player, building);
+        long existingPrincipal = loans.stream()
+                .filter(l -> l.getBuilding() != null && l.getBuilding().getId().equals(buildingId))
+                .mapToLong(Loan::getPrincipal)
+                .sum();
+        long maxAllowed = credit.additionalLimitForBuilding(marketVal, existingPrincipal);
+        return loanService.borrowAgainstBuilding(
+                playerId, buildingId, requestedAmount, maxAllowed, credit.grade().getAnnualInterestBps());
+    }
+
+    @Transactional
+    public String refinanceLoanRate(long playerId, long loanId) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        List<OwnedBuilding> allBuildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        List<Loan> loans = loanService.loans(player);
+        long netRent = settlementService.currentRentEstimate(player, allBuildings).net();
+        long netWorthTotal = netWorthService.snapshot(player, allBuildings).total();
+        var credit = personalCreditService.evaluate(player, allBuildings, loans, netWorthTotal, netRent);
+        return loanService.refinanceLoanRate(playerId, loanId, credit.grade().getAnnualInterestBps());
+    }
+
+    @Transactional
+    public String refinanceAllLoans(long playerId) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        List<OwnedBuilding> allBuildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        List<Loan> loans = loanService.loans(player);
+        long netRent = settlementService.currentRentEstimate(player, allBuildings).net();
+        long netWorthTotal = netWorthService.snapshot(player, allBuildings).total();
+        var credit = personalCreditService.evaluate(player, allBuildings, loans, netWorthTotal, netRent);
+        return loanService.refinanceAllLoans(playerId, credit.grade().getAnnualInterestBps());
+    }
+
+    @Transactional
+    public SpecializedBusinessService.ConversionResult convertToSpecializedBusiness(
+            long playerId,
+            long buildingId,
+            com.game.buildingstory.domain.SpecializedBusinessType type
+    ) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        return specializedBusinessService.convertBuilding(
+                playerId,
+                buildingId,
+                type,
+                b -> settlementService.effectiveNetMonthlyIncome(player, b, ownedBuildingRepository.findByPlayerOrderById(player)),
+                b -> settlementService.effectiveNetMonthlyIncome(player, b, ownedBuildingRepository.findByPlayerOrderById(player))
+        );
+    }
+
+    @Transactional
+    public String revertToGeneralLease(long playerId, long buildingId) {
+        return specializedBusinessService.revertToGeneralLease(playerId, buildingId);
+    }
+
+    @Transactional(readOnly = true)
+    public long expectedSpecializedNetMonthly(Player player, OwnedBuilding building, com.game.buildingstory.domain.SpecializedBusinessType type, boolean willHaveCitySynergy) {
+        long specializedBase = type.applyRentMultiplier(building.getMonthlyRent());
+        double cityBonus = secretaryOperationsService.rentBonusPercent(player, building.getCity());
+        int synergyPct = willHaveCitySynergy ? com.game.buildingstory.domain.SpecializedBusinessType.CITY_SYNERGY_BONUS_PERCENT : 0;
+        long gross = OwnedBuilding.roundRent(Math.round(specializedBase * (100.0 + cityBonus + synergyPct) / 100.0));
+        return gross - com.game.buildingstory.domain.EconomyBalanceRules.rentOperatingCost(gross);
     }
 
     @Transactional

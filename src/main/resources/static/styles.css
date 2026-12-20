@@ -3497,7 +3497,7 @@ dd { margin: 0; font-weight: 800; }
 .loan-list {
     display: grid;
     gap: 8px;
-    max-height: 286px;
+    max-height: 360px;
     margin-top: 12px;
     padding-right: 4px;
     overflow-y: auto;
@@ -5517,4 +5517,452 @@ html[data-company-theme="dark"] .title-dialog {
     align-items: baseline;
     font-size: 0.83rem;
     padding: 4px 0;
+}
+
+/* === 부동산 중반 확장: 개인 신용등급·대출 리뉴얼 & 건물 특화 운영사업 === */
+.city-hero-synergy-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.24), rgba(16, 185, 129, 0.24));
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #fff8dc;
+    white-space: nowrap;
+}
+
+.slot-meta-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    margin: 2px 0 4px;
+    max-width: 100%;
+}
+
+.slot-mortgage-badge,
+.slot-specialized-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.slot-mortgage-badge {
+    background: rgba(59, 130, 246, 0.16);
+    color: #1d4ed8;
+    border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.slot-specialized-badge {
+    background: rgba(16, 185, 129, 0.16);
+    color: #047857;
+    border: 1px solid rgba(16, 185, 129, 0.38);
+}
+
+.drawer-badge.mortgage {
+    background: rgba(59, 130, 246, 0.14);
+    color: #1d4ed8;
+}
+
+.drawer-badge.specialized {
+    background: rgba(16, 185, 129, 0.16);
+    color: #047857;
+}
+
+.credit-grade-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    background: rgba(47, 128, 237, 0.07);
+    border: 1px solid var(--line);
+}
+
+.credit-grade-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.credit-grade-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 13px;
+    color: #fff;
+    background: #2563eb;
+}
+
+.credit-grade-pill.grade-aaa { background: linear-gradient(135deg, #059669, #10b981); }
+.credit-grade-pill.grade-aa { background: linear-gradient(135deg, #0284c7, #38bdf8); }
+.credit-grade-pill.grade-a { background: linear-gradient(135deg, #2563eb, #60a5fa); }
+.credit-grade-pill.grade-bbb { background: #64748b; }
+.credit-grade-pill.grade-bb { background: #d97706; }
+.credit-grade-pill.grade-b { background: #dc2626; }
+
+.credit-grade-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.credit-grade-meta strong {
+    font-size: 13px;
+}
+
+.credit-grade-meta small {
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.credit-refinance-all-btn {
+    width: 100%;
+    font-size: 12.5px;
+    min-height: 34px;
+}
+
+.loan-group {
+    margin-top: 12px;
+}
+
+.loan-group-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 8px;
+    font-size: 13.5px;
+}
+
+.loan-group-count {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.loan-row-title-wrap,
+.loan-row-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.loan-type-badge,
+.loan-rate-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.loan-type-badge.mortgage {
+    background: rgba(59, 130, 246, 0.14);
+    color: #1d4ed8;
+}
+
+.loan-type-badge.general {
+    background: rgba(245, 158, 11, 0.16);
+    color: #b45309;
+}
+
+.loan-rate-badge {
+    background: rgba(15, 23, 42, 0.08);
+    color: var(--ink);
+}
+
+.loan-action-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.loan-partial-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.loan-partial-presets form {
+    flex: 1 1 auto;
+}
+
+.loan-preset-btn,
+.loan-full-btn,
+.loan-refinance-btn {
+    width: 100%;
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 12px;
+}
+
+.loan-custom-repay-form {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.loan-custom-repay-form input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.loan-custom-repay-form button {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.mortgage-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.mortgage-preset-btn {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+}
+
+.mortgage-custom-form {
+    display: flex;
+    gap: 6px;
+    flex: 1 1 180px;
+}
+
+.mortgage-custom-form input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.mortgage-custom-form button {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+}
+
+.drawer-ops-note {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.specialized-active-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.specialized-active-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.specialized-active-info small {
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.specialized-type-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 8px;
+}
+
+.specialized-type-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: rgba(15, 23, 42, 0.02);
+}
+
+.specialized-type-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 12.5px;
+}
+
+.specialized-mult-pill {
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(16, 185, 129, 0.16);
+    color: #047857;
+}
+
+.specialized-type-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.specialized-convert-btn {
+    width: 100%;
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 11.5px;
+}
+
+.specialized-conversion-dialog {
+    max-width: 480px;
+}
+
+.specialized-conversion-dialog::backdrop {
+    background: rgba(8, 12, 22, 0.72);
+    backdrop-filter: blur(2px);
+}
+
+.specialized-popup-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.specialized-popup-lead {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+
+.specialized-popup-compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+}
+
+.specialized-popup-compare > div {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: rgba(15, 23, 42, 0.03);
+}
+
+.specialized-popup-compare dt {
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.specialized-popup-compare dd {
+    margin: 3px 0 0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.specialized-popup-synergy {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    font-size: 12.5px;
+}
+
+.specialized-popup-note {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.specialized-popup-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+body.theme-dark .slot-mortgage-badge,
+body.theme-dark .drawer-badge.mortgage,
+body.theme-dark .loan-type-badge.mortgage {
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.22);
+}
+
+body.theme-dark .slot-specialized-badge,
+body.theme-dark .drawer-badge.specialized,
+body.theme-dark .specialized-mult-pill {
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.22);
+}
+
+body.theme-dark .loan-type-badge.general {
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.22);
+}
+
+body.theme-dark .loan-rate-badge {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+body.theme-dark .loan-custom-repay-form input,
+body.theme-dark .mortgage-custom-form input {
+    background: #141923;
+    color: #f3f4f6;
+    border-color: rgba(255, 255, 255, 0.18);
+    color-scheme: dark;
+}
+
+body.theme-dark .loan-custom-repay-form input::placeholder,
+body.theme-dark .mortgage-custom-form input::placeholder {
+    color: #9ca3af;
+}
+
+.krw-input-preview {
+    display: block;
+    margin-top: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--blue);
+}
+
+.krw-input-preview[hidden] {
+    display: none;
+}
+
+body.theme-dark .krw-input-preview {
+    color: #93c5fd;
 }

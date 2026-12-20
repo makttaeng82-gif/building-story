@@ -5,7 +5,7 @@
     <!--
     은행(대출 현황)과 최근 기록을 2열 균형 레이아웃으로 배치한다.
     -->
-    <article class="panel loan-panel" data-schedule-target="notice-loan-interest" tabindex="-1">
+    <article class="panel loan-panel" id="loan-panel" data-schedule-target="notice-loan-interest" tabindex="-1">
         <div class="loan-panel-head">
             <h2>대출 현황</h2>
             <button class="secondary loan-help-open" type="button" data-loan-help-open aria-haspopup="dialog" aria-controls="loan-help-dialog">대출 안내</button>
@@ -28,27 +28,27 @@
             <div class="asset-flow-body loan-help-body">
                 <section class="loan-help-formula">
                     <span>가용 한도 계산식</span>
-                    <strong>보유 건물 현재 시세 합계 × 60% − 기존 대출 원금</strong>
-                    <p>새로 구매하려는 건물의 가치는 한도에 포함되지 않습니다.</p>
+                    <strong>(보유 건물 시세 × 등급별 LTV + 임대수익 신용한도) − 기존 대출 원금</strong>
+                    <p>개인 신용등급(AAA~B)에 따라 LTV(50~70%), 우대금리(연 3.2~6.8%), 임대수익 신용한도(월 순임대수익 × 최대 18개월, 시세 25% 상한)가 결정됩니다.</p>
                 </section>
 
                 <section class="loan-help-compare" aria-label="한도 변동 이유">
                     <article class="loan-help-card down">
-                        <strong>건물을 팔면 한도가 줄 수 있어요</strong>
-                        <p>매각 시 해당 건물의 대출은 상환되지만, 보유 건물 총 시세가 줄어들면서 전체 한도(60%)도 함께 낮아집니다.</p>
+                        <strong>연체 시 등급이 하락합니다</strong>
+                        <p>현재 연체 중이면 B등급(신규 대출 중단), 최근 180일 이내 연체 이력이 있으면 최대 BB등급으로 제한됩니다.</p>
                     </article>
                     <article class="loan-help-card up">
-                        <strong>건물을 더 보유하면 한도가 늘어나요</strong>
-                        <p>현금 구매 등으로 보유 건물 총 시세가 커지면 전체 한도(60%)가 늘어나 가용 한도가 증가합니다.</p>
+                        <strong>신용등급 상승 시 금리를 낮출 수 있어요</strong>
+                        <p>등급이 오르면 기존 고금리 대출을 수수료 없이 현재 등급의 우대금리로 일괄 갈아타기 할 수 있습니다.</p>
                     </article>
                 </section>
 
                 <section class="loan-help-rules">
-                    <h3>기본 대출 규칙</h3>
+                    <h3>개인 부동산 대출 규칙</h3>
                     <dl>
                         <div>
                             <dt>이자율</dt>
-                            <dd>대출 원금은 매월 줄지 않으며 원금의 월 0.4%(연 4.8%)를 이자로 납부</dd>
+                            <dd>실행 시점 개인 신용등급 금리 적용 (AAA 연 3.2% ~ B 연 6.8%, 원 단위 올림) · 등급 상승 시 우대금리 갈아타기 가능</dd>
                         </div>
                         <div>
                             <dt>대출 기간</dt>
@@ -56,53 +56,176 @@
                         </div>
                         <div>
                             <dt>상환 방식</dt>
-                            <dd>건별 전액 즉시상환만 가능 (부분상환 불가)</dd>
+                            <dd>건별 부분상환(10%·25%·50%·직접 입력) 및 전액 즉시상환 가능</dd>
+                        </div>
+                        <div>
+                            <dt>추가 담보대출</dt>
+                            <dd>보유 중인 건물 상세 화면에서 해당 건물 담보 여력만큼 추가 대출 실행 가능</dd>
                         </div>
                         <div>
                             <dt>연체 및 처분</dt>
-                            <dd>대출별 독립 계산 · 2개월 연속 연체 시 담보 건물 시세 90%로 강제매각</dd>
+                            <dd>2개월 연속 연체 시 담보 건물 시세 90%로 강제매각 · 부족 원금은 무담보 일반대출로 잔존</dd>
                         </div>
                     </dl>
                 </section>
             </div>
         </dialog>
+
+        <div class="credit-grade-banner" th:if="${personalCredit != null}">
+            <div class="credit-grade-main">
+                <span class="credit-grade-pill" th:classappend="' grade-' + ${personalCredit.grade().name().toLowerCase()}"
+                      th:text="${personalCredit.grade().name()}">BBB</span>
+                <div class="credit-grade-meta">
+                    <strong th:text="'개인 신용등급 ' + ${personalCredit.grade().name()} + ' · 우대금리 ' + ${personalCredit.grade().rateText()}">개인 신용등급 BBB</strong>
+                    <small th:text="'LTV 한도 ' + ${personalCredit.grade().ltvPercent} + '% · 현재 LTV ' + ${#numbers.formatDecimal(personalCredit.ltvPercent(), 1, 1)} + '% · ' + ${personalCredit.nextGradeHint()}">LTV 정보</small>
+                </div>
+            </div>
+            <form method="post" action="/loans/refinance-all" th:if="${personalCredit.refinancableLoanCount() > 0}" class="credit-refinance-all-form">
+                <button type="submit" class="primary-button credit-refinance-all-btn"
+                        th:text="'✨ 일괄 우대금리 갈아타기 (' + ${personalCredit.refinancableLoanCount()} + '건 · 월 ' + ${@moneyText.format(personalCredit.refinancableMonthlySavings())} + ' 절감)'">일괄 우대금리 갈아타기</button>
+            </form>
+        </div>
+
         <dl class="city-loan-highlight">
             <dt>추가 대출 가능액</dt>
             <dd th:text="${@moneyText.formatKoreanExact(availableLoanLimit)}">0원</dd>
         </dl>
         <dl class="city-loan-stats">
-            <div><dt>총 한도 (시세 60%)</dt><dd th:text="${@moneyText.formatKoreanExact(loanLimit)}">0원</dd></div>
+            <div>
+                <dt th:text="${personalCredit != null ? '총 한도 (담보 ' + @moneyText.format(personalCredit.collateralLimit()) + ' + 임대 ' + @moneyText.format(personalCredit.rentCreditLimit()) + ')' : '총 한도'}">총 한도</dt>
+                <dd th:text="${@moneyText.formatKoreanExact(loanLimit)}">0원</dd>
+            </div>
             <div><dt>남은 원금</dt><dd th:text="${@moneyText.formatKoreanExact(loanPrincipal)}">0원</dd></div>
             <div><dt>월 이자</dt><dd th:text="${@moneyText.formatKoreanExact(loanMonthlyPayment)}">0원</dd></div>
         </dl>
-        <div class="loan-list" th:if="${!loans.isEmpty()}">
-            <div class="loan-row" th:each="loan : ${loans}">
-                <div class="loan-row-head">
-                    <strong th:text="${loan.building != null ? loan.building.name : (loan.soldBuildingName != null ? loan.soldBuildingName + ' · 매각 후 남은 대출' : '담보 없음')}">담보 건물</strong>
-                    <span th:classappend="${loan.delinquentMonths > 0} ? ' loan-overdue'" th:text="${loan.delinquentMonths > 0 ? '연체 ' + loan.delinquentMonths + '개월' : '정상'}">정상</span>
+
+        <div class="loan-group" th:if="${!mortgageLoans.isEmpty()}">
+            <h3 class="loan-group-title">🏦 담보대출 <span class="loan-group-count" th:text="${mortgageLoans.size()} + '건'">0건</span></h3>
+            <div class="loan-list">
+                <div class="loan-row" th:each="loan : ${mortgageLoans}">
+                    <div class="loan-row-head">
+                        <div class="loan-row-title-wrap">
+                            <span class="loan-type-badge mortgage">담보</span>
+                            <strong th:text="${loan.building.name} + ' (' + ${loan.building.city} + ')'">담보 건물</strong>
+                        </div>
+                        <div class="loan-row-badges">
+                            <span class="loan-rate-badge" th:text="${loan.rateText()}">연 4.8%</span>
+                            <span th:classappend="${loan.delinquentMonths > 0} ? ' loan-overdue'" th:text="${loan.delinquentMonths > 0 ? '연체 ' + loan.delinquentMonths + '개월' : '정상'}">정상</span>
+                        </div>
+                    </div>
+                    <div class="loan-row-meta">
+                        <span th:text="'원금 ' + ${@moneyText.formatKoreanExact(loan.principal)}">원금</span>
+                        <span th:text="'월 이자 ' + ${@moneyText.formatKoreanExact(loan.monthlyPayment)}">월 이자</span>
+                        <span th:text="'갱신까지 ' + ${loan.remainingMonths} + '개월'">갱신까지</span>
+                    </div>
+                    <dl class="loan-repay-preview">
+                        <div th:if="${player.cash >= loan.remainingRepayment()}">
+                            <dt>상환 후 현금 잔액</dt>
+                            <dd th:text="${@moneyText.formatKoreanExact(player.cash - loan.remainingRepayment())}">0원</dd>
+                        </div>
+                        <div th:if="${player.cash < loan.remainingRepayment()}">
+                            <dt>상환 부족액</dt>
+                            <dd class="shortfall" th:text="${@moneyText.formatKoreanExact(loan.remainingRepayment() - player.cash)}">0원</dd>
+                        </div>
+                        <div>
+                            <dt>월 이자 절감</dt>
+                            <dd th:text="${@moneyText.formatKoreanExact(loan.monthlyPayment)}">0원</dd>
+                        </div>
+                    </dl>
+                    <div class="loan-action-bar">
+                        <form method="post" th:action="@{/loans/{id}/refinance(id=${loan.id})}"
+                              th:if="${personalCredit != null && loan.annualInterestBps > personalCredit.grade().annualInterestBps}">
+                            <button class="secondary loan-refinance-btn" type="submit"
+                                    th:text="'우대금리 전환 (' + ${personalCredit.grade().rateText()} + ')'">우대금리 전환</button>
+                        </form>
+                        <div class="loan-partial-presets">
+                            <form method="post" th:action="@{/loans/{id}/repay-partial(id=${loan.id})}"
+                                  th:each="pct : ${new int[]{10, 25, 50}}"
+                                  th:with="partAmt=${T(java.lang.Math).max(1L, loan.principal * pct / 100L)}">
+                                <input type="hidden" name="amount" th:value="${partAmt}">
+                                <button class="secondary loan-preset-btn" type="submit"
+                                        th:disabled="${player.cash < partAmt}"
+                                        th:text="${pct} + '%'">10%</button>
+                            </form>
+                            <form method="post" th:action="@{/loans/{id}/repay(id=${loan.id})}">
+                                <button class="secondary loan-full-btn" type="submit"
+                                        th:disabled="${player.cash < loan.remainingRepayment()}"
+                                        th:text="${player.cash < loan.remainingRepayment() ? '전액 부족' : '전액 상환'}">전액 상환</button>
+                            </form>
+                        </div>
+                    </div>
+                    <form class="loan-custom-repay-form" method="post" th:action="@{/loans/{id}/repay-partial(id=${loan.id})}">
+                        <input type="number" name="amount" min="1" th:max="${loan.principal}" step="1"
+                               data-krw-preview-input
+                               placeholder="직접 상환액 (원)" required>
+                        <button class="secondary" type="submit" th:disabled="${player.cash <= 0}">부분 상환</button>
+                    </form>
                 </div>
-                <div class="loan-row-meta">
-                    <span th:text="'원금 ' + ${@moneyText.formatKoreanExact(loan.principal)}">원금</span>
-                    <span th:text="'월 이자 ' + ${@moneyText.formatKoreanExact(loan.monthlyPayment)}">월 이자</span>
-                    <span th:text="'갱신까지 ' + ${loan.remainingMonths} + '개월'">갱신까지</span>
+            </div>
+        </div>
+
+        <div class="loan-group" th:if="${!generalLoans.isEmpty()}">
+            <h3 class="loan-group-title">💳 일반·긴급대출 <span class="loan-group-count" th:text="${generalLoans.size()} + '건'">0건</span></h3>
+            <div class="loan-list">
+                <div class="loan-row" th:each="loan : ${generalLoans}">
+                    <div class="loan-row-head">
+                        <div class="loan-row-title-wrap">
+                            <span class="loan-type-badge general">무담보</span>
+                            <strong th:text="${loan.soldBuildingName != null ? loan.soldBuildingName + ' · 잔여 대출' : '일반·긴급 대출'}">무담보 대출</strong>
+                        </div>
+                        <div class="loan-row-badges">
+                            <span class="loan-rate-badge" th:text="${loan.rateText()}">연 4.8%</span>
+                            <span th:classappend="${loan.delinquentMonths > 0} ? ' loan-overdue'" th:text="${loan.delinquentMonths > 0 ? '연체 ' + loan.delinquentMonths + '개월' : '정상'}">정상</span>
+                        </div>
+                    </div>
+                    <div class="loan-row-meta">
+                        <span th:text="'원금 ' + ${@moneyText.formatKoreanExact(loan.principal)}">원금</span>
+                        <span th:text="'월 이자 ' + ${@moneyText.formatKoreanExact(loan.monthlyPayment)}">월 이자</span>
+                        <span th:text="'갱신까지 ' + ${loan.remainingMonths} + '개월'">갱신까지</span>
+                    </div>
+                    <dl class="loan-repay-preview">
+                        <div th:if="${player.cash >= loan.remainingRepayment()}">
+                            <dt>상환 후 현금 잔액</dt>
+                            <dd th:text="${@moneyText.formatKoreanExact(player.cash - loan.remainingRepayment())}">0원</dd>
+                        </div>
+                        <div th:if="${player.cash < loan.remainingRepayment()}">
+                            <dt>상환 부족액</dt>
+                            <dd class="shortfall" th:text="${@moneyText.formatKoreanExact(loan.remainingRepayment() - player.cash)}">0원</dd>
+                        </div>
+                        <div>
+                            <dt>월 이자 절감</dt>
+                            <dd th:text="${@moneyText.formatKoreanExact(loan.monthlyPayment)}">0원</dd>
+                        </div>
+                    </dl>
+                    <div class="loan-action-bar">
+                        <form method="post" th:action="@{/loans/{id}/refinance(id=${loan.id})}"
+                              th:if="${personalCredit != null && loan.annualInterestBps > personalCredit.grade().annualInterestBps}">
+                            <button class="secondary loan-refinance-btn" type="submit"
+                                    th:text="'우대금리 전환 (' + ${personalCredit.grade().rateText()} + ')'">우대금리 전환</button>
+                        </form>
+                        <div class="loan-partial-presets">
+                            <form method="post" th:action="@{/loans/{id}/repay-partial(id=${loan.id})}"
+                                  th:each="pct : ${new int[]{10, 25, 50}}"
+                                  th:with="partAmt=${T(java.lang.Math).max(1L, loan.principal * pct / 100L)}">
+                                <input type="hidden" name="amount" th:value="${partAmt}">
+                                <button class="secondary loan-preset-btn" type="submit"
+                                        th:disabled="${player.cash < partAmt}"
+                                        th:text="${pct} + '%'">10%</button>
+                            </form>
+                            <form method="post" th:action="@{/loans/{id}/repay(id=${loan.id})}">
+                                <button class="secondary loan-full-btn" type="submit"
+                                        th:disabled="${player.cash < loan.remainingRepayment()}"
+                                        th:text="${player.cash < loan.remainingRepayment() ? '전액 부족' : '전액 상환'}">전액 상환</button>
+                            </form>
+                        </div>
+                    </div>
+                    <form class="loan-custom-repay-form" method="post" th:action="@{/loans/{id}/repay-partial(id=${loan.id})}">
+                        <input type="number" name="amount" min="1" th:max="${loan.principal}" step="1"
+                               data-krw-preview-input
+                               placeholder="직접 상환액 (원)" required>
+                        <button class="secondary" type="submit" th:disabled="${player.cash <= 0}">부분 상환</button>
+                    </form>
                 </div>
-                <dl class="loan-repay-preview">
-                    <div th:if="${player.cash >= loan.remainingRepayment()}">
-                        <dt>상환 후 현금 잔액</dt>
-                        <dd th:text="${@moneyText.formatKoreanExact(player.cash - loan.remainingRepayment())}">0원</dd>
-                    </div>
-                    <div th:if="${player.cash < loan.remainingRepayment()}">
-                        <dt>상환 부족액</dt>
-                        <dd class="shortfall" th:text="${@moneyText.formatKoreanExact(loan.remainingRepayment() - player.cash)}">0원</dd>
-                    </div>
-                    <div>
-                        <dt>월 이자 절감</dt>
-                        <dd th:text="${@moneyText.formatKoreanExact(loan.monthlyPayment)}">0원</dd>
-                    </div>
-                </dl>
-                <form method="post" th:action="@{/loans/{id}/repay(id=${loan.id})}">
-                    <button class="secondary" type="submit" th:disabled="${player.cash < loan.remainingRepayment()}" th:text="${player.cash < loan.remainingRepayment() ? '상환 자금 부족' : '원금 전액 상환'}">원금 전액 상환</button>
-                </form>
             </div>
         </div>
         <p class="city-empty" th:if="${loans.isEmpty()}">상환할 대출 없음</p>

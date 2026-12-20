@@ -2064,6 +2064,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-stock-dividend-dialog][open]")
         || !!document.querySelector("[data-stock-performance-dialog][open]")
         || !!document.querySelector("[data-stock-ipo-dialog][open]")
+        || !!document.querySelector("#specialized-conversion-dialog[open]")
         || !!document.querySelector("[data-stock-ipo-result-dialog][open]")
         || !!document.querySelector("[data-company-news-dialog][open]")
         || !!document.querySelector("[data-company-report-dialog][open]")
@@ -4901,8 +4902,12 @@ if (document.body.classList.contains("view-company")) {
     const STORAGE_NOTIFY_DELETED = `buildingStory.phoneNotifyDeleted.${phonePlayerId}`;
     const STORAGE_WATCHLIST = `buildingStory.phoneWatchlist.${phonePlayerId}`;
     const STORAGE_PRICE_ALERTS = `buildingStory.phonePriceAlerts.${phonePlayerId}`;
+    const STORAGE_STOCK_HIT_LOG = `buildingStory.phoneStockHitLog.${phonePlayerId}`;
+    const STORAGE_PROACTIVE_SENT = `buildingStory.phoneProactiveSent.${phonePlayerId}`;
+    const STORAGE_DM_UNREAD = `buildingStory.phoneDmUnread.${phonePlayerId}`;
     const SESSION_PHONE_OPEN = `buildingStory.phoneOpen.${phonePlayerId}`;
     const SESSION_PHONE_APP = `buildingStory.phoneApp.${phonePlayerId}`;
+    const SESSION_PENDING_BUILDING_JUMP = `buildingStory.phoneBuildingJump.${phonePlayerId}`;
 
     const appbar = phoneShell.querySelector("[data-phone-appbar]");
     const headerTitle = phoneShell.querySelector("[data-phone-header-title]");
@@ -5090,7 +5095,7 @@ if (document.body.classList.contains("view-company")) {
             }
         }
         if (target === "securities") {
-            loadPhoneSecurities();
+            loadPhoneSecurities(true);
         }
         if (target === "chat" && chatUiReady) {
             showChatInbox();
@@ -5453,12 +5458,22 @@ if (document.body.classList.contains("view-company")) {
                 if (Array.isArray(parsed)) {
                     return parsed
                             .filter((entry) => entry && (
-                                    (entry.c === "briefing" && typeof entry.me === "string" && typeof entry.her === "string")
+                                    (entry.c === "proactive" && typeof entry.her === "string")
+                                    || (entry.c === "briefing" && typeof entry.me === "string" && typeof entry.her === "string")
                                     || ((entry.c === "work" || entry.c === "personal")
                                             && Number.isInteger(entry.i) && entry.i >= 0)
                             ))
                             .map((entry) => {
                                 const stage = entry.s === "co" || entry.s === "pre" ? entry.s : currentDmStage();
+                                if (entry.c === "proactive") {
+                                    return {
+                                        c: "proactive",
+                                        her: entry.her,
+                                        actions: sanitizeDmActions(entry.actions),
+                                        t: typeof entry.t === "string" ? entry.t : "보고",
+                                        s: stage
+                                    };
+                                }
                                 if (entry.c === "briefing") {
                                     return {
                                         c: "briefing",
@@ -5658,9 +5673,15 @@ if (document.body.classList.contains("view-company")) {
             const actions = [];
             if (urgentBld?.city) actions.push({ label: `${urgentBld.city} 바로가기 →`, kind: "city", value: urgentBld.city });
             actions.push({ label: "내 건물 관리", kind: "app", value: "realestate" });
+            const creditInfo = (phoneShell.dataset.phoneCreditSummary || "").trim();
+            const specInfo = (phoneShell.dataset.phoneSpecializedSummary || "").trim();
+            const extraNotes = [];
+            if (creditInfo) extraNotes.push(creditInfo);
+            if (specInfo) extraNotes.push(`특화 인허가 ${specInfo}`);
+            const extraText = extraNotes.length > 0 ? ` [${extraNotes.join(" · ")}]` : "";
             return {
                 me: assignedCity ? `${assignedCity} 건물 현황 정리해 줄래?` : "현재 보유 건물·공실 현황 정리해 줄래?",
-                her: `${honorific}, ${prefix}전체 ${owned}채(월세 ${monthlyRent}) 중 ${statusMsg}${focusMsg}`,
+                her: `${honorific}, ${prefix}전체 ${owned}채(월세 ${monthlyRent}) 중 ${statusMsg}${focusMsg}${extraText}`,
                 actions
             };
         }
@@ -5862,7 +5883,35 @@ if (document.body.classList.contains("view-company")) {
         dmScroll.append(el);
         dmScroll.scrollTop = dmScroll.scrollHeight;
     };
+    const readDmUnread = () => {
+        try {
+            const v = JSON.parse(window.localStorage.getItem(STORAGE_DM_UNREAD) || "{}");
+            return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+        } catch { return {}; }
+    };
+    const writeDmUnread = (map) => {
+        try { window.localStorage.setItem(STORAGE_DM_UNREAD, JSON.stringify(map)); } catch {}
+    };
+    const totalDmUnreadCount = () => Object.values(readDmUnread()).reduce((sum, n) => sum + (Number(n) > 0 ? Number(n) : 0), 0);
+    let syncPhoneBadgesFn = () => {};
+    const incrementDmUnread = (secKey) => {
+        if (!secKey) return;
+        const map = readDmUnread();
+        map[secKey] = (Number(map[secKey]) || 0) + 1;
+        writeDmUnread(map);
+        syncPhoneBadgesFn();
+    };
+    const clearDmUnread = (secKey) => {
+        if (!secKey) return;
+        const map = readDmUnread();
+        if (map[secKey]) {
+            delete map[secKey];
+            writeDmUnread(map);
+            syncPhoneBadgesFn();
+        }
+    };
     const renderDmHistory = (key) => {
+        clearDmUnread(key);
         const info = secRoster[key] || {};
         dmRole.textContent = info.role || "비서";
         const talkReady = isSecretaryTalkReady(key);
@@ -5878,6 +5927,10 @@ if (document.body.classList.contains("view-company")) {
             dmScroll.append(empty);
         } else {
             history.forEach((entry) => {
+                if (entry.c === "proactive") {
+                    appendDmBubble(key, false, fillChatTokens(entry.her, key), { actions: entry.actions, timeText: entry.t || "보고" });
+                    return;
+                }
                 if (entry.c === "briefing") {
                     appendDmBubble(key, true, fillChatTokens(entry.me, key));
                     appendDmBubble(key, false, fillChatTokens(entry.her, key), { actions: entry.actions });
@@ -6022,7 +6075,7 @@ if (document.body.classList.contains("view-company")) {
                 preview = dmLastBriefPreviewByKey[key];
             } else if (history.length > 0) {
                 const last = history[history.length - 1];
-                if (last.c === "briefing") {
+                if (last.c === "briefing" || last.c === "proactive") {
                     preview = last.her;
                 } else {
                     const list = getDmList(key, last.c, last.s);
@@ -6032,7 +6085,15 @@ if (document.body.classList.contains("view-company")) {
                     }
                 }
             }
-            chatInbox.append(inboxRow(key, info.name || key, info.role || "비서", preview, info.avatar, false));
+            const rowEl = inboxRow(key, info.name || key, info.role || "비서", preview, info.avatar, false);
+            const unreadCnt = Number(readDmUnread()[key]) || 0;
+            if (unreadCnt > 0) {
+                const badge = document.createElement("em");
+                badge.className = "phone-chat-unread-badge";
+                badge.textContent = String(unreadCnt);
+                rowEl.append(badge);
+            }
+            chatInbox.append(rowEl);
         });
         if (currentMembers.length === 0) {
             const empty = document.createElement("p");
@@ -6446,27 +6507,44 @@ if (document.body.classList.contains("view-company")) {
         });
     });
 
-    // 6) 닫힌 상태 3.5초 미니 푸시 프리뷰 (같은 소식 반복 방지 + 방해금지 준수)
-    if (pushToast && !isDnd()) {
-        const pushKey = pushToast.dataset.pushKey || "";
+    // 6) 닫힌 상태 3.5초 미니 푸시 프리뷰 (고유 키 기반 중복 방지 + 방해금지 준수)
+    let pushHideTimer = null;
+    const showPhonePushToast = (pushKey, title, sub, app = "approvals", tab = "realestate") => {
+        if (!pushToast || isDnd() || !pushKey || !title) return;
+        if (!phoneShell.hidden && phoneShell.classList.contains("is-open")) return;
         let lastPush = "";
         try { lastPush = window.sessionStorage.getItem(STORAGE_LAST_PUSH) || ""; } catch {}
-        if (pushKey && pushKey !== lastPush) {
-            try { window.sessionStorage.setItem(STORAGE_LAST_PUSH, pushKey); } catch {}
-            pushToast.hidden = false;
-            window.requestAnimationFrame(() => pushToast.classList.add("is-show"));
-            const hideTimer = window.setTimeout(() => {
-                pushToast.classList.remove("is-show");
-                window.setTimeout(() => { pushToast.hidden = true; }, 240);
-            }, 3800);
-            pushToast.addEventListener("click", () => {
-                window.clearTimeout(hideTimer);
-                openPhone(pushToast.dataset.pushApp || "approvals", pushToast.dataset.pushTab || "");
-            });
+        if (pushKey === lastPush) return;
+        try { window.sessionStorage.setItem(STORAGE_LAST_PUSH, pushKey); } catch {}
+        const titleEl = pushToast.querySelector("[data-phone-push-title]") || pushToast.querySelector("strong");
+        const subEl = pushToast.querySelector("[data-phone-push-sub]") || pushToast.querySelector("small");
+        if (titleEl) titleEl.textContent = title;
+        if (subEl) subEl.textContent = sub || "";
+        pushToast.dataset.pushApp = app;
+        pushToast.dataset.pushTab = tab;
+        pushToast.dataset.pushKey = pushKey;
+        pushToast.hidden = false;
+        window.requestAnimationFrame(() => pushToast.classList.add("is-show"));
+        if (pushHideTimer) window.clearTimeout(pushHideTimer);
+        pushHideTimer = window.setTimeout(() => {
+            pushToast.classList.remove("is-show");
+            window.setTimeout(() => { pushToast.hidden = true; }, 240);
+        }, 3800);
+    };
+    if (pushToast) {
+        pushToast.addEventListener("click", () => {
+            if (pushHideTimer) window.clearTimeout(pushHideTimer);
+            openPhone(pushToast.dataset.pushApp || "approvals", pushToast.dataset.pushTab || "");
+        });
+        const initPushKey = pushToast.dataset.pushKey || "";
+        const initTitle = pushToast.querySelector("[data-phone-push-title]")?.textContent?.trim() || "";
+        const initSub = pushToast.querySelector("[data-phone-push-sub]")?.textContent?.trim() || "";
+        if (initPushKey && initTitle) {
+            showPhonePushToast(initPushKey, initTitle, initSub, pushToast.dataset.pushApp || "approvals", pushToast.dataset.pushTab || "");
         }
     }
 
-    // 7) 알림 센터: 클릭 읽음/삭제 · 긴급 필터 · 모두 읽음 (로컬 저장)
+    // 7) 알림 센터: 클릭 읽음/삭제 · 긴급 필터 · 모두 읽음 · 탭 카운트/홈 위젯 동기화 (로컬 저장)
     const readJsonArray = (key, fallback = []) => {
         try {
             const value = JSON.parse(window.localStorage.getItem(key) || "null");
@@ -6476,9 +6554,47 @@ if (document.body.classList.contains("view-company")) {
     const saveJson = (key, value) => {
         try { window.localStorage.setItem(key, JSON.stringify(value)); } catch {}
     };
+
+    // 7-0) 서버 비서 능동 보고 + 신용/특화 톡 -> 해당 비서 1:1 DM 1회 자동 기록 (중복 방지)
+    const ingestProactiveReports = () => {
+        const nodes = [...phoneShell.querySelectorAll("[data-phone-proactive-reports] i")];
+        if (nodes.length === 0 || !chatUiReady) return;
+        const sent = new Set(readJsonArray(STORAGE_PROACTIVE_SENT));
+        let added = false;
+        nodes.forEach((node) => {
+            const repKey = node.dataset.repKey || "";
+            const secKey = node.dataset.repSecKey || "";
+            const msg = node.dataset.repMsg || "";
+            if (!repKey || !secKey || !msg || sent.has(repKey)) return;
+            sent.add(repKey);
+            const actLabel = node.dataset.repActLabel || "";
+            const actKind = node.dataset.repActKind || "";
+            const actTarget = node.dataset.repActTarget || "";
+            const actions = (actLabel && actKind && actTarget)
+                ? sanitizeDmActions([{ label: actLabel, kind: actKind, value: actTarget }])
+                : [];
+            const prev = readDmHistory(secKey);
+            writeDmHistory(secKey, [...prev, {
+                c: "proactive",
+                her: msg,
+                actions,
+                t: "보고",
+                s: currentDmStage()
+            }]);
+            incrementDmUnread(secKey);
+            added = true;
+        });
+        if (added) {
+            saveJson(STORAGE_PROACTIVE_SENT, [...sent].slice(-120));
+            renderChatInbox();
+        }
+    };
+    ingestProactiveReports();
+
     const notifyRoot = phoneShell.querySelector('[data-phone-app="approvals"]');
-    const notifyCards = notifyRoot ? [...notifyRoot.querySelectorAll(".company-phone-card")] : [];
+    const getAllNotifyCards = () => (notifyRoot ? [...notifyRoot.querySelectorAll(".company-phone-card")] : []);
     const notifyKeyFor = (card) => {
+        if (card.dataset.notifyKey) return card.dataset.notifyKey;
         const pill = card.querySelector(".company-phone-pill")?.textContent?.trim() || "";
         const title = card.querySelector("strong")?.textContent?.trim()
             || card.querySelector("p")?.textContent?.trim() || "";
@@ -6486,12 +6602,14 @@ if (document.body.classList.contains("view-company")) {
         const action = card.querySelector("form")?.getAttribute("action") || "";
         return `${pill}|${title}|${link}|${action}`;
     };
-    notifyCards.forEach((card, idx) => {
+    const bindNotifyCard = (card, idx = 0) => {
+        if (card.dataset.notifyBound === "1") return;
+        card.dataset.notifyBound = "1";
         card.dataset.notifyKey = notifyKeyFor(card) || `card-${idx}`;
         if (card.dataset.notifyUrgent !== "1" && card.dataset.notifyUrgent !== "0") {
             const pill = card.querySelector(".company-phone-pill")?.textContent?.trim() || "";
             const title = card.querySelector("strong")?.textContent?.trim() || "";
-            card.dataset.notifyUrgent = /긴급|과부하|주총|중재|수리|운영.?중단|연체|만기|딜레마/.test(`${pill} ${title}`) ? "1" : "0";
+            card.dataset.notifyUrgent = /긴급|과부하|주총|중재|수리|운영.?중단|연체|만기|딜레마|목표가/.test(`${pill} ${title}`) ? "1" : "0";
         }
         const actions = document.createElement("div");
         actions.className = "phone-notify-actions";
@@ -6504,14 +6622,74 @@ if (document.body.classList.contains("view-company")) {
         deleteBtn.dataset.phoneNotifyDelete = "1";
         deleteBtn.textContent = "삭제";
         actions.append(readBtn);
-        // 기업 결재는 반복 발행되는 항목이므로 삭제 대신 읽음만 허용한다.
         if (!card.closest('[data-phone-alert-pane="company"]')) actions.append(deleteBtn);
         card.append(actions);
-    });
+        readBtn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const key = card.dataset.notifyKey;
+            const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
+            read.add(key);
+            saveJson(STORAGE_NOTIFY_READ, [...read].slice(-120));
+            applyNotifyState();
+        });
+        deleteBtn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            const key = card.dataset.notifyKey;
+            const deleted = new Set(readJsonArray(STORAGE_NOTIFY_DELETED));
+            deleted.add(key);
+            saveJson(STORAGE_NOTIFY_DELETED, [...deleted].slice(-120));
+            applyNotifyState();
+        });
+        card.addEventListener("click", () => {
+            const key = card.dataset.notifyKey;
+            const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
+            if (!read.has(key)) {
+                read.add(key);
+                saveJson(STORAGE_NOTIFY_READ, [...read].slice(-120));
+                applyNotifyState();
+            }
+        });
+    };
+    getAllNotifyCards().forEach((card, idx) => bindNotifyCard(card, idx));
+
+    const renderDynamicStockAlerts = () => {
+        const container = phoneShell.querySelector("[data-phone-stock-dynamic-alerts]");
+        if (!container) return;
+        const hits = readJsonArray(STORAGE_STOCK_HIT_LOG);
+        container.replaceChildren();
+        hits.forEach((hit, idx) => {
+            if (!hit || !hit.key || !hit.message) return;
+            const card = document.createElement("article");
+            card.className = "company-phone-card";
+            card.dataset.notifyKey = `stock-hit|${hit.key}`;
+            card.dataset.notifyUrgent = "1";
+            const top = document.createElement("div");
+            top.className = "company-phone-card-top";
+            const pill = document.createElement("span");
+            pill.className = "company-phone-pill";
+            pill.textContent = "목표가 도달";
+            top.append(pill);
+            const p = document.createElement("p");
+            p.textContent = hit.message;
+            const link = document.createElement("a");
+            link.className = "company-phone-action-btn secondary";
+            link.href = `/main?view=stocks&stockKey=${encodeURIComponent(hit.stockKey || "")}`;
+            link.textContent = "주식현황보기 →";
+            card.append(top, p, link);
+            container.append(card);
+            bindNotifyCard(card, 1000 + idx);
+        });
+        container.hidden = container.children.length === 0;
+        const emptyDefault = phoneShell.querySelector("[data-phone-stock-empty]");
+        if (emptyDefault && container.children.length > 0) emptyDefault.hidden = true;
+    };
+    renderDynamicStockAlerts();
+
     const updateNotifyBadges = () => {
         const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
         const deleted = new Set(readJsonArray(STORAGE_NOTIFY_DELETED));
-        const unread = notifyCards.filter((card) => {
+        const allCards = getAllNotifyCards();
+        const unread = allCards.filter((card) => {
             const key = card.dataset.notifyKey;
             return !read.has(key) && !deleted.has(key);
         }).length;
@@ -6530,14 +6708,53 @@ if (document.body.classList.contains("view-company")) {
                 badge.remove();
             }
         };
-        setBadge(phoneOpenBtn, unread);
+        const dmUnreadTotal = totalDmUnreadCount();
+        setBadge(phoneOpenBtn, unread + dmUnreadTotal);
         setBadge(phoneShell.querySelector('[data-phone-dock-btn="approvals"]'), unread);
+        setBadge(phoneShell.querySelector('[data-phone-dock-btn="chat"]'), dmUnreadTotal);
+        // 탭별 카운트(부동산/주식/기업)도 삭제 상태를 반영해 동기화한다.
+        if (notifyRoot) {
+            ["realestate", "stock", "company"].forEach((tabKey) => {
+                const pane = notifyRoot.querySelector(`[data-phone-alert-pane="${tabKey}"]`);
+                const tabBtn = notifyRoot.querySelector(`[data-phone-alert-tab="${tabKey}"]`);
+                if (!pane || !tabBtn) return;
+                const remaining = [...pane.querySelectorAll(".company-phone-card")]
+                    .filter((card) => !deleted.has(card.dataset.notifyKey)).length;
+                setBadge(tabBtn, remaining);
+            });
+        }
+        // 홈 화면 "오늘의 브리핑" 위젯: 삭제된 알림 숨김 + 안 읽은 비서 문자 요약("설하은 새 메시지" / "설하은 외 N명 새 메시지")
+        const unreadMap = readDmUnread();
+        const unreadSecNames = Object.entries(unreadMap)
+            .filter(([, cnt]) => Number(cnt) > 0)
+            .map(([k]) => secRoster[k]?.name || k);
+        phoneShell.querySelectorAll("[data-brief-notify-key]").forEach((row) => {
+            const k = row.dataset.briefNotifyKey || "";
+            if (k === "chat-unread-brief") {
+                const textSpan = row.querySelector("span");
+                if (unreadSecNames.length === 1) {
+                    if (textSpan) textSpan.textContent = `${unreadSecNames[0]} 새 메시지`;
+                    row.hidden = false;
+                } else if (unreadSecNames.length > 1) {
+                    if (textSpan) textSpan.textContent = `${unreadSecNames[0]} 외 ${unreadSecNames.length - 1}명 새 메시지`;
+                    row.hidden = false;
+                } else {
+                    row.hidden = true;
+                }
+                return;
+            }
+            if (k) row.hidden = deleted.has(k);
+        });
+    };
+    syncPhoneBadgesFn = () => {
+        updateNotifyBadges();
+        if (chatUiReady) renderChatInbox();
     };
     const applyNotifyState = () => {
         const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
         const deleted = new Set(readJsonArray(STORAGE_NOTIFY_DELETED));
         const urgentOnly = notifyRoot?.querySelector('[data-phone-notify-filter="urgent"].is-active');
-        notifyCards.forEach((card) => {
+        getAllNotifyCards().forEach((card) => {
             const key = card.dataset.notifyKey;
             card.classList.toggle("is-notify-read", read.has(key));
             card.hidden = deleted.has(key) || (!!urgentOnly && card.dataset.notifyUrgent !== "1");
@@ -6545,7 +6762,10 @@ if (document.body.classList.contains("view-company")) {
         if (notifyRoot) {
             notifyRoot.querySelectorAll("[data-phone-alert-pane]").forEach((pane) => {
                 const cards = [...pane.querySelectorAll(".company-phone-card")];
+                const defaultEmpty = pane.querySelector(".company-phone-empty");
                 if (cards.length === 0) return;
+                const anyVisible = cards.some((card) => !card.hidden);
+                if (defaultEmpty) defaultEmpty.hidden = anyVisible;
                 let empty = pane.querySelector("[data-phone-notify-empty]");
                 if (!empty) {
                     empty = document.createElement("p");
@@ -6554,38 +6774,11 @@ if (document.body.classList.contains("view-company")) {
                     empty.textContent = "표시할 알림이 없습니다.";
                     pane.append(empty);
                 }
-                empty.hidden = cards.some((card) => !card.hidden);
+                empty.hidden = anyVisible || (defaultEmpty && !defaultEmpty.hidden);
             });
         }
         updateNotifyBadges();
     };
-    notifyCards.forEach((card) => {
-        card.querySelector("[data-phone-notify-read]")?.addEventListener("click", (event) => {
-            event.stopPropagation();
-            const key = card.dataset.notifyKey;
-            const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
-            read.add(key);
-            saveJson(STORAGE_NOTIFY_READ, [...read].slice(-100));
-            applyNotifyState();
-        });
-        card.querySelector("[data-phone-notify-delete]")?.addEventListener("click", (event) => {
-            event.stopPropagation();
-            const key = card.dataset.notifyKey;
-            const deleted = new Set(readJsonArray(STORAGE_NOTIFY_DELETED));
-            deleted.add(key);
-            saveJson(STORAGE_NOTIFY_DELETED, [...deleted].slice(-100));
-            applyNotifyState();
-        });
-        card.addEventListener("click", () => {
-            const key = card.dataset.notifyKey;
-            const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
-            if (!read.has(key)) {
-                read.add(key);
-                saveJson(STORAGE_NOTIFY_READ, [...read].slice(-100));
-                applyNotifyState();
-            }
-        });
-    });
     notifyRoot?.querySelectorAll("[data-phone-notify-filter]").forEach((btn) => {
         btn.addEventListener("click", () => {
             notifyRoot.querySelectorAll("[data-phone-notify-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
@@ -6594,13 +6787,13 @@ if (document.body.classList.contains("view-company")) {
     });
     notifyRoot?.querySelector("[data-phone-notify-mark-all]")?.addEventListener("click", () => {
         const read = new Set(readJsonArray(STORAGE_NOTIFY_READ));
-        notifyCards.forEach((card) => read.add(card.dataset.notifyKey));
-        saveJson(STORAGE_NOTIFY_READ, [...read].slice(-100));
+        getAllNotifyCards().forEach((card) => read.add(card.dataset.notifyKey));
+        saveJson(STORAGE_NOTIFY_READ, [...read].slice(-120));
         applyNotifyState();
     });
     applyNotifyState();
 
-    // 8) 증권 감시 앱 (지연 시세 조회 · 매매 버튼 없음)
+    // 8) 증권 감시 앱 (실시간 시세 조회 · 닫힌 상태 백그라운드 목표가 감시 · 주식 알림함 연동)
     const loadWatchlist = () => readJsonArray(STORAGE_WATCHLIST).filter((key) => typeof key === "string");
     const loadPriceAlerts = () => {
         try {
@@ -6608,9 +6801,79 @@ if (document.body.classList.contains("view-company")) {
             return value && typeof value === "object" && !Array.isArray(value) ? value : {};
         } catch { return {}; }
     };
-    async function loadPhoneSecurities() {
+    const evaluateWatchlistHits = (quotes, { silent = false } = {}) => {
+        const watchlist = loadWatchlist();
+        const alerts = loadPriceAlerts();
+        const quoteByKey = new Map((quotes || []).map((q) => [q.key, q]));
+        const hitMessages = [];
+        let alertsChanged = false;
+        let hitLogChanged = false;
+        const hitLog = readJsonArray(STORAGE_STOCK_HIT_LOG);
+        watchlist.forEach((key) => {
+            const q = quoteByKey.get(key);
+            const saved = alerts[key];
+            if (!q || !saved) return;
+            const savedTarget = Number(saved.target);
+            if (!Number.isFinite(savedTarget) || savedTarget <= 0) {
+                delete alerts[key];
+                alertsChanged = true;
+                return;
+            }
+            const currentPrice = Number(q.currentPrice);
+            const dirLabel = saved.direction === "below" ? "이하" : "이상";
+            const hit = saved.direction === "below" ? currentPrice <= savedTarget : currentPrice >= savedTarget;
+            if (hit && !saved.triggered) {
+                const msg = `${q.name} 목표가 ${savedTarget.toLocaleString("ko-KR")}원(${dirLabel}) 도달 (현재 ${q.priceText})`;
+                const hitSeq = (Number(saved.hitSeq) || 0) + 1;
+                hitMessages.push(msg);
+                alerts[key] = { ...saved, triggered: true, hitSeq };
+                alertsChanged = true;
+                const hitKey = `${key}:${saved.direction}:${savedTarget}:${hitSeq}`;
+                const condKey = `${key}:${saved.direction}:${savedTarget}`;
+                hitLog.unshift({ key: hitKey, stockKey: key, message: msg, ts: Date.now() });
+                hitLogChanged = true;
+                if (!silent) {
+                    showPhonePushToast(`stock-hit|${hitKey}`, `[주식 목표가] ${q.name}`, msg, "approvals", "stock");
+                }
+                // 주식 담당 비서 1:1 DM에도 조건별 1회 능동 보고 기록 (재도달 시 DM 도배 방지)
+                if (chatUiReady && currentMembers.length > 0) {
+                    const sent = new Set(readJsonArray(STORAGE_PROACTIVE_SENT));
+                    const dmKey = `stock-hit-dm|${condKey}`;
+                    if (!sent.has(dmKey)) {
+                        sent.add(dmKey);
+                        const secKey = currentMembers.includes("secretary-3") ? "secretary-3" : currentMembers[0];
+                        const honorific = companyOp ? "대표님" : "사장님";
+                        const prev = readDmHistory(secKey);
+                        writeDmHistory(secKey, [...prev, {
+                            c: "proactive",
+                            her: `${honorific}, 관심종목 ${msg}! 주식 화면에서 공시와 차트를 확인해 보세요.`,
+                            actions: sanitizeDmActions([
+                                { label: "종목 확인 →", kind: "href", value: `/main?view=stocks&stockKey=${encodeURIComponent(key)}` }
+                            ]),
+                            t: "보고",
+                            s: currentDmStage()
+                        }]);
+                        saveJson(STORAGE_PROACTIVE_SENT, [...sent].slice(-120));
+                        incrementDmUnread(secKey);
+                        renderChatInbox();
+                    }
+                }
+            } else if (!hit && saved.triggered) {
+                alerts[key] = { ...saved, triggered: false };
+                alertsChanged = true;
+            }
+        });
+        if (alertsChanged) saveJson(STORAGE_PRICE_ALERTS, alerts);
+        if (hitLogChanged) {
+            saveJson(STORAGE_STOCK_HIT_LOG, hitLog.slice(0, 20));
+            renderDynamicStockAlerts();
+            applyNotifyState();
+        }
+        return hitMessages;
+    };
+    async function loadPhoneSecurities(force = false) {
         if (securitiesLoading) return;
-        if (securitiesLoaded) {
+        if (securitiesLoaded && !force) {
             renderPhoneSecurities();
             return;
         }
@@ -6618,10 +6881,9 @@ if (document.body.classList.contains("view-company")) {
         const empty = phoneShell.querySelector("[data-phone-securities-empty]");
         const list = phoneShell.querySelector("[data-phone-securities-list]");
         const select = phoneShell.querySelector("[data-phone-stock-select]");
-        const alertsEl = phoneShell.querySelector("[data-phone-securities-alerts]");
         if (!list) return;
         securitiesLoading = true;
-        if (status) status.textContent = "시세를 불러오는 중입니다...";
+        if (status) status.textContent = "최신 시세를 불러오는 중입니다...";
         try {
             const response = await fetch("/api/phone/stocks", { cache: "no-store" });
             if (response.status === 401) {
@@ -6683,6 +6945,7 @@ if (document.body.classList.contains("view-company")) {
             if (!q) return;
             const card = document.createElement("article");
             card.className = "company-phone-card";
+            card.dataset.watchCard = key;
             const top = document.createElement("div");
             top.className = "company-phone-card-top";
             const pill = document.createElement("span");
@@ -6691,10 +6954,12 @@ if (document.body.classList.contains("view-company")) {
             const name = document.createElement("strong");
             name.textContent = q.name || key;
             const change = document.createElement("em");
+            change.dataset.watchChange = "1";
             change.className = q.changeDirection === "up" ? "is-up" : q.changeDirection === "down" ? "is-down" : "";
             change.textContent = q.changePercentText || "";
             top.append(pill, name, change);
             const price = document.createElement("p");
+            price.dataset.watchPrice = "1";
             price.textContent = `${q.priceText || "-"} · 보유 ${Number(q.quantity || 0).toLocaleString("ko-KR")}주${Number(q.quantity || 0) > 0 ? ` · 평가 ${q.valuationProfitText || "-"}` : ""}`;
             const alertRow = document.createElement("div");
             alertRow.className = "phone-security-alert-row";
@@ -6738,22 +7003,13 @@ if (document.body.classList.contains("view-company")) {
             detailLink.textContent = "주식현황보기 →";
             card.append(top, price, detailLink, alertRow);
             list.append(card);
-            if (validSaved) {
-                const targetValue = savedTarget;
-                const currentPrice = Number(q.currentPrice);
-                const hit = saved.direction === "below" ? currentPrice <= targetValue : currentPrice >= targetValue;
-                if (hit && !saved.triggered) {
-                    hitMessages.push(`${q.name} 목표가 ${targetValue.toLocaleString("ko-KR")}원 도달 (현재 ${q.priceText})`);
-                    alerts[key] = { ...saved, triggered: true };
-                } else if (!hit && saved.triggered) {
-                    alerts[key] = { ...saved, triggered: false };
-                }
-            }
         });
-        saveJson(STORAGE_PRICE_ALERTS, alerts);
+        const newHits = evaluateWatchlistHits(securitiesQuotes || []);
         if (alertsEl) {
             alertsEl.replaceChildren();
-            hitMessages.forEach((message) => {
+            const recentHits = readJsonArray(STORAGE_STOCK_HIT_LOG).slice(0, 5);
+            const msgs = newHits.length > 0 ? newHits : recentHits.map((h) => h.message).filter(Boolean);
+            msgs.forEach((message) => {
                 const item = document.createElement("p");
                 item.className = "phone-security-hit";
                 item.textContent = `🎯 ${message}`;
@@ -6762,6 +7018,74 @@ if (document.body.classList.contains("view-company")) {
         }
         if (status) status.textContent = validKeys.length === 0 ? "관심종목을 추가하면 시세를 여기서 확인합니다." : "";
     }
+
+    // 백그라운드 실시간 목표가 감시 (폰이 닫혀 있어도 목표가 설정 종목이 있으면 15초마다 체크)
+    const hasActivePriceAlert = () => {
+        const watchlist = loadWatchlist();
+        const alerts = loadPriceAlerts();
+        return watchlist.some((key) => {
+            const target = Number(alerts[key]?.target);
+            return Number.isFinite(target) && target > 0;
+        });
+    };
+    const updatePhoneSecuritiesPricesInPlace = () => {
+        const list = phoneShell.querySelector("[data-phone-securities-list]");
+        const alertsEl = phoneShell.querySelector("[data-phone-securities-alerts]");
+        if (!list) return false;
+        const quoteByKey = new Map((securitiesQuotes || []).map((q) => [q.key, q]));
+        const cards = [...list.querySelectorAll("[data-watch-card]")];
+        if (cards.length === 0) return false;
+        cards.forEach((card) => {
+            const q = quoteByKey.get(card.dataset.watchCard);
+            if (!q) return;
+            const change = card.querySelector("[data-watch-change]");
+            if (change) {
+                change.className = q.changeDirection === "up" ? "is-up" : q.changeDirection === "down" ? "is-down" : "";
+                change.textContent = q.changePercentText || "";
+            }
+            const price = card.querySelector("[data-watch-price]");
+            if (price) {
+                price.textContent = `${q.priceText || "-"} · 보유 ${Number(q.quantity || 0).toLocaleString("ko-KR")}주${Number(q.quantity || 0) > 0 ? ` · 평가 ${q.valuationProfitText || "-"}` : ""}`;
+            }
+        });
+        if (alertsEl) {
+            alertsEl.replaceChildren();
+            readJsonArray(STORAGE_STOCK_HIT_LOG).slice(0, 5).forEach((h) => {
+                if (!h?.message) return;
+                const item = document.createElement("p");
+                item.className = "phone-security-hit";
+                item.textContent = `🎯 ${h.message}`;
+                alertsEl.append(item);
+            });
+        }
+        return true;
+    };
+    let bgStockChecking = false;
+    const checkWatchlistTargetsBackground = async () => {
+        if (bgStockChecking || !hasActivePriceAlert()) return;
+        bgStockChecking = true;
+        try {
+            const response = await fetch("/api/phone/stocks", { cache: "no-store" });
+            if (!response.ok) return;
+            const data = await response.json();
+            if (data?.locked || !Array.isArray(data?.quotes)) return;
+            securitiesQuotes = data.quotes;
+            securitiesLoaded = true;
+            evaluateWatchlistHits(securitiesQuotes);
+            if (!phoneShell.hidden && activePhoneApp === "securities") {
+                if (!updatePhoneSecuritiesPricesInPlace()) {
+                    renderPhoneSecurities();
+                }
+            }
+        } catch {
+            // 백그라운드 체크 실패는 조용히 무시
+        } finally {
+            bgStockChecking = false;
+        }
+    };
+    window.setTimeout(() => { checkWatchlistTargetsBackground(); }, 1800);
+    window.setInterval(() => { checkWatchlistTargetsBackground(); }, 15000);
+
     phoneShell.querySelector("[data-phone-stock-add]")?.addEventListener("click", () => {
         const select = phoneShell.querySelector("[data-phone-stock-select]");
         const key = select?.value;
@@ -6776,14 +7100,20 @@ if (document.body.classList.contains("view-company")) {
         renderPhoneSecurities();
     });
     phoneShell.querySelector("[data-phone-securities-refresh]")?.addEventListener("click", () => {
-        securitiesLoaded = false;
-        loadPhoneSecurities();
+        loadPhoneSecurities(true);
     });
     phoneShell.querySelectorAll("[data-phone-city-jump]").forEach((link) => {
         link.addEventListener("click", (event) => {
             const city = link.dataset.phoneCityJump || "";
             if (!city) return;
             event.preventDefault();
+            const buildingId = link.dataset.phoneBuildingId || "";
+            const deepLinkKind = link.dataset.phoneDeepLink || "DETAIL";
+            if (buildingId || deepLinkKind) {
+                try {
+                    window.sessionStorage.setItem(SESSION_PENDING_BUILDING_JUMP, JSON.stringify({ buildingId, deepLinkKind }));
+                } catch {}
+            }
             const form = document.createElement("form");
             form.method = "post";
             form.action = "/city";
@@ -6795,6 +7125,54 @@ if (document.body.classList.contains("view-company")) {
             document.body.append(form);
             form.submit();
         });
+    });
+
+    // 건물 관리 앱 딥링크 및 #loan-panel 해시 복원 (은행 탭 자동 활성화 또는 건물 상세 드로어 자동 오픈)
+    const focusBankLoanPanel = () => {
+        const bankTab = document.querySelector('[data-ops-tab="bank"]');
+        if (bankTab && bankTab.getAttribute("aria-selected") !== "true") {
+            bankTab.click();
+        }
+        const loanPanel = document.getElementById("loan-panel") || document.querySelector('[data-schedule-target="notice-loan-interest"]');
+        if (loanPanel) {
+            window.requestAnimationFrame(() => {
+                loanPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+                loanPanel.focus({ preventScroll: true });
+            });
+        }
+    };
+    (() => {
+        let pending = null;
+        try {
+            const raw = window.sessionStorage.getItem(SESSION_PENDING_BUILDING_JUMP);
+            if (raw) {
+                pending = JSON.parse(raw);
+                window.sessionStorage.removeItem(SESSION_PENDING_BUILDING_JUMP);
+            }
+        } catch {}
+        if (!pending && window.location.hash === "#loan-panel") {
+            window.requestAnimationFrame(focusBankLoanPanel);
+            return;
+        }
+        if (!pending) return;
+        window.requestAnimationFrame(() => {
+            if (pending.deepLinkKind === "MORTGAGE") {
+                focusBankLoanPanel();
+                return;
+            }
+            if (pending.buildingId) {
+                const slot = document.querySelector(`.building-slot.owned[data-building-id="${CSS.escape(String(pending.buildingId))}"]`);
+                if (slot) {
+                    slot.click();
+                    slot.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            }
+        });
+    })();
+    window.addEventListener("hashchange", () => {
+        if (window.location.hash === "#loan-panel") {
+            focusBankLoanPanel();
+        }
     });
     phoneShell.querySelector("[data-phone-securities-list]")?.addEventListener("click", (event) => {
         const save = event.target.closest("[data-watch-save]");
@@ -6835,6 +7213,54 @@ if (titlePromotion) {
     window.setTimeout(() => titlePromotion.classList.remove("show"), 2600);
     window.setTimeout(() => { titlePromotion.hidden = true; }, 3100);
 }
+document.querySelectorAll('dialog[data-auto-open-modal="1"]').forEach((dlg) => {
+    if (!dlg.open && typeof dlg.showModal === "function") {
+        try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
+    }
+    dlg.addEventListener("close", syncGamePauseState);
+    syncGamePauseState();
+});
+(() => {
+    const formatKoreanExact = (rawValue) => {
+        const cleaned = String(rawValue ?? "").replace(/[^\d]/g, "");
+        if (!cleaned) return "";
+        const num = Number(cleaned);
+        if (!Number.isFinite(num) || num <= 0) return "";
+        const jo = Math.floor(num / 1e12);
+        const eok = Math.floor((num % 1e12) / 1e8);
+        const man = Math.floor((num % 1e8) / 1e4);
+        const won = Math.floor(num % 1e4);
+        const parts = [];
+        if (jo > 0) parts.push(`${jo.toLocaleString("ko-KR")}조`);
+        if (eok > 0) parts.push(`${eok.toLocaleString("ko-KR")}억`);
+        if (man > 0) parts.push(`${man.toLocaleString("ko-KR")}만`);
+        if (won > 0) parts.push(won.toLocaleString("ko-KR"));
+        return parts.length > 0 ? `${parts.join(" ")}원` : "0원";
+    };
+    document.querySelectorAll("input[data-krw-preview-input]").forEach((input) => {
+        const form = input.closest("form");
+        if (!form) return;
+        let preview = form.nextElementSibling;
+        if (!preview || !preview.classList.contains("krw-input-preview")) {
+            preview = document.createElement("small");
+            preview.className = "krw-input-preview";
+            preview.hidden = true;
+            form.insertAdjacentElement("afterend", preview);
+        }
+        const update = () => {
+            const text = formatKoreanExact(input.value);
+            if (text) {
+                preview.textContent = `입력 금액: ${text}`;
+                preview.hidden = false;
+            } else {
+                preview.textContent = "";
+                preview.hidden = true;
+            }
+        };
+        input.addEventListener("input", update);
+        update();
+    });
+})();
 if (!document.querySelector(".company-workspace")) {
     document.querySelectorAll("[data-company-nav-target]").forEach((btn) => {
         btn.addEventListener("click", () => {

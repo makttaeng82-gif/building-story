@@ -956,7 +956,8 @@ public class SpecialLeaseService {
     }
 
     private boolean eligible(Player player, OwnedBuilding building) {
-        return !building.isOccupied() && !building.isDepositMode() && building.getHeldDepositAmount() == 0
+        return !building.isOccupied() && !building.isSpecializedBusiness()
+                && !building.isDepositMode() && building.getHeldDepositAmount() == 0
                 && !building.isProtectedTenant() && !building.isSecretaryResident() && cityUnlocked(player, building.getCity())
                 && !secretaries.reservedForSecretary(player, building) && !secretaries.hasActiveTenancy(building);
     }

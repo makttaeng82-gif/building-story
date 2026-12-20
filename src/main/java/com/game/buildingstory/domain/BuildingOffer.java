@@ -118,8 +118,16 @@ public class BuildingOffer {
         return Loan.monthlyInterestFor(loanAmount(supportPlayer));
     }
 
+    public long expectedMonthlyLoanInterest(Player supportPlayer, int annualInterestBps) {
+        return Loan.monthlyInterestFor(loanAmount(supportPlayer), annualInterestBps);
+    }
+
     public long expectedMonthlyCashFlowWithLoan(Player supportPlayer) {
         return expectedMonthlyNetRent() - expectedMonthlyLoanInterest(supportPlayer);
+    }
+
+    public long expectedMonthlyCashFlowWithLoan(Player supportPlayer, int annualInterestBps) {
+        return expectedMonthlyNetRent() - expectedMonthlyLoanInterest(supportPlayer, annualInterestBps);
     }
 
     public double expectedNetYieldPercent() {

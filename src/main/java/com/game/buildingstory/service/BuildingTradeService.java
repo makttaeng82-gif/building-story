@@ -52,6 +52,7 @@ public class BuildingTradeService {
     private final SecretaryTenantEventService secretaryTenantEventService;
     private final LoanService loanService;
     private final CityMarketIndexService cityMarketIndexService;
+    private final PersonalCreditService personalCreditService;
 
     public BuildingTradeService(
             PlayerRepository playerRepository,
@@ -65,7 +66,8 @@ public class BuildingTradeService {
             ReputationCatalog reputationCatalog,
             SecretaryTenantEventService secretaryTenantEventService,
             LoanService loanService,
-            CityMarketIndexService cityMarketIndexService
+            CityMarketIndexService cityMarketIndexService,
+            PersonalCreditService personalCreditService
     ) {
         this.playerRepository = playerRepository;
         this.offerRepository = offerRepository;
@@ -79,6 +81,7 @@ public class BuildingTradeService {
         this.secretaryTenantEventService = secretaryTenantEventService;
         this.loanService = loanService;
         this.cityMarketIndexService = cityMarketIndexService;
+        this.personalCreditService = personalCreditService;
     }
 
     @Transactional(readOnly = true)
@@ -97,6 +100,10 @@ public class BuildingTradeService {
     }
 
     public String buyOffer(long playerId, long offerId, boolean loanPurchase) {
+        return buyOffer(playerId, offerId, loanPurchase, 0L);
+    }
+
+    public String buyOffer(long playerId, long offerId, boolean loanPurchase, long monthlyNetRentIncome) {
         // 구매 요청은 현금구매와 대출구매를 같은 흐름으로 처리한다. 차이는 cashCost와 Loan 생성 여부다.
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         Optional<BuildingOffer> offerOptional = offerRepository.findById(offerId);
@@ -121,8 +128,13 @@ public class BuildingTradeService {
 
         long purchaseFee = offer.purchaseFee();
         long loanAmount = offer.loanAmount();
-        if (loanPurchase && loanService.availableLoanLimit(player) < loanAmount) {
-            return "대출 한도 부족";
+        int loanRateBps = Loan.DEFAULT_ANNUAL_INTEREST_BPS;
+        if (loanPurchase) {
+            var credit = personalCreditService.evaluate(player, monthlyNetRentIncome);
+            if (credit.availableTotalLimit() < loanAmount) {
+                return "대출 한도 부족";
+            }
+            loanRateBps = credit.grade().getAnnualInterestBps();
         }
         long cashCost = loanPurchase ? offer.cashForLoanPurchase() : offer.cashForPurchase();
         if (!player.spendCash(cashCost)) {
@@ -131,7 +143,7 @@ public class BuildingTradeService {
         OwnedBuilding purchasedBuilding = ownedBuildingRepository.save(new OwnedBuilding(player, offer));
         scheduleCompanyProposalIfFinalSeoulBuilding(player, purchasedBuilding);
         if (loanPurchase) {
-            loanRepository.save(new Loan(player, purchasedBuilding, loanAmount));
+            loanRepository.save(new Loan(player, purchasedBuilding, loanAmount, loanRateBps));
         }
         awardBuildingMilestone(player, purchasedBuilding);
         saveRecord(
@@ -288,6 +300,9 @@ public class BuildingTradeService {
             return "잘못된 건물";
         }
         OwnedBuilding building = buildingOptional.get();
+        if (building.isSpecializedBusiness()) {
+            return "특화 운영사업 진행 중에는 월세를 조정할 수 없습니다";
+        }
         if (building.hasActiveSpecialLease() || building.hasSpecialLeaseOffer(player.getElapsedDays())) {
             return "특수임대 제안 또는 계약 중에는 월세를 조정할 수 없습니다";
         }
@@ -337,6 +352,9 @@ public class BuildingTradeService {
             return "잘못된 건물";
         }
         OwnedBuilding building = buildingOptional.get();
+        if (building.isSpecializedBusiness()) {
+            return "특화 운영사업 진행 중에는 계약 방식을 바꿀 수 없습니다";
+        }
         if (building.hasActiveSpecialLease() || building.hasSpecialLeaseOffer(player.getElapsedDays())) {
             return "특수임대 제안 또는 계약 중에는 계약 방식을 바꿀 수 없습니다";
         }

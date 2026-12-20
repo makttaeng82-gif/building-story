@@ -87,6 +87,9 @@ public class SecretaryTenantEventService {
     }
 
     public void tryActivateIntro(Player player, OwnedBuilding building) {
+        if (building.isSpecializedBusiness()) {
+            return;
+        }
         Optional<SecretaryTenantScenario> scenario = SecretaryTenantScenarioCatalog.findByCityAndSlot(building.getCity(), buildingSlot(building));
         if (scenario.isEmpty() || "secretary-1".equals(scenario.get().secretaryKey())) {
             return;
@@ -109,7 +112,7 @@ public class SecretaryTenantEventService {
 
     public void applyFirstTenantMoveIn(Player player) {
         ownedBuildingRepository.findByPlayerAndCityOrderById(player, "청주").stream()
-                .filter(building -> !building.isOccupied())
+                .filter(building -> !building.isOccupied() && !building.isSpecializedBusiness())
                 .findFirst()
                 .ifPresent(building -> {
                     building.moveInSecretaryTenant("secretary-1");
@@ -124,6 +127,9 @@ public class SecretaryTenantEventService {
                 .filter(candidate -> buildingSlot(candidate) == scenario.buildingSlot())
                 .findFirst()
                 .orElseThrow();
+        if (building.isSpecializedBusiness()) {
+            return;
+        }
         building.moveInSecretaryTenant(secretaryKey);
         createTenantEvent(player, building, scenario);
         saveRecord(player, RecordType.MOVE_IN, "비서 세입자 입주", null, 0, building.getName(), secretaryCatalog.find(secretaryKey).map(SecretarySpec::name).orElse("비서"));
@@ -262,6 +268,9 @@ public class SecretaryTenantEventService {
 
     private void activateMissingIntro(Player player) {
         for (OwnedBuilding building : ownedBuildingRepository.findByPlayerOrderById(player)) {
+            if (building.isSpecializedBusiness()) {
+                continue;
+            }
             Optional<SecretaryTenantScenario> scenario = SecretaryTenantScenarioCatalog.findByCityAndSlot(building.getCity(), buildingSlot(building));
             if (scenario.isEmpty() || "secretary-1".equals(scenario.get().secretaryKey())) {
                 continue;

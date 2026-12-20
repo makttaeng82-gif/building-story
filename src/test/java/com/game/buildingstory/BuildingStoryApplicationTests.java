@@ -1227,8 +1227,8 @@ class BuildingStoryApplicationTests {
 				.getContentAsString();
 
 		assertThat(html).contains("(부대비용 ", "누적 기부액", "30만원당 평판 1", "순자산 30억원 · 평판 8,250 필요",
-				"대출 현황", "추가 대출 가능액", "월 이자", "대출 원금은 매월 줄지 않으며",
-				"대출 담보 원룸", "두 번째 대출 담보", "세 번째 대출 담보", "원금 전액 상환",
+				"대출 현황", "추가 대출 가능액", "월 이자", "개인 신용등급",
+				"대출 담보 원룸", "두 번째 대출 담보", "세 번째 대출 담보", "전액 상환",
 				"사치품", "품목당 1회 구매", "보유 비서에게 선물하면 호감도 경험치 상승");
 	}
 
@@ -1250,7 +1250,7 @@ class BuildingStoryApplicationTests {
 
 		assertThat(html).contains(
 				"1년 1월 1일",
-				"대출 기본정보", "원금의 월 0.4%", "별도 조건 없이 24개월 갱신", "대출별로 독립 계산", "시세의 90%로 담보 건물 강제매각",
+				"대출 기본정보", "AAA(연 3.2% · LTV 70%)", "별도 조건 없이 24개월 갱신", "대출별로 독립 계산", "시세의 90%로 담보 건물 강제매각",
 				"부동산 기본정보", "시장가의 90%", "월세의 10%", "기본 입주확률 35%", "각 도시 화면에 처음 진입할 때 현금으로 1회 자동 지급",
 				"비서 기본정보와 목록", "영입 경로", "필요 평판", "초기 월급", "최대 월급", "숙련 효과", "호감도 효과",
 				"주식 기본정보와 용어", "종합지수", "경기국면", "β(베타)", "적정가치", "예상배당금", "평가손익",
@@ -3796,7 +3796,7 @@ class BuildingStoryApplicationTests {
 
 		assertThat(cheongjuRoom.monthlyRent()).isEqualTo(375_000L);
 		assertThat(cheongjuRoom.tradeCooldownDays()).isEqualTo(4);
-		assertThat(seoulFinal.marketPrice()).isEqualTo(220_000_000_000L);
+		assertThat(seoulFinal.marketPrice()).isEqualTo(170_000_000_000L);
 		assertThat(seoulFinal.monthlyRent()).isEqualTo(1_833_333_300L);
 		assertThat(seoulFinal.tradeCooldownDays()).isEqualTo(185);
 	}

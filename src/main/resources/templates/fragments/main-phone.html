@@ -7,13 +7,12 @@
     <button type="button"
             class="game-phone-push"
             data-phone-push-preview
-            th:if="${gamePhone.pushPreviewTitle != null}"
-            th:attr="data-push-app=${gamePhone.pushPreviewApp},data-push-tab=${gamePhone.pushPreviewTab},data-push-key=${gamePhone.pushPreviewTitle}"
+            th:attr="data-push-app=${gamePhone.pushPreviewApp != null ? gamePhone.pushPreviewApp : 'approvals'},data-push-tab=${gamePhone.pushPreviewTab != null ? gamePhone.pushPreviewTab : 'realestate'},data-push-key=${gamePhone.pushPreviewTitle != null ? (gamePhone.pushPreviewTitle + '|' + (gamePhone.pushPreviewSub ?: '')) : ''}"
             hidden>
         <span class="game-phone-push-icon">📱</span>
         <span class="game-phone-push-body">
-            <strong th:text="${gamePhone.pushPreviewTitle}">알림</strong>
-            <small th:text="${gamePhone.pushPreviewSub}">내용</small>
+            <strong data-phone-push-title th:text="${gamePhone.pushPreviewTitle ?: ''}">알림</strong>
+            <small data-phone-push-sub th:text="${gamePhone.pushPreviewSub ?: ''}">내용</small>
         </span>
     </button>
 
@@ -34,7 +33,7 @@
            data-company-phone-shell
            data-phone-skin="midnight"
            data-phone-wallpaper="default"
-           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-phone-employed=${player.employed},data-phone-diagnosis-summary=${gamePhone.diagnosisSummary},data-phone-diagnosis-target=${gamePhone.diagnosisTarget}"
+           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-phone-employed=${player.employed},data-phone-diagnosis-summary=${gamePhone.diagnosisSummary},data-phone-diagnosis-target=${gamePhone.diagnosisTarget},data-phone-credit-summary=${gamePhone.creditSummaryText},data-phone-specialized-summary=${gamePhone.specializedSummaryText}"
            hidden
            aria-label="스마트폰">
         <div class="company-phone-bezel">
@@ -89,7 +88,7 @@
                             <button type="button"
                                     class="phone-home-widget-row"
                                     th:each="b : ${gamePhone.todayBriefings}"
-                                    th:attr="data-phone-jump-app=${b.targetApp},data-phone-jump-tab=${b.targetTab}">
+                                    th:attr="data-phone-jump-app=${b.targetApp},data-phone-jump-tab=${b.targetTab},data-brief-notify-key=${b.notifyKey}">
                                 <span th:text="${b.text}">브리핑 내용</span>
                                 <em th:text="${b.appLabel}">알림함</em>
                             </button>
@@ -193,6 +192,10 @@
                             <i th:each="entry : ${gamePhone.secretaryNames}"
                                th:attr="data-sec-key=${entry.key},data-sec-name=${entry.value},data-sec-avatar=${gamePhone.secretaryAvatars[entry.key]},data-sec-role=${gamePhone.secretaryRoles[entry.key]}"></i>
                         </div>
+                        <div hidden data-phone-proactive-reports>
+                            <i th:each="rep : ${gamePhone.proactiveReports}"
+                               th:attr="data-rep-key=${rep.key},data-rep-sec-key=${rep.secretaryKey},data-rep-sec-name=${rep.secretaryName},data-rep-role=${rep.role},data-rep-msg=${rep.message},data-rep-act-label=${rep.actionLabel},data-rep-act-kind=${rep.actionKind},data-rep-act-target=${rep.actionTarget},data-rep-city=${rep.city}"></i>
+                        </div>
                     </div>
                     <div class="company-phone-quick-replies" th:if="${gamePhone.memberCount > 0}">
                         <button type="button" class="is-practical" data-phone-ceo-reply="URGENT">급한 일 보고해줘 📋</button>
@@ -247,7 +250,8 @@
 
                     <!--/* 탭 B: 주식 소식 */-->
                     <div class="phone-alert-pane" data-phone-alert-pane="stock" hidden>
-                        <div class="company-phone-empty" th:if="${#lists.isEmpty(gamePhone.stockAlerts)}">
+                        <div class="company-phone-card-list" data-phone-stock-dynamic-alerts hidden></div>
+                        <div class="company-phone-empty" data-phone-stock-empty th:if="${#lists.isEmpty(gamePhone.stockAlerts)}">
                             <span>📈</span>
                             <strong>새로운 주식 속보가 없습니다.</strong>
                             <small>보유주 급등락·공모주 청약·예약주문 소식이 여기 모입니다.</small>
@@ -492,6 +496,8 @@
                         <div><span>특별임대 제안</span><strong th:text="${gamePhone.realEstateSummary.specialLeaseCount} + '건'">0건</strong></div>
                         <div><span>월세</span><strong th:text="${gamePhone.realEstateSummary.monthlyRentText}">0원</strong></div>
                     </div>
+                    <p class="phone-security-status" th:if="${gamePhone.realEstateSummary.specializedQuotaSummary != null and !gamePhone.realEstateSummary.specializedQuotaSummary.isBlank()}"
+                       th:text="'🏗️ 특화 인허가 · ' + ${gamePhone.realEstateSummary.specializedQuotaSummary}">특화 인허가</p>
                     <div class="company-phone-empty" th:if="${gamePhone.realEstateSummary.ownedCount == 0}">
                         <span>🏘️</span>
                         <strong>보유 건물이 없습니다</strong>
@@ -499,7 +505,7 @@
                     </div>
                     <div class="company-phone-card-list" th:if="${gamePhone.realEstateSummary.ownedCount > 0}">
                         <a class="company-phone-card" th:each="b : ${gamePhone.realEstateSummary.buildings}" th:href="${b.href}"
-                           th:attr="data-phone-city-jump=${b.city}">
+                           th:attr="data-phone-city-jump=${b.city},data-phone-building-id=${b.buildingId},data-phone-deep-link=${b.deepLinkKind}">
                             <div class="company-phone-card-top">
                                 <span class="company-phone-pill" th:text="${b.city}">서울</span>
                                 <strong th:text="${b.name}">건물</strong>

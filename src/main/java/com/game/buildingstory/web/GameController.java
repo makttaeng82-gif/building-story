@@ -403,6 +403,104 @@ public class GameController {
         return "redirect:/main";
     }
 
+    @PostMapping("/loans/{loanId}/repay-partial")
+    public String repayLoanPartial(
+            @PathVariable long loanId,
+            @RequestParam(required = false) Long amount,
+            @RequestParam(required = false) Integer percent,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        long payAmount = amount == null ? 0L : amount;
+        if (payAmount <= 0L && percent != null && percent > 0) {
+            var player = gameService.player(playerId);
+            long principal = gameService.loans(player).stream()
+                    .filter(l -> l.getId().equals(loanId))
+                    .mapToLong(com.game.buildingstory.domain.Loan::getPrincipal)
+                    .findFirst().orElse(0L);
+            payAmount = percent >= 100 ? principal : Math.max(1L, principal * percent / 100L);
+        }
+        redirectAttributes.addFlashAttribute("notice", gameService.repayLoanPartial(playerId, loanId, payAmount));
+        redirectAttributes.addFlashAttribute("noticeType", "loan-principal");
+        return "redirect:/main";
+    }
+
+    @PostMapping("/loans/{loanId}/refinance")
+    public String refinanceLoan(@PathVariable long loanId, HttpSession session, RedirectAttributes redirectAttributes) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", gameService.refinanceLoanRate(playerId, loanId));
+        redirectAttributes.addFlashAttribute("noticeType", "loan-principal");
+        return "redirect:/main";
+    }
+
+    @PostMapping("/loans/refinance-all")
+    public String refinanceAllLoans(HttpSession session, RedirectAttributes redirectAttributes) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", gameService.refinanceAllLoans(playerId));
+        redirectAttributes.addFlashAttribute("noticeType", "loan-principal");
+        return "redirect:/main";
+    }
+
+    @PostMapping("/buildings/{buildingId}/mortgage")
+    public String borrowAgainstBuilding(
+            @PathVariable long buildingId,
+            @RequestParam long amount,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", gameService.borrowAgainstBuilding(playerId, buildingId, amount));
+        redirectAttributes.addFlashAttribute("noticeType", "loan-principal");
+        return "redirect:/main";
+    }
+
+    @PostMapping("/buildings/{buildingId}/specialized")
+    public String convertSpecializedBusiness(
+            @PathVariable long buildingId,
+            @RequestParam String businessType,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var type = com.game.buildingstory.domain.SpecializedBusinessType.fromKey(businessType);
+        var result = gameService.convertToSpecializedBusiness(playerId, buildingId, type);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        if (result.succeeded()) {
+            redirectAttributes.addFlashAttribute("specializedConversionPopup", result);
+        }
+        return "redirect:/main";
+    }
+
+    @PostMapping("/buildings/{buildingId}/specialized/revert")
+    public String revertSpecializedBusiness(
+            @PathVariable long buildingId,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", gameService.revertToGeneralLease(playerId, buildingId));
+        return "redirect:/main";
+    }
+
     @PostMapping("/buildings/{buildingId}/repair")
     public String repairBuilding(@PathVariable long buildingId, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
@@ -979,10 +1077,12 @@ public class GameController {
             return "redirect:/login";
         }
         var player = gameService.player(playerId);
+        var personalCredit = gameService.personalCreditSnapshot(player);
         model.addAttribute("player", player);
         model.addAttribute("offers", gameService.offers(player));
         model.addAttribute("purchaseCooldownsByKey", gameService.purchaseCooldownDaysLeftByKey(player));
-        model.addAttribute("availableLoanLimit", gameService.availableLoanLimit(player));
+        model.addAttribute("personalCredit", personalCredit);
+        model.addAttribute("availableLoanLimit", personalCredit.availableTotalLimit());
         return "fragments/main-market :: market";
     }
 

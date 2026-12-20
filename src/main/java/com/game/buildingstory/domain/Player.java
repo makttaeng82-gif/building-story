@@ -124,6 +124,15 @@ public class Player {
     @Column(length = 4000)
     private String annualReportHistory;
 
+    // 부동산 단계 개인 신용등급 연체 이력·알림 및 특화 운영사업 고유 이벤트 상태 (기존 세이브 호환 nullable)
+    private Integer lastLoanDelinquentDay;
+    private String highestNotifiedCreditGrade;
+    @Column(length = 500)
+    private String pendingCreditGradeNotice;
+    @Column(length = 500)
+    private String pendingSpecializedEventNotice;
+    private Integer lastSpecializedEventMonth;
+
     protected Player() {
     }
 
@@ -138,6 +147,52 @@ public class Player {
 
     public String getNetWorthHistory() {
         return netWorthHistory;
+    }
+
+    public Integer getLastLoanDelinquentDay() {
+        return lastLoanDelinquentDay;
+    }
+
+    public void recordLoanDelinquencyDay(int elapsedDay) {
+        this.lastLoanDelinquentDay = elapsedDay;
+    }
+
+    public String getHighestNotifiedCreditGrade() {
+        return highestNotifiedCreditGrade;
+    }
+
+    public void markCreditGradeNotified(String gradeName, String notice) {
+        this.highestNotifiedCreditGrade = gradeName;
+        this.pendingCreditGradeNotice = notice;
+    }
+
+    public String getPendingCreditGradeNotice() {
+        return pendingCreditGradeNotice;
+    }
+
+    public void clearPendingCreditGradeNotice() {
+        this.pendingCreditGradeNotice = null;
+    }
+
+    public String getPendingSpecializedEventNotice() {
+        return pendingSpecializedEventNotice;
+    }
+
+    public void recordSpecializedEventNotice(int monthKey, String notice) {
+        this.lastSpecializedEventMonth = monthKey;
+        this.pendingSpecializedEventNotice = notice;
+    }
+
+    public void markSpecializedEventChecked(int monthKey) {
+        this.lastSpecializedEventMonth = monthKey;
+    }
+
+    public Integer getLastSpecializedEventMonth() {
+        return lastSpecializedEventMonth;
+    }
+
+    public void clearPendingSpecializedEventNotice() {
+        this.pendingSpecializedEventNotice = null;
     }
 
     public void recordMonthlyNetWorth(String label, long netWorth) {

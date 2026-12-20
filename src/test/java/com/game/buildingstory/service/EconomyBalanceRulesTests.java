@@ -18,7 +18,7 @@ class EconomyBalanceRulesTests {
 
         assertThat(buildings).hasSize(24);
         assertThat(buildings.getFirst().marketPrice()).isEqualTo(30_000_000L);
-        assertThat(buildings.getLast().marketPrice()).isEqualTo(220_000_000_000L);
+        assertThat(buildings.getLast().marketPrice()).isEqualTo(170_000_000_000L);
 
         long previousPrice = 0L;
         double previousYield = Double.MAX_VALUE;
@@ -26,7 +26,11 @@ class EconomyBalanceRulesTests {
             double grossYieldPercent = building.monthlyRent() * 12.0 * 100.0 / building.marketPrice();
             assertThat(building.marketPrice()).isGreaterThan(previousPrice);
             assertThat(grossYieldPercent).isBetween(9.99, 15.01);
-            assertThat(grossYieldPercent).isLessThanOrEqualTo(previousYield + 0.01);
+            // 서울 #3(750억)·#4(1,700억)는 부동산→기업 구간 완화를 위해 가격만 낮추고 월세를 유지했다.
+            boolean isSeoulLateAdjusted = "서울".equals(building.city()) && building.slot() >= 3;
+            if (!isSeoulLateAdjusted) {
+                assertThat(grossYieldPercent).isLessThanOrEqualTo(previousYield + 0.01);
+            }
             previousPrice = building.marketPrice();
             previousYield = grossYieldPercent;
         }

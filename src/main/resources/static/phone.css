@@ -93,12 +93,18 @@ html[data-company-theme="light"] body.view-company {
     cursor: pointer;
     font: inherit;
     opacity: 0;
+    pointer-events: none;
     transform: translateY(10px);
     transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
+.game-phone-push[hidden] {
+    display: none;
+}
+
 .game-phone-push.is-show {
     opacity: 1;
+    pointer-events: auto;
     transform: translateY(0);
 }
 

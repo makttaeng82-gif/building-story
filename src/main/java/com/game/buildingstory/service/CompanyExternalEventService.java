@@ -211,7 +211,7 @@ public class CompanyExternalEventService {
                 .findFirst()
                 .ifPresent(competitor -> {
                     if ("competitor-next-model".equals(spec.key())) {
-                        competitor.improveBenchmark(0.08);
+                        competitor.improveBenchmarkCapped(0.08, 2_600);
                     } else if ("competitor-security".equals(spec.key())) {
                         competitor.improveSecurity(10);
                     }

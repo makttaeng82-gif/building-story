@@ -203,7 +203,9 @@ public class CompanyHeadquartersService {
             String extraContractSummary,
             ActiveEventView activeEvent,
             HqCardView headquarters,
-            List<BranchCardView> branches
+            List<BranchCardView> branches,
+            Map<String, BranchCardView> branchByCode,
+            List<CompanyRivalDynamicsService.RivalBoardItem> rivals
     ) {}
 
     /** 쓰기 트랜잭션 진입 시 본사 Lv.1 및 기존 globalBranchCount=1~4를 무손실 1회 이관한다. */
@@ -1262,6 +1264,10 @@ public class CompanyHeadquartersService {
                 ? "B2B 계약 +" + extraContracts + " · 단가 +" + b2bPriceBonus + "%"
                 : (extraContracts > 0 ? "B2B 계약 +" + extraContracts
                 : (b2bPriceBonus > 0 ? "B2B 단가 +" + b2bPriceBonus + "%" : "기본 한도"));
+        Map<String, BranchCardView> branchByCode = new java.util.LinkedHashMap<>();
+        for (BranchCardView bc : branchCards) {
+            branchByCode.put(bc.regionCode(), bc);
+        }
         return new HeadquartersPageView(
                 tier.getLevel(),
                 operatingCount,
@@ -1273,7 +1279,9 @@ public class CompanyHeadquartersService {
                 extraContractSummary,
                 toActiveEventView(company, hq),
                 hqCard,
-                branchCards
+                branchCards,
+                branchByCode,
+                rivalDynamicsService.rivalBoard(company)
         );
     }
 

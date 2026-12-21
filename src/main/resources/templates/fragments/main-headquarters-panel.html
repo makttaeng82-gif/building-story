@@ -58,77 +58,215 @@
         </div>
     </section>
 
-    <section class="hq-hero-card" th:with="hq=${headquartersView.headquarters}">
-        <div class="hq-hero-media">
-            <img th:src="${hq.imagePath}" th:alt="${hq.displayName}"
-                 onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-            <div class="hq-art-fallback" hidden>
-                <span th:text="'HEADQUARTERS LV.' + ${hq.level}">HEADQUARTERS LV.1</span>
-                <strong th:text="${hq.displayName}">스타트업 본사</strong>
-            </div>
-            <span class="hq-media-badge" th:text="'본사 Lv.' + ${hq.level}">본사 Lv.1</span>
-        </div>
-
-        <div class="hq-hero-body">
-            <div class="hq-hero-title-row">
-                <div>
-                    <h2 th:text="${hq.displayName}">스타트업 본사</h2>
-                    <p class="hq-hero-desc" th:text="${hq.summary}">초기 출자금 포함 기본 사옥</p>
+    <section class="hq-top-row" aria-label="본사 사옥 및 글로벌 거점 세계지도">
+        <article class="hq-hero-card" th:with="hq=${headquartersView.headquarters}">
+            <div class="hq-hero-media">
+                <img th:src="${hq.imagePath}" th:alt="${hq.displayName}"
+                     onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                <div class="hq-art-fallback" hidden>
+                    <span th:text="'HEADQUARTERS LV.' + ${hq.level}">HEADQUARTERS LV.1</span>
+                    <strong th:text="${hq.displayName}">스타트업 본사</strong>
                 </div>
-                <span class="hq-status-pill"
+                <span class="hq-media-badge" th:text="'본사 Lv.' + ${hq.level}">본사 Lv.1</span>
+                <span class="hq-status-pill hq-media-status"
                       th:classappend="${hq.underConstruction ? ' is-warn' : ' is-good'}"
-                      th:text="${hq.underConstruction ? '증축 공사 중 (' + hq.progressPercent + '%)' : '정상 운영 중'}">정상 운영 중</span>
+                      th:text="${hq.underConstruction ? '증축 중 ' + hq.progressPercent + '%' : '운영 중'}">운영 중</span>
             </div>
 
-            <div class="hq-metrics-grid">
-                <div>
-                    <span>월 사옥 유지비</span>
-                    <strong th:text="${hq.monthlyMaintenanceText}">0원/월</strong>
-                </div>
-                <div>
-                    <span>직전 월 직접 순절감 (본사 기준)</span>
-                    <strong th:text="${hq.lastMonthSavingsText}">0원/월</strong>
-                </div>
-                <div>
-                    <span>누적 직접 절감액 (본사 기준)</span>
-                    <strong th:text="${hq.cumulativeSavingsText}">0원</strong>
-                </div>
-                <div>
-                    <span>누적 투자 / 회수율</span>
-                    <strong th:text="${hq.totalInvestedText + ' (' + hq.recoveryPercentText + ')'}">0원 (0%)</strong>
-                </div>
-            </div>
-
-            <div class="hq-progress-box" th:if="${hq.underConstruction}">
-                <div class="hq-progress-head">
-                    <strong th:text="${hq.pendingName + ' 증축 진행 중'}">증축 진행 중</strong>
-                    <span th:text="'남은 기간 ' + ${hq.monthsRemaining} + '개월 · 잔금 ' + ${hq.remainingCostText} + ' (' + ${hq.monthlyInstallmentText} + ')'">남은 기간</span>
-                </div>
-                <div class="hq-progress-bar"><span th:style="'width:' + ${hq.progressPercent} + '%'"></span></div>
-            </div>
-
-            <details class="hq-drawer-details" th:if="${hq.hasNextTier && !hq.underConstruction}" th:open="${hq.level == 1}">
-                <summary>
-                    <span th:text="'다음 단계 증축 · ' + ${hq.nextName} + ' (' + ${hq.nextTotalCostText} + ')'">다음 단계 증축</span>
-                    <em class="hq-roi-tag" th:classappend="' is-' + ${hq.roiTone}" th:text="${hq.roiBadgeLabel}">ROI 진단</em>
-                </summary>
-                <div class="hq-drawer-content">
-                    <p class="hq-roi-detail" th:text="${hq.roiDetailText}">ROI 상세</p>
-                    <p class="hq-next-summary" th:text="'효과: ' + ${hq.nextSummary}">효과</p>
-                    <div class="hq-cost-row">
-                        <span>필요 단계: <b th:text="${hq.nextRequiredStageLabel}">성장기업</b></span>
-                        <span>착공금(40%): <b th:text="${hq.nextUpfrontText}">0원</b></span>
-                        <span>월 분할(<b th:text="${hq.nextMonths}">3</b>개월): <b th:text="${hq.nextMonthlyInstallmentText}">0원/월</b></span>
-                        <span>완공 후 유지비: <b th:text="${hq.nextMaintenanceText}">0원/월</b></span>
+            <div class="hq-hero-body">
+                <div class="hq-hero-title-row">
+                    <div>
+                        <h2 th:text="${hq.displayName}">스타트업 본사</h2>
+                        <p class="hq-hero-desc" th:text="${hq.summary}">초기 출자금 포함 기본 사옥</p>
                     </div>
-                    <form method="post" action="/company/hq/upgrade">
-                        <button type="submit" class="hq-primary-btn"
-                                th:disabled="${!hq.canStartUpgrade}"
-                                th:text="${hq.canStartUpgrade ? hq.nextName + ' 착공 · 착공금 ' + hq.nextUpfrontText : '착공 불가 · ' + hq.upgradeBlockReason}">본사 증축 착공</button>
-                    </form>
                 </div>
-            </details>
-        </div>
+
+                <div class="hq-metrics-grid">
+                    <div>
+                        <span>월 유지비</span>
+                        <strong th:text="${hq.monthlyMaintenanceText}">0원/월</strong>
+                    </div>
+                    <div>
+                        <span>월 순절감(본사)</span>
+                        <strong th:text="${hq.lastMonthSavingsText}">0원/월</strong>
+                    </div>
+                    <div>
+                        <span>누적 절감(본사)</span>
+                        <strong th:text="${hq.cumulativeSavingsText}">0원</strong>
+                    </div>
+                    <div>
+                        <span>투자 / 회수율</span>
+                        <strong th:text="${hq.totalInvestedText + ' (' + hq.recoveryPercentText + ')'}">0원 (0%)</strong>
+                    </div>
+                </div>
+
+                <div class="hq-branch-actions">
+                    <div class="hq-progress-box is-compact" th:if="${hq.underConstruction}">
+                        <div class="hq-progress-head">
+                            <strong th:text="${hq.pendingName + ' 증축 중'}">증축 진행 중</strong>
+                            <span th:text="${hq.monthsRemaining} + '개월 · ' + ${hq.monthlyInstallmentText}">남은 기간</span>
+                        </div>
+                        <div class="hq-progress-bar"><span th:style="'width:' + ${hq.progressPercent} + '%'"></span></div>
+                    </div>
+
+                    <details class="hq-drawer-details" th:if="${hq.hasNextTier && !hq.underConstruction}" th:open="${hq.level == 1}">
+                        <summary>
+                            <span th:text="'다음 증축 · ' + ${hq.nextName} + ' (' + ${hq.nextTotalCostText} + ')'">다음 단계 증축</span>
+                            <em class="hq-roi-tag" th:classappend="' is-' + ${hq.roiTone}" th:text="${hq.roiBadgeLabel}">ROI 진단</em>
+                        </summary>
+                        <div class="hq-drawer-content">
+                            <p class="hq-roi-detail" th:text="${hq.roiDetailText}">ROI 상세</p>
+                            <p class="hq-next-summary" th:text="'효과: ' + ${hq.nextSummary}">효과</p>
+                            <div class="hq-cost-row">
+                                <span>단계: <b th:text="${hq.nextRequiredStageLabel}">성장기업</b></span>
+                                <span>착공(40%): <b th:text="${hq.nextUpfrontText}">0원</b></span>
+                                <span>분할(<b th:text="${hq.nextMonths}">3</b>개월): <b th:text="${hq.nextMonthlyInstallmentText}">0원/월</b></span>
+                                <span>유지비: <b th:text="${hq.nextMaintenanceText}">0원/월</b></span>
+                            </div>
+                            <form method="post" action="/company/hq/upgrade">
+                                <button type="submit" class="hq-primary-btn"
+                                        th:disabled="${!hq.canStartUpgrade}"
+                                        th:text="${hq.canStartUpgrade ? hq.nextName + ' 착공 · ' + hq.nextUpfrontText : '착공 불가 · ' + hq.upgradeBlockReason}">본사 증축 착공</button>
+                            </form>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </article>
+
+        <section class="hq-world-panel" aria-label="글로벌 거점 네트워크 세계지도"
+                 th:with="hq=${headquartersView.headquarters},
+                          bMap=${headquartersView.branchByCode},
+                          bLondon=${bMap['LONDON']},
+                          bSg=${bMap['SINGAPORE']},
+                          bTokyo=${bMap['TOKYO']},
+                          bSv=${bMap['SILICON_VALLEY']}">
+            <header class="hq-world-head">
+                <div>
+                    <span class="hq-kicker">GLOBAL NETWORK MAP</span>
+                    <h2>서울 본사 ↔ 글로벌 4대 거점 실시간 관제</h2>
+                </div>
+                <div class="hq-map-legend" aria-label="지도 범례">
+                    <span class="is-hq">● 본사(서울)</span>
+                    <span class="is-operating">● 운영 거점</span>
+                    <span class="is-progress">◐ 협상·건설</span>
+                    <span class="is-rival">◆ 경쟁사 입주</span>
+                </div>
+            </header>
+
+            <div class="hq-world-map-wrap">
+                <svg class="hq-world-svg" viewBox="0 0 960 350" role="img" aria-label="서울 본사와 도쿄·실리콘밸리·런던·싱가포르 거점 연결 세계지도">
+                    <!-- 은은한 위도·경도 그리드 -->
+                    <g class="hq-map-grid">
+                        <line x1="0" y1="88" x2="960" y2="88"/>
+                        <line x1="0" y1="175" x2="960" y2="175"/>
+                        <line x1="0" y1="262" x2="960" y2="262"/>
+                        <line x1="160" y1="0" x2="160" y2="350"/>
+                        <line x1="320" y1="0" x2="320" y2="350"/>
+                        <line x1="480" y1="0" x2="480" y2="350"/>
+                        <line x1="640" y1="0" x2="640" y2="350"/>
+                        <line x1="800" y1="0" x2="800" y2="350"/>
+                    </g>
+
+                    <!-- 태평양 중심 세계 대륙 실루엣 (유럽·아프리카 좌측 / 아시아 중앙 / 아메리카 우측) -->
+                    <g class="hq-map-land">
+                        <!-- 유럽 & 영국 -->
+                        <path d="M126,78 L142,72 L152,82 L145,94 L132,90 Z"/>
+                        <path d="M156,108 L178,94 L204,82 L226,64 L258,56 L284,68 L278,92 L252,102 L238,118 L216,122 L198,132 L176,126 L160,128 Z"/>
+                        <!-- 아프리카 -->
+                        <path d="M152,146 L192,142 L232,150 L256,174 L268,208 L250,248 L228,288 L206,296 L190,266 L184,226 L164,196 L146,174 Z"/>
+                        <!-- 유라시아·아시아 본토 + 한반도 -->
+                        <path d="M278,66 L342,50 L424,46 L502,52 L566,64 L594,82 L562,98 L536,96 L516,112 L502,118 L494,136 L484,136 L478,120 L466,134 L468,154 L452,168 L434,174 L424,198 L412,188 L404,166 L382,172 L364,194 L348,166 L326,158 L302,168 L274,154 L256,132 L268,108 Z"/>
+                        <!-- 동남아·인도네시아·싱가포르 군도 -->
+                        <path d="M412,202 L428,214 L434,228 L422,226 L410,214 Z"/>
+                        <path d="M442,226 L474,232 L502,238 L492,246 L458,242 L438,236 Z"/>
+                        <path d="M478,196 L494,202 L496,216 L482,216 Z"/>
+                        <!-- 일본 열도 -->
+                        <path d="M518,118 L532,112 L538,124 L532,140 L518,146 L512,138 L522,128 Z"/>
+                        <!-- 호주 & 뉴질랜드 -->
+                        <path d="M472,268 L516,260 L548,274 L554,306 L532,324 L494,320 L468,302 Z"/>
+                        <path d="M578,314 L590,308 L594,322 L582,328 Z"/>
+                        <!-- 북아메리카 -->
+                        <path d="M674,66 L732,54 L806,52 L858,68 L848,94 L824,108 L832,126 L806,144 L782,158 L764,176 L754,162 L750,136 L734,114 L708,98 L674,88 Z"/>
+                        <!-- 남아메리카 -->
+                        <path d="M778,190 L812,186 L844,204 L858,232 L842,268 L822,306 L804,332 L790,322 L788,284 L774,244 L768,212 Z"/>
+                    </g>
+
+                    <!-- 서울 본사(488,128) -> 글로벌 4대 거점 연결선 -->
+                    <g class="hq-map-arcs">
+                        <path d="M488,128 Q322,38 148,88"
+                              th:class="'hq-map-arc ' + (${bLondon.operating} ? 'is-operating' : (${bLondon.inProgress || bLondon.landReady} ? 'is-progress' : 'is-idle'))"/>
+                        <path d="M488,128 Q444,180 426,222"
+                              th:class="'hq-map-arc ' + (${bSg.operating} ? 'is-operating' : (${bSg.inProgress || bSg.landReady} ? 'is-progress' : 'is-idle'))"/>
+                        <path d="M488,128 Q512,114 532,132"
+                              th:class="'hq-map-arc ' + (${bTokyo.operating} ? 'is-operating' : (${bTokyo.inProgress || bTokyo.landReady} ? 'is-progress' : 'is-idle'))"/>
+                        <path d="M488,128 Q624,52 758,132"
+                              th:class="'hq-map-arc ' + (${bSv.operating} ? 'is-operating' : (${bSv.inProgress || bSv.landReady} ? 'is-progress' : 'is-idle'))"/>
+                    </g>
+
+                    <!-- 거점 마커 5개 (본사 + 4대 해외 거점) -->
+                    <!-- 1) 서울 본사 (중앙 허브) -->
+                    <g class="hq-map-node is-hq" transform="translate(488, 128)">
+                        <title th:text="'서울 본사 · ' + ${hq.displayName} + ' (Lv.' + ${hq.level} + ')'">서울 본사</title>
+                        <circle class="hq-node-pulse" r="14"/>
+                        <circle class="hq-node-core" r="6"/>
+                        <text class="hq-node-label" x="0" y="-14" text-anchor="middle" th:text="'서울 본사 Lv.' + ${hq.level}">서울 본사 Lv.1</text>
+                    </g>
+
+                    <!-- 2) 런던 지사 -->
+                    <g th:class="'hq-map-node ' + (${bLondon.operating} ? 'is-operating' : (${bLondon.inProgress || bLondon.landReady} ? 'is-progress' : 'is-idle'))"
+                       transform="translate(148, 88)">
+                        <title th:text="'런던 지사 · ' + ${bLondon.statusLabel} + ' · ' + ${bLondon.rivalPresenceLabel}">런던 지사</title>
+                        <circle class="hq-node-pulse" r="12" th:if="${bLondon.operating || bLondon.inProgress}"/>
+                        <circle class="hq-node-core" r="5"/>
+                        <polygon class="hq-node-rival-mark" points="10,-10 15,-5 10,0 5,-5" th:if="${bLondon.hasRivalInRegion}"/>
+                        <text class="hq-node-label" x="0" y="18" text-anchor="middle"
+                              th:text="${bLondon.operating} ? ('런던 Lv.' + ${bLondon.branchLevel}) : (${bLondon.inProgress || bLondon.landReady} ? '런던 (' + ${bLondon.statusLabel} + ')' : '런던')">런던</text>
+                    </g>
+
+                    <!-- 3) 싱가포르 허브 -->
+                    <g th:class="'hq-map-node ' + (${bSg.operating} ? 'is-operating' : (${bSg.inProgress || bSg.landReady} ? 'is-progress' : 'is-idle'))"
+                       transform="translate(426, 222)">
+                        <title th:text="'싱가포르 허브 · ' + ${bSg.statusLabel} + ' · ' + ${bSg.rivalPresenceLabel}">싱가포르 허브</title>
+                        <circle class="hq-node-pulse" r="12" th:if="${bSg.operating || bSg.inProgress}"/>
+                        <circle class="hq-node-core" r="5"/>
+                        <polygon class="hq-node-rival-mark" points="10,-10 15,-5 10,0 5,-5" th:if="${bSg.hasRivalInRegion}"/>
+                        <text class="hq-node-label" x="0" y="18" text-anchor="middle"
+                              th:text="${bSg.operating} ? ('싱가포르 Lv.' + ${bSg.branchLevel}) : (${bSg.inProgress || bSg.landReady} ? '싱가포르 (' + ${bSg.statusLabel} + ')' : '싱가포르')">싱가포르</text>
+                    </g>
+
+                    <!-- 4) 도쿄 지사 -->
+                    <g th:class="'hq-map-node ' + (${bTokyo.operating} ? 'is-operating' : (${bTokyo.inProgress || bTokyo.landReady} ? 'is-progress' : 'is-idle'))"
+                       transform="translate(532, 132)">
+                        <title th:text="'도쿄 지사 · ' + ${bTokyo.statusLabel} + ' · ' + ${bTokyo.rivalPresenceLabel}">도쿄 지사</title>
+                        <circle class="hq-node-pulse" r="12" th:if="${bTokyo.operating || bTokyo.inProgress}"/>
+                        <circle class="hq-node-core" r="5"/>
+                        <polygon class="hq-node-rival-mark" points="10,-10 15,-5 10,0 5,-5" th:if="${bTokyo.hasRivalInRegion}"/>
+                        <text class="hq-node-label" x="14" y="5" text-anchor="start"
+                              th:text="${bTokyo.operating} ? ('도쿄 Lv.' + ${bTokyo.branchLevel}) : (${bTokyo.inProgress || bTokyo.landReady} ? '도쿄 (' + ${bTokyo.statusLabel} + ')' : '도쿄')">도쿄</text>
+                    </g>
+
+                    <!-- 5) 실리콘밸리 지사 -->
+                    <g th:class="'hq-map-node ' + (${bSv.operating} ? 'is-operating' : (${bSv.inProgress || bSv.landReady} ? 'is-progress' : 'is-idle'))"
+                       transform="translate(758, 132)">
+                        <title th:text="'실리콘밸리 지사 · ' + ${bSv.statusLabel} + ' · ' + ${bSv.rivalPresenceLabel}">실리콘밸리 지사</title>
+                        <circle class="hq-node-pulse" r="12" th:if="${bSv.operating || bSv.inProgress}"/>
+                        <circle class="hq-node-core" r="5"/>
+                        <polygon class="hq-node-rival-mark" points="10,-10 15,-5 10,0 5,-5" th:if="${bSv.hasRivalInRegion}"/>
+                        <text class="hq-node-label" x="0" y="18" text-anchor="middle"
+                              th:text="${bSv.operating} ? ('실리콘밸리 Lv.' + ${bSv.branchLevel}) : (${bSv.inProgress || bSv.landReady} ? '실리콘밸리 (' + ${bSv.statusLabel} + ')' : '실리콘밸리')">실리콘밸리</text>
+                    </g>
+                </svg>
+            </div>
+
+            <footer class="hq-rival-board" th:if="${!headquartersView.rivals.isEmpty()}" aria-label="경쟁사 사옥 및 해외 거점 현황">
+                <div class="hq-rival-item" th:each="rv : ${headquartersView.rivals}">
+                    <span class="hq-rival-name" th:text="${rv.name}">프론티어AI</span>
+                    <b class="hq-rival-lv" th:text="'본사 Lv.' + ${rv.hqLevel}">본사 Lv.1</b>
+                    <small class="hq-rival-cities" th:text="${rv.branchesText}">본사 단독</small>
+                </div>
+            </footer>
+        </section>
     </section>
 
     <section class="hq-branches-section" aria-label="글로벌 해외지사 4대 거점">

@@ -34,6 +34,33 @@ public class CompanyRivalDynamicsService {
         this.newsService = newsService;
     }
 
+    public record RivalBoardItem(
+            String key,
+            String name,
+            int hqLevel,
+            String branchesText
+    ) {}
+
+    /** 사옥 세계지도 하단 경쟁사 3사 실시간 사옥·거점 현황 (CompanyReadCache 재사용, 추가 SQL 0). */
+    @Transactional(readOnly = true)
+    public List<RivalBoardItem> rivalBoard(PlayerCompany company) {
+        if (company == null || company.getId() == null) {
+            return List.of();
+        }
+        List<CompanyCompetitor> rivals = CompanyReadCache.forCompany(company.getId(), "companyCompetitors",
+                () -> competitorRepository.findByCompanyOrderById(company));
+        return rivals.stream().map(c -> {
+            List<String> cities = new java.util.ArrayList<>();
+            for (CompanyOverseasRegion r : CompanyOverseasRegion.values()) {
+                if (c.hasOpenedRegion(r)) {
+                    cities.add(r.getCityName().replace(" 지사", "").replace(" 허브", ""));
+                }
+            }
+            String branchesText = cities.isEmpty() ? "본사 단독" : String.join(" · ", cities);
+            return new RivalBoardItem(c.getCompetitorKey(), c.getName(), c.getHeadquartersLevel(), branchesText);
+        }).toList();
+    }
+
     /** 특정 해외 거점에 이미 입주한 경쟁사 이름 목록 (CompanyReadCache 사용, N+1 없음). */
     @Transactional(readOnly = true)
     public List<String> rivalNamesInRegion(PlayerCompany company, CompanyOverseasRegion region) {

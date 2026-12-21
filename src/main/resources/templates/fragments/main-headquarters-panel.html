@@ -155,108 +155,90 @@
             </header>
 
             <div class="hq-world-map-wrap">
-                <svg class="hq-world-svg" viewBox="0 0 960 350" role="img" aria-label="서울 본사와 도쿄·실리콘밸리·런던·싱가포르 거점 연결 세계지도">
+                <svg class="hq-world-svg" viewBox="0 0 960 360" role="img" aria-label="서울 본사와 도쿄·실리콘밸리·런던·싱가포르 거점 연결 세계지도">
                     <!-- 은은한 위도·경도 그리드 -->
                     <g class="hq-map-grid">
-                        <line x1="0" y1="88" x2="960" y2="88"/>
-                        <line x1="0" y1="175" x2="960" y2="175"/>
-                        <line x1="0" y1="262" x2="960" y2="262"/>
-                        <line x1="160" y1="0" x2="160" y2="350"/>
-                        <line x1="320" y1="0" x2="320" y2="350"/>
-                        <line x1="480" y1="0" x2="480" y2="350"/>
-                        <line x1="640" y1="0" x2="640" y2="350"/>
-                        <line x1="800" y1="0" x2="800" y2="350"/>
+                        <line x1="0" y1="90" x2="960" y2="90"/>
+                        <line x1="0" y1="180" x2="960" y2="180"/>
+                        <line x1="0" y1="270" x2="960" y2="270"/>
+                        <line x1="160" y1="0" x2="160" y2="360"/>
+                        <line x1="320" y1="0" x2="320" y2="360"/>
+                        <line x1="480" y1="0" x2="480" y2="360"/>
+                        <line x1="640" y1="0" x2="640" y2="360"/>
+                        <line x1="800" y1="0" x2="800" y2="360"/>
                     </g>
 
-                    <!-- 태평양 중심 세계 대륙 실루엣 (유럽·아프리카 좌측 / 아시아 중앙 / 아메리카 우측) -->
+                    <!-- Natural Earth 110m 태평양 중심 실제 세계 해안선 (hq-world-map.js 주입) -->
                     <g class="hq-map-land">
-                        <!-- 유럽 & 영국 -->
-                        <path d="M126,78 L142,72 L152,82 L145,94 L132,90 Z"/>
-                        <path d="M156,108 L178,94 L204,82 L226,64 L258,56 L284,68 L278,92 L252,102 L238,118 L216,122 L198,132 L176,126 L160,128 Z"/>
-                        <!-- 아프리카 -->
-                        <path d="M152,146 L192,142 L232,150 L256,174 L268,208 L250,248 L228,288 L206,296 L190,266 L184,226 L164,196 L146,174 Z"/>
-                        <!-- 유라시아·아시아 본토 + 한반도 -->
-                        <path d="M278,66 L342,50 L424,46 L502,52 L566,64 L594,82 L562,98 L536,96 L516,112 L502,118 L494,136 L484,136 L478,120 L466,134 L468,154 L452,168 L434,174 L424,198 L412,188 L404,166 L382,172 L364,194 L348,166 L326,158 L302,168 L274,154 L256,132 L268,108 Z"/>
-                        <!-- 동남아·인도네시아·싱가포르 군도 -->
-                        <path d="M412,202 L428,214 L434,228 L422,226 L410,214 Z"/>
-                        <path d="M442,226 L474,232 L502,238 L492,246 L458,242 L438,236 Z"/>
-                        <path d="M478,196 L494,202 L496,216 L482,216 Z"/>
-                        <!-- 일본 열도 -->
-                        <path d="M518,118 L532,112 L538,124 L532,140 L518,146 L512,138 L522,128 Z"/>
-                        <!-- 호주 & 뉴질랜드 -->
-                        <path d="M472,268 L516,260 L548,274 L554,306 L532,324 L494,320 L468,302 Z"/>
-                        <path d="M578,314 L590,308 L594,322 L582,328 Z"/>
-                        <!-- 북아메리카 -->
-                        <path d="M674,66 L732,54 L806,52 L858,68 L848,94 L824,108 L832,126 L806,144 L782,158 L764,176 L754,162 L750,136 L734,114 L708,98 L674,88 Z"/>
-                        <!-- 남아메리카 -->
-                        <path d="M778,190 L812,186 L844,204 L858,232 L842,268 L822,306 L804,332 L790,322 L788,284 L774,244 L768,212 Z"/>
+                        <path id="hq-world-land-path"/>
                     </g>
 
-                    <!-- 서울 본사(488,128) -> 글로벌 4대 거점 연결선 -->
+                    <!-- 서울 본사(418.6,122.8) -> 글로벌 4대 거점 연결선 -->
                     <g class="hq-map-arcs">
-                        <path d="M488,128 Q322,38 148,88"
+                        <path d="M418.6,122.8 Q249.1,35.6 79.7,89.6"
                               th:class="'hq-map-arc ' + (${bLondon.operating} ? 'is-operating' : (${bLondon.inProgress || bLondon.landReady} ? 'is-progress' : 'is-idle'))"/>
-                        <path d="M488,128 Q444,180 426,222"
+                        <path d="M418.6,122.8 Q387.7,130.8 356.9,208.9"
                               th:class="'hq-map-arc ' + (${bSg.operating} ? 'is-operating' : (${bSg.inProgress || bSg.landReady} ? 'is-progress' : 'is-idle'))"/>
-                        <path d="M488,128 Q512,114 532,132"
+                        <path d="M418.6,122.8 Q435.6,106.8 452.5,127.2"
                               th:class="'hq-map-arc ' + (${bTokyo.operating} ? 'is-operating' : (${bTokyo.inProgress || bTokyo.landReady} ? 'is-progress' : 'is-idle'))"/>
-                        <path d="M488,128 Q624,52 758,132"
+                        <path d="M418.6,122.8 Q566.5,64.8 714.4,123.2"
                               th:class="'hq-map-arc ' + (${bSv.operating} ? 'is-operating' : (${bSv.inProgress || bSv.landReady} ? 'is-progress' : 'is-idle'))"/>
                     </g>
 
-                    <!-- 거점 마커 5개 (본사 + 4대 해외 거점) -->
-                    <!-- 1) 서울 본사 (중앙 허브) -->
-                    <g class="hq-map-node is-hq" transform="translate(488, 128)">
+                    <!-- 거점 마커 5개 (실제 위·경도 좌표) -->
+                    <!-- 1) 서울 본사 (37.57N, 126.98E) -->
+                    <g class="hq-map-node is-hq" transform="translate(418.6, 122.8)">
                         <title th:text="'서울 본사 · ' + ${hq.displayName} + ' (Lv.' + ${hq.level} + ')'">서울 본사</title>
                         <circle class="hq-node-pulse" r="14"/>
-                        <circle class="hq-node-core" r="6"/>
-                        <text class="hq-node-label" x="0" y="-14" text-anchor="middle" th:text="'서울 본사 Lv.' + ${hq.level}">서울 본사 Lv.1</text>
+                        <circle class="hq-node-core" r="5.5"/>
+                        <text class="hq-node-label" x="-4" y="-14" text-anchor="middle" th:text="'서울 본사 Lv.' + ${hq.level}">서울 본사 Lv.1</text>
                     </g>
 
-                    <!-- 2) 런던 지사 -->
+                    <!-- 2) 런던 지사 (51.51N, 0.13W) -->
                     <g th:class="'hq-map-node ' + (${bLondon.operating} ? 'is-operating' : (${bLondon.inProgress || bLondon.landReady} ? 'is-progress' : 'is-idle'))"
-                       transform="translate(148, 88)">
+                       transform="translate(79.7, 89.6)">
                         <title th:text="'런던 지사 · ' + ${bLondon.statusLabel} + ' · ' + ${bLondon.rivalPresenceLabel}">런던 지사</title>
-                        <circle class="hq-node-pulse" r="12" th:if="${bLondon.operating || bLondon.inProgress}"/>
-                        <circle class="hq-node-core" r="5"/>
-                        <polygon class="hq-node-rival-mark" points="10,-10 15,-5 10,0 5,-5" th:if="${bLondon.hasRivalInRegion}"/>
+                        <circle class="hq-node-pulse" r="11" th:if="${bLondon.operating || bLondon.inProgress}"/>
+                        <circle class="hq-node-core" r="4.8"/>
+                        <polygon class="hq-node-rival-mark" points="9,-9 14,-4 9,1 4,-4" th:if="${bLondon.hasRivalInRegion}"/>
                         <text class="hq-node-label" x="0" y="18" text-anchor="middle"
                               th:text="${bLondon.operating} ? ('런던 Lv.' + ${bLondon.branchLevel}) : (${bLondon.inProgress || bLondon.landReady} ? '런던 (' + ${bLondon.statusLabel} + ')' : '런던')">런던</text>
                     </g>
 
-                    <!-- 3) 싱가포르 허브 -->
+                    <!-- 3) 싱가포르 허브 (1.35N, 103.82E) -->
                     <g th:class="'hq-map-node ' + (${bSg.operating} ? 'is-operating' : (${bSg.inProgress || bSg.landReady} ? 'is-progress' : 'is-idle'))"
-                       transform="translate(426, 222)">
+                       transform="translate(356.9, 208.9)">
                         <title th:text="'싱가포르 허브 · ' + ${bSg.statusLabel} + ' · ' + ${bSg.rivalPresenceLabel}">싱가포르 허브</title>
-                        <circle class="hq-node-pulse" r="12" th:if="${bSg.operating || bSg.inProgress}"/>
-                        <circle class="hq-node-core" r="5"/>
-                        <polygon class="hq-node-rival-mark" points="10,-10 15,-5 10,0 5,-5" th:if="${bSg.hasRivalInRegion}"/>
+                        <circle class="hq-node-pulse" r="11" th:if="${bSg.operating || bSg.inProgress}"/>
+                        <circle class="hq-node-core" r="4.8"/>
+                        <polygon class="hq-node-rival-mark" points="9,-9 14,-4 9,1 4,-4" th:if="${bSg.hasRivalInRegion}"/>
                         <text class="hq-node-label" x="0" y="18" text-anchor="middle"
                               th:text="${bSg.operating} ? ('싱가포르 Lv.' + ${bSg.branchLevel}) : (${bSg.inProgress || bSg.landReady} ? '싱가포르 (' + ${bSg.statusLabel} + ')' : '싱가포르')">싱가포르</text>
                     </g>
 
-                    <!-- 4) 도쿄 지사 -->
+                    <!-- 4) 도쿄 지사 (35.69N, 139.69E) -->
                     <g th:class="'hq-map-node ' + (${bTokyo.operating} ? 'is-operating' : (${bTokyo.inProgress || bTokyo.landReady} ? 'is-progress' : 'is-idle'))"
-                       transform="translate(532, 132)">
+                       transform="translate(452.5, 127.2)">
                         <title th:text="'도쿄 지사 · ' + ${bTokyo.statusLabel} + ' · ' + ${bTokyo.rivalPresenceLabel}">도쿄 지사</title>
-                        <circle class="hq-node-pulse" r="12" th:if="${bTokyo.operating || bTokyo.inProgress}"/>
-                        <circle class="hq-node-core" r="5"/>
-                        <polygon class="hq-node-rival-mark" points="10,-10 15,-5 10,0 5,-5" th:if="${bTokyo.hasRivalInRegion}"/>
-                        <text class="hq-node-label" x="14" y="5" text-anchor="start"
+                        <circle class="hq-node-pulse" r="11" th:if="${bTokyo.operating || bTokyo.inProgress}"/>
+                        <circle class="hq-node-core" r="4.8"/>
+                        <polygon class="hq-node-rival-mark" points="9,-9 14,-4 9,1 4,-4" th:if="${bTokyo.hasRivalInRegion}"/>
+                        <text class="hq-node-label" x="12" y="4" text-anchor="start"
                               th:text="${bTokyo.operating} ? ('도쿄 Lv.' + ${bTokyo.branchLevel}) : (${bTokyo.inProgress || bTokyo.landReady} ? '도쿄 (' + ${bTokyo.statusLabel} + ')' : '도쿄')">도쿄</text>
                     </g>
 
-                    <!-- 5) 실리콘밸리 지사 -->
+                    <!-- 5) 실리콘밸리 지사 (37.39N, 122.08W) -->
                     <g th:class="'hq-map-node ' + (${bSv.operating} ? 'is-operating' : (${bSv.inProgress || bSv.landReady} ? 'is-progress' : 'is-idle'))"
-                       transform="translate(758, 132)">
+                       transform="translate(714.4, 123.2)">
                         <title th:text="'실리콘밸리 지사 · ' + ${bSv.statusLabel} + ' · ' + ${bSv.rivalPresenceLabel}">실리콘밸리 지사</title>
-                        <circle class="hq-node-pulse" r="12" th:if="${bSv.operating || bSv.inProgress}"/>
-                        <circle class="hq-node-core" r="5"/>
-                        <polygon class="hq-node-rival-mark" points="10,-10 15,-5 10,0 5,-5" th:if="${bSv.hasRivalInRegion}"/>
+                        <circle class="hq-node-pulse" r="11" th:if="${bSv.operating || bSv.inProgress}"/>
+                        <circle class="hq-node-core" r="4.8"/>
+                        <polygon class="hq-node-rival-mark" points="9,-9 14,-4 9,1 4,-4" th:if="${bSv.hasRivalInRegion}"/>
                         <text class="hq-node-label" x="0" y="18" text-anchor="middle"
                               th:text="${bSv.operating} ? ('실리콘밸리 Lv.' + ${bSv.branchLevel}) : (${bSv.inProgress || bSv.landReady} ? '실리콘밸리 (' + ${bSv.statusLabel} + ')' : '실리콘밸리')">실리콘밸리</text>
                     </g>
                 </svg>
+                <script defer src="/hq-world-map.js"></script>
             </div>
 
             <footer class="hq-rival-board" th:if="${!headquartersView.rivals.isEmpty()}" aria-label="경쟁사 사옥 및 해외 거점 현황">

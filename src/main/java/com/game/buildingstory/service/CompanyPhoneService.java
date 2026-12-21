@@ -30,19 +30,30 @@ public class CompanyPhoneService {
     private final CompanyDilemmaService dilemmaService;
     private final PersonalCreditService personalCreditService;
     private final CompanyFoundationEligibilityService foundationEligibilityService;
+    private final CompanyHeadquartersService headquartersService;
 
     @org.springframework.beans.factory.annotation.Autowired
     public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
                                CompanyServiceIncidentService incidentService,
                                CompanyDilemmaService dilemmaService,
                                PersonalCreditService personalCreditService,
-                               CompanyFoundationEligibilityService foundationEligibilityService) {
+                               CompanyFoundationEligibilityService foundationEligibilityService,
+                               CompanyHeadquartersService headquartersService) {
         this.moneyText = moneyText;
         this.netWorthService = netWorthService;
         this.incidentService = incidentService;
         this.dilemmaService = dilemmaService;
         this.personalCreditService = personalCreditService;
         this.foundationEligibilityService = foundationEligibilityService;
+        this.headquartersService = headquartersService;
+    }
+
+    public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
+                               CompanyServiceIncidentService incidentService,
+                               CompanyDilemmaService dilemmaService,
+                               PersonalCreditService personalCreditService,
+                               CompanyFoundationEligibilityService foundationEligibilityService) {
+        this(moneyText, netWorthService, incidentService, dilemmaService, personalCreditService, foundationEligibilityService, null);
     }
 
     public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
@@ -1309,6 +1320,23 @@ public class CompanyPhoneService {
                     "운영팀 확인 →", "companyNav", "operations", null
             ));
         }
+        // 5-2) 능동 보고 D — 사옥 고유 이벤트 도착 -> 비서 1:1 톡 + 사옥 탭 딥링크
+        if (companyOp && companyCtx != null && headquartersService != null) {
+            var hqEv = headquartersService.activeEventForPhone(companyCtx.company());
+            if (hqEv != null) {
+                OwnedSecretary evSec = hired.stream()
+                        .filter(s -> hqEv.secretaryKey().equals(s.getSecretaryKey()))
+                        .findFirst().orElse(leadSec);
+                String eKey = evSec.getSecretaryKey();
+                items.add(new ProactiveReportItem(
+                        "hq-event|" + hqEv.code() + "|" + (companyCtx.company().getMarketMonthsProcessed() / 3),
+                        eKey, nm.getOrDefault(eKey, eKey), roleBySecKey.getOrDefault(eKey, "비서실"),
+                        hqEv.dmPreview(),
+                        "🏢 사옥 확인하기 →", "href", "/main?view=headquarters", null
+                ));
+            }
+        }
+
         // 6) 제2막(서울 4호 구매 후 D-180 ~ D-0) 비서 1:1 창업 준비 문자
         if (!companyOp && !p.isCompanyContentUnlocked() && p.hasCompanyUnlockSchedule()) {
             int daysLeft = p.companyUnlockDaysLeft();

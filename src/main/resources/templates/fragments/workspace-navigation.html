@@ -24,7 +24,7 @@
             </form>
             <a class="info-tab hq-nav-tab" th:if="${headquartersUnlocked == true}" href="/main?view=headquarters"
                th:classappend="${mode == 'headquarters' ? 'active' : ''}"
-               th:attr="aria-current=${mode == 'headquarters' ? 'page' : null}">사옥</a>
+               th:attr="aria-current=${mode == 'headquarters' ? 'page' : null}">사옥<span class="repair-count-badge" th:if="${headquartersHasEvent == true}">1</span></a>
             <span class="info-tab hq-nav-tab locked" th:if="${headquartersUnlocked != true}" aria-disabled="true"
                   title="AI 기업 설립 시 본사 사옥이 개방됩니다" aria-label="사옥 잠김 · AI 기업 설립 시 개방">사옥 <svg class="nav-lock-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
         </div>

@@ -523,7 +523,9 @@ public class CompanySettlementService {
         if (quarterProfit <= 0) {
             return 0;
         }
-        long baseTax = Math.multiplyExact(quarterProfit, CORPORATE_TAX_PERCENT) / 100;
+        int effectiveTaxPct = Math.max(10, CORPORATE_TAX_PERCENT
+                - companyHeadquartersService.corporateTaxRateReductionPercent(company));
+        long baseTax = Math.multiplyExact(quarterProfit, effectiveTaxPct) / 100;
         return Math.max(0L, Math.round(baseTax * companySecretaryService.corporateTaxMultiplier(company)));
     }
 

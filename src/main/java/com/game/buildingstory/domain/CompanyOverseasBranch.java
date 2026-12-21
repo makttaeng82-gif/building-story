@@ -52,6 +52,11 @@ public class CompanyOverseasBranch {
     private Long monthlyEmploymentPactFee;
     private Boolean openingBonusApplied;
     private Boolean migratedLegacy;
+    private Integer pendingUpgradeLevel;
+    private Integer upgradeTotalMonths;
+    private Integer upgradeMonthsRemaining;
+    private Long upgradeRemainingCost;
+    private Long upgradeMonthlyInstallment;
 
     protected CompanyOverseasBranch() {
     }
@@ -127,13 +132,86 @@ public class CompanyOverseasBranch {
     public long getMonthlyEmploymentPactFee() { return monthlyEmploymentPactFee == null ? 0L : monthlyEmploymentPactFee; }
     public boolean isOpeningBonusApplied() { return Boolean.TRUE.equals(openingBonusApplied); }
     public boolean isMigratedLegacy() { return Boolean.TRUE.equals(migratedLegacy); }
+    public Integer getPendingUpgradeLevel() { return pendingUpgradeLevel; }
+    public int getUpgradeTotalMonths() { return upgradeTotalMonths == null ? 0 : upgradeTotalMonths; }
+    public int getUpgradeMonthsRemaining() { return upgradeMonthsRemaining == null ? 0 : upgradeMonthsRemaining; }
+    public long getUpgradeRemainingCost() { return upgradeRemainingCost == null ? 0L : upgradeRemainingCost; }
+    public long getUpgradeMonthlyInstallment() { return upgradeMonthlyInstallment == null ? 0L : upgradeMonthlyInstallment; }
 
     public boolean isOperating() {
         return status == CompanyBranchStatus.OPERATING && getBranchLevel() >= 1;
     }
 
+    public boolean isUpgrading() {
+        return isOperating() && pendingUpgradeLevel != null && getUpgradeMonthsRemaining() > 0;
+    }
+
     public boolean isInProgress() {
         return status == CompanyBranchStatus.NEGOTIATING || status == CompanyBranchStatus.CONSTRUCTING;
+    }
+
+    /** 표준 부지 -> 대형 복합 부지 차액 확장. */
+    public void expandToLargePlot(long paidCost) {
+        if (!isOperating() || isLargePlot()) {
+            throw new IllegalStateException("대형 부지로 확장할 수 없는 상태입니다.");
+        }
+        this.largePlot = true;
+        this.landPaidCost = getLandPaidCost() + Math.max(0L, paidCost);
+    }
+
+    /** 운영 중 해외지사 Lv.2 / Lv.3 증축 착공 (40% 선납 + 60% 월분할). */
+    public void startLevelUpgrade(int targetLevel, long upfrontPaid) {
+        if (!isOperating() || isUpgrading() || targetLevel != getBranchLevel() + 1 || targetLevel > 3) {
+            throw new IllegalStateException("지사 증축을 시작할 수 없습니다.");
+        }
+        if (targetLevel == 3 && !isLargePlot()) {
+            throw new IllegalStateException("Lv.3 증축에는 대형 복합 부지가 필요합니다.");
+        }
+        long total = region.upgradeCost(targetLevel);
+        int months = region.upgradeMonths(targetLevel);
+        long remaining = Math.max(0L, total - upfrontPaid);
+        this.pendingUpgradeLevel = targetLevel;
+        this.upgradeTotalMonths = months;
+        this.upgradeMonthsRemaining = months;
+        this.upgradeRemainingCost = remaining;
+        this.upgradeMonthlyInstallment = months <= 0 ? 0L : (remaining + months - 1) / months;
+    }
+
+    public long nextMonthUpgradeInstallmentDue() {
+        if (!isUpgrading()) {
+            return 0L;
+        }
+        if (getUpgradeMonthsRemaining() <= 1) {
+            return getUpgradeRemainingCost();
+        }
+        return Math.min(getUpgradeRemainingCost(), getUpgradeMonthlyInstallment());
+    }
+
+    public boolean advanceUpgradeMonth(long paidAmount) {
+        if (!isUpgrading()) {
+            return false;
+        }
+        long paid = Math.max(0L, paidAmount);
+        this.upgradeRemainingCost = Math.max(0L, getUpgradeRemainingCost() - paid);
+        this.upgradeMonthsRemaining = Math.max(0, getUpgradeMonthsRemaining() - 1);
+        if (this.upgradeMonthsRemaining == 0 && this.upgradeRemainingCost == 0L) {
+            int doneLevel = this.pendingUpgradeLevel;
+            this.branchLevel = doneLevel;
+            this.completedConstructionCost = getCompletedConstructionCost() + region.upgradeCost(doneLevel);
+            this.pendingUpgradeLevel = null;
+            this.upgradeTotalMonths = 0;
+            this.upgradeMonthlyInstallment = 0L;
+            return true;
+        }
+        return false;
+    }
+
+    public int upgradeProgressPercent() {
+        if (!isUpgrading() || getUpgradeTotalMonths() <= 0) {
+            return 0;
+        }
+        int done = Math.max(0, getUpgradeTotalMonths() - getUpgradeMonthsRemaining());
+        return Math.min(99, (int) Math.round(done * 100.0 / getUpgradeTotalMonths()));
     }
 
     /** 1단계 협상 1개월 진행. 완료 시 LAND_READY 전환 후 true 반환. */
@@ -221,14 +299,11 @@ public class CompanyOverseasBranch {
     }
 
     public long currentMonthlyOperatingCost() {
-        return isOperating() ? region.getBaseMonthlyOperatingCost() : 0L;
+        return isOperating() ? region.monthlyOperatingCostForLevel(getBranchLevel()) : 0L;
     }
 
-    /** EV 반영용 자산가치 (기존 세이브 마이그레이션분은 소급 미가산; 신규 매입 토지 70% + 완공 건설 60%). */
+    /** EV 반영용 자산가치 (기존 세이브 이관분은 초기 land/build=0이므로 소급 미가산; 신규 매입/확장 토지 70% + 완공 건설/증축 60%). */
     public long valuationAssetContribution() {
-        if (isMigratedLegacy()) {
-            return 0L;
-        }
         long landVal = getLandPaidCost() * 70L / 100L;
         long buildingVal = isOperating() ? (getCompletedConstructionCost() * 60L / 100L) : 0L;
         return landVal + buildingVal;

@@ -184,11 +184,11 @@ public class CompanyInfrastructureService {
 
     public long monthlyCloudCost(PlayerCompany company, CompanyCloudPlan plan) {
         long raw = rawMonthlyCloudCost(company, plan);
-        int discountPct = headquartersService.cloudDiscountPercent(company);
-        if (discountPct <= 0) {
+        int discountBps = headquartersService.cloudDiscountBps(company);
+        if (discountBps <= 0) {
             return raw;
         }
-        return raw * (100L - discountPct) / 100L;
+        return raw * (10_000L - discountBps) / 10_000L;
     }
 
     public long monthlyInfrastructureCost(PlayerCompany company) {

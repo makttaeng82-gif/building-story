@@ -1257,6 +1257,51 @@ public class GameController {
         return "redirect:/main?view=headquarters";
     }
 
+    @PostMapping("/company/hq/branches/{region}/expand-plot")
+    public String expandBranchPlot(
+            @PathVariable String region,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var result = companyHeadquartersService.expandBranchPlot(playerId, region);
+        addNotice(redirectAttributes, result.message());
+        return "redirect:/main?view=headquarters";
+    }
+
+    @PostMapping("/company/hq/branches/{region}/upgrade")
+    public String startBranchUpgrade(
+            @PathVariable String region,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var result = companyHeadquartersService.startBranchUpgrade(playerId, region);
+        addNotice(redirectAttributes, result.message());
+        return "redirect:/main?view=headquarters";
+    }
+
+    @PostMapping("/company/hq/events/resolve")
+    public String resolveHqEvent(
+            @RequestParam String choice,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var result = companyHeadquartersService.resolveActiveEvent(playerId, choice);
+        addNotice(redirectAttributes, result.message());
+        return "redirect:/main?view=headquarters";
+    }
+
     @PostMapping("/events/{eventId}/complete")
     public String completeEvent(@PathVariable long eventId, HttpSession session) {
         Long playerId = currentPlayerId(session);

@@ -34,6 +34,28 @@
         </div>
     </section>
 
+    <section class="hq-event-banner" th:if="${headquartersView.activeEvent != null}"
+             th:with="ev=${headquartersView.activeEvent}">
+        <div class="hq-event-head">
+            <div>
+                <span class="hq-status-pill is-warn" th:text="'✨ ' + ${ev.targetLabel} + ' 이벤트 · ' + ${ev.monthsRemaining} + '개월 남음'">사옥 이벤트</span>
+                <h2 th:text="${ev.title}">이벤트 제목</h2>
+            </div>
+            <small>미응답 시 만료 기간 후 페널티 없이 종료됩니다</small>
+        </div>
+        <p class="hq-event-desc" th:text="${ev.description}">설명</p>
+        <div class="hq-event-actions">
+            <form method="post" action="/company/hq/events/resolve">
+                <input type="hidden" name="choice" value="A">
+                <button type="submit" class="hq-primary-btn" th:disabled="${!ev.canAffordA}" th:text="${ev.choiceALabel}">선택 A</button>
+            </form>
+            <form method="post" action="/company/hq/events/resolve">
+                <input type="hidden" name="choice" value="B">
+                <button type="submit" class="hq-secondary-btn" th:disabled="${!ev.canAffordB}" th:text="${ev.choiceBLabel}">선택 B</button>
+            </form>
+        </div>
+    </section>
+
     <section class="hq-hero-card" th:with="hq=${headquartersView.headquarters}">
         <div class="hq-hero-media">
             <img th:src="${hq.imagePath}" th:alt="${hq.displayName}"
@@ -149,6 +171,41 @@
                         </div>
                         <div class="hq-progress-bar"><span th:style="'width:' + ${b.progressPercent} + '%'"></span></div>
                     </div>
+
+                    <!-- 운영 중 증축 진행률 -->
+                    <div class="hq-progress-box is-compact" th:if="${b.upgrading}">
+                        <div class="hq-progress-head">
+                            <span th:text="${b.upgradeProgressDetail}">증축 진행 중</span>
+                            <b th:text="${b.upgradeProgressPercent + '%'}">0%</b>
+                        </div>
+                        <div class="hq-progress-bar"><span th:style="'width:' + ${b.upgradeProgressPercent} + '%'"></span></div>
+                    </div>
+
+                    <!-- 운영 중: 표준 -> 대형 부지 차액 확장 -->
+                    <form method="post" th:if="${b.operating && !b.largePlot}"
+                          th:action="@{/company/hq/branches/{region}/expand-plot(region=${b.regionCode})}">
+                        <button type="submit" class="hq-secondary-btn"
+                                th:disabled="${!b.canExpandPlot}"
+                                th:text="'대형 복합 부지 확장 (Lv.3 가능) · ' + ${b.plotExpansionCostText}">대형 부지 확장</button>
+                    </form>
+
+                    <!-- 운영 중: Lv.2 / Lv.3 단일 버튼 증축 -->
+                    <details class="hq-drawer-details" th:if="${b.hasNextBranchLevel && !b.upgrading}">
+                        <summary>
+                            <span th:text="'Lv.' + ${b.nextBranchLevel} + ' 증축 (' + ${b.nextBranchCostText} + ')'">증축</span>
+                            <em class="hq-roi-tag" th:classappend="${b.canStartBranchUpgrade ? ' is-good' : ' is-warn'}"
+                                th:text="${b.canStartBranchUpgrade ? '착공 가능' : b.branchUpgradeBlockReason}">상태</em>
+                        </summary>
+                        <div class="hq-drawer-content">
+                            <p class="hq-note" th:text="'완공 효과: ' + ${b.nextBranchEffectSummary}">효과</p>
+                            <p class="hq-note" th:text="'착공(40%) ' + ${b.nextBranchUpfrontText} + ' + ' + ${b.nextBranchMonths} + '개월 · ' + ${b.nextBranchMonthlyText}">비용</p>
+                            <form method="post" th:action="@{/company/hq/branches/{region}/upgrade(region=${b.regionCode})}">
+                                <button type="submit" class="hq-primary-btn"
+                                        th:disabled="${!b.canStartBranchUpgrade}"
+                                        th:text="${b.canStartBranchUpgrade ? 'Lv.' + b.nextBranchLevel + ' 증축 착공 · ' + b.nextBranchUpfrontText : '착공 불가 · ' + b.branchUpgradeBlockReason}">증축 착공</button>
+                            </form>
+                        </div>
+                    </details>
 
                     <!-- 1단계: 미진출 -> 현지 정부 협상 3안 -->
                     <details class="hq-drawer-details" th:if="${b.statusCode == 'NOT_STARTED'}">

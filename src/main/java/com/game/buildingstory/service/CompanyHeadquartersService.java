@@ -73,6 +73,23 @@ public class CompanyHeadquartersService {
             String extraConditionText
     ) {}
 
+    public record ActiveEventView(
+            String code,
+            String targetCode,
+            String targetLabel,
+            String secretaryKey,
+            String title,
+            String description,
+            String dmPreview,
+            int monthsRemaining,
+            String choiceALabel,
+            String choiceAHint,
+            boolean canAffordA,
+            String choiceBLabel,
+            String choiceBHint,
+            boolean canAffordB
+    ) {}
+
     public record BranchCardView(
             String regionCode,
             String cityName,
@@ -113,6 +130,20 @@ public class CompanyHeadquartersService {
             String largeTotalUpfrontText,
             boolean canAffordStandardLand,
             boolean canAffordLargeLand,
+            boolean canExpandPlot,
+            String plotExpansionCostText,
+            boolean upgrading,
+            int upgradeProgressPercent,
+            String upgradeProgressDetail,
+            boolean hasNextBranchLevel,
+            int nextBranchLevel,
+            String nextBranchEffectSummary,
+            String nextBranchCostText,
+            String nextBranchUpfrontText,
+            String nextBranchMonthlyText,
+            int nextBranchMonths,
+            boolean canStartBranchUpgrade,
+            String branchUpgradeBlockReason,
             List<NegotiationOptionView> negotiationOptions
     ) {}
 
@@ -157,6 +188,7 @@ public class CompanyHeadquartersService {
             String platformDiscountSummary,
             String globalMarketSummary,
             String extraContractSummary,
+            ActiveEventView activeEvent,
             HqCardView headquarters,
             List<BranchCardView> branches
     ) {}
@@ -225,11 +257,29 @@ public class CompanyHeadquartersService {
         ).subList(0, Math.min(4, legacyCount));
     }
 
-    // ── 기업 정산 · 시장 · 인력 · EV · 계약 연동 집계 메서드 (SSOT) ──
+    // ── 기업 정산 · 시장 · 인력 · EV · 계약 · 채권 · 세율 연동 집계 메서드 (SSOT) ──
+
+    private int operatingLevelOf(PlayerCompany company, CompanyOverseasRegion target) {
+        for (CompanyOverseasBranch b : cachedBranches(company)) {
+            if (b.getRegion() == target && b.isOperating()) {
+                return b.getBranchLevel();
+            }
+        }
+        return operatingRegions(company).contains(target) ? 1 : 0;
+    }
 
     @Transactional(readOnly = true)
     public int cloudDiscountPercent(PlayerCompany company) {
-        return headquartersTier(company).getCloudDiscountPercent();
+        return cloudDiscountBps(company) / 100;
+    }
+
+    /** 본사(최대 800bp) + 싱가포르 Lv.2(150bp)/Lv.3(300bp) 합산 상한 1,100bp (11%, 자체 IDC와 역할 분리). */
+    @Transactional(readOnly = true)
+    public int cloudDiscountBps(PlayerCompany company) {
+        int hqBps = headquartersTier(company).getCloudDiscountPercent() * 100;
+        int sgLv = operatingLevelOf(company, CompanyOverseasRegion.SINGAPORE);
+        int sgBps = sgLv >= 3 ? 300 : (sgLv == 2 ? 150 : 0);
+        return Math.min(1_100, hqBps + sgBps);
     }
 
     @Transactional(readOnly = true)
@@ -254,7 +304,10 @@ public class CompanyHeadquartersService {
 
     @Transactional(readOnly = true)
     public int extraContractLimit(PlayerCompany company) {
-        return headquartersTier(company).getContractLimitBonus();
+        int bonus = headquartersTier(company).getContractLimitBonus();
+        if (operatingLevelOf(company, CompanyOverseasRegion.TOKYO) >= 3) bonus += 1;
+        if (operatingLevelOf(company, CompanyOverseasRegion.SINGAPORE) >= 3) bonus += 1;
+        return bonus;
     }
 
     @Transactional(readOnly = true)
@@ -265,6 +318,47 @@ public class CompanyHeadquartersService {
     @Transactional(readOnly = true)
     public double proTargetBonusRatio(PlayerCompany company) {
         return headquartersTier(company).getProTargetBonusBps() / 10_000.0;
+    }
+
+    /** 도쿄 Lv.2(+6%) / Lv.3(+12%) 유료전환 속도 배율. */
+    @Transactional(readOnly = true)
+    public double planMixSpeedMultiplier(PlayerCompany company) {
+        int tokyoLv = operatingLevelOf(company, CompanyOverseasRegion.TOKYO);
+        return tokyoLv >= 3 ? 1.12 : (tokyoLv == 2 ? 1.06 : 1.0);
+    }
+
+    /** 실리콘밸리 Lv.2(+6%) / Lv.3(+12%) AI개발 프로젝트 속도 배율. */
+    @Transactional(readOnly = true)
+    public double rdSpeedMultiplier(PlayerCompany company) {
+        int svLv = operatingLevelOf(company, CompanyOverseasRegion.SILICON_VALLEY);
+        return svLv >= 3 ? 1.12 : (svLv == 2 ? 1.06 : 1.0);
+    }
+
+    /** 런던 Lv.2(-40bp) / Lv.3(-80bp) 신규 발행 회사채 금리 할인. */
+    @Transactional(readOnly = true)
+    public int newBondInterestDiscountBps(PlayerCompany company) {
+        int londonLv = operatingLevelOf(company, CompanyOverseasRegion.LONDON);
+        return londonLv >= 3 ? 80 : (londonLv == 2 ? 40 : 0);
+    }
+
+    /** 런던 Lv.2(-1%p) / Lv.3(-2%p) 분기 법인세율 효율 인하. */
+    @Transactional(readOnly = true)
+    public int corporateTaxRateReductionPercent(PlayerCompany company) {
+        int londonLv = operatingLevelOf(company, CompanyOverseasRegion.LONDON);
+        return londonLv >= 3 ? 2 : (londonLv == 2 ? 1 : 0);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasActiveEvent(PlayerCompany company) {
+        CompanyHeadquarters hq = cachedHeadquarters(company);
+        return hq != null && hq.hasActiveEvent();
+    }
+
+    @Transactional(readOnly = true)
+    public ActiveEventView activeEventForPhone(PlayerCompany company) {
+        if (company == null || company.getId() == null) return null;
+        CompanyHeadquarters hq = cachedHeadquarters(company);
+        return toActiveEventView(company, hq);
     }
 
     @Transactional(readOnly = true)
@@ -301,13 +395,14 @@ public class CompanyHeadquartersService {
         return Math.addExact(hqCost, branchCost);
     }
 
-    /** 현재 진행 중인 본사·해외지사 공사의 다음 달 분납금 합계 (현금흐름 버퍼 판정용). */
+    /** 현재 진행 중인 본사·해외지사 공사(신규/증축)의 다음 달 분납금 합계 (현금흐름 버퍼 판정용). */
     @Transactional(readOnly = true)
     public long pendingMonthlyConstructionInstallments(PlayerCompany company) {
         CompanyHeadquarters hq = cachedHeadquarters(company);
         long total = hq != null ? hq.nextMonthInstallmentDue() : 0L;
         for (CompanyOverseasBranch b : cachedBranches(company)) {
             total = Math.addExact(total, b.nextMonthInstallmentDue());
+            total = Math.addExact(total, b.nextMonthUpgradeInstallmentDue());
         }
         return total;
     }
@@ -320,7 +415,14 @@ public class CompanyHeadquartersService {
         }
         int operating = (int) rows.stream().filter(CompanyOverseasBranch::isOperating).count();
         int inProgress = (int) rows.stream().filter(CompanyOverseasBranch::isInProgress).count();
-        return operating * 12 + inProgress * 6;
+        int sgLv = operatingLevelOf(company, CompanyOverseasRegion.SINGAPORE);
+        int operatingLoad = operating * 12;
+        if (sgLv >= 3) {
+            operatingLoad = (int) Math.round(operatingLoad * 0.50);
+        } else if (sgLv == 2) {
+            operatingLoad = (int) Math.round(operatingLoad * 0.75);
+        }
+        return operatingLoad + inProgress * 6;
     }
 
     @Transactional(readOnly = true)
@@ -492,6 +594,158 @@ public class CompanyHeadquartersService {
                 + region.getConstructionMonths() + "개월간 월 " + moneyText.format(branch.getMonthlyInstallment()) + " 분할 납부)");
     }
 
+    /** 표준 부지 -> 대형 복합 부지 차액 확장 (Lv.3 증축 가능). */
+    @Transactional
+    public ActionResult expandBranchPlot(long playerId, String regionCode) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) return new ActionResult(false, "플레이어 정보를 찾을 수 없습니다.");
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null || !company.getTutorialStage().isOperational()) {
+            return new ActionResult(false, "운영 중인 기업이 없습니다.");
+        }
+        if (company.isOperationsSuspended()) {
+            return new ActionResult(false, "운영중단 상태에서는 부지를 확장할 수 없습니다.");
+        }
+        CompanyOverseasRegion region;
+        try {
+            region = CompanyOverseasRegion.valueOf(regionCode);
+        } catch (Exception e) {
+            return new ActionResult(false, "잘못된 해외 거점입니다.");
+        }
+        ensureInitialized(company);
+        CompanyOverseasBranch branch = branchRepository.findByCompanyAndRegion(company, region).orElse(null);
+        if (branch == null || !branch.isOperating()) {
+            return new ActionResult(false, "운영 중인 해외지사만 부지를 확장할 수 있습니다.");
+        }
+        if (branch.isLargePlot()) {
+            return new ActionResult(false, "이미 대형 복합 부지입니다.");
+        }
+        long cost = region.plotExpansionCost(branch.getNegotiationType());
+        if (!cashLedgerService.withdraw(
+                company,
+                "branch:plot-expand:" + region.name(),
+                CompanyCashFlowType.INVESTING,
+                region.getCityName() + " 대형 복합 부지 차액 확장",
+                cost)) {
+            return new ActionResult(false, "부지 확장비 부족 (" + moneyText.format(cost) + " 필요)");
+        }
+        branch.expandToLargePlot(cost);
+        branchRepository.save(branch);
+        return new ActionResult(true, region.getCityName() + " 대형 복합 부지 확장 완료! (지출 -" + moneyText.format(cost) + " · Lv.3 증축 가능)");
+    }
+
+    /** 운영 중 해외지사 Lv.2 / Lv.3 단일 버튼 증축 착공 (착공 40% + 월 분할 60%). */
+    @Transactional
+    public ActionResult startBranchUpgrade(long playerId, String regionCode) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) return new ActionResult(false, "플레이어 정보를 찾을 수 없습니다.");
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null || !company.getTutorialStage().isOperational()) {
+            return new ActionResult(false, "운영 중인 기업이 없습니다.");
+        }
+        if (company.isOperationsSuspended()) {
+            return new ActionResult(false, "운영중단 상태에서는 지사를 증축할 수 없습니다.");
+        }
+        CompanyOverseasRegion region;
+        try {
+            region = CompanyOverseasRegion.valueOf(regionCode);
+        } catch (Exception e) {
+            return new ActionResult(false, "잘못된 해외 거점입니다.");
+        }
+        ensureInitialized(company);
+        CompanyOverseasBranch branch = branchRepository.findByCompanyAndRegion(company, region).orElse(null);
+        if (branch == null || !branch.isOperating()) {
+            return new ActionResult(false, "운영 중인 해외지사만 증축할 수 있습니다.");
+        }
+        if (branch.isUpgrading()) {
+            return new ActionResult(false, "이미 지사 증축 공사가 진행 중입니다.");
+        }
+        int targetLevel = branch.getBranchLevel() + 1;
+        if (targetLevel > 3) {
+            return new ActionResult(false, "이미 최고 등급(Lv.3)입니다.");
+        }
+        if (targetLevel == 3 && !branch.isLargePlot()) {
+            return new ActionResult(false, "Lv.3 증축을 위해서는 먼저 대형 복합 부지로 확장해야 합니다.");
+        }
+        CompanyGrowthStage reqStage = region.upgradeRequiredStage(targetLevel);
+        if (company.getGrowthStage().ordinal() < reqStage.ordinal()) {
+            return new ActionResult(false, reqStage.getDisplayName() + " 단계부터 Lv." + targetLevel + " 증축이 가능합니다.");
+        }
+        long total = region.upgradeCost(targetLevel);
+        long upfront = total * 40L / 100L;
+        if (!cashLedgerService.withdraw(
+                company,
+                "branch:upgrade-upfront:" + region.name() + ":lv" + targetLevel,
+                CompanyCashFlowType.INVESTING,
+                region.getCityName() + " Lv." + targetLevel + " 증축 착공금 (40%)",
+                upfront)) {
+            return new ActionResult(false, "증축 착공금 부족 (" + moneyText.format(upfront) + " 필요)");
+        }
+        branch.startLevelUpgrade(targetLevel, upfront);
+        branchRepository.save(branch);
+        return new ActionResult(true, region.getCityName() + " Lv." + targetLevel + " 증축 착공! ("
+                + region.upgradeMonths(targetLevel) + "개월간 월 " + moneyText.format(branch.getUpgradeMonthlyInstallment()) + " 분할 납부)");
+    }
+
+    /** 사옥 고유 이벤트 선택 처리 (A 또는 B). */
+    @Transactional
+    public ActionResult resolveActiveEvent(long playerId, String choiceKey) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
+        if (player == null) return new ActionResult(false, "플레이어 정보를 찾을 수 없습니다.");
+        PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
+        if (company == null || !company.getTutorialStage().isOperational()) {
+            return new ActionResult(false, "운영 중인 기업이 없습니다.");
+        }
+        if (company.isOperationsSuspended()) {
+            return new ActionResult(false, "운영중단 상태에서는 사옥 이벤트를 처리할 수 없습니다.");
+        }
+        CompanyHeadquarters hq = ensureInitialized(company);
+        if (!hq.hasActiveEvent()) {
+            return new ActionResult(false, "현재 진행 중인 사옥 이벤트가 없습니다.");
+        }
+        var specOpt = CompanyHeadquartersEventCatalog.find(hq.getActiveEventCode());
+        if (specOpt.isEmpty()) {
+            hq.clearActiveEvent();
+            hqRepository.save(hq);
+            return new ActionResult(false, "만료된 사옥 이벤트입니다.");
+        }
+        var spec = specOpt.get();
+        var choice = "B".equalsIgnoreCase(choiceKey) ? spec.choiceB() : spec.choiceA();
+        if (choice.cashDelta() < 0L) {
+            long spend = -choice.cashDelta();
+            if (!cashLedgerService.withdraw(
+                    company,
+                    "hq-event:" + spec.code() + ":m" + company.getMarketMonthsProcessed(),
+                    CompanyCashFlowType.OPERATING,
+                    spec.targetLabel() + " 이벤트 (" + spec.title() + ")",
+                    spend)) {
+                return new ActionResult(false, "법인 현금이 부족합니다 (" + moneyText.format(spend) + " 필요)");
+            }
+        } else if (choice.cashDelta() > 0L) {
+            cashLedgerService.deposit(
+                    company,
+                    "hq-event:" + spec.code() + ":m" + company.getMarketMonthsProcessed(),
+                    CompanyCashFlowType.OPERATING,
+                    spec.targetLabel() + " 이벤트 (" + spec.title() + ")",
+                    choice.cashDelta()
+            );
+        }
+        company.applyDilemmaOutcome(
+                choice.benchmarkDelta(),
+                choice.stabilityDelta(),
+                choice.securityDelta(),
+                0,
+                choice.efficiencyDelta(),
+                choice.techDebtDelta(),
+                choice.brandDelta(),
+                choice.marketingDelta()
+        );
+        hq.clearActiveEvent();
+        hqRepository.save(hq);
+        companyRepository.save(company);
+        return new ActionResult(true, "[" + spec.targetLabel() + "] " + spec.title() + " 처리 완료 · " + choice.effectHint());
+    }
+
     // ── 월간 정산 공정 진행 ──
 
     @Transactional
@@ -577,6 +831,41 @@ public class CompanyHeadquartersService {
                     }
                 } else if (branch.isOperating()) {
                     branch.consumeMonthlyEmploymentPactFee();
+                    if (branch.isUpgrading()) {
+                        long upDue = branch.nextMonthUpgradeInstallmentDue();
+                        if (company.getCorporateCash() >= upDue) {
+                            if (upDue > 0L) {
+                                cashLedgerService.withdraw(
+                                        company,
+                                        "branch:upgrade-inst:" + branch.getRegion().name() + ":lv" + branch.getPendingUpgradeLevel() + ":m" + company.getMarketMonthsProcessed(),
+                                        CompanyCashFlowType.INVESTING,
+                                        branch.getRegion().getCityName() + " Lv." + branch.getPendingUpgradeLevel() + " 증축 분납금",
+                                        upDue
+                                );
+                            }
+                            boolean upDone = branch.advanceUpgradeMonth(upDue);
+                            if (upDone) {
+                                newsService.recordCustomCompanyNews(
+                                        company,
+                                        "branch-upgrade-" + branch.getRegion().name() + "-lv" + branch.getBranchLevel(),
+                                        CompanyNewsCategory.MARKET,
+                                        branch.getRegion().getCityName() + " Lv." + branch.getBranchLevel() + " 증축 완공",
+                                        branch.getRegion().getCityName() + "가 Lv." + branch.getBranchLevel() + "로 증축되었습니다. "
+                                                + branch.getRegion().levelEffectSummary(branch.getBranchLevel()),
+                                        "해외 증축",
+                                        StockNewsDirection.POSITIVE,
+                                        80
+                                );
+                            }
+                        }
+                    }
+                    // 실리콘밸리 Lv.3: 분기 기술부채 자연감소 -1
+                    if (branch.getRegion() == CompanyOverseasRegion.SILICON_VALLEY
+                            && branch.getBranchLevel() >= 3
+                            && company.getMarketMonthsProcessed() > 0
+                            && company.getMarketMonthsProcessed() % 3 == 0) {
+                        company.applyDilemmaOutcome(0, 0, 0, 0, 0, -1, 0.0, 0.0);
+                    }
                 }
                 if (branch.isOperating()) {
                     operatingCount++;
@@ -584,6 +873,27 @@ public class CompanyHeadquartersService {
             }
             branchRepository.saveAll(rows);
             company.syncGlobalBranchCount(operatingCount);
+
+            // 3) 사옥 고유 이벤트 주기 관리 (3개월 미응답 시 무페널티 자동 만료, 비활성 3개월 경과 시 반복 풀에서 1건 발생)
+            hq.tickEventMonth();
+            if (!hq.hasActiveEvent() && hq.getMonthsSinceLastEvent() >= 3) {
+                List<String> eligibleTargets = new ArrayList<>();
+                eligibleTargets.add("HQ");
+                for (CompanyOverseasBranch b : rows) {
+                    if (b.isOperating()) {
+                        eligibleTargets.add(b.getRegion().name());
+                    }
+                }
+                List<CompanyHeadquartersEventCatalog.EventSpec> pool = CompanyHeadquartersEventCatalog.forTargets(eligibleTargets);
+                if (!pool.isEmpty()) {
+                    List<CompanyHeadquartersEventCatalog.EventSpec> filtered = pool.size() > 1 && hq.getLastEventCode() != null
+                            ? pool.stream().filter(e -> !e.code().equals(hq.getLastEventCode())).toList()
+                            : pool;
+                    int pickIdx = Math.floorMod(company.getMarketMonthsProcessed() * 7 + eligibleTargets.size() * 3, filtered.size());
+                    var picked = filtered.get(pickIdx);
+                    hq.activateEvent(picked.code(), picked.targetCode(), 3);
+                }
+            }
         }
         hqRepository.save(hq);
     }
@@ -801,9 +1111,35 @@ public class CompanyHeadquartersService {
                 ));
             }
 
+            long plotExpCost = r.plotExpansionCost(b == null ? null : b.getNegotiationType());
+            boolean canExpandPlot = operating && b != null && !b.isLargePlot() && !company.isOperationsSuspended()
+                    && company.getCorporateCash() >= plotExpCost;
+            boolean upgrading = b != null && b.isUpgrading();
+            int curLv = b == null ? 0 : b.getBranchLevel();
+            boolean hasNextLv = operating && curLv < 3;
+            int nextLv = hasNextLv ? curLv + 1 : 0;
+            long nextLvCost = hasNextLv ? r.upgradeCost(nextLv) : 0L;
+            long nextLvUpfront = nextLvCost * 40L / 100L;
+            int nextLvMonths = hasNextLv ? r.upgradeMonths(nextLv) : 0;
+            long nextLvMonthly = nextLvMonths > 0 ? (nextLvCost - nextLvUpfront + nextLvMonths - 1) / nextLvMonths : 0L;
+            boolean nextLvStageOk = hasNextLv && company.getGrowthStage().ordinal() >= r.upgradeRequiredStage(nextLv).ordinal();
+            boolean nextLvPlotOk = !hasNextLv || nextLv < 3 || (b != null && b.isLargePlot());
+            boolean canStartUpgrade = hasNextLv && !upgrading && !company.isOperationsSuspended()
+                    && nextLvStageOk && nextLvPlotOk && company.getCorporateCash() >= nextLvUpfront;
+            String upBlockReason = !hasNextLv ? ""
+                    : company.isOperationsSuspended() ? "운영중단 상태"
+                    : upgrading ? "증축 공사 진행 중"
+                    : !nextLvPlotOk ? "대형 복합 부지 확장 필요"
+                    : !nextLvStageOk ? r.upgradeRequiredStage(nextLv).getDisplayName() + " 단계부터 가능"
+                    : company.getCorporateCash() < nextLvUpfront ? "착공금 부족 (" + moneyText.format(nextLvUpfront) + ")"
+                    : "";
+            String upDetail = upgrading
+                    ? "Lv." + b.getPendingUpgradeLevel() + " 증축 남은 기간 " + b.getUpgradeMonthsRemaining() + "개월 (월 " + moneyText.format(b.getUpgradeMonthlyInstallment()) + ")"
+                    : "";
+
             branchCards.add(new BranchCardView(
                     r.name(), r.getCityName(), r.getRegionLabel(), r.getSpecialtyLabel(), r.getImagePath(),
-                    statusCode, statusLabel, b == null ? 0 : b.getBranchLevel(),
+                    statusCode, statusLabel, curLv,
                     operating, inProgress, landReady, b != null && b.isLargePlot(),
                     b == null ? 0 : b.progressPercent(), progressDetail,
                     pact == null ? "" : pact.getDisplayName(),
@@ -816,10 +1152,10 @@ public class CompanyHeadquartersService {
                     moneyText.format(buildUpfront),
                     moneyText.format(buildMonthly) + "/월",
                     r.getConstructionMonths(),
-                    moneyText.format(r.getBaseMonthlyOperatingCost()) + "/월",
+                    moneyText.format(operating ? r.monthlyOperatingCostForLevel(curLv) : r.getBaseMonthlyOperatingCost()) + "/월",
                     b != null && b.currentMonthlyEmploymentPactFee() > 0 ? moneyText.format(b.currentMonthlyEmploymentPactFee()) + "/월" : "없음",
                     b == null ? 0 : b.getEmploymentPactMonthsRemaining(),
-                    "경쟁력 +" + r.getCompBonusPct() + "% · 성장률 +" + r.getGrowthBonusPct() + "% (영구) · 상장 공시 +120bp",
+                    r.levelEffectSummary(Math.max(1, curLv)),
                     r.getTechPactBonusSummary(),
                     techGrant,
                     moneyText.format(techGrant),
@@ -827,23 +1163,61 @@ public class CompanyHeadquartersService {
                     moneyText.format(lrgTotalUpfront),
                     company.getCorporateCash() >= stdTotalUpfront,
                     company.getCorporateCash() >= lrgTotalUpfront,
+                    canExpandPlot,
+                    moneyText.format(plotExpCost),
+                    upgrading,
+                    upgrading ? b.upgradeProgressPercent() : 0,
+                    upDetail,
+                    hasNextLv,
+                    nextLv,
+                    hasNextLv ? r.levelEffectSummary(nextLv) : "",
+                    moneyText.format(nextLvCost),
+                    moneyText.format(nextLvUpfront),
+                    moneyText.format(nextLvMonthly) + "/월",
+                    nextLvMonths,
+                    canStartUpgrade,
+                    upBlockReason,
                     negOptions
             ));
         }
 
         int totalCompPct = operatingRegions(company).stream().mapToInt(CompanyOverseasRegion::getCompBonusPct).sum();
         int totalGrowthPct = operatingRegions(company).stream().mapToInt(CompanyOverseasRegion::getGrowthBonusPct).sum();
+        int totalCloudBps = cloudDiscountBps(company);
+        int extraContracts = extraContractLimit(company);
         return new HeadquartersPageView(
                 tier.getLevel(),
                 operatingCount,
                 inProgressCount,
                 moneyText.format(valuationAssetContribution(company)),
-                tier.getCloudDiscountPercent() > 0 ? "클라우드 -" + tier.getCloudDiscountPercent() + "%" : "할인 없음",
+                totalCloudBps > 0 ? String.format("클라우드 -%.1f%%", totalCloudBps / 100.0) : "할인 없음",
                 tier.getPlatformDiscountBps() > 0 ? String.format("플랫폼 -%.1f%%p", tier.getPlatformDiscountBps() / 100.0) : "기본 수수료",
                 operatingCount > 0 ? "경쟁력 +" + Math.min(17, totalCompPct) + "% · 성장 +" + Math.min(14, totalGrowthPct) + "%" : "본사 단독 운영",
-                tier.getContractLimitBonus() > 0 ? "B2B 계약 +" + tier.getContractLimitBonus() + " · 단가 +" + tier.getB2bPriceBonusPercent() + "%" : "기본 한도",
+                (extraContracts > 0 || tier.getB2bPriceBonusPercent() > 0)
+                        ? "B2B 계약 +" + extraContracts + " · 단가 +" + tier.getB2bPriceBonusPercent() + "%" : "기본 한도",
+                toActiveEventView(company, hq),
                 hqCard,
                 branchCards
+        );
+    }
+
+    private ActiveEventView toActiveEventView(PlayerCompany company, CompanyHeadquarters hq) {
+        if (hq == null || !hq.hasActiveEvent()) {
+            return null;
+        }
+        var specOpt = CompanyHeadquartersEventCatalog.find(hq.getActiveEventCode());
+        if (specOpt.isEmpty()) {
+            return null;
+        }
+        var s = specOpt.get();
+        boolean canA = s.choiceA().cashDelta() >= 0L || company.getCorporateCash() >= -s.choiceA().cashDelta();
+        boolean canB = s.choiceB().cashDelta() >= 0L || company.getCorporateCash() >= -s.choiceB().cashDelta();
+        return new ActiveEventView(
+                s.code(), s.targetCode(), s.targetLabel(), s.secretaryKey(),
+                s.title(), s.description(), s.dmPreview(),
+                hq.getActiveEventMonthsRemaining(),
+                s.choiceA().label(), s.choiceA().effectHint(), canA,
+                s.choiceB().label(), s.choiceB().effectHint(), canB
         );
     }
 

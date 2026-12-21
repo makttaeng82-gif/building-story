@@ -162,4 +162,61 @@ public enum CompanyOverseasRegion {
     public long employmentPactMonthlyFee(CompanyBranchNegotiationType pact) {
         return employmentPactMonthlyFee(pact, false);
     }
+
+    /** 표준 부지 -> 대형 복합 부지 차액 확장비 (협약 할인 반영 차액 * 1.10). */
+    public long plotExpansionCost(CompanyBranchNegotiationType pact) {
+        long diff = Math.max(0L, discountedLandCost(pact, true) - discountedLandCost(pact, false));
+        return diff * 110L / 100L;
+    }
+
+    public long plotExpansionCost() {
+        return plotExpansionCost(null);
+    }
+
+    /** 해외지사 Lv.2(기준가 60%) / Lv.3(기준가 110%) 증축 총 비용. */
+    public long upgradeCost(int targetLevel) {
+        if (targetLevel == 2) return standardTotalCost * 60L / 100L;
+        if (targetLevel == 3) return standardTotalCost * 110L / 100L;
+        return 0L;
+    }
+
+    public int upgradeMonths(int targetLevel) {
+        if (targetLevel == 2) return 3;
+        if (targetLevel == 3) return 5;
+        return 0;
+    }
+
+    public CompanyGrowthStage upgradeRequiredStage(int targetLevel) {
+        if (targetLevel == 2) return CompanyGrowthStage.LARGE;
+        if (targetLevel == 3) return CompanyGrowthStage.GLOBAL;
+        return requiredStage;
+    }
+
+    /** Lv.1 기본(100%), Lv.2 +50%(150%), Lv.3 +100%(200%). */
+    public long monthlyOperatingCostForLevel(int level) {
+        if (level >= 3) return baseMonthlyOperatingCost * 200L / 100L;
+        if (level == 2) return baseMonthlyOperatingCost * 150L / 100L;
+        return baseMonthlyOperatingCost;
+    }
+
+    /** 거점별 누적 최종 효과 요약 (Lv.2 / Lv.3). */
+    public String levelEffectSummary(int level) {
+        if (level <= 1) {
+            return "경쟁력 +" + compBonusPct + "% · 성장률 +" + growthBonusPct + "% (영구) · 상장 공시 +120bp";
+        }
+        return switch (this) {
+            case TOKYO -> level == 2
+                    ? "Lv.1 효과 + 유료전환 속도 +6%"
+                    : "Lv.1 효과 + 유료전환 속도 +12% · B2B 계약 한도 +1";
+            case SILICON_VALLEY -> level == 2
+                    ? "Lv.1 효과 + AI개발 프로젝트 속도 +6%"
+                    : "Lv.1 효과 + AI개발 속도 +12% · 분기 기술부채 자연감소 -1";
+            case LONDON -> level == 2
+                    ? "Lv.1 효과 + 신규 채권 금리 -0.4%p · 분기 법인세율 -1%p"
+                    : "Lv.1 효과 + 신규 채권 금리 -0.8%p · 분기 법인세율 -2%p";
+            case SINGAPORE -> level == 2
+                    ? "Lv.1 효과 + 클라우드 -1.5% · 전략재무 해외부담 -25%"
+                    : "Lv.1 효과 + 클라우드 -3.0% (합산 상한 11%) · 해외부담 -50% · B2B 계약 +1";
+        };
+    }
 }

@@ -158,6 +158,10 @@ public class CompanyPageModelAssembler {
         return playerCompanyService.company(player).isPresent();
     }
 
+    public boolean hasActiveHqEvent(PlayerCompany company) {
+        return company != null && companyHeadquartersService.hasActiveEvent(company);
+    }
+
     public void addHeadquartersPageAttributes(Player player, Model model) {
         var opt = playerCompanyService.company(player);
         if (opt.isEmpty()) {

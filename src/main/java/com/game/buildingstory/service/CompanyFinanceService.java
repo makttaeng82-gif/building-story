@@ -383,7 +383,9 @@ public class CompanyFinanceService {
         }
         var reports = quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company);
         CreditProfile credit = evaluateCreditProfile(company, reports, essentialMonthlyCost, valuation.getEnterpriseValue());
-        int annualRateBps = annualRateBpsForMaturity(credit.baseAnnualRateBps(), maturityMonths);
+        int annualRateBps = Math.max(150,
+                annualRateBpsForMaturity(credit.baseAnnualRateBps(), maturityMonths)
+                        - headquartersService.newBondInterestDiscountBps(company));
         int periodIndex = periodIndex(player);
         long monthlyInterest = monthlyInterestForRate(issueAmount, annualRateBps);
         CompanyBond bond = bondRepository.save(new CompanyBond(
@@ -553,7 +555,9 @@ public class CompanyFinanceService {
         int currentPeriodIndex = periodIndex(managedCompany.getPlayer());
         long enterpriseValue = valuation.map(CompanyValuationSnapshot::getEnterpriseValue).orElse(0L);
         CreditProfile credit = evaluateCreditProfile(managedCompany, reports, essentialMonthlyCost, enterpriseValue);
-        int current24RateBps = annualRateBpsForMaturity(credit.baseAnnualRateBps(), 24);
+        int current24RateBps = Math.max(150,
+                annualRateBpsForMaturity(credit.baseAnnualRateBps(), 24)
+                        - headquartersService.newBondInterestDiscountBps(managedCompany));
         var allBonds = bondRepository.findByCompanyOrderByIdDesc(managedCompany);
         var visibleBonds = new java.util.ArrayList<CompanyBond>();
         int repaidShown = 0;

@@ -30,6 +30,7 @@ public class CompanyProductProjectService {
     private final CompanyWorkforceService workforceService;
     private final CompanyExternalEventService externalEventService;
     private final CompanySecretaryService secretaryService;
+    private final CompanyHeadquartersService headquartersService;
 
     public CompanyProductProjectService(
             PlayerRepository playerRepository,
@@ -38,7 +39,8 @@ public class CompanyProductProjectService {
             CompanyDepartmentRepository departmentRepository,
             CompanyWorkforceService workforceService,
             CompanyExternalEventService externalEventService,
-            CompanySecretaryService secretaryService
+            CompanySecretaryService secretaryService,
+            CompanyHeadquartersService headquartersService
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -47,6 +49,7 @@ public class CompanyProductProjectService {
         this.workforceService = workforceService;
         this.externalEventService = externalEventService;
         this.secretaryService = secretaryService;
+        this.headquartersService = headquartersService;
     }
 
     @Transactional
@@ -156,7 +159,8 @@ public class CompanyProductProjectService {
                     project.getImprovementType().getDisplayName() + " · AI개발팀 처리 여력 부족");
         }
         int effectiveWork = Math.max(1, (int) Math.round(
-                departmentWork * company.getDevelopmentBudgetPolicy().effectMultiplier()));
+                departmentWork * company.getDevelopmentBudgetPolicy().effectMultiplier()
+                        * headquartersService.rdSpeedMultiplier(company)));
         boolean completed = project.advanceMonth(effectiveWork);
         if (!completed) {
             return new ProjectMonthResult(true, false,

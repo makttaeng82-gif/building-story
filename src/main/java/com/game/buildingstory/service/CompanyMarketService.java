@@ -146,7 +146,8 @@ public class CompanyMarketService {
         double currentMax = growthStage.isMaxPlanAvailable()
                 ? company.getMaxSubscribers() / (double) currentTotal : 0.0;
         double movementSpeed = 0.20
-                * externalEventService.planMixSpeedMultiplier(company, company.getMarketMonthsProcessed() + 1);
+                * externalEventService.planMixSpeedMultiplier(company, company.getMarketMonthsProcessed() + 1)
+                * headquartersService.planMixSpeedMultiplier(company);
         double proRatio = currentPro + (targetPro - currentPro) * movementSpeed;
         double maxRatio = currentMax + (targetMax - currentMax) * movementSpeed;
         long max = Math.round(targetPaidUsers * maxRatio);

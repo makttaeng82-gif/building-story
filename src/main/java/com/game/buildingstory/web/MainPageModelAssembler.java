@@ -382,6 +382,8 @@ public class MainPageModelAssembler {
                 phoneMaxHire = bundle.maxHire();
             }
         }
+        model.addAttribute("headquartersHasEvent",
+                phoneCompanyCtx != null && companyPageModelAssembler.hasActiveHqEvent(phoneCompanyCtx.company()));
         java.util.Map<String, String> avatarBySecKey = new java.util.LinkedHashMap<>();
         java.util.Map<String, String> nameBySecKey = new java.util.LinkedHashMap<>();
         for (var pres : secretaryDisplay.all(player)) {

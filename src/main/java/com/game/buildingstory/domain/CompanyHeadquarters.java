@@ -37,6 +37,11 @@ public class CompanyHeadquarters {
     private Long totalInvestedCost;
     private Long cumulativeDirectSavings;
     private Long lastMonthDirectSavings;
+    private String activeEventCode;
+    private String activeEventTarget;
+    private Integer activeEventMonthsRemaining;
+    private Integer monthsSinceLastEvent;
+    private String lastEventCode;
 
     protected CompanyHeadquarters() {
     }
@@ -66,6 +71,42 @@ public class CompanyHeadquarters {
     public long getTotalInvestedCost() { return totalInvestedCost == null ? 0L : totalInvestedCost; }
     public long getCumulativeDirectSavings() { return cumulativeDirectSavings == null ? 0L : cumulativeDirectSavings; }
     public long getLastMonthDirectSavings() { return lastMonthDirectSavings == null ? 0L : lastMonthDirectSavings; }
+    public String getActiveEventCode() { return activeEventCode; }
+    public String getActiveEventTarget() { return activeEventTarget; }
+    public int getActiveEventMonthsRemaining() { return activeEventMonthsRemaining == null ? 0 : activeEventMonthsRemaining; }
+    public int getMonthsSinceLastEvent() { return monthsSinceLastEvent == null ? 0 : monthsSinceLastEvent; }
+    public String getLastEventCode() { return lastEventCode; }
+
+    public boolean hasActiveEvent() {
+        return activeEventCode != null && !activeEventCode.isBlank() && getActiveEventMonthsRemaining() > 0;
+    }
+
+    public void activateEvent(String code, String targetCode, int expiryMonths) {
+        this.activeEventCode = code;
+        this.activeEventTarget = targetCode;
+        this.activeEventMonthsRemaining = Math.max(1, expiryMonths);
+        this.monthsSinceLastEvent = 0;
+        this.lastEventCode = code;
+    }
+
+    public void clearActiveEvent() {
+        this.activeEventCode = null;
+        this.activeEventTarget = null;
+        this.activeEventMonthsRemaining = 0;
+        this.monthsSinceLastEvent = 0;
+    }
+
+    /** 매월 호출: 활성 이벤트 남은 기간 차감(0 도달 시 무페널티 자동 만료), 비활성 시 경과월 누적. */
+    public void tickEventMonth() {
+        if (hasActiveEvent()) {
+            this.activeEventMonthsRemaining = Math.max(0, getActiveEventMonthsRemaining() - 1);
+            if (this.activeEventMonthsRemaining == 0) {
+                clearActiveEvent();
+            }
+        } else {
+            this.monthsSinceLastEvent = getMonthsSinceLastEvent() + 1;
+        }
+    }
 
     public boolean isUnderConstruction() {
         return pendingTier != null && getConstructionMonthsRemaining() > 0;

@@ -425,10 +425,29 @@
                         <strong>오늘의 회사</strong>
                         <small>운영 현황과 결재·인터뷰를 폰에서 확인합니다. 새 계산은 하지 않습니다.</small>
                     </div>
-                    <div class="company-phone-empty" th:if="${!gamePhone.companyOperational}">
+                    <div class="company-phone-empty" th:if="${!gamePhone.companyOperational && !gamePhone.companySummary.roadmapVisible}">
                         <span>🏢</span>
                         <strong>기업 설립 후 열립니다</strong>
-                        <p>서울 4호 건물 보유 180일 후 기업 설립 제안을 수락하면 회사 앱이 열립니다.</p>
+                        <p>서울 2호 건물부터 AI 기업 창업 로드맵이 열리며, 서울 4호 보유 180일 후 기업 설립 제안이 도착합니다.</p>
+                    </div>
+                    <div class="company-phone-card-list" th:if="${!gamePhone.companyOperational && gamePhone.companySummary.roadmapVisible}">
+                        <article class="company-phone-card">
+                            <div class="company-phone-card-top">
+                                <span class="company-phone-pill is-live" th:text="${gamePhone.companySummary.roadmapStageLabel}">창업 준비</span>
+                            </div>
+                            <strong>AI 기업 창업 준비 보드</strong>
+                            <p th:text="${gamePhone.companySummary.roadmapSummary}">준비 안내</p>
+                        </article>
+                        <div class="phone-stat-grid is-2col">
+                            <div><span>서울 2호 구상</span><strong th:text="${gamePhone.companySummary.hasSeoul2 ? '완료 ✔' : '대기'}">대기</strong></div>
+                            <div><span>서울 3호 지원금</span><strong th:text="${gamePhone.companySummary.hasSeoul3 ? '100억 ✔' : '대기'}">대기</strong></div>
+                            <div><span>비서 30/30</span><strong th:text="${gamePhone.companySummary.readySecretaryCount} + ' / 6명'">0 / 6명</strong></div>
+                            <div th:if="${gamePhone.companySummary.companyUnlocked}"><span>관리직원</span><strong th:text="${gamePhone.companySummary.readyManagerCount} + ' / 6명'">0 / 6명</strong></div>
+                            <div th:unless="${gamePhone.companySummary.companyUnlocked}"><span>서울 4호 확보</span><strong th:text="${gamePhone.companySummary.hasSeoul4 ? '완료 ✔' : '목표'}">목표</strong></div>
+                        </div>
+                        <a class="company-phone-action-btn secondary"
+                           th:href="${gamePhone.companySummary.companyUnlocked ? '/main?view=company' : '/main?view=city'}"
+                           th:text="${gamePhone.companySummary.companyUnlocked ? '기업 설립하러 가기 →' : '서울·비서 준비하러 가기 →'}">서울·비서 준비하러 가기 →</a>
                     </div>
                     <th:block th:if="${gamePhone.companyOperational}">
                         <div class="phone-stat-grid">

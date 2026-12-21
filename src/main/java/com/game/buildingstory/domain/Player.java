@@ -132,6 +132,10 @@ public class Player {
     @Column(length = 500)
     private String pendingSpecializedEventNotice;
     private Integer lastSpecializedEventMonth;
+    private Boolean seoul2StorySeen;
+    private Boolean seoul3GrantClaimed;
+    private String foundationStoryChoice;
+    private Boolean companyLaunchComicSeen;
 
     protected Player() {
     }
@@ -193,6 +197,38 @@ public class Player {
 
     public void clearPendingSpecializedEventNotice() {
         this.pendingSpecializedEventNotice = null;
+    }
+
+    public boolean isSeoul2StorySeen() {
+        return Boolean.TRUE.equals(seoul2StorySeen);
+    }
+
+    public void markSeoul2StorySeen() {
+        this.seoul2StorySeen = true;
+    }
+
+    public boolean isSeoul3GrantClaimed() {
+        return Boolean.TRUE.equals(seoul3GrantClaimed);
+    }
+
+    public void markSeoul3GrantClaimed() {
+        this.seoul3GrantClaimed = true;
+    }
+
+    public String getFoundationStoryChoice() {
+        return foundationStoryChoice;
+    }
+
+    public void setFoundationStoryChoice(String choice) {
+        this.foundationStoryChoice = choice;
+    }
+
+    public boolean isCompanyLaunchComicSeen() {
+        return Boolean.TRUE.equals(companyLaunchComicSeen);
+    }
+
+    public void markCompanyLaunchComicSeen() {
+        this.companyLaunchComicSeen = true;
     }
 
     public void recordMonthlyNetWorth(String label, long netWorth) {

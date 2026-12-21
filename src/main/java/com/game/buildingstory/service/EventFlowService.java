@@ -38,6 +38,7 @@ public class EventFlowService {
     private final ReputationCatalog reputationCatalog;
     private final SecretaryTenantEventService secretaryTenantEventService;
     private final CompanyAccessService companyAccessService;
+    private final CompanyFoundationStoryService companyFoundationStoryService;
 
     public EventFlowService(
             PlayerRepository playerRepository,
@@ -45,7 +46,8 @@ public class EventFlowService {
             MonthlyRecordRepository monthlyRecordRepository,
             ReputationCatalog reputationCatalog,
             SecretaryTenantEventService secretaryTenantEventService,
-            CompanyAccessService companyAccessService
+            CompanyAccessService companyAccessService,
+            CompanyFoundationStoryService companyFoundationStoryService
     ) {
         this.playerRepository = playerRepository;
         this.gameEventRepository = gameEventRepository;
@@ -53,6 +55,7 @@ public class EventFlowService {
         this.reputationCatalog = reputationCatalog;
         this.secretaryTenantEventService = secretaryTenantEventService;
         this.companyAccessService = companyAccessService;
+        this.companyFoundationStoryService = companyFoundationStoryService;
     }
 
     @Transactional(readOnly = true)
@@ -106,6 +109,12 @@ public class EventFlowService {
             throw new IllegalArgumentException("잘못된 이벤트");
         }
         if (event.getStatus() != GameEventStatus.ACTIVE) {
+            return;
+        }
+        if (CompanyFoundationStoryService.EFFECT_D90_RUMOR.equals(event.getEffectKey())) {
+            companyFoundationStoryService.applyD90Choice(player, false);
+            event.complete();
+            player.resume();
             return;
         }
         if (!RESIGN_CONFIRM_EFFECT.equals(event.getEffectKey())) {
@@ -185,6 +194,22 @@ public class EventFlowService {
         }
         if (CompanyAccessService.FOUNDATION_UNLOCK_EFFECT.equals(event.getEffectKey())) {
             companyAccessService.acceptFoundationProposal(player);
+            return;
+        }
+        if (CompanyFoundationStoryService.EFFECT_SEOUL2_DREAM.equals(event.getEffectKey())) {
+            companyFoundationStoryService.applySeoul2Dream(player);
+            return;
+        }
+        if (CompanyFoundationStoryService.EFFECT_SEOUL3_GRANT.equals(event.getEffectKey())) {
+            companyFoundationStoryService.applySeoul3Grant(player);
+            return;
+        }
+        if (CompanyFoundationStoryService.EFFECT_D90_RUMOR.equals(event.getEffectKey())) {
+            companyFoundationStoryService.applyD90Choice(player, true);
+            return;
+        }
+        if (CompanyFoundationStoryService.EFFECT_COMPANY_LAUNCH_COMIC.equals(event.getEffectKey())) {
+            companyFoundationStoryService.applyCompanyLaunchComic(player);
             return;
         }
         if (RESIGN_CONFIRM_EFFECT.equals(event.getEffectKey())) {

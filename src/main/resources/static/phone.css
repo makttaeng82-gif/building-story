@@ -1164,6 +1164,7 @@ html[data-company-theme="light"] body.view-company {
 .phone-sec-talk.is-ready { color: #86efac; }
 
 .phone-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.phone-stat-grid.is-2col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .phone-stat-grid > div { display: grid; gap: 3px; padding: 8px; border-radius: 12px; background: var(--phone-surface); border: 1px solid rgba(255, 255, 255, 0.06); }
 .phone-stat-grid span { color: var(--phone-muted); font-size: 9px; }
 .phone-stat-grid strong { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -29,17 +29,27 @@ public class CompanyPhoneService {
     private final CompanyServiceIncidentService incidentService;
     private final CompanyDilemmaService dilemmaService;
     private final PersonalCreditService personalCreditService;
+    private final CompanyFoundationEligibilityService foundationEligibilityService;
 
     @org.springframework.beans.factory.annotation.Autowired
     public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
                                CompanyServiceIncidentService incidentService,
                                CompanyDilemmaService dilemmaService,
-                               PersonalCreditService personalCreditService) {
+                               PersonalCreditService personalCreditService,
+                               CompanyFoundationEligibilityService foundationEligibilityService) {
         this.moneyText = moneyText;
         this.netWorthService = netWorthService;
         this.incidentService = incidentService;
         this.dilemmaService = dilemmaService;
         this.personalCreditService = personalCreditService;
+        this.foundationEligibilityService = foundationEligibilityService;
+    }
+
+    public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
+                               CompanyServiceIncidentService incidentService,
+                               CompanyDilemmaService dilemmaService,
+                               PersonalCreditService personalCreditService) {
+        this(moneyText, netWorthService, incidentService, dilemmaService, personalCreditService, null);
     }
 
     public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
@@ -206,8 +216,31 @@ public class CompanyPhoneService {
             String recurringRevenueText,
             String growthStageLabel,
             String ownershipText,
-            String unpaidText
-    ) {}
+            String unpaidText,
+            boolean roadmapVisible,
+            String roadmapStageLabel,
+            String roadmapSummary,
+            boolean hasSeoul2,
+            boolean hasSeoul3,
+            boolean hasSeoul4,
+            int readySecretaryCount,
+            int daysUntilProposal,
+            boolean companyUnlocked,
+            int readyManagerCount
+    ) {
+        public CompanySummary(
+                boolean operational,
+                boolean suspended,
+                String corporateCashText,
+                String recurringRevenueText,
+                String growthStageLabel,
+                String ownershipText,
+                String unpaidText
+        ) {
+            this(operational, suspended, corporateCashText, recurringRevenueText, growthStageLabel, ownershipText, unpaidText,
+                    false, "", "", false, false, false, 0, -1, false, 0);
+        }
+    }
 
     public record CalendarDayCell(
             int day,
@@ -376,6 +409,13 @@ public class CompanyPhoneService {
             if (p.getPendingSpecializedEventNotice() != null && !p.getPendingSpecializedEventNotice().isBlank()) {
                 realEstateAlerts.add(new AlertItem("특화운영 보너스", p.getPendingSpecializedEventNotice(), "good", "/main?view=city", null, false));
             }
+            if (!companyOp && !p.isCompanyContentUnlocked() && p.hasCompanyUnlockSchedule()) {
+                int dLeft = p.companyUnlockDaysLeft();
+                String storyNotice = dLeft <= 30
+                        ? "AI 기업 설립 D-" + Math.max(0, dLeft) + " 최종 점검 · 비서 6명(30/30)과 6개 도시 관리직원을 준비하세요."
+                        : "AI 기업 창업 준비 진행 중 (D-" + dLeft + ") · 비서를 고용하면 2막 소식을 1:1 문자로 받아볼 수 있습니다.";
+                realEstateAlerts.add(new AlertItem("창업 준비", storyNotice, dLeft <= 30 ? "warn" : "info", "/main?view=city", "서울", dLeft <= 30));
+            }
         }
         List<AlertItem> stockAlerts = new ArrayList<>();
         classifyTickerAlerts(in.newsTickerItems(), realEstateAlerts, stockAlerts);
@@ -385,7 +425,7 @@ public class CompanyPhoneService {
                 companyOp ? company.getMarketMonthsProcessed() : 0
         );
         RealEstateSummary realEstateSummary = buildRealEstateSummary(p, in.allOwnedBuildings(), in.loans(), in.totalMonthlyRent());
-        CompanySummary companySummary = buildCompanySummary(company, companyOp);
+        CompanySummary companySummary = buildCompanySummary(p, company, companyOp, in.allOwnedBuildings(), hired);
 
         // 2) 기업 빠른 결재함 (추가 SQL 0건!)
         List<QuickApprovalItem> approvals = companyOp
@@ -740,9 +780,52 @@ public class CompanyPhoneService {
         );
     }
 
-    private CompanySummary buildCompanySummary(PlayerCompany company, boolean operational) {
+    private CompanySummary buildCompanySummary(
+            Player p,
+            PlayerCompany company,
+            boolean operational,
+            List<OwnedBuilding> allBuildings,
+            List<OwnedSecretary> hired
+    ) {
         if (company == null) {
-            return new CompanySummary(false, false, "0원", "0원", "-", "0%", "0원");
+            boolean companyUnlocked = p.isCompanyContentUnlocked();
+            boolean hasS2 = allBuildings != null && allBuildings.stream()
+                    .anyMatch(b -> "서울".equals(b.getCity()) && Integer.valueOf(2).equals(b.getBuildingSlot()));
+            boolean hasS3 = allBuildings != null && allBuildings.stream()
+                    .anyMatch(b -> "서울".equals(b.getCity()) && Integer.valueOf(3).equals(b.getBuildingSlot()));
+            boolean hasS4 = allBuildings != null && allBuildings.stream()
+                    .anyMatch(b -> "서울".equals(b.getCity()) && Integer.valueOf(4).equals(b.getBuildingSlot()));
+            int readySecs = hired == null ? 0 : (int) hired.stream()
+                    .filter(s -> s.getProficiency() >= 30 && s.getAffinity() >= 30 && s.getUnpaidSalaryMonths() == 0)
+                    .count();
+            int daysLeft = p.hasCompanyUnlockSchedule() ? p.companyUnlockDaysLeft() : -1;
+            boolean roadmapVisible = companyUnlocked || hasS2 || hasS3 || hasS4 || p.isSeoul2StorySeen() || p.hasCompanyUnlockSchedule();
+            int readyManagers = 0;
+            if (roadmapVisible && foundationEligibilityService != null) {
+                readyManagers = foundationEligibilityService.status(p).readyPropertyManagerCount();
+            }
+            boolean noSecretaries = hired == null || hired.isEmpty();
+            String stageLabel;
+            String summary;
+            if (companyUnlocked) {
+                stageLabel = "설립 제안 수락 완료 · 창업 가능";
+                summary = (readySecs >= 6 && readyManagers >= 6)
+                        ? "모든 설립 조건이 충족되었습니다! 지금 바로 기업 화면에서 본사 사옥을 포함한 AI 기업을 설립할 수 있습니다."
+                        : "기업 설립이 개방되었습니다. 비서 6명(30/30·급여 정상 " + readySecs + "/6명)과 6개 도시 관리직원(" + readyManagers + "/6명)을 채우면 즉시 설립할 수 있습니다.";
+            } else if (hasS4 || p.hasCompanyUnlockSchedule()) {
+                stageLabel = daysLeft > 0 ? "2막 · 설립 준비 D-" + daysLeft : "2막 · 설립 제안 도착";
+                summary = "비서 30/30(급여 정상) " + readySecs + "/6명 · 관리직원 " + readyManagers + "/6명"
+                        + (noSecretaries ? " · 비서를 고용하면 2막 보고를 1:1 문자로 받을 수 있습니다." : " · 남은 기간 동안 비서 교육과 관리직원 인수인계를 마무리하세요.");
+            } else if (hasS3) {
+                stageLabel = "1막 · 서울 4호 거점 확보 단계";
+                summary = "정부 창업 지원금 100억 확보" + (p.isSeoul3GrantClaimed() ? " 완료" : " 예정")
+                        + " · 여의도 대형 오피스복합(서울 4호) 확보 및 비서 6명(30/30) 사전 육성 권장";
+            } else {
+                stageLabel = "1막 · AI 창업 구상 단계";
+                summary = "서울 3호(잠실)에서 AI 연구팀 미팅 · 정부 지원금 100억 이벤트가 열립니다.";
+            }
+            return new CompanySummary(false, false, "0원", "0원", "-", "0%", "0원",
+                    roadmapVisible, stageLabel, summary, hasS2, hasS3, hasS4, readySecs, daysLeft, companyUnlocked, readyManagers);
         }
         return new CompanySummary(
                 operational,
@@ -1225,6 +1308,63 @@ public class CompanyPhoneService {
                     "대표님, 현재 서비스운영팀의 처리한도가 병목입니다. 클라우드를 증설해도 당장 처리 가능한 용량은 늘어나지 않으니 운영팀 증원이나 조직 자동화를 먼저 검토해 주세요.",
                     "운영팀 확인 →", "companyNav", "operations", null
             ));
+        }
+        // 6) 제2막(서울 4호 구매 후 D-180 ~ D-0) 비서 1:1 창업 준비 문자
+        if (!companyOp && !p.isCompanyContentUnlocked() && p.hasCompanyUnlockSchedule()) {
+            int daysLeft = p.companyUnlockDaysLeft();
+            int readySecs = (int) hired.stream().filter(s -> s.getProficiency() >= 30 && s.getAffinity() >= 30).count();
+            boolean seoul4DataCenter = buildings != null && buildings.stream().anyMatch(b ->
+                    "서울".equals(b.getCity()) && Integer.valueOf(4).equals(b.getBuildingSlot())
+                            && b.specializedBusiness() == com.game.buildingstory.domain.SpecializedBusinessType.DATA_CENTER);
+            if (daysLeft <= 180 && daysLeft > 150) {
+                OwnedSecretary sec = hired.stream().filter(s -> "secretary-6".equals(s.getSecretaryKey())).findFirst().orElse(leadSec);
+                String k = sec.getSecretaryKey();
+                items.add(new ProactiveReportItem(
+                        "story-d180|" + p.getId(), k, nm.getOrDefault(k, k), roleBySecKey.getOrDefault(k, "전담비서"),
+                        "사장님, 여의도 4호 확보 축하드립니다!" + (seoul4DataCenter ? " 데이터센터 인프라까지 갖춰져 연구팀이 더 들떠 있어요." : "")
+                                + " 앞으로 180일간 창업 준비 로드맵을 함께 챙겨드릴게요. 폰 [회사] 앱에서 준비 현황을 보실 수 있어요!",
+                        "창업 준비 보드 →", "app", "company", "서울"
+                ));
+            } else if (daysLeft <= 150 && daysLeft > 120) {
+                OwnedSecretary sec = hired.stream().filter(s -> "secretary-1".equals(s.getSecretaryKey())).findFirst().orElse(leadSec);
+                String k = sec.getSecretaryKey();
+                items.add(new ProactiveReportItem(
+                        "story-d150|" + p.getId(), k, nm.getOrDefault(k, k), roleBySecKey.getOrDefault(k, "전담비서"),
+                        "사장님, AI 연구팀이 밤새 프로토타입을 돌리느라 건물 냉방비가 꽤 나오네요. 그래도 운영 안정성은 제가 꽉 잡고 있으니 걱정 마세요!",
+                        "창업 준비 보드 →", "app", "company", "서울"
+                ));
+            } else if (daysLeft <= 120 && daysLeft > 60) {
+                OwnedSecretary sec = hired.stream().filter(s -> "secretary-2".equals(s.getSecretaryKey())).findFirst().orElse(leadSec);
+                String k = sec.getSecretaryKey();
+                items.add(new ProactiveReportItem(
+                        "story-d120|" + p.getId(), k, nm.getOrDefault(k, k), roleBySecKey.getOrDefault(k, "전담비서"),
+                        "사장님, 연구팀의 첫 AI 모델 구조가 잡혀가고 있어요! 출범 전까지 저도 AI개발 총괄을 맡을 수 있게 교육(숙련·호감 30)을 미리 챙겨주시면 든든할 것 같아요.",
+                        "창업 준비 보드 →", "app", "company", "서울"
+                ));
+            } else if (daysLeft <= 60 && daysLeft > 30) {
+                OwnedSecretary sec = hired.stream().filter(s -> "secretary-5".equals(s.getSecretaryKey()) || "secretary-3".equals(s.getSecretaryKey())).findFirst().orElse(leadSec);
+                String k = sec.getSecretaryKey();
+                items.add(new ProactiveReportItem(
+                        "story-d60|" + p.getId(), k, nm.getOrDefault(k, k), roleBySecKey.getOrDefault(k, "전담비서"),
+                        "사장님, 설립 제안까지 두 달 남았어요. 초기 출자금(본사 사옥 포함 최소 1,500억 · 권장 8,000억)과 시장 진입 준비를 차근차근 점검해 두시면 좋겠습니다!",
+                        "내 지갑 확인 →", "app", "wallet", "서울"
+                ));
+            } else if (daysLeft <= 30 && daysLeft >= 0) {
+                OwnedSecretary sec = hired.stream().filter(s -> "secretary-6".equals(s.getSecretaryKey())).findFirst().orElse(leadSec);
+                String k = sec.getSecretaryKey();
+                int readyStrict = (int) hired.stream()
+                        .filter(s -> s.getProficiency() >= 30 && s.getAffinity() >= 30 && s.getUnpaidSalaryMonths() == 0)
+                        .count();
+                String remind = readyStrict < 6
+                        ? "현재 비서 30/30(급여 정상) 달성 " + readyStrict + "/6명입니다. 비서 교육·선물과 6개 도시 관리직원을 미리 채워두세요!"
+                        : "비서 6명(30/30) 준비가 완벽합니다! 6개 도시 관리직원까지 확인하시면 곧바로 AI 기업을 설립할 수 있습니다.";
+                String dLabel = daysLeft > 0 ? "D-" + daysLeft + " 최종 점검입니다. " : "설립 제안이 곧 도착합니다. ";
+                items.add(new ProactiveReportItem(
+                        "story-d30|" + p.getId(), k, nm.getOrDefault(k, k), roleBySecKey.getOrDefault(k, "전담비서"),
+                        "사장님, AI 기업 설립 " + dLabel + remind,
+                        "창업 준비 보드 →", "app", "company", "서울"
+                ));
+            }
         }
         return items;
     }

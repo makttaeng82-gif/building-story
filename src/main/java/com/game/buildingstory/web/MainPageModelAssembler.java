@@ -99,6 +99,9 @@ public class MainPageModelAssembler {
         gameService.ensureCompanyUnlockSchedule(player);
         if (cityView) {
             gameService.evaluateSecretaryTenantEvents(player);
+            if ("서울".equals(player.getCurrentCity())) {
+                gameService.evaluateFoundationStoryOnSeoulEntry(player);
+            }
         }
         var loans = gameService.loans(player);
         var allOwnedBuildings = gameService.allOwnedBuildings(player);
@@ -332,7 +335,14 @@ public class MainPageModelAssembler {
             model.addAttribute("availableLoanLimit", 0L);
             model.addAttribute("additionalMortgageLimitByBuildingId", java.util.Map.of());
         }
-        model.addAttribute("activeEvent", cityView ? gameService.activeEvent(playerId).orElse(null) : null);
+        var resolvedActiveEvent = cityView
+                ? gameService.activeEvent(playerId).orElse(null)
+                : (companyView
+                    ? gameService.activeEvent(playerId)
+                        .filter(ev -> com.game.buildingstory.service.CompanyFoundationStoryService.EFFECT_COMPANY_LAUNCH_COMIC.equals(ev.getEffectKey()))
+                        .orElse(null)
+                    : null);
+        model.addAttribute("activeEvent", resolvedActiveEvent);
         // 주식·기업 화면에서는 도시 이벤트처럼 경매 모달도 미룬다.
         var activeAuction = cityView ? gameService.activeAuction(player).orElse(null) : null;
         model.addAttribute("activeAuction", activeAuction);

@@ -39,6 +39,7 @@ public class PlayerCompanyService {
     private final CompanyCashLedgerService cashLedgerService;
     private final CompanyAccessService companyAccessService;
     private final CompanyFoundationEligibilityService foundationEligibilityService;
+    private final CompanyFoundationStoryService companyFoundationStoryService;
 
     public PlayerCompanyService(
             PlayerRepository playerRepository,
@@ -49,7 +50,8 @@ public class PlayerCompanyService {
             CompanyDepartmentRepository companyDepartmentRepository,
             CompanyCashLedgerService cashLedgerService,
             CompanyAccessService companyAccessService,
-            CompanyFoundationEligibilityService foundationEligibilityService
+            CompanyFoundationEligibilityService foundationEligibilityService,
+            CompanyFoundationStoryService companyFoundationStoryService
     ) {
         this.playerRepository = playerRepository;
         this.playerCompanyRepository = playerCompanyRepository;
@@ -60,6 +62,7 @@ public class PlayerCompanyService {
         this.cashLedgerService = cashLedgerService;
         this.companyAccessService = companyAccessService;
         this.foundationEligibilityService = foundationEligibilityService;
+        this.companyFoundationStoryService = companyFoundationStoryService;
     }
 
     @Transactional(readOnly = true)
@@ -132,6 +135,7 @@ public class PlayerCompanyService {
         ));
         monthlyRecordRepository.deleteByPlayerAndElapsedDaysLessThan(
                 player, Math.max(0, player.getElapsedDays() - RECORD_RETENTION_DAYS));
+        companyFoundationStoryService.triggerCompanyLaunchComic(player, companyName, serviceName);
         return companyName + " 설립 완료";
     }
 

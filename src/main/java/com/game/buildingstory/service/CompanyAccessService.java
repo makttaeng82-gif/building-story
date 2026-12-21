@@ -57,11 +57,20 @@ public class CompanyAccessService {
         if (gameEventRepository.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).isPresent()) {
             return false;
         }
+        String storyPrefix = "";
+        if (player.isSeoul3GrantClaimed()) {
+            storyPrefix += "잠실 미팅과 정부 창업 지원금 100억을 발판으로, ";
+        }
+        if (CompanyFoundationStoryService.CHOICE_TEASER.equals(player.getFoundationStoryChoice())) {
+            storyPrefix += "사전 공개 티저에 업계의 관심이 쏠린 가운데 ";
+        } else if (CompanyFoundationStoryService.CHOICE_STEALTH.equals(player.getFoundationStoryChoice())) {
+            storyPrefix += "철저한 보안 속에 핵심 준비를 마친 가운데 ";
+        }
         gameEventRepository.save(new GameEvent(
                 player,
                 "company_foundation_offer_" + player.getId(),
                 "AI 기업 설립 제안",
-                "서울의 부동산 사업이 안정 단계에 들어섰습니다. 개인 자본을 출자해 비상장 AI 기업 설립을 준비할 수 있습니다.",
+                storyPrefix + "서울의 부동산 사업이 안정 단계에 들어섰습니다. 이제 본사 사옥을 포함한 개인 자본을 출자해 비상장 AI 기업을 공식 설립할 수 있습니다.",
                 "AI 기업 설립 제안",
                 FOUNDATION_UNLOCK_EFFECT,
                 "설립 준비하기"

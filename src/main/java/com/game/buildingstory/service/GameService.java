@@ -62,6 +62,7 @@ public class GameService {
     private final DailyGameOrchestrator dailyGameOrchestrator;
     private final PersonalCreditService personalCreditService;
     private final SpecializedBusinessService specializedBusinessService;
+    private final CompanyFoundationStoryService companyFoundationStoryService;
 
     public GameService(
             PlayerRepository playerRepository,
@@ -87,7 +88,8 @@ public class GameService {
             NetWorthService netWorthService,
             DailyGameOrchestrator dailyGameOrchestrator,
             PersonalCreditService personalCreditService,
-            SpecializedBusinessService specializedBusinessService
+            SpecializedBusinessService specializedBusinessService,
+            CompanyFoundationStoryService companyFoundationStoryService
     ) {
         this.playerRepository = playerRepository;
         this.ownedBuildingRepository = ownedBuildingRepository;
@@ -113,6 +115,7 @@ public class GameService {
         this.dailyGameOrchestrator = dailyGameOrchestrator;
         this.personalCreditService = personalCreditService;
         this.specializedBusinessService = specializedBusinessService;
+        this.companyFoundationStoryService = companyFoundationStoryService;
     }
 
     @Transactional(readOnly = true)
@@ -206,6 +209,11 @@ public class GameService {
     @Transactional
     public void evaluateSecretaryTenantEvents(Player player) {
         secretaryTenantEventService.evaluate(player, activeAuction(player).isPresent());
+    }
+
+    @Transactional
+    public void evaluateFoundationStoryOnSeoulEntry(Player player) {
+        companyFoundationStoryService.evaluateOnSeoulEntry(player);
     }
 
     @Transactional

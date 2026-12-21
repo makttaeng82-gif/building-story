@@ -151,15 +151,23 @@ public class GameController {
             session.setAttribute(LAST_STOCK, model.asMap().get("selectedStockKey"));
         }
         if (!"city".equals(viewMode)) {
-            // 주식·기업 화면에서는 도시 이벤트/경매 모달을 즉시 띄우지 않는다. 시간은 흐르지만 표시만 도시 화면으로 미룬다.
-            model.addAttribute("activeEvent", null);
+            // 주식·기업 화면에서는 도시 이벤트/경매 모달을 즉시 띄우지 않는다.
+            // 단, 기업 설립 직후 4컷 축하 모달(COMPANY_LAUNCH_COMIC)은 기업 화면에서 즉시 노출한다.
+            Object currentEvent = model.asMap().get("activeEvent");
+            boolean keepCompanyLaunchComic = "company".equals(viewMode)
+                    && currentEvent instanceof com.game.buildingstory.domain.GameEvent ge
+                    && com.game.buildingstory.service.CompanyFoundationStoryService.EFFECT_COMPANY_LAUNCH_COMIC.equals(ge.getEffectKey());
+            if (!keepCompanyLaunchComic) {
+                model.addAttribute("activeEvent", null);
+            }
             model.addAttribute("activeAuction", null);
         }
         model.addAttribute("viewMode", viewMode);
         model.addAttribute("appVersion", APP_VERSION);
         model.addAttribute("checkAchievements", AchievementActivity.needsCheck(session));
         model.addAttribute("screenPaused", player.isPaused()
-                || ("city".equals(viewMode) && (model.asMap().get("activeEvent") != null || model.asMap().get("activeAuction") != null)));
+                || model.asMap().get("activeEvent") != null
+                || ("city".equals(viewMode) && model.asMap().get("activeAuction") != null));
         return "main";
     }
 
@@ -1204,8 +1212,9 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
+        boolean returnToCompany = isCompanyLaunchComicEvent(playerId, eventId);
         gameService.completeEvent(playerId, eventId);
-        return "redirect:/main";
+        return returnToCompany ? "redirect:/main?view=company" : "redirect:/main";
     }
 
     @PostMapping("/events/{eventId}/cancel")
@@ -1214,8 +1223,18 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
+        boolean returnToCompany = isCompanyLaunchComicEvent(playerId, eventId);
         gameService.cancelEvent(playerId, eventId);
-        return "redirect:/main";
+        return returnToCompany ? "redirect:/main?view=company" : "redirect:/main";
+    }
+
+    private boolean isCompanyLaunchComicEvent(Long playerId, long eventId) {
+        Player player = gameService.player(playerId);
+        return gameService.activeEvent(player)
+                .filter(ev -> Long.valueOf(eventId).equals(ev.getId()))
+                .map(ev -> com.game.buildingstory.service.CompanyFoundationStoryService.EFFECT_COMPANY_LAUNCH_COMIC
+                        .equals(ev.getEffectKey()))
+                .orElse(false);
     }
 
     private void addNotice(RedirectAttributes redirectAttributes, String notice) {

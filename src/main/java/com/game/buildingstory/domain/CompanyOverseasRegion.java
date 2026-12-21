@@ -159,9 +159,14 @@ public enum CompanyOverseasRegion {
         return actualDiscount / 20L;
     }
 
-    /** 표준 부지 -> 대형 복합 부지 차액 확장비 (협약 할인 반영 차액 * 1.10). */
+    /**
+     * 표준 부지 -> 대형 복합 부지 차액 확장비 (차액 * 1.10).
+     * 고용 확대 협약(EMPLOYMENT_PACT)은 최초 매입 부지 할인액 기준으로 월 공약비가 확정되므로,
+     * 사후 부지 확장에는 추가 고용할인을 중복 적용하지 않아 24개월 총비용 역전을 방지한다.
+     */
     public long plotExpansionCost(CompanyBranchNegotiationType pact) {
-        long diff = Math.max(0L, discountedLandCost(pact, true) - discountedLandCost(pact, false));
+        CompanyBranchNegotiationType effectivePact = pact == CompanyBranchNegotiationType.EMPLOYMENT_PACT ? null : pact;
+        long diff = Math.max(0L, discountedLandCost(effectivePact, true) - discountedLandCost(effectivePact, false));
         return diff * 110L / 100L;
     }
 

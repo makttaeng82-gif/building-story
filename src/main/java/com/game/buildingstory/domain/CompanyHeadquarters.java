@@ -40,6 +40,7 @@ public class CompanyHeadquarters {
     private String activeEventCode;
     private String activeEventTarget;
     private Integer activeEventMonthsRemaining;
+    private Integer activeEventSeq;
     private Integer monthsSinceLastEvent;
     private String lastEventCode;
     private String lastRivalAlertText;
@@ -76,6 +77,7 @@ public class CompanyHeadquarters {
     public String getActiveEventCode() { return activeEventCode; }
     public String getActiveEventTarget() { return activeEventTarget; }
     public int getActiveEventMonthsRemaining() { return activeEventMonthsRemaining == null ? 0 : activeEventMonthsRemaining; }
+    public int getActiveEventSeq() { return activeEventSeq == null ? 0 : activeEventSeq; }
     public int getMonthsSinceLastEvent() { return monthsSinceLastEvent == null ? 0 : monthsSinceLastEvent; }
     public String getLastEventCode() { return lastEventCode; }
     public String getLastRivalAlertText() { return lastRivalAlertText; }
@@ -94,6 +96,7 @@ public class CompanyHeadquarters {
         this.activeEventCode = code;
         this.activeEventTarget = targetCode;
         this.activeEventMonthsRemaining = Math.max(1, expiryMonths);
+        this.activeEventSeq = getActiveEventSeq() + 1;
         this.monthsSinceLastEvent = 0;
         this.lastEventCode = code;
     }

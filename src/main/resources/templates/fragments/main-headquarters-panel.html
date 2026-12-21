@@ -46,11 +46,13 @@
         <p class="hq-event-desc" th:text="${ev.description}">설명</p>
         <div class="hq-event-actions">
             <form method="post" action="/company/hq/events/resolve">
+                <input type="hidden" name="eventId" th:value="${ev.eventId}">
                 <input type="hidden" name="choice" value="A">
                 <button type="submit" class="hq-primary-btn" th:disabled="${!ev.canAffordA}"
                         th:text="${ev.canAffordA ? ev.choiceALabel : ev.choiceALabel + ' · ' + ev.blockReasonA}">선택 A</button>
             </form>
             <form method="post" action="/company/hq/events/resolve">
+                <input type="hidden" name="eventId" th:value="${ev.eventId}">
                 <input type="hidden" name="choice" value="B">
                 <button type="submit" class="hq-secondary-btn" th:disabled="${!ev.canAffordB}"
                         th:text="${ev.canAffordB ? ev.choiceBLabel : ev.choiceBLabel + ' · ' + ev.blockReasonB}">선택 B</button>

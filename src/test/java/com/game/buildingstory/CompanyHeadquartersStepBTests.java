@@ -183,8 +183,35 @@ class CompanyHeadquartersStepBTests {
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertThat(htmlHq).contains("hq-event-banner", "/company/hq/events/resolve", "🏢 사옥 이벤트 확인 →");
 
-        // 선택 B로 이벤트 처리 -> 클리어 확인
-        mockMvc.perform(post("/company/hq/events/resolve").param("choice", "B").session(session))
+        int activeEventId = new TransactionTemplate(txManager).execute(s -> {
+            PlayerCompany c = companyRepository.findByPlayer(p).orElseThrow();
+            return hqRepository.findByCompany(c).orElseThrow().getActiveEventSeq();
+        });
+        assertThat(activeEventId).isGreaterThan(0);
+
+        // P1 회귀: 잘못된 선택지("C") 및 만료된 이전 eventId 요청은 거부되고 활성 이벤트가 유지돼야 함
+        var badChoice = headquartersService.resolveActiveEvent(p.getId(), "C", activeEventId);
+        assertThat(badChoice.succeeded()).isFalse();
+        var staleId = headquartersService.resolveActiveEvent(p.getId(), "A", activeEventId - 1);
+        assertThat(staleId.succeeded()).isFalse();
+
+        // P2 회귀: 고용협약 후 표준->대형 확장 총비용(24개월 공약비 포함)이 처음부터 대형/독자 대형보다 싸지는 역전이 없어야 함
+        for (CompanyOverseasRegion r : CompanyOverseasRegion.values()) {
+            long stdThenExpand24 = r.discountedLandCost(CompanyBranchNegotiationType.EMPLOYMENT_PACT, false)
+                    + r.plotExpansionCost(CompanyBranchNegotiationType.EMPLOYMENT_PACT)
+                    + r.employmentPactMonthlyFee(CompanyBranchNegotiationType.EMPLOYMENT_PACT, false) * 24L;
+            long largeUpfront24 = r.discountedLandCost(CompanyBranchNegotiationType.EMPLOYMENT_PACT, true)
+                    + r.employmentPactMonthlyFee(CompanyBranchNegotiationType.EMPLOYMENT_PACT, true) * 24L;
+            long indepLarge = r.discountedLandCost(CompanyBranchNegotiationType.INDEPENDENT, true);
+            assertThat(stdThenExpand24).isGreaterThan(largeUpfront24);
+            assertThat(stdThenExpand24).isGreaterThan(indepLarge);
+        }
+
+        // 정상 eventId + 선택 B로 이벤트 처리 -> 클리어 확인
+        mockMvc.perform(post("/company/hq/events/resolve")
+                        .param("eventId", String.valueOf(activeEventId))
+                        .param("choice", "B")
+                        .session(session))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/main?view=headquarters"));
 

@@ -79,6 +79,7 @@ public class CompanyHeadquartersService {
     ) {}
 
     public record ActiveEventView(
+            int eventId,
             String code,
             String targetCode,
             String targetLabel,
@@ -719,9 +720,12 @@ public class CompanyHeadquartersService {
                 + region.upgradeMonths(targetLevel) + "개월간 월 " + moneyText.format(branch.getUpgradeMonthlyInstallment()) + " 분할 납부)");
     }
 
-    /** 사옥 고유 이벤트 선택 처리 (A 또는 B). */
+    /** 사옥 고유 이벤트 선택 처리 (A 또는 B, 발생 ID 일치 필수). */
     @Transactional
-    public ActionResult resolveActiveEvent(long playerId, String choiceKey) {
+    public ActionResult resolveActiveEvent(long playerId, String choiceKey, Integer expectedEventId) {
+        if (choiceKey == null || (!"A".equalsIgnoreCase(choiceKey) && !"B".equalsIgnoreCase(choiceKey))) {
+            return new ActionResult(false, "유효하지 않은 선택지입니다.");
+        }
         Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
         if (player == null) return new ActionResult(false, "플레이어 정보를 찾을 수 없습니다.");
         PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
@@ -734,6 +738,9 @@ public class CompanyHeadquartersService {
         CompanyHeadquarters hq = ensureInitialized(company);
         if (!hq.hasActiveEvent()) {
             return new ActionResult(false, "현재 진행 중인 사옥 이벤트가 없습니다.");
+        }
+        if (expectedEventId == null || expectedEventId != hq.getActiveEventSeq()) {
+            return new ActionResult(false, "이미 만료되었거나 다른 사옥 이벤트로 변경되었습니다. 화면을 새로고침해 확인해 주세요.");
         }
         var specOpt = CompanyHeadquartersEventCatalog.find(hq.getActiveEventCode());
         if (specOpt.isEmpty()) {
@@ -1302,6 +1309,7 @@ public class CompanyHeadquartersService {
         String blockB = suspended ? "운영중단 상태"
                 : (!canB ? "법인 현금 부족 (" + moneyText.format(-s.choiceB().cashDelta()) + " 필요)" : "");
         return new ActiveEventView(
+                hq.getActiveEventSeq(),
                 s.code(), s.targetCode(), s.targetLabel(), s.secretaryKey(),
                 s.title(), s.description(), s.dmPreview(),
                 hq.getActiveEventMonthsRemaining(),

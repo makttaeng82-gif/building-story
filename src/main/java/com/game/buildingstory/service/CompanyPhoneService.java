@@ -1329,7 +1329,7 @@ public class CompanyPhoneService {
                         .findFirst().orElse(leadSec);
                 String eKey = evSec.getSecretaryKey();
                 items.add(new ProactiveReportItem(
-                        "hq-event|" + hqEv.code() + "|" + (companyCtx.company().getMarketMonthsProcessed() / 3),
+                        "hq-event|" + hqEv.code() + "|" + hqEv.eventId(),
                         eKey, nm.getOrDefault(eKey, eKey), roleBySecKey.getOrDefault(eKey, "비서실"),
                         hqEv.dmPreview(),
                         "🏢 사옥 이벤트 확인 →", "href", "/main?view=headquarters", null

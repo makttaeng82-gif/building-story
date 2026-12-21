@@ -1290,6 +1290,7 @@ public class GameController {
     @PostMapping("/company/hq/events/resolve")
     public String resolveHqEvent(
             @RequestParam String choice,
+            @RequestParam(required = false) Integer eventId,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
@@ -1297,7 +1298,7 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        var result = companyHeadquartersService.resolveActiveEvent(playerId, choice);
+        var result = companyHeadquartersService.resolveActiveEvent(playerId, choice, eventId);
         addNotice(redirectAttributes, result.message());
         return "redirect:/main?view=headquarters";
     }

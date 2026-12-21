@@ -6115,6 +6115,7 @@ body.theme-dark .story-comic-caption {
     gap: 14px;
     max-width: 1480px;
     margin: 10px auto 0;
+    padding-bottom: 68px;
     color: var(--company-text, #f2f6fa);
 }
 

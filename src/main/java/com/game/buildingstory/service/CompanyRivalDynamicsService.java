@@ -148,13 +148,13 @@ public class CompanyRivalDynamicsService {
                     if (overtaken && months >= 12 && rival.getBenchmark() < 2_600) {
                         rival.improveBenchmarkCapped(0.015, 2_600);
                         rival.markReactedInQuarter(currentQuarter);
-                        latestAlert = "대표님! 우리 회사의 기술 추월 직후 프론티어AI가 차세대 모델 업데이트로 맞대응했습니다.";
+                        latestAlert = "대표님! 우리 회사의 기술 선도에 맞서 프론티어AI가 차세대 모델 업데이트로 반격했습니다.";
                         newsService.recordCustomCompanyNews(
                                 company,
                                 "rival-react-frontier-q" + currentQuarter,
                                 CompanyNewsCategory.MARKET,
                                 "[경쟁 속보] 프론티어AI, 차세대 모델 긴급 발표로 기술 맞대응",
-                                company.getCompanyName() + "의 빠른 기술 추월에 대응해 프론티어AI가 벤치마크 성능을 끌어올렸습니다.",
+                                company.getCompanyName() + "의 빠른 기술 선도에 대응해 프론티어AI가 벤치마크 성능을 끌어올렸습니다.",
                                 "라이벌 맞대응",
                                 StockNewsDirection.NEUTRAL,
                                 0
@@ -173,7 +173,7 @@ public class CompanyRivalDynamicsService {
                                 "rival-react-popular-q" + currentQuarter,
                                 CompanyNewsCategory.MARKET,
                                 "[경쟁 속보] 모두AI, 대규모 마케팅 공세로 점유율 방어 착수",
-                                company.getCompanyName() + "의 추월에 맞서 모두AI가 공격적인 프로모션을 전개하고 있습니다.",
+                                company.getCompanyName() + "의 시장 선도에 맞서 모두AI가 공격적인 프로모션을 전개하고 있습니다.",
                                 "라이벌 맞대응",
                                 StockNewsDirection.NEUTRAL,
                                 0

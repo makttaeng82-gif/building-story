@@ -251,6 +251,11 @@
                 <span th:text="${companyDashboard.identity.foundedText}">설립기간</span>
                 <i aria-hidden="true"></i>
                 <span th:text="'본사 ' + ${companyDashboard.identity.headquarters}">본사</span>
+                <th:block th:if="${companyGlobalExpansion != null}">
+                    <i aria-hidden="true"></i>
+                    <a class="company-inline-hq-link" href="/main?view=headquarters"
+                       th:text="'🏢 사옥·해외 ' + ${companyGlobalExpansion.openedCount} + '/' + ${companyGlobalExpansion.maxCount} + ' 관리 →'">사옥 관리</a>
+                </th:block>
             </p>
         </header>
         <dl class="company-summary-metrics">

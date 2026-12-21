@@ -29,6 +29,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	maxHeapSize = '1536m'
 }
 
 tasks.register('economySimulation', JavaExec) {

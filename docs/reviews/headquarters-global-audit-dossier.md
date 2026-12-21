@@ -8,8 +8,8 @@
 - **기준 릴리스**: `472aaf5` (`v0.5.5`)
 - **1차 체크포인트**: `671ed0b` — 기업 설립 스토리라인(서울 2·3호 1막 + 정부 지원금 100억 + 서울 4호 180일 2막 + 4컷 만화 8장 `seoul2-cut1~4.png`, `launch-cut1~4.png`)
 - **2차 Step A 체크포인트**: `0cdda78` — 사옥 탭(`view=headquarters`) · 본사 Lv.1~5 · 해외지사 자유 순서 3단계 · 기존 세이브 무손실 이관 · 다크/라이트 테마 & 단체방 긴급 배지
-- **2차 Step B**: *(현재 작업 트리, 딥시크 Chrome E2E 통과 + P2 2건 수정 완료)* — 해외지사 Lv.2~3 증축 · 표준→대형 부지 차액 확장 · 거점별 특화 효과 · 사옥 고유 이벤트 15종 + 비서 1:1 톡 연동
-- **2차 Step C**: *(예정 — 구현 후 본 문서에 누적 업데이트)* — 경쟁사 라이벌 사옥/해외 선점 레이스 · 맞대응 속보 · 경쟁사 대결 이벤트
+- **2차 Step B 체크포인트**: `5da960e` — 해외지사 Lv.2~3 증축 · 표준→대형 부지 차액 확장 · 거점별 특화 효과 · 사옥 고유 이벤트 15종 + 비서 1:1 톡 연동
+- **2차 Step C**: *(현재 작업 트리)* — 경쟁사 라이벌 사옥/해외 선점 레이스 · 선발/후발 보정 · 맞대응 속보/비서 톡 · 경쟁사 대결 사옥 이벤트 4종(총 19종)
 
 ---
 
@@ -83,10 +83,34 @@
 
 ---
 
-## 3. 2차 작업 Step C 구현 내역 *(예정 — 구현 후 업데이트)*
-- 경쟁사 사옥 등급(`hqLevel`) & 해외 4대 거점 선점 레이스(사옥 탭 카드에 경쟁사 입주 태그 + 선발 주자 프리미엄 / 후발 협상 단축)
-- 플레이어 성장·추월에 반응하는 경쟁사 맞대응(분기 1회 쿨다운, 뉴스 속보 + 비서 1:1 톡)
-- 점유율·벤치마크 추월/재역전 속보 및 사옥 이벤트 내 경쟁사 대결 이벤트 4종
+## 3. 2차 작업 Step C 구현 내역 (현재 작업 트리)
+
+### 3-1. 신규/수정 파일
+- **신규**:
+  - `src/main/java/com/game/buildingstory/service/CompanyRivalDynamicsService.java` (경쟁사 사옥 증축 · 해외 거점 확장 · 플레이어 성장/추월 맞대응)
+  - `src/test/java/com/game/buildingstory/CompanyHeadquartersStepCTests.java`
+- **수정**:
+  - `CompanyCompetitor` (`headquartersLevel`, `openedBranchCodes`, `lastReactionQuarter` nullable 3필드 추가)
+  - `CompanyHeadquarters` (`lastRivalAlertText`, `lastRivalAlertMonth` 추가)
+  - `CompanyOverseasBranch` (후발 협상 기간 단축 오버로드), `CompanyHeadquartersEventCatalog` (경쟁사 대결 이벤트 4종 추가 → 총 19종)
+  - `CompanyHeadquartersService` (선발 주자 브랜드 +3 / 후발 협상 -1개월 / 사옥 카드 경쟁사 입주 태그)
+  - `CompanyPhoneService` (`hq-rival` 비서 1:1 톡 능동 보고 연동)
+  - `main-headquarters-panel.html`, `styles.css` (`.hq-rival-pill` 다크/라이트 대응)
+
+### 3-2. 핵심 설계 규칙 (Step C)
+- **경쟁사 사옥 & 해외 거점 선점 레이스**:
+  - 프론티어AI(실리콘밸리 M18+ → 런던 M48+), 모두AI(도쿄 M15+ → 싱가포르 M42+), 트러스트랩(런던 M24+ → TOKYO M54+), 본사 Lv.2~5 분기 성장.
+  - **선발 주자 프리미엄**: 경쟁사보다 먼저 개소 시 브랜드 +3.0 추가 + `[선발 주자]` 속보.
+  - **후발 유치 우대**: 경쟁사가 이미 입주한 도시에 협상 시작 시 협상 기간 -1개월 단축(최소 1개월).
+- **경쟁사 맞대응 (억까 방지 쿨다운 & 상한 캡)**:
+  - 플레이어가 벤치마크/점유율에서 추월 시 **연 1회(4분기 쿨다운)** · 월 최대 1개 라이벌만 상한 캡 이내에서 소폭 맞대응(프론티어 벤치마크 +1.5%·결과 상한 2,600 클램핑 / 모두AI 마케팅 +2.5·결과 상한 95.0 클램핑 / 트러스트랩 보안 +2·결과 상한 95 클램핑) + 뉴스 속보 + 비서 1:1 톡 보고(3개월 경과 시 자동 만료).
+- **경쟁사 직접 대결 사옥 이벤트 4종**: `RIVAL_TOKYO_BID`, `RIVAL_SV_SCOUT`, `RIVAL_LONDON_STD`, `RIVAL_SG_HUB`.
+- **딥시크 Step C 및 종합 검수 결과**: 전체 482/482 테스트 통과, `view=company SQL=131 / 10Y 135 / HTML=332KB`, Chrome E2E 4개 전 시나리오(경쟁사 선점·후발 -1개월·선발 브랜드+3·추월 맞대응+비서 1:1 톡) 통과, P0/P1/P2=0.
+- **최종 UI/UX 폴리시 및 죽은 코드 정리 완료**:
+  - 사옥 아코디언(`▾`) 펼침 화살표·hover 강조, 기업 화면 톤(`8px/6px`) 통일, 해외 4열 카드 하단 액션 일직선 정렬, 본사 Lv.1 다음 단계 증축 서랍 기본 펼침, 미진출 거점 기준가·진입 단계 표시
+  - 모든 비활성 버튼(부지 확장·토지/착공·사옥 이벤트 A/B) 차단 사유 명시, 경쟁사 `(협상 -1개월)` 미진출 전용 분리, B2B 요약 0값 제거, 본사 회수율 소수점 표기(`0.3%`) 및 `본사 기준` 명시
+  - 기업 기본 대시보드 상단에 사옥 바로가기 링크 추가, 사옥 이벤트 19종 선택지 효과 문구 100% 일치, 스마트폰 1:1 톡 액션 칩 라벨 구분(`사옥 이벤트 확인` vs `글로벌 경쟁 현황`)
+  - 구형 `CompanyDepartmentActionService` 해외지사 죽은 코드(`GLOBAL_BRANCHES`, `globalExpansionView`, `expandGlobalBranch`, `GlobalExpansionView` 미사용 9필드), `CompanyHeadquartersTier.hiringQualityBonusPercent`, `CompanyCompetitor.canReactInQuarter/boostMarketing`, `CompanyOverseasRegion.employmentPactMonthlyFee(1인자)`, `company.css` 미사용 버튼 규칙 전량 제거.
 
 ---
 

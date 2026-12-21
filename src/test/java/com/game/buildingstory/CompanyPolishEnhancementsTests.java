@@ -68,6 +68,7 @@ class CompanyPolishEnhancementsTests {
     @Autowired private CompanyFinanceService companyFinanceService;
     @Autowired private PlayerCompanyService playerCompanyService;
     @Autowired private CompanyDilemmaService companyDilemmaService;
+    @Autowired private com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService;
     @Autowired private CompanyDepartmentActionService companyDepartmentActionService;
     @Autowired private CompanyWorkforceService companyWorkforceService;
     @Autowired private CompanyInfrastructureService companyInfrastructureService;
@@ -384,12 +385,15 @@ class CompanyPolishEnhancementsTests {
     void stage5_globalBranchExpansionAndAnnualGeneralMeetingWork() throws Exception {
         Player player = createOperationalCompanyPlayer("stage5_user");
 
-        // 1) 설립기업 단계에서는 해외 거점 개설 불가
-        var blockedBranch = companyDepartmentActionService.expandGlobalBranch(player.getId());
+        // 1) 설립기업 단계에서는 해외 거점 협상 불가
+        var blockedBranch = companyHeadquartersService.startBranchNegotiation(
+                player.getId(),
+                com.game.buildingstory.domain.CompanyOverseasRegion.TOKYO.name(),
+                com.game.buildingstory.domain.CompanyBranchNegotiationType.EMPLOYMENT_PACT.name());
         assertThat(blockedBranch.succeeded()).isFalse();
         assertThat(blockedBranch.message()).contains("성장기업");
 
-        // 2) 성장기업 승급 + 상장 상태 구성 후 도쿄 지사 개설 & 정기 주주총회 결의
+        // 2) 성장기업 승급 + 상장 상태 구성 후 도쿄 지사 협상 개시 & 정기 주주총회 결의
         new TransactionTemplate(transactionManager).execute(status -> {
             Player p = playerRepository.findById(player.getId()).orElseThrow();
             PlayerCompany c = playerCompanyRepository.findByPlayer(p).orElseThrow();
@@ -408,10 +412,12 @@ class CompanyPolishEnhancementsTests {
             return null;
         });
 
-        var branchOk = companyDepartmentActionService.expandGlobalBranch(player.getId());
+        var branchOk = companyHeadquartersService.startBranchNegotiation(
+                player.getId(),
+                com.game.buildingstory.domain.CompanyOverseasRegion.TOKYO.name(),
+                com.game.buildingstory.domain.CompanyBranchNegotiationType.EMPLOYMENT_PACT.name());
         assertThat(branchOk.succeeded()).isTrue();
         assertThat(branchOk.message()).contains("도쿄 지사");
-        assertThat(playerCompanyRepository.findByPlayer(player).orElseThrow().getGlobalBranchCount()).isEqualTo(1);
 
         int benchBefore = playerCompanyRepository.findByPlayer(player).orElseThrow().getPrototypeBenchmark();
         var agmOk = companyDepartmentActionService.concludeInteractiveAgm(
@@ -1240,34 +1246,17 @@ class CompanyPolishEnhancementsTests {
         assertThat(html).doesNotContain("해외거점 0곳");
         assertThat(html).doesNotContain("현재 0개월 연속");
 
-        // 2) 해외 거점 4곳 순차 개설: 차등 효과 + 월 운영비(2/4/6/8억 = 총 20억) + 경쟁력 1.17x + 성장률 1.14x + 5번째 차단
-        var r1 = companyDepartmentActionService.expandGlobalBranch(player.getId());
-        assertThat(r1.succeeded()).isTrue();
-        assertThat(r1.message()).contains("도쿄 지사");
-        assertThat(CompanyDepartmentActionService.globalBranchMonthlyOperatingCost(1)).isEqualTo(200_000_000L);
-
-        int benchBeforeSv = playerCompanyRepository.findByPlayer(player).orElseThrow().getPrototypeBenchmark();
-        var r2 = companyDepartmentActionService.expandGlobalBranch(player.getId());
-        assertThat(r2.succeeded()).isTrue();
-        assertThat(r2.message()).contains("실리콘밸리 지사");
-        assertThat(playerCompanyRepository.findByPlayer(player).orElseThrow().getPrototypeBenchmark())
-                .isEqualTo(benchBeforeSv + 12);
-        assertThat(CompanyDepartmentActionService.globalBranchMonthlyOperatingCost(2)).isEqualTo(600_000_000L);
-
-        var r3 = companyDepartmentActionService.expandGlobalBranch(player.getId());
-        assertThat(r3.succeeded()).isTrue();
-        assertThat(r3.message()).contains("런던 지사");
-
-        var r4 = companyDepartmentActionService.expandGlobalBranch(player.getId());
-        assertThat(r4.succeeded()).isTrue();
-        assertThat(r4.message()).contains("싱가포르 허브");
-        assertThat(CompanyDepartmentActionService.globalBranchMonthlyOperatingCost(4)).isEqualTo(2_000_000_000L);
-        assertThat(CompanyDepartmentActionService.globalBranchCompetitivenessMultiplier(4)).isCloseTo(1.17, org.assertj.core.data.Offset.offset(1e-6));
-        assertThat(CompanyDepartmentActionService.globalBranchGrowthMultiplier(4)).isCloseTo(1.14, org.assertj.core.data.Offset.offset(1e-6));
-
-        var r5 = companyDepartmentActionService.expandGlobalBranch(player.getId());
-        assertThat(r5.succeeded()).isFalse();
-        assertThat(r5.message()).contains("이미 모든 해외 거점");
+        // 2) 사옥 SSOT: 해외 4대 거점 운영비(2/4/6/8억 = 총 20억) + 경쟁력 1.17x + 성장률 1.14x 정합성 검증
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            Player p = playerRepository.findById(player.getId()).orElseThrow();
+            PlayerCompany c = playerCompanyRepository.findByPlayer(p).orElseThrow();
+            c.syncGlobalBranchCount(4);
+            playerCompanyRepository.save(c);
+            companyHeadquartersService.ensureInitialized(c);
+            assertThat(companyHeadquartersService.monthlyFixedOperatingCost(c)).isEqualTo(2_000_000_000L);
+            assertThat(companyHeadquartersService.globalBranchCompetitivenessMultiplier(c)).isCloseTo(1.17, org.assertj.core.data.Offset.offset(1e-6));
+            assertThat(companyHeadquartersService.globalBranchGrowthMultiplier(c)).isCloseTo(1.14, org.assertj.core.data.Offset.offset(1e-6));
+        });
     }
 
     @Test

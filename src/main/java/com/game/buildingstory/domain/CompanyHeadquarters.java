@@ -42,6 +42,8 @@ public class CompanyHeadquarters {
     private Integer activeEventMonthsRemaining;
     private Integer monthsSinceLastEvent;
     private String lastEventCode;
+    private String lastRivalAlertText;
+    private Integer lastRivalAlertMonth;
 
     protected CompanyHeadquarters() {
     }
@@ -76,6 +78,13 @@ public class CompanyHeadquarters {
     public int getActiveEventMonthsRemaining() { return activeEventMonthsRemaining == null ? 0 : activeEventMonthsRemaining; }
     public int getMonthsSinceLastEvent() { return monthsSinceLastEvent == null ? 0 : monthsSinceLastEvent; }
     public String getLastEventCode() { return lastEventCode; }
+    public String getLastRivalAlertText() { return lastRivalAlertText; }
+    public int getLastRivalAlertMonth() { return lastRivalAlertMonth == null ? 0 : lastRivalAlertMonth; }
+
+    public void recordRivalAlert(String text, int marketMonth) {
+        this.lastRivalAlertText = text;
+        this.lastRivalAlertMonth = marketMonth;
+    }
 
     public boolean hasActiveEvent() {
         return activeEventCode != null && !activeEventCode.isBlank() && getActiveEventMonthsRemaining() > 0;

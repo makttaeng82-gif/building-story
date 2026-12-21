@@ -159,10 +159,6 @@ public enum CompanyOverseasRegion {
         return actualDiscount / 20L;
     }
 
-    public long employmentPactMonthlyFee(CompanyBranchNegotiationType pact) {
-        return employmentPactMonthlyFee(pact, false);
-    }
-
     /** 표준 부지 -> 대형 복합 부지 차액 확장비 (협약 할인 반영 차액 * 1.10). */
     public long plotExpansionCost(CompanyBranchNegotiationType pact) {
         long diff = Math.max(0L, discountedLandCost(pact, true) - discountedLandCost(pact, false));

@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:hq-step-b;DB_CLOSE_DELAY=-1",
+        "spring.datasource.url=jdbc:h2:mem:hq-story-suite;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
 class CompanyHeadquartersStepBTests {
@@ -118,7 +118,7 @@ class CompanyHeadquartersStepBTests {
 
     @Test
     void branchLv2AndLv3UpgradeAndPlotExpansionAndRegionEffects() {
-        assertThat(CompanyHeadquartersEventCatalog.all()).hasSize(15);
+        assertThat(CompanyHeadquartersEventCatalog.all()).hasSize(19);
         Player p = createGlobalCompany("hq_stepb_up");
 
         // 도쿄(표준 부지 Lv.1), 런던(대형 부지 Lv.1), 싱가포르(대형 부지 Lv.1) 준비
@@ -181,7 +181,7 @@ class CompanyHeadquartersStepBTests {
         String htmlHq = mockMvc.perform(get("/main").param("view", "headquarters").session(session))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(htmlHq).contains("hq-event-banner", "/company/hq/events/resolve", "🏢 사옥 확인하기 →");
+        assertThat(htmlHq).contains("hq-event-banner", "/company/hq/events/resolve", "🏢 사옥 이벤트 확인 →");
 
         // 선택 B로 이벤트 처리 -> 클리어 확인
         mockMvc.perform(post("/company/hq/events/resolve").param("choice", "B").session(session))

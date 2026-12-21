@@ -41,6 +41,7 @@ public class CompanyHeadquartersService {
     private final CompanyOverseasBranchRepository branchRepository;
     private final CompanyCashLedgerService cashLedgerService;
     private final CompanyNewsService newsService;
+    private final CompanyRivalDynamicsService rivalDynamicsService;
     private final MoneyText moneyText;
 
     public CompanyHeadquartersService(
@@ -50,6 +51,7 @@ public class CompanyHeadquartersService {
             CompanyOverseasBranchRepository branchRepository,
             CompanyCashLedgerService cashLedgerService,
             @org.springframework.context.annotation.Lazy CompanyNewsService newsService,
+            CompanyRivalDynamicsService rivalDynamicsService,
             MoneyText moneyText
     ) {
         this.playerRepository = playerRepository;
@@ -58,8 +60,11 @@ public class CompanyHeadquartersService {
         this.branchRepository = branchRepository;
         this.cashLedgerService = cashLedgerService;
         this.newsService = newsService;
+        this.rivalDynamicsService = rivalDynamicsService;
         this.moneyText = moneyText;
     }
+
+    public record RivalAlertView(int month, String text) {}
 
     public record ActionResult(boolean succeeded, String message) {}
 
@@ -85,9 +90,11 @@ public class CompanyHeadquartersService {
             String choiceALabel,
             String choiceAHint,
             boolean canAffordA,
+            String blockReasonA,
             String choiceBLabel,
             String choiceBHint,
-            boolean canAffordB
+            boolean canAffordB,
+            String blockReasonB
     ) {}
 
     public record BranchCardView(
@@ -107,6 +114,7 @@ public class CompanyHeadquartersService {
             String progressDetail,
             String negotiationTypeLabel,
             String requiredStageLabel,
+            String standardTotalCostText,
             boolean stageUnlocked,
             boolean canStartNegotiation,
             String blockReason,
@@ -130,8 +138,10 @@ public class CompanyHeadquartersService {
             String largeTotalUpfrontText,
             boolean canAffordStandardLand,
             boolean canAffordLargeLand,
+            String landBuildBlockReason,
             boolean canExpandPlot,
             String plotExpansionCostText,
+            String plotExpandBlockReason,
             boolean upgrading,
             int upgradeProgressPercent,
             String upgradeProgressDetail,
@@ -144,6 +154,8 @@ public class CompanyHeadquartersService {
             int nextBranchMonths,
             boolean canStartBranchUpgrade,
             String branchUpgradeBlockReason,
+            boolean hasRivalInRegion,
+            String rivalPresenceLabel,
             List<NegotiationOptionView> negotiationOptions
     ) {}
 
@@ -163,6 +175,7 @@ public class CompanyHeadquartersService {
             String cumulativeSavingsText,
             String totalInvestedText,
             int recoveryPercent,
+            String recoveryPercentText,
             boolean hasNextTier,
             String nextName,
             String nextSummary,
@@ -362,6 +375,20 @@ public class CompanyHeadquartersService {
     }
 
     @Transactional(readOnly = true)
+    public RivalAlertView rivalAlertForPhone(PlayerCompany company) {
+        if (company == null || company.getId() == null) return null;
+        CompanyHeadquarters hq = cachedHeadquarters(company);
+        if (hq == null || hq.getLastRivalAlertText() == null || hq.getLastRivalAlertText().isBlank()) {
+            return null;
+        }
+        // 3개월 경과한 과거 라이벌 알림은 신규 기기/세션에서 뒤늦게 재노출되지 않도록 자동 만료
+        if (company.getMarketMonthsProcessed() - hq.getLastRivalAlertMonth() > 3) {
+            return null;
+        }
+        return new RivalAlertView(hq.getLastRivalAlertMonth(), hq.getLastRivalAlertText());
+    }
+
+    @Transactional(readOnly = true)
     public double globalBranchCompetitivenessMultiplier(PlayerCompany company) {
         int pct = operatingRegions(company).stream()
                 .mapToInt(CompanyOverseasRegion::getCompBonusPct)
@@ -538,9 +565,12 @@ public class CompanyHeadquartersService {
                 dueDiligence)) {
             return new ActionResult(false, "협상 실사비 부족 (" + moneyText.format(dueDiligence) + " 필요)");
         }
-        branchRepository.save(CompanyOverseasBranch.startNegotiation(company, region, pact));
+        boolean hasRival = !rivalDynamicsService.isFirstMoverInRegion(company, region);
+        int negMonths = hasRival ? Math.max(1, pact.getNegotiationMonths() - 1) : pact.getNegotiationMonths();
+        branchRepository.save(CompanyOverseasBranch.startNegotiation(company, region, pact, negMonths));
+        String rivalBonusNote = hasRival ? " · 후발 유치 우대(협상 1개월 단축)" : "";
         return new ActionResult(true, region.getCityName() + " " + pact.getDisplayName() + " 개시! ("
-                + pact.getNegotiationMonths() + "개월 소요 · 실사비 " + moneyText.format(dueDiligence) + ")");
+                + negMonths + "개월 소요" + rivalBonusNote + " · 실사비 " + moneyText.format(dueDiligence) + ")");
     }
 
     @Transactional
@@ -894,6 +924,8 @@ public class CompanyHeadquartersService {
                     hq.activateEvent(picked.code(), picked.targetCode(), 3);
                 }
             }
+            // 4) 경쟁사 사옥·해외 거점 선점 레이스 및 플레이어 성장 맞대응
+            rivalDynamicsService.processMonth(company, hq);
         }
         hqRepository.save(hq);
     }
@@ -918,16 +950,25 @@ public class CompanyHeadquartersService {
                 case SINGAPORE -> eff += 3;
             }
         }
+        boolean firstMover = rivalDynamicsService.isFirstMoverInRegion(company, r);
+        if (firstMover) {
+            brand += 3.0;
+        }
         company.applyDilemmaOutcome(bench, stab, sec, 0, eff, debt, brand, mkt);
         branch.markOpeningBonusApplied();
+        String title = firstMover
+                ? "[선발 주자] " + company.getCompanyName() + ", 경쟁사보다 앞서 " + r.getCityName() + " 최초 개소!"
+                : company.getCompanyName() + ", " + r.getCityName() + "(" + r.getRegionLabel() + ") 사옥 완공·개소";
+        String body = r.getCityName() + " 사옥이 완공되어 정식 가동에 들어갔습니다. 시장 경쟁력 +" + r.getCompBonusPct()
+                + "% · 시장 성장률 +" + r.getGrowthBonusPct() + "%가 영구 반영됩니다."
+                + (firstMover ? " 경쟁사보다 먼저 거점을 선점해 선발 주자 브랜드 +3 보너스를 획득했습니다!" : "");
         newsService.recordCustomCompanyNews(
                 company,
                 "global-branch-" + r.name(),
                 CompanyNewsCategory.MARKET,
-                company.getCompanyName() + ", " + r.getCityName() + "(" + r.getRegionLabel() + ") 사옥 완공·개소",
-                r.getCityName() + " 사옥이 완공되어 정식 가동에 들어갔습니다. 시장 경쟁력 +" + r.getCompBonusPct()
-                        + "% · 시장 성장률 +" + r.getGrowthBonusPct() + "%가 영구 반영됩니다.",
-                "글로벌 공시",
+                title,
+                body,
+                firstMover ? "글로벌 선점" : "글로벌 공시",
                 StockNewsDirection.POSITIVE,
                 120
         );
@@ -1013,7 +1054,11 @@ public class CompanyHeadquartersService {
         }
         long totalInvested = hq == null ? 0L : hq.getTotalInvestedCost();
         long cumSavings = hq == null ? 0L : hq.getCumulativeDirectSavings();
-        int recoveryPct = totalInvested <= 0L ? 0 : (int) Math.min(999L, Math.round(cumSavings * 100.0 / totalInvested));
+        double rawRecoveryPct = totalInvested <= 0L ? 0.0 : Math.min(999.0, Math.max(0.0, cumSavings * 100.0 / totalInvested));
+        int recoveryPct = (int) Math.round(rawRecoveryPct);
+        String recoveryPctText = rawRecoveryPct > 0.0 && rawRecoveryPct < 1.0
+                ? String.format("%.1f%%", rawRecoveryPct)
+                : recoveryPct + "%";
 
         HqCardView hqCard = new HqCardView(
                 tier.getLevel(),
@@ -1031,6 +1076,7 @@ public class CompanyHeadquartersService {
                 moneyText.format(cumSavings),
                 moneyText.format(totalInvested),
                 recoveryPct,
+                recoveryPctText,
                 next != null,
                 next == null ? "" : next.getDisplayName(),
                 next == null ? "" : next.getSummary(),
@@ -1092,15 +1138,27 @@ public class CompanyHeadquartersService {
             long stdTotalUpfront = Math.addExact(Math.addExact(stdLand, techGrant), buildUpfront);
             long lrgTotalUpfront = Math.addExact(Math.addExact(lrgLand, techGrant), buildUpfront);
 
+            List<String> rivalsHere = rivalDynamicsService.rivalNamesInRegion(company, r);
+            boolean hasRivalHere = !rivalsHere.isEmpty();
+            String rivalLabel = hasRivalHere
+                    ? "경쟁사 입주: " + String.join(" · ", rivalsHere) + (b == null ? " (협상 -1개월)" : "")
+                    : (operating ? "선발 거점 운영 중" : "선점 가능 ✨ (최초 개소 브랜드 +3)");
+
             List<NegotiationOptionView> negOptions = new ArrayList<>();
             for (CompanyBranchNegotiationType opt : CompanyBranchNegotiationType.values()) {
                 long optStdLand = r.discountedLandCost(opt, false);
                 long optLrgLand = r.discountedLandCost(opt, true);
+                int optNegMonths = hasRivalHere
+                        ? Math.max(1, opt.getNegotiationMonths() - 1)
+                        : opt.getNegotiationMonths();
+                String negDurationTag = hasRivalHere
+                        ? "협상 " + optNegMonths + "개월(후발 우대)"
+                        : "협상 " + optNegMonths + "개월";
                 String extra = switch (opt) {
                     case EMPLOYMENT_PACT -> "개소 후 24개월 공약비 표준 월 " + moneyText.format(r.employmentPactMonthlyFee(opt, false))
-                            + " / 대형 월 " + moneyText.format(r.employmentPactMonthlyFee(opt, true)) + " · HR +6";
-                    case TECH_COINVEST -> "착공 시 기금 " + moneyText.format(r.techPactGrantCost()) + " · AI/운영 각 +4 · " + r.getTechPactBonusSummary();
-                    case INDEPENDENT -> "추가 공약비·부서 부담 없음 (협상 3개월)";
+                            + " / 대형 월 " + moneyText.format(r.employmentPactMonthlyFee(opt, true)) + " · HR +6 · " + negDurationTag;
+                    case TECH_COINVEST -> "착공 시 기금 " + moneyText.format(r.techPactGrantCost()) + " · AI/운영 각 +4 · " + r.getTechPactBonusSummary() + " · " + negDurationTag;
+                    case INDEPENDENT -> "추가 공약비·부서 부담 없음 (" + negDurationTag + ")";
                 };
                 negOptions.add(new NegotiationOptionView(
                         opt.name(), opt.getDisplayName(), opt.getSummary(),
@@ -1114,6 +1172,16 @@ public class CompanyHeadquartersService {
             long plotExpCost = r.plotExpansionCost(b == null ? null : b.getNegotiationType());
             boolean canExpandPlot = operating && b != null && !b.isLargePlot() && !company.isOperationsSuspended()
                     && company.getCorporateCash() >= plotExpCost;
+            String plotExpandBlockReason = company.isOperationsSuspended() ? "운영중단 상태"
+                    : company.getCorporateCash() < plotExpCost ? "현금 부족 (" + moneyText.format(plotExpCost) + " 필요)"
+                    : "";
+            boolean canBuildSlotOk = !company.isOperationsSuspended() && inProgressCount < MAX_CONCURRENT_BRANCH_PROJECTS;
+            boolean canBuildStd = canBuildSlotOk && company.getCorporateCash() >= stdTotalUpfront;
+            boolean canBuildLrg = canBuildSlotOk && company.getCorporateCash() >= lrgTotalUpfront;
+            String landBuildBlockReason = company.isOperationsSuspended() ? "운영중단 상태에서는 착공할 수 없습니다."
+                    : inProgressCount >= MAX_CONCURRENT_BRANCH_PROJECTS ? "동시 진행 한도(" + MAX_CONCURRENT_BRANCH_PROJECTS + "곳)에 도달해 착공 대기 중입니다."
+                    : (!canBuildStd ? "법인 현금 부족 (표준 최소 " + moneyText.format(stdTotalUpfront) + " 필요)"
+                    : (!canBuildLrg ? "대형 부지는 현금 부족 (" + moneyText.format(lrgTotalUpfront) + " 필요)" : ""));
             boolean upgrading = b != null && b.isUpgrading();
             int curLv = b == null ? 0 : b.getBranchLevel();
             boolean hasNextLv = operating && curLv < 3;
@@ -1143,7 +1211,7 @@ public class CompanyHeadquartersService {
                     operating, inProgress, landReady, b != null && b.isLargePlot(),
                     b == null ? 0 : b.progressPercent(), progressDetail,
                     pact == null ? "" : pact.getDisplayName(),
-                    r.getRequiredStage().getDisplayName(), stageUnlocked, canStartNeg, blockReason,
+                    r.getRequiredStage().getDisplayName(), moneyText.format(r.getStandardTotalCost()), stageUnlocked, canStartNeg, blockReason,
                     readinessTone, readinessLabel,
                     moneyText.format(r.dueDiligenceCost()),
                     moneyText.format(stdLand),
@@ -1161,10 +1229,12 @@ public class CompanyHeadquartersService {
                     moneyText.format(techGrant),
                     moneyText.format(stdTotalUpfront),
                     moneyText.format(lrgTotalUpfront),
-                    company.getCorporateCash() >= stdTotalUpfront,
-                    company.getCorporateCash() >= lrgTotalUpfront,
+                    canBuildStd,
+                    canBuildLrg,
+                    landBuildBlockReason,
                     canExpandPlot,
                     moneyText.format(plotExpCost),
+                    plotExpandBlockReason,
                     upgrading,
                     upgrading ? b.upgradeProgressPercent() : 0,
                     upDetail,
@@ -1177,6 +1247,8 @@ public class CompanyHeadquartersService {
                     nextLvMonths,
                     canStartUpgrade,
                     upBlockReason,
+                    hasRivalHere,
+                    rivalLabel,
                     negOptions
             ));
         }
@@ -1185,6 +1257,11 @@ public class CompanyHeadquartersService {
         int totalGrowthPct = operatingRegions(company).stream().mapToInt(CompanyOverseasRegion::getGrowthBonusPct).sum();
         int totalCloudBps = cloudDiscountBps(company);
         int extraContracts = extraContractLimit(company);
+        int b2bPriceBonus = tier.getB2bPriceBonusPercent();
+        String extraContractSummary = (extraContracts > 0 && b2bPriceBonus > 0)
+                ? "B2B 계약 +" + extraContracts + " · 단가 +" + b2bPriceBonus + "%"
+                : (extraContracts > 0 ? "B2B 계약 +" + extraContracts
+                : (b2bPriceBonus > 0 ? "B2B 단가 +" + b2bPriceBonus + "%" : "기본 한도"));
         return new HeadquartersPageView(
                 tier.getLevel(),
                 operatingCount,
@@ -1193,8 +1270,7 @@ public class CompanyHeadquartersService {
                 totalCloudBps > 0 ? String.format("클라우드 -%.1f%%", totalCloudBps / 100.0) : "할인 없음",
                 tier.getPlatformDiscountBps() > 0 ? String.format("플랫폼 -%.1f%%p", tier.getPlatformDiscountBps() / 100.0) : "기본 수수료",
                 operatingCount > 0 ? "경쟁력 +" + Math.min(17, totalCompPct) + "% · 성장 +" + Math.min(14, totalGrowthPct) + "%" : "본사 단독 운영",
-                (extraContracts > 0 || tier.getB2bPriceBonusPercent() > 0)
-                        ? "B2B 계약 +" + extraContracts + " · 단가 +" + tier.getB2bPriceBonusPercent() + "%" : "기본 한도",
+                extraContractSummary,
                 toActiveEventView(company, hq),
                 hqCard,
                 branchCards
@@ -1210,14 +1286,19 @@ public class CompanyHeadquartersService {
             return null;
         }
         var s = specOpt.get();
-        boolean canA = s.choiceA().cashDelta() >= 0L || company.getCorporateCash() >= -s.choiceA().cashDelta();
-        boolean canB = s.choiceB().cashDelta() >= 0L || company.getCorporateCash() >= -s.choiceB().cashDelta();
+        boolean suspended = company.isOperationsSuspended();
+        boolean canA = !suspended && (s.choiceA().cashDelta() >= 0L || company.getCorporateCash() >= -s.choiceA().cashDelta());
+        boolean canB = !suspended && (s.choiceB().cashDelta() >= 0L || company.getCorporateCash() >= -s.choiceB().cashDelta());
+        String blockA = suspended ? "운영중단 상태"
+                : (!canA ? "법인 현금 부족 (" + moneyText.format(-s.choiceA().cashDelta()) + " 필요)" : "");
+        String blockB = suspended ? "운영중단 상태"
+                : (!canB ? "법인 현금 부족 (" + moneyText.format(-s.choiceB().cashDelta()) + " 필요)" : "");
         return new ActiveEventView(
                 s.code(), s.targetCode(), s.targetLabel(), s.secretaryKey(),
                 s.title(), s.description(), s.dmPreview(),
                 hq.getActiveEventMonthsRemaining(),
-                s.choiceA().label(), s.choiceA().effectHint(), canA,
-                s.choiceB().label(), s.choiceB().effectHint(), canB
+                s.choiceA().label(), s.choiceA().effectHint(), canA, blockA,
+                s.choiceB().label(), s.choiceB().effectHint(), canB, blockB
         );
     }
 
@@ -1239,8 +1320,7 @@ public class CompanyHeadquartersService {
                 : String.format("본사 Lv.%d · 시장 경쟁력 +%d%% · 시장 성장률 +%d%% 영구 적용 · 월 사옥/거점 고정비 %s · 전략재무 업무량 +%d",
                         tier.getLevel(), totalCompPct, totalGrowthPct, monthlyText, extraStrategyFinanceWorkload(company));
         return new CompanyDepartmentActionService.GlobalExpansionView(
-                opened, CompanyOverseasRegion.values().length, names, bonusSummary, monthlyText,
-                false, "", "", "", "", "", "", "", ""
+                opened, CompanyOverseasRegion.values().length, names, bonusSummary, monthlyText
         );
     }
 

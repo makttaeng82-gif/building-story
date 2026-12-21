@@ -31,6 +31,9 @@ public class CompanyCompetitor {
     private double brand;
     private double marketing;
     private double marketShare;
+    private Integer headquartersLevel;
+    private String openedBranchCodes;
+    private Integer lastReactionQuarter;
 
     protected CompanyCompetitor() {
     }
@@ -63,6 +66,50 @@ public class CompanyCompetitor {
     public double getBrand() { return brand; }
     public double getMarketing() { return marketing; }
     public double getMarketShare() { return marketShare; }
+    public int getHeadquartersLevel() { return headquartersLevel == null || headquartersLevel < 1 ? 1 : Math.min(5, headquartersLevel); }
+    public String getOpenedBranchCodes() { return openedBranchCodes == null ? "" : openedBranchCodes; }
+    public int getLastReactionQuarter() { return lastReactionQuarter == null ? 0 : lastReactionQuarter; }
+
+    public boolean hasOpenedRegion(CompanyOverseasRegion region) {
+        if (region == null || openedBranchCodes == null || openedBranchCodes.isBlank()) {
+            return false;
+        }
+        for (String code : openedBranchCodes.split(",")) {
+            if (region.name().equals(code.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean openRegion(CompanyOverseasRegion region) {
+        if (region == null || hasOpenedRegion(region)) {
+            return false;
+        }
+        String cur = getOpenedBranchCodes();
+        this.openedBranchCodes = cur.isBlank() ? region.name() : cur + "," + region.name();
+        return true;
+    }
+
+    public boolean promoteHeadquarters(int targetLevel) {
+        int clamped = Math.max(1, Math.min(5, targetLevel));
+        if (clamped <= getHeadquartersLevel()) {
+            return false;
+        }
+        this.headquartersLevel = clamped;
+        return true;
+    }
+
+    public void markReactedInQuarter(int currentQuarter) {
+        this.lastReactionQuarter = Math.max(getLastReactionQuarter(), currentQuarter);
+    }
+
+    public void boostMarketingCapped(double delta, double cap) {
+        if (marketing >= cap) {
+            return;
+        }
+        marketing = Math.min(cap, Math.max(0.0, marketing + delta));
+    }
 
     public void changeMarketShare(double value) {
         marketShare = Math.max(0.0, value);
@@ -72,8 +119,22 @@ public class CompanyCompetitor {
         benchmark = Math.max(1, (int) Math.round(benchmark * (1.0 + rate)));
     }
 
+    public void improveBenchmarkCapped(double rate, int cap) {
+        if (benchmark >= cap) {
+            return;
+        }
+        benchmark = Math.min(cap, Math.max(1, (int) Math.round(benchmark * (1.0 + rate))));
+    }
+
     public void improveSecurity(int amount) {
         security = Math.min(100, Math.max(0, security + amount));
+    }
+
+    public void improveSecurityCapped(int amount, int cap) {
+        if (security >= cap) {
+            return;
+        }
+        security = Math.min(cap, Math.max(0, security + amount));
     }
 
     /** 경쟁사는 분기마다 유형에 맞는 집계 지표만 성장시킨다. */

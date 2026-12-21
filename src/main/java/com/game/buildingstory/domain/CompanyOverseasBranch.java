@@ -67,14 +67,24 @@ public class CompanyOverseasBranch {
             CompanyOverseasRegion region,
             CompanyBranchNegotiationType pact
     ) {
+        return startNegotiation(company, region, pact, pact.getNegotiationMonths());
+    }
+
+    public static CompanyOverseasBranch startNegotiation(
+            PlayerCompany company,
+            CompanyOverseasRegion region,
+            CompanyBranchNegotiationType pact,
+            int negotiationMonths
+    ) {
         CompanyOverseasBranch b = new CompanyOverseasBranch();
         b.company = company;
         b.region = region;
         b.status = CompanyBranchStatus.NEGOTIATING;
         b.branchLevel = 0;
         b.negotiationType = pact;
-        b.negotiationTotalMonths = pact.getNegotiationMonths();
-        b.negotiationMonthsRemaining = pact.getNegotiationMonths();
+        int months = Math.max(1, negotiationMonths);
+        b.negotiationTotalMonths = months;
+        b.negotiationMonthsRemaining = months;
         b.largePlot = false;
         b.landPaidCost = 0L;
         b.constructionTotalMonths = 0;

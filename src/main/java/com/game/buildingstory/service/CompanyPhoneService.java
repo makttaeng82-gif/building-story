@@ -1332,7 +1332,20 @@ public class CompanyPhoneService {
                         "hq-event|" + hqEv.code() + "|" + (companyCtx.company().getMarketMonthsProcessed() / 3),
                         eKey, nm.getOrDefault(eKey, eKey), roleBySecKey.getOrDefault(eKey, "비서실"),
                         hqEv.dmPreview(),
-                        "🏢 사옥 확인하기 →", "href", "/main?view=headquarters", null
+                        "🏢 사옥 이벤트 확인 →", "href", "/main?view=headquarters", null
+                ));
+            }
+            var rivalAlert = headquartersService.rivalAlertForPhone(companyCtx.company());
+            if (rivalAlert != null) {
+                OwnedSecretary rSec = hired.stream()
+                        .filter(s -> "secretary-6".equals(s.getSecretaryKey()))
+                        .findFirst().orElse(leadSec);
+                String rKey = rSec.getSecretaryKey();
+                items.add(new ProactiveReportItem(
+                        "hq-rival|" + rivalAlert.month() + "|" + rivalAlert.text().hashCode(),
+                        rKey, nm.getOrDefault(rKey, rKey), roleBySecKey.getOrDefault(rKey, "총괄비서"),
+                        rivalAlert.text(),
+                        "🏢 글로벌 경쟁 현황 →", "href", "/main?view=headquarters", null
                 ));
             }
         }

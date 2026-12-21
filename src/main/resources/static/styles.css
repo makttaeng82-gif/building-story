@@ -6123,7 +6123,7 @@ body.theme-dark .story-comic-caption {
 .hq-branch-card {
     background: var(--company-surface, #14202c);
     border: 1px solid var(--company-line, #2b3a49);
-    border-radius: 12px;
+    border-radius: 8px;
     color: var(--company-text, #f2f6fa);
 }
 
@@ -6419,9 +6419,14 @@ body.theme-dark .story-comic-caption {
 
 .hq-drawer-details {
     border: 1px solid var(--company-line, #2b3a49);
-    border-radius: 8px;
+    border-radius: 6px;
     padding: 8px 10px;
     background: var(--company-surface-2, #182634);
+    transition: border-color 0.15s ease;
+}
+
+.hq-drawer-details:hover {
+    border-color: var(--company-blue, #3d9bff);
 }
 
 .hq-drawer-details > summary {
@@ -6434,6 +6439,28 @@ body.theme-dark .story-comic-caption {
     font-weight: 700;
     color: var(--company-text, #f2f6fa);
     list-style: none;
+}
+
+.hq-drawer-details > summary::-webkit-details-marker {
+    display: none;
+}
+
+.hq-drawer-details > summary::after {
+    content: "▾";
+    font-size: 11px;
+    color: var(--company-muted, #91a1b1);
+    margin-left: 4px;
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+}
+
+.hq-drawer-details[open] > summary::after {
+    transform: rotate(180deg);
+}
+
+.hq-note.is-warn-note {
+    color: var(--company-amber, #f5b84b);
+    font-weight: 600;
 }
 
 .hq-drawer-content {
@@ -6509,9 +6536,17 @@ body.theme-dark .story-comic-caption {
 }
 
 .hq-branch-body {
+    flex: 1;
     padding: 12px;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 8px;
+}
+
+.hq-branch-actions {
+    margin-top: auto;
+    display: grid;
+    gap: 7px;
 }
 
 .hq-branch-title h3 {
@@ -6523,6 +6558,29 @@ body.theme-dark .story-comic-caption {
 .hq-branch-title small {
     color: var(--company-muted, #91a1b1);
     font-size: 11.5px;
+}
+
+.hq-rival-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid var(--company-line, #2b3a49);
+    width: fit-content;
+}
+
+.hq-rival-pill.is-rival {
+    background: rgba(245, 184, 75, 0.14);
+    border-color: rgba(245, 184, 75, 0.4);
+    color: var(--company-amber, #f5b84b);
+}
+
+.hq-rival-pill.is-open {
+    background: var(--company-blue-soft, #102b45);
+    border-color: rgba(61, 155, 255, 0.35);
+    color: var(--company-blue, #3d9bff);
 }
 
 .hq-branch-effect {
@@ -6583,7 +6641,7 @@ body.theme-dark .story-comic-caption {
 .hq-secondary-btn {
     width: 100%;
     padding: 7px 10px;
-    border-radius: 7px;
+    border-radius: 6px;
     font-size: 11.5px;
     font-weight: 700;
     cursor: pointer;

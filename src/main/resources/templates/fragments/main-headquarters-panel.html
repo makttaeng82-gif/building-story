@@ -47,11 +47,13 @@
         <div class="hq-event-actions">
             <form method="post" action="/company/hq/events/resolve">
                 <input type="hidden" name="choice" value="A">
-                <button type="submit" class="hq-primary-btn" th:disabled="${!ev.canAffordA}" th:text="${ev.choiceALabel}">선택 A</button>
+                <button type="submit" class="hq-primary-btn" th:disabled="${!ev.canAffordA}"
+                        th:text="${ev.canAffordA ? ev.choiceALabel : ev.choiceALabel + ' · ' + ev.blockReasonA}">선택 A</button>
             </form>
             <form method="post" action="/company/hq/events/resolve">
                 <input type="hidden" name="choice" value="B">
-                <button type="submit" class="hq-secondary-btn" th:disabled="${!ev.canAffordB}" th:text="${ev.choiceBLabel}">선택 B</button>
+                <button type="submit" class="hq-secondary-btn" th:disabled="${!ev.canAffordB}"
+                        th:text="${ev.canAffordB ? ev.choiceBLabel : ev.choiceBLabel + ' · ' + ev.blockReasonB}">선택 B</button>
             </form>
         </div>
     </section>
@@ -84,16 +86,16 @@
                     <strong th:text="${hq.monthlyMaintenanceText}">0원/월</strong>
                 </div>
                 <div>
-                    <span>직전 월 직접 순절감</span>
+                    <span>직전 월 직접 순절감 (본사 기준)</span>
                     <strong th:text="${hq.lastMonthSavingsText}">0원/월</strong>
                 </div>
                 <div>
-                    <span>누적 직접 절감액</span>
+                    <span>누적 직접 절감액 (본사 기준)</span>
                     <strong th:text="${hq.cumulativeSavingsText}">0원</strong>
                 </div>
                 <div>
                     <span>누적 투자 / 회수율</span>
-                    <strong th:text="${hq.totalInvestedText + ' (' + hq.recoveryPercent + '%)'}">0원 (0%)</strong>
+                    <strong th:text="${hq.totalInvestedText + ' (' + hq.recoveryPercentText + ')'}">0원 (0%)</strong>
                 </div>
             </div>
 
@@ -105,7 +107,7 @@
                 <div class="hq-progress-bar"><span th:style="'width:' + ${hq.progressPercent} + '%'"></span></div>
             </div>
 
-            <details class="hq-drawer-details" th:if="${hq.hasNextTier && !hq.underConstruction}">
+            <details class="hq-drawer-details" th:if="${hq.hasNextTier && !hq.underConstruction}" th:open="${hq.level == 1}">
                 <summary>
                     <span th:text="'다음 단계 증축 · ' + ${hq.nextName} + ' (' + ${hq.nextTotalCostText} + ')'">다음 단계 증축</span>
                     <em class="hq-roi-tag" th:classappend="' is-' + ${hq.roiTone}" th:text="${hq.roiBadgeLabel}">ROI 진단</em>
@@ -157,13 +159,17 @@
                         <h3 th:text="${b.cityName}">도쿄 지사</h3>
                         <small th:text="${b.regionLabel + ' · ' + b.specialtyLabel}">아시아 태평양</small>
                     </div>
+                    <div class="hq-rival-pill" th:classappend="${b.hasRivalInRegion ? ' is-rival' : ' is-open'}"
+                         th:text="${b.rivalPresenceLabel}">선점 가능</div>
                     <p class="hq-branch-effect" th:text="${b.effectSummary}">효과 요약</p>
 
                     <div class="hq-branch-meta">
+                        <span th:if="${!b.operating}">기준가: <b th:text="${b.standardTotalCostText + ' (' + b.requiredStageLabel + '+)'}">500억</b></span>
                         <span>월 기본 운영비: <b th:text="${b.monthlyOperatingCostText}">2억/월</b></span>
                         <span th:if="${b.pactMonthsRemaining > 0}">고용공약: <b th:text="${b.pactFeeText + ' (' + b.pactMonthsRemaining + '개월 남음)'}">공약</b></span>
                     </div>
 
+                    <div class="hq-branch-actions">
                     <div class="hq-progress-box is-compact" th:if="${b.inProgress}">
                         <div class="hq-progress-head">
                             <span th:text="${b.progressDetail}">진행 중</span>
@@ -186,7 +192,7 @@
                           th:action="@{/company/hq/branches/{region}/expand-plot(region=${b.regionCode})}">
                         <button type="submit" class="hq-secondary-btn"
                                 th:disabled="${!b.canExpandPlot}"
-                                th:text="'대형 복합 부지 확장 (Lv.3 가능) · ' + ${b.plotExpansionCostText}">대형 부지 확장</button>
+                                th:text="${b.canExpandPlot ? '대형 복합 부지 확장 (Lv.3 가능) · ' + b.plotExpansionCostText : '부지 확장 불가 · ' + b.plotExpandBlockReason}">대형 부지 확장</button>
                     </form>
 
                     <!-- 운영 중: Lv.2 / Lv.3 단일 버튼 증축 -->
@@ -243,8 +249,9 @@
                             <em class="hq-roi-tag is-good" th:text="${b.negotiationTypeLabel}">협상 완료</em>
                         </summary>
                         <div class="hq-drawer-content">
-                            <p class="hq-note" th:text="'건설비 ' + ${b.constructionCostText} + ' (착공 40% ' + ${b.constructionUpfrontText} + ' + ' + ${b.constructionMonths} + '개월 월 ' + ${b.constructionMonthlyText} + ')'">건설비 안내</p>
+                            <p class="hq-note" th:text="'건설비 ' + ${b.constructionCostText} + ' (착공 40% ' + ${b.constructionUpfrontText} + ' + ' + ${b.constructionMonths} + '개월 · ' + ${b.constructionMonthlyText} + ')'">건설비 안내</p>
                             <p class="hq-note" th:if="${b.techPactGrantCost > 0}" th:text="'기술협력 기금 ' + ${b.techPactGrantText} + ' 포함 · 완공 시 ' + ${b.techPactBonusSummary}">기술기금</p>
+                            <p class="hq-note is-warn-note" th:if="${b.landBuildBlockReason != ''}" th:text="${b.landBuildBlockReason}">착공 불가 사유</p>
                             <div class="hq-land-actions">
                                 <form method="post" th:action="@{/company/hq/branches/{region}/build(region=${b.regionCode})}">
                                     <input type="hidden" name="largePlot" value="false">
@@ -261,6 +268,7 @@
                             </div>
                         </div>
                     </details>
+                    </div>
                 </div>
             </article>
         </div>

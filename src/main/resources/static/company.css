@@ -3866,21 +3866,14 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     font-weight: 800;
 }
 
-.view-company .company-global-branches button[type="submit"] {
-    width: 100%;
-    min-height: 32px;
-    border: 1px solid var(--company-green);
-    border-radius: 3px;
-    background: var(--company-green);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 800;
-    cursor: pointer;
+.view-company .company-inline-hq-link {
+    color: var(--company-blue);
+    font-weight: 700;
+    text-decoration: none;
 }
 
-.view-company .company-global-branches button[type="submit"]:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+.view-company .company-inline-hq-link:hover {
+    text-decoration: underline;
 }
 
 /* 대화형 정기 주주총회 (AGM) 버튼 & 모달 */

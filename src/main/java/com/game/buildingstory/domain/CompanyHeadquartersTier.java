@@ -11,31 +11,31 @@ public enum CompanyHeadquartersTier {
     LV1(
             1, "스타트업 본사", "초기 출자금 포함 기본 사옥",
             CompanyGrowthStage.FOUNDED, 0L, 0, 0L,
-            0, 0, 20, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 20, 0, 0, 0, 0, 0, 0,
             "/assets/hq/hq-lv1.png"
     ),
     LV2(
             2, "테헤란로 독립 사옥", "클라우드 -2% · 사무·복리비 18% · 이직위험 -4%p",
             CompanyGrowthStage.FOUNDED, 15_000_000_000L, 3, 100_000_000L,
-            2, 0, 18, 4, 0, 0, 0, 0, 0, 0,
+            2, 0, 18, 4, 0, 0, 0, 0, 0,
             "/assets/hq/hq-lv2.png"
     ),
     LV3(
             3, "판교 AI 타워", "클라우드 -4% · 플랫폼 -0.5%p · 업무효율 +5% · B2B 단가 +5% · Pro +0.5%p",
             CompanyGrowthStage.GROWTH, 150_000_000_000L, 4, 500_000_000L,
-            4, 50, 16, 8, 5, 0, 10, 5, 50, 0,
+            4, 50, 16, 8, 5, 0, 5, 50, 0,
             "/assets/hq/hq-lv3.png"
     ),
     LV4(
             4, "삼성동 하이테크 사옥", "클라우드 -6% · 플랫폼 -1.0%p · 업무효율 +10% · 계약 +1 · B2B 단가 +10% · Pro +1.0%p",
             CompanyGrowthStage.LARGE, 450_000_000_000L, 6, 2_000_000_000L,
-            6, 100, 14, 12, 10, 1, 15, 10, 100, 0,
+            6, 100, 14, 12, 10, 1, 10, 100, 0,
             "/assets/hq/hq-lv4.png"
     ),
     LV5(
             5, "글로벌 AI 캠퍼스", "클라우드 -8% · 플랫폼 -2.0%p · 업무효율 +15% · 계약 +2 · B2B 단가 +15% · Pro +1.5%p",
             CompanyGrowthStage.LARGE, 1_200_000_000_000L, 8, 5_000_000_000L,
-            8, 200, 12, 16, 15, 2, 20, 15, 150, 150,
+            8, 200, 12, 16, 15, 2, 15, 150, 150,
             "/assets/hq/hq-lv5.png"
     );
 
@@ -52,7 +52,6 @@ public enum CompanyHeadquartersTier {
     private final int turnoverReductionPercent;
     private final int efficiencyBonusPercent;
     private final int contractLimitBonus;
-    private final int hiringQualityBonusPercent;
     private final int b2bPriceBonusPercent;
     private final int proTargetBonusBps;       // 50 = +0.5%p, 100 = +1.0%p, 150 = +1.5%p
     private final int ipoDisclosureBps;
@@ -72,7 +71,6 @@ public enum CompanyHeadquartersTier {
             int turnoverReductionPercent,
             int efficiencyBonusPercent,
             int contractLimitBonus,
-            int hiringQualityBonusPercent,
             int b2bPriceBonusPercent,
             int proTargetBonusBps,
             int ipoDisclosureBps,
@@ -91,7 +89,6 @@ public enum CompanyHeadquartersTier {
         this.turnoverReductionPercent = turnoverReductionPercent;
         this.efficiencyBonusPercent = efficiencyBonusPercent;
         this.contractLimitBonus = contractLimitBonus;
-        this.hiringQualityBonusPercent = hiringQualityBonusPercent;
         this.b2bPriceBonusPercent = b2bPriceBonusPercent;
         this.proTargetBonusBps = proTargetBonusBps;
         this.ipoDisclosureBps = ipoDisclosureBps;
@@ -111,7 +108,6 @@ public enum CompanyHeadquartersTier {
     public int getTurnoverReductionPercent() { return turnoverReductionPercent; }
     public int getEfficiencyBonusPercent() { return efficiencyBonusPercent; }
     public int getContractLimitBonus() { return contractLimitBonus; }
-    public int getHiringQualityBonusPercent() { return hiringQualityBonusPercent; }
     public int getB2bPriceBonusPercent() { return b2bPriceBonusPercent; }
     public int getProTargetBonusBps() { return proTargetBonusBps; }
     public int getIpoDisclosureBps() { return ipoDisclosureBps; }

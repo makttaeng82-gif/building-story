@@ -1141,9 +1141,9 @@ html[data-company-theme="light"] body.view-headquarters {
     text-decoration: none; cursor: pointer;
 }
 .phone-notify-tools button.is-active {
-    background: color-mix(in srgb, var(--phone-blue) 18%, var(--phone-surface));
+    background: color-mix(in srgb, var(--phone-blue) 14%, var(--phone-surface));
     border-color: color-mix(in srgb, var(--phone-blue) 55%, var(--phone-line));
-    color: var(--phone-blue);
+    color: var(--phone-text);
     font-weight: 700;
 }
 .phone-notify-actions { display: flex; justify-content: flex-end; gap: 5px; margin-top: 6px; }

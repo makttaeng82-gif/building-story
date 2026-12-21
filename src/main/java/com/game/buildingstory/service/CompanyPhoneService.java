@@ -560,13 +560,18 @@ public class CompanyPhoneService {
                 .findFirst()
                 .orElse(null);
 
+        QuickApprovalItem urgentApproval = approvals.stream()
+                .filter(QuickApprovalItem::urgent)
+                .findFirst()
+                .orElse(null);
+
         String pushTitle = null;
         String pushSub = null;
         String pushApp = "approvals";
         String pushTab = companyOp ? "company" : "realestate";
-        if (!approvals.isEmpty()) {
-            pushTitle = "[기업 결재] " + approvals.get(0).title();
-            pushSub = approvals.get(0).detail();
+        if (urgentApproval != null) {
+            pushTitle = "[기업 결재] " + urgentApproval.title();
+            pushSub = urgentApproval.detail();
             pushTab = "company";
         } else if (urgentProactive != null) {
             String prefix = urgentProactive.key().startsWith("hq-event|") ? "[사옥 이벤트] "
@@ -575,6 +580,10 @@ public class CompanyPhoneService {
             pushSub = urgentProactive.message();
             pushApp = "chat";
             pushTab = "";
+        } else if (!approvals.isEmpty()) {
+            pushTitle = "[기업 결재] " + approvals.get(0).title();
+            pushSub = approvals.get(0).detail();
+            pushTab = "company";
         } else if (!stockAlerts.isEmpty() && ("stocks".equals(in.viewMode()) || in.stockUnlocked())) {
             pushTitle = "[주식 속보] " + stockAlerts.get(0).badge();
             pushSub = stockAlerts.get(0).title();

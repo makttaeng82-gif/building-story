@@ -5927,9 +5927,22 @@ if (document.body.classList.contains("view-company")) {
             empty.textContent = `${info.name || "비서"} 비서와의 1:1 대화방입니다. '실시간 현황 브리핑'으로 실제 수치를 보고받거나 가벼운 대화를 시작해 보세요.`;
             dmScroll.append(empty);
         } else {
-            history.forEach((entry) => {
+            const latestActionIdx = new Map();
+            history.forEach((entry, idx) => {
+                if (entry.c === "proactive" && Array.isArray(entry.actions)) {
+                    entry.actions.forEach((act) => {
+                        if (act && act.kind && act.value != null) {
+                            latestActionIdx.set(`${act.kind}|${act.value}`, idx);
+                        }
+                    });
+                }
+            });
+            history.forEach((entry, idx) => {
                 if (entry.c === "proactive") {
-                    appendDmBubble(key, false, fillChatTokens(entry.her, key), { actions: entry.actions, timeText: entry.t || "보고" });
+                    const dedupActions = Array.isArray(entry.actions)
+                        ? entry.actions.filter((act) => !act || !act.kind || latestActionIdx.get(`${act.kind}|${act.value}`) === idx)
+                        : entry.actions;
+                    appendDmBubble(key, false, fillChatTokens(entry.her, key), { actions: dedupActions, timeText: entry.t || "보고" });
                     return;
                 }
                 if (entry.c === "briefing") {
@@ -6590,19 +6603,10 @@ if (document.body.classList.contains("view-company")) {
                         chip.textContent = item.action.label;
                         chip.addEventListener("click", () => {
                             const act = item.action;
-                            if (act.kind === "href" && typeof act.value === "string" && act.value.startsWith("/") && !act.value.startsWith("//") && !act.value.includes("\\")) {
-                                window.location.href = act.value;
-                            } else if (act.kind === "city") {
-                                window.location.href = `/main?view=city&city=${encodeURIComponent(act.value)}`;
-                            } else if (act.kind === "app") {
-                                openApp(act.value);
-                            } else if (act.kind === "companyNav") {
-                                if (typeof window.navigateToCompanyTarget === "function") {
-                                    window.navigateToCompanyTarget(act.value);
-                                } else {
-                                    window.location.href = "/main?view=company";
-                                }
-                            }
+                            if (act.kind === "app") switchPhoneApp(act.value, act.tab || "");
+                            else if (act.kind === "city") submitPhoneCityJump(act.value);
+                            else if (act.kind === "companyNav") triggerCompanyNav(act.value);
+                            else if (act.kind === "href" && isSafeDmHref(act.value)) window.location.href = act.value;
                         });
                         const actWrap = document.createElement("div");
                         actWrap.className = "phone-dm-actions";
@@ -6826,14 +6830,17 @@ if (document.body.classList.contains("view-company")) {
         setBadge(phoneOpenBtn, unread + dmUnreadTotal);
         setBadge(phoneShell.querySelector('[data-phone-dock-btn="approvals"]'), unread);
         setBadge(phoneShell.querySelector('[data-phone-dock-btn="chat"]'), dmUnreadTotal);
-        // 탭별 카운트(부동산/주식/기업)도 삭제 상태를 반영해 동기화한다.
+        // 탭별 카운트(부동산/주식/기업)도 독/FAB 배지와 동일하게 미읽음(읽음·삭제 제외) 기준으로 통일한다.
         if (notifyRoot) {
             ["realestate", "stock", "company"].forEach((tabKey) => {
                 const pane = notifyRoot.querySelector(`[data-phone-alert-pane="${tabKey}"]`);
                 const tabBtn = notifyRoot.querySelector(`[data-phone-alert-tab="${tabKey}"]`);
                 if (!pane || !tabBtn) return;
                 const remaining = [...pane.querySelectorAll(".company-phone-card")]
-                    .filter((card) => !deleted.has(card.dataset.notifyKey)).length;
+                    .filter((card) => {
+                        const k = card.dataset.notifyKey;
+                        return !read.has(k) && !deleted.has(k);
+                    }).length;
                 setBadge(tabBtn, remaining);
             });
         }

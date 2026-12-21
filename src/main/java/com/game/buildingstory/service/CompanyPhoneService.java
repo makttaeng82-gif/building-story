@@ -100,7 +100,18 @@ public class CompanyPhoneService {
             String paramValue2,
             String navTarget,
             boolean urgent
-    ) {}
+    ) {
+        public String notifyKey() {
+            String d = detail == null ? "" : detail;
+            return "co|" + (badge == null ? "" : badge)
+                    + "|" + (title == null ? "" : title)
+                    + "|" + (actionUrl == null ? "" : actionUrl)
+                    + "|" + (paramValue1 == null ? "" : paramValue1)
+                    + "|" + (paramValue2 == null ? "" : paramValue2)
+                    + "|" + (navTarget == null ? "" : navTarget)
+                    + "|" + Integer.toHexString(d.hashCode());
+        }
+    }
 
     public record AlertItem(
             String badge,
@@ -109,7 +120,14 @@ public class CompanyPhoneService {
             String href,
             String city,
             boolean urgent
-    ) {}
+    ) {
+        public String notifyKey() {
+            return "al|" + (badge == null ? "" : badge)
+                    + "|" + (title == null ? "" : title)
+                    + "|" + (city == null ? "" : city)
+                    + "|" + (href == null ? "" : href);
+        }
+    }
 
     public record HomeBriefingItem(
             String text,
@@ -535,6 +553,13 @@ public class CompanyPhoneService {
         List<HomeBriefingItem> todayBriefings = buildTodayBriefings(
                 companyOp, memberCount, chatTitle, approvals, realEstateAlerts, stockAlerts, interview, p, proactiveReports);
 
+        ProactiveReportItem urgentProactive = proactiveReports.stream()
+                .filter(r -> r.key() != null && (r.key().startsWith("hq-event|")
+                        || r.key().startsWith("hq-rival|")
+                        || r.key().startsWith("credit-up|")))
+                .findFirst()
+                .orElse(null);
+
         String pushTitle = null;
         String pushSub = null;
         String pushApp = "approvals";
@@ -543,6 +568,13 @@ public class CompanyPhoneService {
             pushTitle = "[기업 결재] " + approvals.get(0).title();
             pushSub = approvals.get(0).detail();
             pushTab = "company";
+        } else if (urgentProactive != null) {
+            String prefix = urgentProactive.key().startsWith("hq-event|") ? "[사옥 이벤트] "
+                    : (urgentProactive.key().startsWith("hq-rival|") ? "[경쟁사 속보] " : "[신용등급] ");
+            pushTitle = prefix + urgentProactive.secretaryName() + " 비서 보고";
+            pushSub = urgentProactive.message();
+            pushApp = "chat";
+            pushTab = "";
         } else if (!stockAlerts.isEmpty() && ("stocks".equals(in.viewMode()) || in.stockUnlocked())) {
             pushTitle = "[주식 속보] " + stockAlerts.get(0).badge();
             pushSub = stockAlerts.get(0).title();
@@ -653,9 +685,11 @@ public class CompanyPhoneService {
                 };
             }
             if (phoneDiagnosis != null && phoneDiagnosis[0] != null && !phoneDiagnosis[0].isBlank()) {
+                String diag = phoneDiagnosis[0];
+                boolean isCloudDiag = diag.contains("가동률") || diag.contains("클라우드") || diag.contains("병목");
                 return new String[]{
-                        "COMPANY_CLOUD_BOTTLENECK",
-                        phoneDiagnosis[0],
+                        isCloudDiag ? "COMPANY_CLOUD_BOTTLENECK" : "COMPANY_DIAGNOSIS",
+                        diag,
                         (phoneDiagnosis[1] != null && !phoneDiagnosis[1].isBlank())
                                 ? "companyNav:" + phoneDiagnosis[1]
                                 : "href:/main?view=company"
@@ -1075,21 +1109,16 @@ public class CompanyPhoneService {
         }
         if (!approvals.isEmpty()) {
             var first = approvals.get(0);
-            String key = first.badge() + "|" + first.title() + "||" + (first.actionUrl() == null ? "" : first.actionUrl());
-            list.add(new HomeBriefingItem(first.title(), "알림함", "approvals", "company", key));
+            list.add(new HomeBriefingItem(first.title(), "알림함", "approvals", "company", first.notifyKey()));
         }
         if (!stockAlerts.isEmpty()) {
             var first = stockAlerts.get(0);
-            String key = first.badge() + "|" + first.title() + "|" + (first.href() == null ? "" : first.href()) + "|";
-            list.add(new HomeBriefingItem(first.title(), "주식", "approvals", "stock", key));
+            list.add(new HomeBriefingItem(first.title(), "주식", "approvals", "stock", first.notifyKey()));
         }
         boolean hasMarketRefreshInRealEstate = false;
         if (!realEstateAlerts.isEmpty()) {
             var first = realEstateAlerts.get(0);
-            String link = first.city() != null ? "" : (first.href() == null ? "" : first.href());
-            String action = first.city() != null ? "/city" : "";
-            String key = first.badge() + "|" + first.title() + "|" + link + "|" + action;
-            list.add(new HomeBriefingItem(first.title(), "부동산", "approvals", "realestate", key));
+            list.add(new HomeBriefingItem(first.title(), "부동산", "approvals", "realestate", first.notifyKey()));
             hasMarketRefreshInRealEstate = first.title() != null && first.title().contains("매물 갱신");
         }
         if (companyOp && interview.available()) {

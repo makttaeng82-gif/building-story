@@ -15,7 +15,8 @@
 
 html[data-city-theme="light"] body.view-city,
 html[data-stock-theme="light"] body.view-stocks,
-html[data-company-theme="light"] body.view-company {
+html[data-company-theme="light"] body.view-company,
+html[data-company-theme="light"] body.view-headquarters {
     --phone-bg: #f3f6fb;
     --phone-surface: #ffffff;
     --phone-surface-2: #edf2f9;
@@ -1135,21 +1136,27 @@ html[data-company-theme="light"] body.view-company {
     display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 2px;
 }
 .phone-notify-tools button, .phone-notify-tools a {
-    padding: 5px 9px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06); color: inherit; font: inherit; font-size: 10px;
+    padding: 5px 9px; border: 1px solid var(--phone-line); border-radius: 999px;
+    background: var(--phone-surface-2); color: var(--phone-text); font: inherit; font-size: 10px;
     text-decoration: none; cursor: pointer;
 }
-.phone-notify-tools button.is-active { background: rgba(96, 165, 250, 0.22); border-color: rgba(96, 165, 250, 0.5); color: #bfdbfe; }
+.phone-notify-tools button.is-active {
+    background: color-mix(in srgb, var(--phone-blue) 18%, var(--phone-surface));
+    border-color: color-mix(in srgb, var(--phone-blue) 55%, var(--phone-line));
+    color: var(--phone-blue);
+    font-weight: 700;
+}
 .phone-notify-actions { display: flex; justify-content: flex-end; gap: 5px; margin-top: 6px; }
 .phone-notify-actions button {
-    padding: 3px 8px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
-    background: transparent; color: var(--phone-muted); font: inherit; font-size: 9.5px; cursor: pointer;
+    padding: 3px 8px; border: 1px solid var(--phone-line); border-radius: 999px;
+    background: var(--phone-surface-2); color: var(--phone-muted); font: inherit; font-size: 9.5px; cursor: pointer;
 }
 .company-phone-card.is-notify-read { opacity: 0.48; }
 .company-phone-card.is-notify-read .phone-notify-actions { opacity: 1; }
 .phone-notify-filter-empty {
     margin: 8px 0 0; padding: 10px; border-radius: 10px; text-align: center;
-    background: rgba(255, 255, 255, 0.04); color: var(--phone-muted); font-size: 10px;
+    background: var(--phone-surface-2); border: 1px solid var(--phone-line-soft);
+    color: var(--phone-muted); font-size: 10px;
 }
 
 .phone-sec-profiles {
@@ -1187,14 +1194,20 @@ html[data-company-theme="light"] body.view-company {
     color-scheme: dark;
 }
 .company-phone-shell select option {
-    background-color: #141a29;
-    color: #f1f5f9;
+    background-color: var(--phone-surface);
+    color: var(--phone-text);
+}
+html[data-city-theme="light"] body.view-city .company-phone-shell select,
+html[data-stock-theme="light"] body.view-stocks .company-phone-shell select,
+html[data-company-theme="light"] body.view-company .company-phone-shell select,
+html[data-company-theme="light"] body.view-headquarters .company-phone-shell select {
+    color-scheme: light;
 }
 .phone-security-status { color: var(--phone-muted); font-size: 10px; }
 .phone-security-watch-add { display: flex; gap: 6px; align-items: center; }
 .phone-security-watch-add select {
     flex: 1 1 auto; min-width: 0; padding: 7px 8px; border-radius: 9px;
-    border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(15, 23, 42, 0.72); color: var(--phone-text); font: inherit; font-size: 10.5px;
+    border: 1px solid var(--phone-line); background: var(--phone-surface-2); color: var(--phone-text); font: inherit; font-size: 10.5px;
 }
 .phone-security-watch-add .company-phone-action-btn {
     width: auto; flex: 0 0 auto; white-space: nowrap; padding: 7px 11px; font-size: 10.5px;
@@ -1207,8 +1220,8 @@ html[data-company-theme="light"] body.view-company {
     margin-top: 7px;
 }
 .phone-security-alert-row select, .phone-security-alert-row input {
-    min-width: 0; width: 100%; padding: 6px 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(15, 23, 42, 0.72); color: var(--phone-text); font: inherit; font-size: 10px;
+    min-width: 0; width: 100%; padding: 6px 6px; border-radius: 8px; border: 1px solid var(--phone-line);
+    background: var(--phone-surface-2); color: var(--phone-text); font: inherit; font-size: 10px;
 }
 .phone-security-alert-row .company-phone-action-btn,
 .phone-security-alert-row button {
@@ -1216,8 +1229,9 @@ html[data-company-theme="light"] body.view-company {
 }
 .phone-security-hit {
     margin: 0 0 5px; padding: 8px 10px; border-radius: 10px;
-    background: rgba(250, 204, 21, 0.13); border: 1px solid rgba(250, 204, 21, 0.3);
-    color: #fde68a; font-size: 10px;
+    background: color-mix(in srgb, var(--phone-gold) 14%, var(--phone-surface));
+    border: 1px solid color-mix(in srgb, var(--phone-gold) 42%, var(--phone-line));
+    color: var(--phone-text); font-size: 10px; font-weight: 600;
 }
 .phone-security-detail-link {
     margin-top: 7px;

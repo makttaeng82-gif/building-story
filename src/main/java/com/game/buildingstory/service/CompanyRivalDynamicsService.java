@@ -38,10 +38,14 @@ public class CompanyRivalDynamicsService {
             String key,
             String name,
             int hqLevel,
-            String branchesText
+            String branchesText,
+            int benchmark,
+            String shareText,
+            String statusLabel,
+            String statusTone
     ) {}
 
-    /** 사옥 세계지도 하단 경쟁사 3사 실시간 사옥·거점 현황 (CompanyReadCache 재사용, 추가 SQL 0). */
+    /** 사옥 세계지도 하단 경쟁사 3사 실시간 사옥·거점·우열 현황 (CompanyReadCache 재사용, 추가 SQL 0). */
     @Transactional(readOnly = true)
     public List<RivalBoardItem> rivalBoard(PlayerCompany company) {
         if (company == null || company.getId() == null) {
@@ -49,6 +53,8 @@ public class CompanyRivalDynamicsService {
         }
         List<CompanyCompetitor> rivals = CompanyReadCache.forCompany(company.getId(), "companyCompetitors",
                 () -> competitorRepository.findByCompanyOrderById(company));
+        int myBench = company.getPrototypeBenchmark();
+        double myShare = company.getMarketShare();
         return rivals.stream().map(c -> {
             List<String> cities = new java.util.ArrayList<>();
             for (CompanyOverseasRegion r : CompanyOverseasRegion.values()) {
@@ -57,7 +63,30 @@ public class CompanyRivalDynamicsService {
                 }
             }
             String branchesText = cities.isEmpty() ? "본사 단독" : String.join(" · ", cities);
-            return new RivalBoardItem(c.getCompetitorKey(), c.getName(), c.getHeadquartersLevel(), branchesText);
+            boolean benchLead = myBench >= c.getBenchmark();
+            boolean shareLead = myShare >= c.getMarketShare();
+            String statusLabel;
+            String statusTone;
+            if (benchLead && shareLead) {
+                statusLabel = "우리 우세";
+                statusTone = "good";
+            } else if (benchLead || shareLead) {
+                statusLabel = "접전 중";
+                statusTone = "warn";
+            } else {
+                statusLabel = "추격 중";
+                statusTone = "danger";
+            }
+            return new RivalBoardItem(
+                    c.getCompetitorKey(),
+                    c.getName(),
+                    c.getHeadquartersLevel(),
+                    branchesText,
+                    c.getBenchmark(),
+                    String.format("%.1f%%", c.getMarketShare()),
+                    statusLabel,
+                    statusTone
+            );
         }).toList();
     }
 
@@ -203,6 +232,35 @@ public class CompanyRivalDynamicsService {
             }
             if (triggered) {
                 break; // 한 달에 최대 1개 라이벌 맞대응만 발생 (피로도 방지)
+            }
+        }
+
+        // 3) 분기별 업계 1위(점유율·벤치마크) 달성/수성 헤드라인 속보 (순수 몰입 연출, 밸런스 수치 불변)
+        if (months >= 6 && months % 3 == 0) {
+            boolean shareFirst = rivals.stream().allMatch(r -> company.getMarketShare() > r.getMarketShare());
+            boolean benchFirst = rivals.stream().allMatch(r -> company.getPrototypeBenchmark() > r.getBenchmark());
+            if (shareFirst && benchFirst) {
+                newsService.recordCustomCompanyNews(
+                        company,
+                        "rival-rank-crown-q" + currentQuarter,
+                        CompanyNewsCategory.MARKET,
+                        "[업계 1위] " + company.getCompanyName() + ", 점유율·AI 벤치마크 동시 1위 석권!",
+                        company.getCompanyName() + "가 프론티어AI·모두AI·트러스트랩 3사를 모두 제치고 글로벌 AI 시장 선두를 굳히고 있습니다.",
+                        "업계 순위",
+                        StockNewsDirection.POSITIVE,
+                        0
+                );
+            } else if (shareFirst) {
+                newsService.recordCustomCompanyNews(
+                        company,
+                        "rival-rank-share-q" + currentQuarter,
+                        CompanyNewsCategory.MARKET,
+                        "[점유율 1위] " + company.getCompanyName() + ", 글로벌 AI 시장 점유율 선두!",
+                        company.getCompanyName() + "가 경쟁 3사를 앞서며 시장 점유율 1위를 기록 중입니다.",
+                        "업계 순위",
+                        StockNewsDirection.POSITIVE,
+                        0
+                );
             }
         }
 

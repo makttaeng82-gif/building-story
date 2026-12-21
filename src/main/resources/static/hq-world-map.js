@@ -20,3 +20,42 @@
         });
     });
 })();
+
+(function () {
+    const wrap = document.querySelector(".hq-world-map-wrap");
+    const tip = document.getElementById("hq-map-tooltip");
+    if (!wrap || !tip) return;
+    const tTitle = tip.querySelector("[data-tip-title]");
+    const tStatus = tip.querySelector("[data-tip-status]");
+    const tEffect = tip.querySelector("[data-tip-effect]");
+    const tMeta = tip.querySelector("[data-tip-meta]");
+    const tRival = tip.querySelector("[data-tip-rival]");
+
+    function placeTip(e) {
+        const rect = wrap.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const tipW = tip.offsetWidth || 230;
+        const tipH = tip.offsetHeight || 96;
+        const left = Math.max(8, Math.min(rect.width - tipW - 8, x + 14));
+        const top = Math.max(8, Math.min(rect.height - tipH - 8, y - tipH - 10 < 8 ? y + 14 : y - tipH - 10));
+        tip.style.left = left + "px";
+        tip.style.top = top + "px";
+    }
+
+    wrap.querySelectorAll(".hq-map-node[data-map-title]").forEach(function (node) {
+        node.addEventListener("mouseenter", function (e) {
+            if (tTitle) tTitle.textContent = node.getAttribute("data-map-title") || "";
+            if (tStatus) tStatus.textContent = node.getAttribute("data-map-status") || "";
+            if (tEffect) tEffect.textContent = node.getAttribute("data-map-effect") || "";
+            if (tMeta) tMeta.textContent = node.getAttribute("data-map-meta") || "";
+            if (tRival) tRival.textContent = node.getAttribute("data-map-rival") || "";
+            tip.hidden = false;
+            placeTip(e);
+        });
+        node.addEventListener("mousemove", placeTip);
+        node.addEventListener("mouseleave", function () {
+            tip.hidden = true;
+        });
+    });
+})();

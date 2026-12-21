@@ -354,7 +354,10 @@ public class CompanyPhoneService {
             String diagnosisTarget,
             List<ProactiveReportItem> proactiveReports,
             String creditSummaryText,
-            String specializedSummaryText
+            String specializedSummaryText,
+            String nextActionCode,
+            String nextActionDetail,
+            String nextActionTarget
     ) {}
 
     public PhoneView buildUniversalPhoneView(UniversalInput in) {
@@ -557,6 +560,10 @@ public class CompanyPhoneService {
         String[] phoneDiagnosis = buildCompanyDiagnosisForPhone(companyOp, in.companyCtx());
         String creditSummaryText = buildCreditSummaryText(effectiveCredit);
         String specializedSummaryText = realEstateSummary.specializedQuotaSummary();
+        String[] nextAction = buildNextActionRecommendation(
+                p, companyOp, in.companyCtx(), approvals, phoneDiagnosis,
+                in.allOwnedBuildings(), in.totalMonthlyRent(), in.stockUnlocked(),
+                vacantCount, repairCount, effectiveCredit);
         return new PhoneView(
                 clockText,
                 dateWeatherText,
@@ -594,8 +601,173 @@ public class CompanyPhoneService {
                 phoneDiagnosis[1],
                 proactiveReports,
                 creditSummaryText,
-                specializedSummaryText
+                specializedSummaryText,
+                nextAction[0],
+                nextAction[1],
+                nextAction[2]
         );
+    }
+
+    private String[] buildNextActionRecommendation(
+            Player p,
+            boolean companyOp,
+            CompanySecretaryAdvisorService.Context ctx,
+            List<QuickApprovalItem> approvals,
+            String[] phoneDiagnosis,
+            List<OwnedBuilding> allBuildings,
+            long totalMonthlyRent,
+            boolean stockUnlocked,
+            long vacantCount,
+            long repairCount,
+            PersonalCreditService.CreditSnapshot credit
+    ) {
+        if (companyOp && ctx != null && ctx.company() != null) {
+            PlayerCompany c = ctx.company();
+            if (c.isOperationsSuspended()) {
+                return new String[]{
+                        "COMPANY_SUSPENDED",
+                        "법인 운영중단 상태 · 미지급 " + moneyText.format(c.getUnpaidSettlementAmount()) + " 유상증자 재가동 시급",
+                        "href:/main?view=company"
+                };
+            }
+            if (approvals.stream().anyMatch(a -> "장애".equals(a.badge()))) {
+                return new String[]{
+                        "COMPANY_INCIDENT",
+                        "서비스 장애 진행 중 · 즉시 서비스운영팀에서 장애 대응 필요",
+                        "companyNav:operations"
+                };
+            }
+            if (ctx.hasActiveDilemma()) {
+                return new String[]{
+                        "COMPANY_DILEMMA",
+                        "CEO 경영 딜레마 안건 결재 대기 중 · 방향 결정 필요",
+                        "href:/main?view=company"
+                };
+            }
+            var hqEv = headquartersService != null ? headquartersService.activeEventForPhone(c) : null;
+            if (hqEv != null) {
+                return new String[]{
+                        "HQ_EVENT",
+                        hqEv.targetLabel() + " '" + hqEv.title() + "' (" + hqEv.monthsRemaining() + "개월 남음)",
+                        "href:/main?view=headquarters"
+                };
+            }
+            if (phoneDiagnosis != null && phoneDiagnosis[0] != null && !phoneDiagnosis[0].isBlank()) {
+                return new String[]{
+                        "COMPANY_CLOUD_BOTTLENECK",
+                        phoneDiagnosis[0],
+                        (phoneDiagnosis[1] != null && !phoneDiagnosis[1].isBlank())
+                                ? "companyNav:" + phoneDiagnosis[1]
+                                : "href:/main?view=company"
+                };
+            }
+            if (headquartersService != null) {
+                var tier = headquartersService.headquartersTier(c);
+                var nextTier = tier.next();
+                if (nextTier != null
+                        && c.getGrowthStage().ordinal() >= nextTier.getRequiredStage().ordinal()
+                        && (nextTier != com.game.buildingstory.domain.CompanyHeadquartersTier.LV5
+                            || c.getMonthlyRecurringRevenue() >= 1_500_000_000_000L)
+                        && c.getCorporateCash() >= nextTier.upfrontPayment() * 2L) {
+                    return new String[]{
+                            "HQ_UPGRADE",
+                            "본사 " + nextTier.getDisplayName() + " 착공 여력 충족 (착공금 " + moneyText.format(nextTier.upfrontPayment()) + ")",
+                            "href:/main?view=headquarters"
+                    };
+                }
+                int openedBranches = c.getGlobalBranchCount();
+                if (c.getGrowthStage().ordinal() >= com.game.buildingstory.domain.CompanyGrowthStage.GROWTH.ordinal()
+                        && openedBranches < 4) {
+                    return new String[]{
+                            "BRANCH_EXPAND",
+                            "글로벌 해외 거점 신규 진출 검토 가능 (현재 " + openedBranches + "/4 운영 중)",
+                            "href:/main?view=headquarters"
+                    };
+                }
+            }
+            if (!approvals.isEmpty()) {
+                QuickApprovalItem first = approvals.get(0);
+                return new String[]{
+                        "COMPANY_APPROVALS",
+                        first.title() + " · " + first.detail(),
+                        "href:/main?view=company"
+                };
+            }
+            return new String[]{
+                    "COMPANY_STEADY",
+                    c.getGrowthStage().getDisplayName() + " · 유료 " + String.format("%,d명", c.getPaidUsers())
+                            + " · 제품 고도화·사옥·장기 전략 점검",
+                    "href:/main?view=company"
+            };
+        }
+
+        // 부동산 · 창업 준비 시점
+        if (repairCount > 0) {
+            OwnedBuilding first = allBuildings.stream().filter(OwnedBuilding::isRepairRequested).findFirst().orElse(null);
+            String city = first != null ? first.getCity() : "";
+            String label = first != null ? "[" + city + "] " + first.getName() + " 외 수리 요청 " + repairCount + "건" : "수리 요청 " + repairCount + "건";
+            return new String[]{"RE_REPAIR", label, city.isBlank() ? "app:realestate" : "city:" + city};
+        }
+        if (vacantCount > 0) {
+            OwnedBuilding first = allBuildings.stream().filter(b -> !b.isOccupied() && !b.isSpecializedBusiness()).findFirst().orElse(null);
+            String city = first != null ? first.getCity() : "";
+            String label = first != null ? "[" + city + "] " + first.getName() + " 외 공실 " + vacantCount + "채" : "공실 " + vacantCount + "채";
+            return new String[]{"RE_VACANCY", label, city.isBlank() ? "app:realestate" : "city:" + city};
+        }
+        if (credit != null && credit.refinancableLoanCount() > 0 && credit.refinancableMonthlySavings() > 0L) {
+            return new String[]{
+                    "RE_LOAN_REFI",
+                    "신용등급 " + credit.grade().name() + " 일괄 우대금리 갈아타기 가능 (월 "
+                            + moneyText.format(credit.refinancableMonthlySavings()) + " 절감)",
+                    "href:/main?view=city#loan-panel"
+            };
+        }
+        if (p.hasCompanyUnlockSchedule() && !p.isCompanyContentUnlocked()) {
+            return new String[]{
+                    "RE_SEOUL_FOUNDATION",
+                    "AI 기업 설립 제안 D-" + p.companyUnlockDaysLeft() + "일 · 비서 6명 30/30 육성 및 자금 준비",
+                    "app:company"
+            };
+        }
+        long totalSpec = allBuildings.stream().filter(OwnedBuilding::isSpecializedBusiness).count();
+        if (totalSpec < 12) {
+            Map<String, Long> specByCity = allBuildings.stream()
+                    .filter(OwnedBuilding::isSpecializedBusiness)
+                    .collect(java.util.stream.Collectors.groupingBy(OwnedBuilding::getCity, java.util.stream.Collectors.counting()));
+            for (var e : specByCity.entrySet()) {
+                if (e.getValue() == 1L) {
+                    boolean hasConvertible = allBuildings.stream().anyMatch(b ->
+                            e.getKey().equals(b.getCity()) && !b.isSpecializedBusiness()
+                                    && !b.hasActiveSpecialLease() && !b.hasSpecialLeaseOffer(p.getElapsedDays()));
+                    if (hasConvertible) {
+                        return new String[]{
+                                "RE_SPECIALIZED_SYNERGY",
+                                e.getKey() + " 특화운영 1채 더 전환 시 도시 전 건물 월세 +10% 시너지 발동!",
+                                "city:" + e.getKey()
+                        };
+                    }
+                }
+            }
+        }
+        if (allBuildings.isEmpty() || p.getCash() >= 500_000_000L) {
+            return new String[]{
+                    "RE_BUY_NEXT",
+                    "가용 현금 " + moneyText.format(p.getCash()) + " · 신규 건물 매입 또는 급매·경매 탐색",
+                    "app:realestate"
+            };
+        }
+        if (stockUnlocked) {
+            return new String[]{
+                    "RE_REMODEL_STOCK",
+                    "보유 건물 리모델링 수익 극대화 및 주식 분산 투자 점검",
+                    "href:/main?view=stocks"
+            };
+        }
+        return new String[]{
+                "RE_STEADY",
+                "보유 " + allBuildings.size() + "채 · 월 임대수익 " + moneyText.format(totalMonthlyRent) + " · 현금 축적 및 다음 도시 해금 준비",
+                "app:realestate"
+        };
     }
 
     private String[] buildCompanyDiagnosisForPhone(boolean companyOp, CompanySecretaryAdvisorService.Context ctx) {

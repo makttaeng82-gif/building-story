@@ -175,22 +175,26 @@
                         <path id="hq-world-land-path"/>
                     </g>
 
-                    <!-- 서울 본사(418.6,122.8) -> 글로벌 4대 거점 연결선 -->
+                    <!-- 서울 본사(418.6,122.8) -> 글로벌 4대 거점 연결선 + 운영 거점 데이터 펄스 -->
                     <g class="hq-map-arcs">
                         <path d="M418.6,122.8 Q249.1,35.6 79.7,89.6"
                               th:class="'hq-map-arc ' + (${bLondon.operating} ? 'is-operating' : (${bLondon.inProgress || bLondon.landReady} ? 'is-progress' : 'is-idle'))"/>
+                        <path d="M418.6,122.8 Q249.1,35.6 79.7,89.6" class="hq-map-arc-pulse" th:if="${bLondon.operating}"/>
                         <path d="M418.6,122.8 Q387.7,130.8 356.9,208.9"
                               th:class="'hq-map-arc ' + (${bSg.operating} ? 'is-operating' : (${bSg.inProgress || bSg.landReady} ? 'is-progress' : 'is-idle'))"/>
+                        <path d="M418.6,122.8 Q387.7,130.8 356.9,208.9" class="hq-map-arc-pulse" th:if="${bSg.operating}"/>
                         <path d="M418.6,122.8 Q435.6,106.8 452.5,127.2"
                               th:class="'hq-map-arc ' + (${bTokyo.operating} ? 'is-operating' : (${bTokyo.inProgress || bTokyo.landReady} ? 'is-progress' : 'is-idle'))"/>
+                        <path d="M418.6,122.8 Q435.6,106.8 452.5,127.2" class="hq-map-arc-pulse" th:if="${bTokyo.operating}"/>
                         <path d="M418.6,122.8 Q566.5,64.8 714.4,123.2"
                               th:class="'hq-map-arc ' + (${bSv.operating} ? 'is-operating' : (${bSv.inProgress || bSv.landReady} ? 'is-progress' : 'is-idle'))"/>
+                        <path d="M418.6,122.8 Q566.5,64.8 714.4,123.2" class="hq-map-arc-pulse" th:if="${bSv.operating}"/>
                     </g>
 
-                    <!-- 거점 마커 5개 (실제 위·경도 좌표) -->
+                    <!-- 거점 마커 5개 (실제 위·경도 좌표 + 마우스 오버 미니 툴팁) -->
                     <!-- 1) 서울 본사 (37.57N, 126.98E) -->
-                    <g class="hq-map-node is-hq" data-hq-target="HQ" transform="translate(418.6, 122.8)">
-                        <title th:text="'서울 본사 · ' + ${hq.displayName} + ' (Lv.' + ${hq.level} + ')'">서울 본사</title>
+                    <g class="hq-map-node is-hq" data-hq-target="HQ" transform="translate(418.6, 122.8)"
+                       th:attr="data-map-title='서울 본사 · ' + ${hq.displayName},data-map-status='본사 Lv.' + ${hq.level} + (${hq.underConstruction} ? ' (증축 중)' : ' · 운영 중'),data-map-effect=${hq.summary},data-map-meta='월 유지비 ' + ${hq.monthlyMaintenanceText} + ' · 절감 ' + ${hq.lastMonthSavingsText},data-map-rival='글로벌 본사 허브'">
                         <circle class="hq-node-pulse" r="14"/>
                         <circle class="hq-node-core" r="5.5"/>
                         <text class="hq-node-label" x="-4" y="-14" text-anchor="middle" th:text="'서울 본사 Lv.' + ${hq.level}">서울 본사 Lv.1</text>
@@ -199,8 +203,8 @@
                     <!-- 2) 런던 지사 (51.51N, 0.13W) -->
                     <g th:class="'hq-map-node ' + (${bLondon.operating} ? 'is-operating' : (${bLondon.inProgress || bLondon.landReady} ? 'is-progress' : 'is-idle'))"
                        data-hq-target="LONDON"
-                       transform="translate(79.7, 89.6)">
-                        <title th:text="'런던 지사 · ' + ${bLondon.statusLabel} + ' · ' + ${bLondon.rivalPresenceLabel}">런던 지사</title>
+                       transform="translate(79.7, 89.6)"
+                       th:attr="data-map-title=${bLondon.cityName} + ' (' + ${bLondon.regionLabel} + ')',data-map-status=${bLondon.statusLabel},data-map-effect=${bLondon.effectSummary},data-map-meta='월 운영비 ' + ${bLondon.monthlyOperatingCostText},data-map-rival=${bLondon.rivalPresenceLabel}">
                         <circle class="hq-node-pulse" r="11" th:if="${bLondon.operating || bLondon.inProgress}"/>
                         <circle class="hq-node-core" r="4.8"/>
                         <polygon class="hq-node-rival-mark" points="9,-9 14,-4 9,1 4,-4" th:if="${bLondon.hasRivalInRegion}"/>
@@ -211,8 +215,8 @@
                     <!-- 3) 싱가포르 허브 (1.35N, 103.82E) -->
                     <g th:class="'hq-map-node ' + (${bSg.operating} ? 'is-operating' : (${bSg.inProgress || bSg.landReady} ? 'is-progress' : 'is-idle'))"
                        data-hq-target="SINGAPORE"
-                       transform="translate(356.9, 208.9)">
-                        <title th:text="'싱가포르 허브 · ' + ${bSg.statusLabel} + ' · ' + ${bSg.rivalPresenceLabel}">싱가포르 허브</title>
+                       transform="translate(356.9, 208.9)"
+                       th:attr="data-map-title=${bSg.cityName} + ' (' + ${bSg.regionLabel} + ')',data-map-status=${bSg.statusLabel},data-map-effect=${bSg.effectSummary},data-map-meta='월 운영비 ' + ${bSg.monthlyOperatingCostText},data-map-rival=${bSg.rivalPresenceLabel}">
                         <circle class="hq-node-pulse" r="11" th:if="${bSg.operating || bSg.inProgress}"/>
                         <circle class="hq-node-core" r="4.8"/>
                         <polygon class="hq-node-rival-mark" points="9,-9 14,-4 9,1 4,-4" th:if="${bSg.hasRivalInRegion}"/>
@@ -223,8 +227,8 @@
                     <!-- 4) 도쿄 지사 (35.69N, 139.69E) -->
                     <g th:class="'hq-map-node ' + (${bTokyo.operating} ? 'is-operating' : (${bTokyo.inProgress || bTokyo.landReady} ? 'is-progress' : 'is-idle'))"
                        data-hq-target="TOKYO"
-                       transform="translate(452.5, 127.2)">
-                        <title th:text="'도쿄 지사 · ' + ${bTokyo.statusLabel} + ' · ' + ${bTokyo.rivalPresenceLabel}">도쿄 지사</title>
+                       transform="translate(452.5, 127.2)"
+                       th:attr="data-map-title=${bTokyo.cityName} + ' (' + ${bTokyo.regionLabel} + ')',data-map-status=${bTokyo.statusLabel},data-map-effect=${bTokyo.effectSummary},data-map-meta='월 운영비 ' + ${bTokyo.monthlyOperatingCostText},data-map-rival=${bTokyo.rivalPresenceLabel}">
                         <circle class="hq-node-pulse" r="11" th:if="${bTokyo.operating || bTokyo.inProgress}"/>
                         <circle class="hq-node-core" r="4.8"/>
                         <polygon class="hq-node-rival-mark" points="9,-9 14,-4 9,1 4,-4" th:if="${bTokyo.hasRivalInRegion}"/>
@@ -235,8 +239,8 @@
                     <!-- 5) 실리콘밸리 지사 (37.39N, 122.08W) -->
                     <g th:class="'hq-map-node ' + (${bSv.operating} ? 'is-operating' : (${bSv.inProgress || bSv.landReady} ? 'is-progress' : 'is-idle'))"
                        data-hq-target="SILICON_VALLEY"
-                       transform="translate(714.4, 123.2)">
-                        <title th:text="'실리콘밸리 지사 · ' + ${bSv.statusLabel} + ' · ' + ${bSv.rivalPresenceLabel}">실리콘밸리 지사</title>
+                       transform="translate(714.4, 123.2)"
+                       th:attr="data-map-title=${bSv.cityName} + ' (' + ${bSv.regionLabel} + ')',data-map-status=${bSv.statusLabel},data-map-effect=${bSv.effectSummary},data-map-meta='월 운영비 ' + ${bSv.monthlyOperatingCostText},data-map-rival=${bSv.rivalPresenceLabel}">
                         <circle class="hq-node-pulse" r="11" th:if="${bSv.operating || bSv.inProgress}"/>
                         <circle class="hq-node-core" r="4.8"/>
                         <polygon class="hq-node-rival-mark" points="9,-9 14,-4 9,1 4,-4" th:if="${bSv.hasRivalInRegion}"/>
@@ -244,14 +248,37 @@
                               th:text="${bSv.operating} ? ('실리콘밸리 Lv.' + ${bSv.branchLevel}) : (${bSv.inProgress || bSv.landReady} ? '실리콘밸리 (' + ${bSv.statusLabel} + ')' : '실리콘밸리')">실리콘밸리</text>
                     </g>
                 </svg>
+                <div class="hq-map-tooltip" id="hq-map-tooltip" hidden>
+                    <div class="hq-map-tooltip-head">
+                        <strong data-tip-title>거점</strong>
+                        <span data-tip-status>상태</span>
+                    </div>
+                    <p data-tip-effect>효과</p>
+                    <div class="hq-map-tooltip-foot">
+                        <span data-tip-meta>비용</span>
+                        <em data-tip-rival>경쟁</em>
+                    </div>
+                    <small>클릭하면 아래 사옥 카드로 이동합니다</small>
+                </div>
                 <script defer src="/hq-world-map.js"></script>
             </div>
 
             <footer class="hq-rival-board" th:if="${!headquartersView.rivals.isEmpty()}" aria-label="경쟁사 사옥 및 해외 거점 현황">
-                <div class="hq-rival-item" th:each="rv : ${headquartersView.rivals}">
-                    <span class="hq-rival-name" th:text="${rv.name}">프론티어AI</span>
-                    <b class="hq-rival-lv" th:text="'본사 Lv.' + ${rv.hqLevel}">본사 Lv.1</b>
-                    <small class="hq-rival-cities" th:text="${rv.branchesText}">본사 단독</small>
+                <div class="hq-rival-item" th:each="rv : ${headquartersView.rivals}" th:classappend="' is-rival-' + ${rv.key}">
+                    <div class="hq-rival-top">
+                        <span class="hq-rival-emblem" aria-hidden="true" th:switch="${rv.key}">
+                            <svg th:case="'frontier'" viewBox="0 0 20 20"><polygon points="10,2 18,10 10,18 2,10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="3" fill="currentColor"/></svg>
+                            <svg th:case="'popular'" viewBox="0 0 20 20"><circle cx="7" cy="10" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="10" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                            <svg th:case="*" viewBox="0 0 20 20"><path d="M10,2 L17,5 V10 C17,14.2 13.8,17.2 10,18.5 C6.2,17.2 3,14.2 3,10 V5 Z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                        </span>
+                        <span class="hq-rival-name" th:text="${rv.name}">프론티어AI</span>
+                        <b class="hq-rival-lv" th:text="'Lv.' + ${rv.hqLevel}">Lv.1</b>
+                        <em class="hq-rival-vs" th:classappend="' is-' + ${rv.statusTone}" th:text="${rv.statusLabel}">접전 중</em>
+                    </div>
+                    <div class="hq-rival-sub">
+                        <span th:text="'벤치 ' + ${rv.benchmark} + ' · 점유 ' + ${rv.shareText}">벤치 180</span>
+                        <small class="hq-rival-cities" th:text="${rv.branchesText}">본사 단독</small>
+                    </div>
                 </div>
             </footer>
         </section>

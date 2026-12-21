@@ -33,7 +33,7 @@
            data-company-phone-shell
            data-phone-skin="midnight"
            data-phone-wallpaper="default"
-           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-phone-employed=${player.employed},data-phone-diagnosis-summary=${gamePhone.diagnosisSummary},data-phone-diagnosis-target=${gamePhone.diagnosisTarget},data-phone-credit-summary=${gamePhone.creditSummaryText},data-phone-specialized-summary=${gamePhone.specializedSummaryText}"
+           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-phone-employed=${player.employed},data-phone-diagnosis-summary=${gamePhone.diagnosisSummary},data-phone-diagnosis-target=${gamePhone.diagnosisTarget},data-phone-credit-summary=${gamePhone.creditSummaryText},data-phone-specialized-summary=${gamePhone.specializedSummaryText},data-phone-next-code=${gamePhone.nextActionCode},data-phone-next-detail=${gamePhone.nextActionDetail},data-phone-next-target=${gamePhone.nextActionTarget}"
            hidden
            aria-label="스마트폰">
         <div class="company-phone-bezel">
@@ -198,11 +198,12 @@
                         </div>
                     </div>
                     <div class="company-phone-quick-replies" th:if="${gamePhone.memberCount > 0}">
-                        <button type="button" class="is-practical" data-phone-ceo-reply="URGENT">급한 일 보고해줘 📋</button>
+                        <button type="button" class="is-practical" data-phone-ceo-reply="URGENT">급한 일 보고 📋</button>
                         <button type="button" class="is-practical" data-phone-ceo-reply="ASSETS">오늘 자산 요약 📊</button>
+                        <button type="button" class="is-practical is-next-action" data-phone-ceo-reply="NEXT_ACTION">지금 할 일 🧭</button>
                         <button type="button" data-phone-ceo-reply="COFFEE">수고했어 ☕</button>
                         <button type="button" data-phone-ceo-reply="DINNER">회식 쏜다 🍖</button>
-                    <button type="button" class="is-chat-continue" th:if="${gamePhone.memberCount > 0}" data-phone-chat-continue>요즘 다들 어때? 💬</button>
+                        <button type="button" class="is-chat-continue" th:if="${gamePhone.memberCount > 0}" data-phone-chat-continue>요즘 다들 어때? 💬</button>
                     </div>
                 </section>
 

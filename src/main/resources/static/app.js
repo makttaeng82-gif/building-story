@@ -6428,6 +6428,55 @@ if (document.body.classList.contains("view-company")) {
         return role.replace(/ 담당$/, "").trim();
     };
 
+    const buildNextActionReply = () => {
+        const bank = window.PHONE_NEXT_ACTION_DIALOGUES;
+        const code = (phoneShell.dataset.phoneNextCode || (companyOp ? "COMPANY_STEADY" : "RE_STEADY")).trim();
+        const detail = (phoneShell.dataset.phoneNextDetail || "현재 자금과 성장 지표를 점검해 보세요.").trim();
+        const targetRaw = (phoneShell.dataset.phoneNextTarget || "").trim();
+        const scenario = bank?.scenarios?.[code] || bank?.scenarios?.[companyOp ? "COMPANY_STEADY" : "RE_STEADY"];
+        const honorific = companyOp ? "대표님" : "사장님";
+        const members = companyOp
+            ? ["secretary-6", "secretary-5", "secretary-3", "secretary-2", "secretary-1", "secretary-4"]
+            : (currentMembers.length > 0 ? currentMembers : ["secretary-1"]);
+        const count = members.length;
+        const tier = count <= 1 ? "solo" : (count <= 3 ? "duo" : "team");
+        const pool = (scenario && scenario[tier]) || [["{honorific}, 지금 추천 행동은 {detail} 입니다."]];
+        const script = pool[replySeq % pool.length];
+
+        let action = null;
+        if (targetRaw) {
+            const label = scenario?.actionLabel || "바로 이동하기 →";
+            if (targetRaw.startsWith("href:")) {
+                const href = targetRaw.slice(5);
+                if (href.startsWith("/") && !href.startsWith("//")) action = { label, kind: "href", value: href };
+            } else if (targetRaw.startsWith("city:")) {
+                action = { label, kind: "city", value: targetRaw.slice(5) };
+            } else if (targetRaw.startsWith("app:")) {
+                action = { label, kind: "app", value: targetRaw.slice(4) };
+            } else if (targetRaw.startsWith("companyNav:")) {
+                action = { label, kind: "companyNav", value: targetRaw.slice(11) };
+            }
+        }
+
+        const out = [];
+        for (let i = 0; i < script.length; i += 1) {
+            const secKey = members[(replySeq + i) % members.length];
+            const secRole = companyOp
+                ? ({ "secretary-1": "서비스운영", "secretary-2": "AI개발", "secretary-3": "영업마케팅", "secretary-4": "인사조직", "secretary-5": "전략재무", "secretary-6": "총괄" }[secKey] || "비서실")
+                : roleForSec(secKey, "전담비서");
+            const text = script[i]
+                .replace(/\{detail\}/g, detail)
+                .replace(/\{honorific\}/g, honorific);
+            out.push({
+                secKey,
+                role: secRole,
+                text,
+                action: (i === script.length - 1) ? action : null
+            });
+        }
+        return out;
+    };
+
     const ceoReplyPresets = {
         URGENT: {
             ceo: "지금 제일 급하게 챙겨야 할 일 보고해줘 📋",
@@ -6444,6 +6493,14 @@ if (document.body.classList.contains("view-company")) {
                 if (!secKey) return [];
                 return [{ secKey, role: companyOp ? "전략재무" : roleForSec(secKey, "전담비서"), text: phoneShell.dataset.phoneAsset || "지갑 앱에서 상세 자산을 확인하실 수 있습니다!" }];
             }
+        },
+        NEXT_ACTION: {
+            ceoDynamic: () => {
+                const prompts = window.PHONE_NEXT_ACTION_DIALOGUES?.prompts?.[companyOp ? "company" : "realestate"]
+                    || ["지금 제일 먼저 뭘 하면 좋을까? 🧭"];
+                return prompts[replySeq % prompts.length];
+            },
+            dynamic: () => buildNextActionReply()
         },
         COFFEE: {
             ceo: "다들 고생 많았어! 오늘 오후 커피는 내가 쏜다 ☕",
@@ -6481,7 +6538,8 @@ if (document.body.classList.contains("view-company")) {
             const preset = ceoReplyPresets[replyKey];
             if (!preset) return;
             const activeCount = companyOp ? 6 : currentMembers.length;
-            const ceoBubble = appendLiveBubble(true, null, companyOp ? "CEO" : "사장님", preset.ceo, activeCount);
+            const ceoText = typeof preset.ceoDynamic === "function" ? preset.ceoDynamic() : preset.ceo;
+            const ceoBubble = appendLiveBubble(true, null, companyOp ? "CEO" : "사장님", ceoText, activeCount);
             safeTick();
             let list;
             if (preset.dynamic) {
@@ -6524,7 +6582,33 @@ if (document.body.classList.contains("view-company")) {
                 const arriveAt = 2150 + idx * 1850;
                 scheduleReply(() => {
                     hideTypingIndicator();
-                    appendLiveBubble(false, item.secKey, item.role, item.text);
+                    const liveBubble = appendLiveBubble(false, item.secKey, item.role, item.text);
+                    if (item.action && liveBubble?.body) {
+                        const chip = document.createElement("button");
+                        chip.type = "button";
+                        chip.className = "phone-dm-action-chip";
+                        chip.textContent = item.action.label;
+                        chip.addEventListener("click", () => {
+                            const act = item.action;
+                            if (act.kind === "href" && typeof act.value === "string" && act.value.startsWith("/") && !act.value.startsWith("//") && !act.value.includes("\\")) {
+                                window.location.href = act.value;
+                            } else if (act.kind === "city") {
+                                window.location.href = `/main?view=city&city=${encodeURIComponent(act.value)}`;
+                            } else if (act.kind === "app") {
+                                openApp(act.value);
+                            } else if (act.kind === "companyNav") {
+                                if (typeof window.navigateToCompanyTarget === "function") {
+                                    window.navigateToCompanyTarget(act.value);
+                                } else {
+                                    window.location.href = "/main?view=company";
+                                }
+                            }
+                        });
+                        const actWrap = document.createElement("div");
+                        actWrap.className = "phone-dm-actions";
+                        actWrap.append(chip);
+                        liveBubble.body.append(actWrap);
+                    }
                     if (idx === 0) {
                         safeTick();
                         appendReactions(ceoBubble?.body, replyKey, activeCount);

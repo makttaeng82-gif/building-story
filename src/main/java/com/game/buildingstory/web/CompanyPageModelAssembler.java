@@ -320,10 +320,8 @@ public class CompanyPageModelAssembler {
         model.addAttribute("companyTutorialNotice", tutorialNotice(company));
         model.addAttribute("companyTutorialReportAction",
                 operational && company.getTutorialStage() == CompanyTutorialStage.FIRST_SETTLEMENT);
-        model.addAttribute("companyOrganization",
-                operational
-                        ? companyOrganizationService.view(company)
-                        : null);
+        var companyOrganizationView = operational ? companyOrganizationService.view(company) : null;
+        model.addAttribute("companyOrganization", companyOrganizationView);
         model.addAttribute("companyLatestSettlement", monthlySettlements.isEmpty() ? null : monthlySettlements.getFirst());
         model.addAttribute("companyQuarterlyReportCount",
                 operational ? companySettlementService.quarterlyReportCount(company) : 0);
@@ -368,10 +366,10 @@ public class CompanyPageModelAssembler {
             model.addAttribute("companyMarket", marketView(marketSnapshot));
             model.addAttribute("companyRivalComparison", buildRivalComparison(company, marketSnapshot));
             model.addAttribute("companyInfrastructure", infrastructureView(
-                    company, infrastructure, player.getElapsedDays()));
+                    company, infrastructure, player.getElapsedDays(), companyOrganizationView));
             model.addAttribute("companyProductProject", productProjectView(company));
             model.addAttribute("companyShortTermProject", shortTermProjectView(company));
-            model.addAttribute("companyCustomerContract", customerContractView(company));
+            model.addAttribute("companyCustomerContract", customerContractView(company, infrastructure));
             model.addAttribute("companyServiceIncident",
                     serviceIncidentView(company, infrastructure.utilizationPercent()));
             model.addAttribute("companyRecentProductResult", recentProductResult(company));
@@ -834,8 +832,7 @@ public class CompanyPageModelAssembler {
                                 metric("AI 벤치마크", company.getPrototypeBenchmark() + "점", "최초 상용화 기준", "good"),
                                 metric("유료 이용자", String.format("%,d명", company.getPaidUsers()), "일반 요금제", ""),
                                 metric("월 반복매출", moneyText.format(company.getMonthlyRecurringRevenue()), "실제 정산 연결", "good"),
-                                metric("시장점유율", String.format("%.2f%%", market.playerMarketShare()),
-                                        "전체 시장 " + String.format("%,d명", market.totalMarketUsers()), ""),
+                                marketShareMetric(company, market),
                                 metric("안정성", company.getProductStability() + " · " + stabilityStatus(company.getProductStability()),
                                         "서비스 운영·제품 개선으로 상승", stabilityTone(company.getProductStability())),
                                 metric("기술부채", company.getTechnicalDebt() + " · " + technicalDebtStatus(company.getTechnicalDebt()),
@@ -1230,7 +1227,8 @@ public class CompanyPageModelAssembler {
     private CompanyInfrastructureView infrastructureView(
             PlayerCompany company,
             CompanyInfrastructureService.InfrastructureSnapshot infrastructure,
-            int currentElapsedDay
+            int currentElapsedDay,
+            CompanyOrganizationView orgView
     ) {
         return new CompanyInfrastructureView(
                 infrastructure.plan().getDisplayName(),
@@ -1263,7 +1261,7 @@ public class CompanyPageModelAssembler {
                                 option.effectiveIncrease() == 0L, option.operationsBottlenecked(),
                                 moneyText.format(option.cost()), option.available(), option.reason()
                         )).toList(),
-                buildCapacityAlternatives(company, infrastructure, currentElapsedDay),
+                buildCapacityAlternatives(company, infrastructure, currentElapsedDay, orgView),
                 companyComputeConstructionService.activeConstruction(company)
                         .map(construction -> new CompanyInfrastructureView.Construction(
                                 construction.displayName(),
@@ -1299,7 +1297,8 @@ public class CompanyPageModelAssembler {
     private List<CompanyInfrastructureView.CapacityAlternative> buildCapacityAlternatives(
             PlayerCompany company,
             CompanyInfrastructureService.InfrastructureSnapshot infra,
-            int currentElapsedDay
+            int currentElapsedDay,
+            CompanyOrganizationView orgView
     ) {
         List<CompanyInfrastructureView.CapacityAlternative> rows = new java.util.ArrayList<>();
         boolean opsBottlenecked = infra.totalCapacity() >= infra.operationsCapacity();
@@ -1351,14 +1350,18 @@ public class CompanyPageModelAssembler {
                 opsBottlenecked
         ));
 
-        // 4) 조직관리 시스템 자동화 승급
+        // 4) 조직관리 시스템 자동화 승급 (차기 승급 미달 조건 함께 노출)
         var nextOrg = company.getOrganizationSystem().next();
         if (nextOrg != null) {
+            String orgNote = nextOrg.getConstructionMonths() + "개월 소요 · "
+                    + (orgView != null
+                    ? (orgView.nextAvailable() ? "즉시 착공 가능" : "승급 조건: " + orgView.nextRequirement())
+                    : "장기 스케일업 핵심");
             rows.add(new CompanyInfrastructureView.CapacityAlternative(
                     "조직 자동화 (" + nextOrg.getDisplayName() + ")",
                     "구축비 " + moneyText.format(nextOrg.getConstructionCost()) + " (일시/분할)",
                     "운영팀 한도 배수 대폭 확장",
-                    nextOrg.getConstructionMonths() + "개월 소요 · 장기 스케일업 핵심",
+                    orgNote,
                     "hr",
                     false
             ));
@@ -1708,7 +1711,10 @@ public class CompanyPageModelAssembler {
         return incident.isComputeIncident() ? "연산장비 장애" : "서비스 장애";
     }
 
-    private CompanyCustomerContractView customerContractView(PlayerCompany company) {
+    private CompanyCustomerContractView customerContractView(
+            PlayerCompany company,
+            CompanyInfrastructureService.InfrastructureSnapshot infrastructure
+    ) {
         var contracts = companyCustomerContractService.contracts(company);
         var contractItems = customerContractItems(contracts);
         var building = contracts.stream()
@@ -1784,7 +1790,7 @@ public class CompanyPageModelAssembler {
                     "갱신 월 이용료 " + moneyText.format(renewalFee),
                     contract.getId(),
                     contract.getSlaViolations() == 0 ? "기존 조건 정상 갱신" : "월 이용료 10% 인하 조건",
-                    customerContractOffers(company),
+                    customerContractOffers(company, infrastructure),
                     contractItems
             );
         }
@@ -1801,7 +1807,7 @@ public class CompanyPageModelAssembler {
                     "월 이용료 " + moneyText.format(contract.getMonthlyFee()),
                     null,
                     "",
-                    customerContractOffers(company),
+                    customerContractOffers(company, infrastructure),
                     contractItems
             );
         }
@@ -1814,9 +1820,32 @@ public class CompanyPageModelAssembler {
                 "",
                 null,
                 "",
-                customerContractOffers(company),
+                customerContractOffers(company, infrastructure),
                 contractItems
         );
+    }
+
+    private CompanyDashboardView.Metric marketShareMetric(
+            PlayerCompany company,
+            CompanyMarketService.MarketSnapshot market
+    ) {
+        long total = market.totalMarketUsers();
+        double demandShare = market.playerMarketShare();
+        if (total > 0L) {
+            double actualShare = company.getPaidUsers() * 100.0 / total;
+            long targetDemand = Math.round(total * demandShare / 100.0);
+            long unserved = Math.max(0L, targetDemand - company.getPaidUsers());
+            if (unserved > 1_000L && demandShare - actualShare >= 0.5) {
+                return metric(
+                        "시장점유율",
+                        String.format("%.2f%%", demandShare),
+                        String.format("수요 기준 · 실가입 %.2f%% (미수용 약 %,d명)", actualShare, unserved),
+                        "warn"
+                );
+            }
+        }
+        return metric("시장점유율", String.format("%.2f%%", demandShare),
+                "전체 시장 " + String.format("%,d명", total), "");
     }
 
     private List<CompanyCustomerContractView.ActiveContract> customerContractItems(
@@ -1874,7 +1903,15 @@ public class CompanyPageModelAssembler {
                 .toList();
     }
 
-    private List<CompanyCustomerContractView.Offer> customerContractOffers(PlayerCompany company) {
+    private List<CompanyCustomerContractView.Offer> customerContractOffers(
+            PlayerCompany company,
+            CompanyInfrastructureService.InfrastructureSnapshot infrastructure
+    ) {
+        long freeCap = infrastructure == null ? Long.MAX_VALUE
+                : Math.max(0L, infrastructure.usableCapacity() - infrastructure.demand());
+        long avgArpu = company.getPaidUsers() > 0L
+                ? company.getMonthlyRecurringRevenue() / company.getPaidUsers()
+                : 0L;
         return companyCustomerContractService.offeredContracts(company).stream()
                 .map(contract -> {
                     boolean available = companyCustomerContractService.canAccept(company, contract);
@@ -1883,6 +1920,17 @@ public class CompanyPageModelAssembler {
                                     > companyWorkforceService.companyMajorWorkSlotLimit(company)
                             ? "회사 주요 업무 슬롯 2개 필요"
                             : "제품 조건 또는 부서 업무 여유 부족";
+                    long contractDemand = contract.getMonthlyFee() / 20_000L;
+                    if (infrastructure != null && contractDemand > freeCap && company.getPaidUsers() > 0L) {
+                        long displaced = Math.min(company.getPaidUsers(), contractDemand - freeCap);
+                        long displacedMrr = Math.multiplyExact(displaced, avgArpu);
+                        long estMaint = contract.getMonthlyFee() * 15L / 100L;
+                        long netDelta = contract.getMonthlyFee() - estMaint - displacedMrr;
+                        String netSign = netDelta >= 0L ? "+" : "-";
+                        reason = reason + " · ⚠️ 연산 여유 부족(기존 유료 약 " + String.format("%,d명", displaced)
+                                + " · MRR -" + moneyText.format(displacedMrr) + " 잠식, 월 순증익 "
+                                + netSign + moneyText.format(Math.abs(netDelta)) + ")";
+                    }
                     return new CompanyCustomerContractView.Offer(
                             contract.getId(),
                             contract.getContractType().getDisplayName(),

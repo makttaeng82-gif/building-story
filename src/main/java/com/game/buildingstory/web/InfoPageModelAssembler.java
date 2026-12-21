@@ -18,10 +18,16 @@ public class InfoPageModelAssembler {
      */
     private final GameService gameService;
     private final SecretaryDisplay secretaryDisplay;
+    private final com.game.buildingstory.service.PlayerCompanyService playerCompanyService;
 
-    public InfoPageModelAssembler(GameService gameService, SecretaryDisplay secretaryDisplay) {
+    public InfoPageModelAssembler(
+            GameService gameService,
+            SecretaryDisplay secretaryDisplay,
+            com.game.buildingstory.service.PlayerCompanyService playerCompanyService
+    ) {
         this.gameService = gameService;
         this.secretaryDisplay = secretaryDisplay;
+        this.playerCompanyService = playerCompanyService;
     }
 
     public void addInfoPageAttributes(Player player, Model model) {
@@ -40,5 +46,6 @@ public class InfoPageModelAssembler {
         gameService.ensureCompanyUnlockSchedule(player);
         model.addAttribute("companyContentUnlocked", gameService.companyContentUnlocked(player));
         model.addAttribute("companyContentStatus", gameService.companyContentStatusText(player));
+        model.addAttribute("headquartersUnlocked", playerCompanyService.company(player).isPresent());
     }
 }

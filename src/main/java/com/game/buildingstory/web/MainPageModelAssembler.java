@@ -94,6 +94,7 @@ public class MainPageModelAssembler {
         boolean cityView = "city".equals(viewMode);
         boolean stockView = "stocks".equals(viewMode);
         boolean companyView = "company".equals(viewMode);
+        boolean headquartersView = "headquarters".equals(viewMode);
         gameService.ensureOffers(player);
         gameService.ensureStockUnlockSchedule(player);
         gameService.ensureCompanyUnlockSchedule(player);
@@ -131,7 +132,7 @@ public class MainPageModelAssembler {
         model.addAttribute("nextCityUnlockSummary", gameService.nextCityUnlockSummary(player));
         model.addAttribute("loans", loans);
         model.addAttribute("records", records);
-        model.addAttribute("totalMonthlyRent", !companyView ? gameService.totalMonthlyRent(player) : 0L);
+        model.addAttribute("totalMonthlyRent", (!companyView && !headquartersView) ? gameService.totalMonthlyRent(player) : 0L);
         model.addAttribute("ownedSecretaries", ownedSecretaries);
         var assignedSecretary = ownedSecretaries.stream()
                 .filter(secretary -> player.getCurrentCity().equals(secretary.getAssignedCity()))
@@ -286,7 +287,12 @@ public class MainPageModelAssembler {
         }
         if (companyView) {
             companyPageModelAssembler.addCompanyPageAttributes(player, model);
+        } else if (headquartersView) {
+            companyPageModelAssembler.addHeadquartersPageAttributes(player, model);
         }
+        boolean hqUnlocked = companyUnlocked && (model.getAttribute("playerCompany") != null
+                || companyPageModelAssembler.hasEstablishedCompany(player));
+        model.addAttribute("headquartersUnlocked", hqUnlocked);
         var cityUnlocks = gameService.cityUnlocks(player);
         var importantScheduleItems = importantSchedule.items(
                 player, stockUnlocked, companyUnlocked, allOwnedBuildings, loans, cityUnlocks);

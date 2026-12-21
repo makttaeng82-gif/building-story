@@ -4905,6 +4905,7 @@ if (document.body.classList.contains("view-company")) {
     const STORAGE_STOCK_HIT_LOG = `buildingStory.phoneStockHitLog.${phonePlayerId}`;
     const STORAGE_PROACTIVE_SENT = `buildingStory.phoneProactiveSent.${phonePlayerId}`;
     const STORAGE_DM_UNREAD = `buildingStory.phoneDmUnread.${phonePlayerId}`;
+    const STORAGE_GROUP_SEEN = `buildingStory.phoneGroupSeen.${phonePlayerId}`;
     const SESSION_PHONE_OPEN = `buildingStory.phoneOpen.${phonePlayerId}`;
     const SESSION_PHONE_APP = `buildingStory.phoneApp.${phonePlayerId}`;
     const SESSION_PENDING_BUILDING_JUMP = `buildingStory.phoneBuildingJump.${phonePlayerId}`;
@@ -6066,7 +6067,14 @@ if (document.body.classList.contains("view-company")) {
         const firstThread = threads[0];
         const groupPreview = firstThread?.querySelector(".company-phone-bubble")?.textContent
             || (currentMembers.length > 0 ? "새 대화를 시작해 보세요." : "아직 초대된 비서가 없습니다.");
-        chatInbox.append(inboxRow("", groupChatTitle, "단체방", groupPreview, "", true));
+        const groupRowEl = inboxRow("", groupChatTitle, "단체방", groupPreview, "", true);
+        if (hasUnreadGroupUrgent()) {
+            const gBadge = document.createElement("em");
+            gBadge.className = "phone-chat-unread-badge";
+            gBadge.textContent = "1";
+            groupRowEl.append(gBadge);
+        }
+        chatInbox.append(groupRowEl);
         currentMembers.forEach((key) => {
             const info = secRoster[key] || { name: key, role: "비서", avatar: `/images/secretaries/${key}.png` };
             const history = readDmHistory(key);
@@ -6151,7 +6159,29 @@ if (document.body.classList.contains("view-company")) {
         setChatHeaderAvatar(null, "💬");
         if (headerTitle) headerTitle.textContent = "문자";
     }
+    function currentGroupUrgentKey() {
+        if (!chatUiReady || currentMembers.length === 0 || !threads[0]) return "";
+        const topic = threads[0].dataset?.phoneThreadTopic
+            || phoneShell.querySelector("[data-phone-topic-label]")?.textContent?.trim()
+            || threads[0].querySelector(".company-phone-topic-pill")?.textContent?.trim()
+            || "";
+        const firstMsg = threads[0].querySelector(".company-phone-bubble")?.textContent?.trim() || "";
+        if (!/🚨|🔥|긴급|비상|장애|포화|병목|위기/.test(topic + " " + firstMsg)) return "";
+        return `${topic}|${firstMsg.slice(0, 48)}`;
+    }
+    function hasUnreadGroupUrgent() {
+        const key = currentGroupUrgentKey();
+        if (!key) return false;
+        try { return window.localStorage.getItem(STORAGE_GROUP_SEEN) !== key; } catch { return false; }
+    }
+    function markGroupUrgentSeen() {
+        const key = currentGroupUrgentKey();
+        if (!key) return;
+        try { window.localStorage.setItem(STORAGE_GROUP_SEEN, key); } catch {}
+        syncPhoneBadgesFn();
+    }
     const openGroupChat = () => {
+        markGroupUrgentSeen();
         chatInbox.hidden = true;
         chatConversation.hidden = false;
         groupPane.hidden = false;
@@ -6708,7 +6738,7 @@ if (document.body.classList.contains("view-company")) {
                 badge.remove();
             }
         };
-        const dmUnreadTotal = totalDmUnreadCount();
+        const dmUnreadTotal = totalDmUnreadCount() + (hasUnreadGroupUrgent() ? 1 : 0);
         setBadge(phoneOpenBtn, unread + dmUnreadTotal);
         setBadge(phoneShell.querySelector('[data-phone-dock-btn="approvals"]'), unread);
         setBadge(phoneShell.querySelector('[data-phone-dock-btn="chat"]'), dmUnreadTotal);

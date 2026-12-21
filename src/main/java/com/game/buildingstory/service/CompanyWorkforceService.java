@@ -40,6 +40,7 @@ public class CompanyWorkforceService {
     private final CompanyGrowthService growthService;
     private final CompanyCashLedgerService cashLedgerService;
     private final CompanySecretaryService secretaryService;
+    private final CompanyHeadquartersService headquartersService;
 
     public CompanyWorkforceService(
             CompanyCoreEmployeeRepository employeeRepository,
@@ -50,7 +51,8 @@ public class CompanyWorkforceService {
             CompanyMonthlySettlementRepository monthlySettlementRepository,
             CompanyGrowthService growthService,
             CompanyCashLedgerService cashLedgerService,
-            CompanySecretaryService secretaryService
+            CompanySecretaryService secretaryService,
+            CompanyHeadquartersService headquartersService
     ) {
         this.employeeRepository = employeeRepository;
         this.departmentRepository = departmentRepository;
@@ -61,6 +63,7 @@ public class CompanyWorkforceService {
         this.growthService = growthService;
         this.cashLedgerService = cashLedgerService;
         this.secretaryService = secretaryService;
+        this.headquartersService = headquartersService;
     }
 
     @Transactional
@@ -782,7 +785,8 @@ public class CompanyWorkforceService {
         };
         return (int) Math.round(organizationCapacity * skillFactor * expertiseFactor * leaderFactor * directiveFactor
                 * secretaryService.chiefEfficiencyMultiplier(company)
-                * company.getOrganizationSystem().getCapacityMultiplier());
+                * company.getOrganizationSystem().getCapacityMultiplier()
+                * headquartersService.departmentEfficiencyMultiplier(company));
     }
 
     @Transactional(readOnly = true)
@@ -894,7 +898,7 @@ public class CompanyWorkforceService {
     }
 
     @Transactional(readOnly = true)
-    public long monthlyPayroll(PlayerCompany company) {
+    public long rawEmployeePayroll(PlayerCompany company) {
         long corePayroll = cachedCompanyEmployees(company).stream()
                 .filter(CompanyCoreEmployee::isActive)
                 .mapToLong(CompanyCoreEmployee::monthlySalary)
@@ -903,8 +907,14 @@ public class CompanyWorkforceService {
                 .mapToLong(department -> (long) department.getGeneralEmployeeCount()
                         * generalMonthlySalary(company, department.getDepartmentType()))
                 .sum();
-        long employeePayroll = Math.addExact(corePayroll, generalPayroll);
-        long benefitsAndOfficeCost = Math.multiplyExact(employeePayroll, 20L) / 100L;
+        return Math.addExact(corePayroll, generalPayroll);
+    }
+
+    @Transactional(readOnly = true)
+    public long monthlyPayroll(PlayerCompany company) {
+        long employeePayroll = rawEmployeePayroll(company);
+        long officePct = headquartersService.officeBenefitPercent(company);
+        long benefitsAndOfficeCost = Math.multiplyExact(employeePayroll, officePct) / 100L;
         return Math.addExact(employeePayroll, benefitsAndOfficeCost);
     }
 
@@ -1046,11 +1056,14 @@ public class CompanyWorkforceService {
 
     private int baseWorkload(PlayerCompany company, CompanyDepartmentType type) {
         return switch (type) {
-            case AI_DEVELOPMENT -> 50 + company.getTechnicalDebt();
+            case AI_DEVELOPMENT -> 50 + company.getTechnicalDebt()
+                    + headquartersService.extraTechDispatchWorkload(company) / 2;
             case SALES_MARKETING -> 65 + (int) Math.min(35, company.getPaidUsers() / 20_000);
-            case SERVICE_OPERATIONS -> 55 + (int) Math.min(45, company.getPaidUsers() / 8_000);
-            case HR_ORGANIZATION -> 35 + Math.min(80, Math.max(0, totalGeneralEmployees(company) - 100) / 8);
-            case STRATEGY_FINANCE -> 30 + company.getGlobalBranchCount() * 12
+            case SERVICE_OPERATIONS -> 55 + (int) Math.min(45, company.getPaidUsers() / 8_000)
+                    + headquartersService.extraTechDispatchWorkload(company) / 2;
+            case HR_ORGANIZATION -> 35 + Math.min(80, Math.max(0, totalGeneralEmployees(company) - 100) / 8)
+                    + headquartersService.extraHrWorkload(company);
+            case STRATEGY_FINANCE -> 30 + headquartersService.extraStrategyFinanceWorkload(company)
                     + company.getSeriesFundingRound() * 8
                     + (int) Math.min(50, company.getPaidUsers() / 50_000);
         };
@@ -1089,6 +1102,7 @@ public class CompanyWorkforceService {
         if (profitableAndGrowing(company)) risk -= 10;
         if (employee.hasActiveRetentionAgreement(company.getPlayer().getElapsedDays())) risk -= 35;
         risk -= hrExpertise(company) / 10;
+        risk -= headquartersService.turnoverReductionPercent(company);
         return Math.max(0, Math.min(100, risk));
     }
 

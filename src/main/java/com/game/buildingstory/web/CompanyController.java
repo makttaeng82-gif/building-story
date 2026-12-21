@@ -866,12 +866,8 @@ public class CompanyController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        if (rejectDuplicateCompanyCommand(session, "global-branch:expand", redirectAttributes)) {
-            return "redirect:/main?view=company";
-        }
-        var result = companyDepartmentActionService.expandGlobalBranch(playerId);
-        redirectAttributes.addFlashAttribute("notice", result.message());
-        return "redirect:/main?view=company";
+        redirectAttributes.addFlashAttribute("notice", "해외 거점 확장은 [사옥] 탭에서 3단계(협상→토지매입→건설)로 진행할 수 있습니다.");
+        return "redirect:/main?view=headquarters";
     }
 
     @PostMapping("/companies/workforce/leader-directive")

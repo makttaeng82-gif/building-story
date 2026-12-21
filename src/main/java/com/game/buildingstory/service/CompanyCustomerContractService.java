@@ -64,6 +64,7 @@ public class CompanyCustomerContractService {
     private final CompanyGrowthService growthService;
     private final CompanyExternalEventService externalEventService;
     private final CompanyListingBenefitService listingBenefitService;
+    private final CompanyHeadquartersService headquartersService;
 
     public CompanyCustomerContractService(
             PlayerRepository playerRepository,
@@ -75,7 +76,8 @@ public class CompanyCustomerContractService {
             CompanyWorkforceService workforceService,
             CompanyGrowthService growthService,
             CompanyExternalEventService externalEventService,
-            CompanyListingBenefitService listingBenefitService
+            CompanyListingBenefitService listingBenefitService,
+            CompanyHeadquartersService headquartersService
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -87,6 +89,7 @@ public class CompanyCustomerContractService {
         this.growthService = growthService;
         this.externalEventService = externalEventService;
         this.listingBenefitService = listingBenefitService;
+        this.headquartersService = headquartersService;
     }
 
     @Transactional
@@ -435,7 +438,8 @@ public class CompanyCustomerContractService {
                 + Math.floorMod(company.getMarketMonthsProcessed(), feeRange);
         long monthlyFee = Math.max(1, Math.round(
                 baseRevenue * feePercent / 100.0
-                        * externalEventService.contractFeeMultiplier(company)));
+                        * externalEventService.contractFeeMultiplier(company)
+                        * headquartersService.b2bPriceMultiplier(company)));
         long constructionFee = Math.multiplyExact(
                 monthlyFee, contractType.getConstructionFeePercent()) / 100;
         long buildCost = constructionFee * 60 / 100;
@@ -506,7 +510,8 @@ public class CompanyCustomerContractService {
 
     @Transactional(readOnly = true)
     public int contractLimit(PlayerCompany company) {
-        return growthService.stage(company).getContractLimit();
+        return growthService.stage(company).getContractLimit()
+                + headquartersService.extraContractLimit(company);
     }
 
     private CompanyCustomerContractType highestAvailableContractType(

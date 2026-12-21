@@ -1234,8 +1234,7 @@ class CompanyPolishEnhancementsTests {
         assertThat(html).contains("company-desk-quickbar");
         assertThat(html).contains("data-company-desk-modal");
         assertThat(html).contains("company-auto-status-pill");
-        assertThat(html).contains("company-branch-next-preview");
-        assertThat(html).contains("전략재무팀 업무량 +12");
+        assertThat(html).contains("company-hq-jump-link");
         assertThat(html).contains("desk:issues");
         assertThat(html).doesNotContain("무사고 0개월차");
         assertThat(html).doesNotContain("해외거점 0곳");

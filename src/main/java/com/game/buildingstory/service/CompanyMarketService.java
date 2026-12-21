@@ -22,13 +22,16 @@ public class CompanyMarketService {
     private final CompanyCompetitorRepository competitorRepository;
     private final CompanyInfrastructureService infrastructureService;
     private final CompanyExternalEventService externalEventService;
+    private final CompanyHeadquartersService headquartersService;
 
     public CompanyMarketService(CompanyCompetitorRepository competitorRepository,
                                 CompanyInfrastructureService infrastructureService,
-                                CompanyExternalEventService externalEventService) {
+                                CompanyExternalEventService externalEventService,
+                                CompanyHeadquartersService headquartersService) {
         this.competitorRepository = competitorRepository;
         this.infrastructureService = infrastructureService;
         this.externalEventService = externalEventService;
+        this.headquartersService = headquartersService;
     }
 
     @Transactional
@@ -83,7 +86,7 @@ public class CompanyMarketService {
                 || "CEO_GLOBAL_BLITZ".equals(company.getActiveAgmMandate())) ? 1.04 : 1.0;
         double marketGrowthRate = marketGrowthRate(company.getTotalMarketUsers(), marketBenchmark)
                 * externalEventService.marketGrowthMultiplier(company, processingMarketMonth)
-                * CompanyDepartmentActionService.globalBranchGrowthMultiplier(company.getGlobalBranchCount())
+                * headquartersService.globalBranchGrowthMultiplier(company)
                 * marketingMarketBoost
                 * pricingGrowthBoost
                 * positioningGrowthBoost
@@ -127,13 +130,14 @@ public class CompanyMarketService {
         double marketingUpsellBoost = Math.max(0.0, company.getMarketingEffect() - 40.0) / 60.0;
         double techUpsellBoost = clamp((relativeTechnology - 1.0) / 0.8, 0.0, 1.0);
         double foundationSynergy = "FOUNDATION_MODEL".equals(company.getStrategicPositioning()) ? 1.35 : 1.0;
+        double hqProBonus = headquartersService.proTargetBonusRatio(company);
         if (growthStage.isProPlanAvailable() && company.getProductCompleteness() >= 40) {
-            targetPro = 0.10 + marketingUpsellBoost * 0.05 + techUpsellBoost * 0.05 * foundationSynergy;
+            targetPro = 0.10 + marketingUpsellBoost * 0.05 + techUpsellBoost * 0.05 * foundationSynergy + hqProBonus;
         }
         if (growthStage.isMaxPlanAvailable()
                 && company.getProductCompleteness() >= 70 && company.getProductStability() >= 75
                 && company.getProductSecurity() >= 70 && relativeTechnology >= 1.0) {
-            targetPro = 0.11 + marketingUpsellBoost * 0.05 + techUpsellBoost * 0.06 * foundationSynergy;
+            targetPro = 0.11 + marketingUpsellBoost * 0.05 + techUpsellBoost * 0.06 * foundationSynergy + hqProBonus;
             targetMax = 0.01 + marketingUpsellBoost * 0.006 + techUpsellBoost * 0.014 * foundationSynergy;
         }
         long currentTotal = Math.max(1, company.getPaidUsers());
@@ -182,7 +186,7 @@ public class CompanyMarketService {
             case "PREMIUM_MARGIN" -> 0.85;
             default -> 1.0;
         };
-        double globalBranchBonus = CompanyDepartmentActionService.globalBranchCompetitivenessMultiplier(company.getGlobalBranchCount());
+        double globalBranchBonus = headquartersService.globalBranchCompetitivenessMultiplier(company);
         double mandateCompBonus = "CEO_RD_SURGE".equals(company.getActiveAgmMandate()) ? 1.03 : 1.0;
         return clamp(base * pricingAppeal * globalBranchBonus * mandateCompBonus, 1.0, 120.0);
     }

@@ -1143,14 +1143,14 @@ html[data-company-theme="light"] body.view-company {
 
 .phone-sec-profiles {
     margin: 0 0 2px; padding: 8px 10px; border-radius: 14px;
-    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--phone-surface-2); border: 1px solid var(--phone-border, rgba(148, 163, 184, 0.24));
     font-size: 10.5px;
 }
-.phone-sec-profiles summary { cursor: pointer; font-weight: 700; color: #e2e8f0; }
+.phone-sec-profiles summary { cursor: pointer; font-weight: 700; color: var(--phone-ink); }
 .phone-sec-profile-list { display: grid; gap: 6px; margin-top: 8px; max-height: 164px; overflow-y: auto; }
 .phone-sec-profile {
     display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 7px;
-    padding: 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.05);
+    padding: 6px; border-radius: 10px; background: var(--phone-surface);
 }
 .phone-sec-profile img { width: 28px; height: 28px; border-radius: 999px; object-fit: cover; }
 .phone-sec-profile > div { display: grid; gap: 1px; min-width: 0; }

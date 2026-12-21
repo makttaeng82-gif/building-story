@@ -42,6 +42,7 @@ import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.service.CompanyDilemmaService;
 import com.game.buildingstory.service.CompanyIpoService;
 import com.game.buildingstory.service.CompanyFoundationEligibilityService;
+import com.game.buildingstory.service.CompanyHeadquartersService;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 
@@ -89,6 +90,7 @@ public class CompanyPageModelAssembler {
     private final OwnedSecretaryRepository ownedSecretaryRepository;
     private final CompanyFoundationEligibilityService foundationEligibilityService;
     private final SecretaryDisplay secretaryDisplay;
+    private final CompanyHeadquartersService companyHeadquartersService;
 
     public CompanyPageModelAssembler(
             GameService gameService,
@@ -118,7 +120,8 @@ public class CompanyPageModelAssembler {
             CompanyCashLedgerService companyCashLedgerService,
             OwnedSecretaryRepository ownedSecretaryRepository,
             CompanyFoundationEligibilityService foundationEligibilityService,
-            SecretaryDisplay secretaryDisplay
+            SecretaryDisplay secretaryDisplay,
+            CompanyHeadquartersService companyHeadquartersService
     ) {
         this.gameService = gameService;
         this.playerCompanyService = playerCompanyService;
@@ -148,6 +151,48 @@ public class CompanyPageModelAssembler {
         this.ownedSecretaryRepository = ownedSecretaryRepository;
         this.foundationEligibilityService = foundationEligibilityService;
         this.secretaryDisplay = secretaryDisplay;
+        this.companyHeadquartersService = companyHeadquartersService;
+    }
+
+    public boolean hasEstablishedCompany(Player player) {
+        return playerCompanyService.company(player).isPresent();
+    }
+
+    public void addHeadquartersPageAttributes(Player player, Model model) {
+        var opt = playerCompanyService.company(player);
+        if (opt.isEmpty()) {
+            model.addAttribute("playerCompany", null);
+            model.addAttribute("headquartersView", null);
+            return;
+        }
+        PlayerCompany company = opt.get();
+        try (var ignored = CompanyReadCache.openScope(player.getId(), company.getId())) {
+            model.addAttribute("playerCompany", company);
+            long rawCloudCost = companyInfrastructureService.rawMonthlyCloudCost(company);
+            long recentAvgRevenue = companySettlementService.budgetSnapshot(company).platformCost() > 0L
+                    ? Math.round(companySettlementService.budgetSnapshot(company).platformCost() * 10_000.0
+                    / Math.max(1, company.getGrowthStage().getPlatformCostPercent() * 100
+                    - companyHeadquartersService.platformDiscountBps(company)))
+                    : company.getMonthlyRecurringRevenue();
+            long rawEmployeePayroll = companyWorkforceService.rawEmployeePayroll(company);
+            long essentialMonthlyCost = companySettlementService.essentialMonthlyCost(company, player);
+            double strategyUtilPct = companyTutorialService.departments(company).stream()
+                    .filter(d -> d.getDepartmentType() == CompanyDepartmentType.STRATEGY_FINANCE)
+                    .mapToDouble(d -> companyWorkforceService.departmentLoad(company, d).utilizationPercent())
+                    .findFirst().orElse(0.0);
+            var hqView = companyHeadquartersService.headquartersView(
+                    company, rawCloudCost, recentAvgRevenue, rawEmployeePayroll, essentialMonthlyCost, strategyUtilPct);
+            model.addAttribute("headquartersView", hqView);
+            model.addAttribute("companyTopMetrics", List.of(
+                    metric("법인 현금", moneyText.format(company.getCorporateCash()),
+                            company.isOperationsSuspended() ? "운영중단 상태" : "사옥 투자 가능 자금",
+                            company.isOperationsSuspended() ? "danger" : ""),
+                    metric("사옥 자산가치", hqView.totalAssetValueText(),
+                            "본사 Lv." + hqView.hqLevel() + " · 해외 " + hqView.operatingBranchCount() + "/4", "good"),
+                    metric("기업 단계", company.getGrowthStage().getDisplayName(),
+                            hqView.globalMarketSummary(), "good")
+            ));
+        }
     }
 
     public void addCompanyPageAttributes(Player player, Model model) {
@@ -256,7 +301,7 @@ public class CompanyPageModelAssembler {
         model.addAttribute("companySeriesFunding",
                 operational ? companyFinanceService.seriesFundingView(company) : null);
         model.addAttribute("companyGlobalExpansion",
-                operational ? companyDepartmentActionService.globalExpansionView(company) : null);
+                operational ? companyHeadquartersService.globalExpansionSummaryView(company) : null);
         model.addAttribute("companyAgm",
                 agmSchedule != null
                         ? companyDepartmentActionService.annualGeneralMeetingView(company, agmSchedule, essentialMonthlyCost)

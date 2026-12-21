@@ -49,6 +49,7 @@ public class GameController {
     private final com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService;
     private final com.game.buildingstory.service.CompanyEventChainService companyEventChainService;
     private final com.game.buildingstory.service.PlayerCompanyService playerCompanyService;
+    private final com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService;
 
     public GameController(
             GameService gameService,
@@ -61,7 +62,8 @@ public class GameController {
             TitleService titleService,
             com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService,
             com.game.buildingstory.service.CompanyEventChainService companyEventChainService,
-            com.game.buildingstory.service.PlayerCompanyService playerCompanyService
+            com.game.buildingstory.service.PlayerCompanyService playerCompanyService,
+            com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService
     ) {
         this.gameService = gameService;
         this.mainPageModelAssembler = mainPageModelAssembler;
@@ -74,6 +76,7 @@ public class GameController {
         this.companyMilestoneService = companyMilestoneService;
         this.companyEventChainService = companyEventChainService;
         this.playerCompanyService = playerCompanyService;
+        this.companyHeadquartersService = companyHeadquartersService;
     }
 
     @GetMapping("/")
@@ -136,7 +139,9 @@ public class GameController {
         gameService.ensureCompanyUnlockSchedule(player);
         String viewMode = "company".equals(view) && gameService.companyContentUnlocked(player)
                 ? "company"
-                : ("stocks".equals(view) && gameService.stockContentUnlocked(player) ? "stocks" : "city");
+                : ("headquarters".equals(view) && playerCompanyService.company(player).isPresent()
+                    ? "headquarters"
+                    : ("stocks".equals(view) && gameService.stockContentUnlocked(player) ? "stocks" : "city"));
         if ("city".equals(viewMode)) {
             String governmentSupportNotice = gameService.enterCurrentCityScreen(playerId);
             if (!governmentSupportNotice.isBlank()) {
@@ -587,6 +592,9 @@ public class GameController {
         }
         if ("company".equals(redirectView)) {
             return "redirect:/main?view=company";
+        }
+        if ("headquarters".equals(redirectView)) {
+            return "redirect:/main?view=headquarters";
         }
         return "redirect:/main";
     }
@@ -1204,6 +1212,49 @@ public class GameController {
                 || building.hasSpecialLeaseOffer(previous) || building.hasSpecialLeaseOffer(today)
                 || building.tenantProtectedDaysLeft(previous) > 0 || building.rentAdjustCooldownDaysLeft(previous) > 0
                 || building.agingStage(previous) != building.agingStage(today));
+    }
+
+    @PostMapping("/company/hq/upgrade")
+    public String startHqUpgrade(HttpSession session, RedirectAttributes redirectAttributes) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var result = companyHeadquartersService.startHqUpgrade(playerId);
+        addNotice(redirectAttributes, result.message());
+        return "redirect:/main?view=headquarters";
+    }
+
+    @PostMapping("/company/hq/branches/{region}/negotiate")
+    public String startBranchNegotiation(
+            @PathVariable String region,
+            @RequestParam String pact,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var result = companyHeadquartersService.startBranchNegotiation(playerId, region, pact);
+        addNotice(redirectAttributes, result.message());
+        return "redirect:/main?view=headquarters";
+    }
+
+    @PostMapping("/company/hq/branches/{region}/build")
+    public String purchaseLandAndBuildBranch(
+            @PathVariable String region,
+            @RequestParam(defaultValue = "false") boolean largePlot,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        var result = companyHeadquartersService.purchaseLandAndStartConstruction(playerId, region, largePlot);
+        addNotice(redirectAttributes, result.message());
+        return "redirect:/main?view=headquarters";
     }
 
     @PostMapping("/events/{eventId}/complete")

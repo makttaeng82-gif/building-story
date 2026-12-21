@@ -51,6 +51,7 @@ public class CompanySettlementService {
     private final CompanyIpoService companyIpoService;
     private final CompanyDilemmaService companyDilemmaService;
     private final CompanyDepartmentActionService companyDepartmentActionService;
+    private final CompanyHeadquartersService companyHeadquartersService;
 
     public CompanySettlementService(
             PlayerRepository playerRepository,
@@ -76,7 +77,8 @@ public class CompanySettlementService {
             CompanyGrowthService companyGrowthService,
             CompanyIpoService companyIpoService,
             CompanyDilemmaService companyDilemmaService,
-            CompanyDepartmentActionService companyDepartmentActionService
+            CompanyDepartmentActionService companyDepartmentActionService,
+            CompanyHeadquartersService companyHeadquartersService
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -102,6 +104,7 @@ public class CompanySettlementService {
         this.companyIpoService = companyIpoService;
         this.companyDilemmaService = companyDilemmaService;
         this.companyDepartmentActionService = companyDepartmentActionService;
+        this.companyHeadquartersService = companyHeadquartersService;
     }
 
     @Transactional
@@ -129,8 +132,11 @@ public class CompanySettlementService {
                 Math.addExact(subscriptionRevenue, shortTermFinancials.revenue()),
                 contractFinancials.revenue());
         long payroll = monthlyPayroll(company);
+        long rawEmployeePayroll = workforceService.rawEmployeePayroll(company);
+        long rawCloudCost = infrastructureService.rawMonthlyCloudCost(company);
         long cloudCost = infrastructureService.monthlyInfrastructureCost(company);
-        long globalBranchCost = CompanyDepartmentActionService.globalBranchMonthlyOperatingCost(company.getGlobalBranchCount());
+        long globalBranchCost = companyHeadquartersService.monthlyFixedOperatingCost(company);
+        long recentAvgRevenue = recentAverageRevenue(company);
         BudgetSnapshot budgets = budgetSnapshot(company);
         long operatingExpenses = Math.addExact(
                 Math.addExact(Math.addExact(payroll, cloudCost), globalBranchCost),
@@ -203,6 +209,7 @@ public class CompanySettlementService {
         var constructionResult = company.isOperationsSuspended()
                 ? new CompanyComputeConstructionService.ConstructionMonthResult(false, false, "")
                 : constructionService.processMonth(company);
+        companyHeadquartersService.processMonth(company, rawCloudCost, recentAvgRevenue, rawEmployeePayroll);
 
         CompanyMonthlySettlement draftSettlement = new CompanyMonthlySettlement(
                 company,
@@ -441,7 +448,7 @@ public class CompanySettlementService {
         long nextMonthInterest = companyFinanceService.prepareMonthlyObligation(company,
                 nextPeriodIndex).interest();
         long maintenanceCost = customerContractService.monthlyMaintenanceCost(company);
-        long globalBranchCost = CompanyDepartmentActionService.globalBranchMonthlyOperatingCost(company.getGlobalBranchCount());
+        long globalBranchCost = companyHeadquartersService.monthlyFixedOperatingCost(company);
         return Math.addExact(Math.addExact(monthlyPayroll(company), cloudCost),
                 Math.addExact(Math.addExact(nextMonthInterest, maintenanceCost), globalBranchCost));
     }
@@ -458,8 +465,9 @@ public class CompanySettlementService {
                     standardDevelopment, company.getDevelopmentBudgetPolicy().getSpendingPercent());
             long marketingCost = percentageCost(
                     standardMarketing, company.getMarketingBudgetPolicy().getSpendingPercent());
-            long platformCost = percentageCost(
-                    averageRevenue, company.getGrowthStage().getPlatformCostPercent());
+            int platformBps = Math.max(0, company.getGrowthStage().getPlatformCostPercent() * 100
+                    - companyHeadquartersService.platformDiscountBps(company));
+            long platformCost = Math.round(averageRevenue * platformBps / 10_000.0);
             return new BudgetSnapshot(
                     standardDevelopment,
                     developmentCost,

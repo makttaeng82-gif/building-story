@@ -51,6 +51,7 @@ public class CompanyFinanceService {
     private final CompanyNewsService newsService;
     private final CompanyListingBenefitService listingBenefitService;
     private final ListedCompanyRepository listedCompanyRepository;
+    private final CompanyHeadquartersService headquartersService;
 
     public CompanyFinanceService(
             PlayerRepository playerRepository,
@@ -67,7 +68,8 @@ public class CompanyFinanceService {
             CompanyNewsService newsService,
             CompanyListingBenefitService listingBenefitService,
             ListedCompanyRepository listedCompanyRepository,
-            MonthlyRecordRepository monthlyRecords
+            MonthlyRecordRepository monthlyRecords,
+            CompanyHeadquartersService headquartersService
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -84,6 +86,7 @@ public class CompanyFinanceService {
         this.listingBenefitService = listingBenefitService;
         this.listedCompanyRepository = listedCompanyRepository;
         this.monthlyRecords = monthlyRecords;
+        this.headquartersService = headquartersService;
     }
 
     @Transactional
@@ -106,8 +109,9 @@ public class CompanyFinanceService {
                 .mapToLong(construction -> construction.getTotalCost() * 60 / 100)
                 .sum();
         long completedProductInvestment = company.getCommercializationAccumulatedCost() * 50 / 100;
+        long hqAndBranchAssetValue = headquartersService.valuationAssetContribution(company);
         long assetValue = Math.max(0, company.getCorporateCash()
-                + completedComputeInvestment + completedProductInvestment - debt);
+                + completedComputeInvestment + completedProductInvestment + hqAndBranchAssetValue - debt);
 
         long annualRecurringRevenue = Math.max(0, report.getRecurringRevenueAtEnd() * 12);
         long annualizedOperatingProfit = annualizedOperatingProfit(recentSettlements);

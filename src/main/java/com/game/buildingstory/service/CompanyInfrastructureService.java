@@ -34,6 +34,7 @@ public class CompanyInfrastructureService {
     private final CompanyServiceIncidentService incidentService;
     private final CompanyCashLedgerService cashLedgerService;
     private final CompanyExternalEventService externalEventService;
+    private final CompanyHeadquartersService headquartersService;
 
     public CompanyInfrastructureService(PlayerRepository playerRepository,
                                         PlayerCompanyRepository companyRepository,
@@ -43,7 +44,8 @@ public class CompanyInfrastructureService {
                                           CompanyCustomerContractService customerContractService,
                                           CompanyServiceIncidentService incidentService,
                                           CompanyCashLedgerService cashLedgerService,
-                                          CompanyExternalEventService externalEventService) {
+                                          CompanyExternalEventService externalEventService,
+                                          CompanyHeadquartersService headquartersService) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
         this.departmentRepository = departmentRepository;
@@ -53,6 +55,7 @@ public class CompanyInfrastructureService {
         this.incidentService = incidentService;
         this.cashLedgerService = cashLedgerService;
         this.externalEventService = externalEventService;
+        this.headquartersService = headquartersService;
     }
 
     @Transactional
@@ -167,12 +170,25 @@ public class CompanyInfrastructureService {
         return new SubscriberCapacity(acceptedNormal, acceptedPro, acceptedMax, true);
     }
 
+    public long rawMonthlyCloudCost(PlayerCompany company) {
+        return rawMonthlyCloudCost(company, company.getCloudPlanType());
+    }
+
+    public long rawMonthlyCloudCost(PlayerCompany company, CompanyCloudPlan plan) {
+        return Math.round(plan.getMonthlyCost() * externalEventService.cloudCostMultiplier(company));
+    }
+
     public long monthlyCloudCost(PlayerCompany company) {
         return monthlyCloudCost(company, company.getCloudPlanType());
     }
 
     public long monthlyCloudCost(PlayerCompany company, CompanyCloudPlan plan) {
-        return Math.round(plan.getMonthlyCost() * externalEventService.cloudCostMultiplier(company));
+        long raw = rawMonthlyCloudCost(company, plan);
+        int discountPct = headquartersService.cloudDiscountPercent(company);
+        if (discountPct <= 0) {
+            return raw;
+        }
+        return raw * (100L - discountPct) / 100L;
     }
 
     public long monthlyInfrastructureCost(PlayerCompany company) {

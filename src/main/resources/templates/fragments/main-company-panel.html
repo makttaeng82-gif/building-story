@@ -557,30 +557,14 @@
                     <section class="company-global-branches"
                              th:if="${companyGlobalExpansion != null}">
                         <header>
-                            <div><span>GLOBAL EXPANSION</span><strong>글로벌 해외 거점 확장</strong></div>
+                            <div><span>HEADQUARTERS &amp; GLOBAL</span><strong>본사 사옥 · 글로벌 해외 거점</strong></div>
                             <small th:text="${companyGlobalExpansion.openedCount + ' / ' + companyGlobalExpansion.maxCount + ' 개설 · 월 운영비 ' + companyGlobalExpansion.monthlyOperatingCostText}">0 / 4 개설</small>
                         </header>
                         <p class="company-control-note" th:text="${companyGlobalExpansion.bonusSummary}">본사 운영 중</p>
                         <div class="company-branch-chips" th:if="${!companyGlobalExpansion.openedNames.isEmpty()}">
                             <span th:each="city : ${companyGlobalExpansion.openedNames}" th:text="${city}">도쿄 지사</span>
                         </div>
-                        <div class="company-branch-next-preview" th:if="${companyGlobalExpansion.openedCount < companyGlobalExpansion.maxCount}">
-                            <strong th:text="${'다음 거점: ' + companyGlobalExpansion.nextCity + ' (' + companyGlobalExpansion.nextRegion + ' · ' + companyGlobalExpansion.nextSpecialty + ')'}">다음 거점</strong>
-                            <small class="company-money-in" th:text="'효과: ' + ${companyGlobalExpansion.nextEffectSummary}">효과</small>
-                            <small class="company-money-out" th:text="'부담: ' + ${companyGlobalExpansion.nextRiskSummary}">부담</small>
-                        </div>
-                        <form method="post" action="/companies/global-branch/expand"
-                              th:if="${companyGlobalExpansion.openedCount < companyGlobalExpansion.maxCount}"
-                              data-company-period="즉시 개설 (영구 보너스)"
-                              data-company-departments="대표실 · 전략재무팀 (업무량 +12)"
-                              th:attr="data-company-cost=${'법인 지출 -' + companyGlobalExpansion.nextCostText + ' (개설비 차감)'},
-                                       data-company-monthly-cost=${'법인 지출 -' + companyGlobalExpansion.nextMonthlyCostText + ' (월 거점 운영비)'},
-                                       data-company-risk=${companyGlobalExpansion.nextRiskSummary},
-                                       data-company-confirm=${companyGlobalExpansion.nextCity + '(' + companyGlobalExpansion.nextSpecialty + ')를 개설합니다. ' + companyGlobalExpansion.nextEffectSummary}">
-                            <button type="submit"
-                                    th:disabled="${!companyGlobalExpansion.canExpand}"
-                                    th:text="${companyGlobalExpansion.canExpand ? companyGlobalExpansion.nextCity + ' 개설 · 지출 -' + companyGlobalExpansion.nextCostText : companyGlobalExpansion.nextCity + ' · ' + companyGlobalExpansion.blockReason}">해외 거점 개설</button>
-                        </form>
+                        <a class="company-hq-jump-link" href="/main?view=headquarters">🏢 사옥 탭에서 본사 증축 · 해외지사 협상/건설 관리 →</a>
                     </section>
                 </div>
                 <div class="company-exec-tab-group" data-company-detail-section="인력·지시">

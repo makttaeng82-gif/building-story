@@ -47,7 +47,7 @@
     <link rel="stylesheet" href="/screen-pet.css?v=care-v1">
     <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=reserved-trade-source-v1">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-reporting.css?v=company-reporting-v3">
-    <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company.css?v=theme-switch-v1">
+    <link rel="stylesheet" th:if="${viewMode == 'company' || viewMode == 'headquarters'}" href="/company.css?v=theme-switch-v1">
     <link rel="stylesheet" th:if="${!importantSchedule.isEmpty()}" href="/important-schedule.css?v=2">
     <link rel="stylesheet" href="/asset-flow.css?v=enter-confirm-v1">
     <link rel="stylesheet" href="/beginner-guide.css?v=2">
@@ -58,7 +58,7 @@
     <link rel="stylesheet" href="/special-lease.css?v=3">
     <link rel="stylesheet" href="/phone.css?v=1">
 </head>
-<body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' ? 'view-company' : 'view-city'))}"
+<body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' || viewMode == 'headquarters' ? 'view-company' : 'view-city'))}"
       th:attr="data-player-paused=${screenPaused},data-elapsed-days=${player.elapsedDays},data-view-mode=${viewMode},
       data-check-achievements=${checkAchievements},data-achievement-player=${player.id},data-shortcut-player=${player.id},data-game-version=${appVersion}">
 <!--
@@ -77,26 +77,26 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                 <strong id="cashValue" class="money" th:attr="data-cash-raw=${player.cash}" th:text="${@moneyText.format(player.cash)}">0원</strong>
                 <small class="status-subline">대출 <b th:text="${@moneyText.format(loanRemainingRepayment)}">0원</b></small>
             </div>
-            <div class="status-card" th:if="${viewMode != 'company'}">
+            <div class="status-card" th:if="${viewMode != 'company' && viewMode != 'headquarters'}">
                 <span>현재 월세 합계</span>
                 <strong id="totalMonthlyRentValue" class="money" th:text="${@moneyText.format(totalMonthlyRent)}">0원</strong>
                 <small class="status-subline">운영비 차감 전</small>
             </div>
-            <div class="status-card" th:if="${viewMode == 'company'}">
+            <div class="status-card" th:if="${viewMode == 'company' || viewMode == 'headquarters'}">
                 <span th:text="${companyTopMetrics[0].label}">기업 지표</span>
                 <strong class="money" data-company-live-cash th:text="${companyTopMetrics[0].value}">0원</strong>
                 <small class="status-subline" th:classappend="${companyTopMetrics[0].tone}" th:text="${companyTopMetrics[0].note}">설명</small>
             </div>
-            <div class="status-card" th:if="${viewMode != 'company'}">
+            <div class="status-card" th:if="${viewMode != 'company' && viewMode != 'headquarters'}">
                 <span>증권 예수금</span>
                 <strong id="securitiesCashValue" class="money" th:text="${@gameService.stockMoneyText(player.securitiesCash)}">0원</strong>
             </div>
-            <div class="status-card" th:if="${viewMode == 'company'}">
+            <div class="status-card" th:if="${viewMode == 'company' || viewMode == 'headquarters'}">
                 <span th:text="${companyTopMetrics[1].label}">기업 지표</span>
                 <strong class="money" th:text="${companyTopMetrics[1].value}">0원</strong>
                 <small class="status-subline" th:classappend="${companyTopMetrics[1].tone}" th:text="${companyTopMetrics[1].note}">설명</small>
             </div>
-            <div class="status-card status-card-job" th:if="${viewMode != 'company' && player.employed}">
+            <div class="status-card status-card-job" th:if="${viewMode != 'company' && viewMode != 'headquarters' && player.employed}">
                 <span>직장</span>
                 <div class="status-job-row">
                     <strong>재직중</strong>
@@ -108,7 +108,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                        th:attr="data-resign-countdown-prefix='퇴사 가능 ',data-resign-target-day=${player.getElapsedDays() + player.daysUntilResignAvailable()}"
                        th:text="'퇴사 가능 D-' + ${player.daysUntilResignAvailable()}">퇴사 가능 D-30</small>
             </div>
-            <div class="status-card" th:if="${viewMode == 'company'}">
+            <div class="status-card" th:if="${viewMode == 'company' || viewMode == 'headquarters'}">
                 <span th:text="${companyTopMetrics[2].label}">기업 지표</span>
                 <strong class="money" th:text="${companyTopMetrics[2].value}">0원</strong>
                 <small class="status-subline" th:classappend="${companyTopMetrics[2].tone}" th:text="${companyTopMetrics[2].note}">설명</small>
@@ -230,6 +230,9 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
     </th:block>
     <th:block th:if="${viewMode == 'company'}">
         <main th:replace="~{fragments/main-company-panel :: companyPanel}"></main>
+    </th:block>
+    <th:block th:if="${viewMode == 'headquarters'}">
+        <main th:replace="~{fragments/main-headquarters-panel :: headquartersPanel}"></main>
     </th:block>
 
     <div class="title-promotion" data-title-promotion

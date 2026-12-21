@@ -202,7 +202,7 @@ public class CompanyReportingService {
                         new Amount("제품개발비", development),
                         new Amount("마케팅비", marketing),
                         new Amount("플랫폼 운영비", platform),
-                        new Amount("해외 거점 운영비", globalBranchCost),
+                        new Amount("사옥 · 해외 거점 운영비", globalBranchCost),
                         new Amount("단기 사업비", projectCost),
                         new Amount("계약 수행비", contractCost),
                         new Amount("장애 대응비", incidentCost)
@@ -219,7 +219,7 @@ public class CompanyReportingService {
         lines.add(line("개발·마케팅비", development + marketing, ""));
         lines.add(line("플랫폼 운영비", platform, ""));
         if (globalBranchCost > 0) {
-            lines.add(line("해외 거점 운영비", globalBranchCost, ""));
+            lines.add(line("사옥 · 해외 거점 운영비", globalBranchCost, ""));
         }
         lines.add(line("사업·계약·장애비", projectCost + contractCost + incidentCost, ""));
         lines.add(line("영업이익", report.getOperatingProfit(),

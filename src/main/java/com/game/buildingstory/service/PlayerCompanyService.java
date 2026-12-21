@@ -40,6 +40,7 @@ public class PlayerCompanyService {
     private final CompanyAccessService companyAccessService;
     private final CompanyFoundationEligibilityService foundationEligibilityService;
     private final CompanyFoundationStoryService companyFoundationStoryService;
+    private final CompanyHeadquartersService companyHeadquartersService;
 
     public PlayerCompanyService(
             PlayerRepository playerRepository,
@@ -51,7 +52,8 @@ public class PlayerCompanyService {
             CompanyCashLedgerService cashLedgerService,
             CompanyAccessService companyAccessService,
             CompanyFoundationEligibilityService foundationEligibilityService,
-            CompanyFoundationStoryService companyFoundationStoryService
+            CompanyFoundationStoryService companyFoundationStoryService,
+            CompanyHeadquartersService companyHeadquartersService
     ) {
         this.playerRepository = playerRepository;
         this.playerCompanyRepository = playerCompanyRepository;
@@ -63,6 +65,7 @@ public class PlayerCompanyService {
         this.companyAccessService = companyAccessService;
         this.foundationEligibilityService = foundationEligibilityService;
         this.companyFoundationStoryService = companyFoundationStoryService;
+        this.companyHeadquartersService = companyHeadquartersService;
     }
 
     @Transactional(readOnly = true)
@@ -111,6 +114,7 @@ public class PlayerCompanyService {
                 player.getElapsedDays()
         );
         playerCompanyRepository.save(company);
+        companyHeadquartersService.ensureInitialized(company);
         cashLedgerService.recordApplied(
                 company, "founding:capital", CompanyCashFlowType.FINANCING, "설립 출자금", investment);
         cashLedgerService.recordApplied(

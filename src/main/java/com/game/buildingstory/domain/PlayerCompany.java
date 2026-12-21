@@ -876,6 +876,11 @@ public class PlayerCompany {
         this.globalBranchCount = getGlobalBranchCount() + 1;
     }
 
+    /** SSOT 해외지사 엔티티 개설 수와 호환용 캐시 필드를 동기화한다. */
+    public void syncGlobalBranchCount(int operatingCount) {
+        this.globalBranchCount = Math.max(0, Math.min(4, operatingCount));
+    }
+
     public String getStrategicPositioning() {
         return strategicPositioning == null || strategicPositioning.isBlank() ? "UNDECIDED" : strategicPositioning;
     }

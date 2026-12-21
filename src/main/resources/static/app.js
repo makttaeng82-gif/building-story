@@ -5716,9 +5716,15 @@ if (document.body.classList.contains("view-company")) {
 
         if (key === "secretary-1") {
             const opsOver = overloadList.find((a) => a.title.includes("서비스운영"));
+            const opsBottleneck = diagSummary.includes("운영팀 병목") || diagSummary.includes("가동률");
+            const opsStatusText = opsOver
+                ? `${opsOver.title}이 올라와 있어 증원 검토가 필요해요.`
+                : (opsBottleneck
+                    ? "서비스운영팀 업무량 과부하는 없지만, 인프라 수용 한도가 포화 직전이라 증원·증설 검토가 필요해요."
+                    : "서비스운영팀 과부하 경보는 없습니다.");
             return {
                 me: "서비스운영 현황이랑 급한 이슈 보고해 줘.",
-                her: `${honorific}, 현재 법인은 정상 가동 중이며 대기 결재는 ${snap.co.approvalsCount}건입니다. ${opsOver ? opsOver.title + "이 올라와 있어 증원 검토가 필요해요." : "서비스운영팀 과부하 경보는 없습니다."}${talkNote}`,
+                her: `${honorific}, 현재 법인은 정상 가동 중이며 대기 결재는 ${snap.co.approvalsCount}건입니다. ${opsStatusText}${talkNote}`,
                 actions: [
                     ...diagAction,
                     { label: "결재 데스크 →", kind: "companyNav", value: "desk:issues" },

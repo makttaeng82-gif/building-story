@@ -1294,7 +1294,10 @@ html[data-company-theme="light"] body.view-headquarters .company-phone-shell sel
 .phone-chat-dm-status.is-ready {
     background: rgba(74, 222, 128, 0.16); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.3);
 }
-.phone-chat-dm-quick { padding-top: 8px; }
+.phone-chat-dm-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-top: 8px;
+}
 .phone-chat-dm-quick button.is-dm-briefing { grid-column: 1 / -1; }
 .phone-chat-dm-quick button:disabled { opacity: 0.55; cursor: default; }
 .phone-dm-actions {

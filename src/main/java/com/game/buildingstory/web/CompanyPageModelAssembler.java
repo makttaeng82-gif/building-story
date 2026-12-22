@@ -788,12 +788,19 @@ public class CompanyPageModelAssembler {
         long latestProfit = latest == null ? 0 : latest.getOperatingProfit();
         long previousRevenue = previous == null ? 0 : previous.getTotalRevenue();
         long previousProfit = previous == null ? 0 : previous.getOperatingProfit();
-        int totalCore = companyTutorialService.departments(company).stream()
-                .mapToInt(department -> companyWorkforceService.employees(company, department.getDepartmentType()).size())
-                .sum();
-        int totalGeneral = companyTutorialService.departments(company).stream()
-                .mapToInt(CompanyDepartment::getGeneralEmployeeCount)
-                .sum();
+        int totalCore = 0;
+        int totalGeneral = 0;
+        long totalMonthlyPayroll = 0L;
+        for (CompanyDepartment department : companyTutorialService.departments(company)) {
+            var coreList = companyWorkforceService.employees(company, department.getDepartmentType());
+            totalCore += coreList.size();
+            totalGeneral += department.getGeneralEmployeeCount();
+            long coreMonthly = coreList.stream().mapToLong(e -> e.getAnnualSalary() / 12L).sum();
+            long generalMonthly = Math.multiplyExact(
+                    (long) department.getGeneralEmployeeCount(),
+                    companyWorkforceService.generalMonthlySalary(company, department.getDepartmentType()));
+            totalMonthlyPayroll += coreMonthly + generalMonthly;
+        }
         int chiefEfficiencyPercent = (int) Math.round(
                 (companySecretaryService.chiefEfficiencyMultiplier(company) - 1.0) * 100);
 
@@ -1123,10 +1130,13 @@ public class CompanyPageModelAssembler {
                                 latestProfit >= 0 ? "good" : "danger"),
                         metric("전체인력", (totalCore + totalGeneral) + "명",
                                 "핵심 " + totalCore + " · 일반 " + totalGeneral
-                                        + " · 총괄 효율 +" + chiefEfficiencyPercent + "%", ""),
+                                        + " · 월 인건비 " + moneyText.format(totalMonthlyPayroll), ""),
                         metric("AI 벤치마크", company.getPrototypeBenchmark() + "점 · " + market.benchmarkRank() + "위",
                                 "경쟁 " + (market.competitors().size() + 1) + "개사 기준", "good"),
-                        metric("유료 이용자", String.format("%,d명", company.getPaidUsers()), "현재값 · 전체 요금제", ""),
+                        metric("유료 이용자", String.format("%,d명", company.getPaidUsers()),
+                                "일반 " + formatPeople(market.normalSubscribers())
+                                        + " · 프로 " + formatPeople(market.proSubscribers())
+                                        + " · 맥스 " + formatPeople(market.maxSubscribers()), ""),
                         metric("시장점유율", String.format("%.2f%%", market.playerMarketShare()),
                                 "전체 유료시장 " + formatPeople(market.totalMarketUsers()), ""),
                         metric("기술부채",
@@ -1345,7 +1355,7 @@ public class CompanyPageModelAssembler {
                 "서비스운영팀 +3명 증원",
                 moneyText.format(opsCost3m) + " (채용+3개월·복리포함)",
                 opsBottlenecked ? "운영한도 영구 확장" : "클라우드 여유 시 병목 예방",
-                opsBottlenecked ? "현재 운영팀이 병목 · 가장 효과적인 우선 해법" : "다음 달 입사 · 영구 한도 증가",
+                opsBottlenecked ? "부서 업무량 여유여도 인원 기반 수용한도(운영팀 한도) 확장에 최우선" : "다음 달 입사 · 영구 한도 증가",
                 "operations:workforce",
                 opsBottlenecked
         ));
@@ -1388,7 +1398,7 @@ public class CompanyPageModelAssembler {
                     "title", "인프라 가동률 " + String.format("%.1f%%", infra.utilizationPercent())
                             + (opsBottleneck ? " (운영팀 병목)" : " (클라우드 병목)"),
                     "detail", capGapText + (opsBottleneck
-                            ? "클라우드보다 서비스운영팀 처리한도가 먼저 막혔습니다. 증원 또는 조직 자동화가 우선입니다."
+                            ? "부서 업무량 '여유'와 별개로, 운영팀 인원 기반 최대 이용자 수용한도(" + String.format("%,d", infra.operationsCapacity()) + ")가 총 용량(" + String.format("%,d", infra.totalCapacity()) + ")보다 작아 병목입니다. 운영팀 증원 또는 조직 자동화로 한도를 늘리세요."
                             : "클라우드/자체 연산망 여유가 부족합니다. 요금제 변경이나 예비용량을 검토하세요."),
                     "actionLabel", opsBottleneck ? "서비스운영팀 증원 →" : "연산인프라 증설 →",
                     "actionTarget", opsBottleneck ? "operations:workforce" : "compute:cloud"
@@ -2326,7 +2336,7 @@ public class CompanyPageModelAssembler {
                 .filter(employee -> !employee.isActive())
                 .count();
         int pendingEmployees = Math.addExact(department.getPendingHireCount(), pendingCoreEmployees);
-        return operation(key, "부서", type.displayName(), description, load.status(), load.tone(), leader,
+        return operation(key, "부서", type.displayName() + " (전문성 : " + expertise + ")", description, load.status(), load.tone(), leader,
                 "핵심 " + employees.size() + " · 일반 " + department.getGeneralEmployeeCount()
                         + " (입사대기 " + pendingEmployees + ")",
                 "업무량 " + load.totalWorkload() + " / " + load.capacity(),
@@ -2367,7 +2377,14 @@ public class CompanyPageModelAssembler {
             case STRATEGY_FINANCE -> "재무 전망 오차 " + effectPercent + "% 감소 · 법인세 "
                     + companySecretaryService.corporateTaxReductionPercent(company) + "% 감면";
         };
-        return secretary(profile.label(), type.displayName(), profile.imagePath(),
+        String shortRole = switch (type) {
+            case AI_DEVELOPMENT -> "AI개발";
+            case SALES_MARKETING -> "영업마케팅";
+            case SERVICE_OPERATIONS -> "서비스운영";
+            case HR_ORGANIZATION -> "인사조직";
+            case STRATEGY_FINANCE -> "전략재무";
+        };
+        return secretary(profile.name() + " · " + shortRole, type.displayName(), profile.imagePath(),
                 companyProficiencyText(owned.get()), effect, companyProficiencyAdvice(owned.get()));
     }
 
@@ -2485,7 +2502,7 @@ public class CompanyPageModelAssembler {
                     "효과 없음", "총괄비서가 기업에 합류하면 전사 조정 효과가 적용됩니다.");
         }
         return secretary(
-                profile.label(),
+                profile.name() + " · 총괄",
                 "대표실·총괄",
                 profile.imagePath(),
                 companyProficiencyText(owned.get()),

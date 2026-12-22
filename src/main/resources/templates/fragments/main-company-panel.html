@@ -274,22 +274,25 @@
             <small th:text="${companyGrowthProgress.maximumStage ? companyGrowthProgress.basisText : companyGrowthProgress.basisText + ' · 조건 충족 ' + companyGrowthProgress.qualifiedQuarters + ' / 2'}">충족 분기</small>
         </header>
         <div th:unless="${companyGrowthProgress.maximumStage}">
-            <span>월 반복매출</span>
+            <span>승급 조건 1 · 월 반복매출</span>
             <b th:text="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}"
                th:title="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}">반복매출</b>
             <i><em th:style="'width:' + ${companyGrowthProgress.recurringRevenuePercent} + '%'"></em></i>
             <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingRecurringRevenue}">남은 매출</small>
-            <button type="button" class="company-inline-nav-btn" data-company-nav-target="core-product">제품·매출 확인</button>
+            <button type="button" class="company-inline-nav-btn" data-company-nav-target="core-product:market">제품·매출 확인</button>
         </div>
         <div th:unless="${companyGrowthProgress.maximumStage}">
-            <span>유료 이용자</span>
+            <span>승급 조건 2 · 유료 이용자</span>
             <b th:text="${companyGrowthProgress.paidUsers} + ' / ' + ${companyGrowthProgress.requiredPaidUsers}"
                th:title="${companyGrowthProgress.paidUsers} + ' / ' + ${companyGrowthProgress.requiredPaidUsers}">유료 이용자</b>
             <i><em th:style="'width:' + ${companyGrowthProgress.paidUsersPercent} + '%'"></em></i>
             <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingPaidUsers}">남은 이용자</small>
-            <button type="button" class="company-inline-nav-btn" data-company-nav-target="sales">영업·마케팅 확인</button>
+            <button type="button" class="company-inline-nav-btn" data-company-nav-target="sales:work">영업·마케팅 확인</button>
         </div>
-        <p th:text="${companyGrowthProgress.unlockText}" th:title="${companyGrowthProgress.unlockText}">다음 단계 개방 기능</p>
+        <div class="company-growth-unlock">
+            <span th:text="${companyGrowthProgress.maximumStage ? '최종 단계 혜택' : companyGrowthProgress.nextStage + ' 승급 시 해금 혜택'}">승급 시 해금 혜택</span>
+            <p th:text="${companyGrowthProgress.unlockText}" th:title="${companyGrowthProgress.unlockText}">다음 단계 개방 기능</p>
+        </div>
     </section>
 
     <section class="company-secretary-strip"
@@ -749,7 +752,7 @@
                                           th:classappend="${workforce.autonomousMode ? ' is-on' : ' is-off'}"
                                           th:text="${workforce.autonomousMode ? '● ON · 자동 집행 중' : '○ OFF · 직접 지시'}">○ OFF</span>
                                 </div>
-                                <small th:text="${workforce.autonomousMode ? '매월 안전 현금선(총지출·필수비·100억 중 최댓값 × 3) 초과 시 전역 긴급도 순으로 전사 월 최대 2건 자동 집행합니다' : '직접 지시 모드 · 켜면 매월 안전 현금선 초과 시 전역 긴급도 순으로 전사 월 최대 2건 자동 집행합니다'}">자율 운영 안내</small>
+                                <small th:text="${workforce.autonomousMode ? '[적용 범위] 매월 1일 안전 현금선(총지출·필수비·100억 중 최댓값 × 3) 초과 시 이 부서의 월간 고유업무만 자동 집행합니다(전사 월 최대 2건 · 채용·클라우드·공사·계약 제외)' : '직접 지시 모드 · 켜면 매월 1일 안전 현금선 초과 시 이 부서의 월간 고유업무만 전역 긴급도 순으로 자동 집행합니다(전사 월 최대 2건 · 채용·클라우드·공사·계약 제외)'}">자율 운영 안내</small>
                             </div>
                             <form method="post" action="/companies/departments/autonomous"
                                   data-company-period="매월 정산 시 적용 (전사 월 최대 2건)"
@@ -960,7 +963,8 @@
                             <form method="post" action="/companies/organization/automatic-hiring">
                                 <button type="submit"
                                         th:disabled="${playerCompany.operationsSuspended || !companyOrganization.automaticHiringAvailable}"
-                                        th:text="${companyOrganization.automaticHiringEnabled ? '자동채용 중지' : '자동채용 사용'}">
+                                        th:title="${!companyOrganization.automaticHiringAvailable ? '채용·급여 시스템 이상 구축 후 활성화' : ''}"
+                                        th:text="${companyOrganization.automaticHiringEnabled ? '자동채용 중지' : (companyOrganization.automaticHiringAvailable ? '자동채용 사용' : '🔒 자동채용 (시스템 필요)')}">
                                     자동채용 사용
                                 </button>
                             </form>
@@ -970,12 +974,14 @@
                                   data-company-monthly-cost="잔여 70% 월 분할 납부">
                                 <button class="secondary" type="submit"
                                         th:disabled="${!companyOrganization.nextAvailable}"
-                                        th:text="${companyOrganization.upgradeInProgress ? '구축 진행 중' : companyOrganization.nextName}">
+                                        th:title="${!companyOrganization.nextAvailable ? companyOrganization.nextRequirement : ''}"
+                                        th:text="${companyOrganization.upgradeInProgress ? '구축 진행 중' : (companyOrganization.nextAvailable ? companyOrganization.nextName + ' 구축' : '🔒 ' + companyOrganization.nextName)}">
                                     다음 단계 구축
                                 </button>
                             </form>
                         </div>
-                        <small th:text="${companyOrganization.nextRequirement + ' · 구축비 ' + companyOrganization.nextCost}">
+                        <small class="company-org-req-note"
+                               th:text="${(!companyOrganization.automaticHiringAvailable ? '· 자동채용: 채용·급여 시스템 구축 후 활성화  ' : '') + '· 다음 단계(' + companyOrganization.nextName + '): ' + companyOrganization.nextRequirement + ' · 구축비 ' + companyOrganization.nextCost}">
                             다음 단계 조건
                         </small>
                         <div class="company-transfer-box">
@@ -1692,18 +1698,22 @@
                     </section>
                     <section class="company-infrastructure-control" data-company-detail-section="인프라" th:if="${item.key == 'compute' and companyInfrastructure != null}">
                         <header><div><span>CAPACITY CONTROL</span><strong>연산 인프라 운용</strong></div><small th:classappend="${companyInfrastructure.tone}" th:text="${companyInfrastructure.status}">상태</small></header>
+                        <div class="company-infra-guide">
+                            <p><b>외부 클라우드 vs 자체 연산망</b> · <b>외부 클라우드</b>는 초기 공사 없이 월 요금만 내고 다음 달부터 바로 용량을 바꾸는 임대 서버, <b>자체 연산망(IDC)</b>은 초기 공사비·기간이 들지만 완공 후 낮은 월 운영비로 영구 용량을 확보하는 사내 설비입니다.</p>
+                            <p><b>운영팀 한도 &amp; 실제 처리한도</b> · <b>운영팀 한도</b>는 서비스운영팀 인원·조직단계가 감당 가능한 최대 이용자 수(부서 업무량 '여유'와는 별개)이며, <b>실제 처리한도</b> = <b>min(총 처리용량, 운영팀 한도)</b>로 둘 중 작은 쪽이 병목이 됩니다.</p>
+                        </div>
                         <dl>
-                            <div><dt>외부 클라우드</dt><dd th:text="${companyInfrastructure.planName}">스타터</dd></div>
+                            <div><dt>외부 클라우드 (임대)</dt><dd th:text="${companyInfrastructure.planName}">스타터</dd></div>
                             <div><dt>변경 예약</dt><dd th:text="${companyInfrastructure.pendingPlanName}">없음</dd></div>
                             <div><dt>클라우드 한도</dt><dd th:text="${companyInfrastructure.cloudCapacity}">0</dd></div>
-                            <div><dt>자체 연산망</dt><dd th:text="${companyInfrastructure.ownNetworkName}">미보유</dd></div>
+                            <div><dt>자체 연산망 (사내)</dt><dd th:text="${companyInfrastructure.ownNetworkName}">미보유</dd></div>
                             <div><dt>자체망 한도</dt><dd th:text="${companyInfrastructure.ownCapacity}">0</dd></div>
                             <div><dt>자체망 월 운영비</dt><dd th:text="${companyInfrastructure.ownMonthlyCost}">0원</dd></div>
                             <div><dt>영구 처리한도</dt><dd th:text="${companyInfrastructure.permanentCapacity}">0</dd></div>
                             <div><dt>긴급 예비용량</dt><dd th:text="${companyInfrastructure.reserveCapacity}">0</dd></div>
-                            <div><dt>총 처리용량</dt><dd th:text="${companyInfrastructure.totalCapacity}">0</dd></div>
-                            <div><dt>운영팀 한도</dt><dd th:text="${companyInfrastructure.operationsCapacity}">0</dd></div>
-                            <div><dt>실제 처리한도</dt><dd th:text="${companyInfrastructure.usableCapacity}">0</dd></div>
+                            <div><dt>총 처리용량 (클라우드+자체+예비)</dt><dd th:text="${companyInfrastructure.totalCapacity}">0</dd></div>
+                            <div><dt>운영팀 한도 (인원 수용)</dt><dd th:text="${companyInfrastructure.operationsCapacity}">0</dd></div>
+                            <div><dt>실제 처리한도 (min 용량·운영)</dt><dd th:text="${companyInfrastructure.usableCapacity}">0</dd></div>
                             <div><dt>처리수요</dt><dd th:text="${companyInfrastructure.demand}">0</dd></div>
                             <div><dt>가동률</dt><dd th:classappend="${companyInfrastructure.tone}" th:text="${companyInfrastructure.utilization}">0%</dd></div>
                         </dl>

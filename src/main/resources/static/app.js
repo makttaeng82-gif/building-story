@@ -3102,6 +3102,10 @@ function setupCompanyDashboard() {
                 focusTarget = targetDetail.querySelector("[data-cloud-plan-form]") || targetDetail.querySelector(".company-infrastructure-control");
             } else if (subSection === "reserve") {
                 focusTarget = targetDetail.querySelector(".company-reserve-capacity") || targetDetail.querySelector(".company-infrastructure-control");
+            } else if (subSection === "market") {
+                focusTarget = targetDetail.querySelector(".company-market-detail");
+            } else if (subSection === "product") {
+                focusTarget = targetDetail.querySelector(".company-product-project:not(.company-budget-policy)");
             } else if (subSection === "incident" || titleText.includes("장애") || titleText.includes("인시던트")) {
                 focusTarget = targetDetail.querySelector(".company-incident-summary") || targetDetail.querySelector(".company-incident-control");
             } else if (subSection === "agm" || titleText.includes("주주총회") || titleText.includes("주총")) {

@@ -347,19 +347,23 @@ public class CompanyOrganizationService {
         int employees = workforceService.totalEmployees(company);
         int hr = workforceService.departmentExpertise(company, CompanyDepartmentType.HR_ORGANIZATION);
         if (employees < target.getRequiredEmployees() || hr < target.getRequiredHrExpertise()) {
-            return new Requirement(false,
-                    "직원 " + target.getRequiredEmployees() + "명 · 인사 전문성 "
-                            + target.getRequiredHrExpertise() + " 필요");
+            String empPart = "직원 " + employees + "/" + target.getRequiredEmployees() + "명"
+                    + (employees >= target.getRequiredEmployees() ? " ✔" : " (부족 " + (target.getRequiredEmployees() - employees) + "명)");
+            String hrPart = "인사 전문성 " + hr + "/" + target.getRequiredHrExpertise()
+                    + (hr >= target.getRequiredHrExpertise() ? " ✔" : " (부족 " + (target.getRequiredHrExpertise() - hr) + ")");
+            return new Requirement(false, empPart + " · " + hrPart);
         }
         if (target.requiresStrategyFinance()
                 && depts.stream().noneMatch(d -> d.getDepartmentType() == CompanyDepartmentType.STRATEGY_FINANCE)) {
             return new Requirement(false, "전략재무팀 설립 필요");
         }
         int requiredStrategy = target.requiredStrategyExpertise();
-        if (requiredStrategy > 0
-                && workforceService.departmentExpertise(
-                        company, CompanyDepartmentType.STRATEGY_FINANCE) < requiredStrategy) {
-            return new Requirement(false, "전략재무 전문성 " + requiredStrategy + " 필요");
+        if (requiredStrategy > 0) {
+            int fin = workforceService.departmentExpertise(company, CompanyDepartmentType.STRATEGY_FINANCE);
+            if (fin < requiredStrategy) {
+                return new Requirement(false, "전략재무 전문성 " + fin + "/" + requiredStrategy
+                        + " (부족 " + (requiredStrategy - fin) + ")");
+            }
         }
         return new Requirement(true, "구축 가능");
     }

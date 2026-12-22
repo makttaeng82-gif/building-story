@@ -921,7 +921,7 @@
                             <form method="post" action="/companies/departments/actions"
                                   th:each="act : ${deptActions}"
                                   class="company-dept-action-card"
-                                  th:attr="data-company-confirm=${act.title} + ' · ' + ${act.effectSummary},data-company-cost=${'법인 지출 -' + act.costText}"
+                                  th:attr="data-company-dept-action-key=${act.key},data-company-confirm=${act.title} + ' · ' + ${act.effectSummary},data-company-cost=${'법인 지출 -' + act.costText}"
                                   data-company-period="즉시 반영 (월 1회)"
                                   data-company-monthly-cost="월 고정비 변동 없음">
                                 <input type="hidden" name="actionKey" th:value="${act.key}">
@@ -1578,9 +1578,13 @@
                                     <div><dt>납기</dt><dd th:text="${offer.deadline}">6개월</dd></div>
                                 </dl>
                                 <small class="company-contract-risk" th:text="${offer.risk}">계약 위험</small>
+                                <p class="company-contract-capacity-warn"
+                                   th:if="${offer.capacityWarning != null and !offer.capacityWarning.isEmpty()}"
+                                   th:text="${offer.capacityWarning}">연산 여유 부족 안내</p>
                                 <div class="company-offer-actions">
                                     <form method="post" action="/companies/contracts/customer"
                                           data-company-departments="AI개발팀 · 서비스운영팀"
+                                          data-company-slots="회사 주요 업무 2슬롯 (AI개발팀 1 + 서비스운영팀 1)"
                                           th:attr="data-company-period=${offer.deadline + ' 구축 · ' + offer.duration + ' 계약'},
                                                    data-company-cost=${'즉시 지출 없음 (구축 완료 시 고객 지급 +' + offer.constructionFee + ')'},
                                                    data-company-monthly-cost=${'운영 시 매월 수익 +' + offer.monthlyFee + ' 입금'},
@@ -1588,7 +1592,7 @@
                                         <input type="hidden" name="contractId" th:value="${offer.id}">
                                         <button type="submit"
                                                 th:disabled="${playerCompany.operationsSuspended || !offer.available}"
-                                                th:text="${offer.available ? offer.type + ' 수락' : offer.availabilityReason}">계약 수락</button>
+                                                th:text="${offer.available ? offer.type + ' 수락 (슬롯 2개)' : offer.availabilityReason}">계약 수락</button>
                                     </form>
                                     <form method="post" action="/companies/contracts/customer/reject">
                                         <input type="hidden" name="contractId" th:value="${offer.id}">

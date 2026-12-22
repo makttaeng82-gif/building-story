@@ -3057,7 +3057,7 @@ function setupCompanyDashboard() {
                 return;
             }
         }
-        const [targetKey, subSection] = rawTargetKey.split(":");
+        const [targetKey, subSection, focusHint] = rawTargetKey.split(":");
         if (!availableKeys.has(targetKey)) {
             if (targetKey === "finance") {
                 navigateToCompanyTarget("department:STRATEGY_FINANCE", titleText);
@@ -3075,7 +3075,34 @@ function setupCompanyDashboard() {
             const targetDetail = detailViews.find((view) => view.dataset.companyDetailKey === targetKey);
             if (!targetDetail) return;
             let focusTarget = null;
-            if (subSection === "incident" || titleText.includes("장애") || titleText.includes("인시던트")) {
+            if (subSection === "work") {
+                const workSection = targetDetail.querySelector(".company-dept-actions");
+                if (workSection && focusHint) {
+                    const cards = [...workSection.querySelectorAll(".company-dept-action-card")];
+                    const matchCard = cards.find((card) => {
+                        const k = (card.dataset.companyDeptActionKey || "").toLowerCase();
+                        const t = (card.querySelector("strong")?.textContent || "");
+                        if (focusHint === "incident-drill") return k.includes("drill") || k.includes("incident") || t.includes("장애 모의훈련");
+                        if (focusHint === "tech-debt") return k.includes("debt") || t.includes("기술부채");
+                        return k.includes(focusHint.toLowerCase());
+                    });
+                    focusTarget = matchCard || workSection;
+                } else {
+                    focusTarget = workSection;
+                }
+            } else if (subSection === "workforce") {
+                focusTarget = targetDetail.querySelector(".company-workforce-control");
+            } else if (subSection === "core") {
+                focusTarget = targetDetail.querySelector(".company-core-talent");
+            } else if (subSection === "org") {
+                focusTarget = targetDetail.querySelector(".company-organization-control:not(.company-finance-control)");
+            } else if (subSection === "finance") {
+                focusTarget = targetDetail.querySelector(".company-finance-control");
+            } else if (subSection === "cloud") {
+                focusTarget = targetDetail.querySelector("[data-cloud-plan-form]") || targetDetail.querySelector(".company-infrastructure-control");
+            } else if (subSection === "reserve") {
+                focusTarget = targetDetail.querySelector(".company-reserve-capacity") || targetDetail.querySelector(".company-infrastructure-control");
+            } else if (subSection === "incident" || titleText.includes("장애") || titleText.includes("인시던트")) {
                 focusTarget = targetDetail.querySelector(".company-incident-summary") || targetDetail.querySelector(".company-incident-control");
             } else if (subSection === "agm" || titleText.includes("주주총회") || titleText.includes("주총")) {
                 focusTarget = targetDetail.querySelector(".company-agm-panel");
@@ -3232,28 +3259,7 @@ function setupCompanyDashboard() {
     executiveCommandButtons.forEach((button) => {
         button.addEventListener("click", () => {
             const targetKey = button.dataset.companyExecutiveCommandTarget;
-            const targetDetail = detailViews.find((view) => view.dataset.companyDetailKey === targetKey);
-            if (!targetDetail) {
-                navigateToCompanyTarget(targetKey);
-                return;
-            }
-            selectCompanyItem(targetKey);
-            window.requestAnimationFrame(() => {
-                const firstCommand = targetDetail.querySelector('form button[type="submit"]:not(:disabled)');
-                if (firstCommand) {
-                    revealActionSection(firstCommand);
-                    const card = firstCommand.closest("section, article") || firstCommand;
-                    window.requestAnimationFrame(() => {
-                        card.scrollIntoView({ block: "center", behavior: "smooth" });
-                        pulseFocusElement(card);
-                        firstCommand.focus({ preventScroll: true });
-                    });
-                    return;
-                }
-                targetDetail.scrollTo({ top: 0, behavior: "smooth" });
-                pulseFocusElement(targetDetail);
-                targetDetail.focus({ preventScroll: true });
-            });
+            navigateToCompanyTarget(targetKey, button.textContent || "");
         });
     });
     actionButton?.addEventListener("click", () => {
@@ -3587,6 +3593,7 @@ function setupCompanyCommandConfirmation() {
     const costText = dialog.querySelector("[data-company-command-cost]");
     const monthlyCostText = dialog.querySelector("[data-company-command-monthly-cost]");
     const departmentsText = dialog.querySelector("[data-company-command-departments]");
+    const slotsText = dialog.querySelector("[data-company-command-slots]");
     const riskText = dialog.querySelector("[data-company-command-risk]");
     const confirmButton = dialog.querySelector("[data-company-command-confirm]");
     const cancelButtons = dialog.querySelectorAll("[data-company-command-cancel]");
@@ -3624,6 +3631,25 @@ function setupCompanyCommandConfirmation() {
         applyMoneyTone(costText, resolvedCost);
         applyMoneyTone(monthlyCostText, resolvedMonthly);
         departmentsText.textContent = pick("companyDepartments") || "해당 부서";
+        if (slotsText) {
+            const explicitSlot = pick("companySlots");
+            if (explicitSlot) {
+                slotsText.textContent = explicitSlot;
+            } else {
+                const act = form.getAttribute("action") || "";
+                if (act.startsWith("/companies/projects/product")) {
+                    slotsText.textContent = "회사 주요 업무 1슬롯 (AI개발팀 1슬롯)";
+                } else if (act.startsWith("/companies/projects/short-term")) {
+                    slotsText.textContent = "회사 주요 업무 1슬롯 (영업마케팅팀 1슬롯)";
+                } else if (act.startsWith("/companies/contracts/customer") && !act.includes("/reject") && !act.includes("/decline") && !act.includes("/renew")) {
+                    slotsText.textContent = "회사 주요 업무 2슬롯 (AI개발팀 1 + 서비스운영팀 1)";
+                } else if (act.startsWith("/companies/incidents/response")) {
+                    slotsText.textContent = "회사 주요 업무 2슬롯 (AI개발팀 1 + 서비스운영팀 1)";
+                } else {
+                    slotsText.textContent = "슬롯 미사용";
+                }
+            }
+        }
         riskText.textContent = pick("companyRisk") || message;
     };
 

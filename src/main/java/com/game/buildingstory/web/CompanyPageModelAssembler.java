@@ -841,7 +841,7 @@ public class CompanyPageModelAssembler {
                 operation("projects", "사업", "단기 프로젝트", "시장 기회를 활용하는 3개월 수익 사업",
                         activeShortTermProject.isPresent() ? "수행 중"
                                 : earningShortTermProject.isPresent() ? "수익 정산"
-                                : offeredShortTermProjects > 0 ? "제안 도착" : "후보 대기",
+                                : offeredShortTermProjects > 0 ? "제안 도착" : "제안 없음",
                         activeShortTermProject.isPresent() || offeredShortTermProjects > 0 ? "warn"
                                 : earningShortTermProject.isPresent() ? "good" : "muted",
                         "영업마케팅팀", "초기 동시 1건",
@@ -865,7 +865,7 @@ public class CompanyPageModelAssembler {
                         buildingCustomerContract.isPresent() ? "구축 중"
                                 : !renewalCustomerContracts.isEmpty() ? "갱신 결정"
                                 : offeredCustomerContracts > 0 ? "제안 도착"
-                                : !activeCustomerContracts.isEmpty() ? "계약 운영" : "후보 대기",
+                                : !activeCustomerContracts.isEmpty() ? "계약 운영" : "제안 없음",
                         buildingCustomerContract.isPresent() || offeredCustomerContracts > 0
                                 || !renewalCustomerContracts.isEmpty() ? "warn"
                                 : !activeCustomerContracts.isEmpty() ? "good" : "muted",
@@ -1318,7 +1318,7 @@ public class CompanyPageModelAssembler {
                     moneyText.format(delta3m) + " (3개월 차액)",
                     "+" + String.format("%,d", effGain) + (effGain == 0L ? " (운영팀 병목)" : ""),
                     effGain > 0L ? "다음 월 정산부터 영구 적용" : "운영팀 증원/자동화 선행 필요",
-                    "compute",
+                    "compute:cloud",
                     !opsBottlenecked && effGain > 0L
             ));
         }
@@ -1332,7 +1332,7 @@ public class CompanyPageModelAssembler {
                     moneyText.format(reserve10.cost()) + " (30일 단기)",
                     "+" + String.format("%,d", reserve10.effectiveIncrease()),
                     reserve10.effectiveIncrease() > 0L ? "즉시 적용 · 30일 후 만료" : "운영팀 한도 병목으로 즉시 효과 0",
-                    "compute",
+                    "compute:reserve",
                     false
             ));
         }
@@ -1346,7 +1346,7 @@ public class CompanyPageModelAssembler {
                 moneyText.format(opsCost3m) + " (채용+3개월·복리포함)",
                 opsBottlenecked ? "운영한도 영구 확장" : "클라우드 여유 시 병목 예방",
                 opsBottlenecked ? "현재 운영팀이 병목 · 가장 효과적인 우선 해법" : "다음 달 입사 · 영구 한도 증가",
-                "operations",
+                "operations:workforce",
                 opsBottlenecked
         ));
 
@@ -1362,7 +1362,7 @@ public class CompanyPageModelAssembler {
                     "구축비 " + moneyText.format(nextOrg.getConstructionCost()) + " (일시/분할)",
                     "운영팀 한도 배수 대폭 확장",
                     orgNote,
-                    "hr",
+                    "hr:org",
                     false
             ));
         }
@@ -1378,15 +1378,20 @@ public class CompanyPageModelAssembler {
         List<Map<String, String>> items = new java.util.ArrayList<>();
         if (infra != null && infra.utilizationPercent() >= 85.0) {
             boolean opsBottleneck = infra.totalCapacity() >= infra.operationsCapacity();
+            long deficit = Math.max(0L, infra.demand() - infra.usableCapacity());
+            long headroom = Math.max(0L, infra.usableCapacity() - infra.demand());
+            String capGapText = deficit > 0L
+                    ? String.format("수요 %,d / 실제 한도 %,d (부족 %,d) · ", infra.demand(), infra.usableCapacity(), deficit)
+                    : String.format("수요 %,d / 실제 한도 %,d (여유 %,d) · ", infra.demand(), infra.usableCapacity(), headroom);
             items.add(Map.of(
                     "tone", infra.utilizationPercent() > 100.0 ? "danger" : "warn",
                     "title", "인프라 가동률 " + String.format("%.1f%%", infra.utilizationPercent())
                             + (opsBottleneck ? " (운영팀 병목)" : " (클라우드 병목)"),
-                    "detail", opsBottleneck
+                    "detail", capGapText + (opsBottleneck
                             ? "클라우드보다 서비스운영팀 처리한도가 먼저 막혔습니다. 증원 또는 조직 자동화가 우선입니다."
-                            : "클라우드/자체 연산망 여유가 부족합니다. 요금제 변경이나 예비용량을 검토하세요.",
+                            : "클라우드/자체 연산망 여유가 부족합니다. 요금제 변경이나 예비용량을 검토하세요."),
                     "actionLabel", opsBottleneck ? "서비스운영팀 증원 →" : "연산인프라 증설 →",
-                    "actionTarget", opsBottleneck ? "operations" : "compute"
+                    "actionTarget", opsBottleneck ? "operations:workforce" : "compute:cloud"
             ));
         }
         if (essentialMonthlyCost > 0L) {
@@ -1397,7 +1402,7 @@ public class CompanyPageModelAssembler {
                         "title", "법인 현금 런웨이 약 " + runwayMonths + "개월",
                         "detail", "월 필수 지출(" + moneyText.format(essentialMonthlyCost) + ") 대비 현금 여유가 짧습니다. 투자·회사채·유상증자를 검토하세요.",
                         "actionLabel", "전략재무 자금조달 →",
-                        "actionTarget", "finance"
+                        "actionTarget", "finance:finance"
                 ));
             }
         }
@@ -1418,7 +1423,7 @@ public class CompanyPageModelAssembler {
                                 "title", entry.getKey().displayName() + " 과부하 " + Math.round(entry.getValue().utilizationPercent()) + "%",
                                 "detail", "업무 가동률 100% 초과 시 프로젝트 속도와 직원 이탈 위험이 악화됩니다.",
                                 "actionLabel", entry.getKey().displayName() + " 인력 보기 →",
-                                "actionTarget", dk
+                                "actionTarget", dk + ":workforce"
                         ));
                     });
         }
@@ -1427,8 +1432,8 @@ public class CompanyPageModelAssembler {
                     "tone", "warn",
                     "title", "기술부채 " + company.getTechnicalDebt() + " 누적",
                     "detail", "장애 확률과 개발 효율에 부담을 줍니다. 기술부채 스프린트나 품질 우선 방침을 권장합니다.",
-                    "actionLabel", "AI개발팀 이동 →",
-                    "actionTarget", "development"
+                    "actionLabel", "기술부채 스프린트 이동 →",
+                    "actionTarget", "development:work:tech-debt"
             ));
         }
         if (company.getProductStability() < 70 || company.getProductSecurity() < 70) {
@@ -1436,8 +1441,8 @@ public class CompanyPageModelAssembler {
                     "tone", "danger",
                     "title", "안정성 " + company.getProductStability() + " / 보안성 " + company.getProductSecurity() + " 주의",
                     "detail", "중대 장애 및 고객계약 SLA 위반 위험 구간입니다. 장애 모의훈련을 권장합니다.",
-                    "actionLabel", "서비스운영팀 이동 →",
-                    "actionTarget", "operations"
+                    "actionLabel", "장애 모의훈련 이동 →",
+                    "actionTarget", "operations:work:incident-drill"
             ));
         }
         boolean hasAlerts = !items.isEmpty();
@@ -1921,15 +1926,24 @@ public class CompanyPageModelAssembler {
                             ? "회사 주요 업무 슬롯 2개 필요"
                             : "제품 조건 또는 부서 업무 여유 부족";
                     long contractDemand = contract.getMonthlyFee() / 20_000L;
-                    if (infrastructure != null && contractDemand > freeCap && company.getPaidUsers() > 0L) {
-                        long displaced = Math.min(company.getPaidUsers(), contractDemand - freeCap);
-                        long displacedMrr = Math.multiplyExact(displaced, avgArpu);
-                        long estMaint = contract.getMonthlyFee() * 15L / 100L;
-                        long netDelta = contract.getMonthlyFee() - estMaint - displacedMrr;
-                        String netSign = netDelta >= 0L ? "+" : "-";
-                        reason = reason + " · ⚠️ 연산 여유 부족(기존 유료 약 " + String.format("%,d명", displaced)
-                                + " · MRR -" + moneyText.format(displacedMrr) + " 잠식, 월 순증익 "
-                                + netSign + moneyText.format(Math.abs(netDelta)) + ")";
+                    String capacityWarning = "";
+                    if (infrastructure != null && contractDemand > freeCap) {
+                        long shortfall = contractDemand - freeCap;
+                        if (company.getPaidUsers() > 0L) {
+                            long displaced = Math.min(company.getPaidUsers(), shortfall);
+                            long displacedMrr = Math.multiplyExact(displaced, avgArpu);
+                            long estMaint = contract.getMonthlyFee() * 15L / 100L;
+                            long netDelta = contract.getMonthlyFee() - estMaint - displacedMrr;
+                            String netSign = netDelta >= 0L ? "+" : "-";
+                            capacityWarning = String.format(
+                                    "⚠️ 연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d) · 기존 유료 약 %,d명(MRR -%s) 잠식 → 예상 월 순증익 %s%s",
+                                    contractDemand, freeCap, shortfall, displaced,
+                                    moneyText.format(displacedMrr), netSign, moneyText.format(Math.abs(netDelta)));
+                        } else {
+                            capacityWarning = String.format(
+                                    "⚠️ 연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d)",
+                                    contractDemand, freeCap, shortfall);
+                        }
                     }
                     return new CompanyCustomerContractView.Offer(
                             contract.getId(),
@@ -1949,7 +1963,8 @@ public class CompanyPageModelAssembler {
                             Math.max(0, contract.getExpiresMarketMonth()
                                     - company.getMarketMonthsProcessed()) + "개월 남음",
                             available,
-                            reason
+                            reason,
+                            capacityWarning
                     );
                 })
                 .toList();

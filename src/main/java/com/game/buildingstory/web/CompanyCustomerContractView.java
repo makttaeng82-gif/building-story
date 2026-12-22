@@ -39,7 +39,26 @@ public record CompanyCustomerContractView(
             String risk,
             String expiresText,
             boolean available,
-            String availabilityReason
+            String availabilityReason,
+            String capacityWarning
     ) {
+        public Offer(
+                long id,
+                String type,
+                String clientName,
+                String projectName,
+                String requirements,
+                String constructionFee,
+                String monthlyFee,
+                String duration,
+                String deadline,
+                String risk,
+                String expiresText,
+                boolean available,
+                String availabilityReason
+        ) {
+            this(id, type, clientName, projectName, requirements, constructionFee, monthlyFee,
+                    duration, deadline, risk, expiresText, available, availabilityReason, "");
+        }
     }
 }

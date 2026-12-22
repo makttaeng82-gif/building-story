@@ -216,7 +216,9 @@
 }
 
 .help-modal-topic-btn {
+    flex-shrink: 0;
     width: 100%;
+    height: auto;
     min-height: 36px;
     padding: 8px 11px;
     border: 1px solid transparent;
@@ -226,9 +228,19 @@
     font-size: 13px;
     font-weight: 700;
     text-align: left;
-    line-height: 1.35;
+    line-height: 1.38;
+    white-space: normal;
+    word-break: keep-all;
     box-shadow: none;
     cursor: pointer;
+}
+
+.help-modal-mark {
+    background: rgba(250, 204, 21, 0.34);
+    color: #fef08a;
+    padding: 0 2px;
+    border-radius: 3px;
+    font-weight: 800;
 }
 
 .help-modal-topic-btn:hover {

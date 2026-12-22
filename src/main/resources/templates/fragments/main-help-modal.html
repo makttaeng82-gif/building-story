@@ -5,6 +5,7 @@
         class="help-modal-dialog"
         id="help-modal-dialog"
         data-help-modal-dialog
+        th:attr="data-help-sec-names=${player != null ? #strings.listJoin(@secretaryDisplay.all(player).![key() + '=' + name()], '|') : ''}"
         aria-labelledby="help-modal-title">
     <div class="help-modal-shell">
         <header class="help-modal-header">

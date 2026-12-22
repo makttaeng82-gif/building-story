@@ -561,6 +561,59 @@ export function setupHelpModal({ onStartTutorial, syncGamePauseState }) {
     const tutorialBtn = dialog.querySelector("[data-help-start-tutorial]");
     const beginnerGuideBtn = dialog.querySelector("[data-help-open-beginner-guide]");
 
+    const secNameByKey = {};
+    (dialog.dataset.helpSecNames || "").split("|").forEach((pair) => {
+        const idx = pair.indexOf("=");
+        if (idx > 0) {
+            secNameByKey[pair.slice(0, idx).trim()] = pair.slice(idx + 1).trim();
+        }
+    });
+    const secDefaults = [
+        ["secretary-1", "설아름"],
+        ["secretary-2", "설하은"],
+        ["secretary-3", "이다은"],
+        ["secretary-4", "한아리"],
+        ["secretary-5", "김채린"],
+        ["secretary-6", "신수아"]
+    ];
+    function applyCustomSecretaryNames(text) {
+        let out = String(text || "");
+        secDefaults.forEach(([key, defName]) => {
+            const custom = secNameByKey[key];
+            if (custom && custom !== defName) {
+                out = out.split(defName).join(custom);
+            }
+        });
+        return out;
+    }
+
+    function appendHighlightedText(parent, rawText, query) {
+        const text = applyCustomSecretaryNames(rawText);
+        const q = (query || "").trim();
+        if (!q) {
+            parent.append(document.createTextNode(text));
+            return;
+        }
+        const lowerText = text.toLowerCase();
+        const lowerQ = q.toLowerCase();
+        let pos = 0;
+        let hit = lowerText.indexOf(lowerQ, pos);
+        while (hit !== -1) {
+            if (hit > pos) {
+                parent.append(document.createTextNode(text.slice(pos, hit)));
+            }
+            const mark = document.createElement("mark");
+            mark.className = "help-modal-mark";
+            mark.textContent = text.slice(hit, hit + q.length);
+            parent.append(mark);
+            pos = hit + q.length;
+            hit = lowerText.indexOf(lowerQ, pos);
+        }
+        if (pos < text.length) {
+            parent.append(document.createTextNode(text.slice(pos)));
+        }
+    }
+
     let activeCategoryId = HELP_CATEGORIES[0].id;
     let activeTopicId = HELP_CATEGORIES[0].topics[0].id;
     let searchQuery = "";
@@ -575,12 +628,12 @@ export function setupHelpModal({ onStartTutorial, syncGamePauseState }) {
         const q = searchQuery.trim().toLowerCase();
         if (q) {
             return allTopicsWithCategory().filter((topic) => {
-                const haystack = [
-                    topic.categoryLabel,
+                // 분류명(categoryLabel)은 제외하고 실제 제목·요약·내용에 포함된 항목만 검색한다.
+                const haystack = applyCustomSecretaryNames([
                     topic.title,
                     topic.summary,
                     ...(topic.points || []).flat()
-                ].join(" ").toLowerCase();
+                ].join(" ")).toLowerCase();
                 return haystack.includes(q);
             });
         }
@@ -617,10 +670,10 @@ export function setupHelpModal({ onStartTutorial, syncGamePauseState }) {
         kicker.textContent = topic.categoryLabel;
 
         const heading = document.createElement("h3");
-        heading.textContent = topic.title;
+        appendHighlightedText(heading, topic.title, searchQuery);
 
         const para = document.createElement("p");
-        para.textContent = topic.summary;
+        appendHighlightedText(para, topic.summary, searchQuery);
 
         const nodes = [kicker, heading, para];
         if (topic.points && topic.points.length > 0) {
@@ -629,9 +682,9 @@ export function setupHelpModal({ onStartTutorial, syncGamePauseState }) {
             topic.points.forEach(([label, text]) => {
                 const li = document.createElement("li");
                 const strong = document.createElement("strong");
-                strong.textContent = label;
+                appendHighlightedText(strong, label, searchQuery);
                 const span = document.createElement("span");
-                span.textContent = text;
+                appendHighlightedText(span, text, searchQuery);
                 li.append(strong, span);
                 list.append(li);
             });
@@ -664,9 +717,10 @@ export function setupHelpModal({ onStartTutorial, syncGamePauseState }) {
                 const catTag = document.createElement("span");
                 catTag.className = "help-modal-topic-cat";
                 catTag.textContent = topic.categoryLabel;
-                btn.append(catTag, document.createTextNode(topic.title));
+                btn.append(catTag);
+                appendHighlightedText(btn, topic.title, searchQuery);
             } else {
-                btn.textContent = topic.title;
+                appendHighlightedText(btn, topic.title, "");
             }
             btn.addEventListener("click", () => {
                 activeTopicId = topic.id;

@@ -251,6 +251,14 @@ public class CompanyProductProjectService {
     }
 
     @Transactional(readOnly = true)
+    public boolean canStart(PlayerCompany company) {
+        return !company.isOperationsSuspended()
+                && activeProject(company).isEmpty()
+                && workforceService.canReserveMajorWork(
+                        company, CompanyDepartmentType.AI_DEVELOPMENT, availableMonthlyWork(company));
+    }
+
+    @Transactional(readOnly = true)
     public ProjectEligibility eligibility(PlayerCompany company, CompanyProductImprovementType type) {
         if (type != CompanyProductImprovementType.NEXT_GENERATION_MODEL) {
             return new ProjectEligibility(true, "착수 가능");

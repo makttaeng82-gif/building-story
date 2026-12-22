@@ -30,7 +30,16 @@
 </div>
 <p class="cg-note" th:if="${!#strings.isEmpty(p.note)}" th:text="${p.note}">참고</p>
 </div>
-<p class="cg-clear" th:if="${companyGuidance.primary == null}">급한 문제가 없습니다. 제품 개선이나 사업 확장을 진행하세요.</p>
+<div class="cg-main" th:if="${companyNextStep != null}">
+<div class="cg-head">
+<span class="cg-kicker">지금 할 일</span>
+<h2 th:text="${companyNextStep.title}">할 일</h2>
+<p class="cg-reason" th:text="${companyNextStep.text}">이유</p>
+</div>
+<div class="cg-acts"><div class="cg-act is-nav">
+<button type="button" class="cg-btn is-primary" th:attr="data-company-nav-target=${companyNextStep.target}" th:text="${companyNextStep.buttonLabel}">이동</button>
+</div></div>
+</div>
 <div class="cg-flow" th:with="f=${companyGuidance.flow}" aria-label="이용자 흐름">
 <div class="cg-fstep"><span>가입 희망</span><b th:text="${#numbers.formatInteger(f.wantedUsers, 0, 'COMMA')} + '명'">0명</b></div>
 <i class="cg-arr" aria-hidden="true">→</i>

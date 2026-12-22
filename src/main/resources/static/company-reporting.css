@@ -717,9 +717,12 @@
     padding: 9px 12px;
     border: 1px solid rgba(245, 166, 35, .35);
     background: rgba(245, 166, 35, .08);
-    color: var(--company-amber);
-    font-size: 11px;
+    color: var(--company-text);
+    font-size: 13px;
+    word-break: keep-all;
 }
+
+.company-tutorial-notice[hidden] { display: none; }
 
 .company-tutorial-notice button {
     flex: 0 0 auto;
@@ -728,7 +731,7 @@
     border: 1px solid rgba(245, 184, 75, 0.65);
     background: rgba(245, 184, 75, 0.12);
     color: var(--company-orange);
-    font-size: 10px;
+    font-size: 12px;
     box-shadow: none;
 }
 

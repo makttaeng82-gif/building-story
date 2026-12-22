@@ -13,7 +13,7 @@ import { setupScreenPet } from "./screen-pet.js?v=12";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-reply";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=9";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
-import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=1";
+import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=1";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=1";
 
@@ -1325,9 +1325,9 @@ function setupCompanyInformationDialog(kind) {
                 return;
             }
             const completesCompanyTutorial = kind === "report"
-                && detailKey === "1"
                 && document.querySelector("[data-company-tutorial-notice]");
-            if ((button.classList.contains("unread") || completesCompanyTutorial) && button.dataset.companyReadUrl) {
+            const wasUnread = button.classList.contains("unread");
+            if ((wasUnread || completesCompanyTutorial) && button.dataset.companyReadUrl) {
                 fetch(button.dataset.companyReadUrl, { method: "POST" })
                     .then((response) => response.json())
                     .then((result) => {
@@ -1335,13 +1335,13 @@ function setupCompanyInformationDialog(kind) {
                             button.classList.remove("unread");
                             button.querySelector(".company-new-mark")?.remove();
                             const unreadCount = document.querySelector(`[data-company-unread-count="${kind}"]`);
-                            if (unreadCount) {
+                            if (unreadCount && wasUnread) {
                                 const currentCount = Number(unreadCount.textContent.replace(/[^0-9]/g, "")) || 0;
                                 const nextCount = Math.max(0, currentCount - 1);
                                 unreadCount.textContent = `미확인 ${nextCount}`;
                                 unreadCount.hidden = nextCount === 0;
                             }
-                            if (kind === "report" && detailKey === "1") {
+                            if (kind === "report") {
                                 document.querySelector("[data-company-tutorial-notice]")?.remove();
                             }
                         }
@@ -3290,7 +3290,7 @@ function setupCompanyDashboard() {
     });
     const tutorialReportButton = dashboard.querySelector("[data-company-open-first-report]");
     tutorialReportButton?.addEventListener("click", () => {
-        dashboard.querySelector('[data-company-report-open="1"]')?.click();
+        dashboard.querySelector("[data-company-report-open]")?.click();
     });
 
     const budgetPolicy = dashboard.querySelector("[data-company-budget-policy]");

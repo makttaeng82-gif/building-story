@@ -15,6 +15,7 @@ import com.game.buildingstory.domain.CompanyCustomerContractStatus;
 import com.game.buildingstory.domain.CompanyGrowthStage;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.PlayerCompanyService;
+import com.game.buildingstory.service.CompanyNextStepService;
 import com.game.buildingstory.service.CompanyTutorialService;
 import com.game.buildingstory.service.CompanySettlementService;
 import com.game.buildingstory.service.CompanyWorkforceService;
@@ -68,6 +69,7 @@ public class CompanyPageModelAssembler {
     private final PlayerCompanyService playerCompanyService;
     private final MoneyText moneyText;
     private final CompanyTutorialService companyTutorialService;
+    private final CompanyNextStepService companyNextStepService;
     private final CompanySettlementService companySettlementService;
     private final CompanyWorkforceService companyWorkforceService;
     private final CompanyMarketService companyMarketService;
@@ -100,6 +102,7 @@ public class CompanyPageModelAssembler {
             PlayerCompanyService playerCompanyService,
             MoneyText moneyText,
             CompanyTutorialService companyTutorialService,
+            CompanyNextStepService companyNextStepService,
             CompanySettlementService companySettlementService,
             CompanyWorkforceService companyWorkforceService,
             CompanyMarketService companyMarketService,
@@ -131,6 +134,7 @@ public class CompanyPageModelAssembler {
         this.playerCompanyService = playerCompanyService;
         this.moneyText = moneyText;
         this.companyTutorialService = companyTutorialService;
+        this.companyNextStepService = companyNextStepService;
         this.companySettlementService = companySettlementService;
         this.companyWorkforceService = companyWorkforceService;
         this.companyMarketService = companyMarketService;
@@ -322,14 +326,13 @@ public class CompanyPageModelAssembler {
         model.addAttribute("companyMarketingBudgetPolicies", CompanyMarketingBudgetPolicy.values());
         model.addAttribute("companyBudget",
                 operational ? companySettlementService.budgetSnapshot(company) : null);
-        model.addAttribute("companyTutorialNotice", tutorialNotice(company));
-        model.addAttribute("companyTutorialReportAction",
-                operational && company.getTutorialStage() == CompanyTutorialStage.FIRST_SETTLEMENT);
+        long quarterlyReportCount = operational ? companySettlementService.quarterlyReportCount(company) : 0;
+        model.addAttribute("companyTutorialNotice", tutorialNotice(company, quarterlyReportCount));
+        model.addAttribute("companyTutorialReportAction", quarterlyReportCount > 0);
         var companyOrganizationView = operational ? companyOrganizationService.view(company) : null;
         model.addAttribute("companyOrganization", companyOrganizationView);
         model.addAttribute("companyLatestSettlement", monthlySettlements.isEmpty() ? null : monthlySettlements.getFirst());
-        model.addAttribute("companyQuarterlyReportCount",
-                operational ? companySettlementService.quarterlyReportCount(company) : 0);
+        model.addAttribute("companyQuarterlyReportCount", quarterlyReportCount);
         model.addAttribute("companyFinance",
                 financeView);
         model.addAttribute("companyIpo",
@@ -395,6 +398,8 @@ public class CompanyPageModelAssembler {
                     essentialMonthlyCost, companyServiceIncidentService.activeIncident(company).isPresent(),
                     activeDilemma != null);
             model.addAttribute("companyGuidance", guidance);
+            model.addAttribute("companyNextStep",
+                    guidance.primary() == null ? companyNextStepService.nextStep(company) : null);
             var settlementResult = CompanySettlementResultView.from(company, recentSettlements, departments, moneyText);
             model.addAttribute("companySettlementResult", settlementResult);
             model.addAttribute("companyPromotion", company.getUnseenPromotionStage() == null ? null
@@ -1568,12 +1573,16 @@ public class CompanyPageModelAssembler {
         );
     }
 
-    private String tutorialNotice(PlayerCompany company) {
-        return switch (company.getTutorialStage()) {
-            case LAUNCHED -> "첫 월 결산을 기다리는 중";
-            case FIRST_SETTLEMENT -> "첫 분기보고서를 열람하면 기업 튜토리얼 완료";
-            default -> "";
-        };
+    /** 첫 정산 결과와 첫 분기 보고만 한 번씩 알린다. 나머지 안내는 "지금 할 일"이 맡는다. */
+    private String tutorialNotice(PlayerCompany company, long quarterlyReportCount) {
+        if (company.getTutorialStage() != CompanyTutorialStage.FIRST_SETTLEMENT) {
+            return "";
+        }
+        if (quarterlyReportCount > 0) {
+            return "분기 보고가 나왔습니다. 석 달 동안의 성과를 확인하세요.";
+        }
+        return company.getMarketMonthsProcessed() == 1
+                ? "첫 정산 결과가 나왔습니다. 얼마를 벌고 썼는지 확인하세요." : "";
     }
 
     private String recentProductResult(PlayerCompany company) {

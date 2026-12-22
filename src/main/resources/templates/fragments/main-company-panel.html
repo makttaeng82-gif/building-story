@@ -214,8 +214,9 @@
            th:if="${companyTutorialNotice != ''}" aria-live="polite">
         <span th:text="${companyTutorialNotice}">첫 결산 안내</span>
         <button type="button" data-company-open-first-report th:if="${companyTutorialReportAction}">
-            경영 보고 열기
+            분기 보고 열기
         </button>
+        <button type="button" data-company-open-settlement th:unless="${companyTutorialReportAction}">정산 결과 보기</button>
     </aside>
     <section class="company-panel company-suspended-resume-banner"
              data-company-resume-panel
@@ -1441,25 +1442,25 @@
                         </div>
                         <div class="company-product-options" th:unless="${companyProductProject.active}">
                             <article th:each="option : ${companyProductProject.options}">
-                                <div><strong th:text="${option.name}">개선안</strong><span th:text="${option.expectedMonths}">기간</span></div>
-                                <p><b th:text="${option.result}">효과</b><small><span th:text="${option.work} + ' · ' + ${option.risk}">작업량과 위험</span><em th:unless="${option.available}" th:text="' · ' + ${option.availabilityReason}">잠금 사유</em></small></p>
-                                <form method="post" action="/companies/projects/product"
-                                      data-company-cost="별도 비용 없음 · 월 연구개발비 내 진행"
-                                      data-company-departments="AI개발팀"
-                                      th:attr="data-company-period=${option.expectedMonths},
-                                               data-company-risk=${option.risk}">
-                                    <input type="hidden" name="type" th:value="${option.value}">
-                                    <label class="company-product-direction" th:if="${option.requiresDirection}">
-                                        <span>개발 방향</span>
-                                        <select name="direction">
-                                            <option th:each="direction : ${companyProductProject.directions}" th:value="${direction.value}"
-                                                    th:text="${direction.name}" th:title="${direction.description}">균형 개발</option>
-                                        </select>
-                                    </label>
-                                    <input th:unless="${option.requiresDirection}" type="hidden" name="direction" value="BALANCED">
-                                    <button type="submit" th:disabled="${playerCompany.operationsSuspended || !option.available}">개선 시작</button>
-                                </form>
-                            </article>
+<div><strong th:text="${option.name}">개선안</strong><span th:text="${option.expectedMonths}">기간</span></div>
+<p><b th:text="${option.result}">효과</b><small><span th:text="${option.work} + ' · ' + ${option.risk}">작업량과 위험</span><em th:unless="${option.available}" th:text="' · ' + ${option.availabilityReason}">잠금 사유</em></small></p>
+<form method="post" action="/companies/projects/product"
+data-company-cost="별도 비용 없음 · 월 연구개발비 내 진행"
+data-company-departments="AI개발팀"
+th:attr="data-company-period=${option.expectedMonths},
+data-company-risk=${option.risk}">
+<input type="hidden" name="type" th:value="${option.value}">
+<label class="company-product-direction" th:if="${option.requiresDirection}">
+<span>개발 방향</span>
+<select name="direction">
+<option th:each="direction : ${companyProductProject.directions}" th:value="${direction.value}"
+th:text="${direction.name}" th:title="${direction.description}">균형 개발</option>
+</select>
+</label>
+<input th:unless="${option.requiresDirection}" type="hidden" name="direction" value="BALANCED">
+<button type="submit" th:disabled="${playerCompany.operationsSuspended || !option.available}">개선 시작</button>
+</form>
+</article>
                         </div>
                         <p class="company-product-project-note" th:if="${companyRecentProductResult != ''}"
                            th:text="'최근 결과 · ' + ${companyRecentProductResult}">최근 결과</p>

@@ -432,8 +432,8 @@ public class PlayerCompany {
         }
     }
 
-    public boolean completeTutorialAfterFirstQuarterRead(int quarterSequence) {
-        if (getTutorialStage() != CompanyTutorialStage.FIRST_SETTLEMENT || quarterSequence != 1) {
+    public boolean completeTutorialAfterQuarterRead() {
+        if (getTutorialStage() != CompanyTutorialStage.FIRST_SETTLEMENT) {
             return false;
         }
         tutorialStage = CompanyTutorialStage.COMPLETED;

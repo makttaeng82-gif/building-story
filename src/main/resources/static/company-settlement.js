@@ -186,7 +186,22 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
         newBadge.hidden = !isNew;
     }
 
+    // 첫 정산 안내는 결과를 한 번 보면 사라진다.
+    const openButton = document.querySelector("[data-company-open-settlement]");
+    const notice = openButton?.closest("[data-company-tutorial-notice]");
+    if (notice) {
+        notice.hidden = !isNew;
+    }
+    openButton?.addEventListener("click", () => {
+        bar.open = true;
+        bar.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+        bar.querySelector("summary")?.focus();
+    });
+
     const markSeen = () => {
+        if (notice) {
+            notice.hidden = true;
+        }
         if (key) {
             writeLocal(seenKeyName(), key);
         }

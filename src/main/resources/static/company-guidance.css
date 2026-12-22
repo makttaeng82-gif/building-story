@@ -243,12 +243,6 @@
     color: var(--company-muted);
 }
 
-.cg-clear {
-    margin: 0;
-    font-size: 13px;
-    color: var(--company-text);
-}
-
 .cg-others {
     border-top: 1px solid var(--company-line-soft);
     padding-top: 8px;

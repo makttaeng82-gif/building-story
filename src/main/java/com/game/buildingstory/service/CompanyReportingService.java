@@ -155,7 +155,7 @@ public class CompanyReportingService {
         return quarterlyRepository.findByCompanyAndQuarterSequence(company, (int) quarterSequence)
                 .map(report -> {
                     report.markRead();
-                    company.completeTutorialAfterFirstQuarterRead(report.getQuarterSequence());
+                    company.completeTutorialAfterQuarterRead();
                     return true;
                 })
                 .orElse(false);

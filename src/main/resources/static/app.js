@@ -5763,12 +5763,15 @@ if (document.body.classList.contains("view-company")) {
 
         if (key === "secretary-1") {
             const opsOver = overloadList.find((a) => a.title.includes("서비스운영"));
-            const opsBottleneck = diagAppliesHere && (diagSummary.includes("운영팀 병목") || diagSummary.includes("가동률") || diagSummary.includes("클라우드"));
+            const opsTeamBottleneck = diagAppliesHere && diagSummary.includes("운영팀 병목");
+            const cloudBottleneck = diagAppliesHere && !opsTeamBottleneck && (diagSummary.includes("클라우드") || diagSummary.includes("가동률"));
             const opsStatusText = opsOver
                 ? `${opsOver.title}이 올라와 있어 증원 검토가 필요해요.`
-                : (opsBottleneck
-                    ? "서비스운영팀 업무량 과부하는 없지만, 인프라 수용 한도가 포화 직전이라 증원·증설 검토가 필요해요."
-                    : "서비스운영팀 과부하·인프라 병목 경보 없이 안정적입니다.");
+                : (opsTeamBottleneck
+                    ? "서비스운영팀 업무량 과부하는 없지만, 운영팀 처리한도가 막혀 증원이나 조직 자동화 승급이 먼저 필요해요."
+                    : (cloudBottleneck
+                        ? "서비스운영팀 업무량 과부하는 없지만, 클라우드 수용 한도가 포화 직전이라 상위 플랜이나 자체망 증설이 필요해요."
+                        : "서비스운영팀 과부하·인프라 병목 경보 없이 안정적입니다."));
             const urgentText = urgentCnt > 0 ? `긴급 대기 결재는 ${urgentCnt}건입니다.` : "긴급 대기 결재는 없습니다.";
             return {
                 me: "서비스운영 현황이랑 급한 이슈 보고해 줘.",

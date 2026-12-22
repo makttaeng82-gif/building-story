@@ -1975,35 +1975,41 @@ public class CompanyPhoneService {
                             msg(fKey, fRole, "사장님, " + dMsg + " 폰 [회사] 앱에서 창업 준비 진행률을 언제든 확인하실 수 있어요 🚀", "13:40", av, nm))));
         }
 
-        // 5) 주식 · 대출 · 공모주 공통 브리핑 (반드시 실제 보유 비서가 자기 직책으로 발언)
+        // 5) 주식 · 대출 · 공모주 공통 브리핑 (실제 해금/보유 상황에 맞는 스레드만 추가)
         OwnedSecretary lead = !assigned.isEmpty() ? assigned.get(0) : hired.get(0);
         OwnedSecretary sub = assigned.size() > 1 ? assigned.get(1) : (hired.size() > 1 ? hired.get(1) : null);
         String leadKey = lead.getSecretaryKey(), leadRole = secRoleLabel(leadKey, lead);
         String leadCity = lead.getAssignedCity() != null && !lead.getAssignedCity().isBlank() ? lead.getAssignedCity() : p.getCurrentCity();
 
-        rich.add(new ChatThread("📈 주식시장 · 분산투자 수다", sub != null
-                ? List.of(
-                        msg(sub.getSecretaryKey(), secRoleLabel(sub.getSecretaryKey(), sub),
-                                in.stockUnlocked() ? "오늘 주식시장 변동성이 꽤 크네요! 부동산 월세 여유분으로 우량주 분할매수 노려볼 만해요 👀" : "조금만 더 성장하시면 주식시장도 열리겠어요! 부동산 월세 기반 탄탄히 깔아두시죠 📈", "14:10", av, nm),
-                        msg(leadKey, leadRole,
-                                leadCity + " 월세 수익으로 현금흐름 지켜두고, 주식 속보는 알림함 [주식] 탭에서 챙기면 딱 좋습니다 ✨", "14:12", av, nm))
-                : List.of(
-                        msg(leadKey, leadRole,
-                                in.stockUnlocked() ? "사장님, " + leadCity + " 관리하면서 주식시장 속보도 함께 체크해 두고 있습니다! 공모주나 급락 반등 기회는 알림함 [주식] 탭을 봐주세요 📈"
-                                        : "사장님, " + leadCity + " 부동산 수익을 착실히 쌓으시면서 주식시장 개방 조건도 함께 노려보시죠! 📈", "14:10", av, nm))));
+        if (in.stockUnlocked()) {
+            rich.add(new ChatThread("📈 주식시장 · 분산투자 수다", sub != null
+                    ? List.of(
+                            msg(sub.getSecretaryKey(), secRoleLabel(sub.getSecretaryKey(), sub),
+                                    "오늘 주식시장 변동성이 꽤 크네요! 부동산 월세 여유분으로 우량주 분할매수 노려볼 만해요 👀", "14:10", av, nm),
+                            msg(leadKey, leadRole,
+                                    leadCity + " 월세 수익으로 현금흐름 지켜두고, 주식 속보는 알림함 [주식] 탭에서 챙기면 딱 좋습니다 ✨", "14:12", av, nm))
+                    : List.of(
+                            msg(leadKey, leadRole,
+                                    "사장님, " + leadCity + " 관리하면서 주식시장 속보도 함께 체크해 두고 있습니다! 공모주나 급락 반등 기회는 알림함 [주식] 탭을 봐주세요 📈", "14:10", av, nm))));
+        }
 
-        rich.add(new ChatThread("🏦 대출 · 레버리지 전략", sub != null
-                ? List.of(
-                        msg(leadKey, leadRole, leadCity + " 쪽 매물 보면서 대출 한도랑 월세 수익률 비교해 봤는데, 안전마진 남는 구간이 보이더라고요 🏦", "15:20", av, nm),
-                        msg(sub.getSecretaryKey(), secRoleLabel(sub.getSecretaryKey(), sub),
-                                "맞아요, 월세 합계가 대출 이자보다 넉넉하게 남도록 관리하면 레버리지 효과가 정말 강력합니다 👍", "15:22", av, nm))
-                : List.of(
-                        msg(leadKey, leadRole, "사장님, " + leadCity + " 매물 매입 시 은행 대출 한도와 월세 현금흐름을 함께 계산해 보시면 훨씬 안전하게 자산을 불리실 수 있어요 🏦", "15:20", av, nm))));
+        if ((in.loans() != null && !in.loans().isEmpty()) || in.allOwnedBuildings().size() >= 2) {
+            rich.add(new ChatThread("🏦 대출 · 레버리지 전략", sub != null
+                    ? List.of(
+                            msg(leadKey, leadRole, leadCity + " 쪽 매물 보면서 대출 한도랑 월세 수익률 비교해 봤는데, 안전마진 남는 구간이 보이더라고요 🏦", "15:20", av, nm),
+                            msg(sub.getSecretaryKey(), secRoleLabel(sub.getSecretaryKey(), sub),
+                                    "맞아요, 월세 합계가 대출 이자보다 넉넉하게 남도록 관리하면 레버리지 효과가 정말 강력합니다 👍", "15:22", av, nm))
+                    : List.of(
+                            msg(leadKey, leadRole, "사장님, " + leadCity + " 매물 매입 시 은행 대출 한도와 월세 현금흐름을 함께 계산해 보시면 훨씬 안전하게 자산을 불리실 수 있어요 🏦", "15:20", av, nm))));
+        }
 
-        rich.add(new ChatThread("🎯 공모주 · 자산 확장 목표", sub != null
+        String expandTopic = in.stockUnlocked() ? "🎯 공모주 · 자산 확장 목표" : "🎯 급매 · 특별임대 포착";
+        String expandLine = in.stockUnlocked()
+                ? "공모주 청약 일정이나 특별임대 타이밍은 놓치면 진짜 아쉽더라고요! 알림함 수시로 확인해 주세요 🚀"
+                : "특별임대 제안이나 할인율 큰 급매 타이밍은 놓치면 진짜 아쉽더라고요! 알림함 [부동산] 탭 수시로 확인해 주세요 🚀";
+        rich.add(new ChatThread(expandTopic, sub != null
                 ? List.of(
-                        msg(sub.getSecretaryKey(), secRoleLabel(sub.getSecretaryKey(), sub),
-                                "공모주 청약 일정이나 특별임대 타이밍은 놓치면 진짜 아쉽더라고요! 알림함 수시로 확인해 주세요 🚀", "16:30", av, nm),
+                        msg(sub.getSecretaryKey(), secRoleLabel(sub.getSecretaryKey(), sub), expandLine, "16:30", av, nm),
                         msg(leadKey, leadRole,
                                 "네, 저도 " + leadCity + " 현장에서 중요한 소식 생기면 바로 사장님 폰으로 올려드리겠습니다 📱", "16:32", av, nm))
                 : List.of(

@@ -13,9 +13,11 @@ import com.game.buildingstory.repo.CompanyCashTransactionRepository;
 import com.game.buildingstory.repo.CompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
+import com.game.buildingstory.web.MoneyText;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,6 +54,8 @@ public class CompanySettlementService {
     private final CompanyDilemmaService companyDilemmaService;
     private final CompanyDepartmentActionService companyDepartmentActionService;
     private final CompanyHeadquartersService companyHeadquartersService;
+    private final CompanySettlementReportService reportService;
+    private final MoneyText moneyText;
 
     public CompanySettlementService(
             PlayerRepository playerRepository,
@@ -78,7 +82,9 @@ public class CompanySettlementService {
             CompanyIpoService companyIpoService,
             CompanyDilemmaService companyDilemmaService,
             CompanyDepartmentActionService companyDepartmentActionService,
-            CompanyHeadquartersService companyHeadquartersService
+            CompanyHeadquartersService companyHeadquartersService,
+            CompanySettlementReportService reportService,
+            MoneyText moneyText
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -105,6 +111,8 @@ public class CompanySettlementService {
         this.companyDilemmaService = companyDilemmaService;
         this.companyDepartmentActionService = companyDepartmentActionService;
         this.companyHeadquartersService = companyHeadquartersService;
+        this.reportService = reportService;
+        this.moneyText = moneyText;
     }
 
     @Transactional
@@ -120,10 +128,12 @@ public class CompanySettlementService {
         }
         int preSettlementMarketMonth = company.getMarketMonthsProcessed();
 
+        var baseline = reportService.begin(company);
         company.applyPendingCloudPlan();
         marketService.initializeMarket(company);
         externalEventService.processMonth(company);
         var marketResult = marketService.processMonth(company);
+        var marketEffect = reportService.afterMarket(company, baseline);
         var shortTermFinancials = shortTermProjectService.monthlyFinancials(company);
         var contractFinancials = customerContractService.monthlyFinancials(company);
         var incidentFinancials = incidentService.monthlyFinancials(company);
@@ -237,6 +247,9 @@ public class CompanySettlementService {
                 unpaidAmount
         );
         draftSettlement.recordGlobalBranchCost(globalBranchCost);
+        draftSettlement.recordUsers(marketEffect.paidUsers(), marketEffect.wantedUsers(),
+                marketEffect.usableCapacity(), marketEffect.decisionUsers());
+        draftSettlement.recordChanges(marketEffect.changes());
         CompanyMonthlySettlement settlement = monthlyRepository.save(draftSettlement);
         company.recordFirstSettlement();
         Optional<CompanyQuarterlyReport> quarterlyReport =
@@ -245,7 +258,7 @@ public class CompanySettlementService {
         if (company.isOperationsSuspended()) {
             quarterlyReport.ifPresent(report -> newsService.recordQuarterlyPerformance(company, report));
             player.pause();
-            return "법인현금 고갈 · 기업 운영중단 · 미지급 " + unpaidAmount + "원";
+            return "법인현금 고갈 · 기업 운영중단 · 미지급 " + moneyText.format(unpaidAmount);
         }
         company.applyMonthlyBudgetEffects(
                 campaignStrength(company),
@@ -260,9 +273,18 @@ public class CompanySettlementService {
                 company,
                 infrastructure.demand() > infrastructure.usableCapacity(),
                 incidentResult.customerImpact());
+        int adaptingOperations = reportService.adaptingOperations(company);
         var workforceResult = workforceService.processWorkforceMonth(company);
         var organizationResult = companyOrganizationService.processSuccessfulMonth(
                 company, essentialMonthlyCost(company, player));
+        List<CompanyMonthlySettlement.Change> changes = new ArrayList<>(marketEffect.changes());
+        if (projectResult.completed()) {
+            changes.add(new CompanyMonthlySettlement.Change(
+                    CompanyMonthlySettlement.ChangeState.APPLIED, "제품 개선 완료", projectResult.notice()));
+        }
+        changes.addAll(reportService.ready(company, marketEffect, adaptingOperations,
+                constructionResult.completed(), organizationResult.upgraded()));
+        settlement.recordChanges(changes);
         companySecretaryService.processSuccessfulMonth(company);
         String ipoNotice = companyIpoService.processSuccessfulMonth(company);
         companyDilemmaService.processSuccessfulMonth(company);
@@ -286,8 +308,8 @@ public class CompanySettlementService {
                 incidentResult,
                 quarterlyReport
         );
-        return "기업 월 정산 완료 · 순손익 " + settlement.getNetIncome() + "원"
-                + " · 유료 이용자 " + marketResult.paidUsers() + "명"
+        return "기업 월 정산 완료 · 순손익 " + moneyText.format(settlement.getNetIncome())
+                + " · 유료 이용자 " + CompanyGuidanceService.people(marketResult.paidUsers())
                 + (projectResult.active() ? " · " + projectResult.notice() : "")
                 + (shortTermResult.active() ? " · " + shortTermResult.notice() : "")
                 + (shortTermResult.candidateGenerated() ? " · 신규 단기 사업 제안" : "")

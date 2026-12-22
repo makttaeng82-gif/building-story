@@ -1,0 +1,224 @@
+const FX_PREF_KEY = "buildingStory.pref.settlementFx";
+
+function playerId() {
+    return document.body?.dataset?.shortcutPlayer || document.body?.dataset?.achievementPlayer || "default";
+}
+
+function seenKeyName() {
+    return `buildingStory.companySettlementSeen.${playerId()}`;
+}
+
+function firstShownKeyName() {
+    return `buildingStory.companySettlementFirst.${playerId()}`;
+}
+
+function fxPlayedKeyName() {
+    return `buildingStory.companySettlementFx.${playerId()}`;
+}
+
+function navDotKeyName() {
+    return `buildingStory.companySettlementDot.${playerId()}`;
+}
+
+function readLocal(key) {
+    try {
+        return window.localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+function writeLocal(key, value) {
+    try {
+        if (value === null) {
+            window.localStorage.removeItem(key);
+        } else {
+            window.localStorage.setItem(key, value);
+        }
+    } catch {}
+}
+
+function isSettlementFxEnabled() {
+    return readLocal(FX_PREF_KEY) !== "off";
+}
+
+function prefersReducedMotion() {
+    return typeof window.matchMedia === "function"
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function syncCompanyNavDot() {
+    const viewMode = document.body?.dataset?.viewMode || "";
+    const companyTab = document.querySelector('a.info-tab[data-shortcut-id="company"]');
+    if (viewMode === "company") {
+        writeLocal(navDotKeyName(), null);
+        companyTab?.querySelector(".cs-nav-dot")?.remove();
+        return;
+    }
+    if (!companyTab) {
+        return;
+    }
+    const shouldShow = readLocal(navDotKeyName()) === "1";
+    const existing = companyTab.querySelector(".cs-nav-dot");
+    if (shouldShow && !existing) {
+        const dot = document.createElement("span");
+        dot.className = "cs-nav-dot";
+        dot.setAttribute("aria-label", "새 월 정산 결과");
+        dot.title = "새 월 정산 결과";
+        companyTab.appendChild(dot);
+    } else if (!shouldShow && existing) {
+        existing.remove();
+    }
+}
+
+export function handleCompanySettlementTickNotice(notice) {
+    if (!notice || !String(notice).includes("기업 월 정산 완료")) {
+        return;
+    }
+    const viewMode = document.body?.dataset?.viewMode || "";
+    if (viewMode === "company") {
+        return;
+    }
+    writeLocal(navDotKeyName(), "1");
+    syncCompanyNavDot();
+}
+
+function animatePaidUsers(from, to, playGainSound) {
+    const target = document.querySelector("[data-cg-paid-users]");
+    if (!target || !Number.isFinite(from) || !Number.isFinite(to) || to <= from) {
+        return;
+    }
+    const finalText = target.textContent;
+    if (typeof playGainSound === "function") {
+        playGainSound();
+    }
+    const duration = 900;
+    const start = performance.now();
+    const step = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const current = Math.round(from + (to - from) * eased);
+        if (t < 1) {
+            target.textContent = `${current.toLocaleString("ko-KR")}명`;
+            window.requestAnimationFrame(step);
+        } else {
+            target.textContent = finalText;
+        }
+    };
+    window.requestAnimationFrame(step);
+}
+
+function openFirstSettlementDialog(bar, { syncGamePauseState, onDismiss }) {
+    const bodySource = bar.querySelector("[data-cs-body]");
+    if (!bodySource) {
+        return;
+    }
+    const dialog = document.createElement("dialog");
+    dialog.className = "cs-dialog";
+    dialog.setAttribute("data-company-settlement-dialog", "");
+    dialog.setAttribute("aria-label", bar.dataset.period || "첫 월 정산 결과");
+
+    const head = document.createElement("header");
+    head.className = "cs-dialog-head";
+    const titleWrap = document.createElement("div");
+    const h2 = document.createElement("h2");
+    h2.textContent = bar.dataset.period || "첫 월 정산";
+    const sub = document.createElement("p");
+    sub.textContent = bar.dataset.headline || "";
+    if (bar.dataset.tone) {
+        sub.classList.add(`is-${bar.dataset.tone}`);
+    }
+    titleWrap.append(h2, sub);
+    head.appendChild(titleWrap);
+
+    const content = document.createElement("div");
+    content.className = "cs-dialog-content";
+    content.appendChild(bodySource.cloneNode(true));
+
+    const foot = document.createElement("footer");
+    foot.className = "cs-dialog-foot";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "cs-dialog-close";
+    closeBtn.textContent = "확인";
+    closeBtn.addEventListener("click", () => dialog.close());
+    const hint = document.createElement("p");
+    hint.textContent = "매달 1일에 정산합니다. 지난 결과는 '최근 정산'에서 다시 볼 수 있습니다.";
+    foot.append(hint, closeBtn);
+
+    dialog.append(head, content, foot);
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+    dialog.addEventListener("close", () => {
+        onDismiss();
+        dialog.remove();
+        if (typeof syncGamePauseState === "function") {
+            syncGamePauseState();
+        }
+    });
+
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    if (typeof syncGamePauseState === "function") {
+        syncGamePauseState();
+    }
+    closeBtn.focus();
+}
+
+export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound } = {}) {
+    syncCompanyNavDot();
+    const bar = document.querySelector("[data-company-settlement]");
+    if (!bar) {
+        return;
+    }
+    const key = bar.dataset.key || "";
+    const isFirst = bar.dataset.first === "true";
+    const decisionUsers = Number(bar.dataset.decisionUsers || 0);
+    const usersFrom = Number(bar.dataset.usersFrom || 0);
+    const usersTo = Number(bar.dataset.usersTo || 0);
+    const newBadge = bar.querySelector("[data-cs-new]");
+
+    const isNew = key !== "" && readLocal(seenKeyName()) !== key;
+    if (newBadge) {
+        newBadge.hidden = !isNew;
+    }
+
+    const markSeen = () => {
+        if (key) {
+            writeLocal(seenKeyName(), key);
+        }
+        if (newBadge) {
+            newBadge.hidden = true;
+        }
+    };
+
+    bar.addEventListener("toggle", () => {
+        if (bar.open) {
+            markSeen();
+        }
+    });
+
+    const fxOn = isSettlementFxEnabled();
+    if (fxOn && isFirst && isNew && readLocal(firstShownKeyName()) !== key) {
+        const blocked = typeof hasBlockingOverlay === "function" && hasBlockingOverlay();
+        if (!blocked) {
+            openFirstSettlementDialog(bar, {
+                syncGamePauseState,
+                onDismiss: () => {
+                    writeLocal(firstShownKeyName(), key);
+                    markSeen();
+                }
+            });
+        }
+    }
+
+    // 다른 창에 가려지면 재생하지 않고 다음에 화면을 열 때 보여준다.
+    const covered = typeof hasBlockingOverlay === "function" && hasBlockingOverlay();
+    if (fxOn && !covered && decisionUsers > 0 && isNew && readLocal(fxPlayedKeyName()) !== key && !prefersReducedMotion()) {
+        writeLocal(fxPlayedKeyName(), key);
+        animatePaidUsers(usersFrom, usersTo, playGainSound);
+    }
+}

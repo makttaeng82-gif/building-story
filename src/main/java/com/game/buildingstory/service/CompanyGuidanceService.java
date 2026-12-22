@@ -64,6 +64,15 @@ public class CompanyGuidanceService {
         return flow(company, infra, new UserScale(company, infra));
     }
 
+    /** 처리한도 안에서 받을 수 있는 이용자 수. */
+    long usersWithin(PlayerCompany company, CompanyInfrastructureService.InfrastructureSnapshot infra, long capacity) {
+        return new UserScale(company, infra).users(capacity);
+    }
+
+    double demandPerUser(PlayerCompany company, CompanyInfrastructureService.InfrastructureSnapshot infra) {
+        return new UserScale(company, infra).demandPerUser;
+    }
+
     private Flow flow(PlayerCompany company, CompanyInfrastructureService.InfrastructureSnapshot infra, UserScale scale) {
         long paid = company.getPaidUsers();
         long cloudUsers = scale.users(infra.totalCapacity());
@@ -243,7 +252,7 @@ public class CompanyGuidanceService {
                 : "이것만 하면 한도가 늘지 않습니다";
     }
 
-    private static String people(long users) {
+    static String people(long users) {
         if (users >= 100_000_000L) {
             return String.format("%.1f억명", users / 100_000_000.0);
         }

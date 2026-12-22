@@ -11,8 +11,9 @@ import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=10";
 import { setupScreenPet } from "./screen-pet.js?v=12";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-reply";
-import { playAnnualFanfareSound, playAuctionSound, playCompanyStampSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=9";
+import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=9";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
+import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=1";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=1";
 
 /*
@@ -2075,6 +2076,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-company-desk-modal][open]")
         || !!document.querySelector("[data-company-interview-modal][open]")
         || !!document.querySelector("[data-company-activity-dialog][open]")
+        || !!document.querySelector("[data-company-settlement-dialog][open]")
         || !!document.querySelector("[data-stock-price-confirm][open]")
         || !!document.querySelector("[data-loan-help-dialog][open]")
         || !!document.querySelector("[data-beginner-guide-dialog][open]")
@@ -4264,6 +4266,7 @@ async function advanceDay() {
             throw new Error(`tick HTTP ${response.status}`);
         }
         const result = await response.json();
+        handleCompanySettlementTickNotice(result.notice);
         gameToasts.push(result.notice, { defer: true });
         gameToasts.push(result.secretaryPayrollNotice, { defer: true, type: "staff-salary", customOnly: true });
         if (navigating) return;
@@ -7600,3 +7603,4 @@ if (!document.querySelector(".company-workspace")) {
         });
     });
 }
+setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound });

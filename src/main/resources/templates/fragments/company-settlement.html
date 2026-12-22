@@ -1,0 +1,39 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="bar">
+<details class="cs-bar" th:if="${companySettlementResult != null}" th:with="s=${companySettlementResult}"
+         data-company-settlement
+         th:attr="data-key=${s.key},data-first=${s.first},data-period=${s.period},data-tone=${s.tone},data-headline=${s.headline},data-decision-users=${s.decisionUsers},data-users-from=${s.usersFrom},data-users-to=${s.usersTo}">
+<summary class="cs-sum">
+<span class="cs-kicker">최근 정산</span>
+<b class="cs-period" th:text="${s.period}">정산</b>
+<span class="cs-headline" th:classappend="' is-' + ${s.tone}" th:text="${s.headline}">결과</span>
+<span class="cs-lead" th:if="${!s.applied.isEmpty()}" th:text="${s.applied[0].label + ' · ' + s.applied[0].detail}">반영</span>
+<span class="cs-new" data-cs-new hidden>새 결과</span>
+</summary>
+<div class="cs-body" data-cs-body>
+<dl class="cs-metrics">
+<div th:each="m : ${s.metrics}">
+<dt th:text="${m.label}">지표</dt>
+<dd th:text="${m.value}">0</dd>
+<small th:classappend="${!#strings.isEmpty(m.tone)} ? (' is-' + ${m.tone}) : ''" th:text="${m.delta}">변화</small>
+</div>
+</dl>
+<div class="cs-grp is-applied" th:if="${!s.applied.isEmpty()}">
+<span class="cs-badge">반영됨</span>
+<ul><li th:each="c : ${s.applied}"><strong th:text="${c.label}">항목</strong><span th:text="${c.detail}">설명</span></li></ul>
+</div>
+<p class="cs-empty" th:if="${s.applied.isEmpty()}">이번 정산에 반영된 내 결정이 없습니다</p>
+<div class="cs-grp is-ready" th:if="${!s.ready.isEmpty()}">
+<span class="cs-badge">준비됨</span>
+<ul><li th:each="c : ${s.ready}"><strong th:text="${c.label}">항목</strong><span th:text="${c.detail}">설명</span></li></ul>
+</div>
+<div class="cs-grp is-planned" th:if="${!s.planned.isEmpty()}">
+<span class="cs-badge">예정</span>
+<ul><li th:each="c : ${s.planned}"><strong th:text="${c.label}">항목</strong><span th:text="${c.detail}">설명</span></li></ul>
+</div>
+<div class="cs-grp is-auto" th:if="${!s.automatic.isEmpty()}">
+<span class="cs-badge">시장과 자동 변화</span>
+<ul><li th:each="c : ${s.automatic}"><strong th:text="${c.label}">항목</strong><span th:text="${c.detail}">설명</span></li></ul>
+</div>
+</div>
+</details>
+</th:block>

@@ -395,6 +395,8 @@ public class CompanyPageModelAssembler {
                     essentialMonthlyCost, companyServiceIncidentService.activeIncident(company).isPresent(),
                     activeDilemma != null);
             model.addAttribute("companyGuidance", guidance);
+            model.addAttribute("companySettlementResult",
+                    CompanySettlementResultView.from(company, recentSettlements, departments, moneyText));
             model.addAttribute("companyGrowthProgress", growthProgress(company, guidance.flow()));
             var advisorCtx = new CompanySecretaryAdvisorService.Context(
                     company,

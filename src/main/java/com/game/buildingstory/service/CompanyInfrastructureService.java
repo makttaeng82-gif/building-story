@@ -141,7 +141,12 @@ public class CompanyInfrastructureService {
         var network = effectiveNetwork(company);
         long permanentCapacity = Math.addExact(company.getCloudPlanType().getCapacity(), network.capacity());
         long reserveCapacity = company.getActiveReserveComputeCapacity(company.getPlayer().getElapsedDays());
-        long capacity = Math.min(Math.addExact(permanentCapacity, reserveCapacity), operationsCapacity(company));
+        return applyCapacity(company, normal, pro, max,
+                Math.min(Math.addExact(permanentCapacity, reserveCapacity), operationsCapacity(company)));
+    }
+
+    /** 처리한도가 주어진 값일 때 받아들이는 이용자를 구한다. */
+    SubscriberCapacity applyCapacity(PlayerCompany company, long normal, long pro, long max, long capacity) {
         long subscriberDemand = processingDemand(normal, pro, max, company.getComputeEfficiency());
         long contractDemand = customerContractService.processingDemand(company);
         long demand = Math.addExact(subscriberDemand, contractDemand);

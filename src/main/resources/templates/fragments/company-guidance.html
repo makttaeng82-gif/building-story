@@ -38,9 +38,10 @@
 <i class="cg-arr" aria-hidden="true">→</i>
 <div class="cg-fstep" th:classappend="${f.operationsLimited} ? ' is-blocked'"><span>운영팀</span><b th:text="${#numbers.formatInteger(f.operationsUsers, 0, 'COMMA')} + '명'">0명</b><em th:if="${f.operationsLimited}">병목</em></div>
 <i class="cg-arr" aria-hidden="true">→</i>
-<div class="cg-fstep is-end"><span>실제 이용자</span><b th:text="${#numbers.formatInteger(f.paidUsers, 0, 'COMMA')} + '명'">0명</b></div>
+<div class="cg-fstep is-end"><span>실제 이용자</span><b data-cg-paid-users th:text="${#numbers.formatInteger(f.paidUsers, 0, 'COMMA')} + '명'">0명</b></div>
 <span class="cg-missed" th:if="${f.missedUsers > 0}" th:classappend="${f.limited} ? '' : ' is-wait'" th:text="${f.limited ? '못 받은 이용자 ' : '대기 중인 이용자 '} + ${#numbers.formatInteger(f.missedUsers, 0, 'COMMA')} + '명'">못 받은 이용자</span>
 </div>
+<th:block th:replace="~{fragments/company-settlement :: bar}"></th:block>
 <details class="cg-others" th:if="${!companyGuidance.others.isEmpty()}">
 <summary th:text="'다른 할 일 ' + ${companyGuidance.others.size()} + '건'">다른 할 일</summary>
 <ul class="cg-olist">

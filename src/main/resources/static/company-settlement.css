@@ -1,0 +1,343 @@
+/* 최근 월 정산 요약 바, 펼침 카드, 첫 정산 모달 및 상단 기업 탭 알림 점 */
+.cs-bar {
+    border: 1px solid var(--company-line-soft);
+    border-radius: 4px;
+    background: var(--company-surface-2);
+    color: var(--company-text);
+    font-size: 13px;
+    line-height: 1.45;
+    min-width: 0;
+}
+
+.cs-sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 8px 10px;
+    cursor: pointer;
+    list-style: none;
+    min-width: 0;
+}
+
+.cs-sum::-webkit-details-marker {
+    display: none;
+}
+
+.cs-sum::after {
+    content: "펼치기 ▾";
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--company-muted);
+    white-space: nowrap;
+}
+
+.cs-bar[open] > .cs-sum::after {
+    content: "접기 ▴";
+}
+
+.cs-sum:focus-visible {
+    outline: 2px solid var(--company-blue);
+    outline-offset: -2px;
+    border-radius: 4px;
+}
+
+.cs-kicker {
+    padding: 2px 7px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.cs-period {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--company-text);
+    white-space: nowrap;
+}
+
+.cs-headline {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.cs-headline.is-good {
+    color: var(--company-green);
+}
+
+.cs-headline.is-danger {
+    color: var(--company-red);
+}
+
+.cs-lead {
+    font-size: 12px;
+    color: var(--company-muted);
+    min-width: 0;
+    word-break: keep-all;
+}
+
+.cs-new {
+    padding: 2px 7px;
+    border: 1px solid var(--company-blue);
+    border-radius: 999px;
+    background: var(--company-blue-soft);
+    color: var(--company-text);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.cs-body {
+    display: grid;
+    gap: 10px;
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--company-line-soft);
+    min-width: 0;
+}
+
+.cs-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px;
+    margin: 0;
+    min-width: 0;
+}
+
+.cs-metrics > div {
+    display: grid;
+    gap: 3px;
+    padding: 8px 10px;
+    border: 1px solid var(--company-line-soft);
+    border-radius: 4px;
+    background: var(--company-surface);
+    min-width: 0;
+}
+
+.cs-metrics dt {
+    font-size: 12px;
+    color: var(--company-muted);
+}
+
+.cs-metrics dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--company-text);
+    word-break: keep-all;
+}
+
+.cs-metrics small {
+    font-size: 12px;
+    color: var(--company-muted);
+    word-break: keep-all;
+}
+
+.cs-metrics small.is-good {
+    color: var(--company-green);
+}
+
+.cs-metrics small.is-danger {
+    color: var(--company-red);
+}
+
+.cs-grp {
+    display: grid;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--company-line-soft);
+    border-left: 3px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface);
+    min-width: 0;
+}
+
+.cs-grp.is-applied {
+    border-left-color: var(--company-green);
+}
+
+.cs-grp.is-ready {
+    border-left-color: var(--company-blue);
+}
+
+.cs-grp.is-planned {
+    border-left-color: var(--company-orange);
+}
+
+.cs-badge {
+    display: inline-block;
+    width: fit-content;
+    padding: 2px 8px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface-2);
+    color: var(--company-text);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.cs-grp ul {
+    display: grid;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cs-grp li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 13px;
+    color: var(--company-text);
+    word-break: keep-all;
+}
+
+.cs-grp li strong {
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.cs-grp li span {
+    font-size: 12px;
+    color: var(--company-muted);
+}
+
+.cs-empty {
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px dashed var(--company-line);
+    border-radius: 4px;
+    font-size: 13px;
+    color: var(--company-muted);
+}
+
+/* 첫 정산 모달 (dialog) */
+.cs-dialog {
+    width: min(560px, calc(100vw - 24px));
+    max-height: calc(100vh - 48px);
+    padding: 0;
+    border: 1px solid var(--company-line);
+    border-radius: 8px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+}
+
+.cs-dialog::backdrop {
+    background: rgba(6, 12, 20, 0.68);
+}
+
+.cs-dialog-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.cs-dialog-head > div {
+    display: grid;
+    gap: 3px;
+}
+
+.cs-dialog-head h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.cs-dialog-head p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.cs-dialog-head p.is-good {
+    color: var(--company-green);
+}
+
+.cs-dialog-head p.is-danger {
+    color: var(--company-red);
+}
+
+.cs-dialog-content {
+    max-height: calc(100vh - 190px);
+    overflow-y: auto;
+}
+
+.cs-dialog-content .cs-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.cs-dialog-content .cs-body {
+    border-top: 0;
+    padding: 14px 16px;
+}
+
+.cs-dialog-foot p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--company-muted);
+    word-break: keep-all;
+}
+
+.cs-dialog-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+}
+
+.cs-dialog-close {
+    flex: none;
+    min-height: 36px;
+    padding: 6px 16px;
+    border: 1px solid var(--company-blue);
+    border-radius: 4px;
+    background: var(--company-blue-soft);
+    color: var(--company-text);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.cs-dialog-close:focus-visible {
+    outline: 2px solid var(--company-blue);
+    outline-offset: 2px;
+}
+
+/* 타 화면 상단 '기업' 탭 새 월 정산 알림 점 */
+.cs-nav-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 5px;
+    border-radius: 999px;
+    background: #3d9bff;
+    vertical-align: middle;
+}
+
+@media (max-width: 768px) {
+    .cs-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .cs-sum::after {
+        margin-left: 0;
+        width: 100%;
+    }
+}

@@ -1,5 +1,6 @@
 package com.game.buildingstory.domain;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -8,6 +9,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /** 한 번 확정된 플레이어 기업의 월 손익과 현금 변화를 보존한다. */
 @Entity
@@ -44,6 +49,13 @@ public class CompanyMonthlySettlement {
     private long openingCash;
     private long closingCash;
     private long unpaidAmount;
+    // 아래 값은 정산 비교 기능을 넣기 전의 기록에는 없다.
+    private Long paidUsers;
+    private Long wantedUsers;
+    private Long usableCapacity;
+    private Long decisionUsers;
+    @Column(length = 2000)
+    private String changeNotes;
 
     protected CompanyMonthlySettlement() {
     }
@@ -158,4 +170,34 @@ public class CompanyMonthlySettlement {
     public long getOpeningCash() { return openingCash; }
     public long getClosingCash() { return closingCash; }
     public long getUnpaidAmount() { return unpaidAmount; }
+    public Long getPaidUsers() { return paidUsers; }
+    public Long getWantedUsers() { return wantedUsers; }
+    public Long getUsableCapacity() { return usableCapacity; }
+    /** 처리한도를 바꾼 결정 덕분에 더 받은 이용자. 시장 변화는 넣지 않는다. */
+    public long getDecisionUsers() { return decisionUsers == null ? 0 : decisionUsers; }
+
+    public void recordUsers(long paidUsers, long wantedUsers, long usableCapacity, long decisionUsers) {
+        this.paidUsers = paidUsers;
+        this.wantedUsers = wantedUsers;
+        this.usableCapacity = usableCapacity;
+        this.decisionUsers = decisionUsers;
+    }
+
+    public void recordChanges(List<Change> changes) {
+        changeNotes = changes.stream().map(change -> change.state() + "\t" + change.label() + "\t" + change.detail())
+                .collect(Collectors.joining("\n"));
+    }
+
+    public List<Change> getChanges() {
+        if (changeNotes == null || changeNotes.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(changeNotes.split("\n")).map(line -> line.split("\t", -1))
+                .map(part -> new Change(ChangeState.valueOf(part[0]), part[1], part[2])).toList();
+    }
+
+    /** APPLIED는 이번 정산에 반영됨, READY는 다음 정산부터 쓸 준비가 됨, AUTO는 내 결정이 아닌 변화다. */
+    public enum ChangeState { APPLIED, READY, AUTO }
+
+    public record Change(ChangeState state, String label, String detail) {}
 }

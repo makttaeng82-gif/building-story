@@ -1399,12 +1399,13 @@ html[data-company-theme="dark"] .view-company .workspace-action-error {
     border: none;
     border-radius: 11px;
     background: linear-gradient(135deg, #d8a64c, #b57e27);
-    color: #ffffff;
+    color: #1b1305;
     font-size: 14.5px;
     font-weight: 900;
     cursor: pointer;
     box-shadow: 0 8px 20px rgba(181, 126, 39, 0.28);
 }
+.annual-report-submit span { color: inherit; }
 .annual-report-submit:hover {
     filter: brightness(1.06);
 }

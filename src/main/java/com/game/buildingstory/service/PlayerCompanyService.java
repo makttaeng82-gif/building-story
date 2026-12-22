@@ -3,6 +3,7 @@ package com.game.buildingstory.service;
 import com.game.buildingstory.domain.MonthlyRecord;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.domain.CompanyCloudPlan;
 import com.game.buildingstory.domain.CompanyDepartment;
 import com.game.buildingstory.domain.CompanyDepartmentType;
 import com.game.buildingstory.domain.CompanyCashFlowType;
@@ -27,6 +28,9 @@ public class PlayerCompanyService {
     public static final long SECRETARY_TRAINING_COST = 300_000_000L;
     public static final long INITIAL_ISSUED_SHARES = 10_000_000L;
     public static final long ESTIMATED_MONTHLY_FIXED_COST = 9_460_000_000L;
+    /** 제품을 개발하는 동안의 예상 월 비용. 출시 뒤 비용과 클라우드 계약이 다르다. */
+    public static final long ESTIMATED_DEVELOPMENT_MONTHLY_COST = ESTIMATED_MONTHLY_FIXED_COST
+            - CompanyCloudPlan.STARTER.getMonthlyCost() + CompanyTutorialService.CLOUD_MONTHLY_COST;
 
     private static final int RECORD_RETENTION_DAYS = 62;
 

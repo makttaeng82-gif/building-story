@@ -341,7 +341,7 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 }
 
 .view-stocks .stock-search input::placeholder {
-    color: var(--stock-subtle);
+    color: var(--stock-muted);
 }
 
 .view-stocks .stock-sort {

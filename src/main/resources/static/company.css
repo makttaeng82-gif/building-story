@@ -16,7 +16,9 @@
     --company-orange: #f5b84b;
     --company-amber: #f5b84b;
     --company-surface-soft: #111c27;
-    min-width: 1200px;
+    /* 전역 p·span·small이 쓰는 보조 글자색. 정하지 않으면 라이트용 회색이 다크 화면에 남는다. */
+    --muted: var(--company-muted);
+    min-width: 0;
     background: var(--company-bg);
     color: var(--company-text);
     color-scheme: dark;
@@ -338,7 +340,7 @@
 .company-foundation-submit:disabled {
     border-color: var(--company-line);
     background: var(--company-surface-3);
-    color: var(--company-faint);
+    color: var(--company-muted);
 }
 
 .company-requirement-list {
@@ -670,6 +672,7 @@
     min-width: 0;
     padding: 12px 10px;
     border-right: 1px solid var(--company-line-soft);
+    border-bottom: 0;
 }
 
 .company-summary-metrics > div:last-child {
@@ -685,21 +688,19 @@
 
 .company-summary-metrics dd {
     min-width: 0;
-    overflow: hidden;
     margin: 0;
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    word-break: keep-all;
 }
 
 .company-summary-metrics small {
-    overflow: hidden;
-    color: var(--company-faint);
-    font-size: 10px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    color: var(--company-muted);
+    font-size: 12px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
 }
 
 .company-summary-metrics .good,
@@ -793,7 +794,7 @@
 
 .company-workspace {
     display: grid;
-    grid-template-columns: minmax(292px, 0.88fr) minmax(700px, 2.7fr) minmax(292px, 0.9fr);
+    grid-template-columns: minmax(380px, 1.15fr) minmax(560px, 1.9fr) minmax(240px, 0.72fr);
     gap: 12px;
     height: clamp(540px, calc(100vh - 622px), 650px);
     min-width: 0;
@@ -2412,6 +2413,10 @@
     background: var(--company-orange);
 }
 
+.company-operation-status.danger i {
+    background: var(--company-red);
+}
+
 .company-operation-status.muted i,
 .company-priority.muted i {
     background: var(--company-faint);
@@ -2622,7 +2627,7 @@
     min-width: 78px;
     padding: 0 10px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     cursor: pointer;
 }
 
@@ -2715,7 +2720,7 @@
     border: 1px solid var(--company-line);
     border-radius: 3px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     font-size: 9px;
     cursor: pointer;
 }
@@ -2738,14 +2743,14 @@ html[data-company-theme="light"] .view-company {
     --company-line: #cfdce6;
     --company-line-soft: #e1eaf0;
     --company-text: #15212c;
-    --company-muted: #687b8b;
-    --company-faint: #8393a1;
-    --company-blue: #2f80ed;
+    --company-muted: #566878;
+    --company-faint: #5f7182;
+    --company-blue: #1f63c4;
     --company-blue-soft: #e8f3ff;
-    --company-red: #d94f47;
-    --company-green: #218a5a;
-    --company-orange: #b87512;
-    --company-amber: #b87512;
+    --company-red: #c23b34;
+    --company-green: #1a7349;
+    --company-orange: #8f5b08;
+    --company-amber: #8f5b08;
     --company-surface-soft: #f5f9fc;
     color-scheme: light;
 }
@@ -2775,8 +2780,13 @@ html[data-company-theme="light"] .view-company .company-foundation-notice {
     background: #fff8e8;
 }
 
-html[data-company-theme="light"] .view-company .company-foundation-submit {
+html[data-company-theme="light"] .view-company .company-foundation-submit:not(:disabled) {
     color: #ffffff;
+}
+
+html[data-company-theme="light"] .view-company .company-foundation-submit:disabled {
+    background: var(--company-surface-3);
+    color: var(--company-text);
 }
 
 html[data-company-theme="light"] .view-company .company-preview-status {
@@ -2892,27 +2902,19 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
         padding-left: 9px;
     }
 
-    .company-summary-metrics dd {
-        font-size: 11px;
-    }
-
-    .company-summary-metrics small {
-        font-size: 9px;
-    }
-
     .company-workspace {
-        grid-template-columns: 260px minmax(640px, 1fr) 260px;
+        grid-template-columns: 380px minmax(540px, 1fr) minmax(220px, 240px);
     }
 
     .company-operation-group > header,
     .company-operation-row {
-        grid-template-columns: minmax(96px, 1.15fr) 38px 60px minmax(76px, 0.9fr) minmax(72px, 0.85fr) minmax(76px, 0.9fr) 72px;
+        grid-template-columns: minmax(118px, 1.35fr) 30px 80px minmax(76px, 0.9fr) minmax(72px, 0.8fr) minmax(84px, 0.9fr) 72px;
         gap: 5px;
     }
 
     .company-operation-group.business-group > header,
     .company-operation-group.business-group .company-operation-row {
-        grid-template-columns: minmax(106px, 1.2fr) 62px minmax(82px, 1fr) minmax(76px, 0.9fr) minmax(82px, 1fr) 76px;
+        grid-template-columns: minmax(118px, 1.35fr) 80px minmax(82px, 1fr) minmax(76px, 0.8fr) minmax(84px, 0.9fr) 72px;
         gap: 5px;
     }
 
@@ -3066,7 +3068,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-orange);
     border-radius: 3px;
     background: var(--company-orange);
-    color: #fff;
+    color: var(--company-bg);
     font-size: 11px;
     font-weight: 800;
     cursor: pointer;
@@ -3223,7 +3225,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-blue);
     border-radius: 3px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     font-size: 11px;
     font-weight: 800;
     cursor: pointer;
@@ -3421,7 +3423,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-blue);
     border-radius: 3px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     font-size: 10px;
     font-weight: 800;
     cursor: pointer;
@@ -3554,7 +3556,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-orange);
     border-radius: 3px;
     background: var(--company-orange);
-    color: #fff;
+    color: var(--company-bg);
     font-size: 10px;
     font-weight: 800;
     cursor: pointer;
@@ -3709,7 +3711,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-orange);
     border-radius: 3px;
     background: var(--company-orange);
-    color: #fff;
+    color: var(--company-bg);
     font-size: 10px;
     font-weight: 800;
     white-space: nowrap;
@@ -3757,7 +3759,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-blue);
     border-radius: 3px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     font-size: 10px;
     font-weight: 800;
     cursor: pointer;
@@ -3787,7 +3789,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .view-company .company-pricing-buttons button.active {
     border-color: var(--company-blue);
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
 }
 
 .view-company .company-pricing-strategy {
@@ -3914,7 +3916,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-blue);
     border-radius: 3px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     font-size: 11px;
     font-weight: 800;
     cursor: pointer;
@@ -4115,7 +4117,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-blue);
     border-radius: 3px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     font-size: 11px;
     font-weight: 800;
     cursor: pointer;
@@ -4607,7 +4609,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-blue);
     border-radius: 4px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     font: inherit;
     font-size: 10px;
     font-weight: 800;
@@ -5668,7 +5670,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-desk-pill.has-pending b {
     background: var(--company-orange);
-    color: #fff;
+    color: var(--company-bg);
 }
 
 .view-company .company-desk-modal {
@@ -5818,7 +5820,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-desk-modal .company-external-event-btn:hover {
     background: var(--company-orange);
-    color: #fff;
+    color: var(--company-bg);
 }
 
 /* 결재 데스크 탭 2: 부서 간 의견 충돌 중재 카드 */
@@ -5946,7 +5948,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-blue);
     border-radius: 6px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     font: inherit;
     font-size: 11.5px;
     font-weight: 800;
@@ -6055,7 +6057,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .view-company .company-auto-toggle-btn.is-off {
     border: 1px solid var(--company-blue);
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
 }
 
 .view-company .company-auto-toggle-btn:disabled {
@@ -6280,7 +6282,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-blue);
     border-radius: 6px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
     font: inherit;
     font-size: 13px;
     font-weight: 800;
@@ -6388,6 +6390,190 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 6px;
     background: color-mix(in srgb, var(--company-gold, #f59e0b) 10%, var(--company-surface-2));
     color: var(--company-text);
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.45;
+}
+
+/* 기업 화면 입력칸 가독성·명암비 4.5:1 이상 보증 (color + background 항상 동시 지정) */
+.view-company input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),
+.view-company select,
+.view-company textarea {
+    background-color: var(--company-surface-2);
+    color: var(--company-text);
+    border-color: var(--company-line);
+    font-size: 13px;
+}
+
+.view-company select option {
+    background-color: var(--company-surface);
+    color: var(--company-text);
+}
+
+.view-company input::placeholder,
+.view-company textarea::placeholder {
+    color: var(--company-muted);
+    opacity: 1;
+}
+
+.view-company input:disabled,
+.view-company select:disabled,
+.view-company textarea:disabled {
+    background-color: var(--company-surface-3);
+    color: var(--company-muted);
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+.view-company input:focus-visible,
+.view-company select:focus-visible,
+.view-company textarea:focus-visible {
+    outline: 2px solid var(--company-blue);
+    outline-offset: 1px;
+    border-color: var(--company-blue);
+}
+
+.view-company input:-webkit-autofill,
+.view-company input:-webkit-autofill:hover,
+.view-company input:-webkit-autofill:focus,
+.view-company select:-webkit-autofill,
+.view-company textarea:-webkit-autofill {
+    -webkit-text-fill-color: var(--company-text);
+    box-shadow: 0 0 0 1000px var(--company-surface-2) inset;
+    transition: background-color 9999s ease-out;
+}
+
+html[data-company-theme="light"] .view-company input::placeholder,
+html[data-company-theme="light"] .view-company textarea::placeholder,
+html[data-company-theme="light"] .view-company input:disabled,
+html[data-company-theme="light"] .view-company select:disabled,
+html[data-company-theme="light"] .view-company textarea:disabled {
+    color: var(--company-text);
+    opacity: 0.78;
+}
+
+/* 반응형: 1280px, 768px, 390px 가로 넘침 방지 및 상세 칸 가독성 유지 */
+@media (max-width: 1360px) {
+    .company-workspace {
+        grid-template-columns: 340px minmax(500px, 1fr) 210px;
+    }
+}
+
+@media (max-width: 1180px) {
+    .view-company .topbar {
+        grid-template-columns: 1fr;
+    }
+
+    .view-company .status-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .company-summary-band,
+    .company-preparation-grid,
+    .company-establishment-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .company-summary-metrics {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .company-growth-progress {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .company-workspace {
+        grid-template-columns: 1fr;
+        height: auto;
+    }
+
+    .company-detail-view,
+    .company-secretary-view {
+        height: auto;
+        max-height: none;
+        overflow-y: visible;
+    }
+
+    .company-operations-panel {
+        overflow-x: auto;
+    }
+}
+
+@media (max-width: 768px) {
+    .view-company .app {
+        padding: 0 12px 18px;
+        overflow-x: clip;
+    }
+
+    .view-company .topbar {
+        margin: 0 -12px;
+        padding: 10px 12px;
+    }
+
+    .view-company .status-grid,
+    .company-summary-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .view-company .city-tabs {
+        margin: 0 -12px 12px;
+        padding: 8px 12px;
+        overflow-x: auto;
+        max-width: calc(100% + 24px);
+    }
+
+    .company-growth-progress,
+    .company-foundation-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .company-desk-quickbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .company-desk-quickbar-actions {
+        flex-wrap: wrap;
+    }
+
+    .company-identity p {
+        flex-wrap: wrap;
+    }
+
+    .company-summary-metrics > div,
+    .company-growth-progress > * {
+        border-right: 0;
+        border-bottom: 1px solid var(--company-line-soft);
+    }
+
+    .company-operation-group {
+        overflow-x: auto;
+        max-width: 100%;
+    }
+
+    .company-candidate {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .company-detail-action-controls select,
+    .company-product-direction select {
+        min-width: 0;
+        max-width: 100%;
+    }
+}
+
+/* 공용 스타일의 어두운 바탕이 라이트 테마에 남지 않게 기업 화면 색을 쓴다. */
+.view-company .company-secretary-strip {
+    --flow-panel: var(--company-surface);
+    --flow-line: var(--company-line);
+    --flow-soft: var(--company-surface-2);
+    --flow-ink: var(--company-text);
+}
+
+.view-company .company-sec-chip:not(.is-unpaid) em {
+    color: var(--company-green);
+}
+
+.view-company .company-decision-retro {
+    background: var(--company-surface-2);
 }

@@ -112,6 +112,15 @@ input {
     border: 1px solid var(--line);
     padding: 0 12px;
     background: white;
+    /* 배경과 글자색은 항상 함께 정한다. 하나만 정하면 다크 화면에서 글자가 묻힌다. */
+    background: light-dark(#ffffff, #141923);
+    color: light-dark(#1f2937, #f3f4f6);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: light-dark(#6b7280, #9ca3af);
+    opacity: 1;
 }
 
 .secondary {

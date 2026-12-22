@@ -72,8 +72,35 @@ public class CompanySecretaryAdvisorService {
             double cloudUtilizationPercent,
             String cloudPlanName,
             boolean operationsBottlenecked,
-            long essentialMonthlyCost
+            long essentialMonthlyCost,
+            CompanyGuidance.Flow flow
     ) {
+        public Context(
+                PlayerCompany company,
+                int elapsedDays,
+                List<CompanyDepartment> departments,
+                Map<CompanyDepartmentType, CompanyWorkforceService.DepartmentLoad> loads,
+                List<CompanyCoreEmployee> coreEmployees,
+                Map<String, OwnedSecretary> secretariesByKey,
+                CompanyDepartmentActionService.AgmSchedule agmSchedule,
+                CompanyFinanceService.FinanceView financeView,
+                boolean hasActiveDilemma,
+                boolean chiefResidenceBonus,
+                double cloudUtilizationPercent,
+                String cloudPlanName,
+                boolean operationsBottlenecked,
+                long essentialMonthlyCost
+        ) {
+            this(company, elapsedDays, departments, loads, coreEmployees, secretariesByKey,
+                    agmSchedule, financeView, hasActiveDilemma, chiefResidenceBonus,
+                    cloudUtilizationPercent, cloudPlanName, operationsBottlenecked, essentialMonthlyCost, null);
+        }
+
+        /** 클라우드와 운영팀이 함께 막혀 한쪽만 늘리면 효과가 없는 상태. */
+        boolean bothBottlenecked() {
+            return flow != null && flow.bottleneck() == CompanyGuidance.Bottleneck.BOTH;
+        }
+
         public Context(
                 PlayerCompany company,
                 int elapsedDays,
@@ -92,6 +119,25 @@ public class CompanySecretaryAdvisorService {
                     agmSchedule, financeView, hasActiveDilemma, chiefResidenceBonus,
                     cloudUtilizationPercent, cloudPlanName, false, 0L);
         }
+    }
+
+    /** 처리한도 안내. 막힌 곳은 공통 판정을 따른다. */
+    private SecretaryBubble capacityBubble(Context ctx) {
+        long percent = Math.round(ctx.cloudUtilizationPercent());
+        if (ctx.operationsBottlenecked()) {
+            return new SecretaryBubble("운영팀 한도 " + percent + "%", "danger",
+                    "대표님, 서비스운영팀이 받을 수 있는 이용자가 거의 찼습니다. "
+                            + (ctx.bothBottlenecked()
+                            ? "클라우드도 부족하니 운영팀 채용과 요금제 변경을 함께 결정해 주세요."
+                            : "클라우드만 늘려도 이용자는 늘지 않으니 운영팀 채용이나 조직 자동화를 먼저 봐 주세요."),
+                    "운영팀 인력 확인", "operations", "nav");
+        }
+        return new SecretaryBubble("클라우드 한도 " + percent + "%", "danger",
+                "대표님, " + ctx.cloudPlanName() + " 클라우드가 받을 수 있는 이용자가 거의 찼습니다. "
+                        + (ctx.bothBottlenecked()
+                        ? "요금제만 바꾸면 운영팀에서 다시 막히니 채용도 함께 결정해 주세요."
+                        : "상위 요금제나 자체망 증설을 검토해 주세요."),
+                "연산 인프라 이동", "compute", "nav");
     }
 
     public List<SecretaryBubble> bubblesForKey(String viewKey, Context ctx) {
@@ -275,11 +321,8 @@ public class CompanySecretaryAdvisorService {
             list.add(new SecretaryBubble("긴급 브리핑", "danger",
                     "대표님, 현재 법인 운영이 중단된 상태입니다. 미지급 정산금부터 해소해야 전 부서가 다시 힘차게 움직일 수 있습니다.",
                     "자금 현황 확인", "finance", "nav"));
-        } else if (ctx.cloudUtilizationPercent() >= 90.0) {
-            list.add(new SecretaryBubble("클라우드 포화 " + Math.round(ctx.cloudUtilizationPercent()) + "%", "danger",
-                    "대표님! 현재 클라우드(" + ctx.cloudPlanName() + ") 가동률이 " + Math.round(ctx.cloudUtilizationPercent())
-                            + "%에 육박했습니다. 지금 상위 요금제 전환이나 자체망 증설을 하지 않으면 유료 이용자가 빠져나갑니다!",
-                    "연산 인프라 이동", "compute", "nav"));
+        } else if (CompanyGuidance.capacityTight(ctx.cloudUtilizationPercent())) {
+            list.add(capacityBubble(ctx));
         } else if (ctx.hasActiveDilemma()) {
             list.add(new SecretaryBubble("결재 대기", "warn",
                     "대표님, 책상 위에 긴급 경영 결재 안건이 올라와 있습니다. 기한을 넘기기 전에 방향을 정해주셔야 각 부서가 움직입니다.",
@@ -452,11 +495,8 @@ public class CompanySecretaryAdvisorService {
                     "고객계약 보기", "contracts", "nav"));
         }
 
-        if (ctx.cloudUtilizationPercent() >= 90.0) {
-            list.add(new SecretaryBubble("클라우드 포화 " + Math.round(ctx.cloudUtilizationPercent()) + "%", "danger",
-                    "대표님, 비상입니다! 현재 " + ctx.cloudPlanName() + " 용량이 " + Math.round(ctx.cloudUtilizationPercent())
-                            + "%까지 차올랐습니다. 즉시 상위 클라우드 전환이나 자체망 증설이 필요합니다!",
-                    "연산 인프라 이동", "compute", "nav"));
+        if (CompanyGuidance.capacityTight(ctx.cloudUtilizationPercent())) {
+            list.add(capacityBubble(ctx));
         } else if (load != null && load.utilizationPercent() >= 105.0) {
             list.add(new SecretaryBubble("영업 과부하", "warn",
                     "대표님! 문의가 폭주해서 영업마케팅팀 가동률이 " + Math.round(load.utilizationPercent()) + "%를 넘겼습니다! 인력만 조금 더 붙여주시면 계약을 훨씬 더 따올 수 있어요!",
@@ -515,11 +555,8 @@ public class CompanySecretaryAdvisorService {
                     "연산 인프라 이동", "compute", "nav"));
         }
 
-        if (ctx.cloudUtilizationPercent() >= 90.0) {
-            list.add(new SecretaryBubble("클라우드 포화 " + Math.round(ctx.cloudUtilizationPercent()) + "%", "danger",
-                    "대표님, 비상입니다! 현재 " + ctx.cloudPlanName() + " 용량이 " + Math.round(ctx.cloudUtilizationPercent())
-                            + "%까지 차올랐습니다. 즉시 상위 클라우드 전환이나 자체망 증설이 필요합니다!",
-                    "연산 인프라 이동", "compute", "nav"));
+        if (CompanyGuidance.capacityTight(ctx.cloudUtilizationPercent())) {
+            list.add(capacityBubble(ctx));
         } else if (load != null && load.utilizationPercent() >= 105.0) {
             list.add(new SecretaryBubble("관제실 경보", "danger",
                     "대표님, 서비스운영팀 가동률이 " + Math.round(load.utilizationPercent()) + "%입니다. 트래픽 피크 때 장애가 나면 무사고 기록과 유료 이용자가 동시에 흔들립니다!",

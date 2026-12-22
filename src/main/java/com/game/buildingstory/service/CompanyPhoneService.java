@@ -735,7 +735,7 @@ public class CompanyPhoneService {
             if (listed) flags.add("listed");
             if (c.getGlobalBranchCount() >= 1) flags.add("branch");
             if (c.getTechnicalDebt() >= 20) flags.add("debt");
-            if (ctx.operationsBottlenecked() || ctx.cloudUtilizationPercent() >= 85.0) flags.add("bottleneck");
+            if (CompanyGuidance.capacityTight(ctx.cloudUtilizationPercent())) flags.add("bottleneck");
             if (c.getGrowthStage() != null && c.getGrowthStage().ordinal() >= com.game.buildingstory.domain.CompanyGrowthStage.GROWTH.ordinal()) {
                 flags.add("growth");
             }
@@ -775,6 +775,15 @@ public class CompanyPhoneService {
                         "COMPANY_INCIDENT",
                         "서비스 장애 진행 중 · 즉시 서비스운영팀에서 장애 대응 필요",
                         "companyNav:operations"
+                };
+            }
+            var firstIssue = companyIssues(true, ctx).stream().findFirst();
+            if (firstIssue.filter(issue -> "CAPACITY".equals(issue.key())
+                    || "CASH".equals(issue.key()) && "danger".equals(issue.tone())).isPresent()) {
+                return new String[]{
+                        "CAPACITY".equals(firstIssue.get().key()) ? "COMPANY_CLOUD_BOTTLENECK" : "COMPANY_DIAGNOSIS",
+                        firstIssue.get().title(),
+                        "companyNav:" + firstIssue.get().target().split(":")[0]
                 };
             }
             if (ctx.hasActiveDilemma()) {
@@ -912,53 +921,23 @@ public class CompanyPhoneService {
         };
     }
 
+    /** 기업 화면과 같은 판정에서 가장 급한 항목을 가져온다. 결재는 별도 목록이 있어 제외한다. */
     private String[] buildCompanyDiagnosisForPhone(boolean companyOp, CompanySecretaryAdvisorService.Context ctx) {
+        return companyIssues(companyOp, ctx).stream()
+                .filter(issue -> !"SUSPENDED".equals(issue.key()) && !"DILEMMA".equals(issue.key()))
+                .findFirst()
+                .map(issue -> new String[]{issue.title(), issue.target().split(":")[0]})
+                .orElseGet(() -> new String[]{"", ""});
+    }
+
+    private List<CompanyGuidance.Issue> companyIssues(boolean companyOp, CompanySecretaryAdvisorService.Context ctx) {
         if (!companyOp || ctx == null || ctx.company() == null) {
-            return new String[]{"", ""};
+            return List.of();
         }
-        PlayerCompany c = ctx.company();
-        if (incidentService != null && incidentService.activeIncident(c).isPresent()) {
-            return new String[]{"미해결 서비스 장애 대응 필요", "operations"};
-        }
-        if (ctx.cloudUtilizationPercent() >= 85.0) {
-            boolean opsBottleneck = ctx.operationsBottlenecked();
-            return new String[]{
-                    "인프라 가동률 " + String.format("%.1f%%", ctx.cloudUtilizationPercent())
-                            + (opsBottleneck ? " (운영팀 병목)" : " (클라우드 병목)"),
-                    opsBottleneck ? "operations" : "compute"
-            };
-        }
-        if (ctx.essentialMonthlyCost() > 0L) {
-            long runwayMonths = c.getCorporateCash() / ctx.essentialMonthlyCost();
-            if (runwayMonths <= 6L) {
-                return new String[]{"법인 현금 런웨이 약 " + runwayMonths + "개월", "finance"};
-            }
-        }
-        if (ctx.loads() != null && !ctx.loads().isEmpty()) {
-            var top = ctx.loads().entrySet().stream()
-                    .max(java.util.Comparator.comparingDouble(e -> e.getValue().utilizationPercent()))
-                    .orElse(null);
-            if (top != null && top.getValue().utilizationPercent() >= 100.0) {
-                String dk = switch (top.getKey()) {
-                    case AI_DEVELOPMENT -> "development";
-                    case SALES_MARKETING -> "sales";
-                    case SERVICE_OPERATIONS -> "operations";
-                    case HR_ORGANIZATION -> "hr";
-                    case STRATEGY_FINANCE -> "finance";
-                };
-                return new String[]{
-                        top.getKey().displayName() + " 과부하 " + Math.round(top.getValue().utilizationPercent()) + "%",
-                        dk
-                };
-            }
-        }
-        if (c.getTechnicalDebt() >= 12) {
-            return new String[]{"기술부채 " + c.getTechnicalDebt() + " 누적 · 정리 권장", "development"};
-        }
-        if (c.getProductStability() < 70 || c.getProductSecurity() < 70) {
-            return new String[]{"안정성 " + c.getProductStability() + " / 보안성 " + c.getProductSecurity() + " 보강 필요", "operations"};
-        }
-        return new String[]{"", ""};
+        return CompanyGuidance.judge(ctx.company(), ctx.cloudUtilizationPercent(), ctx.operationsBottlenecked(),
+                ctx.essentialMonthlyCost(), ctx.loads(),
+                incidentService != null && incidentService.activeIncident(ctx.company()).isPresent(),
+                ctx.hasActiveDilemma());
     }
 
     private List<SecretaryProfile> buildSecretaryProfiles(
@@ -1749,8 +1728,8 @@ public class CompanyPhoneService {
         if (companyOp && ctx != null) {
             if (ctx.operationsBottlenecked()) {
                 parts.add("서비스운영팀 처리한도 병목(가동률 " + Math.round(ctx.cloudUtilizationPercent()) + "%)");
-            } else if (ctx.cloudUtilizationPercent() >= 88.0) {
-                parts.add("클라우드 가동률 " + Math.round(ctx.cloudUtilizationPercent()) + "% 포화 임박");
+            } else if (CompanyGuidance.capacityTight(ctx.cloudUtilizationPercent())) {
+                parts.add("클라우드 가동률 " + Math.round(ctx.cloudUtilizationPercent()) + "% · 한도 임박" + (ctx.bothBottlenecked() ? "(운영팀도 부족)" : ""));
             }
         }
         if (repairCount > 0) parts.add("수리 요청 " + repairCount + "건");
@@ -2080,11 +2059,13 @@ public class CompanyPhoneService {
                     msg("secretary-4", "인사조직", "맞아요! 서비스운영팀 인력을 증원하거나 조직 자동화를 승급해야 처리한도가 바로 열립니다!", "방금", av, nm),
                     msg("secretary-6", "총괄", "대표님, '서비스운영팀' 증원이나 '연산 인프라' 대안 비교표부터 확인 부탁드립니다 🙏", "방금", av, nm)
             )));
-        } else if (ctx.cloudUtilizationPercent() >= 88.0) {
+        } else if (CompanyGuidance.capacityTight(ctx.cloudUtilizationPercent())) {
             pool.add(new ChatThread("🚨 클라우드 포화 긴급", List.of(
                     msg("secretary-1", "서비스운영", "다들 비상이에요!! 지금 " + ctx.cloudPlanName() + " 가동률이 " + Math.round(ctx.cloudUtilizationPercent()) + "% 찍었습니다 😱", "방금", av, nm),
                     msg("secretary-3", "영업마케팅", "헉 방금 프로모션 터져서 가입자 몰리고 있는데 서버 버틸 수 있어요?!", "방금", av, nm),
-                    msg("secretary-5", "전략재무", "상위 클라우드나 자체망 증설 예산은 확보해 뒀습니다. 대표님 결재만 떨어지면 바로 올려요!", "방금", av, nm),
+                    msg("secretary-5", "전략재무", ctx.bothBottlenecked()
+                            ? "클라우드만 올리면 운영팀에서 다시 막혀요. 운영팀 채용 예산도 같이 보셔야 합니다!"
+                            : "상위 클라우드나 자체망 증설을 검토해 주세요. 월 비용이 늘어나는 점은 함께 봐 주셔야 해요!", "방금", av, nm),
                     msg("secretary-6", "총괄", "대표님, 지금 '연산 인프라' 확인 한 번만 부탁드립니다! 놓치면 유료 이용자 빠져나가요 🙏", "방금", av, nm)
             )));
         }

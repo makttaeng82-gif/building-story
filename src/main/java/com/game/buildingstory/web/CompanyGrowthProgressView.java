@@ -15,6 +15,8 @@ public record CompanyGrowthProgressView(
         int qualifiedQuarters,
         String basisText,
         String unlockText,
-        boolean maximumStage
+        boolean maximumStage,
+        String usersActionLabel,
+        String usersActionTarget
 ) {
 }

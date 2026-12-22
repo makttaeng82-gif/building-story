@@ -2,6 +2,7 @@ package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.CompanyCloudPlan;
 import com.game.buildingstory.domain.CompanyCashFlowType;
+import com.game.buildingstory.domain.CompanyDepartment;
 import com.game.buildingstory.domain.CompanyDepartmentType;
 import com.game.buildingstory.domain.CompanyOrganizationSystem;
 import com.game.buildingstory.domain.CompanyTutorialStage;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.ToIntFunction;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -127,8 +129,8 @@ public class CompanyInfrastructureService {
                         company.getMaxSubscribers(), company.getComputeEfficiency()),
                 customerContractService.processingDemand(company));
         double utilization = usableCapacity == 0 ? 0.0 : demand * 100.0 / usableCapacity;
-        String status = utilization > 100 ? "용량 초과" : utilization >= 85 ? "증설 검토" : "정상";
-        String tone = utilization > 100 ? "danger" : utilization >= 85 ? "warn" : "good";
+        String status = utilization > 100 ? "용량 초과" : CompanyGuidance.capacityTight(utilization) ? "증설 검토" : "정상";
+        String tone = utilization > 100 ? "danger" : CompanyGuidance.capacityTight(utilization) ? "warn" : "good";
         return new InfrastructureSnapshot(plan, company.getPendingCloudPlanType(), cloudCapacity,
                 network, permanentCapacity, reserveCapacity, totalCapacity,
                 company.getReserveComputeRemainingDays(currentElapsedDay),
@@ -229,6 +231,27 @@ public class CompanyInfrastructureService {
     }
 
     private long operationsCapacity(PlayerCompany company) {
+        return operationsCapacity(company, department -> workforceService.monthlyCapacity(company, department));
+    }
+
+    /** 입사 대기자와 추가 채용자가 들어온 뒤의 서비스운영팀 처리한도. */
+    long operationsCapacityAfterHiring(PlayerCompany company, int additionalHires) {
+        return operationsCapacity(company,
+                department -> workforceService.capacityAfterHiring(company, department, additionalHires));
+    }
+
+    /** 현재 구독자가 쓰는 처리수요. 고객계약 수요는 제외한다. */
+    long subscriberDemand(PlayerCompany company) {
+        return processingDemand(company.getNormalSubscribers(), company.getProSubscribers(),
+                company.getMaxSubscribers(), company.getComputeEfficiency());
+    }
+
+    /** 일반 구독자 1만 명의 처리수요. 구독자가 없을 때 이용자 환산에 쓴다. */
+    long demandPerTenThousandUsers(PlayerCompany company) {
+        return processingDemand(10_000L, 0L, 0L, company.getComputeEfficiency());
+    }
+
+    private long operationsCapacity(PlayerCompany company, ToIntFunction<CompanyDepartment> monthlyCapacity) {
         long automationMultiplier = operationsAutomationMultiplier(company.getOrganizationSystem());
         return CompanyReadCache.forCompany(company.getId(), "departments",
                         () -> departmentRepository.findByCompanyOrderById(company))
@@ -236,7 +259,7 @@ public class CompanyInfrastructureService {
                 .filter(d -> d.getDepartmentType() == CompanyDepartmentType.SERVICE_OPERATIONS)
                 .findFirst()
                 .map(department -> Math.multiplyExact(
-                        Math.multiplyExact((long) workforceService.monthlyCapacity(company, department),
+                        Math.multiplyExact((long) monthlyCapacity.applyAsInt(department),
                                 USERS_PER_OPERATIONS_CAPACITY),
                         automationMultiplier))
                 .orElse(0L);
@@ -304,6 +327,10 @@ public class CompanyInfrastructureService {
                                          long permanentCapacity, long reserveCapacity, long totalCapacity,
                                          int reserveRemainingDays, long operationsCapacity, long usableCapacity,
                                          long demand, double utilizationPercent, String status, String tone) {
+        /** 이용량이 한도에 가깝고, 그 한도를 정하는 쪽이 서비스운영팀인 상태. */
+        public boolean operationsBottlenecked() {
+            return CompanyGuidance.capacityTight(utilizationPercent) && totalCapacity >= operationsCapacity;
+        }
     }
 
 

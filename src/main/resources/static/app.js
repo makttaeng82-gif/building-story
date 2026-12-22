@@ -3102,6 +3102,8 @@ function setupCompanyDashboard() {
                 focusTarget = targetDetail.querySelector("[data-cloud-plan-form]") || targetDetail.querySelector(".company-infrastructure-control");
             } else if (subSection === "reserve") {
                 focusTarget = targetDetail.querySelector(".company-reserve-capacity") || targetDetail.querySelector(".company-infrastructure-control");
+            } else if (subSection === "network") {
+                focusTarget = targetDetail.querySelector(".company-compute-construction") || targetDetail.querySelector(".company-compute-next");
             } else if (subSection === "market") {
                 focusTarget = targetDetail.querySelector(".company-market-detail");
             } else if (subSection === "product") {
@@ -3383,6 +3385,8 @@ function setupCompanyPreparation() {
     const minimumInvestment = Number(preparation.dataset.minimumInvestment);
     const trainingCost = Number(preparation.dataset.trainingCost);
     const monthlyFixedCost = Number(preparation.dataset.monthlyFixedCost);
+    const developmentMonthlyCost = Number(preparation.dataset.developmentMonthlyCost);
+    const developmentMonths = Number(preparation.dataset.developmentMonths);
 
     function saveDraft() {
         try {
@@ -3426,8 +3430,11 @@ function setupCompanyPreparation() {
         const investment = Math.max(0, Math.trunc(Number(amountInput.value) || 0));
         const remainingPersonal = Math.max(0, personalCash - investment);
         const afterTraining = investment - trainingCost;
-        const afterTwelveMonths = afterTraining - monthlyFixedCost * 12;
-        const runwayMonths = afterTraining > 0 ? afterTraining / monthlyFixedCost : 0;
+        const afterDevelopment = afterTraining - developmentMonthlyCost * developmentMonths;
+        const afterTwelveMonths = afterDevelopment - monthlyFixedCost * (12 - developmentMonths);
+        const runwayMonths = afterDevelopment >= 0
+            ? developmentMonths + afterDevelopment / monthlyFixedCost
+            : Math.max(0, afterTraining / developmentMonthlyCost);
         const valid = investment >= minimumInvestment && investment <= personalCash && (investment % 100_000_000 === 0);
 
         if (transferPreview) transferPreview.textContent = formatCompanyMoney(investment);

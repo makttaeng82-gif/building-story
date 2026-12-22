@@ -1,6 +1,7 @@
 package com.game.buildingstory.web;
 
 import com.game.buildingstory.domain.CompanyDepartmentType;
+import com.game.buildingstory.service.CompanyGuidance;
 
 /** 기업 화면에서 반복 사용하는 상태·인원 표시 규칙을 한곳에서 관리한다. */
 final class CompanyViewText {
@@ -25,31 +26,31 @@ final class CompanyViewText {
     }
 
     static String stabilityStatus(int value) {
-        if (value >= 80) {
+        if (value >= CompanyGuidance.QUALITY_WARNING) {
             return "양호";
         }
-        return value >= 60 ? "주의" : "위험";
+        return value >= CompanyGuidance.QUALITY_DANGER ? "주의" : "위험";
     }
 
     static String stabilityTone(int value) {
-        if (value >= 80) {
+        if (value >= CompanyGuidance.QUALITY_WARNING) {
             return "good";
         }
-        return value >= 60 ? "warn" : "danger";
+        return value >= CompanyGuidance.QUALITY_DANGER ? "warn" : "danger";
     }
 
     static String technicalDebtStatus(int value) {
-        if (value <= 20) {
+        if (value < CompanyGuidance.TECHNICAL_DEBT_WARNING) {
             return "양호";
         }
-        return value <= 40 ? "주의" : "위험";
+        return value < CompanyGuidance.TECHNICAL_DEBT_DANGER ? "주의" : "위험";
     }
 
     static String technicalDebtTone(int value) {
-        if (value <= 20) {
+        if (value < CompanyGuidance.TECHNICAL_DEBT_WARNING) {
             return "good";
         }
-        return value <= 40 ? "warn" : "danger";
+        return value < CompanyGuidance.TECHNICAL_DEBT_DANGER ? "warn" : "danger";
     }
 
     static String formatPeople(long people) {

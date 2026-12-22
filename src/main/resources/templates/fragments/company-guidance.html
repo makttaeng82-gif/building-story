@@ -1,0 +1,55 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="card">
+<section id="companyGuidance" class="cg-card" th:if="${companyGuidance != null}" aria-label="지금 할 일">
+<div class="cg-main" th:if="${companyGuidance.primary != null}" th:with="p=${companyGuidance.primary}" th:classappend="' is-' + ${p.tone}">
+<div class="cg-head">
+<span class="cg-kicker">지금 할 일</span>
+<h2 th:text="${p.title}">할 일</h2>
+<p class="cg-reason" th:text="${p.reason}">이유</p>
+</div>
+<div class="cg-acts" th:if="${!p.actions.isEmpty()}">
+<th:block th:each="a : ${p.actions}">
+<form class="cg-act" th:if="${a.type.name() != 'NAVIGATE'}" method="post" th:action="${a.formAction}"
+      th:attr="data-company-cost=${a.upfrontCost},data-company-monthly-cost=${a.monthlyCost},data-company-period=${a.timingText},
+               data-company-confirm=${a.title + ' · ' + a.effectText},data-company-departments=${a.type.name() == 'CLOUD' ? '연산인프라' : '서비스운영팀'}">
+<input type="hidden" th:each="e : ${a.params.entrySet()}" th:name="${e.key}" th:value="${e.value}">
+<div class="cg-act-info">
+<strong th:text="${a.title}">행동</strong>
+<span class="cg-meta" th:if="${a.enabled}" th:text="${a.upfrontCost + ' · ' + a.monthlyCost}">비용</span>
+<span class="cg-meta" th:if="${a.enabled}" th:text="${a.timingText}">시점</span>
+<span class="cg-eff" th:if="${!#strings.isEmpty(a.effectText)}" th:text="${a.effectText}">효과</span>
+<span class="cg-dis" th:if="${!a.enabled and !#strings.isEmpty(a.disabledReason)}" th:text="${a.disabledReason}">불가 사유</span>
+</div>
+<button type="submit" class="cg-btn is-primary" th:disabled="${!a.enabled}" th:text="${a.buttonLabel}">실행</button>
+</form>
+<div class="cg-act" th:if="${a.type.name() == 'NAVIGATE'}" th:classappend="${#strings.isEmpty(a.effectText)} ? ' is-nav'">
+<div class="cg-act-info" th:unless="${#strings.isEmpty(a.effectText)}"><strong th:text="${a.title}">행동</strong><span class="cg-meta" th:text="${a.effectText}">설명</span></div>
+<button type="button" class="cg-btn is-primary" th:if="${a.target == 'dilemma'}" data-company-dilemma-open th:text="${a.buttonLabel}">열기</button>
+<button type="button" class="cg-btn is-primary" th:unless="${a.target == 'dilemma'}" th:attr="data-company-nav-target=${a.target}" th:text="${a.buttonLabel}">이동</button>
+</div>
+</th:block>
+</div>
+<p class="cg-note" th:if="${!#strings.isEmpty(p.note)}" th:text="${p.note}">참고</p>
+</div>
+<p class="cg-clear" th:if="${companyGuidance.primary == null}">급한 문제가 없습니다. 제품 개선이나 사업 확장을 진행하세요.</p>
+<div class="cg-flow" th:with="f=${companyGuidance.flow}" aria-label="이용자 흐름">
+<div class="cg-fstep"><span>가입 희망</span><b th:text="${#numbers.formatInteger(f.wantedUsers, 0, 'COMMA')} + '명'">0명</b></div>
+<i class="cg-arr" aria-hidden="true">→</i>
+<div class="cg-fstep" th:classappend="${f.cloudLimited} ? ' is-blocked'"><span>클라우드</span><b th:text="${#numbers.formatInteger(f.cloudUsers, 0, 'COMMA')} + '명'">0명</b><em th:if="${f.cloudLimited}">병목</em></div>
+<i class="cg-arr" aria-hidden="true">→</i>
+<div class="cg-fstep" th:classappend="${f.operationsLimited} ? ' is-blocked'"><span>운영팀</span><b th:text="${#numbers.formatInteger(f.operationsUsers, 0, 'COMMA')} + '명'">0명</b><em th:if="${f.operationsLimited}">병목</em></div>
+<i class="cg-arr" aria-hidden="true">→</i>
+<div class="cg-fstep is-end"><span>실제 이용자</span><b th:text="${#numbers.formatInteger(f.paidUsers, 0, 'COMMA')} + '명'">0명</b></div>
+<span class="cg-missed" th:if="${f.missedUsers > 0}" th:classappend="${f.limited} ? '' : ' is-wait'" th:text="${f.limited ? '못 받은 이용자 ' : '대기 중인 이용자 '} + ${#numbers.formatInteger(f.missedUsers, 0, 'COMMA')} + '명'">못 받은 이용자</span>
+</div>
+<details class="cg-others" th:if="${!companyGuidance.others.isEmpty()}">
+<summary th:text="'다른 할 일 ' + ${companyGuidance.others.size()} + '건'">다른 할 일</summary>
+<ul class="cg-olist">
+<li th:each="o : ${companyGuidance.others}" th:classappend="' is-' + ${o.tone}">
+<div class="cg-otxt"><strong th:text="${o.title}">제목</strong><span th:text="${o.reason}">이유</span></div>
+<button type="button" class="cg-btn" th:if="${o.target == 'dilemma'}" data-company-dilemma-open>보기</button>
+<button type="button" class="cg-btn" th:unless="${o.target == 'dilemma'}" th:attr="data-company-nav-target=${o.target}">보기</button>
+</li>
+</ul>
+</details>
+</section>
+</th:block>

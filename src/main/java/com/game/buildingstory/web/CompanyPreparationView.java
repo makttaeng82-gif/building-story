@@ -11,6 +11,8 @@ public record CompanyPreparationView(
         long aggressiveInvestment,
         long secretaryTrainingCost,
         long estimatedMonthlyFixedCost,
+        long estimatedDevelopmentMonthlyCost,
+        int developmentMonths,
         int ownedSecretaryCount,
         int readySecretaryCount,
         int propertyManagerCount,

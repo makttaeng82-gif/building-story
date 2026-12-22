@@ -1309,7 +1309,7 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        boolean returnToCompany = isCompanyLaunchComicEvent(playerId, eventId);
+        boolean returnToCompany = isCompanyScreenEvent(playerId, eventId);
         gameService.completeEvent(playerId, eventId);
         return returnToCompany ? "redirect:/main?view=company" : "redirect:/main";
     }
@@ -1320,16 +1320,18 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        boolean returnToCompany = isCompanyLaunchComicEvent(playerId, eventId);
+        boolean returnToCompany = isCompanyScreenEvent(playerId, eventId);
         gameService.cancelEvent(playerId, eventId);
         return returnToCompany ? "redirect:/main?view=company" : "redirect:/main";
     }
 
-    private boolean isCompanyLaunchComicEvent(Long playerId, long eventId) {
+    private boolean isCompanyScreenEvent(Long playerId, long eventId) {
         Player player = gameService.player(playerId);
         return gameService.activeEvent(player)
                 .filter(ev -> Long.valueOf(eventId).equals(ev.getId()))
                 .map(ev -> com.game.buildingstory.service.CompanyFoundationStoryService.EFFECT_COMPANY_LAUNCH_COMIC
+                        .equals(ev.getEffectKey())
+                        || com.game.buildingstory.service.CompanyAccessService.FOUNDATION_UNLOCK_EFFECT
                         .equals(ev.getEffectKey()))
                 .orElse(false);
     }

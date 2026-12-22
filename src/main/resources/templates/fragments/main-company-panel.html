@@ -4,7 +4,7 @@
 <th:block th:fragment="companyPanel">
 <main class="company-preparation" data-company-preparation
       th:if="${companyPreparation != null}"
-      th:attr="data-personal-cash=${companyPreparation.personalCash},data-minimum-investment=${companyPreparation.minimumInvestment},data-training-cost=${companyPreparation.secretaryTrainingCost},data-monthly-fixed-cost=${companyPreparation.estimatedMonthlyFixedCost}">
+      th:attr="data-personal-cash=${companyPreparation.personalCash},data-minimum-investment=${companyPreparation.minimumInvestment},data-training-cost=${companyPreparation.secretaryTrainingCost},data-monthly-fixed-cost=${companyPreparation.estimatedMonthlyFixedCost},data-development-monthly-cost=${companyPreparation.estimatedDevelopmentMonthlyCost},data-development-months=${companyPreparation.developmentMonths}">
     <section class="company-preparation-hero">
         <div>
             <span class="company-eyebrow">COMPANY FOUNDATION</span>
@@ -79,12 +79,13 @@
                 <div><dt>출자 후 개인 잔액</dt><dd id="companyPersonalRemainingPreview">0원</dd></div>
                 <div><dt>출자 후 법인현금</dt><dd id="companyCorporateCashPreview">0원</dd></div>
                 <div><dt>비서 기업교육비</dt><dd th:text="'-' + ${@moneyText.format(companyPreparation.secretaryTrainingCost)}">-3억원</dd></div>
-                <div><dt>예상 월 고정비</dt><dd th:text="${@moneyText.format(companyPreparation.estimatedMonthlyFixedCost)}">94억6000만원</dd></div>
+                <div><dt th:text="'개발 중 월 비용 (' + ${companyPreparation.developmentMonths} + '개월)'">개발 중 월 비용</dt><dd th:text="${@moneyText.format(companyPreparation.estimatedDevelopmentMonthlyCost)}">119억6000만원</dd></div>
+                <div><dt>출시 후 월 비용</dt><dd th:text="${@moneyText.format(companyPreparation.estimatedMonthlyFixedCost)}">94억6000만원</dd></div>
                 <div><dt>12개월 후 예상잔액</dt><dd id="companyTwelveMonthCashPreview">0원</dd></div>
                 <div><dt>예상 현금 소진기간</dt><dd id="companyRunwayPreview">0개월</dd></div>
                 <div><dt>최초 발행지분</dt><dd>1,000만주 · 플레이어 100%</dd></div>
             </dl>
-            <p>월 고정비는 스타터 클라우드 65억원, 제품개발비 20억원, 마케팅비 8억원, 초기 급여·부대비용 약 1억6천만원 기준입니다.</p>
+            <p>매출이 없다고 본 예상입니다. 클라우드 비용이 개발 중 90억원, 출시 후 65억원(스타터)이라 월 비용이 달라집니다. 급여는 뽑는 인원에 따라 조금 달라집니다.</p>
         </article>
     </section>
 </main>
@@ -267,6 +268,8 @@
         </dl>
     </section>
 
+    <th:block th:replace="~{fragments/company-guidance :: card}"></th:block>
+
     <section class="company-growth-progress" th:if="${companyGrowthProgress != null}" aria-label="기업 성장단계">
         <header>
             <span>GROWTH MILESTONE</span>
@@ -287,7 +290,7 @@
                th:title="${companyGrowthProgress.paidUsers} + ' / ' + ${companyGrowthProgress.requiredPaidUsers}">유료 이용자</b>
             <i><em th:style="'width:' + ${companyGrowthProgress.paidUsersPercent} + '%'"></em></i>
             <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingPaidUsers}">남은 이용자</small>
-            <button type="button" class="company-inline-nav-btn" data-company-nav-target="sales:work">영업·마케팅 확인</button>
+            <button type="button" class="company-inline-nav-btn" th:attr="data-company-nav-target=${companyGrowthProgress.usersActionTarget}" th:text="${companyGrowthProgress.usersActionLabel}">영업·마케팅 확인</button>
         </div>
         <div class="company-growth-unlock">
             <span th:text="${companyGrowthProgress.maximumStage ? '최종 단계 혜택' : companyGrowthProgress.nextStage + ' 승급 시 해금 혜택'}">승급 시 해금 혜택</span>
@@ -352,8 +355,6 @@
             </button>
         </div>
     </section>
-
-<details class="company-diagnosis-banner" th:if="${companyDiagnosis != null and companyDiagnosis.hasAlerts}" open><summary><strong>🩺 기업 경영 진단</strong><span th:text="${companyDiagnosis.summary}">요약</span></summary><div class="company-diagnosis-list"><article class="company-diagnosis-item" th:each="d : ${companyDiagnosis.items}" th:classappend="' is-' + ${d.tone}"><div><strong th:text="${d.title}">진단</strong><small th:text="${d.detail}">설명</small></div><button type="button" class="company-inline-link-btn" th:attr="data-company-executive-command-target=${d.actionTarget}" th:text="${d.actionLabel}">이동</button></article></div></details>
 
     <section class="company-workspace">
         <article class="company-panel company-detail-panel">
@@ -683,6 +684,7 @@
                         <button type="button" th:if="${item.key == 'sales'}" data-company-nav-target="contracts">고객계약 바로가기 →</button>
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="compute">연산 인프라 바로가기 →</button>
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="core-product">서비스 장애대응 바로가기 →</button>
+                        <a class="cg-jump" th:if="${item.key == 'operations' and companyGuidance != null}" href="#companyGuidance">이용자 흐름·지금 할 일 ↑</a>
                     </div>
                     <dl class="company-detail-metrics">
                         <div th:each="metric : ${item.detailMetrics}">
@@ -1367,6 +1369,7 @@
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="compute">연산 인프라 바로가기 →</button>
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="core-product">서비스 장애대응 바로가기 →</button>
                     </div>
+                    <a class="cg-jump" th:if="${(item.key == 'core-product' or item.key == 'compute') and companyGuidance != null}" href="#companyGuidance">이용자 흐름·지금 할 일 ↑</a>
                     <dl class="company-detail-metrics">
                         <div th:each="metric : ${item.detailMetrics}">
                             <dt th:text="${metric.label}">지표</dt>

@@ -764,10 +764,19 @@ public class CompanyWorkforceService {
 
     @Transactional(readOnly = true)
     public int monthlyCapacity(PlayerCompany company, CompanyDepartment department) {
-        int baseline = baselineGeneralEmployees(department.getDepartmentType());
-        double effectiveEmployees = department.getGeneralEmployeeCount()
+        return monthlyCapacity(company, department, department.getGeneralEmployeeCount()
                 - department.getAdaptingEmployeeCount()
-                + department.getAdaptingEmployeeCount() * ADAPTING_CAPACITY_RATE;
+                + department.getAdaptingEmployeeCount() * ADAPTING_CAPACITY_RATE);
+    }
+
+    /** 입사 대기자와 추가 채용자가 들어온 첫 달의 처리능력이다. 퇴사는 예측하지 않는다. */
+    public int capacityAfterHiring(PlayerCompany company, CompanyDepartment department, int additionalHires) {
+        return monthlyCapacity(company, department, department.getGeneralEmployeeCount()
+                + (department.getPendingHireCount() + additionalHires) * ADAPTING_CAPACITY_RATE);
+    }
+
+    private int monthlyCapacity(PlayerCompany company, CompanyDepartment department, double effectiveEmployees) {
+        int baseline = baselineGeneralEmployees(department.getDepartmentType());
         double organizationCapacity = Math.min(1000,
                 100 * (Math.log(1 + effectiveEmployees / baseline) / Math.log(2)));
         double skillFactor = 0.8 + department.getAverageGeneralSkill() / 250.0;

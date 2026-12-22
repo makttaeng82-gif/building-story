@@ -25,6 +25,8 @@ import com.game.buildingstory.service.CompanyComputeConstructionService;
 import com.game.buildingstory.service.CompanyShortTermProjectService;
 import com.game.buildingstory.service.CompanyCustomerContractService;
 import com.game.buildingstory.service.CompanyGrowthService;
+import com.game.buildingstory.service.CompanyGuidance;
+import com.game.buildingstory.service.CompanyGuidanceService;
 import com.game.buildingstory.service.CompanyServiceIncidentService;
 import com.game.buildingstory.service.CompanyDepartmentService;
 import com.game.buildingstory.service.CompanySecretaryService;
@@ -76,6 +78,7 @@ public class CompanyPageModelAssembler {
     private final CompanyCustomerContractService companyCustomerContractService;
     private final CompanyGrowthService companyGrowthService;
     private final CompanyServiceIncidentService companyServiceIncidentService;
+    private final CompanyGuidanceService companyGuidanceService;
     private final CompanyReportingModelAssembler companyReportingModelAssembler;
     private final CompanyDepartmentService companyDepartmentService;
     private final CompanySecretaryService companySecretaryService;
@@ -107,6 +110,7 @@ public class CompanyPageModelAssembler {
             CompanyCustomerContractService companyCustomerContractService,
             CompanyGrowthService companyGrowthService,
             CompanyServiceIncidentService companyServiceIncidentService,
+            CompanyGuidanceService companyGuidanceService,
             CompanyReportingModelAssembler companyReportingModelAssembler,
             CompanyDepartmentService companyDepartmentService,
             CompanySecretaryService companySecretaryService,
@@ -137,6 +141,7 @@ public class CompanyPageModelAssembler {
         this.companyCustomerContractService = companyCustomerContractService;
         this.companyGrowthService = companyGrowthService;
         this.companyServiceIncidentService = companyServiceIncidentService;
+        this.companyGuidanceService = companyGuidanceService;
         this.companyReportingModelAssembler = companyReportingModelAssembler;
         this.companyDepartmentService = companyDepartmentService;
         this.companySecretaryService = companySecretaryService;
@@ -346,10 +351,6 @@ public class CompanyPageModelAssembler {
                 ? companyDepartmentActionService.activeExternalEventResponses(company, essentialMonthlyCost)
                 : List.<CompanyDepartmentActionService.ExternalEventResponseView>of();
         model.addAttribute("companyExternalEventResponses", externalEventResponses);
-        model.addAttribute("companyGrowthProgress",
-                operational
-                        ? growthProgress(company)
-                        : null);
         companyReportingModelAssembler.addAttributes(company, player, operational, model);
         model.addAttribute("companyPerformanceAnalytics",
                 operational ? CompanyPerformanceAnalyticsView.from(company, recentSettlements, moneyText)
@@ -389,8 +390,12 @@ public class CompanyPageModelAssembler {
             CompanyReadCache.forPlayer(player.getId(), "ownedSecretaries",
                     () -> ownedSecretaryRepository.findByPlayerOrderById(player))
                     .forEach(s -> secMap.put(s.getSecretaryKey(), s));
-            boolean opsBottlenecked = infrastructure != null
-                    && infrastructure.totalCapacity() >= infrastructure.operationsCapacity();
+            boolean opsBottlenecked = infrastructure.operationsBottlenecked();
+            var guidance = companyGuidanceService.guide(company, infrastructure, departments, loadsByType,
+                    essentialMonthlyCost, companyServiceIncidentService.activeIncident(company).isPresent(),
+                    activeDilemma != null);
+            model.addAttribute("companyGuidance", guidance);
+            model.addAttribute("companyGrowthProgress", growthProgress(company, guidance.flow()));
             var advisorCtx = new CompanySecretaryAdvisorService.Context(
                     company,
                     player.getElapsedDays(),
@@ -405,7 +410,8 @@ public class CompanyPageModelAssembler {
                     cloudUtilPercent,
                     cloudPlanName,
                     opsBottlenecked,
-                    essentialMonthlyCost
+                    essentialMonthlyCost,
+                    guidance.flow()
             );
             Map<String, List<CompanySecretaryAdvisorService.SecretaryBubble>> bubblesByKey = new LinkedHashMap<>();
             Map<String, CompanySecretaryAdvisorService.SecretaryTalkPrompt> talkByKey = new LinkedHashMap<>();
@@ -554,8 +560,6 @@ public class CompanyPageModelAssembler {
                     companyWorkforceService.remainingOrganizationSlots(company));
             model.addAttribute("_phoneCompanyCtx", advisorCtx);
             model.addAttribute("_phoneCompanyMaxHire", precomputedMaxHire);
-            model.addAttribute("companyDiagnosis", buildCompanyDiagnosis(
-                    company, infrastructure, loadsByType, essentialMonthlyCost));
             model.addAttribute("companyDecisionRetro", buildDecisionRetro(
                     company, recentSettlements, externalEventResponses, infrastructure));
         } else {
@@ -564,7 +568,6 @@ public class CompanyPageModelAssembler {
             model.addAttribute("companyBoardDigest", null);
             model.addAttribute("companyDeskDeptActions", List.of());
             model.addAttribute("companyDeskCounts", Map.of("issues", 0, "conflict", 0, "actions", 0, "actionDepts", 0, "launchedDepts", 0, "total", 0));
-            model.addAttribute("companyDiagnosis", null);
             model.addAttribute("companyDecisionRetro", List.of());
         }
         model.addAttribute("companyOverallUtilizationText", highestLoad
@@ -609,12 +612,12 @@ public class CompanyPageModelAssembler {
                     companyWorkforceService.remainingMonthlyHireLimit(c),
                     companyWorkforceService.remainingOrganizationSlots(c));
             var infra = companyInfrastructureService.snapshot(c, player.getElapsedDays());
-            boolean opsBottlenecked = infra.totalCapacity() >= infra.operationsCapacity();
+            boolean opsBottlenecked = infra.operationsBottlenecked();
             var ctx = new CompanySecretaryAdvisorService.Context(
                     c, player.getElapsedDays(), departments, loadsByType, coreEmployees, Map.of(),
                     agmSchedule, financeView, hasActiveDilemma, false,
                     infra.utilizationPercent(), c.getCloudPlanType().getDisplayName(),
-                    opsBottlenecked, essentialMonthlyCost
+                    opsBottlenecked, essentialMonthlyCost, companyGuidanceService.flow(c, infra)
             );
             return new PhoneCompanyBundle(ctx, maxHire, essentialMonthlyCost);
         }
@@ -851,7 +854,7 @@ public class CompanyPageModelAssembler {
         var market = companyMarketService.snapshot(company);
         var infrastructure = companyInfrastructureService.snapshot(company, player.getElapsedDays());
         var departments = companyTutorialService.departments(company).stream()
-                .map(department -> liveDepartment(player, company, department))
+                .map(department -> liveDepartment(player, company, department, infrastructure))
                 .toList();
         var latest = settlements.isEmpty() ? null : settlements.getFirst();
         var previous = settlements.size() < 2 ? null : settlements.get(1);
@@ -1208,8 +1211,7 @@ public class CompanyPageModelAssembler {
                                 "일반 " + formatPeople(market.normalSubscribers())
                                         + " · 프로 " + formatPeople(market.proSubscribers())
                                         + " · 맥스 " + formatPeople(market.maxSubscribers()), ""),
-                        metric("시장점유율", String.format("%.2f%%", market.playerMarketShare()),
-                                "전체 유료시장 " + formatPeople(market.totalMarketUsers()), ""),
+                        marketShareMetric(company, market),
                         metric("기술부채",
                                 company.getTechnicalDebt() + " · " + technicalDebtStatus(company.getTechnicalDebt()),
                                 "제품 개선으로 감소", technicalDebtTone(company.getTechnicalDebt()))
@@ -1448,89 +1450,6 @@ public class CompanyPageModelAssembler {
             ));
         }
         return rows;
-    }
-
-    private Map<String, Object> buildCompanyDiagnosis(
-            PlayerCompany company,
-            CompanyInfrastructureService.InfrastructureSnapshot infra,
-            Map<CompanyDepartmentType, CompanyWorkforceService.DepartmentLoad> loads,
-            long essentialMonthlyCost
-    ) {
-        List<Map<String, String>> items = new java.util.ArrayList<>();
-        if (infra != null && infra.utilizationPercent() >= 85.0) {
-            boolean opsBottleneck = infra.totalCapacity() >= infra.operationsCapacity();
-            long deficit = Math.max(0L, infra.demand() - infra.usableCapacity());
-            long headroom = Math.max(0L, infra.usableCapacity() - infra.demand());
-            String capGapText = deficit > 0L
-                    ? String.format("수요 %,d / 실제 한도 %,d (부족 %,d) · ", infra.demand(), infra.usableCapacity(), deficit)
-                    : String.format("수요 %,d / 실제 한도 %,d (여유 %,d) · ", infra.demand(), infra.usableCapacity(), headroom);
-            items.add(Map.of(
-                    "tone", infra.utilizationPercent() > 100.0 ? "danger" : "warn",
-                    "title", "인프라 가동률 " + String.format("%.1f%%", infra.utilizationPercent())
-                            + (opsBottleneck ? " (운영팀 병목)" : " (클라우드 병목)"),
-                    "detail", capGapText + (opsBottleneck
-                            ? "부서 업무량 '여유'와 별개로, 운영팀 인원 기반 최대 이용자 수용한도(" + String.format("%,d", infra.operationsCapacity()) + ")가 총 용량(" + String.format("%,d", infra.totalCapacity()) + ")보다 작아 병목입니다. 운영팀 증원 또는 조직 자동화로 한도를 늘리세요."
-                            : "클라우드/자체 연산망 여유가 부족합니다. 요금제 변경이나 예비용량을 검토하세요."),
-                    "actionLabel", opsBottleneck ? "서비스운영팀 증원 →" : "연산인프라 증설 →",
-                    "actionTarget", opsBottleneck ? "operations:workforce" : "compute:cloud"
-            ));
-        }
-        if (essentialMonthlyCost > 0L) {
-            long runwayMonths = company.getCorporateCash() / essentialMonthlyCost;
-            if (runwayMonths <= 6L) {
-                items.add(Map.of(
-                        "tone", runwayMonths <= 2L ? "danger" : "warn",
-                        "title", "법인 현금 런웨이 약 " + runwayMonths + "개월",
-                        "detail", "월 필수 지출(" + moneyText.format(essentialMonthlyCost) + ") 대비 현금 여유가 짧습니다. 투자·회사채·유상증자를 검토하세요.",
-                        "actionLabel", "전략재무 자금조달 →",
-                        "actionTarget", "finance:finance"
-                ));
-            }
-        }
-        if (loads != null && !loads.isEmpty()) {
-            loads.entrySet().stream()
-                    .max(java.util.Comparator.comparingDouble(e -> e.getValue().utilizationPercent()))
-                    .filter(e -> e.getValue().utilizationPercent() >= 100.0)
-                    .ifPresent(entry -> {
-                        String dk = switch (entry.getKey()) {
-                            case AI_DEVELOPMENT -> "development";
-                            case SALES_MARKETING -> "sales";
-                            case SERVICE_OPERATIONS -> "operations";
-                            case HR_ORGANIZATION -> "hr";
-                            case STRATEGY_FINANCE -> "finance";
-                        };
-                        items.add(Map.of(
-                                "tone", "warn",
-                                "title", entry.getKey().displayName() + " 과부하 " + Math.round(entry.getValue().utilizationPercent()) + "%",
-                                "detail", "업무 가동률 100% 초과 시 프로젝트 속도와 직원 이탈 위험이 악화됩니다.",
-                                "actionLabel", entry.getKey().displayName() + " 인력 보기 →",
-                                "actionTarget", dk + ":workforce"
-                        ));
-                    });
-        }
-        if (company.getTechnicalDebt() >= 12) {
-            items.add(Map.of(
-                    "tone", "warn",
-                    "title", "기술부채 " + company.getTechnicalDebt() + " 누적",
-                    "detail", "장애 확률과 개발 효율에 부담을 줍니다. 기술부채 스프린트나 품질 우선 방침을 권장합니다.",
-                    "actionLabel", "기술부채 스프린트 이동 →",
-                    "actionTarget", "development:work:tech-debt"
-            ));
-        }
-        if (company.getProductStability() < 70 || company.getProductSecurity() < 70) {
-            items.add(Map.of(
-                    "tone", "danger",
-                    "title", "안정성 " + company.getProductStability() + " / 보안성 " + company.getProductSecurity() + " 주의",
-                    "detail", "중대 장애 및 고객계약 SLA 위반 위험 구간입니다. 장애 모의훈련을 권장합니다.",
-                    "actionLabel", "장애 모의훈련 이동 →",
-                    "actionTarget", "operations:work:incident-drill"
-            ));
-        }
-        boolean hasAlerts = !items.isEmpty();
-        String summary = hasAlerts
-                ? "주의 진단 " + items.size() + "건 · " + items.get(0).get("title")
-                : "경영 진단 정상 · 병목·런웨이·안정성 모두 양호";
-        return Map.of("hasAlerts", hasAlerts, "summary", summary, "items", items);
     }
 
     private List<Map<String, String>> buildDecisionRetro(
@@ -1924,8 +1843,8 @@ public class CompanyPageModelAssembler {
             if (unserved > 1_000L && demandShare - actualShare >= 0.5) {
                 return metric(
                         "시장점유율",
-                        String.format("%.2f%%", demandShare),
-                        String.format("수요 기준 · 실가입 %.2f%% (미수용 약 %,d명)", actualShare, unserved),
+                        String.format("%.2f%%", actualShare),
+                        String.format("가입 희망 %.2f%% · 못 받은 이용자 약 %s", demandShare, formatPeople(unserved)),
                         "warn"
                 );
             }
@@ -2339,7 +2258,7 @@ public class CompanyPageModelAssembler {
         return views;
     }
 
-    private CompanyGrowthProgressView growthProgress(PlayerCompany company) {
+    private CompanyGrowthProgressView growthProgress(PlayerCompany company, CompanyGuidance.Flow flow) {
         CompanyGrowthStage current = company.getGrowthStage();
         CompanyGrowthStage[] stages = CompanyGrowthStage.values();
         if (current == CompanyGrowthStage.GLOBAL) {
@@ -2347,7 +2266,7 @@ public class CompanyPageModelAssembler {
                     current.getDisplayName(), "최고 단계",
                     moneyText.format(company.getMonthlyRecurringRevenue()), "-", "-",
                     100, formatPeople(company.getPaidUsers()), "-", "-",
-                    100, 2, "현재값 · 최고 단계", "모든 성장단계 기능 개방", true
+                    100, 2, "현재값 · 최고 단계", "모든 성장단계 기능 개방", true, "", ""
             );
         }
 
@@ -2378,15 +2297,22 @@ public class CompanyPageModelAssembler {
                 qualifiedQuarters,
                 basisText,
                 next.getUnlockSummary(),
-                false
+                false,
+                flow.operationsLimited() ? "운영팀 늘리기" : flow.cloudLimited() ? "클라우드 늘리기" : "영업·마케팅 확인",
+                flow.operationsLimited() ? "operations:workforce" : flow.cloudLimited() ? "compute:cloud" : "sales:work"
         );
     }
 
-    private CompanyDashboardView.OperationItem liveDepartment(Player player, PlayerCompany company, CompanyDepartment department) {
+    private CompanyDashboardView.OperationItem liveDepartment(Player player, PlayerCompany company, CompanyDepartment department,
+                                                              CompanyInfrastructureService.InfrastructureSnapshot infrastructure) {
         CompanyDepartmentType type = department.getDepartmentType();
         var employees = companyWorkforceService.employees(company, type);
         int expertise = companyWorkforceService.departmentExpertise(company, type);
         var load = companyWorkforceService.departmentLoad(company, department);
+        // 업무량은 적어도 이용자 한도에 막힌 운영팀을 "인력 과잉"으로 보이게 하지 않는다.
+        boolean userLimitReached = type == CompanyDepartmentType.SERVICE_OPERATIONS && infrastructure.operationsBottlenecked();
+        String loadStatus = userLimitReached ? "한도 부족" : load.status();
+        String loadTone = userLimitReached ? "danger" : load.tone();
         String key = departmentKey(type);
         String description = switch (type) {
             case AI_DEVELOPMENT -> "모델 성능·제품 개발";
@@ -2407,7 +2333,7 @@ public class CompanyPageModelAssembler {
                 .filter(employee -> !employee.isActive())
                 .count();
         int pendingEmployees = Math.addExact(department.getPendingHireCount(), pendingCoreEmployees);
-        return operation(key, "부서", type.displayName() + " (전문성 : " + expertise + ")", description, load.status(), load.tone(), leader,
+        return operation(key, "부서", type.displayName() + " (전문성 : " + expertise + ")", description, loadStatus, loadTone, leader,
                 "핵심 " + employees.size() + " · 일반 " + department.getGeneralEmployeeCount()
                         + " (입사대기 " + pendingEmployees + ")",
                 "업무량 " + load.totalWorkload() + " / " + load.capacity(),
@@ -2416,7 +2342,8 @@ public class CompanyPageModelAssembler {
                         metric("부서 전문성", String.valueOf(expertise), "핵심인재 가중 합산", expertise >= 50 ? "good" : "warn"),
                         metric("월 처리능력", String.valueOf(load.capacity()), "일반인력·숙련·전문성", ""),
                         metric("현재 업무량", String.valueOf(load.totalWorkload()), "기본 " + load.baseWorkload() + " · 주요 " + load.allocatedMajorWorkload(), ""),
-                        metric("부서 가동률", Math.round(load.utilizationPercent()) + "%", load.status(), load.tone()),
+                        metric("부서 가동률", Math.round(load.utilizationPercent()) + "%",
+                                userLimitReached ? "업무량 기준 · 이용자 한도와 별개" : load.status(), loadTone),
                         metric("신규 가용능력", String.valueOf(load.availableCapacity()), "처리능력 100% 기준", ""),
                         metric("주요 업무 슬롯", load.usedSlots() + " / " + load.slotLimit(), "남은 " + load.availableSlots() + "개", ""),
                         metric("일반인력", department.getGeneralEmployeeCount() + "명", "승인 정원 " + department.getApprovedHeadcount() + "명", ""),
@@ -2741,6 +2668,9 @@ public class CompanyPageModelAssembler {
     }
 
     private String executiveRecommendation(String status, int utilizationPercent) {
+        if (status.contains("한도 부족")) {
+            return "이용자 한도가 찼습니다. 서비스운영팀 채용을 먼저 검토하십시오.";
+        }
         if (status.contains("인력 과잉")) {
             return "여유 인력을 활용할 신규 업무를 검토하십시오.";
         }
@@ -2782,6 +2712,8 @@ public class CompanyPageModelAssembler {
                 PlayerCompanyService.AGGRESSIVE_INVESTMENT,
                 PlayerCompanyService.SECRETARY_TRAINING_COST,
                 PlayerCompanyService.ESTIMATED_MONTHLY_FIXED_COST,
+                PlayerCompanyService.ESTIMATED_DEVELOPMENT_MONTHLY_COST,
+                CompanyTutorialService.COMMERCIALIZATION_MONTHS,
                 readiness.ownedSecretaryCount(),
                 readiness.readySecretaryCount(),
                 readiness.propertyManagerCount(),

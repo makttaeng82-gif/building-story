@@ -232,6 +232,27 @@ public class CompanyHeadquartersService {
         return hq;
     }
 
+    public record PhoneHqSnapshot(
+            CompanyHeadquartersTier tier,
+            boolean upgrading,
+            ActiveEventView activeEvent,
+            RivalAlertView rivalAlert
+    ) {}
+
+    @Transactional(readOnly = true)
+    public PhoneHqSnapshot phoneSnapshot(PlayerCompany company) {
+        if (company == null || company.getId() == null) {
+            return new PhoneHqSnapshot(CompanyHeadquartersTier.LV1, false, null, null);
+        }
+        CompanyHeadquarters hq = cachedHeadquarters(company);
+        CompanyHeadquartersTier tier = hq == null ? CompanyHeadquartersTier.LV1 : hq.getTier();
+        boolean upgrading = hq != null && hq.getConstructionMonthsRemaining() > 0;
+        ActiveEventView activeEv = (hq != null && hq.hasActiveEvent()) ? activeEventForPhone(company) : null;
+        RivalAlertView rivalAlert = (hq != null && hq.getLastRivalAlertText() != null && !hq.getLastRivalAlertText().isBlank())
+                ? rivalAlertForPhone(company) : null;
+        return new PhoneHqSnapshot(tier, upgrading, activeEv, rivalAlert);
+    }
+
     @Transactional(readOnly = true)
     public CompanyHeadquartersTier headquartersTier(PlayerCompany company) {
         if (company == null || company.getId() == null) {
@@ -239,6 +260,15 @@ public class CompanyHeadquartersService {
         }
         CompanyHeadquarters hq = cachedHeadquarters(company);
         return hq == null ? CompanyHeadquartersTier.LV1 : hq.getTier();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isHeadquartersUpgrading(PlayerCompany company) {
+        if (company == null || company.getId() == null) {
+            return false;
+        }
+        CompanyHeadquarters hq = cachedHeadquarters(company);
+        return hq != null && hq.getConstructionMonthsRemaining() > 0;
     }
 
     @Transactional(readOnly = true)

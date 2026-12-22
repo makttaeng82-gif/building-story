@@ -5431,6 +5431,21 @@ if (document.body.classList.contains("view-company")) {
         const ctx = chatTokenContext(key);
         return String(text || "").replace(/\{(\w+)\}/g, (match, token) => (token in ctx ? ctx[token] : match));
     };
+    const phoneContextFlags = new Set(
+        (phoneShell.dataset.phoneContextFlags || "").split(",").map((s) => s.trim()).filter(Boolean)
+    );
+    const matchesContext = (entry) => {
+        if (!entry) return true;
+        if (entry.requires) {
+            const reqs = Array.isArray(entry.requires) ? entry.requires : [entry.requires];
+            if (!reqs.every((f) => phoneContextFlags.has(f))) return false;
+        }
+        if (entry.forbids) {
+            const forbs = Array.isArray(entry.forbids) ? entry.forbids : [entry.forbids];
+            if (forbs.some((f) => phoneContextFlags.has(f))) return false;
+        }
+        return true;
+    };
     const dmStorageBase = (key) => `buildingStory.phoneDm.${phonePlayerId}.${key}`;
     const currentDmStage = () => (companyOp ? "co" : "pre");
     const getDmList = (key, category, stage = currentDmStage()) => {
@@ -5587,8 +5602,10 @@ if (document.body.classList.contains("view-company")) {
         const approvals = [...phoneShell.querySelectorAll('[data-phone-alert-pane="company"] .company-phone-card')].map((el) => ({
             badge: el.querySelector(".company-phone-pill")?.textContent?.trim() || "",
             title: el.querySelector("strong")?.textContent?.trim() || "",
-            detail: el.querySelector("p")?.textContent?.trim() || ""
+            detail: el.querySelector("p")?.textContent?.trim() || "",
+            urgent: el.dataset.notifyUrgent === "1"
         }));
+        const urgentApprovalsCount = approvals.filter((a) => a.urgent).length;
         const firstEventEl = phoneShell.querySelector('[data-phone-app="calendar"] .phone-cal-event');
         const nextEvent = firstEventEl ? {
             title: firstEventEl.querySelector("strong")?.textContent?.trim() || "",
@@ -5612,6 +5629,8 @@ if (document.body.classList.contains("view-company")) {
                 ownership: coStats["내 지분"] || "0%",
                 unpaid: coStats["미지급 정산"] || "0원",
                 approvalsCount: approvals.length,
+                urgentApprovalsCount,
+                hqSummary: (phoneShell.dataset.phoneHqSummary || "").trim(),
                 suspended,
                 interviewAvailable,
                 approvals
@@ -5703,28 +5722,57 @@ if (document.body.classList.contains("view-company")) {
         const deptNav = deptNavForSecretary(key);
         const diagSummary = (phoneShell.dataset.phoneDiagnosisSummary || "").trim();
         const diagTarget = (phoneShell.dataset.phoneDiagnosisTarget || "").trim();
-        const diagAction = (diagSummary && diagTarget)
+        const diagOwnerKey = (() => {
+            if (!diagSummary) return "";
+            if (diagTarget === "operations" || diagTarget === "compute" || diagSummary.includes("운영팀") || diagSummary.includes("가동률") || diagSummary.includes("클라우드")) return "secretary-1";
+            if (diagTarget === "development" || diagSummary.includes("기술부채") || diagSummary.includes("개발")) return "secretary-2";
+            if (diagTarget === "sales" || diagSummary.includes("마케팅") || diagSummary.includes("영업")) return "secretary-3";
+            if (diagTarget === "hr" || diagSummary.includes("인사") || diagSummary.includes("이탈")) return "secretary-4";
+            if (diagTarget === "finance" || diagSummary.includes("현금") || diagSummary.includes("런웨이") || diagSummary.includes("재무")) return "secretary-5";
+            return "secretary-6";
+        })();
+        const diagAppliesHere = !!diagSummary && (key === "secretary-6" || key === diagOwnerKey);
+        const diagAction = (diagAppliesHere && diagTarget)
             ? [{ label: "진단 해결 화면 →", kind: "companyNav", value: diagTarget }]
             : [];
-        const diagNote = diagSummary ? ` [경영 진단: ${diagSummary}]` : "";
+        const diagNote = diagAppliesHere ? ` [경영 진단: ${diagSummary}]` : "";
         const overloadList = snap.co.approvals.filter((a) => a.badge === "과부하");
         const talentAlert = snap.co.approvals.find((a) => a.badge === "인재");
         const refiAlert = snap.co.approvals.find((a) => a.badge === "차환");
         const dilemmaAlert = snap.co.approvals.find((a) => a.badge === "결재");
+        const urgentCnt = snap.co.urgentApprovalsCount;
         const extraTalkAction = talkReady ? [{ label: "공식 전략 대화 →", kind: "companyNav", value: deptNav }] : [];
         const talkNote = (talkReady ? " 이번 달 공식 전략 대화도 열려 있어요!" : "") + diagNote;
 
+        // 홀수 회차: 사옥·글로벌 거점 + 다가오는 일정 브리핑 (매번 같은 1문장 반복 방지)
+        if (seq % 2 === 1 && (snap.co.hqSummary || snap.nextEvent)) {
+            const hqPart = snap.co.hqSummary ? `현재 사옥 현황은 [${snap.co.hqSummary}]입니다.` : "";
+            const evPart = snap.nextEvent ? ` 다가오는 주요 일정은 '${snap.nextEvent.title}'(${snap.nextEvent.dday})이에요.` : "";
+            const urgentPart = urgentCnt > 0 ? ` 긴급 결재 ${urgentCnt}건도 잊지 말고 챙겨주세요.` : " 현재 긴급 결재 건은 없어 여유롭게 전략을 세우실 수 있어요.";
+            return {
+                me: "사옥·글로벌 현황이랑 다가오는 일정 정리해 줘.",
+                her: `${honorific}, ${hqPart}${evPart}${urgentPart}${talkNote}`,
+                actions: [
+                    ...diagAction,
+                    { label: "🏢 사옥·거점 탭 →", kind: "href", value: "/main?view=headquarters" },
+                    { label: "캘린더 보기", kind: "app", value: "calendar" },
+                    ...extraTalkAction
+                ]
+            };
+        }
+
         if (key === "secretary-1") {
             const opsOver = overloadList.find((a) => a.title.includes("서비스운영"));
-            const opsBottleneck = diagSummary.includes("운영팀 병목") || diagSummary.includes("가동률");
+            const opsBottleneck = diagAppliesHere && (diagSummary.includes("운영팀 병목") || diagSummary.includes("가동률") || diagSummary.includes("클라우드"));
             const opsStatusText = opsOver
                 ? `${opsOver.title}이 올라와 있어 증원 검토가 필요해요.`
                 : (opsBottleneck
                     ? "서비스운영팀 업무량 과부하는 없지만, 인프라 수용 한도가 포화 직전이라 증원·증설 검토가 필요해요."
-                    : "서비스운영팀 과부하 경보는 없습니다.");
+                    : "서비스운영팀 과부하·인프라 병목 경보 없이 안정적입니다.");
+            const urgentText = urgentCnt > 0 ? `긴급 대기 결재는 ${urgentCnt}건입니다.` : "긴급 대기 결재는 없습니다.";
             return {
                 me: "서비스운영 현황이랑 급한 이슈 보고해 줘.",
-                her: `${honorific}, 현재 법인은 정상 가동 중이며 대기 결재는 ${snap.co.approvalsCount}건입니다. ${opsStatusText}${talkNote}`,
+                her: `${honorific}, 현재 법인은 정상 가동 중이며 ${urgentText} ${opsStatusText}${talkNote}`,
                 actions: [
                     ...diagAction,
                     { label: "결재 데스크 →", kind: "companyNav", value: "desk:issues" },
@@ -5735,9 +5783,15 @@ if (document.body.classList.contains("view-company")) {
         }
         if (key === "secretary-2") {
             const devOver = overloadList.find((a) => a.title.includes("AI개발"));
+            const devIssue = diagAppliesHere && (diagSummary.includes("기술부채") || diagSummary.includes("개발"));
+            const devStatusText = devOver
+                ? `${devOver.title}이 대기 중이라 인력 보강이 시급합니다.`
+                : (devIssue
+                    ? "AI개발팀 인력 가동률은 여유가 있지만 기술부채 관리가 필요한 시점입니다."
+                    : "AI개발팀 가동률과 기술부채 모두 안정권입니다.");
             return {
                 me: "AI개발팀 현황이랑 필요한 지원 알려 줘.",
-                her: `${honorific}, 현재 기업 단계는 '${snap.co.stage}'입니다. ${devOver ? devOver.title + "이 대기 중이라 인력 보강이 시급합니다." : "AI개발팀 가동률은 안정권입니다."}${talkNote}`,
+                her: `${honorific}, 현재 기업 단계는 '${snap.co.stage}'입니다. ${devStatusText}${talkNote}`,
                 actions: [
                     ...diagAction,
                     { label: "AI개발팀 →", kind: "companyNav", value: "development" },
@@ -5773,13 +5827,14 @@ if (document.body.classList.contains("view-company")) {
             };
         }
         if (key === "secretary-5") {
+            const hqInline = snap.co.hqSummary ? ` (${snap.co.hqSummary})` : "";
             return {
                 me: "법인 현금이랑 재무 현황 브리핑해 줘.",
-                her: `${honorific}, 현재 법인 현금 ${snap.co.cash}, 월 반복매출 ${snap.co.mrr}, 내 지분 ${snap.co.ownership}, 미지급 정산 ${snap.co.unpaid}입니다. ${refiAlert ? refiAlert.title + "으로 월 이자를 절감할 수 있습니다." : "현재 차환 대기 채권은 없습니다."}${talkNote}`,
+                her: `${honorific}, 현재 법인 현금 ${snap.co.cash}, 월 반복매출 ${snap.co.mrr}, 내 지분 ${snap.co.ownership}, 미지급 정산 ${snap.co.unpaid}입니다${hqInline}. ${refiAlert ? refiAlert.title + "으로 월 이자를 절감할 수 있습니다." : "현재 차환 대기 채권은 없습니다."}${talkNote}`,
                 actions: [
                     ...diagAction,
                     { label: "전략재무팀 →", kind: "companyNav", value: "finance" },
-                    { label: "내 지갑", kind: "app", value: "wallet" },
+                    { label: "🏢 사옥 탭 →", kind: "href", value: "/main?view=headquarters" },
                     ...extraTalkAction
                 ]
             };
@@ -5787,13 +5842,16 @@ if (document.body.classList.contains("view-company")) {
         // secretary-6 (총괄)
         const eventNote = snap.nextEvent ? ` 다음 주요 일정은 '${snap.nextEvent.title}'(${snap.nextEvent.dday})입니다.` : "";
         const cleanUrgent = snap.urgentText.replace(/^(대표님|사장님)[,!]?\s*/, "").trim();
+        const urgentLead = urgentCnt > 0
+            ? `긴급 결재 ${urgentCnt}건${dilemmaAlert ? "(경영 딜레마 포함)" : ""}이 대기 중입니다.`
+            : "현재 긴급 대기 결재는 없습니다.";
         return {
             me: "오늘 대표로서 제일 먼저 챙길 일 요약해 줘.",
-            her: `${honorific}, 대기 결재 ${snap.co.approvalsCount}건${dilemmaAlert ? "(경영 딜레마 포함)" : ""}입니다.${cleanUrgent ? " " + cleanUrgent : ""}${eventNote}${talkNote}`,
+            her: `${honorific}, ${urgentLead}${cleanUrgent ? " " + cleanUrgent : ""}${eventNote}${talkNote}`,
             actions: [
                 ...diagAction,
                 { label: "기업 알림함", kind: "app", value: "approvals", tab: "company" },
-                { label: "캘린더 보기", kind: "app", value: "calendar" },
+                { label: "🏢 사옥 탭 →", kind: "href", value: "/main?view=headquarters" },
                 ...extraTalkAction
             ]
         };
@@ -6013,7 +6071,7 @@ if (document.body.classList.contains("view-company")) {
         let index = -1;
         for (let step = 0; step < list.length; step += 1) {
             const candidate = (startIdx + step) % list.length;
-            if (matchesEmployment(list[candidate])) {
+            if (matchesEmployment(list[candidate]) && matchesContext(list[candidate])) {
                 index = candidate;
                 break;
             }
@@ -6260,7 +6318,7 @@ if (document.body.classList.contains("view-company")) {
         PHONE_GROUP_EXTRA.forEach((entry) => {
             if (entry.companyOnly && !companyOp) return;
             if (entry.preCompanyOnly && companyOp) return;
-            if (!matchesEmployment(entry)) return;
+            if (!matchesEmployment(entry) || !matchesContext(entry)) return;
             if ((entry.minMembers || 1) > active.length) return;
             const msgs = [];
             entry.lines.forEach((line, idx) => {
@@ -6419,6 +6477,26 @@ if (document.body.classList.contains("view-company")) {
             [
                 (city) => city ? `${city} 현장 뛰다가 당 떨어지던 참이었는데 센스 최고세요 사장님!! ☕💛` : "당 떨어지던 참이었는데 센스 최고세요 사장님!! ☕💛",
                 (city) => city ? `잘 마시겠습니다! ${city} 건물주님 체면 서게 공실 0%로 지켜볼게요 💪` : "잘 마시겠습니다! 오늘도 수익률 꽉 잡아두겠습니다 💪"
+            ],
+            [
+                (city) => city ? `오후 졸음 확 달아나네요! ${city} 카페에서 라떼 한 잔 들고 바로 현장 복귀할게요 🧋` : "오후 졸음 확 달아나네요! 라떼 한 잔 들고 바로 업무 복귀할게요 🧋",
+                (city) => city ? `사장님 커피는 역시 맛이 달라요! ${city} 수리 요청·임차인 민원도 깔끔히 챙겨둘게요 ✨` : "사장님 커피는 역시 맛이 달라요! 일정·알림 깔끔히 챙겨둘게요 ✨"
+            ],
+            [
+                (city) => city ? `방금 ${city} 매물 시세표 정리 끝냈는데 타이밍이 딱이네요! 잘 마시겠습니다 ☕` : "방금 시세표 정리 끝냈는데 타이밍이 딱이네요! 잘 마시겠습니다 ☕",
+                (city) => city ? `저는 디카페인 바닐라라떼로 갈게요 ㅎㅎ ${city} 급매 알림 눈 크게 뜨고 볼게요 👀` : "저는 디카페인 바닐라라떼로 갈게요 ㅎㅎ 급매 알림 눈 크게 뜨고 볼게요 👀"
+            ],
+            [
+                (city) => city ? `사장님, 커피 한 잔에 사기가 200% 충전됐습니다! ${city} 상권 발품 제대로 뛰고 올게요 🏃‍♀️` : "사장님, 커피 한 잔에 사기가 200% 충전됐습니다! 오늘도 발품 제대로 뛰고 올게요 🏃‍♀️",
+                (city) => city ? `감사합니다! ${city} 쪽 임대 수익이 쑥쑥 오르게 더 부지런히 움직일게요 📈` : "감사합니다! 수익률이 쑥쑥 오르게 더 부지런히 움직일게요 📈"
+            ],
+            [
+                (city) => city ? `와 마침 ${city} 임장 중이라 목 말랐는데 감사합니다 사장님!! 🧊☕` : "와 마침 목 말랐는데 감사합니다 사장님!! 🧊☕",
+                (city) => city ? `달달한 디저트까지 곁들여도 될까요? ㅎㅎ ${city} 관리 확실히 해둘게요 🧁` : "달달한 디저트까지 곁들여도 될까요? ㅎㅎ 오늘도 확실히 챙겨둘게요 🧁"
+            ],
+            [
+                (city) => city ? `역시 우리 사장님이 제일 통 크세요! ${city} 건물들 오늘 한 번 더 순찰 돌고 보고드릴게요 🫡` : "역시 우리 사장님이 제일 통 크세요! 전체 현황 한 번 더 점검하고 보고드릴게요 🫡",
+                (city) => city ? `따뜻한 커피 감사해요 사장님, ${city} 현장 분위기도 아주 훈훈합니다 😊` : "따뜻한 커피 감사해요 사장님, 오늘 분위기도 아주 훈훈합니다 😊"
             ]
         ],
         DINNER: [
@@ -6433,6 +6511,26 @@ if (document.body.classList.contains("view-company")) {
             [
                 (city) => city ? `우와 회식!! ${city} 임차 계약 따낸 기념으로 제대로 즐기겠습니다 🍖🔥` : "우와 회식!! 오늘 제대로 재충전하겠습니다 🍖🔥",
                 (city) => city ? `사장님 덕분에 일할 맛 납니다! ${city} 쪽도 더 열심히 챙길게요 🥂` : "사장님 덕분에 일할 맛 납니다! 내일도 열심히 챙길게요 🥂"
+            ],
+            [
+                (city) => city ? `오예!! ${city}에서 제일 유명한 고깃집 리스트 벌써 뽑아뒀습니다 🥩✨` : "오예!! 제일 유명한 고깃집 리스트 벌써 뽑아뒀습니다 🥩✨",
+                (city) => city ? `사장님 지갑 열리시는 날이 제일 행복해요 ㅎㅎ ${city} 공실 방어 더 열심히 할게요!` : "사장님 지갑 열리시는 날이 제일 행복해요 ㅎㅎ 내일도 더 열심히 뛸게요!"
+            ],
+            [
+                (city) => city ? `이번 달 월세 정산 기념 회식인가요?! ${city} 현장 팀 분위기 최고조예요 🎊` : "이번 달 정산 기념 회식인가요?! 분위기 최고조예요 🎊",
+                (city) => city ? `저는 회랑 해산물 쪽도 너무 좋아요! ${city} 쪽 깔끔한 식당 알아볼까요? 🍣` : "저는 회랑 해산물 쪽도 너무 좋아요! 깔끔한 식당 알아볼까요? 🍣"
+            ],
+            [
+                (city) => city ? `감사합니다 사장님! ${city} 발품 뛰느라 쌓인 피로가 한 방에 풀리네요 🍻` : "감사합니다 사장님! 쌓인 피로가 한 방에 풀리네요 🍻",
+                (city) => city ? `회식 끝나고 내일 아침엔 더 맑은 정신으로 ${city} 급매 잡아오겠습니다 💪` : "회식 끝나고 내일 아침엔 더 맑은 정신으로 급매 잡아오겠습니다 💪"
+            ],
+            [
+                (city) => city ? `와 진짜요?! ${city} 야경 보이는 루프탑 레스토랑 어떨까요 사장님 🌃🥂` : "와 진짜요?! 야경 보이는 루프탑 레스토랑 어떨까요 사장님 🌃🥂",
+                (city) => city ? `건물주 라이프 제대로 느끼네요! 사장님 모시고 일해서 정말 뿌듯합니다 ✨` : "건물주 라이프 제대로 느끼네요! 사장님 모시고 일해서 정말 뿌듯합니다 ✨"
+            ],
+            [
+                (city) => city ? `사장님 센스 만점!! ${city} 쪽 업무 깔끔하게 마무리하고 합류할게요 🍽️` : "사장님 센스 만점!! 업무 깔끔하게 마무리하고 바로 합류할게요 🍽️",
+                (city) => city ? `오늘 저녁은 숫자 계산 잠시 접어두고 맛있게 즐기시죠 사장님 😊` : "오늘 저녁은 숫자 계산 잠시 접어두고 맛있게 즐기시죠 사장님 😊"
             ]
         ]
     };
@@ -6531,6 +6629,30 @@ if (document.body.classList.contains("view-company")) {
                 [
                     { secKey: "secretary-1", role: "서비스운영", text: "야간조 몫까지 넉넉히 챙겨두겠습니다! 감사해요 대표님 🙌" },
                     { secKey: "secretary-5", role: "전략재무", text: "복리후생비 한도 내에서 깔끔하게 처리했습니다. 맛있게 드세요!" }
+                ],
+                [
+                    { secKey: "secretary-4", role: "인사조직", text: "전 부서 슬랙에 대표님 커피 공지 올렸더니 환호성이 터졌어요!! 🎉" },
+                    { secKey: "secretary-6", role: "총괄", text: "이런 소소한 복지가 조직 사기에 정말 큰 힘이 됩니다. 감사합니다 대표님 ☕" }
+                ],
+                [
+                    { secKey: "secretary-2", role: "AI개발", text: "방금 모델 학습 돌리다 졸릴 뻔했는데… 에스프레소 투샷으로 살았습니다 🫡" },
+                    { secKey: "secretary-1", role: "서비스운영", text: "개발 비서님, 커피 마시고 오늘은 제발 야근 말고 일찍 들어가세요 ㅎㅎ" }
+                ],
+                [
+                    { secKey: "secretary-3", role: "영업마케팅", text: "달달한 카라멜 마끼아또로 당 충전 완료! 오후 B2B 미팅 찢고 올게요 ✨" },
+                    { secKey: "secretary-4", role: "인사조직", text: "논커피 메뉴도 같이 주문해 둘게요! 전 직원 만족도 100%입니다 🧋" }
+                ],
+                [
+                    { secKey: "secretary-5", role: "전략재무", text: "커피값 대비 생산성 상승분을 계산해 보니 ROI가 압도적이네요. 훌륭한 투자입니다 📊" },
+                    { secKey: "secretary-6", role: "총괄", text: "재무 비서님, 오늘은 계산기 잠시 내려놓고 아메리카노 한 잔 즐기시죠 😅" }
+                ],
+                [
+                    { secKey: "secretary-1", role: "서비스운영", text: "관제실 서버실 온도보다 대표님 마음이 훨씬 따뜻하네요 ☕💛" },
+                    { secKey: "secretary-3", role: "영업마케팅", text: "사내 카페 바리스타님한테 디저트도 몇 개 부탁드려도 될까요 대표님? 🥐" }
+                ],
+                [
+                    { secKey: "secretary-6", role: "총괄", text: "잠시 숨 돌리고 오후 일정 깔끔하게 달려보겠습니다. 감사합니다 대표님!" },
+                    { secKey: "secretary-2", role: "AI개발", text: "카페인 힘으로 다음 벤치마크 점수 쭉 끌어올려 놓겠습니다 💻🔥" }
                 ]
             ]
         },
@@ -6544,6 +6666,30 @@ if (document.body.classList.contains("view-company")) {
                 [
                     { secKey: "secretary-4", role: "인사조직", text: "전원 자율 참여로 공지 올리겠습니다! 벌써 단톡방이 들썩이네요 🎉" },
                     { secKey: "secretary-6", role: "총괄", text: "대표님 덕분에 분위기가 정말 좋습니다. 일정 조율해서 올릴게요!" }
+                ],
+                [
+                    { secKey: "secretary-2", role: "AI개발", text: "와… 며칠 동안 코드만 보다가 고기 냄새 맡을 생각하니 눈물이 다 나네요 🥹🍖" },
+                    { secKey: "secretary-1", role: "서비스운영", text: "운영팀 장애 모니터링 교대조 편성해 뒀으니 다 같이 편하게 즐기시죠! 🍻" }
+                ],
+                [
+                    { secKey: "secretary-3", role: "영업마케팅", text: "이번 달 신규 가입자 목표 달성 축하 파티 겸 제대로 가시죠!! 🥂✨" },
+                    { secKey: "secretary-4", role: "인사조직", text: "핵심인재 분들 리텐션 점수 오늘 저녁에 확 올라가겠는데요? ㅎㅎ" }
+                ],
+                [
+                    { secKey: "secretary-5", role: "전략재무", text: "법인카드 한도 넉넉히 열어뒀습니다. 오늘은 예산 걱정 말고 편히 드세요 💳" },
+                    { secKey: "secretary-2", role: "AI개발", text: "재무 비서님이 저렇게 말씀하시는 날은 진짜 축제의 날입니다 🎊" }
+                ],
+                [
+                    { secKey: "secretary-1", role: "서비스운영", text: "속 든든한 한우 구이에 냉면 조합 강력 추천합니다! 🥩🍜" },
+                    { secKey: "secretary-6", role: "총괄", text: "사옥 근처 프라이빗 룸으로 깔끔하게 예약 잡아두겠습니다 대표님!" }
+                ],
+                [
+                    { secKey: "secretary-4", role: "인사조직", text: "신입 팀원들도 대표님이랑 편하게 인사할 수 있어서 너무 좋아할 거예요 😊" },
+                    { secKey: "secretary-3", role: "영업마케팅", text: "건배사는 대표님께서 멋지게 한 마디 부탁드립니다! 글로벌 1위 가즈아!! 🚀" }
+                ],
+                [
+                    { secKey: "secretary-6", role: "총괄", text: "오늘 저녁은 업무 이야기 금지령 내릴까요? 다들 푹 쉬고 재충전하시죠 🍽️" },
+                    { secKey: "secretary-5", role: "전략재무", text: "찬성입니다! 내일 아침부터 다시 치열하게 달려보겠습니다 대표님 🙌" }
                 ]
             ]
         }

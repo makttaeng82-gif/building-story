@@ -5772,14 +5772,21 @@ if (document.body.classList.contains("view-company")) {
         const dilemmaAlert = snap.co.approvals.find((a) => a.badge === "결재");
         const urgentCnt = snap.co.urgentApprovalsCount;
         const autoRaw = (phoneShell.dataset.phoneAutoDepts || "").trim();
-        const autoReady = autoRaw.startsWith("ready:");
-        const autoDeptSet = new Set(autoRaw.includes(":") ? autoRaw.split(":")[1].split(",").filter(Boolean) : []);
-        const isDeptAuto = autoDeptSet.has(deptNav);
-        const autoNote = isDeptAuto
-            ? (autoReady
-                ? " 자율 운영이 켜져 있어 매월 1일 정산 시 월간 고유업무를 자동 집행할 예정입니다."
-                : " 자율 운영이 켜져 있지만 안전 현금선 미달로 이번 정산 자동 집행이 보류될 수 있으니, 급하시면 결재 데스크에서 수동 실행해 주세요.")
-            : "";
+        const autoReadySet = new Set();
+        const autoQueuedSet = new Set();
+        const autoHoldSet = new Set();
+        autoRaw.split("|").forEach((seg) => {
+            if (seg.startsWith("ready:")) seg.slice(6).split(",").filter(Boolean).forEach((k) => autoReadySet.add(k));
+            else if (seg.startsWith("queued:")) seg.slice(7).split(",").filter(Boolean).forEach((k) => autoQueuedSet.add(k));
+            else if (seg.startsWith("hold:")) seg.slice(5).split(",").filter(Boolean).forEach((k) => autoHoldSet.add(k));
+        });
+        const autoNote = autoReadySet.has(deptNav)
+            ? " 자율 운영이 켜져 있어 매월 1일 정산 시 월간 고유업무를 자동 집행할 예정입니다."
+            : (autoQueuedSet.has(deptNav)
+                ? " 자율 운영이 켜져 있지만 전사 월 2건 한도 우선순위에 따라 이번 정산은 대기할 수 있으니, 먼저 필요하시면 결재 데스크에서 수동 실행해 주세요."
+                : (autoHoldSet.has(deptNav)
+                    ? " 자율 운영이 켜져 있지만 안전 현금선 미달로 이번 정산 자동 집행이 보류될 수 있으니, 급하시면 결재 데스크에서 수동 실행해 주세요."
+                    : ""));
         const extraTalkAction = talkReady ? [{ label: "공식 전략 대화 →", kind: "companyNav", value: deptNav }] : [];
         const talkNote = autoNote + (talkReady ? " 이번 달 공식 전략 대화도 열려 있어요!" : "") + diagNote;
 

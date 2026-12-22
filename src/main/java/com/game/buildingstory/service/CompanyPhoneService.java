@@ -668,7 +668,7 @@ public class CompanyPhoneService {
         if (!companyOp || ctx == null || ctx.company() == null || ctx.departments() == null) {
             return "";
         }
-        List<String> keys = new ArrayList<>();
+        java.util.Set<String> enabledSet = new java.util.HashSet<>();
         for (CompanyDepartment dept : ctx.departments()) {
             if (!dept.isAutonomousMode()) continue;
             String dk = switch (dept.getDepartmentType()) {
@@ -678,14 +678,24 @@ public class CompanyPhoneService {
                 case HR_ORGANIZATION -> "hr";
                 case STRATEGY_FINANCE -> "finance";
             };
-            keys.add(dk);
+            enabledSet.add(dk);
         }
-        if (keys.isEmpty()) {
+        if (enabledSet.isEmpty()) {
             return "";
         }
+        // 결재 데스크와 동일한 우선순위(운영 > 인사 > 개발 > 재무 > 영업)로 월 2건 한도 분배
+        List<String> ordered = List.of("operations", "hr", "development", "finance", "sales").stream()
+                .filter(enabledSet::contains)
+                .toList();
         long safetyCash = Math.multiplyExact(Math.max(10_000_000_000L, ctx.essentialMonthlyCost()), 3L);
         boolean ready = !ctx.company().isOperationsSuspended() && ctx.company().getCorporateCash() >= safetyCash;
-        return (ready ? "ready:" : "hold:") + String.join(",", keys);
+        if (!ready) {
+            return "hold:" + String.join(",", ordered);
+        }
+        List<String> scheduled = ordered.subList(0, Math.min(2, ordered.size()));
+        List<String> queued = ordered.size() > 2 ? ordered.subList(2, ordered.size()) : List.of();
+        return "ready:" + String.join(",", scheduled)
+                + (queued.isEmpty() ? "" : "|queued:" + String.join(",", queued));
     }
 
     private String buildHqSummaryText(boolean companyOp, PlayerCompany company, CompanyHeadquartersService.PhoneHqSnapshot hqSnap) {

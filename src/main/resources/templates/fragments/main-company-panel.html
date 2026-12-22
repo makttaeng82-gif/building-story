@@ -2207,9 +2207,6 @@
                         </button>
                     </form>
                 </div>
-                <div class="company-agm-final-actions">
-                    <button type="button" class="company-dilemma-close-btn" data-interview-back>← 1라운드 다시 선택</button>
-                </div>
             </div>
         </div>
     </dialog>
@@ -2384,12 +2381,18 @@
                 </div>
 
                 <div class="company-desk-pane" data-company-desk-pane="actions" hidden>
+                    <p class="company-desk-auto-banner"
+                       th:if="${companyDeskAutonomousSummary != null}"
+                       th:classappend="' is-' + ${companyDeskAutonomousSummary.tone}"
+                       th:text="${companyDeskAutonomousSummary.text}">자율운영 현황</p>
                     <p class="company-desk-hint" th:if="${companyDeskDeptActions != null and !companyDeskDeptActions.isEmpty()}"
                        th:text="'이번 달 실행 가능 ' + ${companyDeskCounts.actionDepts} + ' / ' + ${companyDeskCounts.launchedDepts} + '개 부서 (부서당 월 1회 · 전체 후보 ' + ${companyDeskCounts.actions} + '건)'">안내</p>
                     <div class="company-desk-action-grid" th:if="${companyDeskDeptActions != null and !companyDeskDeptActions.isEmpty()}">
                         <article class="company-dept-action-card" th:each="row : ${companyDeskDeptActions}" th:with="act=${row.action}">
                             <div class="company-dept-action-top">
-                                <span class="company-desk-dept-tag" th:text="${row.deptLabel + ' · ' + row.statusTag}">부서</span>
+                                <span class="company-desk-dept-tag"
+                                      th:classappend="${row.statusTone}"
+                                      th:text="${row.deptLabel + ' · ' + row.statusTag}">부서</span>
                                 <span class="company-money-out" th:text="'지출 -' + ${act.costText}">비용</span>
                             </div>
                             <strong th:text="${act.title}">업무명</strong>

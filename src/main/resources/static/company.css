@@ -4720,6 +4720,39 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     margin: 0;
 }
 
+.company-desk-auto-banner {
+    margin: 0 0 10px;
+    padding: 9px 11px;
+    border-radius: 7px;
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+    color: var(--company-text);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.company-desk-auto-banner.is-good {
+    border-color: color-mix(in srgb, var(--company-green) 55%, var(--company-line));
+    background: color-mix(in srgb, var(--company-green) 10%, var(--company-surface-2));
+}
+
+.company-desk-auto-banner.is-warn {
+    border-color: color-mix(in srgb, var(--company-gold, #f59e0b) 55%, var(--company-line));
+    background: color-mix(in srgb, var(--company-gold, #f59e0b) 10%, var(--company-surface-2));
+}
+
+.company-desk-dept-tag.is-auto-ready {
+    border-color: color-mix(in srgb, var(--company-green) 58%, var(--company-line));
+    background: color-mix(in srgb, var(--company-green) 16%, var(--company-surface));
+    color: var(--company-green);
+}
+
+.company-desk-dept-tag.is-auto-hold {
+    border-color: color-mix(in srgb, var(--company-gold, #f59e0b) 58%, var(--company-line));
+    background: color-mix(in srgb, var(--company-gold, #f59e0b) 15%, var(--company-surface));
+    color: var(--company-gold, #f59e0b);
+}
+
 .company-bond-maturity-select {
     margin-bottom: 6px;
     padding: 5px 8px;

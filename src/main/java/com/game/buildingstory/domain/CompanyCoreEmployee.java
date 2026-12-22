@@ -84,10 +84,21 @@ public class CompanyCoreEmployee {
         this.salaryReviewYearsApplied = 0;
     }
 
+    private static final String[] FALLBACK_EMPLOYEE_NAMES = {
+            "서도윤", "박지훈", "이서연", "김태현", "정유진", "최민수", "한지민", "윤재원"
+    };
+
     public Long getId() { return id; }
     public PlayerCompany getCompany() { return company; }
     public String getCandidateKey() { return candidateKey; }
-    public String getName() { return name; }
+    public String getName() {
+        if (name == null || name.isBlank()
+                || name.contains("IPO") || name.contains("검증") || name.contains("테스트")) {
+            int idx = id == null ? 0 : Math.floorMod(id.intValue(), FALLBACK_EMPLOYEE_NAMES.length);
+            return FALLBACK_EMPLOYEE_NAMES[idx];
+        }
+        return name;
+    }
     public CompanyDepartmentType getDepartmentType() { return departmentType; }
     public int getGrade() { return grade; }
     public int getAbility() { return ability; }

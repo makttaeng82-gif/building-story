@@ -443,27 +443,98 @@ public class CompanyPageModelAssembler {
                     "hr", "인사조직팀",
                     "finance", "전략재무팀"
             );
+            long latestOutflow = (recentSettlements != null && !recentSettlements.isEmpty())
+                    ? Math.max(0L, recentSettlements.getFirst().getTotalRevenue() - recentSettlements.getFirst().getOperatingProfit())
+                    : 0L;
+            long autoSafetyBase = Math.max(essentialMonthlyCost, latestOutflow);
+            long autoSafetyCash = Math.multiplyExact(Math.max(10_000_000_000L, autoSafetyBase), 3L);
+            boolean autoCashReady = company.getCorporateCash() >= autoSafetyCash && !company.isOperationsSuspended();
+            long autoCashShortfall = Math.max(0L, autoSafetyCash - company.getCorporateCash());
+
+            // 실제 자율 실행 우선순위(운영 위기 > 인사 > 개발 > 재무 > 영업) 상위 2개 미완료 부서 계산
+            List<String> autoEnabledKeys = List.of("operations", "hr", "development", "finance", "sales").stream()
+                    .filter(dk -> Boolean.TRUE.equals(deptAutoByKey.get(dk)))
+                    .toList();
+            List<String> autoPendingKeys = autoEnabledKeys.stream()
+                    .filter(dk -> deptActionsByKey.getOrDefault(dk, List.of()).stream().noneMatch(a -> a.completedThisMonth())
+                            && deptActionsByKey.getOrDefault(dk, List.of()).stream().anyMatch(a -> a.available()))
+                    .toList();
+            java.util.Set<String> autoScheduledKeys = new java.util.LinkedHashSet<>(
+                    autoPendingKeys.subList(0, Math.min(2, autoPendingKeys.size())));
+            String scheduledLabel = autoScheduledKeys.stream()
+                    .map(k -> deptLabels.getOrDefault(k, k))
+                    .collect(java.util.stream.Collectors.joining(" · "));
+            String autoSummaryText;
+            String autoSummaryTone;
+            if (autoEnabledKeys.isEmpty()) {
+                autoSummaryText = "자율 운영 켜진 부서 없음 · 각 부서 인력 탭에서 자율 운영을 켜면 매월 1일 월 정산 시 안전 현금선("
+                        + moneyText.format(autoSafetyCash) + ") 초과 시 월간 고유업무를 전사 월 최대 2건 자동 집행합니다.";
+                autoSummaryTone = "muted";
+            } else if (!autoCashReady) {
+                autoSummaryText = "⏸️ 자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 · 안전 현금선 "
+                        + moneyText.format(autoSafetyCash) + " 미달(부족 " + moneyText.format(autoCashShortfall)
+                        + ") → 이번 정산 자율 보류 예정 · 급한 업무는 아래에서 수동 실행하세요.";
+                autoSummaryTone = "warn";
+            } else if (autoScheduledKeys.isEmpty()) {
+                autoSummaryText = "🤖 자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 · 안전 현금선 충족("
+                        + moneyText.format(company.getCorporateCash()) + " / " + moneyText.format(autoSafetyCash)
+                        + ") · 자율 ON 부서의 이번 달 고유업무가 모두 완료되었거나 상한에 도달했습니다.";
+                autoSummaryTone = "good";
+            } else {
+                autoSummaryText = "🤖 자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 (전사 월 최대 2건) · 안전 현금선 충족("
+                        + moneyText.format(company.getCorporateCash()) + " / " + moneyText.format(autoSafetyCash)
+                        + ") · 이번 정산 자동 집행 예정: " + scheduledLabel + " (수동 선행도 가능)";
+                autoSummaryTone = "good";
+            }
+            model.addAttribute("companyDeskAutonomousSummary", Map.of(
+                    "text", autoSummaryText,
+                    "tone", autoSummaryTone,
+                    "enabledCount", autoEnabledKeys.size(),
+                    "cashReady", autoCashReady
+            ));
+
             int deskActionAvailCount = 0;
             int deskActionDeptAvailCount = 0;
             for (String dk : List.of("development", "sales", "operations", "hr", "finance")) {
                 if (!launchedDeptKeys.contains(dk)) continue;
                 boolean deptHasAvailable = false;
                 boolean isAuto = Boolean.TRUE.equals(deptAutoByKey.get(dk));
+                boolean isScheduledAuto = isAuto && autoCashReady && autoScheduledKeys.contains(dk);
                 for (var act : deptActionsByKey.getOrDefault(dk, List.of())) {
                     if (act.available()) {
                         deskActionAvailCount++;
                         deptHasAvailable = true;
                     }
-                    String statusTag = act.completedThisMonth() ? "이번 달 완료"
-                            : (act.available() ? (isAuto ? "자율 운영 중 · 수동 가능" : "실행 가능")
-                            : (act.statusText() != null && act.statusText().contains("현금") ? "현금 부족"
-                            : (act.statusText() != null && (act.statusText().contains("85") || act.statusText().contains("상한") || act.statusText().contains("최대")) ? "한도 도달"
-                            : (act.statusText() != null && !act.statusText().isBlank() ? act.statusText() : "실행 불가"))));
+                    String statusTag;
+                    String statusTone = "";
+                    if (act.completedThisMonth()) {
+                        statusTag = "이번 달 완료";
+                    } else if (act.available()) {
+                        if (isAuto) {
+                            if (!autoCashReady) {
+                                statusTag = "⏸️ 자율 보류(현금선 미달) · 수동 가능";
+                                statusTone = "is-auto-hold";
+                            } else if (isScheduledAuto) {
+                                statusTag = "🤖 매월 1일 자동 실행 예정 · 수동 가능";
+                                statusTone = "is-auto-ready";
+                            } else {
+                                statusTag = "⏸️ 자율 대기(월 2건 한도) · 수동 가능";
+                                statusTone = "is-auto-hold";
+                            }
+                        } else {
+                            statusTag = "실행 가능";
+                        }
+                    } else {
+                        statusTag = act.statusText() != null && act.statusText().contains("현금") ? "현금 부족"
+                                : (act.statusText() != null && (act.statusText().contains("85") || act.statusText().contains("상한") || act.statusText().contains("최대")) ? "한도 도달"
+                                : (act.statusText() != null && !act.statusText().isBlank() ? act.statusText() : "실행 불가"));
+                    }
                     deskDeptActions.add(Map.of(
                             "deptKey", dk,
                             "deptLabel", deptLabels.getOrDefault(dk, dk),
                             "autonomous", isAuto,
                             "statusTag", statusTag,
+                            "statusTone", statusTone,
                             "action", act
                     ));
                 }

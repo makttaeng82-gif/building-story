@@ -5771,8 +5771,17 @@ if (document.body.classList.contains("view-company")) {
         const refiAlert = snap.co.approvals.find((a) => a.badge === "차환");
         const dilemmaAlert = snap.co.approvals.find((a) => a.badge === "결재");
         const urgentCnt = snap.co.urgentApprovalsCount;
+        const autoRaw = (phoneShell.dataset.phoneAutoDepts || "").trim();
+        const autoReady = autoRaw.startsWith("ready:");
+        const autoDeptSet = new Set(autoRaw.includes(":") ? autoRaw.split(":")[1].split(",").filter(Boolean) : []);
+        const isDeptAuto = autoDeptSet.has(deptNav);
+        const autoNote = isDeptAuto
+            ? (autoReady
+                ? " 자율 운영이 켜져 있어 매월 1일 정산 시 월간 고유업무를 자동 집행할 예정입니다."
+                : " 자율 운영이 켜져 있지만 안전 현금선 미달로 이번 정산 자동 집행이 보류될 수 있으니, 급하시면 결재 데스크에서 수동 실행해 주세요.")
+            : "";
         const extraTalkAction = talkReady ? [{ label: "공식 전략 대화 →", kind: "companyNav", value: deptNav }] : [];
-        const talkNote = (talkReady ? " 이번 달 공식 전략 대화도 열려 있어요!" : "") + diagNote;
+        const talkNote = autoNote + (talkReady ? " 이번 달 공식 전략 대화도 열려 있어요!" : "") + diagNote;
 
         // 홀수 회차: 사옥·글로벌 거점 + 다가오는 일정 브리핑 (매번 같은 1문장 반복 방지)
         if (seq % 2 === 1 && (snap.co.hqSummary || snap.nextEvent)) {

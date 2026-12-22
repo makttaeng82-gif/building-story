@@ -377,7 +377,8 @@ public class CompanyPhoneService {
             String nextActionDetail,
             String nextActionTarget,
             String hqSummaryText,
-            String contextFlagsCsv
+            String contextFlagsCsv,
+            String autonomousSummaryCsv
     ) {}
 
     public PhoneView buildUniversalPhoneView(UniversalInput in) {
@@ -615,6 +616,7 @@ public class CompanyPhoneService {
         String hqSummaryText = buildHqSummaryText(companyOp, company, hqSnap);
         String contextFlagsCsv = buildContextFlagsCsv(p, companyOp, in.companyCtx(), hqSnap, in.allOwnedBuildings(),
                 in.loans(), in.stockUnlocked(), listed, personalNetWorth);
+        String autonomousSummaryCsv = buildAutonomousSummaryCsv(companyOp, in.companyCtx());
         return new PhoneView(
                 clockText,
                 dateWeatherText,
@@ -657,8 +659,33 @@ public class CompanyPhoneService {
                 nextAction[1],
                 nextAction[2],
                 hqSummaryText,
-                contextFlagsCsv
+                contextFlagsCsv,
+                autonomousSummaryCsv
         );
+    }
+
+    private String buildAutonomousSummaryCsv(boolean companyOp, CompanySecretaryAdvisorService.Context ctx) {
+        if (!companyOp || ctx == null || ctx.company() == null || ctx.departments() == null) {
+            return "";
+        }
+        List<String> keys = new ArrayList<>();
+        for (CompanyDepartment dept : ctx.departments()) {
+            if (!dept.isAutonomousMode()) continue;
+            String dk = switch (dept.getDepartmentType()) {
+                case AI_DEVELOPMENT -> "development";
+                case SALES_MARKETING -> "sales";
+                case SERVICE_OPERATIONS -> "operations";
+                case HR_ORGANIZATION -> "hr";
+                case STRATEGY_FINANCE -> "finance";
+            };
+            keys.add(dk);
+        }
+        if (keys.isEmpty()) {
+            return "";
+        }
+        long safetyCash = Math.multiplyExact(Math.max(10_000_000_000L, ctx.essentialMonthlyCost()), 3L);
+        boolean ready = !ctx.company().isOperationsSuspended() && ctx.company().getCorporateCash() >= safetyCash;
+        return (ready ? "ready:" : "hold:") + String.join(",", keys);
     }
 
     private String buildHqSummaryText(boolean companyOp, PlayerCompany company, CompanyHeadquartersService.PhoneHqSnapshot hqSnap) {

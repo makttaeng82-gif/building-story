@@ -1598,7 +1598,7 @@
                                         <input type="hidden" name="contractId" th:value="${offer.id}">
                                         <button type="submit"
                                                 th:disabled="${playerCompany.operationsSuspended || !offer.available}"
-                                                th:text="${offer.available ? offer.type + ' 수락 (슬롯 2개)' : offer.availabilityReason}">계약 수락</button>
+                                                th:text="${offer.available ? offer.type + ' 수락' : offer.availabilityReason}">계약 수락</button>
                                     </form>
                                     <form method="post" action="/companies/contracts/customer/reject">
                                         <input type="hidden" name="contractId" th:value="${offer.id}">

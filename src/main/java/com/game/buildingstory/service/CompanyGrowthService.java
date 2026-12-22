@@ -4,6 +4,7 @@ import com.game.buildingstory.domain.CompanyGrowthStage;
 import com.game.buildingstory.domain.PlayerCompany;
 import com.game.buildingstory.repo.CompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
+import com.game.buildingstory.repo.PlayerRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,17 +13,30 @@ import org.springframework.transaction.annotation.Transactional;
 public class CompanyGrowthService {
     private final CompanyQuarterlyReportRepository quarterlyReportRepository;
     private final PlayerCompanyRepository companyRepository;
+    private final PlayerRepository playerRepository;
 
     public CompanyGrowthService(
             CompanyQuarterlyReportRepository quarterlyReportRepository,
-            PlayerCompanyRepository companyRepository
+            PlayerCompanyRepository companyRepository,
+            PlayerRepository playerRepository
     ) {
         this.quarterlyReportRepository = quarterlyReportRepository;
         this.companyRepository = companyRepository;
+        this.playerRepository = playerRepository;
     }
 
     public CompanyGrowthStage stage(PlayerCompany company) {
         return company.getGrowthStage();
+    }
+
+    /** 월 정산과 겹쳐도 새 승급 기록을 덮어쓰지 않도록 플레이어를 먼저 잠근다. */
+    @Transactional
+    public boolean markPromotionSeen(long playerId) {
+        var player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        return companyRepository.findByPlayer(player).map(company -> {
+            company.markPromotionSeen();
+            return true;
+        }).orElse(false);
     }
 
     /**

@@ -81,7 +81,7 @@ public class CompanySettlementReportService {
         }
         if (wanted > paid && guidanceService.demandPerUser(company, infra) > before.demandPerUser() * 1.01) {
             changes.add(new Change(ChangeState.AUTO, "상위 요금제 이용자 증가",
-                    "처리용량을 더 써서 같은 시설로 받을 수 있는 이용자가 줄었습니다"));
+                    "처리용량을 더 써서 받을 수 있는 이용자는 줄지만, 한 사람이 내는 요금은 더 큽니다"));
         }
         return new MarketEffect(paid, wanted, infra.usableCapacity(), effect, changes);
     }

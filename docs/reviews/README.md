@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [기업 2차 승급 카드](company-promotion-card.md)
 - [기업 2차 정산 결과 카드](company-settlement-result.md)
 - [기업 "지금 할 일" 1차 구현](company-guidance-phase1.md)
 - [비서 선물과 호감도 UI](secretary-gift-affinity.md)

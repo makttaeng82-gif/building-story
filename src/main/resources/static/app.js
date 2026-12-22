@@ -14,6 +14,7 @@ import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-rep
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=9";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=1";
+import { setupCompanyPromotion } from "./company-promotion.js?v=1";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=1";
 
 /*
@@ -2077,6 +2078,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-company-interview-modal][open]")
         || !!document.querySelector("[data-company-activity-dialog][open]")
         || !!document.querySelector("[data-company-settlement-dialog][open]")
+        || !!document.querySelector("[data-company-promotion-dialog][open]")
         || !!document.querySelector("[data-stock-price-confirm][open]")
         || !!document.querySelector("[data-loan-help-dialog][open]")
         || !!document.querySelector("[data-beginner-guide-dialog][open]")
@@ -7603,4 +7605,5 @@ if (!document.querySelector(".company-workspace")) {
         });
     });
 }
+setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound: playAnnualFanfareSound });
 setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound });

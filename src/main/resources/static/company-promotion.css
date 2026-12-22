@@ -1,0 +1,239 @@
+/* 기업 성장단계 승급 카드 모달 — 기존 --company-* 변수만 사용 */
+.cp-dialog {
+    width: min(540px, calc(100vw - 24px));
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    border: 1px solid var(--company-blue);
+    border-radius: 8px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    box-shadow: 0 20px 52px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.cp-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.cp-dialog::backdrop {
+    background: rgba(6, 12, 20, 0.72);
+}
+
+.cp-dialog.is-fx[open] {
+    animation: cp-enter 420ms cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+@keyframes cp-enter {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.cp-head {
+    display: grid;
+    gap: 4px;
+    padding: 16px 18px 14px;
+    border-bottom: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+    flex: 0 0 auto;
+}
+
+.cp-kicker {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--company-blue);
+}
+
+.cp-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--company-text);
+    word-break: keep-all;
+}
+
+.cp-head h2 i {
+    font-style: normal;
+    color: var(--company-muted);
+}
+
+.cp-head h2 b {
+    color: var(--company-green);
+}
+
+.cp-body {
+    display: grid;
+    gap: 12px;
+    padding: 14px 18px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.cp-rules {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cp-rules li {
+    display: grid;
+    gap: 3px;
+    padding: 9px 11px;
+    border: 1px solid var(--company-line-soft);
+    border-left: 3px solid var(--company-blue);
+    border-radius: 5px;
+    background: var(--company-surface-2);
+}
+
+.cp-rules strong {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.cp-rules p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--company-muted);
+    word-break: keep-all;
+}
+
+.cp-next {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--company-blue);
+    border-radius: 5px;
+    background: var(--company-blue-soft);
+}
+
+.cp-next-kicker {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--company-blue);
+}
+
+.cp-next strong {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--company-text);
+}
+
+.cp-next p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--company-text);
+    word-break: keep-all;
+}
+
+.cp-settlement {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 11px;
+    border: 1px solid var(--company-line-soft);
+    border-radius: 5px;
+    background: var(--company-surface-2);
+    font-size: 12px;
+    color: var(--company-text);
+}
+
+.cp-link {
+    padding: 5px 10px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface);
+    color: var(--company-text);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cp-link:hover {
+    border-color: var(--company-blue);
+}
+
+.cp-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+    flex: 0 0 auto;
+}
+
+.cp-btn {
+    min-height: 38px;
+    padding: 7px 16px;
+    border: 1px solid var(--company-line);
+    border-radius: 4px;
+    background: var(--company-surface-3);
+    color: var(--company-text);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cp-btn.is-primary {
+    border-color: var(--company-blue);
+    background: var(--company-blue-soft);
+    color: var(--company-text);
+}
+
+.cp-btn:focus-visible,
+.cp-link:focus-visible {
+    outline: 2px solid var(--company-blue);
+    outline-offset: 2px;
+}
+
+/* 라이트 테마 명암비 4.5:1 이상 보증 */
+html[data-company-theme="light"] .view-company .cp-kicker,
+html[data-company-theme="light"] .view-company .cp-head h2 i,
+html[data-company-theme="light"] .view-company .cp-head h2 b,
+html[data-company-theme="light"] .view-company .cp-rules p,
+html[data-company-theme="light"] .view-company .cp-next-kicker {
+    color: var(--company-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cp-dialog.is-fx[open] {
+        animation: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .cp-head,
+    .cp-body,
+    .cp-foot {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .cp-head h2 {
+        font-size: 17px;
+    }
+
+    .cp-foot {
+        flex-direction: column-reverse;
+    }
+
+    .cp-btn {
+        width: 100%;
+    }
+}

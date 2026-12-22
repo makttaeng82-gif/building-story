@@ -92,6 +92,9 @@ public class PlayerCompany {
     private Boolean automaticHiringEnabled;
     private Integer growthStagePromotedMarketMonth;
     private Double generalSalaryTransitionFromMultiplier;
+    /** 아직 플레이어에게 보여 주지 않은 승급 단계. */
+    @Enumerated(EnumType.STRING)
+    private CompanyGrowthStage unseenPromotionStage;
     private String pricingStrategy;
     private Integer modelGeneration;
     private Integer seriesFundingRound;
@@ -295,8 +298,13 @@ public class PlayerCompany {
         generalSalaryTransitionFromMultiplier = generalSalaryStageMultiplier();
         growthStagePromotedMarketMonth = getMarketMonthsProcessed();
         growthStage = candidate;
+        unseenPromotionStage = candidate;
         return true;
     }
+
+    public CompanyGrowthStage getUnseenPromotionStage() { return unseenPromotionStage; }
+
+    public void markPromotionSeen() { unseenPromotionStage = null; }
 
     /**
      * 성장단계가 오를 때 일반직원 급여가 즉시 뛰지 않도록 12개월에 걸쳐 새 기준으로 이동한다.

@@ -50,6 +50,7 @@
     <link rel="stylesheet" th:if="${viewMode == 'company' || viewMode == 'headquarters'}" href="/company.css?v=guidance-v1">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-guidance.css?v=1">
     <link rel="stylesheet" href="/company-settlement.css?v=1">
+    <link rel="stylesheet" th:if="${companyPromotion != null}" href="/company-promotion.css?v=1">
     <link rel="stylesheet" th:if="${!importantSchedule.isEmpty()}" href="/important-schedule.css?v=2">
     <link rel="stylesheet" href="/asset-flow.css?v=enter-confirm-v1">
     <link rel="stylesheet" href="/beginner-guide.css?v=2">
@@ -280,6 +281,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
         </div>
     </dialog>
     <dialog th:replace="~{fragments/main-achievements :: report}"></dialog>
+    <dialog th:replace="~{fragments/company-promotion :: modal}"></dialog>
     <dialog th:replace="~{fragments/main-beginner-guide :: dialog}"></dialog>
     <dialog th:replace="~{fragments/main-help-modal :: helpModal}"></dialog>
     <div th:replace="~{fragments/main-spotlight-tutorial :: spotlightTutorial}"></div>
@@ -290,6 +292,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=company-settlement-v1"></script>
+<script type="module" src="/app.js?v=company-promotion-v1"></script>
 </body>
 </html>

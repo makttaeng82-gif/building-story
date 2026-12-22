@@ -1,0 +1,30 @@
+<dialog xmlns:th="http://www.thymeleaf.org" th:fragment="modal"
+        th:if="${companyPromotion != null}" th:with="p=${companyPromotion}"
+        class="cp-dialog" data-company-promotion-dialog aria-labelledby="cp-title">
+<header class="cp-head">
+<span class="cp-kicker">성장단계 승급</span>
+<h2 id="cp-title"><span th:text="${p.fromName}">설립기업</span><i aria-hidden="true"> → </i><b th:text="${p.stageName}">성장기업</b></h2>
+</header>
+<div class="cp-body">
+<ul class="cp-rules">
+<li th:each="r : ${p.rules}">
+<strong th:text="${r.label}">규칙</strong>
+<p th:text="${r.detail}">설명</p>
+</li>
+</ul>
+<section class="cp-next" th:if="${p.next != null}">
+<span class="cp-next-kicker">이제 할 일</span>
+<strong th:text="${p.next.title}">다음 할 일</strong>
+<p th:text="${p.next.text}">안내</p>
+</section>
+<div class="cp-settlement" th:if="${!#strings.isEmpty(p.settlementText)}">
+<span th:text="${p.settlementText}">정산 요약</span>
+<button type="button" class="cp-link" data-cp-settlement>정산 자세히 보기</button>
+</div>
+</div>
+<footer class="cp-foot">
+<button type="button" class="cp-btn" data-cp-close>닫기</button>
+<button type="button" class="cp-btn is-primary" th:if="${p.next != null}"
+        th:attr="data-company-nav-target=${p.next.target}" data-cp-go th:text="${p.next.buttonLabel}">시작하기</button>
+</footer>
+</dialog>

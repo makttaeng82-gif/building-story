@@ -641,6 +641,45 @@ public class CompanyCustomerContractService {
     public record MonthlyFinancials(long revenue, long cost) {
     }
 
+    /** 지금 단계에서 열린 가장 큰 계약을 받으려면 무엇부터 해야 하는지 알려 준다. */
+    @Transactional(readOnly = true)
+    public ContractStep nextContractStep(PlayerCompany company) {
+        CompanyCustomerContractType type = growthService.stage(company).getHighestContractType();
+        String name = type.getDisplayName();
+        List<CompanyCustomerContract> history = contracts(company);
+        if (history.stream().anyMatch(contract -> contract.getContractType() == type
+                && contract.getStatus() == CompanyCustomerContractStatus.OFFERED)) {
+            return new ContractStep(name + " 제안이 와 있습니다", "조건을 보고 수락할지 정하세요.", "제안 보기", "contracts");
+        }
+        if (activeContractCount(company) >= contractLimit(company)) {
+            return new ContractStep("계약 한도가 찼습니다",
+                    "진행 중인 계약이 끝나 자리가 나면 새 제안이 옵니다.", "기업계약 보기", "contracts");
+        }
+        if (completedContractOfType(history, CompanyCustomerContractType.TRIAL)) {
+            return new ContractStep(name + " 제안을 기다리세요",
+                    "월 정산 때 제안이 옵니다. 먼저 온 제안이나 구축 중인 계약이 있으면 그 일이 끝난 뒤에 옵니다.",
+                    "기업계약 보기", "contracts");
+        }
+        if (history.stream().anyMatch(contract -> contract.getStatus() == CompanyCustomerContractStatus.OFFERED)) {
+            return new ContractStep("시험계약부터 시작하세요",
+                    "시험계약 1건을 끝까지 마치면 " + name + " 제안이 옵니다.", "시험계약 제안 보기", "contracts");
+        }
+        if (activeContractCount(company) > 0) {
+            return new ContractStep("진행 중인 시험계약을 마치세요",
+                    "계약 기간이 끝나면 " + name + " 제안이 옵니다.", "기업계약 보기", "contracts");
+        }
+        boolean completedShortTermBusiness = shortTermProjectRepository.findByCompanyOrderByIdDesc(company).stream()
+                .anyMatch(project -> project.getStatus() == CompanyShortTermProjectStatus.COMPLETED);
+        return completedShortTermBusiness
+                ? new ContractStep("시험계약 제안을 기다리세요",
+                        "시험계약 1건을 끝까지 마치면 " + name + " 제안이 옵니다.", "기업계약 보기", "contracts")
+                : new ContractStep("단기사업 1건부터 끝내세요",
+                        "단기사업과 시험계약을 차례로 마치면 " + name + " 제안이 옵니다.", "단기사업 보기", "projects");
+    }
+
+    public record ContractStep(String title, String text, String buttonLabel, String target) {
+    }
+
     public record ContractMonthResult(boolean active, boolean candidateGenerated, String notice) {
     }
 }

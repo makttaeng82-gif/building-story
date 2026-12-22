@@ -252,8 +252,11 @@ public class CompanySettlementService {
         draftSettlement.recordChanges(marketEffect.changes());
         CompanyMonthlySettlement settlement = monthlyRepository.save(draftSettlement);
         company.recordFirstSettlement();
+        var stageBefore = company.getGrowthStage();
         Optional<CompanyQuarterlyReport> quarterlyReport =
                 createQuarterlyReportIfDue(company, settlement);
+        String promotionNotice = company.getGrowthStage() == stageBefore ? ""
+                : " · " + company.getGrowthStage().getDisplayName() + " 승급";
 
         if (company.isOperationsSuspended()) {
             quarterlyReport.ifPresent(report -> newsService.recordQuarterlyPerformance(company, report));
@@ -310,6 +313,7 @@ public class CompanySettlementService {
         );
         return "기업 월 정산 완료 · 순손익 " + moneyText.format(settlement.getNetIncome())
                 + " · 유료 이용자 " + CompanyGuidanceService.people(marketResult.paidUsers())
+                + promotionNotice
                 + (projectResult.active() ? " · " + projectResult.notice() : "")
                 + (shortTermResult.active() ? " · " + shortTermResult.notice() : "")
                 + (shortTermResult.candidateGenerated() ? " · 신규 단기 사업 제안" : "")

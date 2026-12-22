@@ -395,8 +395,11 @@ public class CompanyPageModelAssembler {
                     essentialMonthlyCost, companyServiceIncidentService.activeIncident(company).isPresent(),
                     activeDilemma != null);
             model.addAttribute("companyGuidance", guidance);
-            model.addAttribute("companySettlementResult",
-                    CompanySettlementResultView.from(company, recentSettlements, departments, moneyText));
+            var settlementResult = CompanySettlementResultView.from(company, recentSettlements, departments, moneyText);
+            model.addAttribute("companySettlementResult", settlementResult);
+            model.addAttribute("companyPromotion", company.getUnseenPromotionStage() == null ? null
+                    : CompanyPromotionView.of(company.getUnseenPromotionStage(),
+                            companyCustomerContractService.nextContractStep(company), settlementResult));
             model.addAttribute("companyGrowthProgress", growthProgress(company, guidance.flow()));
             var advisorCtx = new CompanySecretaryAdvisorService.Context(
                     company,

@@ -13,6 +13,7 @@ import com.game.buildingstory.service.ActionResult;
 import com.game.buildingstory.service.CompanyCustomerContractService;
 import com.game.buildingstory.service.CompanyDepartmentService;
 import com.game.buildingstory.service.CompanyFinanceService;
+import com.game.buildingstory.service.CompanyGrowthService;
 import com.game.buildingstory.service.CompanyInfrastructureService;
 import com.game.buildingstory.service.CompanyDepartmentActionService;
 import com.game.buildingstory.service.CompanyDilemmaService;
@@ -55,6 +56,7 @@ public class CompanyController {
     private final CompanyServiceIncidentService companyServiceIncidentService;
     private final CompanyNewsService companyNewsService;
     private final CompanyReportingService companyReportingService;
+    private final CompanyGrowthService companyGrowthService;
     private final CompanyDepartmentService companyDepartmentService;
     private final CompanyOrganizationService companyOrganizationService;
     private final CompanyFinanceService companyFinanceService;
@@ -76,6 +78,7 @@ public class CompanyController {
             CompanyServiceIncidentService companyServiceIncidentService,
             CompanyNewsService companyNewsService,
             CompanyReportingService companyReportingService,
+            CompanyGrowthService companyGrowthService,
             CompanyDepartmentService companyDepartmentService,
             CompanyOrganizationService companyOrganizationService,
             CompanyFinanceService companyFinanceService,
@@ -96,6 +99,7 @@ public class CompanyController {
         this.companyServiceIncidentService = companyServiceIncidentService;
         this.companyNewsService = companyNewsService;
         this.companyReportingService = companyReportingService;
+        this.companyGrowthService = companyGrowthService;
         this.companyDepartmentService = companyDepartmentService;
         this.companyOrganizationService = companyOrganizationService;
         this.companyFinanceService = companyFinanceService;
@@ -404,6 +408,13 @@ public class CompanyController {
         Long playerId = currentPlayerId(session);
         return Map.of("read", playerId != null
                 && companyReportingService.markRead(playerId, quarterSequence));
+    }
+
+    @PostMapping("/companies/promotion/read")
+    @ResponseBody
+    public Map<String, Boolean> readCompanyPromotion(HttpSession session) {
+        Long playerId = currentPlayerId(session);
+        return Map.of("read", playerId != null && companyGrowthService.markPromotionSeen(playerId));
     }
 
     @PostMapping("/companies/infrastructure/compute-construction")

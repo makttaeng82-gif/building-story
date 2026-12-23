@@ -1,4 +1,4 @@
-import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=10";
+import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=11";
 
 /*
  * 도시 히어로 배너 + 화면 전체 좌우 여백 배경의 계절별 앰비언트 파티클(겨울 눈 · 봄 벚꽃 · 여름 빛망울 · 가을 낙엽)과
@@ -460,7 +460,8 @@ function animateCashRollup(el, fromValue, toValue, finalText) {
     window.requestAnimationFrame(frame);
 }
 
-export function setupCashDeltaFeedback() {
+/** quiet면 소리와 화면 가장자리 물들임 없이 숫자만 바꾼다(매매 장면이 이미 알린 거래). */
+export function setupCashDeltaFeedback({ quiet = false } = {}) {
     const cashEl = document.getElementById("cashValue");
     if (!cashEl || !cashEl.dataset.cashRaw) {
         return;
@@ -489,12 +490,11 @@ export function setupCashDeltaFeedback() {
     }
     const delta = current - previous;
     const isGain = delta > 0;
-    if (isGain) {
-        playCashGainSound();
-    } else {
-        playCashLossSound();
+    if (!quiet) {
+        if (isGain) playCashGainSound();
+        else playCashLossSound();
     }
-    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (!quiet && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
         // 화면 가장자리가 한 번 물드는 임팩트. 어떤 거래든 현금이 변하면 같은 방식으로 피드백한다.
         const edgeClass = isGain ? "cash-edge-gain" : "cash-edge-loss";
         document.body.classList.remove("cash-edge-gain", "cash-edge-loss");

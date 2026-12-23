@@ -4,6 +4,7 @@ import com.game.buildingstory.desktop.LocalGameUpdater;
 import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.service.BuildingDeal;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.TitleService;
 import com.game.buildingstory.service.StockNewsArticleView;
@@ -359,8 +360,7 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        redirectAttributes.addFlashAttribute("notice", gameService.buyOffer(playerId, offerId, "loan".equals(mode)));
-        redirectAttributes.addFlashAttribute("noticeType", "building-deal");
+        addDealNotice(redirectAttributes, gameService.buyOffer(playerId, offerId, "loan".equals(mode)));
         return "redirect:/main";
     }
 
@@ -400,9 +400,14 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        redirectAttributes.addFlashAttribute("notice", gameService.sellBuilding(playerId, buildingId));
-        redirectAttributes.addFlashAttribute("noticeType", "building-deal");
+        addDealNotice(redirectAttributes, gameService.sellBuilding(playerId, buildingId));
         return "redirect:/main";
+    }
+
+    private void addDealNotice(RedirectAttributes redirectAttributes, BuildingDeal.Result result) {
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        redirectAttributes.addFlashAttribute("noticeType", "building-deal");
+        redirectAttributes.addFlashAttribute("buildingDeal", result.deal());
     }
 
     @PostMapping("/loans/{loanId}/repay")

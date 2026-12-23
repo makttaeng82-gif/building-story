@@ -232,14 +232,14 @@ public class GameService {
     }
 
     @Transactional
-    public String buyOffer(long playerId, long offerId, boolean loanPurchase) {
+    public BuildingDeal.Result buyOffer(long playerId, long offerId, boolean loanPurchase) {
         long monthlyNetRent = 0L;
         if (loanPurchase) {
             Player player = playerRepository.findById(playerId).orElseThrow();
             monthlyNetRent = settlementService.currentRentEstimate(player).net();
         }
-        String result = buildingTradeService.buyOffer(playerId, offerId, loanPurchase, monthlyNetRent);
-        if (result != null && result.contains("완료")) {
+        BuildingDeal.Result result = buildingTradeService.buyOffer(playerId, offerId, loanPurchase, monthlyNetRent);
+        if (result.deal() != null) {
             syncPersonalCreditUpgradeIfNeeded(playerId);
         }
         return result;
@@ -315,7 +315,7 @@ public class GameService {
     }
 
     @Transactional
-    public String sellBuilding(long playerId, long buildingId) {
+    public BuildingDeal.Result sellBuilding(long playerId, long buildingId) {
         return buildingTradeService.sellBuilding(playerId, buildingId);
     }
 

@@ -380,7 +380,10 @@ class BuildingStoryApplicationTests {
 		assertThat(marketHtml).contains("3,000만원", "45만원", "현금 구매 후 잔액", "0원");
 		assertThat(cashButton.find()).isTrue();
 		assertThat(cashButton.group(1)).doesNotContain("disabled");
-		assertThat(gameService.buyOffer(player.getId(), offer.getId(), false)).isEqualTo("현금구매 완료");
+		var bought = gameService.buyOffer(player.getId(), offer.getId(), false);
+		assertThat(bought.message()).isEqualTo("현금구매 완료");
+		assertThat(bought.deal().cityCount()).isEqualTo(1);
+		assertThat(bought.deal().loanAmount()).isZero();
 		assertThat(player.getCash()).isZero();
 	}
 
@@ -395,7 +398,7 @@ class BuildingStoryApplicationTests {
 		long cashBefore = player.getCash();
 
 		assertThat(gameService.availableLoanLimit(player)).isZero();
-		assertThat(gameService.buyOffer(player.getId(), offer.getId(), true)).isEqualTo("대출 한도 부족");
+		assertThat(gameService.buyOffer(player.getId(), offer.getId(), true).message()).isEqualTo("대출 한도 부족");
 		assertThat(player.getCash()).isEqualTo(cashBefore);
 		assertThat(loanRepository.findByPlayer(player)).isEmpty();
 		assertThat(ownedBuildingRepository.countByPlayer(player)).isZero();
@@ -733,6 +736,35 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
+	void finishedBuildingDealsCarryTheSceneAndRejectedOnesDoNot() throws Exception {
+		Player player = playerRepository.save(new Player("building-deal-scene", "hash"));
+		gameService.completeStory(player.getId());
+		player.addCash(1_000_000_000L);
+		var building = ownedBuildingRepository.save(new OwnedBuilding(
+				player, "청주", 1, "테스트", "장면 건물", 100_000_000L, 90_000_000L, 500_000L, 3));
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		var rejected = mockMvc.perform(post("/buildings/{id}/sell", building.getId()).session(session)).andReturn().getFlashMap();
+		assertThat(rejected.get("notice")).isEqualTo("판매 쿨타임 D-3");
+		assertThat(rejected.get("buildingDeal")).isNull();
+		assertThat(mockMvc.perform(get("/main").session(session)).andReturn().getResponse().getContentAsString())
+				.doesNotContain("data-building-deal", "/deal-scene.css");
+
+		for (int day = 0; day < 3; day++) player.advanceDay();
+		var sold = mockMvc.perform(post("/buildings/{id}/sell", building.getId()).session(session)).andReturn().getFlashMap();
+		assertThat((com.game.buildingstory.service.BuildingDeal) sold.get("buildingDeal")).satisfies(deal -> {
+			assertThat(deal.kind()).isEqualTo(com.game.buildingstory.service.BuildingDeal.Kind.SELL);
+			assertThat(deal.purchasePrice()).isEqualTo(90_000_000L);
+			assertThat(deal.price()).isPositive();
+			assertThat(deal.imagePath()).isEqualTo("/assets/buildings/cheongju-1.jpg");
+		});
+		String html = mockMvc.perform(get("/main").session(session)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("data-building-deal", "data-kind=\"SELL\"", "data-name=\"장면 건물\"", "/deal-scene.css");
+	}
+
+	@Test
+	@Transactional
 	void saleKeepsUncoveredDepositWhenThereIsNoMortgage() {
 		Player player = playerRepository.save(new Player("sale-deposit-test", "hash"));
 		gameService.completeStory(player.getId());
@@ -743,7 +775,7 @@ class BuildingStoryApplicationTests {
 		player.advanceDay();
 
 		var preview = gameService.buildingSalePreview(player, building.getId()).orElseThrow();
-		String notice = gameService.sellBuilding(player.getId(), building.getId());
+		String notice = gameService.sellBuilding(player.getId(), building.getId()).message();
 		var estimate = preview.estimates().stream()
 				.filter(row -> notice.startsWith("건물 판매 완료 · " + row.label() + " ·")).findFirst().orElseThrow();
 		assertThat(estimate.uncoveredCostsLoan()).isEqualTo(120_000_000L - estimate.price() + estimate.fee());
@@ -1829,7 +1861,7 @@ class BuildingStoryApplicationTests {
 		assertThat(offer.loanAmount()).isEqualTo(24_000_000L);
 		assertThat(gameService.availableLoanLimit(player)).isGreaterThanOrEqualTo(offer.loanAmount());
 		assertThat(offer.cashForLoanPurchase()).isEqualTo(6_450_000L);
-		assertThat(gameService.buyOffer(player.getId(), offer.getId(), true)).isEqualTo("대출구매 완료");
+		assertThat(gameService.buyOffer(player.getId(), offer.getId(), true).message()).isEqualTo("대출구매 완료");
 		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isEqualTo(13_550_000L);
 	}
 
@@ -1905,7 +1937,7 @@ class BuildingStoryApplicationTests {
 		));
 
 		assertThat(gameService.availableLoanLimit(player)).isGreaterThanOrEqualTo(offer.loanAmount());
-		assertThat(gameService.buyOffer(player.getId(), offer.getId(), true)).isEqualTo("대출구매 완료");
+		assertThat(gameService.buyOffer(player.getId(), offer.getId(), true).message()).isEqualTo("대출구매 완료");
 		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isEqualTo(13_550_000L);
 	}
 
@@ -1926,7 +1958,7 @@ class BuildingStoryApplicationTests {
 				ValuationStatus.FAIR
 		));
 
-		assertThat(gameService.buyOffer(player.getId(), offer.getId(), false)).isEqualTo("현금구매 완료");
+		assertThat(gameService.buyOffer(player.getId(), offer.getId(), false).message()).isEqualTo("현금구매 완료");
 		gameService.ensureOffers(player);
 
 		BuildingOffer remainingOffer = buildingOfferRepository.findById(offer.getId()).orElseThrow();
@@ -4439,7 +4471,7 @@ class BuildingStoryApplicationTests {
 		}
 		playerRepository.save(player);
 
-		assertThat(buildingTradeService.sellBuilding(player.getId(), building.getId())).contains("건물 판매 완료");
+		assertThat(buildingTradeService.sellBuilding(player.getId(), building.getId()).message()).contains("건물 판매 완료");
 		assertThat(ownedBuildingRepository.findById(building.getId())).isEmpty();
 		var retainedEvent = secretaryTenantEventRepository.findById(event.getId()).orElseThrow();
 		assertThat(retainedEvent.isActiveTenant()).isFalse();

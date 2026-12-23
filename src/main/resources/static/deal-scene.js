@@ -1,0 +1,395 @@
+import { createBuildingLights, loadImage } from "./deal-lights.js?v=1";
+
+/*
+ * 건물 매매 장면.
+ *
+ * 구매: 계약서에 인장을 찍고 열쇠를 받으면 건물 창문에 아래층부터 불이 켜진다.
+ * 판매: 열쇠를 넘기면 위층부터 불이 꺼지고 산 값과 판 값의 차이가 나온다.
+ * 모든 움직임은 경과 시간(초) 하나로 정해지므로 건너뛰기는 시간을 끝으로 옮기는 것뿐이다.
+ */
+const PROPS = "/assets/deal";
+const PLANE_TILT = 55;
+// 인장 그림은 앞 모서리로 서므로 바닥 중심보다 이만큼 앞에 놓는다.
+const STAMP_FOOT = 66;
+const TIMELINE = {
+    buy: { light: 2.45, lit: 3.95, caption: 3.05, settled: 4.2, end: 6.2 },
+    sell: { light: 1.5, lit: 3.0, caption: 1.75, settled: 3.5, end: 5.8 }
+};
+const CUES = {
+    buy: [[0.08, "paper"], [1.06, "stamp"], [1.68, "keys"], [2.2, "door"], [3.1, "pay"]],
+    sell: [[0.42, "keysDown"], [2.72, "result"]]
+};
+
+const SOUNDS = {
+    paper: ["deal-paper", 0.7], stamp: ["stamp-seal", 1], keys: ["deal-keys", 0.9], keysDown: ["deal-keys-down", 0.9],
+    door: ["deal-door", 0.6], pay: ["deal-register", 0.55], gain: ["deal-profit", 0.8], loss: ["deal-loss", 0.8]
+};
+const FX_PREF_KEY = "buildingStory.pref.dealFx";
+const LOAD_LIMIT_MS = 3000;
+
+const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+const span = (t, from, to) => clamp((t - from) / (to - from));
+const mix = (a, b, p) => a + (b - a) * p;
+const easeOut = (p) => 1 - (1 - p) ** 3;
+const settle = (p) => 1 - (1 - p) ** 5;
+const easeIn = (p) => p ** 3;
+const easeInOut = (p) => (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
+const shake = (t, at, amount, speed, fade) => (t < at ? 0 : amount * Math.exp(-(t - at) * fade) * Math.sin((t - at) * speed));
+
+/** 만원 아래는 버리고 "42억 5,000만원"처럼 읽기 쉽게 띄어 쓴다. */
+export function dealMoney(amount) {
+    const abs = Math.floor(Math.abs(amount));
+    if (abs < 10_000) return `${abs.toLocaleString("ko-KR")}원`;
+    const parts = [[1e12, "조", Infinity], [1e8, "억", 1e4], [1e4, "만", 1e4]]
+        .map(([unit, name, cap]) => [Math.floor(abs / unit) % cap, name])
+        .filter(([value]) => value > 0)
+        .map(([value, name]) => `${value.toLocaleString("ko-KR")}${name}`);
+    return `${parts.join(" ")}원`;
+}
+
+/** 서버가 넘긴 매매 결과를 장면에 쓸 글과 그림으로 바꾼다. */
+export function dealFromData(data) {
+    const price = Number(data.price);
+    const common = {
+        name: data.name,
+        city: data.city,
+        price: dealMoney(price),
+        image: data.image,
+        lights: data.image.replace("/buildings/", "/buildings/lights/").replace(/\.jpg$/, ".webp")
+    };
+    if (data.kind === "BUY") {
+        const loan = Number(data.loanAmount);
+        return {
+            ...common,
+            kind: "buy",
+            sign: "매수인",
+            kicker: `${data.city} · ${data.cityCount}번째 건물`,
+            line: "내 건물이 됐습니다",
+            figures: [
+                { label: "산 값", text: dealMoney(price) },
+                ...(loan > 0 ? [{ label: "그중 대출", text: dealMoney(loan) }] : []),
+                { label: "입주하면 받을 월세", text: dealMoney(Number(data.monthlyRent)) }
+            ]
+        };
+    }
+    const bought = Number(data.purchasePrice);
+    const change = price - bought;
+    const payout = Number(data.payout);
+    return {
+        ...common,
+        kind: "sell",
+        gain: change >= 0,
+        sign: "매도인",
+        kicker: data.city,
+        line: payout > 0 ? `정산을 마치고 ${dealMoney(payout)}을 받았습니다` : "정산하고 남은 돈이 없습니다",
+        figures: [
+            { label: "산 값", text: dealMoney(bought) },
+            { label: "판 값", text: dealMoney(price) },
+            change === 0
+                ? { label: "차이", text: "0원" }
+                : { label: change > 0 ? "산 값보다 더 받음" : "산 값보다 덜 받음", text: `${change > 0 ? "+" : "-"}${dealMoney(change)}`, tone: change > 0 ? "gain" : "loss" }
+        ]
+    };
+}
+
+function isFxEnabled() {
+    try {
+        return window.localStorage.getItem(FX_PREF_KEY) !== "off";
+    } catch {
+        return true;
+    }
+}
+
+/** 매매 결과 요소를 읽어 장면을 보여 준다. 설정이 꺼져 있거나 준비가 늦으면 보여 주지 않고 false. */
+export async function openBuildingDeal(element, { playSfx }) {
+    if (!isFxEnabled()) return false;
+    const deal = dealFromData(element.dataset);
+    const slot = deal.kind === "buy"
+        ? document.querySelector(`.building-slot[data-building-id="${element.dataset.buildingId}"] .building-image`)
+        : null;
+    const playSound = (cue) => playSfx(...SOUNDS[cue === "result" ? (deal.gain ? "gain" : "loss") : cue]);
+    return playDealScene(deal, { playSound, slot, onOpen: () => { element.hidden = true; } });
+}
+
+const SEAL = `
+<svg class="deal-seal" viewBox="0 0 120 120" aria-hidden="true">
+  <defs><filter id="deal-ink" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="3" seed="8" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".34" numOctaves="2" seed="3"/>
+    <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -7 4.7" result="h"/>
+    <feComposite in="d" in2="h" operator="in"/>
+  </filter></defs>
+  <g filter="url(#deal-ink)" fill="none" stroke="#b3211b">
+    <circle cx="60" cy="60" r="53" stroke-width="5"/><circle cx="60" cy="60" r="46" stroke-width="1.6"/>
+    <g fill="#b3211b" stroke="none" font-family="'Batang','Noto Serif KR','AppleMyungjo',serif" font-weight="700" font-size="35" text-anchor="middle">
+      <text x="42" y="56">건</text><text x="78" y="56">물</text><text x="42" y="92">주</text><text x="78" y="92">인</text>
+    </g>
+  </g>
+</svg>`;
+
+const MARKUP = `
+<div class="deal-stage" data-deal-stage>
+  <canvas class="deal-view" data-deal-view></canvas>
+  <div class="deal-desk" data-deal-desk aria-hidden="true"><div class="deal-plane">
+    <div class="deal-wood"></div>
+    <div class="deal-shadow is-paper" data-deal-paper-shadow></div>
+    <div class="deal-paper" data-deal-paper>
+      <b class="deal-paper-title">건물 매매 계약서</b>
+      <dl><dt>건물</dt><dd data-deal-text="name"></dd><dt>위치</dt><dd data-deal-text="city"></dd><dt>금액</dt><dd data-deal-text="price"></dd></dl>
+      <p>위 건물의 소유권을 넘기고 받는다.</p>
+      <span class="deal-paper-sign" data-deal-text="sign"></span>
+      ${SEAL}
+    </div>
+    <div class="deal-shadow is-keys" data-deal-keys-shadow></div>
+    <img class="deal-keys" data-deal-keys src="${PROPS}/keys.webp" alt="">
+    <div class="deal-shadow is-stamp" data-deal-stamp-shadow></div>
+    <img class="deal-stamp" data-deal-stamp src="${PROPS}/stamp.webp" alt="">
+  </div></div>
+  <div class="deal-caption" data-deal-caption>
+    <span class="deal-kicker" data-deal-text="kicker"></span>
+    <h2 id="deal-title" data-deal-text="name"></h2>
+    <p class="deal-line" data-deal-text="line"></p>
+    <dl class="deal-figures" data-deal-figures></dl>
+  </div>
+  <span class="deal-hint" data-deal-hint>누르면 넘어갑니다</span>
+</div>`;
+
+function buildDialog(deal) {
+    const dialog = document.createElement("dialog");
+    dialog.className = `deal-scene is-${deal.kind}`;
+    dialog.tabIndex = -1;
+    dialog.dataset.dealScene = "";
+    dialog.setAttribute("aria-labelledby", "deal-title");
+    dialog.innerHTML = MARKUP;
+    dialog.querySelectorAll("[data-deal-text]").forEach((el) => {
+        el.textContent = deal[el.dataset.dealText] || "";
+    });
+    const figures = dialog.querySelector("[data-deal-figures]");
+    deal.figures.forEach((figure) => {
+        const row = document.createElement("div");
+        if (figure.tone) row.className = `is-${figure.tone}`;
+        const label = document.createElement("dt");
+        const value = document.createElement("dd");
+        label.textContent = figure.label;
+        value.textContent = figure.text;
+        row.append(label, value);
+        figures.append(row);
+    });
+    return dialog;
+}
+
+/**
+ * deal: { kind: "buy"|"sell", image, lights, name, city, price, sign, kicker, line, figures: [{label, text, tone}] }
+ * slot: 장면이 끝날 때 사진이 들어갈 도시 화면의 건물 사진(구매만)
+ * at: 견본 확인용. 숫자를 주면 그 시각에 멈춘 화면만 그린다.
+ */
+export async function playDealScene(deal, { playSound = () => {}, slot = null, onOpen = () => {}, at = null } = {}) {
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const images = await Promise.race([
+        Promise.all([deal.image, deal.lights, ...["desk", "paper", "keys", "stamp"].map((name) => `${PROPS}/${name}.webp`)].map(loadImage)),
+        new Promise((resolve) => window.setTimeout(resolve, LOAD_LIMIT_MS))
+    ]);
+    if (!images) return false;
+    const [photo, map] = images;
+    const dialog = buildDialog(deal);
+    const part = (name) => dialog.querySelector(`[data-deal-${name}]`);
+    const stage = part("stage");
+    const canvas = part("view");
+    const lights = createBuildingLights(canvas, photo, map);
+    if (!lights) return false;
+
+    const parts = {
+        desk: part("desk"), paper: part("paper"), paperShadow: part("paper-shadow"), keys: part("keys"),
+        keysShadow: part("keys-shadow"), stamp: part("stamp"), stampShadow: part("stamp-shadow"),
+        caption: part("caption"), hint: part("hint"), seal: dialog.querySelector(".deal-seal"),
+        rows: [...part("figures").children]
+    };
+    const line = TIMELINE[deal.kind];
+    const buying = deal.kind === "buy";
+    let size = { w: 1, h: 1, k: 1 };
+
+    const resize = () => {
+        const w = Math.max(1, dialog.clientWidth);
+        const h = Math.max(1, dialog.clientHeight);
+        const ratio = Math.min(window.devicePixelRatio || 1, 1.5, 1920 / w);
+        canvas.width = Math.round(w * ratio);
+        canvas.height = Math.round(h * ratio);
+        size = { w, h, k: Math.min(w / 540, h / 700) };
+        dialog.style.setProperty("--deal-k", size.k);
+        dialog.style.setProperty("--deal-plane-w", `${Math.ceil(w / size.k * 1.7)}px`);
+    };
+
+    /** 책상 위 물건 하나를 (x, y) 자리, 높이 z에 놓고 그림자를 맞춘다. */
+    const lay = (el, shadow, { x, y, z = 0, turn = 0, stand = false, scale = 1, show = 1 }) => {
+        el.style.opacity = show;
+        el.style.transform = `translate3d(${x}px,${y}px,${z + 1}px) ${stand ? `rotateX(${-PLANE_TILT}deg)` : ""} rotate(${turn}deg) scale(${scale})`;
+        shadow.style.opacity = show * clamp(1 - z / 420) * 0.8;
+        shadow.style.transform = `translate3d(${x + z * 0.3}px,${y - (stand ? STAMP_FOOT : 0) + z * 0.12}px,.5px) rotate(${stand ? 0 : turn}deg) scale(${1 + z / 500})`;
+        shadow.style.filter = `blur(${5 + z / 14}px)`;
+    };
+
+    const drawDesk = (t) => {
+        const gone = buying ? easeInOut(span(t, 2.0, 2.65)) : easeInOut(span(t, 1.05, 1.6));
+        parts.desk.style.visibility = gone >= 1 ? "hidden" : "visible";
+        if (gone >= 1) return;
+        const hit = shake(t, 1.06, 9, 62, 11);
+        const rise = buying ? 0 : (1 - easeOut(span(t, 0, 0.35))) * 0.5;
+        parts.desk.style.transform = `translate(${hit * 0.35}px,${(gone * 0.72 + rise) * size.h + hit}px) scale(${1 + gone * 0.35})`;
+
+        if (buying) {
+            const come = settle(span(t, 0.05, 0.72));
+            lay(parts.paper, parts.paperShadow, { x: mix(520, 0, come), y: mix(560, 0, come), z: mix(46, 0, come), turn: mix(31, -3, come), scale: 0.5 });
+            const hover = easeOut(span(t, 0.56, 0.84));
+            const wind = easeInOut(span(t, 0.82, 0.96));
+            const slam = easeIn(span(t, 0.95, 1.06));
+            const lift = easeIn(span(t, 1.24, 1.62));
+            const z = mix(mix(mix(760, 150, hover), 205, wind), 0, slam) + lift * 860;
+            lay(parts.stamp, parts.stampShadow, { x: 92 + lift * 130, y: 128 + STAMP_FOOT, z, turn: mix(9, 0, slam) + lift * 10, stand: true, show: t > 0.56 && t < 1.62 ? 1 : 0 });
+            const speed = slam > 0 && slam < 1 ? slam * 13 : lift * 6;
+            parts.stamp.style.filter = speed > 1 ? `blur(${speed / 5}px)` : "";
+            parts.stamp.style.scale = t < 1.06 ? "1 1" : `${1 + shake(t, 1.06, 0.05, 40, 14)} ${1 - shake(t, 1.06, 0.05, 40, 14)}`;
+            parts.seal.style.opacity = t >= 1.06 ? 1 : 0;
+
+            const slide = settle(span(t, 1.42, 2.02));
+            const fall = span(t, 1.42, 1.68);
+            const hop = (from, to, high) => 4 * high * span(t, from, to) * (1 - span(t, from, to));
+            lay(parts.keys, parts.keysShadow, { x: mix(560, -138, slide), y: mix(430, 138, slide),
+                z: 240 * (1 - fall * fall) + hop(1.68, 1.81, 26) + hop(1.81, 1.88, 7), turn: mix(-150, 14, slide), show: t > 1.42 ? 1 : 0 });
+        } else {
+            lay(parts.paper, parts.paperShadow, { x: 0, y: 0, turn: -3, scale: 0.5 });
+            lay(parts.stamp, parts.stampShadow, { x: 0, y: 0, stand: true, show: 0 });
+            const fall = span(t, 0.2, 0.42);
+            const push = easeInOut(span(t, 0.62, 1.2));
+            lay(parts.keys, parts.keysShadow, { x: mix(-60, 70, push), y: mix(150, -205, push),
+                z: 200 * (1 - fall * fall) + 4 * 16 * span(t, 0.42, 0.52) * (1 - span(t, 0.42, 0.52)), turn: mix(8, 34, push), show: t > 0.2 ? 1 : 0 });
+        }
+    };
+
+    const drawCaption = (t) => {
+        const show = easeOut(span(t, line.caption, line.caption + 0.5));
+        parts.caption.style.opacity = show;
+        parts.caption.style.transform = `translateY(${(1 - show) * 18}px)`;
+        parts.rows.forEach((row, i) => {
+            const begin = buying ? line.caption + 0.12 + i * 0.12 : line.caption + 0.1 + i * 0.42;
+            const p = easeOut(span(t, begin, begin + 0.4));
+            row.style.opacity = p;
+            row.style.transform = `translateY(${(1 - p) * 12}px)`;
+        });
+        parts.hint.style.opacity = span(t, 0.8, 1.2) * 0.72;
+    };
+
+    const draw = (t, home = 0) => {
+        const p = span(t, line.light, line.lit);
+        const level = buying ? 1.25 * mix(p, p * p, 0.4) : 1.25 * (1 - mix(p, easeInOut(p), 0.5));
+        const focus = easeInOut(buying ? span(t, 1.95, 2.75) : span(t, 1.0, 1.65));
+        lights.draw({
+            lights: level,
+            blur: (1 - focus) * 15 * (size.h / 800),
+            zoom: mix(1 + 0.07 * easeInOut(span(t, 1.6, line.settled)) + shake(t, 1.06, buying ? 0.006 : 0, 50, 12), 1, home),
+            aspect: stage.clientWidth / stage.clientHeight,
+            focus: 1 - home,
+            lift: (size.w < size.h ? 0.1 : 0.03) * (1 - home),
+            shade: 0.62 * (1 - home),
+            seed: Math.floor(t * 24) % 97
+        });
+        drawDesk(t);
+        drawCaption(t);
+    };
+
+    document.body.append(dialog);
+    dialog.showModal();
+    onOpen();
+    if (at !== null) {
+        resize();
+        draw(at);
+        return true;
+    }
+
+    let start = performance.now() / 1000;
+    let clock = still ? line.settled : 0;
+    let cue = still ? CUES[deal.kind].length : 0;
+    let closing = null;
+    start -= clock;
+    window.addEventListener("resize", resize);
+
+    const run = () => new Promise((done, fail) => {
+        resize();
+        const leave = () => {
+            if (closing) return;
+            slot?.scrollIntoView({ block: "center", behavior: "instant" });
+            if (slot) slot.style.visibility = "hidden";
+            closing = { at: performance.now() / 1000, box: slot?.getBoundingClientRect() };
+        };
+        const next = () => {
+            if (clock < line.settled) {
+                start -= line.settled - clock;
+                if (cue < CUES[deal.kind].length) playSound(buying ? "pay" : "result");
+                cue = CUES[deal.kind].length;
+            } else {
+                leave();
+            }
+        };
+        dialog.addEventListener("click", next);
+        dialog.addEventListener("keydown", (event) => {
+            // 장면 뒤에 대기 중인 이벤트 창의 Enter 단축키가 함께 눌리지 않게 한다.
+            event.stopPropagation();
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            next();
+        });
+        dialog.addEventListener("cancel", (event) => {
+            event.preventDefault();
+            leave();
+        });
+        const step = () => {
+            const now = performance.now() / 1000;
+            clock = now - start;
+            while (cue < CUES[deal.kind].length && clock >= CUES[deal.kind][cue][0]) playSound(CUES[deal.kind][cue++][1]);
+            if (clock >= line.end) leave();
+            if (!closing) {
+                stage.style.opacity = easeOut(span(clock - (still ? line.settled : 0), 0, 0.22));
+                draw(clock);
+                window.requestAnimationFrame(frame);
+                return;
+            }
+            const box = still ? null : closing.box;
+            const p = span(now, closing.at, closing.at + (box ? 0.52 : 0.32));
+            const home = easeInOut(p);
+            if (box) {
+                stage.style.left = `${mix(0, box.left, home)}px`;
+                stage.style.top = `${mix(0, box.top, home)}px`;
+                stage.style.width = `${mix(size.w, box.width, home)}px`;
+                stage.style.height = `${mix(size.h, box.height, home)}px`;
+                stage.style.borderRadius = `${home * 10}px`;
+                dialog.style.setProperty("--deal-back", 1 - home);
+            } else {
+                dialog.style.opacity = 1 - home;
+            }
+            draw(Math.max(clock, line.settled), box ? home : 0);
+            parts.caption.style.opacity = 1 - span(p, 0, 0.3);
+            parts.hint.style.opacity = 0;
+            if (p < 1) window.requestAnimationFrame(frame);
+            else done();
+        };
+        const frame = () => {
+            try {
+                step();
+            } catch (error) {
+                fail(error);
+            }
+        };
+        window.requestAnimationFrame(frame);
+    });
+
+    // 도중에 오류가 나도 창이 남아 게임이 멈춘 채로 있지 않게 반드시 정리한다.
+    try {
+        await run();
+    } finally {
+        window.removeEventListener("resize", resize);
+        if (slot) slot.style.visibility = "";
+        dialog.remove();
+        lights.dispose();
+    }
+    return true;
+}

@@ -99,16 +99,16 @@ public class BuildingTradeService {
         return ownedBuildingRepository.findByPlayerAndCityOrderById(player, player.getCurrentCity());
     }
 
-    public String buyOffer(long playerId, long offerId, boolean loanPurchase) {
+    public BuildingDeal.Result buyOffer(long playerId, long offerId, boolean loanPurchase) {
         return buyOffer(playerId, offerId, loanPurchase, 0L);
     }
 
-    public String buyOffer(long playerId, long offerId, boolean loanPurchase, long monthlyNetRentIncome) {
+    public BuildingDeal.Result buyOffer(long playerId, long offerId, boolean loanPurchase, long monthlyNetRentIncome) {
         // 구매 요청은 현금구매와 대출구매를 같은 흐름으로 처리한다. 차이는 cashCost와 Loan 생성 여부다.
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         Optional<BuildingOffer> offerOptional = offerRepository.findById(offerId);
         if (offerOptional.isEmpty()) {
-            return "매물 가격이 갱신되었습니다 · 최신 목록에서 다시 선택해 주세요";
+            return BuildingDeal.Result.rejected("매물 가격이 갱신되었습니다 · 최신 목록에서 다시 선택해 주세요");
         }
         BuildingOffer offer = offerOptional.get();
         if (!offer.getPlayer().getId().equals(player.getId())) {
@@ -116,14 +116,14 @@ public class BuildingTradeService {
         }
         long ownedCount = ownedBuildingRepository.countByPlayerAndCity(player, offer.getCity());
         if (ownedCount >= CITY_BUILDING_LIMIT) {
-            return offer.getCity() + " 보유 제한 8채 도달";
+            return BuildingDeal.Result.rejected(offer.getCity() + " 보유 제한 8채 도달");
         }
         if (!isOfferUnlocked(player, offer)) {
-            return "아직 해금되지 않은 매물";
+            return BuildingDeal.Result.rejected("아직 해금되지 않은 매물");
         }
         int purchaseCooldownDaysLeft = purchaseCooldownDaysLeft(player, offer);
         if (purchaseCooldownDaysLeft > 0) {
-            return "구매 쿨타임 D-" + purchaseCooldownDaysLeft;
+            return BuildingDeal.Result.rejected("구매 쿨타임 D-" + purchaseCooldownDaysLeft);
         }
 
         long purchaseFee = offer.purchaseFee();
@@ -132,13 +132,13 @@ public class BuildingTradeService {
         if (loanPurchase) {
             var credit = personalCreditService.evaluate(player, monthlyNetRentIncome);
             if (credit.availableTotalLimit() < loanAmount) {
-                return "대출 한도 부족";
+                return BuildingDeal.Result.rejected("대출 한도 부족");
             }
             loanRateBps = credit.grade().getAnnualInterestBps();
         }
         long cashCost = loanPurchase ? offer.cashForLoanPurchase() : offer.cashForPurchase();
         if (!player.spendCash(cashCost)) {
-            return "현금 부족";
+            return BuildingDeal.Result.rejected("현금 부족");
         }
         OwnedBuilding purchasedBuilding = ownedBuildingRepository.save(new OwnedBuilding(player, offer));
         scheduleCompanyProposalIfFinalSeoulBuilding(player, purchasedBuilding);
@@ -157,7 +157,10 @@ public class BuildingTradeService {
         );
         startPurchaseCooldown(player, offer);
         secretaryTenantEventService.tryActivateIntro(player, purchasedBuilding);
-        return loanPurchase ? "대출구매 완료" : "현금구매 완료";
+        return new BuildingDeal.Result(loanPurchase ? "대출구매 완료" : "현금구매 완료",
+                new BuildingDeal(BuildingDeal.Kind.BUY, purchasedBuilding.getId(), purchasedBuilding.getName(), purchasedBuilding.getCity(),
+                        buildingImagePath(purchasedBuilding), purchasedBuilding.getPurchasePrice(), purchasedBuilding.getPurchasePrice(),
+                        purchasedBuilding.getMonthlyRent(), loanPurchase ? loanAmount : 0L, 0L, ownedCount + 1));
     }
 
     private void scheduleCompanyProposalIfFinalSeoulBuilding(Player player, OwnedBuilding building) {
@@ -166,16 +169,16 @@ public class BuildingTradeService {
         }
     }
 
-    public String sellBuilding(long playerId, long buildingId) {
+    public BuildingDeal.Result sellBuilding(long playerId, long buildingId) {
         // 판매가는 매각 시점에 무작위 평가 상태를 뽑아 결정한다. 그래서 같은 건물도 매각 타이밍마다 가격이 달라질 수 있다.
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
         if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
-            return "잘못된 건물";
+            return BuildingDeal.Result.rejected("잘못된 건물");
         }
         OwnedBuilding building = buildingOptional.get();
         String restriction = saleRestriction(player, building);
-        if (!restriction.isEmpty()) return restriction;
+        if (!restriction.isEmpty()) return BuildingDeal.Result.rejected(restriction);
         ValuationStatus valuationStatus = randomValuation();
         long currentMarketValue = cityMarketIndexService.marketValue(player, building);
         Optional<Loan> securedLoan = loanRepository.findByBuilding(building);
@@ -206,10 +209,12 @@ public class BuildingTradeService {
                 0, building.getName(), memo);
         secretaryTenantEventService.releaseCompletedTenancies(building);
         ownedBuildingRepository.delete(building);
-        return "건물 판매 완료 · " + valuationStatus.label()
+        BuildingDeal deal = new BuildingDeal(BuildingDeal.Kind.SELL, building.getId(), building.getName(), building.getCity(),
+                buildingImagePath(building), estimate.price(), building.getPurchasePrice(), 0L, 0L, estimate.payout(), 0L);
+        return new BuildingDeal.Result("건물 판매 완료 · " + valuationStatus.label()
                 + (estimate.cashContribution() > 0 ? " · 보유 현금 " + String.format("%,d원 사용", estimate.cashContribution())
                 : " · 현금 입금 " + String.format("%,d원", estimate.payout()))
-                + (estimate.remainingDebt() > 0 ? " · 남은 대출 " + String.format("%,d원", estimate.remainingDebt()) : "");
+                + (estimate.remainingDebt() > 0 ? " · 남은 대출 " + String.format("%,d원", estimate.remainingDebt()) : ""), deal);
     }
 
     @Transactional(readOnly = true)

@@ -149,6 +149,12 @@ function playAuctionFallback() {
     playTone(ctx, { freq: 523.25, overtoneFreq: 1046.5, startOffset: 0.14, duration: 0.18, gain: 0.18, type: "triangle" });
 }
 
+/** assets/sfx의 녹음 효과음 하나를 재생한다. name은 확장자를 뺀 파일 이름. */
+export function playSfx(name, volumeScale = 1) {
+    if (!isSoundEnabled()) return;
+    playAudioFile(`/assets/sfx/${name}.mp3`, { volumeScale });
+}
+
 export function playCashGainSound(force = false) {
     if (!force && !isSoundEnabled()) return;
     playAudioFile(SFX_CASH_GAIN, { volumeScale: 0.85, fallback: playCashGainFallback });

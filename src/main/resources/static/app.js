@@ -2,16 +2,16 @@ import { setupStockChart } from "./stock-chart.js?v=20";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { refreshStockPrices } from "./stock-price-refresh.js?v=2";
-import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=gift-money-layout-v1";
+import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=deal-scene-v1";
 import { setupAchievements } from "./achievements.js";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
-import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=12";
+import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=13";
 import { setupHelpModal } from "./help-modal.js?v=stock-news-v2";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
-import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=11";
-import { setupScreenPet } from "./screen-pet.js?v=13";
+import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=12";
+import { setupScreenPet } from "./screen-pet.js?v=14";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-reply";
-import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=10";
+import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=11";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=1";
@@ -2087,7 +2087,24 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-local-update-dialog][open]")
         || !!document.querySelector("[data-help-modal-dialog][open]")
         || !!document.querySelector("[data-spotlight-tutorial]:not([hidden])")
-        || !!document.querySelector("[data-annual-report-modal]");
+        || !!document.querySelector("[data-annual-report-modal]")
+        || !!document.querySelector("[data-building-deal]");
+}
+
+/** 방금 끝난 건물 매매가 있으면 장면을 보여 준다. 장면이 실제로 나왔으면 true로 끝난다. */
+async function playBuildingDeal() {
+    const data = document.querySelector("[data-building-deal]");
+    if (!data) return false;
+    syncGamePauseState();
+    try {
+        const { openBuildingDeal } = await import("./deal-scene.js?v=1");
+        return await openBuildingDeal(data, { playSfx });
+    } catch {
+        return false;
+    } finally {
+        data.remove();
+        syncGamePauseState();
+    }
 }
 
 function setupLocalUpdateNotifier() {
@@ -2342,14 +2359,13 @@ function setupCityOpsDock() {
 
 if (document.body.classList.contains("view-city")) setupCityOpsDock();
 setupSeasonAmbientCanvas();
-setupCashDeltaFeedback();
+const buildingDealShown = playBuildingDeal();
+buildingDealShown.then((shown) => setupCashDeltaFeedback({ quiet: shown }));
 setupBackgroundMusic();
-if (document.querySelector("[data-annual-report-modal]")) {
-    playAnnualFanfareSound();
-}
-if (document.querySelector(".auction-modal")) {
-    playAuctionSound();
-}
+buildingDealShown.then(() => {
+    if (document.querySelector("[data-annual-report-modal]")) playAnnualFanfareSound();
+    if (document.querySelector(".auction-modal")) playAuctionSound();
+});
 setupScreenPet();
 setupStockEnhancements();
 setupLocalUpdateNotifier();
@@ -2679,7 +2695,7 @@ function syncGamePauseState() {
 }
 
 setupUiInteractions({ syncGamePauseState });
-setupAchievements();
+buildingDealShown.then(setupAchievements);
 setupNavigationShortcuts({
     isBlocked: hasBlockingOverlay,
     syncGamePauseState,
@@ -2769,7 +2785,7 @@ new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).for
     });
 });
 
-if (auctionTimer) {
+if (auctionTimer) buildingDealShown.then(() => {
     const timerValue = auctionTimer.querySelector("strong");
     const cancelUrl = auctionTimer.dataset.auctionCancelUrl;
     let remainingSeconds = Number(auctionTimer.dataset.auctionSeconds) || 0;
@@ -2800,7 +2816,7 @@ if (auctionTimer) {
             }
         }, 1000);
     }
-}
+});
 
 function setupCompanyDashboard() {
     /*
@@ -7568,12 +7584,12 @@ if (document.body.classList.contains("view-company")) {
     });
 })();
 const titlePromotion = document.querySelector("[data-title-promotion]");
-if (titlePromotion) {
+if (titlePromotion) buildingDealShown.then(() => {
     titlePromotion.hidden = false;
     window.requestAnimationFrame(() => titlePromotion.classList.add("show"));
     window.setTimeout(() => titlePromotion.classList.remove("show"), 2600);
     window.setTimeout(() => { titlePromotion.hidden = true; }, 3100);
-}
+});
 document.querySelectorAll('dialog[data-auto-open-modal="1"]').forEach((dlg) => {
     if (!dlg.open && typeof dlg.showModal === "function") {
         try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }

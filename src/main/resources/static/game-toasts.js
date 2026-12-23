@@ -11,7 +11,7 @@ const TOAST_MODE_KEY = "buildingStory.pref.toastMode";
 const TOAST_TYPES_KEY = "buildingStory.pref.toastHiddenTypes";
 
 const DANGER_RE = /퇴거|연체|강제매각|압류|폭락|파산|부족|실패|백지화|중단|위험|위약금|미지급|계약 종료|장애/;
-const HIGHLIGHT_RE = /특수임대|임대 제안|월간 정산|월세 \+|정착지원금|폭등|재개발|리모델링|배당|상장|매각|구매|고용|체결|급매|승급|완공/;
+const HIGHLIGHT_RE = /특수임대|임대 제안|월간 정산|월세 \+|정착지원금|폭등|재개발|리모델링|배당|상장|매각|구매|고용|체결|급매|승급|완공|\d주 (?:매수|매도)/;
 const NOISE_RE = /비서 관리 평판 \+\d+$/;
 const SETTLEMENT_PART_RE = /^(월간 정산|월세 [+-]|평판 [+-]|이자 [+-]|대출 이자|비서 급여|관리비|운영비|순수익|급여 [+-]|법인세)/;
 
@@ -399,7 +399,7 @@ export function setupGameToasts(root, isBlocked) {
         }
     }
 
-    function push(message, { defer = false, type, customOnly = false } = {}) {
+    function push(message, { defer = false, type, customOnly = false, repeat = false } = {}) {
         const mode = readToastMode();
         if (mode === "off" || (customOnly && mode !== "custom") || !message?.trim()) return;
         const parsed = parseToastNotice(message, { mode, type });
@@ -408,7 +408,7 @@ export function setupGameToasts(root, isBlocked) {
         for (const entry of parsed) {
             if (mode === "important" && entry.tone === "info") continue;
             if (mode === "custom" && hiddenTypes.has(entry.type)) continue;
-            const duplicate = items.some((existing) => existing.message === entry.text
+            const duplicate = !repeat && items.some((existing) => existing.message === entry.text
                 && (!existing.type || !entry.type || existing.type === entry.type)
                 && (!existing.until || existing.until > now));
             if (duplicate) continue;

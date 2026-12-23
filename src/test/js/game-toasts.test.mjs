@@ -82,3 +82,10 @@ test("limit order notices stay grouped in important and custom modes and stay se
     assert.equal(customMulti[0].type, "stock-orders");
     assert.equal(customMulti[1].type, "stock-orders");
 });
+
+test("completed stock trades count as important notices, order failures stay warnings", () => {
+    const tone = (message) => parseToastNotice(message)[0].tone;
+    assert.equal(tone("바이트코어 1000주 매수"), "highlight");
+    assert.equal(tone("바이트코어 500주 매도"), "highlight");
+    assert.equal(tone("매수 유동성 부족"), "danger");
+});

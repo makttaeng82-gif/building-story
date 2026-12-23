@@ -5,7 +5,7 @@ import {
     playUiClickSound,
     playPetHappySound,
     playAnnualFanfareSound
-} from "./game-audio.js?v=5";
+} from "./game-audio.js?v=10";
 import {
     BGM_CATALOG,
     PREF_BGM_PLAYLIST,

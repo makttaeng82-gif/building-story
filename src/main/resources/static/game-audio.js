@@ -63,7 +63,8 @@ export function isSoundEnabled() {
 
 export function getSoundVolume() {
     try {
-        const raw = Number(window.localStorage.getItem(PREF_SOUND_VOL));
+        // 저장값이 없으면 Number(null)이 0이 되어 무음이 되므로 기본 볼륨을 먼저 넣는다.
+        const raw = Number(window.localStorage.getItem(PREF_SOUND_VOL) || 65);
         if (Number.isFinite(raw) && raw >= 0) {
             const normalized = raw > 1 ? raw / 100 : raw;
             return Math.max(0, Math.min(1, normalized));

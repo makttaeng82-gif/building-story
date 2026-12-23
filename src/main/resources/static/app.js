@@ -4,14 +4,14 @@ import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { refreshStockPrices } from "./stock-price-refresh.js?v=2";
 import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=gift-money-layout-v1";
 import { setupAchievements } from "./achievements.js";
-import { setupGameToasts } from "./game-toasts.js?v=typed";
-import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=11";
+import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
+import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=12";
 import { setupHelpModal } from "./help-modal.js?v=stock-news-v2";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
-import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=10";
-import { setupScreenPet } from "./screen-pet.js?v=12";
+import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=11";
+import { setupScreenPet } from "./screen-pet.js?v=13";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-reply";
-import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=9";
+import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=10";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=1";
@@ -1741,6 +1741,7 @@ async function processStockOrder(form, body) {
             return;
         }
         if (data.status === "SUCCESS") {
+            gameToasts.push(data.message, { defer: true, type: "stock-orders", repeat: true });
             window.location.reload();
             return;
         }
@@ -3841,17 +3842,7 @@ function setupCompanySoftForms() {
                 }
                 if (typeof playCompanyStampSound === "function") playCompanyStampSound("tick");
             }
-            if (data.message && typeof gameToasts?.show === "function") {
-                gameToasts.show(data.message);
-            } else if (data.message) {
-                const toastEl = document.getElementById("toast");
-                const msgEl = toastEl?.querySelector("[data-toast-message]");
-                if (toastEl && msgEl) {
-                    msgEl.textContent = data.message;
-                    toastEl.classList.add("show");
-                    window.setTimeout(() => toastEl.classList.remove("show"), 3200);
-                }
-            }
+            gameToasts.push(data.message, { repeat: true });
         } catch {
             form.submit();
         } finally {

@@ -1,4 +1,4 @@
-import { playPetHappySound } from "./game-audio.js?v=5";
+import { playPetHappySound } from "./game-audio.js?v=10";
 
 /*
  * 화면 하단을 산책·그루밍·놀이·수면하며 육성할 수 있는 펫 3종(렉돌 고양이 · 포메라니안 · 아기 돼지) 엔진.

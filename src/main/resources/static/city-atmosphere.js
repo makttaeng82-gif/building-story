@@ -1,4 +1,4 @@
-import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=3";
+import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=10";
 
 /*
  * 도시 히어로 배너 + 화면 전체 좌우 여백 배경의 계절별 앰비언트 파티클(겨울 눈 · 봄 벚꽃 · 여름 빛망울 · 가을 낙엽)과

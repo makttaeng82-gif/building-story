@@ -34,6 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -138,6 +139,11 @@ class CompanyHeadquartersStepATests {
         var upRes = headquartersService.startHqUpgrade(p.getId());
         assertThat(upRes.succeeded()).isTrue();
 
+        var construction = headquartersService.ongoingConstruction(p.getId(), "HQ");
+        assertThat(construction.name()).isEqualTo("테헤란로 독립 사옥");
+        assertThat(construction.upfront()).isEqualTo(6_000_000_000L);
+        assertThat(construction.months()).isEqualTo(3);
+
         // 자유 순서: 도쿄 없이 실리콘밸리 먼저 고용 확대 협약 시작!
         var negRes = headquartersService.startBranchNegotiation(
                 p.getId(), CompanyOverseasRegion.SILICON_VALLEY.name(), CompanyBranchNegotiationType.EMPLOYMENT_PACT.name());
@@ -185,6 +191,8 @@ class CompanyHeadquartersStepATests {
         var buildRes = headquartersService.purchaseLandAndStartConstruction(
                 p.getId(), CompanyOverseasRegion.SILICON_VALLEY.name(), true);
         assertThat(buildRes.succeeded()).isTrue();
+        assertThat(headquartersService.ongoingConstruction(p.getId(), CompanyOverseasRegion.SILICON_VALLEY.name()).monthly()).isPositive();
+        assertThat(headquartersService.ongoingConstruction(p.getId(), "HQ").months()).isEqualTo(1);
 
         // 추가 4개월 정산 -> 본사 Lv.2 완공 + 실리콘밸리 완공(OPERATING)
         for (int m = 0; m < 4; m++) {
@@ -204,6 +212,24 @@ class CompanyHeadquartersStepATests {
             assertThat(c.getGlobalBranchCount()).isEqualTo(1);
             assertThat(headquartersService.globalBranchCompetitivenessMultiplier(c)).isCloseTo(1.05, org.assertj.core.data.Offset.offset(1e-6));
         });
+
+        // 완공 장면은 완공된 순서대로 한 번씩만 나온다.
+        for (String[] opening : new String[][]{{"HQ:2", "테헤란로 독립 사옥"}, {"SILICON_VALLEY:1", "실리콘밸리 지사"}}) {
+            for (String view : new String[]{"headquarters", "company"}) {
+                assertThat(mainHtml(session, view)).contains("data-code=\"" + opening[0] + "\"", "data-name=\"" + opening[1] + "\"");
+            }
+            mockMvc.perform(post("/company/hq/openings/read").param("code", "TOKYO:1").session(session))
+                    .andExpect(jsonPath("$.read").value(false));
+            mockMvc.perform(post("/company/hq/openings/read").param("code", opening[0]).session(session))
+                    .andExpect(jsonPath("$.read").value(true));
+        }
+        assertThat(mainHtml(session, "headquarters")).doesNotContain("data-kind=\"OPEN\"");
+    }
+
+    private String mainHtml(MockHttpSession session, String view) throws Exception {
+        return mockMvc.perform(get("/main").param("view", view).session(session))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     @Test

@@ -17,3 +17,20 @@
 ## 매매 장면 그림 (`static/assets/deal/*.webp`)
 
 책상, 계약서, 인장, 열쇠. Gemini 이미지 생성으로 만들고 초록 배경을 지웠다.
+
+## 주식·기업·사옥·승급 장면 효과음
+
+위와 같이 앞 무음과 길이, 소리 크기만 다듬었다. 모두 CC0다.
+
+| 파일 | 원본 | 제작자 | 조건 확인 |
+|---|---|---|---|
+| trade-bell | [Typewriter BELL](https://freesound.org/s/433596/) | mincedbeats | 원본 페이지 CC0 확인 |
+| hq-hammer | [hammering](https://freesound.org/s/328762/) | aerror | 원본 페이지 CC0 확인 |
+| hq-applause | [Applause 1](https://freesound.org/s/277022/) | Sandermotions | 원본 페이지 CC0 확인 |
+| fanfare, achieve | [Music Jingles](https://kenney.nl/assets/music-jingles) STEEL10, STEEL00 | Kenney | 검색 결과의 공식 목록에 CC0. 공식 페이지는 직접 열어 보지 못함 |
+
+## 주식·기업·사옥·승급 장면 그림
+
+- `static/assets/deal/{slip,plaque,wall}.webp`: 전표, 현판, 벽. Gemini 이미지 생성.
+- `static/assets/hq/build/*.webp`: 기존 사옥 그림 9장을 바탕으로 Gemini가 만든 공사 중 모습. 건물 부분만 원래 그림에 합성했다. Gemini가 그림 구석에 넣는 표시는 합성에 쓰지 않은 영역에 있어 결과물에는 없다.
+- `static/assets/hq/lights/*.webp`: `scripts/building-lights.py`가 기존 사옥 그림에서 계산한 창문 지도.

@@ -1,4 +1,4 @@
-import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=11";
+import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=12";
 
 /*
  * 도시 히어로 배너 + 화면 전체 좌우 여백 배경의 계절별 앰비언트 파티클(겨울 눈 · 봄 벚꽃 · 여름 빛망울 · 가을 낙엽)과
@@ -460,8 +460,8 @@ function animateCashRollup(el, fromValue, toValue, finalText) {
     window.requestAnimationFrame(frame);
 }
 
-/** quiet면 소리와 화면 가장자리 물들임 없이 숫자만 바꾼다(매매 장면이 이미 알린 거래). */
-export function setupCashDeltaFeedback({ quiet = false } = {}) {
+/** quiet면 소리와 화면 가장자리 물들임 없이 숫자만 바꾼다(매매 장면이 이미 알린 거래). borrowed면 들어온 돈이 빚이므로 축하하지 않는다. */
+export function setupCashDeltaFeedback({ quiet = false, borrowed = false } = {}) {
     const cashEl = document.getElementById("cashValue");
     if (!cashEl || !cashEl.dataset.cashRaw) {
         return;
@@ -490,6 +490,7 @@ export function setupCashDeltaFeedback({ quiet = false } = {}) {
     }
     const delta = current - previous;
     const isGain = delta > 0;
+    if (isGain && borrowed) quiet = true;
     if (!quiet) {
         if (isGain) playCashGainSound();
         else playCashLossSound();
@@ -518,7 +519,7 @@ export function setupCashDeltaFeedback({ quiet = false } = {}) {
     badge.setAttribute("aria-hidden", "true");
     card.appendChild(badge);
 
-    if (isGain) {
+    if (isGain && !borrowed) {
         // 모바일 게임 감성의 뾰롱뾰롱 샴페인 골드 스파클 6개 발산
         const angles = [-135, -105, -75, -45, -155, -25];
         angles.forEach((deg, idx) => {

@@ -2,19 +2,19 @@ import { setupStockChart } from "./stock-chart.js?v=20";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { refreshStockPrices } from "./stock-price-refresh.js?v=2";
-import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=deal-scene-v1";
-import { setupAchievements } from "./achievements.js";
+import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-v1";
+import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
-import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=13";
+import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=14";
 import { setupHelpModal } from "./help-modal.js?v=stock-news-v2";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
-import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=12";
-import { setupScreenPet } from "./screen-pet.js?v=14";
+import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=13";
+import { setupScreenPet } from "./screen-pet.js?v=15";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-reply";
-import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=11";
+import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=12";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
-import { setupCompanyPromotion } from "./company-promotion.js?v=1";
+import { setupCompanyPromotion } from "./company-promotion.js?v=2";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=1";
 
 /*
@@ -1741,7 +1741,10 @@ async function processStockOrder(form, body) {
             return;
         }
         if (data.status === "SUCCESS") {
-            gameToasts.push(data.message, { defer: true, type: "stock-orders", repeat: true });
+            // 전표가 체결 내용을 보여 주므로 알림에는 예약 취소처럼 전표에 없는 내용만 남긴다.
+            const { keepTradeSlip } = await import("./trade-slip.js?v=1");
+            const message = keepTradeSlip(data.trade) ? data.message.split(" · ").slice(1).join(" · ") : data.message;
+            gameToasts.push(message, { defer: true, type: "stock-orders", repeat: true });
             window.location.reload();
             return;
         }
@@ -2088,16 +2091,19 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-help-modal-dialog][open]")
         || !!document.querySelector("[data-spotlight-tutorial]:not([hidden])")
         || !!document.querySelector("[data-annual-report-modal]")
-        || !!document.querySelector("[data-building-deal]");
+        || !!document.querySelector("[data-building-deal], [data-cp-opening]");
 }
 
-/** 방금 끝난 건물 매매가 있으면 장면을 보여 준다. 장면이 실제로 나왔으면 true로 끝난다. */
+/** 방금 끝난 건물 매매나 사옥 착공, 아직 보지 않은 사옥 완공이 있으면 장면을 보여 준다. 장면이 실제로 나왔으면 true로 끝난다. */
 async function playBuildingDeal() {
     const data = document.querySelector("[data-building-deal]");
     if (!data) return false;
     syncGamePauseState();
+    if (data.dataset.code) {
+        void fetch("/company/hq/openings/read", { method: "POST", body: new URLSearchParams({ code: data.dataset.code }), keepalive: true }).catch(() => {});
+    }
     try {
-        const { openBuildingDeal } = await import("./deal-scene.js?v=1");
+        const { openBuildingDeal } = await import("./deal-scene.js?v=2");
         return await openBuildingDeal(data, { playSfx });
     } catch {
         return false;
@@ -2360,7 +2366,10 @@ function setupCityOpsDock() {
 if (document.body.classList.contains("view-city")) setupCityOpsDock();
 setupSeasonAmbientCanvas();
 const buildingDealShown = playBuildingDeal();
-buildingDealShown.then((shown) => setupCashDeltaFeedback({ quiet: shown }));
+buildingDealShown.then((shown) => setupCashDeltaFeedback({
+    quiet: shown,
+    borrowed: document.getElementById("toast")?.dataset.actionNoticeType === "loan-principal"
+}));
 setupBackgroundMusic();
 buildingDealShown.then(() => {
     if (document.querySelector("[data-annual-report-modal]")) playAnnualFanfareSound();
@@ -2368,6 +2377,9 @@ buildingDealShown.then(() => {
 });
 setupScreenPet();
 setupStockEnhancements();
+if (document.body.classList.contains("view-stocks")) {
+    import("./trade-slip.js?v=1").then(({ showTradeSlip }) => showTradeSlip({ playSfx })).catch(() => {});
+}
 setupLocalUpdateNotifier();
 const spotlightTutorial = setupSpotlightTutorial({ syncGamePauseState });
 setupHelpModal({
@@ -2695,7 +2707,7 @@ function syncGamePauseState() {
 }
 
 setupUiInteractions({ syncGamePauseState });
-buildingDealShown.then(setupAchievements);
+buildingDealShown.then(() => setupAchievements({ playSfx }));
 setupNavigationShortcuts({
     isBlocked: hasBlockingOverlay,
     syncGamePauseState,
@@ -4253,7 +4265,16 @@ async function applySoftTick(result) {
     gameToasts.refresh();
 }
 
+/** 체결 전표나 결재서가 나와 있는 동안에는 화면을 새로 그리지 않아 도중에 끊기지 않게 한다. */
+function isPaperShowing() {
+    return !!document.querySelector(".trade-slip, .decision-scene");
+}
+
 function finishDayNavigation(result) {
+    if (isPaperShowing()) {
+        window.setTimeout(() => { if (!navigating) finishDayNavigation(result); }, 150);
+        return;
+    }
     if (stockOrderSubmitting) {
         deferredDayNavigation = result;
         return;
@@ -4299,7 +4320,7 @@ async function advanceDay() {
      * 주식 화면이면 view=stocks를 보내 서버가 도시 이벤트 표시만 지연시키고,
      * 날짜/정산/주가 갱신은 그대로 진행한다.
      */
-    if (navigating || ticking || stockOrderSubmitting || stockSearchComposing || document.body.classList.contains("game-paused")) {
+    if (navigating || ticking || isPaperShowing() || stockOrderSubmitting || stockSearchComposing || document.body.classList.contains("game-paused")) {
         return;
     }
     ticking = true;
@@ -4890,63 +4911,11 @@ document.querySelectorAll("[data-secretary-bubble-deck]").forEach((deck) => {
         });
     });
 });
-// 기업 손맛 피드백: 결재 도장 스탬프 · 플로팅 수치 배지 · 상단 지표 증감 플래시 (textContent 전용)
+// 기업 결정이 처리되면 결재서에 인장이 찍힌다. 주주총회는 결과 창이 따로 있으므로 뺀다.
 if (document.body.classList.contains("view-company")) {
-    const noticeText = (
-        document.getElementById("toast")?.dataset?.actionNotice
-        || document.querySelector("[data-action-notice]")?.dataset?.actionNotice
-        || document.querySelector(".notice-banner")?.textContent
-        || ""
-    ).trim();
-
-    if (noticeText) {
-        let stampLabel = "";
-        let stampTone = "good";
-        if (noticeText.includes("압도적 가결") || noticeText.includes("투자 유치 완료") || noticeText.includes("개설 완료")) {
-            stampLabel = noticeText.includes("압도적 가결") ? "압도적 가결" : (noticeText.includes("투자 유치") ? "투자 유치!" : "해외 거점 개설!");
-            stampTone = "landslide";
-        } else if (noticeText.includes("부결")) {
-            stampLabel = "안건 부결";
-            stampTone = "warn";
-        } else if (noticeText.includes("결재 완료") || noticeText.includes("가결") || noticeText.includes("면담 완료")
-                || noticeText.includes("채용 승인") || noticeText.includes("자사주") || noticeText.includes("블록딜")
-                || noticeText.includes("전략 노선 확정") || noticeText.includes("완료 ·")) {
-            stampLabel = noticeText.includes("채용 승인") ? "채용 승인"
-                : noticeText.includes("면담 완료") ? "1:1 면담 완료"
-                : noticeText.includes("가결") ? "총회 가결"
-                : "결재 완료";
-            stampTone = "good";
-        }
-
-        if (stampLabel) {
-            const stage = document.createElement("div");
-            stage.className = "company-tactile-stage";
-            stage.setAttribute("aria-hidden", "true");
-
-            const stamp = document.createElement("div");
-            stamp.className = `company-stamp-fx is-${stampTone}`;
-            stamp.textContent = stampLabel;
-            stage.append(stamp);
-
-            const parts = noticeText.split("·").map((s) => s.trim()).filter((s) => /[+-]\d|지분|벤치마크|브랜드|퇴사위험|연산효율|신뢰도/.test(s)).slice(0, 3);
-            if (parts.length > 0) {
-                const chips = document.createElement("div");
-                chips.className = "company-float-chips";
-                parts.forEach((part, idx) => {
-                    const chip = document.createElement("span");
-                    chip.className = part.includes("-") && !part.includes("퇴사위험 -") && !part.includes("기술부채 -")
-                        ? "company-float-chip is-down"
-                        : "company-float-chip is-up";
-                    chip.style.animationDelay = `${idx * 90}ms`;
-                    chip.textContent = part;
-                    chips.append(chip);
-                });
-                stage.append(chips);
-            }
-            document.body.append(stage);
-            playCompanyStampSound(stampTone);
-            window.setTimeout(() => stage.remove(), 2400);
-        }
+    const decided = document.getElementById("toast")?.dataset.actionNotice || "";
+    if (decided && !document.querySelector("[data-company-agm-result-modal]")) {
+        import("./decision-sheet.js?v=1").then(({ showDecision }) => showDecision(decided, { playSfx, isBlocked: hasBlockingOverlay })).catch(() => {});
     }
 
     // 상단 핵심 지표 변화 플래시 (sessionStorage 스냅샷 비교, 0 SQL)
@@ -7648,5 +7617,5 @@ if (!document.querySelector(".company-workspace")) {
         });
     });
 }
-setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound: playAnnualFanfareSound });
+setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound: playAnnualFanfareSound, playSfx });
 setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound });

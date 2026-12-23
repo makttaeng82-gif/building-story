@@ -1,0 +1,14 @@
+/* 기업 승급 현판식. 늘 어두운 돌벽이므로 화면 테마와 관계없이 같은 색을 쓴다. */
+.plaque-scene { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #0a0c10; cursor: pointer; outline: none; }
+.plaque-scene::backdrop { background: transparent; }
+.plaque-wall { position: absolute; inset: 0; background: url("/assets/deal/wall.webp") center / cover; }
+.plaque-dark { position: absolute; inset: 0; background: #04060a; }
+.plaque { position: absolute; left: 50%; top: 46%; width: min(84vw, 700px, 108vh); aspect-ratio: 1100 / 506; background: url("/assets/deal/plaque.webp") center / 100% 100%; container-type: inline-size; will-change: transform; }
+.plaque-text { position: absolute; inset: 12% 9%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqw; text-align: center; color: #3a2a10; text-shadow: 0 .22cqw .1cqw rgb(255 243 205 / .75), 0 -.16cqw .16cqw rgb(30 18 4 / .55); font-family: "Batang", "Noto Serif KR", "AppleMyungjo", serif; }
+.plaque-scene .plaque-text > * { color: #3a2a10; }
+.plaque-text span { font-size: calc(5.2cqw * var(--plaque-fit)); font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
+.plaque-text b { font-size: 13.2cqw; line-height: 1.1; font-weight: 700; letter-spacing: .05em; white-space: nowrap; }
+.plaque i { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, rgb(255 250 226 / .85) 50%, transparent 62%) no-repeat; background-size: 60% 100%; background-position: 0 0; mix-blend-mode: screen; opacity: 0; }
+.plaque[data-plaque="fresh"] i { opacity: .62; background-size: 100% 100%; transform: none; clip-path: inset(1.4% .8%); background-image: linear-gradient(105deg, transparent calc(var(--shine) - 22%), rgb(255 252 235 / .95) var(--shine), transparent calc(var(--shine) + 22%)); }
+.plaque-scene .plaque-caption { position: absolute; left: 50%; top: calc(46% + min(84vw, 700px, 108vh) * .23 + 5vh); margin: 0; color: #fff4dc; font-size: clamp(22px, 3vw, 34px); font-weight: 800; white-space: nowrap; text-shadow: 0 2px 14px rgb(0 0 0 / .9); opacity: 0; }
+.plaque-scene .deal-hint { position: absolute; right: 22px; top: 18px; padding: 6px 12px; border-radius: 99px; background: rgb(5 8 14 / .55); color: #f0e6d2; font-size: 13px; opacity: 0; }

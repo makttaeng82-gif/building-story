@@ -1,7 +1,7 @@
-"""건물 사진(assets/buildings/*.jpg)마다 매매 장면용 창문 지도(assets/buildings/lights/*.webp)를 만든다.
+"""건물 사진(assets/buildings/*.jpg)과 사옥 그림(assets/hq/*.png)마다 창문 지도(같은 폴더의 lights/*.webp)를 만든다.
 
 사용: python scripts/building-lights.py   (numpy, opencv-python 필요)
-새 건물 사진을 넣으면 OUTLINES에 건물 윤곽을 사진 크기의 % 좌표로 대강 적고 다시 실행한다.
+새 그림을 넣으면 OUTLINES(사옥은 HQ_OUTLINES)에 건물 윤곽을 사진 크기의 % 좌표로 대강 적고 다시 실행한다.
 지도 위 절반은 창문이 켜지는 순서(어두울수록 먼저), 아래 절반은 건물 윤곽이다.
 """
 import zlib
@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-BUILDINGS = Path(__file__).resolve().parent.parent / "src/main/resources/static/assets/buildings"
+ASSETS = Path(__file__).resolve().parent.parent / "src/main/resources/static/assets"
 
 OUTLINES = {
     "busan-1": [(23, 14), (33, 3), (56, 1), (74, 18), (75, 48), (83, 55), (82, 70), (48, 96), (38, 84), (30, 74), (23, 30)],
@@ -39,17 +39,42 @@ OUTLINES = {
     "seoul-4": [(41, 8), (50, 4), (58, 8), (60, 56), (74, 64), (74, 78), (50, 84), (32, 72), (33, 60), (43, 54)],
 }
 
+HQ_OUTLINES = {
+    "hq-lv1": [(25, 29), (66, 7), (78, 32), (78, 84), (66, 86), (25, 84)],
+    "hq-lv2": [(35, 21), (53, 7), (66, 20), (66, 82), (57, 91), (36, 87)],
+    "hq-lv3": [(26, 18), (34, 6), (48, 18), (48, 38), (53, 37), (52, 27), (58, 23), (72, 22), (73, 80), (33, 86), (27, 76)],
+    "hq-lv4": [(21, 65), (41, 63), (41, 22), (55, 8), (63, 13), (62, 78), (45, 86), (21, 84)],
+    "hq-lv5": [(8, 67), (25, 63), (43, 60), (44, 11), (55, 8), (56, 20), (57, 58), (75, 60), (95, 72), (95, 85), (80, 88), (57, 74), (35, 76), (8, 78)],
+    "branch-tokyo": [(37, 16), (46, 7), (60, 15), (64, 36), (64, 72), (65, 88), (42, 90), (35, 78), (37, 70)],
+    "branch-siliconvalley": [(14, 31), (35, 28), (48, 34), (75, 36), (76, 44), (90, 62), (90, 74), (70, 76), (45, 68), (36, 70), (17, 68), (16, 45)],
+    "branch-london": [(41, 22), (47, 7), (57, 12), (58, 43), (60, 50), (59, 82), (34, 84), (34, 62), (41, 58)],
+    "branch-singapore": [(41, 15), (51, 5), (59, 17), (59, 68), (76, 72), (76, 83), (42, 82), (42, 62)],
+}
+
+# 하늘과 색이 비슷해 GrabCut이 놓치는 옥상 유리 구조물. 정확한 좌표를 그대로 건물에 더한다.
+CROWNS = {
+    "branch-tokyo": [[(37.6, 16.6), (42.3, 7), (44, 8.2), (46, 6.6), (60, 14.3), (60.8, 17), (60.8, 24), (37.6, 24)]],
+    "branch-london": [[(43.1, 13.2), (47, 7.8), (50.9, 7.1), (56.7, 11.5), (57.2, 16.5), (57.2, 20), (43.1, 20)]],
+    "branch-singapore": [[(46.4, 10.6), (51.8, 5.2), (55.4, 11.7), (55.4, 20), (46.4, 20)],
+                         [(41.6, 15.1), (44.7, 13), (46.4, 14.4), (46.4, 22), (41.6, 22)],
+                         [(55.4, 15.4), (58.8, 18.8), (58.8, 26), (55.4, 26)]],
+}
+
+
+def polygon(points):
+    return np.array([[x * 6.88, y * 3.84] for x, y in points], np.int32)
+
 
 def ellipse(radius):
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
 
 
-def outline(photo, points):
+def outline(photo, points, crowns=()):
     """대강 그린 윤곽을 GrabCut으로 실제 건물 가장자리에 맞춘다."""
     height, width = photo.shape[:2]
     small = cv2.resize(photo, (688, 384))
     rough = np.zeros((384, 688), np.uint8)
-    cv2.fillPoly(rough, [np.array([[x * 6.88, y * 3.84] for x, y in points], np.int32)], 255)
+    cv2.fillPoly(rough, [polygon(points)], 255)
     padded = cv2.copyMakeBorder(rough, 40, 40, 0, 0, cv2.BORDER_REPLICATE)
     inside = cv2.erode(padded, ellipse(26))[40:-40]
     labels = np.full(rough.shape, cv2.GC_BGD, np.uint8)
@@ -63,6 +88,8 @@ def outline(photo, points):
     if count > 1:
         mask = np.where(parts == 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA]), 255, 0).astype(np.uint8)
     cv2.drawContours(mask, cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], -1, 255, -1)
+    for crown in crowns:
+        cv2.fillPoly(mask, [polygon(crown)], 255)
     mask = cv2.resize(cv2.GaussianBlur(mask, (0, 0), 1.2), (width, height), interpolation=cv2.INTER_CUBIC)
     return mask.astype(np.float32) / 255
 
@@ -95,15 +122,20 @@ def lighting_order(photo, building, seed):
     return lookup[nearest]
 
 
-def main():
-    (BUILDINGS / "lights").mkdir(exist_ok=True)
-    for name, points in OUTLINES.items():
-        photo = cv2.imread(str(BUILDINGS / f"{name}.jpg"))
-        building = outline(photo, points)
+def write_maps(folder, extension, outlines):
+    (folder / "lights").mkdir(exist_ok=True)
+    for name, points in outlines.items():
+        photo = cv2.resize(cv2.imread(str(folder / f"{name}.{extension}")), (1376, 768), interpolation=cv2.INTER_AREA)
+        building = outline(photo, points, CROWNS.get(name, ()))
         order = lighting_order(photo, building, zlib.crc32(name.encode()))
         halves = [cv2.resize(half, (1032, 576), interpolation=cv2.INTER_AREA) for half in (order, building)]
         pixels = np.dstack([np.vstack(halves) * 255] * 3).clip(0, 255).astype(np.uint8)
-        cv2.imwrite(str(BUILDINGS / "lights" / f"{name}.webp"), pixels, [cv2.IMWRITE_WEBP_QUALITY, 70])
+        cv2.imwrite(str(folder / "lights" / f"{name}.webp"), pixels, [cv2.IMWRITE_WEBP_QUALITY, 70])
+
+
+def main():
+    write_maps(ASSETS / "buildings", "jpg", OUTLINES)
+    write_maps(ASSETS / "hq", "png", HQ_OUTLINES)
 
 
 if __name__ == "__main__":

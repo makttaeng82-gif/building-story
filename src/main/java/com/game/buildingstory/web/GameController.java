@@ -714,7 +714,7 @@ public class GameController {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return new com.game.buildingstory.service.GameService.StockOrderResult(
-                    "FAILED", "로그인이 필요합니다.", 0L, "", expectedPrice, quantity);
+                    "FAILED", "로그인이 필요합니다.", 0L, "", expectedPrice, quantity, null);
         }
         return gameService.orderStock(playerId, side, stockKey, quantity, expectedPrice);
     }
@@ -954,7 +954,7 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        addNotice(redirectAttributes, gameService.signAuction(playerId, auctionId, signed));
+        addDealNotice(redirectAttributes, gameService.signAuction(playerId, auctionId, signed));
         return "redirect:/main";
     }
 
@@ -1226,8 +1226,15 @@ public class GameController {
             return "redirect:/login";
         }
         var result = companyHeadquartersService.startHqUpgrade(playerId);
-        addNotice(redirectAttributes, result.message());
+        addConstructionNotice(redirectAttributes, playerId, "HQ", result);
         return "redirect:/main?view=headquarters";
+    }
+
+    @PostMapping("/company/hq/openings/read")
+    @ResponseBody
+    public Map<String, Boolean> readHqOpening(@RequestParam String code, HttpSession session) {
+        Long playerId = currentPlayerId(session);
+        return Map.of("read", playerId != null && companyHeadquartersService.markOpeningSeen(playerId, code));
     }
 
     @PostMapping("/company/hq/branches/{region}/negotiate")
@@ -1258,7 +1265,7 @@ public class GameController {
             return "redirect:/login";
         }
         var result = companyHeadquartersService.purchaseLandAndStartConstruction(playerId, region, largePlot);
-        addNotice(redirectAttributes, result.message());
+        addConstructionNotice(redirectAttributes, playerId, region, result);
         return "redirect:/main?view=headquarters";
     }
 
@@ -1288,7 +1295,7 @@ public class GameController {
             return "redirect:/login";
         }
         var result = companyHeadquartersService.startBranchUpgrade(playerId, region);
-        addNotice(redirectAttributes, result.message());
+        addConstructionNotice(redirectAttributes, playerId, region, result);
         return "redirect:/main?view=headquarters";
     }
 
@@ -1339,6 +1346,14 @@ public class GameController {
                         || com.game.buildingstory.service.CompanyAccessService.FOUNDATION_UNLOCK_EFFECT
                         .equals(ev.getEffectKey()))
                 .orElse(false);
+    }
+
+    private void addConstructionNotice(RedirectAttributes redirectAttributes, long playerId, String site,
+                                       com.game.buildingstory.service.CompanyHeadquartersService.ActionResult result) {
+        addNotice(redirectAttributes, result.message());
+        if (result.succeeded()) {
+            redirectAttributes.addFlashAttribute("hqConstruction", companyHeadquartersService.ongoingConstruction(playerId, site));
+        }
     }
 
     private void addNotice(RedirectAttributes redirectAttributes, String notice) {

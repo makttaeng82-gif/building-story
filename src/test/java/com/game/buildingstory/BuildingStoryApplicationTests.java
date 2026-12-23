@@ -53,6 +53,7 @@ import com.game.buildingstory.repo.StockTradeHistoryRepository;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.LoanService;
 import com.game.buildingstory.service.AuctionService;
+import com.game.buildingstory.service.BuildingDeal;
 import com.game.buildingstory.service.ListedCompanyFinancialService;
 import com.game.buildingstory.service.ListedCompanyValuationService;
 import com.game.buildingstory.service.BuildingTradeService;
@@ -3085,6 +3086,31 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
+	void stockOrderEndpointReturnsTheFinishedTradeOnlyWhenItSucceeds() throws Exception {
+		Player player = playerRepository.save(new Player("order-trade-slip-test", "hash"));
+		player.unlockStockContent();
+		player.addSecuritiesCash(1_000_000_000L);
+		stockService.ensureMarketInitialized(player);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+		mockMvc.perform(post("/stocks/bytecore/order").param("side", "buy").param("quantity", "10").session(session))
+				.andExpect(jsonPath("$.status").value("SUCCESS"))
+				.andExpect(jsonPath("$.trade.sell").value(false))
+				.andExpect(jsonPath("$.trade.quantity").value(10));
+		var sold = mockMvc.perform(post("/stocks/bytecore/order").param("side", "sell").param("quantity", "4").session(session))
+				.andExpect(jsonPath("$.trade.sell").value(true))
+				.andExpect(jsonPath("$.trade.quantity").value(4));
+		var history = stockTradeHistoryRepository.findFirstByPlayerOrderByIdDesc(player).orElseThrow();
+		sold.andExpect(jsonPath("$.trade.amount").value(history.getNetAmount()))
+				.andExpect(jsonPath("$.trade.profit").value(history.getRealizedProfit()));
+		mockMvc.perform(post("/stocks/bytecore/order").param("side", "sell").param("quantity", "999").session(session))
+				.andExpect(jsonPath("$.status").value("FAILED"))
+				.andExpect(jsonPath("$.trade").doesNotExist());
+	}
+
+	@Test
+	@Transactional
 	void currentMarketFragmentRendersOffersForPartialRefresh() throws Exception {
 		Player player = playerRepository.save(new Player("market-fragment-test", "hash"));
 		gameService.completeStory(player.getId());
@@ -4135,9 +4161,13 @@ class BuildingStoryApplicationTests {
 		assertThat(auction.isSigningPending()).isTrue();
 		assertThat(auction.getSelectedRate()).isBetween(71, 120);
 		assertThat(ownedBuildingRepository.findByPlayerOrderById(player)).isEmpty();
-		assertThat(auctionService.sign(player.getId(), auction.getId(), false)).isEqualTo("서명이 필요합니다");
+		assertThat(auctionService.sign(player.getId(), auction.getId(), false))
+				.isEqualTo(new BuildingDeal.Result("서명이 필요합니다", null));
 
-		auctionService.sign(player.getId(), auction.getId(), true);
+		BuildingDeal deal = auctionService.sign(player.getId(), auction.getId(), true).deal();
+		assertThat(deal.kind()).isEqualTo(BuildingDeal.Kind.BUY);
+		assertThat(deal.price()).isEqualTo(auction.getMarketPrice() * auction.getSelectedRate() / 100);
+		assertThat(deal.cityCount()).isEqualTo(1);
 		AuctionEvent signed = auctionEventRepository.findById(auction.getId()).orElseThrow();
 		assertThat(signed.getStatus()).isEqualTo(AuctionStatus.RESULT);
 		assertThat(signed.isSigningPending()).isFalse();

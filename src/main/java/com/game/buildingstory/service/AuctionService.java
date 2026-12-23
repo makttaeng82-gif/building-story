@@ -77,6 +77,7 @@ public class AuctionService {
     private final CityMarketIndexService cityMarketIndexService;
     private final OwnedSecretaryRepository ownedSecretaryRepository;
     private final SecretaryCatalog secretaryCatalog;
+    private final BuildingTradeService buildingTradeService;
 
     public AuctionService(
             PlayerRepository playerRepository,
@@ -89,7 +90,8 @@ public class AuctionService {
             ReputationCatalog reputationCatalog,
             CityMarketIndexService cityMarketIndexService,
             OwnedSecretaryRepository ownedSecretaryRepository,
-            SecretaryCatalog secretaryCatalog
+            SecretaryCatalog secretaryCatalog,
+            BuildingTradeService buildingTradeService
     ) {
         this.playerRepository = playerRepository;
         this.auctionEventRepository = auctionEventRepository;
@@ -102,6 +104,7 @@ public class AuctionService {
         this.cityMarketIndexService = cityMarketIndexService;
         this.ownedSecretaryRepository = ownedSecretaryRepository;
         this.secretaryCatalog = secretaryCatalog;
+        this.buildingTradeService = buildingTradeService;
     }
 
     public Optional<AuctionEvent> activeAuction(Player player) {
@@ -505,28 +508,31 @@ public class AuctionService {
     }
 
     @Transactional
-    public String sign(long playerId, long auctionId, boolean signed) {
+    public BuildingDeal.Result sign(long playerId, long auctionId, boolean signed) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         AuctionEvent auction = auctionEventRepository.findById(auctionId).orElse(null);
         if (auction == null || !auction.getPlayer().getId().equals(player.getId()) || !auction.isSigningPending()) {
-            return "서명할 낙찰이 없습니다";
+            return BuildingDeal.Result.rejected("서명할 낙찰이 없습니다");
         }
         if (!signed) {
-            return "서명이 필요합니다";
+            return BuildingDeal.Result.rejected("서명이 필요합니다");
         }
         if (cityIsFull(player, auction.getCity())) {
-            return voidWin(player, auction);
+            return BuildingDeal.Result.rejected(voidWin(player, auction));
         }
         int rate = auction.getSelectedRate();
         long price = auction.getMarketPrice() * rate / 100;
         long purchaseFee = EconomyBalanceRules.purchaseFee(price);
         long totalPurchasePrice = price + purchaseFee;
         if (!player.spendCash(totalPurchasePrice)) {
-            return "잔금 부족 · 필요 " + moneyText(totalPurchasePrice);
+            return BuildingDeal.Result.rejected("잔금 부족 · 필요 " + moneyText(totalPurchasePrice));
         }
-        completePurchase(player, auction, rate, price, purchaseFee, totalPurchasePrice);
+        OwnedBuilding building = completePurchase(player, auction, rate, price, purchaseFee, totalPurchasePrice);
         auction.resolve(rate, 0, true, auction.getName() + " 낙찰 성공 · 시장가 " + rate + "%");
-        return "낙찰 확정 · " + auction.getName() + " (시장가 " + rate + "%)";
+        return new BuildingDeal.Result("낙찰 확정 · " + auction.getName() + " (시장가 " + rate + "%)",
+                new BuildingDeal(BuildingDeal.Kind.BUY, building.getId(), building.getName(), building.getCity(),
+                        buildingTradeService.buildingImagePath(building), price, price, building.getMonthlyRent(), 0L, 0L,
+                        ownedBuildingRepository.countByPlayerAndCity(player, building.getCity())));
     }
 
     public String bid(long playerId, long auctionId, int rate) {
@@ -570,7 +576,7 @@ public class AuctionService {
         return auction.getResultMessage();
     }
 
-    private void completePurchase(Player player, AuctionEvent auction, int rate, long price, long purchaseFee, long totalPurchasePrice) {
+    private OwnedBuilding completePurchase(Player player, AuctionEvent auction, int rate, long price, long purchaseFee, long totalPurchasePrice) {
         BuildingSpec auctionSpec = catalogSpec(auction.getCity(), auction.getBuildingSlot()).orElse(null);
         String typeName = auctionSpec == null ? auction.getTypeName() : auctionSpec.typeName();
         String buildingName = auctionSpec == null ? auction.getName() : auctionSpec.name();
@@ -593,6 +599,7 @@ public class AuctionService {
         awardBuildingMilestone(player, purchasedBuilding);
         secretaryTenantEventService.tryActivateIntro(player, purchasedBuilding);
         saveRecord(player, RecordType.BUILDING_BUY, "경매 낙찰", -totalPurchasePrice, 0, auction.getName(), "시장가 " + rate + "% 입찰 · 부대비용 " + purchaseFee + "원");
+        return purchasedBuilding;
     }
 
     @Transactional

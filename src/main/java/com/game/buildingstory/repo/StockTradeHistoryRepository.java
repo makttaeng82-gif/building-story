@@ -14,6 +14,8 @@ import java.util.List;
  * <p>보유 수량 계산과 별개로 사용자가 언제 무엇을 매수/매도했는지 보여주기 위해 별도 기록을 저장한다.</p>
  */
 public interface StockTradeHistoryRepository extends JpaRepository<StockTradeHistory, Long> {
+    java.util.Optional<StockTradeHistory> findFirstByPlayerOrderByIdDesc(Player player);
+
     List<StockTradeHistory> findTop12ByPlayerOrderByElapsedDaysDescIdDesc(Player player);
 
     long countByPlayerAndTradeTypeNot(Player player, String tradeType);

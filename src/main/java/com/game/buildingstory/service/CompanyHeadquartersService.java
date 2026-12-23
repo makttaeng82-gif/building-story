@@ -750,6 +750,38 @@ public class CompanyHeadquartersService {
                 + region.upgradeMonths(targetLevel) + "개월간 월 " + moneyText.format(branch.getUpgradeMonthlyInstallment()) + " 분할 납부)");
     }
 
+    /** 방금 시작한 사옥 공사. 착공 장면을 그리는 데 필요한 값만 담는다. */
+    public record Construction(String companyName, String name, int level, String imagePath, long upfront, long monthly, int months) {
+    }
+
+    /** site는 본사면 "HQ", 해외 지사면 지역 이름이다. 진행 중인 공사가 없으면 null. */
+    @Transactional(readOnly = true)
+    public Construction ongoingConstruction(long playerId, String site) {
+        PlayerCompany company = companyRepository.findByPlayer(playerRepository.findById(playerId).orElseThrow()).orElseThrow();
+        if ("HQ".equals(site)) {
+            CompanyHeadquarters hq = hqRepository.findByCompany(company).orElseThrow();
+            CompanyHeadquartersTier tier = hq.getPendingTier();
+            return tier == null ? null : new Construction(company.getCompanyName(), tier.getDisplayName(), tier.getLevel(),
+                    tier.getImagePath(), tier.upfrontPayment(), hq.getMonthlyInstallment(), hq.getConstructionMonthsRemaining());
+        }
+        CompanyOverseasRegion region = CompanyOverseasRegion.valueOf(site);
+        CompanyOverseasBranch branch = branchRepository.findByCompanyAndRegion(company, region).orElseThrow();
+        if (branch.isUpgrading()) {
+            int level = branch.getPendingUpgradeLevel();
+            return new Construction(company.getCompanyName(), region.getCityName(), level, region.getImagePath(),
+                    region.upgradeCost(level) * 40L / 100L, branch.getUpgradeMonthlyInstallment(), region.upgradeMonths(level));
+        }
+        return branch.getStatus() != CompanyBranchStatus.CONSTRUCTING ? null
+                : new Construction(company.getCompanyName(), region.getCityName(), 1, region.getImagePath(),
+                region.constructionCost() * 40L / 100L, branch.getMonthlyInstallment(), region.getConstructionMonths());
+    }
+
+    @Transactional
+    public boolean markOpeningSeen(long playerId, String opening) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        return companyRepository.findByPlayer(player).map(company -> company.markOpeningSeen(opening)).orElse(false);
+    }
+
     /** 사옥 고유 이벤트 선택 처리 (A 또는 B, 발생 ID 일치 필수). */
     @Transactional
     public ActionResult resolveActiveEvent(long playerId, String choiceKey, Integer expectedEventId) {
@@ -850,6 +882,7 @@ public class CompanyHeadquartersService {
                     boolean completed = hq.advanceConstructionMonth(due);
                     if (completed) {
                         CompanyHeadquartersTier doneTier = hq.getTier();
+                        company.recordOpening("HQ", doneTier.getLevel());
                         newsService.recordCustomCompanyNews(
                                 company,
                                 "hq-upgrade-lv" + doneTier.getLevel(),
@@ -895,6 +928,7 @@ public class CompanyHeadquartersService {
                         }
                         boolean completed = branch.advanceConstructionMonth(due);
                         if (completed) {
+                            company.recordOpening(branch.getRegion().name(), branch.getBranchLevel());
                             applyBranchOpeningBonusIfNeeded(company, branch);
                         }
                     }
@@ -914,6 +948,7 @@ public class CompanyHeadquartersService {
                             }
                             boolean upDone = branch.advanceUpgradeMonth(upDue);
                             if (upDone) {
+                                company.recordOpening(branch.getRegion().name(), branch.getBranchLevel());
                                 newsService.recordCustomCompanyNews(
                                         company,
                                         "branch-upgrade-" + branch.getRegion().name() + "-lv" + branch.getBranchLevel(),

@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { dealFromData, dealMoney } from "../../main/resources/static/deal-scene.js";
+import { dealFromData } from "../../main/resources/static/deal-scene.js";
+import { sceneMoney } from "../../main/resources/static/scene-kit.js";
 
 const ASSETS = new URL("../../main/resources/static", import.meta.url);
 
 test("금액은 만원 단위까지 띄어 쓴다", () => {
-    assert.equal(dealMoney(0), "0원");
-    assert.equal(dealMoney(9_500), "9,500원");
-    assert.equal(dealMoney(4_250_009_999), "42억 5,000만원");
-    assert.equal(dealMoney(-120_000_000), "1억 2,000만원");
-    assert.equal(dealMoney(12_345_600_000_000), "12조 3,456억원");
+    assert.equal(sceneMoney(0), "0원");
+    assert.equal(sceneMoney(9_500), "9,500원");
+    assert.equal(sceneMoney(4_250_009_999), "42억 5,000만원");
+    assert.equal(sceneMoney(-120_000_000), "1억 2,000만원");
+    assert.equal(sceneMoney(12_345_600_000_000), "12조 3,456억원");
 });
 
 test("대출 구매는 대출 금액을 함께 보여 준다", () => {

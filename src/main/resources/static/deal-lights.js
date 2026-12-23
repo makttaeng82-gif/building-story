@@ -47,12 +47,13 @@ void main(){
 }`;
 
 const SCENE = `${WINDOWS}
-uniform sampler2D glow,glowAll; uniform float base;
+uniform sampler2D glow,glowAll,before; uniform float base,built;
 void main(){
   vec3 c=texture(photo,uv).rgb; float b=outline(uv),m=windowAt(c,b),t=order(uv),on=lit(t);
   float l=dot(c,vec3(.3,.59,.11));
   vec4 g=texture(glow,uv); float ga=texture(glowAll,uv).a;
-  float share=clamp(g.a/max(ga,.004),0.,1.);
+  // 창에서 먼 벽은 번진 빛이 거의 없으므로, 모두 켜졌을 때는 원본 그대로가 되게 맞춘다
+  float share=max(clamp(g.a/max(ga,.004),0.,1.),smoothstep(1.05,1.25,lights));
   // 불 꺼진 모습: 창은 어두운 유리, 벽과 바닥은 창에서 번진 빛이 빠진 저녁 빛
   float spill=clamp(clamp(ga*1.6,0.,1.)*1.1+b*.35,0.,.92);
   // 건물 옆 하늘은 창빛과 상관없으므로 거의 그대로 둔다
@@ -63,7 +64,9 @@ void main(){
   vec3 pane=mix(glass,c*(1.+.55*surge(t)),on);
   vec3 r=mix(wall,pane,m);
   float busy=smoothstep(0.,.05,lights)*(1.-smoothstep(1.,1.25,lights));
-  o=vec4(r+g.rgb*.32*busy,1.);
+  r+=g.rgb*.32*busy;
+  // 공사 중 그림이 위에서부터 걷히고 완성된 건물이 드러난다
+  o=vec4(mix(texture(before,uv).rgb,r,smoothstep(uv.y-.07,uv.y+.07,built*1.14-.07)),1.);
 }`;
 
 const VIEW = `#version 300 es
@@ -123,8 +126,8 @@ function buildingBounds(map) {
     return { x0: x0 / w, y0: y0 / h, x1: x1 / w, y1: y1 / h };
 }
 
-/** WebGL2를 쓸 수 없으면 null을 돌려준다. */
-export function createBuildingLights(canvas, photo, map) {
+/** before는 완성 전 모습을 담은 같은 구도의 그림(없어도 된다). WebGL2를 쓸 수 없으면 null을 돌려준다. */
+export function createBuildingLights(canvas, photo, map, before = photo) {
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" });
     if (!gl) return null;
 
@@ -169,6 +172,7 @@ export function createBuildingLights(canvas, photo, map) {
 
     const passes = { glow: program(GLOW), blur: program(BLUR), scene: program(SCENE), view: program(VIEW) };
     const photoTex = texture(gl.CLAMP_TO_EDGE, gl.LINEAR, photo);
+    const beforeTex = texture(gl.CLAMP_TO_EDGE, gl.LINEAR, before);
     const mapTex = texture(gl.CLAMP_TO_EDGE, gl.LINEAR, map);
     const glow = target(GLOW_W, GLOW_H);
     const glowAll = target(GLOW_W, GLOW_H);
@@ -198,19 +202,19 @@ export function createBuildingLights(canvas, photo, map) {
     renderGlow(glowAll, 0, 1);
 
     const bounds = buildingBounds(map);
-    let drawnLights = null;
+    let drawn = "";
 
     /**
-     * lights 0(모두 꺼짐)~1.25(모두 켜짐), blur 초점 흐림(사진 픽셀), zoom 확대,
+     * lights 0(모두 꺼짐)~1.25(모두 켜짐), built 0(완성 전 그림)~1(완성된 건물), blur 초점 흐림(사진 픽셀), zoom 확대,
      * aspect 화면 가로/세로, focus 1이면 건물 중심·0이면 사진 중심에 맞춘다.
      */
-    function draw({ lights, blur = 0, zoom = 1, aspect, focus = 1, lift = 0, shade = 0.5, seed = 0 }) {
-        if (lights !== drawnLights) {
+    function draw({ lights, built = 1, blur = 0, zoom = 1, aspect, focus = 1, lift = 0, shade = 0.5, seed = 0 }) {
+        if (drawn !== `${lights} ${built}`) {
             renderGlow(glow, lights, 0);
-            run(passes.scene, scene, { photo: photoTex, map: mapTex, glow: glow.tex, glowAll: glowAll.tex }, { lights, base: bounds.y1 });
+            run(passes.scene, scene, { photo: photoTex, map: mapTex, glow: glow.tex, glowAll: glowAll.tex, before: beforeTex }, { lights, base: bounds.y1, built });
             gl.bindTexture(gl.TEXTURE_2D, scene.tex);
             gl.generateMipmap(gl.TEXTURE_2D);
-            drawnLights = lights;
+            drawn = `${lights} ${built}`;
         }
         const photoAspect = PHOTO_W / PHOTO_H;
         let sx = Math.min(1, aspect / photoAspect);

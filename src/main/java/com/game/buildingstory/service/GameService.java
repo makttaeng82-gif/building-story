@@ -281,7 +281,7 @@ public class GameService {
     }
 
     @Transactional
-    public String signAuction(long playerId, long auctionId, boolean signed) {
+    public BuildingDeal.Result signAuction(long playerId, long auctionId, boolean signed) {
         return auctionService.sign(playerId, auctionId, signed);
     }
 
@@ -886,7 +886,7 @@ public class GameService {
         }
         if (expectedPrice > 0 && currentPrice != expectedPrice) {
             return new StockOrderResult("PRICE_CHANGED", "가격이 갱신되었습니다.",
-                    currentPrice, stockMoneyText(currentPrice), expectedPrice, quantity);
+                    currentPrice, stockMoneyText(currentPrice), expectedPrice, quantity, null);
         }
         ActionResult result;
         if ("buy".equalsIgnoreCase(side)) {
@@ -897,11 +897,12 @@ public class GameService {
             return stockOrderFailure("지원하지 않는 주문 유형입니다.", expectedPrice, quantity);
         }
         return new StockOrderResult(result.succeeded() ? "SUCCESS" : "FAILED", result.message(),
-                currentPrice, stockMoneyText(currentPrice), expectedPrice, quantity);
+                currentPrice, stockMoneyText(currentPrice), expectedPrice, quantity,
+                result.succeeded() ? stockService.latestTradeSlip(player) : null);
     }
 
     private StockOrderResult stockOrderFailure(String message, long expectedPrice, long quantity) {
-        return new StockOrderResult("FAILED", message, 0L, "", expectedPrice, quantity);
+        return new StockOrderResult("FAILED", message, 0L, "", expectedPrice, quantity, null);
     }
 
     public record StockOrderResult(
@@ -910,7 +911,9 @@ public class GameService {
             long currentPrice,
             String currentPriceText,
             long expectedPrice,
-            long quantity
+            long quantity,
+            /* 체결됐을 때만 채운다. */
+            StockService.TradeSlip trade
     ) {
     }
 

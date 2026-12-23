@@ -1,0 +1,18 @@
+/* 기업 결재서. 게임 화면 위에 놓이는 종이 한 장이며 누르는 것을 막지 않는다. 인장과 그림자는 deal-scene.css를 함께 쓴다. */
+.decision-scene { --decision-dim: 0; position: fixed; inset: 0; z-index: 9999; overflow: hidden; pointer-events: none; perspective: 1500px; background: radial-gradient(ellipse at 50% 52%, rgb(4 8 15 / calc(.62 * var(--decision-dim))), rgb(4 8 15 / calc(.3 * var(--decision-dim))) 75%); }
+.decision-plane { position: absolute; left: 50%; top: 53%; width: 0; height: 0; transform-style: preserve-3d; transform: scale(var(--deal-k)) rotateX(34deg); }
+.decision-plane > * { position: absolute; will-change: transform; }
+.decision-paper { left: -360px; top: -480px; width: 720px; height: 960px; box-sizing: border-box; padding: 84px 84px 0; background: url("/assets/deal/paper.webp") center / 100% 100%; color: #26302f; font-family: Arial, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.decision-paper-shadow { left: -180px; top: -240px; width: 360px; height: 480px; filter: blur(12px); }
+.decision-title { position: absolute; left: 84px; top: 160px; letter-spacing: .12em; font: 700 52px/1 "Batang", "Noto Serif KR", "AppleMyungjo", serif; }
+.decision-box { position: absolute; right: 60px; top: 78px; width: 372px; display: grid; grid-template-columns: 150px 1fr; grid-template-rows: 46px 214px; border: 3px solid #39433f; }
+.decision-box > * { display: grid; place-items: center; border-left: 2px solid #39433f; font-style: normal; font-size: 26px; color: #39433f; }
+.decision-box > :nth-child(odd) { border-left: 0; }
+.decision-box > i { border-bottom: 2px solid #39433f; }
+.decision-box svg { width: 122px; height: 100px; fill: none; stroke: #27365c; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.decision-paper .deal-seal { left: 442px; top: 128px; width: 206px; height: 206px; }
+.decision-paper .decision-subject { color: #26302f; margin: 330px 0 0; padding-bottom: 26px; border-bottom: 3px solid #39433f; font-size: 45px; line-height: 1.38; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.decision-paper ul { margin: 26px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.decision-paper li { font-size: 35px; line-height: 1.35; color: #4b5553; word-break: keep-all; }
+.decision-paper li.is-up { color: #14663f; font-weight: 700; }
+.decision-paper li.is-down { color: #9a3412; font-weight: 700; }

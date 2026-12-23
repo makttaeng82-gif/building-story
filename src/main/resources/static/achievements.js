@@ -1,4 +1,4 @@
-export function setupAchievements() {
+export function setupAchievements({ playSfx }) {
     const dialog = document.getElementById("achievement-dialog");
     const notices = document.querySelector("[data-achievement-notices]");
     if (!dialog || !notices) return;
@@ -53,6 +53,7 @@ export function setupAchievements() {
             };
             try { sessionStorage.setItem(storageKey, JSON.stringify(pending)); } catch {}
             show(pending);
+            playSfx("achieve", 0.7);
         })
         .catch(() => {});
 }

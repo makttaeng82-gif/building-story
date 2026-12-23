@@ -47,7 +47,7 @@
     <link rel="stylesheet" href="/screen-pet.css?v=care-v1">
     <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=input-contrast-v1">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-reporting.css?v=company-reporting-v4">
-    <link rel="stylesheet" th:if="${viewMode == 'company' || viewMode == 'headquarters'}" href="/company.css?v=guidance-v1">
+    <link rel="stylesheet" th:if="${viewMode == 'company' || viewMode == 'headquarters'}" href="/company.css?v=scenes-v1">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-guidance.css?v=2">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-detail-head.css?v=1">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-detail-sections.css?v=1">
@@ -61,10 +61,13 @@
     <link rel="stylesheet" href="/achievements.css?v=2">
     <link rel="stylesheet" th:if="${viewMode == 'city'}" href="/city.css?v=button-contrast-v1">
     <link rel="stylesheet" href="/special-lease.css?v=3">
+    <link rel="stylesheet" th:if="${buildingDeal != null or companyOpening != null or viewMode == 'company' or viewMode == 'headquarters'}" href="/deal-scene.css?v=2">
+    <link rel="stylesheet" th:if="${viewMode == 'company' or viewMode == 'headquarters'}" href="/decision-sheet.css?v=1">
+    <link rel="stylesheet" th:if="${companyPromotion != null}" href="/plaque-scene.css?v=1">
+    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/trade-slip.css?v=1">
     <th:block th:if="${buildingDeal != null}">
-        <link rel="stylesheet" href="/deal-scene.css?v=1">
-        <link rel="modulepreload" href="/deal-scene.js?v=1">
-        <link rel="modulepreload" href="/deal-lights.js?v=1">
+        <link rel="modulepreload" href="/deal-scene.js?v=2">
+        <link rel="modulepreload" href="/deal-lights.js?v=2">
         <link rel="preload" as="image" th:href="${buildingDeal.imagePath()}">
         <link rel="preload" as="image" href="/assets/deal/desk.webp">
         <link rel="preload" as="image" href="/assets/deal/paper.webp">
@@ -265,7 +268,11 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 
     <div class="deal-cover" aria-hidden="true" data-building-deal th:if="${buildingDeal != null}"
          th:attr="data-kind=${buildingDeal.kind()},data-building-id=${buildingDeal.buildingId()},data-name=${buildingDeal.name()},data-city=${buildingDeal.city()},data-image=${buildingDeal.imagePath()},data-price=${buildingDeal.price()},data-purchase-price=${buildingDeal.purchasePrice()},data-monthly-rent=${buildingDeal.monthlyRent()},data-loan-amount=${buildingDeal.loanAmount()},data-payout=${buildingDeal.payout()},data-city-count=${buildingDeal.cityCount()}"></div>
-    <script th:if="${buildingDeal != null}">
+    <div class="deal-cover" aria-hidden="true" data-building-deal data-kind="BUILD" th:if="${hqConstruction != null}"
+         th:attr="data-company=${hqConstruction.companyName()},data-name=${hqConstruction.name()},data-level=${hqConstruction.level()},data-image=${hqConstruction.imagePath()},data-upfront=${hqConstruction.upfront()},data-monthly=${hqConstruction.monthly()},data-months=${hqConstruction.months()}"></div>
+    <div class="deal-cover" aria-hidden="true" data-building-deal data-kind="OPEN" th:if="${buildingDeal == null and hqConstruction == null and companyOpening != null}"
+         th:attr="data-code=${companyOpening.code()},data-company=${companyOpening.companyName()},data-name=${companyOpening.name()},data-level=${companyOpening.level()},data-image=${companyOpening.imagePath()},data-effects=${companyOpening.effects()}"></div>
+    <script th:if="${buildingDeal != null or hqConstruction != null or companyOpening != null}">
         try { document.querySelector("[data-building-deal]").hidden = window.localStorage.getItem("buildingStory.pref.dealFx") === "off"; } catch (error) {}
     </script>
     <div th:replace="~{fragments/main-modals :: modals}"></div>
@@ -309,6 +316,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=deal-scene-v1"></script>
+<script type="module" src="/app.js?v=scenes-v1"></script>
 </body>
 </html>

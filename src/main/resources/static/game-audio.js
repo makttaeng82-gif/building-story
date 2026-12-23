@@ -12,7 +12,7 @@ import {
 /*
  * 건물주이야기 사운드 엔진.
  * 실제 녹음/생성 MP3 효과음(입금 · 경매 · 펫 3종 각 3바리에이션)을 우선 재생하며,
- * 재생 실패 또는 전용 파일이 없는 이벤트(지출 · 연간 결산)는 Web Audio API 소프트 톤으로 폴백한다.
+ * 입금 · 경매 · 펫 소리는 재생에 실패하면 Web Audio API 소프트 톤으로 폴백한다.
  */
 const PREF_SOUND_FX = "buildingStory.pref.soundFx";
 const PREF_SOUND_VOL = "buildingStory.pref.soundVolume";
@@ -162,11 +162,7 @@ export function playCashGainSound(force = false) {
 
 export function playCashLossSound(force = false) {
     if (!force && !isSoundEnabled()) return;
-    const ctx = ensureContext();
-    if (!ctx) return;
-    // 또렷하고 부드러운 우드 마림바 하강 2음 (E5 → B4 + 따뜻한 배음)
-    playTone(ctx, { freq: 659.25, overtoneFreq: 1318.5, startOffset: 0.0, duration: 0.19, gain: 0.17, type: "triangle" });
-    playTone(ctx, { freq: 493.88, overtoneFreq: 987.77, startOffset: 0.085, duration: 0.28, gain: 0.16, type: "triangle" });
+    playAudioFile("/assets/sfx/deal-register.mp3", { volumeScale: 0.45 });
 }
 
 export function playAuctionSound(force = false) {
@@ -207,13 +203,7 @@ export function playPetHappySound(speciesOrForce = "ragdoll", force = false) {
 
 export function playAnnualFanfareSound(force = false) {
     if (!force && !isSoundEnabled()) return;
-    const ctx = ensureContext();
-    if (!ctx) return;
-    // 새해 결산 리포트 따뜻한 4화음
-    playTone(ctx, { freq: 523.25, overtoneFreq: 1046.5, startOffset: 0.0, duration: 0.28, gain: 0.12 });
-    playTone(ctx, { freq: 659.25, overtoneFreq: 1318.5, startOffset: 0.09, duration: 0.28, gain: 0.12 });
-    playTone(ctx, { freq: 783.99, overtoneFreq: 1568.0, startOffset: 0.18, duration: 0.32, gain: 0.13 });
-    playTone(ctx, { freq: 1046.5, overtoneFreq: 2093.0, startOffset: 0.28, duration: 0.48, gain: 0.16 });
+    playAudioFile("/assets/sfx/fanfare.mp3", { volumeScale: 0.85 });
 }
 
 /* ============================================================================
@@ -381,31 +371,9 @@ export function setupBackgroundMusic() {
     });
 }
 
-/**
- * 기업 경영 결재·가결·채용·면담용 촉각 효과음 (Web Audio 합성, 기존 음소거·볼륨 설정 준수).
- * tone: "good" | "landslide" | "warn" | "tick"
- */
-export function playCompanyStampSound(tone = "good") {
-    if (!isSoundEnabled()) return;
-    const ctx = ensureContext();
-    if (!ctx) return;
-    const vol = Math.max(0.05, getSoundVolume() * 0.22);
-    if (tone === "tick") {
-        playTone(ctx, { freq: 523.25, startOffset: 0, duration: 0.09, gain: vol * 0.7, type: "triangle" });
-        playTone(ctx, { freq: 659.25, startOffset: 0.05, duration: 0.11, gain: vol * 0.8, type: "triangle" });
-        return;
-    }
-    if (tone === "warn") {
-        playTone(ctx, { freq: 220, startOffset: 0, duration: 0.16, gain: vol * 0.85, type: "sawtooth" });
-        playTone(ctx, { freq: 185, startOffset: 0.12, duration: 0.22, gain: vol * 0.7, type: "triangle" });
-        return;
-    }
-    // 도장 '탁!' 타격음 + 상승 화음
-    playTone(ctx, { freq: 145, startOffset: 0, duration: 0.07, gain: vol * 1.0, type: "triangle" });
-    playTone(ctx, { freq: 523.25, startOffset: 0.05, duration: 0.14, gain: vol * 0.75, type: "sine" });
-    playTone(ctx, { freq: 659.25, startOffset: 0.11, duration: 0.16, gain: vol * 0.8, type: "sine" });
-    if (tone === "landslide") {
-        playTone(ctx, { freq: 783.99, startOffset: 0.17, duration: 0.22, gain: vol * 0.9, type: "sine" });
-        playTone(ctx, { freq: 1046.5, startOffset: 0.23, duration: 0.28, gain: vol * 0.85, type: "triangle" });
-    }
+const COMPANY_SOUNDS = { tick: ["deal-paper", 0.45], warn: ["deal-loss", 0.45], stamp: ["stamp-seal", 0.85] };
+
+/** 기업 화면에서 고르거나 결재할 때의 소리. tone: "stamp" | "warn" | "tick" */
+export function playCompanyStampSound(tone = "stamp") {
+    playSfx(...COMPANY_SOUNDS[tone]);
 }

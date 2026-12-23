@@ -834,7 +834,7 @@ function setupDecisionEnterKeys() {
     // 확인·결정 모달에서 Enter는 주 버튼을 실행한다. 건물 판매 확인 다이얼로그와 같은 규칙이다.
     const resolvePrimary = () => {
         // 매매 장면이 준비되거나 나오는 동안에는 가려진 창의 버튼을 누르지 않는다.
-        if (document.querySelector("[data-building-deal]")) return null;
+        if (document.querySelector("[data-building-deal], [data-cp-opening]")) return null;
         const confirmModal = document.querySelector("#confirmModal:not([hidden])");
         if (confirmModal) {
             return confirmModal.querySelector("#confirmSubmit");

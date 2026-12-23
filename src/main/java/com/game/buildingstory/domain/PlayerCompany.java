@@ -12,6 +12,8 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
+import java.util.Objects;
+
 /** 플레이어가 설립한 비상장 법인의 자금과 소유구조를 저장한다. */
 @Entity
 @Table(name = "player_company", uniqueConstraints =
@@ -95,6 +97,8 @@ public class PlayerCompany {
     /** 아직 플레이어에게 보여 주지 않은 승급 단계. */
     @Enumerated(EnumType.STRING)
     private CompanyGrowthStage unseenPromotionStage;
+    /** 아직 플레이어에게 보여 주지 않은 사옥 완공. "HQ:3,TOKYO:1"처럼 완공된 순서대로 적는다. */
+    private String unseenOpenings;
     private String pricingStrategy;
     private Integer modelGeneration;
     private Integer seriesFundingRound;
@@ -305,6 +309,25 @@ public class PlayerCompany {
     public CompanyGrowthStage getUnseenPromotionStage() { return unseenPromotionStage; }
 
     public void markPromotionSeen() { unseenPromotionStage = null; }
+
+    public void recordOpening(String site, int level) {
+        String opening = site + ":" + level;
+        unseenOpenings = unseenOpenings == null ? opening : unseenOpenings + "," + opening;
+    }
+
+    /** 가장 먼저 완공됐지만 아직 보여 주지 않은 사옥. 없으면 null. */
+    public String firstUnseenOpening() {
+        return unseenOpenings == null ? null : unseenOpenings.split(",", 2)[0];
+    }
+
+    public boolean markOpeningSeen(String opening) {
+        if (!Objects.equals(firstUnseenOpening(), opening)) {
+            return false;
+        }
+        String[] rest = unseenOpenings.split(",", 2);
+        unseenOpenings = rest.length > 1 ? rest[1] : null;
+        return true;
+    }
 
     /**
      * 성장단계가 오를 때 일반직원 급여가 즉시 뛰지 않도록 12개월에 걸쳐 새 기준으로 이동한다.

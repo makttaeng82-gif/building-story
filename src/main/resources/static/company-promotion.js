@@ -13,7 +13,7 @@ function prefersReducedMotion() {
         && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound } = {}) {
+export async function setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound, playSfx }) {
     const dialog = document.querySelector("[data-company-promotion-dialog]");
     if (!dialog) {
         return;
@@ -83,15 +83,25 @@ export function setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, 
     });
 
     const fxOn = isFxEnabled();
+    let plaqueShown = false;
     if (fxOn && !prefersReducedMotion()) {
         dialog.classList.add("is-fx");
+        // 현판식이 끝날 때까지 다른 창이 끼어들지 않게 표시해 둔다.
+        dialog.dataset.cpOpening = "";
+        syncGamePauseState();
+        try {
+            const { playPlaque } = await import("./plaque-scene.js?v=1");
+            plaqueShown = await playPlaque(
+                { company: dialog.dataset.company, from: dialog.dataset.from, to: dialog.dataset.to }, { playSfx });
+        } catch {}
+        delete dialog.dataset.cpOpening;
     }
 
     dialog.showModal();
     if (typeof syncGamePauseState === "function") {
         syncGamePauseState();
     }
-    if (fxOn && typeof playFanfareSound === "function") {
+    if (fxOn && !plaqueShown && typeof playFanfareSound === "function") {
         playFanfareSound();
     }
     (goBtn || closeBtn)?.focus();

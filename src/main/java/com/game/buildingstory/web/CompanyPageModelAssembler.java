@@ -196,6 +196,7 @@ public class CompanyPageModelAssembler {
             var hqView = companyHeadquartersService.headquartersView(
                     company, rawCloudCost, recentAvgRevenue, rawEmployeePayroll, essentialMonthlyCost, strategyUtilPct);
             model.addAttribute("headquartersView", hqView);
+            model.addAttribute("companyOpening", CompanyOpeningView.of(company));
             model.addAttribute("companyTopMetrics", List.of(
                     metric("법인 현금", moneyText.format(company.getCorporateCash()),
                             company.isOperationsSuspended() ? "운영중단 상태" : "사옥 투자 가능 자금",
@@ -402,6 +403,7 @@ public class CompanyPageModelAssembler {
                     guidance.primary() == null ? companyNextStepService.nextStep(company) : null);
             var settlementResult = CompanySettlementResultView.from(company, recentSettlements, departments, moneyText);
             model.addAttribute("companySettlementResult", settlementResult);
+            model.addAttribute("companyOpening", CompanyOpeningView.of(company));
             model.addAttribute("companyPromotion", company.getUnseenPromotionStage() == null ? null
                     : CompanyPromotionView.of(company.getUnseenPromotionStage(),
                             companyCustomerContractService.nextContractStep(company), settlementResult));

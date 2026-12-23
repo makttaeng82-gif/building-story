@@ -662,6 +662,17 @@ public class StockService {
         return ActionResult.success(stock.name() + " " + quantity + "주 매수");
     }
 
+    /** 방금 체결된 주문 한 건. 체결 전표를 그리는 데 필요한 값만 담는다. */
+    public record TradeSlip(boolean sell, String name, long quantity, long price, long amount, long profit) {
+    }
+
+    TradeSlip latestTradeSlip(Player player) {
+        return stockTradeHistoryRepository.findFirstByPlayerOrderByIdDesc(player)
+                .map(trade -> new TradeSlip("매도".equals(trade.getTradeType()), trade.getStockName(), trade.getQuantity(),
+                        trade.getPrice(), trade.getNetAmount(), trade.getRealizedProfit()))
+                .orElse(null);
+    }
+
     public String buyMaxStock(Player player, String stockKey) {
         return buyMaxStockResult(player, stockKey).message();
     }

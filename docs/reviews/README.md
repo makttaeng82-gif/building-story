@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [기업 2차 선택 상세 화면 정리](company-detail-panel.md)
 - [기업 2차 초반 안내](company-early-guide.md)
 - [기업 2차 승급 카드](company-promotion-card.md)
 - [기업 2차 정산 결과 카드](company-settlement-result.md)

@@ -1,0 +1,183 @@
+/* 선택 상세 윗부분: 제목, 현재 성과, 지표, 구역 버튼 */
+.company-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 14px;
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--company-line-soft);
+    background: var(--company-surface-2);
+    word-break: keep-all;
+}
+
+.company-detail-head .company-detail-title,
+.company-detail-head .company-detail-highlight {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+/* "현재 성과 업무량 151 / 196"처럼 이름과 값을 한 줄로 둔다. */
+.company-detail-head .company-detail-highlight {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+}
+
+.company-detail-head .company-detail-title h3 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.company-detail-head .company-detail-title p,
+.company-detail-head .company-detail-highlight > span {
+    color: var(--company-muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.company-detail-head .company-detail-highlight strong {
+    font-size: 15px;
+}
+
+/* 구역에 따로 준 display가 숨김보다 앞서지 않게 한다. */
+.company-detail-view > [data-company-detail-section][hidden] {
+    display: none !important;
+}
+
+.view-company .company-dept-shortcuts {
+    flex: 0 0 auto;
+    margin-bottom: 6px;
+}
+
+.view-company .company-dept-shortcuts button {
+    min-height: 32px;
+    font-size: 12px;
+}
+
+.company-detail-view > .cg-jump {
+    flex: 0 0 auto;
+    align-self: flex-start;
+    margin: 8px 13px 6px;
+}
+
+.company-detail-view > .company-detail-metrics {
+    flex: 0 0 auto;
+    word-break: keep-all;
+}
+
+.company-detail-view > .company-detail-metrics > div,
+.company-detail-view > .company-detail-metrics > div:nth-child(even) {
+    align-content: start;
+    gap: 2px;
+    padding: 8px 14px;
+    border-right: 0;
+}
+
+.company-detail-view > .company-detail-metrics:not(.is-expanded) > div:nth-child(n+5):not(:has(.warn, .danger)),
+.company-detail-view > .company-detail-metrics:not(.is-expanded) small {
+    display: none;
+}
+
+.company-detail-view > .company-detail-metrics:not(.is-expanded) > div {
+    padding-block: 5px;
+}
+
+.company-detail-view > .company-detail-metrics:not(.is-expanded) dd {
+    font-size: 15px;
+}
+
+.company-detail-view > .company-detail-metrics dt,
+.company-detail-view > .company-detail-metrics small {
+    color: var(--company-muted);
+    font-size: 12px;
+}
+
+.view-company .company-metrics-toggle {
+    flex: 0 0 auto;
+    min-height: 30px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--company-blue);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+}
+
+.view-company .company-metrics-toggle:hover {
+    text-decoration: underline;
+}
+
+.company-detail-view > .company-detail-section-tabs {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 5px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--company-line);
+}
+
+.company-detail-view > .company-detail-section-tabs button {
+    flex: 1 1 auto;
+    min-height: 34px;
+    color: var(--company-text);
+    font-size: 13px;
+}
+
+.company-detail-view > .company-detail-section-tabs button.active {
+    color: var(--company-blue);
+}
+
+.company-detail-view > .company-detail-section-tabs button.is-alert {
+    color: var(--company-red);
+}
+
+/* 아래 고정 명령 줄은 고르는 칸과 버튼만 한 줄로 둔다. */
+.company-detail-panel.has-actionbar .company-detail-view {
+    padding-bottom: 62px;
+}
+
+.company-detail-actionbar {
+    min-height: 0;
+    padding: 8px 12px;
+}
+
+.company-detail-actionbar > span {
+    display: none;
+}
+
+.company-detail-action-controls select,
+.company-detail-actionbar button {
+    height: 36px;
+    min-height: 36px;
+    font-size: 13px;
+}
+
+@media (min-width: 1181px) and (max-width: 1400px) {
+    .company-detail-view > .company-detail-section-tabs {
+        gap: 4px;
+        padding-inline: 8px;
+    }
+
+    .company-detail-view > .company-detail-section-tabs button {
+        padding: 0 3px;
+        font-size: 12px;
+        letter-spacing: -0.02em;
+    }
+}
+
+@media (max-width: 1180px) {
+    .view-company .company-dept-shortcuts button,
+    .view-company .company-metrics-toggle,
+    .company-detail-view > .company-detail-section-tabs button {
+        min-height: 40px;
+    }
+}

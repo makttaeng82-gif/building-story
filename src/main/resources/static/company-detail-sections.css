@@ -1,0 +1,352 @@
+/* 선택 상세 구역 안쪽(.company-detail-view 하위 본문 구역)의 글자 크기, 줄바꿈, 여백, 잘림, 대비 정리 */
+
+/* 1. 구역 안쪽 공통: 줄바꿈(단어 단위 유지 + 긴 토큰 안전 줄바꿈) 및 최소 글자 크기 */
+.view-company .company-detail-view > :not(.company-detail-title):not(.company-detail-highlight):not(.company-detail-section-tabs):not(.company-detail-metrics):not(.company-dept-shortcuts) {
+    font-size: 13px;
+    line-height: 1.48;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.view-company .company-detail-view > :not(.company-detail-title):not(.company-detail-highlight):not(.company-detail-section-tabs):not(.company-detail-metrics):not(.company-dept-shortcuts) :is(p, li, dd, strong, b, button, input, select, textarea, a, summary) {
+    font-size: 13px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.view-company .company-detail-view > :not(.company-detail-title):not(.company-detail-highlight):not(.company-detail-section-tabs):not(.company-detail-metrics):not(.company-dept-shortcuts) :is(span, small, dt, label, em, th, td, h4) {
+    font-size: 12px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.view-company .company-detail-view > :not(.company-detail-title):not(.company-detail-highlight):not(.company-detail-section-tabs):not(.company-detail-metrics):not(.company-dept-shortcuts) h3 {
+    font-size: 15px;
+    word-break: keep-all;
+}
+
+/* 2. 입력칸: 다크·라이트 모두 배경과 글자색 함께 지정, 명암비 4.5:1 이상 */
+.view-company .company-detail-view :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]), select, textarea) {
+    background-color: var(--company-surface-2);
+    color: var(--company-text);
+    border-color: var(--company-line);
+    font-size: 13px;
+}
+
+.view-company .company-detail-view select option {
+    background-color: var(--company-surface);
+    color: var(--company-text);
+}
+
+/* 3. 시장·비용·연산인프라·계약 구역 여백, 이름표(dt 12px) vs 값(dd 15px), 구분선 색 통일 */
+.view-company .company-detail-view .company-market-detail,
+.view-company .company-detail-view .company-budget-policy,
+.view-company .company-detail-view .company-infrastructure-control,
+.view-company .company-detail-view .company-customer-contracts,
+.view-company .company-detail-view .company-incident-control,
+.view-company .company-detail-view .company-organization-control {
+    padding: 12px 14px;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.view-company .company-detail-view .company-market-detail dt,
+.view-company .company-detail-view .company-infrastructure-control dt,
+.view-company .company-detail-view .company-customer-contracts dt,
+.view-company .company-detail-view .company-budget-policy dt,
+.view-company .company-detail-view .company-dividend-policy dt,
+.view-company .company-detail-view .company-cashflow-kpis dt,
+.view-company .company-detail-view .company-executive-company-profile dt {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--company-muted);
+}
+
+.view-company .company-detail-view .company-market-detail dd,
+.view-company .company-detail-view .company-infrastructure-control dd,
+.view-company .company-detail-view .company-customer-contracts dd,
+.view-company .company-detail-view .company-budget-policy dd,
+.view-company .company-detail-view .company-cashflow-kpis dd {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--company-text);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+/* 비용·계약 지표의 흰 밑줄을 다른 구분선과 같은 색으로 통일 */
+.view-company .company-detail-view .company-budget-policy dl > div,
+.view-company .company-detail-view .company-customer-contracts dl > div,
+.view-company .company-detail-view .company-market-detail dl > div,
+.view-company .company-detail-view .company-infrastructure-control dl > div,
+.view-company .company-detail-view .company-budget-policy .company-detail-metrics > div,
+.view-company .company-detail-view .company-customer-contracts .company-detail-metrics > div,
+.view-company .company-detail-view .company-budget-policy hr,
+.view-company .company-detail-view .company-customer-contracts hr {
+    border-color: var(--company-line-soft);
+    border-bottom-color: var(--company-line-soft);
+}
+
+/* 4. 비용정책 선택칸: '표준 · 표준 대비 100%' 전체가 보이도록 1열 배치 */
+.view-company .company-detail-view .company-budget-policy form {
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+.view-company .company-detail-view .company-budget-policy select,
+.view-company .company-detail-view .company-infrastructure-control select,
+.view-company .company-detail-view .company-product-direction select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    text-overflow: clip;
+}
+
+/* 5. 잘림 해소: 비용 구조, 입출금 내역, 연혁 제목, 계약 목록 이름 -> 말줄임 대신 2줄 표시 */
+.view-company .company-detail-view .company-cashflow-bar-row {
+    grid-template-columns: minmax(118px, 1.25fr) minmax(54px, 0.75fr) auto;
+    align-items: center;
+}
+
+.view-company .company-detail-view .company-cashflow-bar-row span {
+    white-space: normal;
+    overflow: hidden;
+    text-overflow: clip;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.35;
+}
+
+.view-company .company-detail-view .company-cashflow-bar-row b {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.view-company .company-detail-view .company-ledger-row {
+    align-items: start;
+}
+
+.view-company .company-detail-view .company-ledger-row strong {
+    font-size: 13px;
+    white-space: normal;
+    overflow: hidden;
+    text-overflow: clip;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.35;
+}
+
+.view-company .company-detail-view .company-ledger-row b {
+    font-size: 12px;
+}
+
+.view-company .company-detail-view .company-contract-list-head strong,
+.view-company .company-detail-view .company-contract-list-meta small,
+.view-company .company-detail-view .company-executive-news-list button strong,
+.view-company .company-detail-view .company-executive-news-list strong,
+.view-company .company-detail-view .company-news-list strong,
+.view-company .company-detail-view .company-history-list strong,
+.view-company .company-detail-view .company-chronicle-item strong,
+.view-company .company-detail-view .company-milestone-item small,
+.view-company .company-detail-view .company-information-row strong {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.4;
+}
+
+.view-company .company-detail-view .company-board-digest header .company-streak-badge,
+.view-company .company-detail-view .company-board-digest .company-streak-badge,
+.view-company .company-detail-view .company-streak-badge {
+    font-size: 12px;
+}
+
+.view-company .company-detail-view .company-inline-nav-btn {
+    max-width: 100%;
+    white-space: normal;
+}
+
+.view-company .company-detail-view .company-workforce-control > header,
+.view-company .company-detail-view .company-cashflow-summary > header,
+.view-company .company-detail-view .company-global-branches > header,
+.view-company .company-detail-view .company-dividend-policy > header {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+
+.view-company .company-detail-view .company-cashflow-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+}
+
+.view-company .company-detail-view .company-cashflow-bar-row .company-cashflow-track {
+    grid-column: 1 / -1;
+}
+
+.view-company .company-detail-view .company-dividend-policy dl {
+    grid-template-columns: 1fr;
+}
+
+.view-company .company-detail-view .company-executive-company-profile dl div {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2px;
+}
+
+.view-company .company-detail-view .company-ledger-row {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: start;
+}
+
+.view-company .company-detail-view .company-ledger-row strong {
+    grid-column: 1 / -1;
+    overflow: visible;
+    display: block;
+}
+
+.view-company .company-detail-view .company-dept-action-list,
+.view-company .company-detail-view .company-series-vc-grid {
+    grid-template-columns: 1fr;
+}
+
+.view-company .company-detail-view .company-organization-control > dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 10px;
+}
+
+.view-company .company-detail-view .company-funding-form {
+    grid-template-columns: 1fr;
+}
+
+.view-company .company-detail-view .company-funding-form input {
+    min-width: 0;
+    width: 100%;
+}
+
+/* 6. 배당정책 dd: 1280 폭에서 넘치지 않게 래핑 및 정렬 */
+.view-company .company-detail-view .company-dividend-policy dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    min-width: 0;
+}
+
+.view-company .company-detail-view .company-dividend-policy dl dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    text-align: left;
+    min-width: 0;
+}
+
+/* 7. 좁은 2열/3열 카드의 단어 끊김 및 넘침 방지 */
+.view-company .company-detail-view .company-workforce-limits,
+.view-company .company-detail-view .company-infrastructure-control > dl,
+.view-company .company-detail-view .company-market-detail > dl,
+.view-company .company-detail-view .company-cashflow-kpis,
+.view-company .company-detail-view .company-executive-company-profile dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.view-company .company-detail-view .company-infrastructure-control > dl div,
+.view-company .company-detail-view .company-market-detail > dl div,
+.view-company .company-detail-view .company-executive-company-profile dl div {
+    min-width: 0;
+    padding: 8px 10px;
+}
+
+.view-company .company-detail-view .company-pricing-buttons {
+    grid-template-columns: 1fr;
+}
+
+.view-company .company-detail-view .company-hr-board-row {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+}
+
+.view-company .company-detail-view .company-reserve-options {
+    grid-template-columns: 1fr;
+}
+
+/* 8. 명암비 4.5:1 이상: 상태 색(초록·주황·빨강)은 두고 모자란 곳만 고친다 */
+.view-company .company-detail-panel {
+    --blue: #2563eb;
+}
+
+html[data-company-theme="light"] .view-company .company-detail-view :is(.company-streak-badge, .company-money-in) {
+    --company-green: #14603c;
+}
+
+.view-company .company-detail-view .company-streak-badge {
+    font-size: 12px !important;
+}
+
+/* 옆 칸과 겹치던 긴 이름표, 계약 제안의 흰 밑줄 */
+.view-company .company-detail-view > [data-company-detail-section] dt,
+.view-company .company-detail-view > section dt {
+    white-space: normal;
+}
+
+.view-company .company-detail-view > [data-company-detail-section] dl > div,
+.view-company .company-detail-view > section dl > div {
+    border-color: var(--company-line-soft);
+}
+
+.view-company .company-detail-view .company-executive-command-center {
+    padding: 14px;
+}
+
+.view-company .company-detail-view .company-project-offer-metrics {
+    background: var(--company-surface);
+}
+
+/* 누를 수 없는 수락 버튼과 거절 버튼이 주 버튼처럼 튀지 않게 한다 */
+.view-company .company-detail-view .company-offer-actions :is(button:disabled, button.secondary) {
+    border: 1px solid var(--company-line);
+    background: var(--company-surface-2);
+    color: var(--company-text);
+    opacity: 1;
+}
+
+.view-company .company-detail-view .company-offer-actions button:disabled {
+    border-style: dashed;
+    color: var(--company-muted);
+}
+
+/* 상장 조건 안내: 좁은 칸에서 버튼 글자가 한 자씩 끊기지 않게 아래 줄로 내린다 */
+.view-company .company-detail-view .company-ipo-requirement-guide {
+    flex-wrap: wrap;
+}
+
+.view-company .company-detail-view .company-ipo-requirement-guide > span {
+    flex: 1 1 100%;
+}
+
+/* 9. 1280px 이하 및 모바일(390px) 대응 */
+@media (max-width: 1360px) {
+    .view-company .company-detail-view .company-workforce-limits,
+    .view-company .company-detail-view .company-cashflow-bar-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .view-company .company-detail-view > :not(.company-detail-title):not(.company-detail-highlight):not(.company-detail-section-tabs):not(.company-detail-metrics):not(.company-dept-shortcuts) button {
+        min-height: 40px;
+    }
+
+    .view-company .company-detail-view .company-workforce-limits,
+    .view-company .company-detail-view .company-infrastructure-control > dl,
+    .view-company .company-detail-view .company-market-detail > dl,
+    .view-company .company-detail-view .company-cashflow-kpis,
+    .view-company .company-detail-view .company-executive-company-profile dl {
+        grid-template-columns: 1fr;
+    }
+}

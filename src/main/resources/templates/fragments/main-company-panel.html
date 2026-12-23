@@ -372,15 +372,9 @@
                      th:with="item=${companyExecutiveOffice.operation}"
                      th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
                      th:attr="data-company-detail-key=${item.key}">
-                <div class="company-detail-title">
-                    <span th:text="${item.group}">대표실</span>
-                    <h3 th:text="${item.name}">대표실·총괄</h3>
-                    <p th:text="${item.description}">전사 조정과 부서 업무 지시</p>
-                </div>
-                <div class="company-detail-highlight">
-                    <span>전사 운영 상태</span>
-                    <strong th:text="${item.result}">전체 처리능력</strong>
-                    <small th:classappend="${item.tone}" th:text="${item.status}">상태</small>
+                <div class="company-detail-head">
+                <div class="company-detail-title"><h3 th:text="${item.name}">선택 항목</h3><p th:text="${item.description}">설명</p></div>
+                <div class="company-detail-highlight"><span>전사 운영 상태</span><strong th:text="${item.result}">성과</strong></div>
                 </div>
                 <dl class="company-detail-metrics">
                     <div th:each="metric : ${item.detailMetrics}">
@@ -668,15 +662,9 @@
 
             <th:block th:each="item : ${companyDashboard.departments}">
                 <section class="company-detail-view" th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'" th:attr="data-company-detail-key=${item.key}">
-                    <div class="company-detail-title">
-                        <span th:text="${item.group}">분류</span>
-                        <h3 th:text="${item.name}">선택 항목</h3>
-                        <p th:text="${item.description}">설명</p>
-                    </div>
-                    <div class="company-detail-highlight">
-                        <span>현재 성과</span>
-                        <strong th:text="${item.result}">성과</strong>
-                        <small th:classappend="${item.tone}" th:text="${item.status}">상태</small>
+                    <div class="company-detail-head">
+                    <div class="company-detail-title"><h3 th:text="${item.name}">선택 항목</h3><p th:text="${item.description}">설명</p></div>
+                    <div class="company-detail-highlight"><span>현재 성과</span><strong th:text="${item.result}">성과</strong></div>
                     </div>
                     <div class="company-dept-shortcuts"
                          th:if="${item.key == 'development' or item.key == 'sales' or item.key == 'operations'}">
@@ -1352,15 +1340,9 @@
             </th:block>
             <th:block th:each="item : ${companyDashboard.businesses}">
                 <section class="company-detail-view" th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'" th:attr="data-company-detail-key=${item.key}">
-                    <div class="company-detail-title">
-                        <span th:text="${item.group}">분류</span>
-                        <h3 th:text="${item.name}">선택 항목</h3>
-                        <p th:text="${item.description}">설명</p>
-                    </div>
-                    <div class="company-detail-highlight">
-                        <span>현재 성과</span>
-                        <strong th:text="${item.result}">성과</strong>
-                        <small th:classappend="${item.tone}" th:text="${item.status}">상태</small>
+                    <div class="company-detail-head">
+                    <div class="company-detail-title"><h3 th:text="${item.name}">선택 항목</h3><p th:text="${item.description}">설명</p></div>
+                    <div class="company-detail-highlight"><span>현재 성과</span><strong th:text="${item.result}">성과</strong></div>
                     </div>
                     <div class="company-dept-shortcuts"
                          th:if="${item.key == 'development' or item.key == 'sales' or item.key == 'operations'}">

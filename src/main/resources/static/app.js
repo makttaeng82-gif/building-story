@@ -2828,6 +2828,7 @@ function setupCompanyDashboard() {
     const detailScrollStorageKey = "company-dashboard-detail-scroll";
     const secretaryScrollStorageKey = "company-dashboard-secretary-scroll";
     const detailSectionStorageKey = "company-dashboard-detail-section";
+    const detailMetricsStorageKey = "company-dashboard-detail-metrics";
     const availableKeys = new Set(operationButtons.map((button) => button.dataset.companyOperationKey));
     const detailSectionControllers = new Map();
 
@@ -2843,6 +2844,29 @@ function setupCompanyDashboard() {
         window.requestAnimationFrame(() => {
             view.scrollTop = saved;
         });
+    }
+
+    // 접힌 지표는 앞의 4개와 주의가 필요한 것의 이름과 값만 보인다. 무엇을 접을지는 company-detail-head.css가 정한다.
+    function setupDetailMetrics(view) {
+        const metrics = view.querySelector(":scope > .company-detail-metrics");
+        if (!metrics || metrics.nextElementSibling?.matches(".company-metrics-toggle")) {
+            return;
+        }
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "company-metrics-toggle";
+        const apply = (expanded) => {
+            metrics.classList.toggle("is-expanded", expanded);
+            toggle.setAttribute("aria-expanded", String(expanded));
+            toggle.textContent = expanded ? "지표 접기" : "지표 자세히 보기";
+        };
+        toggle.addEventListener("click", () => {
+            const expanded = !metrics.classList.contains("is-expanded");
+            writeStorage(window.sessionStorage, scrollKey(detailMetricsStorageKey, view.dataset.companyDetailKey), expanded ? "1" : "0");
+            apply(expanded);
+        });
+        apply(readStorage(window.sessionStorage, scrollKey(detailMetricsStorageKey, view.dataset.companyDetailKey)) === "1");
+        metrics.after(toggle);
     }
 
     function setupDetailSections(view) {
@@ -2864,8 +2888,7 @@ function setupCompanyDashboard() {
             navigation.append(button);
             return button;
         });
-        const highlight = view.querySelector(":scope > .company-detail-highlight");
-        highlight?.insertAdjacentElement("afterend", navigation);
+        sections[0].before(navigation);
         detailSectionControllers.set(view, { sections, buttons });
         const savedIndex = Number(readStorage(window.sessionStorage, scrollKey(
             detailSectionStorageKey,
@@ -2896,7 +2919,17 @@ function setupCompanyDashboard() {
                     ? (targetSection.querySelector(":scope > section") || targetSection)
                     : targetSection;
                 window.requestAnimationFrame(() => {
-                    highlightTarget.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                    if (view.scrollHeight > view.clientHeight) {
+                        // 고른 구역이 구역 버튼 바로 아래에서 시작하게 한다.
+                        const navigationHeight = controller.buttons[0].parentElement.offsetHeight;
+                        view.scrollTo({
+                            top: view.scrollTop + targetSection.getBoundingClientRect().top
+                                - view.getBoundingClientRect().top - navigationHeight,
+                            behavior: "smooth"
+                        });
+                    } else {
+                        highlightTarget.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                    }
                     pulseFocusElement(highlightTarget);
                 });
             }
@@ -2931,6 +2964,9 @@ function setupCompanyDashboard() {
         secretaryViews.forEach((view) => view.classList.toggle("active", view.dataset.companySecretaryKey === key));
         const selectedSecretary = secretaryViews.find((view) => view.dataset.companySecretaryKey === key);
         const selectedDetail = detailViews.find((view) => view.dataset.companyDetailKey === key);
+        if (selectedDetail) {
+            setupDetailMetrics(selectedDetail);
+        }
         if (selectedDetail && !detailSectionControllers.has(selectedDetail)) {
             setupDetailSections(selectedDetail);
         }

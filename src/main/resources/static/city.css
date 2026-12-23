@@ -1017,6 +1017,9 @@
 [data-city-theme="dark"] .view-city .auction-bidders small {
     color: #cbd5e1;
 }
+[data-city-theme="dark"] .view-city .auction-dialogue-status .auction-current-rate {
+    color: #f3cf82;
+}
 [data-city-theme="dark"] .view-city .auction-chat-bubble.is-rival {
     border-color: rgba(255, 255, 255, 0.12);
     background: #242c3b;
@@ -1057,6 +1060,10 @@
     border-color: #ef4444;
     color: #ffffff;
 }
+[data-city-theme="dark"] .view-city .auction-modal .auction-dialogue-actions .auction-dialogue-secondary .danger-button {
+    color: #ffffff;
+}
+[data-city-theme="dark"] .view-city .auction-signing button.secondary,
 [data-city-theme="dark"] .view-city .event-modal .secondary-button {
     background: #232a38;
     border-color: rgba(255, 255, 255, 0.16);

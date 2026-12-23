@@ -4188,6 +4188,7 @@ body.theme-dark .event-copy button:not(.secondary-button) {
     max-height: 34vh;
     object-fit: cover;
 }
+.auction-modal:not(.auction-result-modal) .auction-image { min-height: 0; }
 
 @media (max-height: 900px) {
     .auction-image { max-height: 22vh; }
@@ -4250,6 +4251,12 @@ body.theme-dark .event-copy button:not(.secondary-button) {
     border-radius: 10px;
     background: #f8fafc;
 }
+/* 공용 dl div의 가로 배치와 밑줄을 받지 않게 한다 */
+.auction-dialogue-status > div {
+    display: block;
+    padding: 0;
+    border: 0;
+}
 .auction-dialogue-status dt {
     font-size: 10.5px;
     font-weight: 800;
@@ -4273,7 +4280,7 @@ body.theme-dark .event-copy button:not(.secondary-button) {
     line-height: 1.35;
     color: #475569;
 }
-.auction-current-rate {
+.auction-dialogue-status .auction-current-rate {
     font-size: 17px;
     color: #6b46c1;
 }
@@ -4397,9 +4404,6 @@ body.theme-dark .event-copy button:not(.secondary-button) {
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
 }
-    background: #fef3c7;
-    text-align: right;
-}
 
 .auction-dialogue-actions {
     display: grid;
@@ -4416,6 +4420,9 @@ body.theme-dark .event-copy button:not(.secondary-button) {
     min-height: 52px;
     border-color: #6b46c1;
     background: linear-gradient(180deg, #8f62cf, #6b46a2);
+}
+.auction-dialogue-actions > form button :is(span, strong) {
+    color: inherit;
 }
 .auction-dialogue-actions > form button span {
     font-size: 11px;
@@ -4833,9 +4840,16 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     .stock-exchange-panel form { grid-template-columns: 1fr; }
     .auction-bid-grid { grid-template-columns: 1fr; }
     .auction-image { max-height: 260px; }
+    .auction-modal:not(.auction-result-modal) .auction-image { max-height: 16vh; }
     .auction-dialogue-status { grid-template-columns: 1fr 1fr; }
+    .auction-dialogue-status > div:first-child { grid-column: 1 / -1; }
+    .auction-dialogue-status small { word-break: keep-all; }
     .auction-dialogue-actions { grid-template-columns: 1fr; }
     .auction-bidders { grid-template-columns: 1fr; }
+    .auction-bidders li { display: flex; align-items: baseline; gap: 8px; }
+    .auction-bidder-head { flex: none; }
+    /* 떠 있는 휴대폰 단추와 고양이가 입찰·포기 단추를 가리지 않게 한다 */
+    body:has(.auction-modal-backdrop) :is(.company-phone-fab, .screen-pet-stage) { display: none; }
     .auction-signature-field canvas { height: 84px; }
 }
 

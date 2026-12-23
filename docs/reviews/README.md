@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [휴대폰 경매 창 배치](auction-phone-layout.md)
 - [주식·기업·사옥·승급 장면](scene-extension.md)
 - [건물 매매 장면 견본](building-deal-scene.md)
 - [행동 결과 알림과 효과음 기본 볼륨](action-feedback-fixes.md)

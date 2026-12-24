@@ -222,9 +222,9 @@ public class CompanySecretaryAdvisorService {
     public BoardDigestView boardDigestView(Context ctx) {
         PlayerCompany c = ctx.company();
         int streak = c.getIncidentFreeStreak();
-        String streakBadge = streak >= 12 ? "🏆 무사고 " + streak + "개월 전설"
-                : (streak >= 6 ? "🛡️ 무사고 " + streak + "개월 연속"
-                : (streak >= 3 ? "✅ 무사고 " + streak + "개월 달성"
+        String streakBadge = streak >= 12 ? "무사고 " + streak + "개월 전설"
+                : (streak >= 6 ? "무사고 " + streak + "개월 연속"
+                : (streak >= 3 ? "무사고 " + streak + "개월 달성"
                 : (streak > 0 ? "무사고 " + streak + "개월차" : "안정 가동 준비 중")));
 
         List<DeptOneLiner> reports = new ArrayList<>();

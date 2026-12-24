@@ -9,12 +9,12 @@
     --company-text: #f4ecdc;
     --company-muted: #aeb4c0;
     --company-faint: #8b93a3;
-    --company-blue: #3d9bff;
-    --company-blue-soft: #102b45;
-    --company-red: #ff5f6d;
-    --company-green: #3ccb8e;
-    --company-orange: #f5b84b;
-    --company-amber: #f5b84b;
+    --company-blue: #e2b766;
+    --company-blue-soft: #2b2519;
+    --company-red: #ff8a80;
+    --company-green: #7fd1a5;
+    --company-orange: #f39a5b;
+    --company-amber: #f39a5b;
     --company-surface-soft: #0e1523;
     /* 전역 p·span·small이 쓰는 보조 글자색. 정하지 않으면 라이트용 회색이 다크 화면에 남는다. */
     --muted: var(--company-muted);
@@ -40,43 +40,11 @@
     color: var(--company-text);
 }
 
-.company-preparation-hero {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 116px;
-    padding: 20px 24px;
-    border: 1px solid var(--company-line);
-    border-radius: 5px;
-    background: var(--company-surface);
-}
-
-.company-preparation-hero h2 {
-    margin: 5px 0 7px;
-    font-size: 24px;
-}
-
-.company-preparation-hero p {
-    margin: 0;
-    color: var(--company-muted);
-    font-size: 12px;
-}
-
-.company-development-badge {
-    padding: 7px 10px;
-    border: 1px solid #7a6030;
-    border-radius: 4px;
-    background: #2c2415;
-    color: var(--company-orange);
-    font-size: 10px;
-    font-weight: 800;
-}
-
 .company-preparation-grid {
     display: grid;
     grid-template-columns: minmax(440px, 1.15fr) minmax(340px, .85fr) minmax(360px, .9fr);
+    align-items: start;
     gap: 12px;
-    min-height: 570px;
 }
 
 .company-foundation-form,
@@ -101,7 +69,7 @@
 .company-foundation-fields span,
 .company-field-heading span {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -112,7 +80,7 @@
     padding: 0 12px;
     border: 1px solid var(--company-line);
     border-radius: 4px;
-    background: #0f1924;
+    background: var(--company-surface-2);
     color: var(--company-text);
     font: inherit;
     outline: none;
@@ -135,7 +103,7 @@
 
 .company-field-heading strong {
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-investment-presets {
@@ -150,7 +118,7 @@
     border-radius: 4px;
     background: var(--company-surface-3);
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -164,7 +132,7 @@
     min-height: 16px;
     margin: 0;
     color: var(--company-red);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-investment-validation.valid {
@@ -180,7 +148,7 @@
 
 .company-foundation-notice strong {
     color: var(--company-orange);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-foundation-notice p,
@@ -188,7 +156,7 @@
 .company-development-note {
     margin: 6px 0 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.6;
 }
 
@@ -253,12 +221,12 @@
 
 .company-requirement-list strong,
 .company-requirement-list b {
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-requirement-list small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-handover-summary {
@@ -274,12 +242,12 @@
     padding: 10px;
     border-top: 1px solid var(--company-line);
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-handover-summary strong {
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-development-note {
@@ -303,13 +271,13 @@
 
 .company-investment-preview dt {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-investment-preview dd {
     margin: 0;
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     text-align: right;
 }
@@ -317,12 +285,6 @@
 .company-investment-preview dd.negative,
 .company-investment-preview .warn {
     color: var(--company-red);
-}
-
-.company-development-badge.complete {
-    border-color: #315f4c;
-    background: #12281f;
-    color: var(--company-green);
 }
 
 .company-establishment-complete {
@@ -333,8 +295,8 @@
 .company-establishment-grid {
     display: grid;
     grid-template-columns: minmax(420px, .8fr) minmax(560px, 1.2fr);
+    align-items: start;
     gap: 12px;
-    min-height: 560px;
 }
 
 .company-legal-summary,
@@ -357,7 +319,7 @@
 
 .company-legal-summary dt {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-legal-summary dd {
@@ -394,7 +356,7 @@
     border: 1px solid var(--company-line);
     border-radius: 50%;
     color: var(--company-muted);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -410,7 +372,7 @@
 .company-transition-summary p {
     margin: 5px 0 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-transition-summary > button {
@@ -423,7 +385,6 @@
     font-weight: 800;
 }
 
-.company-summary-band,
 .company-panel {
     border: 1px solid var(--company-line);
     border-radius: 5px;
@@ -431,54 +392,21 @@
     box-shadow: none;
 }
 
-.company-summary-band {
-    display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
-    min-height: 104px;
-    overflow: hidden;
-}
-
-.company-identity {
-    display: grid;
-    align-content: center;
-    gap: 6px;
-    padding: 14px 18px;
-    border-right: 1px solid var(--company-line);
-}
-
 .company-panel-head > div > span,
 .company-secretary-advice > span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
-.company-name-row {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-}
-
-.company-name-row h2 {
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    color: var(--company-text);
-    font-size: 19px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.company-stage,
 .company-preview-status {
     flex: 0 0 auto;
     padding: 4px 7px;
-    border: 1px solid #315d82;
+    border: 1px solid color-mix(in srgb, var(--company-blue) 45%, var(--company-line));
     border-radius: 4px;
-    background: #102b45;
+    background: var(--company-blue-soft);
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -506,162 +434,32 @@
     color: var(--company-muted);
 }
 
-.company-identity p {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    margin: 0;
-    color: var(--company-muted);
-    font-size: 10px;
-}
-
-.company-identity p i {
-    width: 1px;
-    height: 10px;
-    background: var(--company-line);
-}
-
-.company-summary-metrics {
-    display: grid;
-    grid-template-columns:
-        repeat(3, minmax(112px, 1.25fr))
-        repeat(5, minmax(86px, 1fr));
-    min-width: 0;
-    margin: 0;
-}
-
-.company-summary-metrics > div {
-    display: grid;
-    align-content: center;
-    gap: 5px;
-    min-width: 0;
-    padding: 12px 10px;
-    border-right: 1px solid var(--company-line-soft);
-    border-bottom: 0;
-}
-
-.company-summary-metrics > div:last-child {
-    border-right: 0;
-}
-
-.company-summary-metrics dt,
 .company-detail-metrics dt,
 .company-secretary-stats dt {
     color: var(--company-muted);
-    font-size: 11px;
-}
-
-.company-summary-metrics dd {
-    min-width: 0;
-    margin: 0;
-    color: var(--company-text);
-    font-size: 13px;
-    font-weight: 800;
-    word-break: keep-all;
-}
-
-.company-summary-metrics small {
-    color: var(--company-muted);
     font-size: 12px;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
-    word-break: keep-all;
 }
 
-.company-summary-metrics .good,
 .company-detail-metrics .good,
 .company-table-row .good {
     color: var(--company-green);
 }
 
-.company-summary-metrics .warn,
 .company-detail-metrics .warn,
 .company-table-row .warn {
     color: var(--company-orange);
 }
 
-.company-summary-metrics .danger,
 .company-detail-metrics .danger,
 .company-table-row .danger {
     color: var(--company-red);
-}
-
-.company-growth-progress {
-    display: grid;
-    grid-template-columns: 250px minmax(220px, 1fr) minmax(220px, 1fr) 260px;
-    min-height: 68px;
-    border: 1px solid var(--company-line);
-    border-radius: 5px;
-    background: var(--company-surface);
-}
-
-.company-growth-progress > * {
-    min-width: 0;
-    padding: 11px 14px;
-    border-right: 1px solid var(--company-line-soft);
-}
-
-.company-growth-progress > *:last-child {
-    border-right: 0;
-}
-
-.company-growth-progress header,
-.company-growth-progress > div {
-    display: grid;
-    align-content: center;
-    gap: 5px;
-}
-
-.company-growth-progress header span,
-.company-growth-progress > div span {
-    color: var(--company-blue);
-    font-size: 9px;
-    font-weight: 800;
-}
-
-.company-growth-progress header strong,
-.company-growth-progress > div b {
-    overflow: hidden;
-    color: var(--company-text);
-    font-size: 11px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.company-growth-progress header small,
-.company-growth-progress p {
-    margin: 0;
-    color: var(--company-muted);
-    font-size: 10px;
-}
-
-.company-growth-progress > div small {
-    color: var(--company-muted);
-    font-size: 10px;
-}
-
-.company-growth-progress p {
-    display: flex;
-    align-items: center;
-}
-
-.company-growth-progress i {
-    height: 4px;
-    overflow: hidden;
-    background: var(--company-line);
-}
-
-.company-growth-progress i em {
-    display: block;
-    height: 100%;
-    background: var(--company-blue);
 }
 
 .company-workspace {
     display: grid;
     grid-template-columns: minmax(380px, 1.15fr) minmax(560px, 1.9fr) minmax(240px, 0.72fr);
     gap: 12px;
-    height: clamp(540px, calc(100vh - 622px), 650px);
+    height: clamp(560px, calc(100vh - 220px), 760px);
     min-width: 0;
 }
 
@@ -692,7 +490,7 @@
 
 .company-panel-head > b {
     color: var(--company-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-detail-panel,
@@ -734,8 +532,8 @@
     gap: 10px;
     min-height: 86px;
     padding: 9px 12px;
-    border-top: 1px solid #315d82;
-    background: rgba(20, 32, 44, 0.97);
+    border-top: 1px solid color-mix(in srgb, var(--company-blue) 45%, var(--company-line));
+    background: var(--company-surface);
     box-shadow: 0 -10px 24px rgba(4, 10, 16, 0.28);
 }
 
@@ -751,13 +549,13 @@
 
 .company-detail-actionbar b {
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-detail-actionbar small {
     overflow: hidden;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -766,7 +564,7 @@
     flex: 0 0 auto;
     min-height: 34px;
     padding: 0 12px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-detail-action-controls {
@@ -786,7 +584,7 @@
     border-radius: 4px;
     background: var(--company-surface-2);
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-detail-section-tabs {
@@ -809,7 +607,7 @@
     border-radius: 4px;
     background: var(--company-surface-2);
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
     overflow: hidden;
@@ -847,7 +645,7 @@
 .company-secretary-effect > span,
 .company-secretary-profile > div > span {
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -860,7 +658,7 @@
 .company-detail-title p {
     margin: 0;
     color: var(--company-muted);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -879,7 +677,7 @@
 
 .company-detail-highlight small {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-detail-highlight small.good {
@@ -928,7 +726,7 @@
     display: -webkit-box;
     overflow: hidden;
     color: var(--company-faint);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.35;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
@@ -960,7 +758,7 @@
 
 .company-executive-command-center > header span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -971,7 +769,7 @@
 
 .company-executive-command-center > header small {
     color: var(--company-faint);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-executive-command-list {
@@ -1002,7 +800,7 @@
 .company-executive-command-list article > div > strong {
     overflow: hidden;
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -1010,14 +808,14 @@
 .company-executive-command-list p {
     margin: 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.45;
 }
 
 .company-executive-command-list button {
     width: 100%;
     min-height: 30px;
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-product-project,
@@ -1058,7 +856,7 @@
 
 .company-organization-control > header span {
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -1085,13 +883,13 @@
 .company-organization-control > p,
 .company-organization-control > small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-organization-control dd {
     margin: 0;
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -1121,7 +919,7 @@
     display: block;
     margin-top: 4px;
     color: var(--company-muted);
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -1136,7 +934,7 @@
     border: 1px solid var(--company-line);
     background: var(--company-surface-2);
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     line-height: 1.3;
     cursor: pointer;
@@ -1170,14 +968,14 @@
 
 .company-dividend-policy > header span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
 .company-dividend-policy > header small,
 .company-dividend-policy .company-control-note {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-dividend-policy .company-control-note {
@@ -1206,7 +1004,7 @@
     justify-content: space-between;
     gap: 6px;
     margin-top: 2px;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -1216,7 +1014,7 @@
     border-radius: 4px;
     background: var(--company-surface);
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
@@ -1229,7 +1027,7 @@
 
 .company-hiring-guidance {
     margin: 6px 0 0;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--company-orange);
 }
 
@@ -1243,7 +1041,7 @@
     border: 1px solid var(--company-line);
     border-radius: 6px;
     background: var(--company-surface-2);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.45;
     color: var(--company-text);
 }
@@ -1295,7 +1093,7 @@
 .company-ipo-panel > header span,
 .company-ipo-progress span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -1304,7 +1102,7 @@
     border: 1px solid var(--company-line);
     border-radius: 4px;
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
     font-style: normal;
     font-weight: 800;
 }
@@ -1351,12 +1149,12 @@
 .company-ipo-requirements small,
 .company-ipo-cost {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-ipo-requirements strong {
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     text-align: right;
 }
 
@@ -1393,7 +1191,7 @@
 
 .company-ipo-offers form header span {
     color: var(--company-blue);
-    font-size: 8px;
+    font-size: 12px;
 }
 
 .company-ipo-offers dl,
@@ -1418,7 +1216,7 @@
     border-radius: 4px;
     background: var(--company-blue-soft);
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     text-align: center;
 }
@@ -1467,7 +1265,7 @@
 .company-incident-control > header span,
 .company-infrastructure-control > header span {
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -1504,7 +1302,7 @@
 .company-product-options small,
 .company-product-project-note {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-product-options {
@@ -1543,7 +1341,7 @@
     padding: 2px 8px;
     border-radius: 999px;
     border: 1px solid var(--company-line);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--company-muted);
 }
@@ -1575,7 +1373,7 @@
 
 .company-project-offer-metrics dt {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-project-offer-metrics dd {
@@ -1587,7 +1385,7 @@
 
 .company-contract-risk {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -1637,7 +1435,7 @@
 .company-incident-progress small,
 .company-incident-start span {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-incident-summary p {
@@ -1695,7 +1493,7 @@
 .company-contract-renewal p {
     margin: 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-contract-list {
@@ -1738,7 +1536,7 @@
 .company-contract-list-meta small,
 .company-contract-actions small {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-contract-list > article > p {
@@ -1782,7 +1580,7 @@
 .company-product-direction span,
 .company-product-direction-active {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -1844,7 +1642,7 @@
 
 .company-market-summary .company-plan-mix dd {
     overflow: visible;
-    font-size: 9px;
+    font-size: 12px;
     line-height: 1.45;
     text-overflow: clip;
     white-space: normal;
@@ -1881,7 +1679,7 @@
 
 .company-competitor-head {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-competitor-row b,
@@ -1936,7 +1734,7 @@
 .company-infrastructure-control > p {
     margin: 8px 0 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -1969,7 +1767,7 @@
 
 .company-reserve-capacity > header span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -1998,7 +1796,7 @@
 .company-reserve-capacity p,
 .company-reserve-options small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-reserve-capacity dd,
@@ -2056,7 +1854,7 @@
 .company-compute-next > header span,
 .company-compute-next form > span {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-compute-next > dl {
@@ -2104,7 +1902,7 @@
 
 .operations-head dt {
     color: var(--company-faint);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .operations-head dd {
@@ -2143,14 +1941,14 @@
     min-height: 32px;
     padding: 0 13px;
     border-bottom: 1px solid var(--company-line-soft);
-    background: #111c27;
+    background: var(--company-surface-2);
     color: var(--company-faint);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-operation-group > header strong {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-operation-row {
@@ -2163,7 +1961,7 @@
     border-radius: 0;
     background: transparent;
     color: var(--company-muted);
-    font-size: 11px;
+    font-size: 12px;
     text-align: left;
     box-shadow: none;
 }
@@ -2184,21 +1982,17 @@
 
 .company-operation-row.active {
     box-shadow: inset 3px 0 0 var(--company-blue);
-    background: #172b3e;
+    background: var(--company-blue-soft);
     color: var(--company-text);
 }
 
 .company-executive-row {
-    background: rgba(71, 158, 255, 0.06);
+    background: color-mix(in srgb, var(--company-blue) 6%, transparent);
 }
 
 .company-executive-row .company-operation-name strong,
 .company-executive-row .company-operation-result {
     color: var(--company-blue);
-}
-
-.company-department-locked {
-    opacity: 0.82;
 }
 
 .company-department-locked form {
@@ -2209,7 +2003,7 @@
     width: 100%;
     min-height: 28px;
     padding: 4px 8px;
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-operation-name {
@@ -2232,7 +2026,7 @@
 .company-operation-name small {
     margin-top: 3px;
     color: var(--company-faint);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-operation-status,
@@ -2265,7 +2059,7 @@
 .company-operation-status b,
 .company-priority b {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-operation-status.good i,
@@ -2319,7 +2113,7 @@
 
 .company-progress em {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     font-style: normal;
     text-align: right;
 }
@@ -2371,7 +2165,7 @@
 .company-secretary-profile p {
     margin: 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -2396,7 +2190,7 @@
 .company-secretary-stats dd {
     margin: 0;
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -2412,7 +2206,7 @@
 
 .company-secretary-effect strong {
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -2427,7 +2221,7 @@
 .company-secretary-advice p {
     margin: 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.6;
 }
 
@@ -2457,7 +2251,7 @@
 .company-workforce-control header span,
 .company-workforce-control label span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -2470,7 +2264,7 @@
 .company-workforce-control > p {
     margin: 0;
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-workforce-control input,
@@ -2480,7 +2274,7 @@
     border-radius: 3px;
     background: var(--company-surface);
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-workforce-control input {
@@ -2532,7 +2326,7 @@
 .company-core-talent > header span,
 .company-core-candidate-list > span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -2545,7 +2339,7 @@
 .company-core-candidate-list small,
 .company-core-employee-list span {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-core-employee-list,
@@ -2565,13 +2359,13 @@
 
 .company-core-talent article strong {
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-core-talent article p {
     margin: 0;
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-core-talent form {
@@ -2586,7 +2380,7 @@
     border-radius: 3px;
     background: var(--company-blue);
     color: var(--company-bg);
-    font-size: 9px;
+    font-size: 12px;
     cursor: pointer;
 }
 
@@ -2610,12 +2404,12 @@ html[data-company-theme="light"] .view-company {
     --company-text: #1b2130;
     --company-muted: #565c69;
     --company-faint: #666b76;
-    --company-blue: #1f63c4;
-    --company-blue-soft: #e8f3ff;
+    --company-blue: #825315;
+    --company-blue-soft: #f5e9d2;
     --company-red: #c23b34;
     --company-green: #1a7349;
-    --company-orange: #8f5b08;
-    --company-amber: #8f5b08;
+    --company-orange: #a4460f;
+    --company-amber: #a4460f;
     --company-surface-soft: #f8f3ea;
     color-scheme: light;
 }
@@ -2624,13 +2418,7 @@ html[data-company-theme="light"] .view-company .company-foundation-fields input,
 html[data-company-theme="light"] .view-company .company-investment-control input,
 html[data-company-theme="light"] .view-company .company-financial-forecast,
 html[data-company-theme="light"] .view-company .company-table-head {
-    background: #f5f9fc;
-}
-
-html[data-company-theme="light"] .view-company .company-development-badge {
-    border-color: #d8b575;
-    background: #fff8e8;
-    color: #96620d;
+    background: var(--company-surface-2);
 }
 
 html[data-company-theme="light"] .view-company .company-foundation-notice {
@@ -2647,18 +2435,11 @@ html[data-company-theme="light"] .view-company .company-foundation-submit:disabl
 }
 
 html[data-company-theme="light"] .view-company .company-preview-status {
-    border-color: #9bc3e8;
-    background: #e8f3ff;
+    border-color: var(--company-line);
+    background: var(--company-blue-soft);
 }
 
-html[data-company-theme="light"] .view-company .company-stage {
-    border-color: #9bc3e8;
-    background: #e8f3ff;
-    color: #1f6fca;
-}
-
-html[data-company-theme="light"] .view-company .company-preview-status.good,
-html[data-company-theme="light"] .view-company .company-development-badge.complete {
+html[data-company-theme="light"] .view-company .company-preview-status.good {
     border-color: #9bcdb3;
     background: #edf8f2;
 }
@@ -2676,8 +2457,8 @@ html[data-company-theme="light"] .view-company .company-preview-status.danger {
 }
 
 html[data-company-theme="light"] .view-company .company-preview-status.muted {
-    border-color: #cbdbe7;
-    background: #f3f7fa;
+    border-color: var(--company-line);
+    background: var(--company-surface-2);
     color: #617486;
 }
 
@@ -2690,26 +2471,15 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
 
 html[data-company-theme="light"] .view-company .company-operation-row:focus-visible,
 html[data-company-theme="light"] .view-company .company-information-row:focus-visible {
-    background: #e8f3ff;
+    background: var(--company-blue-soft);
 }
 
 html[data-company-theme="light"] .view-company .company-detail-dialog {
     box-shadow: 0 24px 70px rgba(41, 69, 91, 0.22);
 }
 
-html[data-company-theme="light"] .view-company .company-tutorial-notice {
-    border-color: rgba(184, 117, 18, .35);
-    background: #fff8e8;
-}
-
-html[data-company-theme="light"] .view-company .company-tutorial-notice button {
-    border-color: #d8b575;
-    background: #ffffff;
-    color: #96620d;
-}
-
 html[data-company-theme="light"] .view-company .company-candidate:has(input:checked) {
-    background: #e8f3ff;
+    background: var(--company-blue-soft);
 }
 
 html[data-company-theme="light"] .view-company .company-detail-actionbar {
@@ -2720,27 +2490,17 @@ html[data-company-theme="light"] .view-company .company-detail-actionbar {
 
 html[data-company-theme="light"] .view-company .company-operation-group > header,
 html[data-company-theme="light"] .view-company .company-table-head {
-    background: #edf4f8;
+    background: var(--company-surface-2);
     color: var(--company-muted);
 }
 
 html[data-company-theme="light"] .view-company .company-operation-row.active {
-    background: #e8f3ff;
-}
-
-html[data-company-theme="light"] .view-company .company-panel-count em {
-    border-color: #d8b575;
-    background: #fff8e8;
-    color: #96620d;
+    background: var(--company-blue-soft);
 }
 
 html[data-company-theme="light"] .view-company .company-command-dialog-mark {
     border-color: #d8b575;
     background: #fff8e8;
-}
-
-html[data-company-theme="light"] .view-company .company-information-row.unread {
-    background: #eef6ff;
 }
 
 @media (max-width: 1100px) {
@@ -2750,14 +2510,6 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 @media (max-width: 1500px) {
-    .company-summary-band {
-        grid-template-columns: 300px minmax(0, 1fr);
-    }
-
-    .company-summary-metrics > div {
-        padding-right: 9px;
-        padding-left: 9px;
-    }
 
     .company-workspace {
         grid-template-columns: 380px minmax(540px, 1fr) minmax(220px, 240px);
@@ -2801,18 +2553,12 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     gap: 2px;
 }
 
-.view-company .company-executive-company-profile > header span {
-    color: var(--company-blue);
-    font-size: 9px;
-    font-weight: 800;
-}
-
 .view-company .company-executive-company-profile > header strong {
     font-size: 13px;
 }
 
 .view-company .company-executive-company-profile > header em {
-    font-size: 10px;
+    font-size: 12px;
     font-style: normal;
     font-weight: 800;
 }
@@ -2848,7 +2594,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-executive-company-profile dt {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .view-company .company-executive-company-profile dd {
@@ -2856,7 +2602,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     margin: 0;
     overflow-wrap: anywhere;
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     text-align: right;
 }
@@ -2867,70 +2613,12 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     min-height: 32px;
     border: 1px solid var(--company-blue);
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     text-decoration: none;
 }
 
 /* CEO 경영 딜레마 결재 배너 & 모달 (다크/라이트 공용) */
-.view-company .company-dilemma-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 0 0 12px;
-    padding: 10px 14px;
-    border: 1px solid var(--company-orange);
-    border-left: 4px solid var(--company-orange);
-    background: var(--company-surface);
-    color: var(--company-text);
-}
-
-.view-company .company-dilemma-banner-copy {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 10px;
-    min-width: 0;
-}
-
-.view-company .company-dilemma-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: 3px;
-    background: color-mix(in srgb, var(--company-orange) 18%, transparent);
-    color: var(--company-orange);
-    font-size: 10px;
-    font-weight: 800;
-    white-space: nowrap;
-}
-
-.view-company .company-dilemma-banner-copy strong {
-    font-size: 12px;
-    font-weight: 800;
-    color: var(--company-text);
-}
-
-.view-company .company-dilemma-banner-copy small {
-    font-size: 10px;
-    color: var(--company-muted);
-    white-space: nowrap;
-}
-
-.view-company .company-dilemma-open-btn {
-    flex: 0 0 auto;
-    min-height: 30px;
-    padding: 0 12px;
-    border: 1px solid var(--company-orange);
-    border-radius: 3px;
-    background: var(--company-orange);
-    color: var(--company-bg);
-    font-size: 11px;
-    font-weight: 800;
-    cursor: pointer;
-    white-space: nowrap;
-}
 
 .view-company .company-dilemma-modal {
     width: min(760px, calc(100vw - 32px));
@@ -2977,7 +2665,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .view-company .company-dilemma-modal-meta small {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
     white-space: nowrap;
 }
@@ -2989,7 +2677,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-surface-2);
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     cursor: pointer;
 }
 
@@ -3035,7 +2723,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .view-company .company-dilemma-cash {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -3045,7 +2733,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-dilemma-option p {
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.5;
     color: var(--company-muted);
 }
@@ -3061,7 +2749,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     display: inline-flex;
     padding: 2px 6px;
     border-radius: 3px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     border: 1px solid var(--company-line);
 }
@@ -3083,7 +2771,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-blue);
     color: var(--company-bg);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -3108,19 +2796,19 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-surface);
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .view-company .company-workforce-limits strong {
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
 }
 
 .view-company .company-workforce-guide {
     margin: 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -3142,7 +2830,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-surface);
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
 }
@@ -3163,14 +2851,14 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-left: 3px solid var(--company-blue);
     background: var(--company-surface);
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
 }
 
 .view-company .company-workforce-blocked {
     margin: 0;
     color: var(--company-orange);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -3181,7 +2869,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-workforce-advanced summary {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     cursor: pointer;
     margin-bottom: 6px;
 }
@@ -3210,7 +2898,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-dept-actions > header span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -3221,7 +2909,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-dept-actions > header small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .view-company .company-dept-action-list {
@@ -3249,13 +2937,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-dept-action-head strong {
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
 }
 
 .view-company .company-dept-action-cost {
     color: var(--company-orange);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
 }
@@ -3263,13 +2951,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .view-company .company-dept-action-card p {
     margin: 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.45;
 }
 
 .view-company .company-dept-action-card small {
     color: var(--company-green);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     margin-bottom: auto;
 }
@@ -3281,7 +2969,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-blue);
     color: var(--company-bg);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -3306,7 +2994,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -3336,7 +3024,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-market-pulse > header span {
     color: var(--company-orange);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -3347,7 +3035,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-market-pulse > header small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .view-company .company-market-pulse-list {
@@ -3379,30 +3067,30 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: color-mix(in srgb, var(--company-orange) 16%, transparent);
     color: var(--company-orange);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
 .view-company .company-market-pulse-head small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .view-company .company-market-pulse-card strong {
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
 }
 
 .view-company .company-market-pulse-card p {
     margin: 0;
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .view-company .company-market-pulse-effect {
     color: var(--company-green);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     margin-bottom: auto;
 }
@@ -3414,7 +3102,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-orange);
     color: var(--company-bg);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -3460,7 +3148,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .view-company .company-series-funding > header span,
 .view-company .company-earnings-guidance > header span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -3477,7 +3165,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .view-company .company-series-funding > header small,
 .view-company .company-earnings-guidance > header small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .view-company .company-milestone-strip {
@@ -3503,7 +3191,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-milestone-item strong {
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -3513,7 +3201,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-milestone-item small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3540,7 +3228,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     padding: 0;
     background: transparent;
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     text-align: left;
     cursor: pointer;
@@ -3548,12 +3236,12 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-hr-board-count {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
     white-space: nowrap;
 }
 
 .view-company .company-hr-board-util {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
 }
@@ -3569,7 +3257,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-orange);
     color: var(--company-bg);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
     cursor: pointer;
@@ -3600,13 +3288,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-series-vc-grid strong {
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
 }
 
 .view-company .company-series-vc-grid small {
     color: var(--company-green);
-    font-size: 9px;
+    font-size: 12px;
     margin-bottom: auto;
 }
 
@@ -3617,7 +3305,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-blue);
     color: var(--company-bg);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -3637,7 +3325,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-surface);
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
 }
@@ -3667,13 +3355,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-pricing-head span {
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
 }
 
 .view-company .company-pricing-head small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .view-company .company-competitor-row.is-player {
@@ -3692,7 +3380,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -3725,7 +3413,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .view-company .company-global-branches > header span,
 .view-company .company-agm-panel > header span {
     color: var(--company-green);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -3738,7 +3426,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .view-company .company-global-branches > header small,
 .view-company .company-agm-panel > header small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .view-company .company-branch-chips {
@@ -3752,18 +3440,8 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-green);
     border-radius: 3px;
     color: var(--company-green);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
-}
-
-.view-company .company-inline-hq-link {
-    color: var(--company-blue);
-    font-weight: 700;
-    text-decoration: none;
-}
-
-.view-company .company-inline-hq-link:hover {
-    text-decoration: underline;
 }
 
 /* 대화형 정기 주주총회 (AGM) 버튼 & 모달 */
@@ -3774,7 +3452,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-blue);
     color: var(--company-bg);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -3835,13 +3513,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .view-company .company-agm-meter-top small,
 .view-company .company-agm-meter-sub small {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .view-company .company-agm-meter-top strong {
@@ -3884,7 +3562,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .view-company .company-agm-log {
     display: grid;
     gap: 4px;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -3900,7 +3578,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-agm-speaker span {
     color: var(--company-orange);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -3942,9 +3620,9 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .view-company .company-agm-choice-top strong { font-size: 12px; font-weight: 800; }
-.view-company .company-agm-choice-top span { font-size: 10px; font-weight: 800; color: var(--company-orange); }
-.view-company .company-agm-choice-btn p { margin: 0; font-size: 11px; color: var(--company-muted); }
-.view-company .company-agm-choice-btn small { font-size: 10px; font-weight: 700; color: var(--company-green); }
+.view-company .company-agm-choice-top span { font-size: 12px; font-weight: 800; color: var(--company-orange); }
+.view-company .company-agm-choice-btn p { margin: 0; font-size: 12px; color: var(--company-muted); }
+.view-company .company-agm-choice-btn small { font-size: 12px; font-weight: 700; color: var(--company-green); }
 
 .view-company .company-agm-final {
     display: grid;
@@ -3975,7 +3653,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: var(--company-blue);
     color: var(--company-bg);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -4009,7 +3687,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-rival-board > header span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -4020,7 +3698,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-rival-board > header small {
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .view-company .company-rival-compare {
@@ -4039,7 +3717,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: color-mix(in srgb, var(--company-orange) 18%, transparent);
     color: var(--company-orange);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -4050,13 +3728,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-rival-compare strong {
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
 }
 
 .view-company .company-rival-compare small {
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .view-company .company-interview-open-btn {
@@ -4066,7 +3744,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 3px;
     background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -4101,7 +3779,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .view-company .company-agm-react {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     padding-left: 8px;
 }
@@ -4153,7 +3831,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-chronicle header span {
     display: block;
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
     color: var(--company-blue);
@@ -4165,7 +3843,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-chronicle header small {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -4195,13 +3873,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-chronicle-date {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
     white-space: nowrap;
 }
 
 .company-chronicle-cat {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     padding: 2px 6px;
     border-radius: 3px;
@@ -4211,7 +3889,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-chronicle-item strong {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4221,7 +3899,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .company-agm-theme-sub {
     display: block;
     margin-top: 2px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -4235,7 +3913,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-interview-step-label {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.06em;
     color: var(--company-blue);
@@ -4258,7 +3936,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-interview-reply span {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-muted);
 }
@@ -4275,60 +3953,17 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     margin: 10px 14px 0;
 }
 
+/* 말풍선은 한 가지 바탕만 쓰고, 급한 정도는 머리표 글자색으로 알린다. */
 .company-secretary-bubble {
-    position: relative;
     display: grid;
     gap: 8px;
-    padding: 12px 13px;
-    border: 1px solid var(--company-blue);
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--company-blue) 9%, var(--company-surface-2));
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
-}
-
-.company-secretary-bubble::before {
-    content: "";
-    position: absolute;
-    top: -7px;
-    left: 24px;
-    width: 12px;
-    height: 12px;
-    background: color-mix(in srgb, var(--company-blue) 9%, var(--company-surface-2));
-    border-left: 1px solid var(--company-blue);
-    border-top: 1px solid var(--company-blue);
-    transform: rotate(45deg);
+    padding: 14px;
+    border-radius: 8px;
+    background: var(--company-surface-2);
 }
 
 .company-secretary-bubble[hidden] {
     display: none;
-}
-
-.company-secretary-bubble.is-warn {
-    border-color: var(--company-orange);
-    background: color-mix(in srgb, var(--company-orange) 10%, var(--company-surface-2));
-}
-
-.company-secretary-bubble.is-warn::before {
-    background: color-mix(in srgb, var(--company-orange) 10%, var(--company-surface-2));
-    border-color: var(--company-orange);
-}
-
-.company-secretary-bubble.is-danger {
-    border-color: var(--company-red);
-    background: color-mix(in srgb, var(--company-red) 11%, var(--company-surface-2));
-}
-
-.company-secretary-bubble.is-danger::before {
-    background: color-mix(in srgb, var(--company-red) 11%, var(--company-surface-2));
-    border-color: var(--company-red);
-}
-
-.company-secretary-bubble.is-good {
-    border-color: var(--company-green);
-}
-
-.company-secretary-bubble.is-good::before {
-    border-color: var(--company-green);
 }
 
 .company-secretary-bubble-top {
@@ -4339,49 +3974,42 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-secretary-bubble-badge {
-    font-size: 10px;
-    font-weight: 800;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--company-blue) 18%, transparent);
+    font-size: 13px;
+    font-weight: 700;
     color: var(--company-blue);
 }
 
 .company-secretary-bubble.is-warn .company-secretary-bubble-badge {
-    background: color-mix(in srgb, var(--company-orange) 20%, transparent);
     color: var(--company-orange);
 }
 
 .company-secretary-bubble.is-danger .company-secretary-bubble-badge {
-    background: color-mix(in srgb, var(--company-red) 20%, transparent);
     color: var(--company-red);
 }
 
 .company-secretary-bubble.is-good .company-secretary-bubble-badge {
-    background: color-mix(in srgb, var(--company-green) 18%, transparent);
     color: var(--company-green);
 }
 
 .company-secretary-bubble-next {
-    padding: 2px 7px;
-    border: 1px solid var(--company-line);
-    border-radius: 999px;
-    background: var(--company-surface);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
     color: var(--company-muted);
     font: inherit;
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 12px;
     cursor: pointer;
 }
 
 .company-secretary-bubble-next:hover {
-    border-color: var(--company-blue);
     color: var(--company-text);
 }
 
 .company-secretary-bubble p {
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.55;
     color: var(--company-text);
 }
@@ -4394,7 +4022,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     background: var(--company-blue);
     color: var(--company-bg);
     font: inherit;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -4415,12 +4043,12 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-leader-directive-head strong {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--company-text);
 }
 
 .company-leader-directive-head small {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -4434,7 +4062,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-transfer-box strong {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--company-text);
 }
 
@@ -4448,7 +4076,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .company-transfer-form label {
     display: grid;
     gap: 4px;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -4479,7 +4107,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-infra-guide p {
     margin: 0;
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.48;
     color: var(--company-muted);
 }
@@ -4495,7 +4123,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-growth-unlock > span {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-blue);
     letter-spacing: 0.02em;
@@ -4512,7 +4140,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border: 1px solid var(--company-line);
     background: var(--company-surface-2);
     color: var(--company-text);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -4545,7 +4173,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     background: var(--company-surface);
     color: var(--company-text);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-bond-actions {
@@ -4567,7 +4195,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     display: grid;
     gap: 4px;
     min-width: 0;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -4582,7 +4210,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     background: var(--company-surface);
     color: var(--company-text);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     text-overflow: ellipsis;
 }
 
@@ -4594,7 +4222,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     background: var(--company-surface-soft);
     color: var(--company-text);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
     cursor: pointer;
@@ -4634,7 +4262,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-agm-ballot-opt small {
     display: block;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-blue);
 }
@@ -4647,7 +4275,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-agm-ballot-opt span {
     display: block;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -4673,7 +4301,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .company-cashflow-summary header span,
 .company-cashflow-ledger header span {
     display: block;
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
     color: var(--company-blue);
@@ -4687,7 +4315,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-cashflow-summary header small,
 .company-cashflow-ledger header small {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -4707,7 +4335,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-cashflow-kpis dt {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -4723,7 +4351,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .company-cashflow-kpis dd.danger { color: var(--company-red); }
 
 .company-cashflow-kpis small {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -4737,7 +4365,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     grid-template-columns: minmax(110px, 1.1fr) minmax(70px, 1fr) auto;
     align-items: center;
     gap: 8px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-cashflow-bar-row span {
@@ -4767,7 +4395,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .company-cashflow-track i.muted { background: var(--company-muted); }
 
 .company-cashflow-bar-row b {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
     white-space: nowrap;
 }
@@ -4787,17 +4415,17 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     padding: 7px 9px;
     border: 1px solid var(--company-line-soft);
     background: var(--company-surface);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-ledger-date {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
     white-space: nowrap;
 }
 
 .company-ledger-flow {
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
     padding: 2px 5px;
     border-radius: 3px;
@@ -4807,7 +4435,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-ledger-row strong {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--company-text);
     overflow: hidden;
@@ -4816,7 +4444,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-ledger-row b {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
 }
@@ -4838,7 +4466,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-talent-guide-row span {
@@ -4855,13 +4483,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-talent-guide-note {
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.45;
     color: var(--company-text);
 }
 
 .company-talent-guide-formula {
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.45;
     color: var(--company-muted);
 }
@@ -4881,7 +4509,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-detail-metrics dt {
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-detail-metrics dd {
@@ -4890,7 +4518,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-detail-metrics small,
 .company-control-note {
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -4917,7 +4545,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-board-digest header span {
     display: block;
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
     color: var(--company-blue);
@@ -4934,7 +4562,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     background: color-mix(in srgb, var(--company-green) 16%, transparent);
     border: 1px solid var(--company-green);
     color: var(--company-green) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 800;
     white-space: nowrap;
 }
@@ -4955,14 +4583,14 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-board-digest-row strong {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--company-text);
     white-space: nowrap;
 }
 
 .company-board-digest-row p {
     margin: 0;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--company-muted);
     flex: 1 1 180px;
 }
@@ -4972,7 +4600,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 999px;
     background: color-mix(in srgb, var(--company-green) 18%, transparent);
     color: var(--company-green);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -4981,7 +4609,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     padding: 7px 9px;
     border-left: 3px solid var(--company-green);
     background: var(--company-surface);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--company-text);
 }
 
@@ -4995,7 +4623,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-board-mediation-head span {
     display: block;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-orange);
 }
@@ -5007,7 +4635,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-board-mediation p {
     margin: 0;
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.5;
     color: var(--company-muted);
 }
@@ -5036,11 +4664,11 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-board-mediation-actions button b {
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .company-board-mediation-actions button small {
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -5072,7 +4700,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-autonomous-bar small {
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -5093,13 +4721,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-secretary-talk-head span {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-blue);
 }
 
 .company-secretary-talk-head b {
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--company-green);
 }
 
@@ -5134,11 +4762,11 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-secretary-talk-choices button strong {
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .company-secretary-talk-choices button small {
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -5218,7 +4846,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     background: transparent;
     color: var(--company-muted);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
@@ -5247,7 +4875,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 999px;
     background: color-mix(in srgb, var(--company-orange) 22%, var(--company-surface));
     color: var(--company-orange);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     line-height: 1;
 }
@@ -5261,7 +4889,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-analytics-head strong {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-text);
 }
@@ -5271,7 +4899,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 999px;
     background: color-mix(in srgb, var(--company-blue) 14%, var(--company-surface));
     color: var(--company-blue);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -5287,19 +4915,18 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-unread-jump-btn {
-    padding: 3px 8px;
-    border: 1px solid color-mix(in srgb, var(--company-orange) 65%, var(--company-line));
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--company-orange) 16%, var(--company-surface));
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
     color: var(--company-orange);
     font: inherit;
-    font-size: 11px;
-    font-weight: 800;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
     cursor: pointer;
-}
-
-.company-unread-jump-btn:hover {
-    background: color-mix(in srgb, var(--company-orange) 26%, var(--company-surface));
 }
 
 /* 수익(+입금) / 비용(-지출) 방향성 명확화 색상 유틸 */
@@ -5320,7 +4947,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     align-items: center;
     padding: 1px 6px;
     border-radius: 999px;
-    font-size: 9.5px;
+    font-size: 12px;
     font-weight: 800;
     margin-right: 4px;
     vertical-align: middle;
@@ -5356,7 +4983,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-green);
 }
@@ -5367,94 +4994,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-secretary-reply-banner p {
     margin: 0;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     line-height: 1.5;
     color: var(--company-text);
 }
 
 /* CEO 결재 데스크 퀵 바 & 통합 모달 */
-.company-desk-quickbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 8px 14px;
-    border: 1px solid var(--company-line);
-    border-radius: 6px;
-    background: var(--company-surface);
-}
-
-.company-desk-quickbar-title {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-}
-
-.company-desk-quickbar-title span {
-    font-size: 9.5px;
-    font-weight: 800;
-    color: var(--company-blue);
-    letter-spacing: 0.05em;
-}
-
-.company-desk-quickbar-title strong {
-    font-size: 13px;
-    font-weight: 800;
-    color: var(--company-text);
-}
-
-.company-desk-quickbar-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.company-desk-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 11px;
-    border: 1px solid var(--company-line);
-    border-radius: 999px;
-    background: var(--company-surface-2);
-    color: var(--company-text);
-    font: inherit;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.company-desk-pill:hover {
-    border-color: var(--company-blue);
-    background: color-mix(in srgb, var(--company-blue) 12%, var(--company-surface));
-}
-
-.company-desk-pill b {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: var(--company-surface-soft);
-    color: var(--company-muted);
-    font-size: 10.5px;
-    font-weight: 800;
-}
-
-.company-desk-pill.has-pending {
-    border-color: color-mix(in srgb, var(--company-orange) 60%, var(--company-line));
-    background: color-mix(in srgb, var(--company-orange) 10%, var(--company-surface));
-}
-
-.company-desk-pill.has-pending b {
-    background: var(--company-orange);
-    color: var(--company-bg);
-}
 
 .view-company .company-desk-modal {
     width: min(760px, calc(100vw - 32px));
@@ -5500,7 +5046,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-desk-modal-head span {
     display: block;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-blue);
 }
@@ -5516,7 +5062,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 999px;
     background: var(--company-surface-2);
     color: var(--company-muted);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -5559,12 +5105,12 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 999px;
     background: color-mix(in srgb, var(--company-orange) 18%, var(--company-surface));
     color: var(--company-orange);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
 }
 
 .view-company .company-desk-modal .company-external-event-top small {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -5581,7 +5127,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .view-company .company-desk-modal .company-external-event-effect {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--company-green);
 }
@@ -5622,7 +5168,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 999px;
     background: color-mix(in srgb, var(--company-orange) 18%, var(--company-surface));
     color: var(--company-orange);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -5671,7 +5217,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .view-company .company-desk-modal .company-board-conflict-choices button small {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--company-green);
 }
@@ -5708,13 +5254,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-desk-modal .company-dept-action-card p {
     margin: 0;
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.45;
     color: var(--company-muted);
 }
 
 .view-company .company-desk-modal .company-dept-action-effect {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--company-green);
 }
@@ -5733,7 +5279,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     background: var(--company-blue);
     color: var(--company-bg);
     font: inherit;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -5750,7 +5296,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     border-radius: 4px;
     background: color-mix(in srgb, var(--company-blue) 16%, var(--company-surface));
     color: var(--company-blue);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
 }
 
@@ -5765,12 +5311,12 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .view-company .company-branch-next-preview strong {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--company-text);
 }
 
 .view-company .company-branch-next-preview small {
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.45;
 }
 
@@ -5798,7 +5344,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     align-items: center;
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
 }
@@ -5824,7 +5370,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     padding: 0 14px;
     border-radius: 5px;
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
     box-sizing: border-box;
@@ -5859,7 +5405,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 .view-company .company-agm-mood-pill {
     padding: 4px 10px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     border: 1px solid var(--company-line);
     background: var(--company-surface-2);
@@ -5910,7 +5456,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     align-items: center;
     gap: 6px;
     margin-bottom: 4px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-muted);
 }
@@ -5941,7 +5487,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     padding: 1px 7px;
     border-radius: 999px;
     background: var(--company-surface);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--company-blue);
 }
@@ -5951,7 +5497,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
     max-width: 96%;
     padding: 5px 12px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     text-align: center;
     background: var(--company-surface-soft);
@@ -6055,7 +5601,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .view-company .company-agm-result-sub {
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -6093,7 +5639,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 
 .company-infra-compare > summary {
     cursor: pointer;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--company-text);
 }
@@ -6132,7 +5678,7 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-infra-compare-list article > div:first-child small {
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--company-muted);
     line-height: 1.4;
     word-break: keep-all;
@@ -6150,13 +5696,13 @@ html[data-company-theme="light"] .view-company .company-information-row.unread {
 }
 
 .company-infra-compare-meta b {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--company-text);
 }
 
 .company-infra-compare-meta em {
     font-style: normal;
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -6243,18 +5789,9 @@ html[data-company-theme="light"] .view-company textarea:disabled {
 
 @media (max-width: 1180px) {
 
-    .company-summary-band,
     .company-preparation-grid,
     .company-establishment-grid {
         grid-template-columns: 1fr;
-    }
-
-    .company-summary-metrics {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
-    .company-growth-progress {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .company-workspace {
@@ -6276,33 +5813,8 @@ html[data-company-theme="light"] .view-company textarea:disabled {
 
 @media (max-width: 768px) {
 
-    .company-summary-metrics {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .company-growth-progress,
     .company-foundation-fields {
         grid-template-columns: 1fr;
-    }
-
-    .company-desk-quickbar {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 8px;
-    }
-
-    .company-desk-quickbar-actions {
-        flex-wrap: wrap;
-    }
-
-    .company-identity p {
-        flex-wrap: wrap;
-    }
-
-    .company-summary-metrics > div,
-    .company-growth-progress > * {
-        border-right: 0;
-        border-bottom: 1px solid var(--company-line-soft);
     }
 
     .company-operation-group {
@@ -6322,16 +5834,6 @@ html[data-company-theme="light"] .view-company textarea:disabled {
 }
 
 /* 공용 스타일의 어두운 바탕이 라이트 테마에 남지 않게 기업 화면 색을 쓴다. */
-.view-company .company-secretary-strip {
-    --flow-panel: var(--company-surface);
-    --flow-line: var(--company-line);
-    --flow-soft: var(--company-surface-2);
-    --flow-ink: var(--company-text);
-}
-
-.view-company .company-sec-chip:not(.is-unpaid) em {
-    color: var(--company-green);
-}
 
 .view-company .company-decision-retro {
     background: var(--company-surface-2);

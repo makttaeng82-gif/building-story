@@ -81,24 +81,20 @@
 
 .company-panel-count b {
     color: var(--company-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-panel-count em {
-    padding: 3px 6px;
-    border: 1px solid #8a6722;
-    border-radius: 3px;
-    background: #2a210f;
     color: var(--company-orange);
-    font-size: 9px;
+    font-size: 13px;
     font-style: normal;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .company-financial-forecast {
     padding: 9px 13px;
     border-bottom: 1px solid var(--company-line-soft);
-    background: #111c27;
+    background: var(--company-surface-2);
     color: var(--company-faint);
 }
 
@@ -116,12 +112,12 @@
 
 .company-financial-forecast header strong {
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-financial-forecast header span,
 .company-financial-forecast small {
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-financial-forecast div {
@@ -135,12 +131,12 @@
     align-content: start;
     gap: 2px;
     margin: 0;
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-financial-forecast p b {
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.35;
     overflow-wrap: anywhere;
     white-space: normal;
@@ -162,9 +158,9 @@
 
 .company-table-head {
     border-bottom: 1px solid var(--company-line-soft);
-    background: #111c27;
+    background: var(--company-surface-2);
     color: var(--company-faint);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-scroll-list {
@@ -180,7 +176,7 @@
     min-height: 37px;
     border-bottom: 1px solid var(--company-line-soft);
     color: var(--company-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-work-row {
@@ -258,12 +254,12 @@
     gap: 8px;
     padding: 8px 10px;
     cursor: pointer;
-    font-size: 11px;
+    font-size: 12px;
     list-style: none;
 }
 
 .company-analytics-card > summary span {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--company-muted);
 }
@@ -287,7 +283,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--company-muted);
 }
 
@@ -346,7 +342,7 @@
     border-radius: 4px;
     background: transparent;
     color: var(--company-text);
-    font-size: 10px;
+    font-size: 12px;
     text-align: left;
     cursor: pointer;
 }
@@ -403,23 +399,25 @@
     cursor: pointer;
 }
 
-.company-information-row:hover,
-.company-information-row.unread {
-    background: rgba(52, 142, 255, 0.07);
+.company-information-row:hover {
+    background: color-mix(in srgb, var(--company-text) 5%, transparent);
 }
 
+/* 읽지 않은 글은 점으로 표시한다. 글자를 넣으면 분기 이름이 잘린다. */
 .company-new-mark {
     display: inline-block;
-    margin-right: 5px;
-    color: var(--company-amber);
-    font-size: 9px;
-    font-style: normal;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--company-amber);
+    vertical-align: middle;
 }
 
 .company-list-empty {
     margin: 18px 13px;
     color: var(--company-faint);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-detail-dialog {
@@ -448,7 +446,7 @@
 
 .company-detail-dialog > header span {
     color: var(--company-blue);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-detail-dialog > header h2 {
@@ -461,7 +459,7 @@
     align-items: center;
     gap: 10px;
     color: var(--company-amber);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-detail-dialog > header button {
@@ -485,7 +483,7 @@
     justify-content: space-between;
     gap: 12px;
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-detail-meta span {
@@ -560,7 +558,7 @@
 .company-command-summary dt {
     margin-bottom: 5px;
     color: var(--company-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .company-command-summary dd {
@@ -617,7 +615,7 @@
     border-right: 1px solid var(--company-line);
     border-bottom: 1px solid var(--company-line);
     color: var(--company-muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .company-report-lines b {
@@ -635,7 +633,7 @@
 .company-report-note {
     margin-top: 16px !important;
     color: var(--company-faint) !important;
-    font-size: 9px !important;
+    font-size: 12px !important;
 }
 
 .view-company .logout-form {
@@ -663,7 +661,7 @@
     border-radius: 4px;
     background: var(--company-surface-2);
     color: var(--company-muted);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
@@ -677,19 +675,19 @@
 .company-tutorial-panel { min-height: 420px; }
 .company-tutorial-panel > section { height: 100%; }
 .company-hiring-rule,
-.company-project-note { margin: 12px 14px; color: var(--company-muted); font-size: 11px; }
+.company-project-note { margin: 12px 14px; color: var(--company-muted); font-size: 12px; }
 .company-candidate-list { max-height: 292px; overflow-y: auto; border-top: 1px solid var(--company-line-soft); border-bottom: 1px solid var(--company-line-soft); }
 .company-candidate { display: grid; grid-template-columns: 20px minmax(145px, 1.2fr) minmax(130px, 1fr) 94px; align-items: center; gap: 10px; min-height: 48px; padding: 7px 13px; border-bottom: 1px solid var(--company-line-soft); cursor: pointer; }
 .company-candidate:hover { background: var(--company-surface-2); }
-.company-candidate:has(input:checked) { background: rgba(52, 142, 255, .10); }
+.company-candidate:has(input:checked) { background: color-mix(in srgb, var(--company-blue) 8%, transparent); }
 .company-candidate span { display: grid; gap: 3px; min-width: 0; }
 .company-candidate b,
-.company-candidate strong { color: var(--company-text); font-size: 10px; }
-.company-candidate small { color: var(--company-muted); font-size: 9px; }
+.company-candidate strong { color: var(--company-text); font-size: 12px; }
+.company-candidate small { color: var(--company-muted); font-size: 12px; }
 .company-candidate > strong { text-align: right; }
 .company-hiring-summary { display: grid; grid-template-columns: repeat(3, 72px) minmax(130px, 1fr); gap: 8px; padding: 10px 13px; }
-.company-hiring-summary span { color: var(--company-muted); font-size: 9px; }
-.company-hiring-summary b { display: block; margin-top: 3px; color: var(--company-text); font-size: 11px; }
+.company-hiring-summary span { color: var(--company-muted); font-size: 12px; }
+.company-hiring-summary b { display: block; margin-top: 3px; color: var(--company-text); font-size: 12px; }
 .company-tutorial-panel .company-foundation-submit { width: calc(100% - 26px); margin: 0 13px 13px; }
 .company-tutorial-panel .company-foundation-submit.secondary { background: transparent; color: var(--company-muted); border: 1px dashed var(--company-line); box-shadow: none; }
 .company-funding-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 0.7fr); gap: 8px; margin: 0 13px 13px; }
@@ -698,12 +696,12 @@
 .company-tutorial-facts { display: grid; grid-template-columns: repeat(2, 1fr); margin: 14px; border: 1px solid var(--company-line-soft); }
 .company-tutorial-facts.launch { grid-template-columns: repeat(3, 1fr); }
 .company-tutorial-facts > div { display: grid; gap: 5px; padding: 15px; border-right: 1px solid var(--company-line-soft); border-bottom: 1px solid var(--company-line-soft); }
-.company-tutorial-facts span { color: var(--company-muted); font-size: 9px; }
+.company-tutorial-facts span { color: var(--company-muted); font-size: 12px; }
 .company-tutorial-facts strong { color: var(--company-text); font-size: 13px; }
 .company-department-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px; }
 .company-department-summary span { display: grid; gap: 5px; padding: 13px; background: var(--company-surface-2); }
-.company-department-summary b { color: var(--company-text); font-size: 10px; }
-.company-department-summary small { color: var(--company-muted); font-size: 9px; }
+.company-department-summary b { color: var(--company-text); font-size: 12px; }
+.company-department-summary small { color: var(--company-muted); font-size: 12px; }
 .company-project-visual { height: 8px; margin: 20px 14px; background: var(--company-surface-2); overflow: hidden; }
 .company-project-visual span { display: block; height: 100%; background: var(--company-blue); }
 .company-project-note.danger { color: var(--company-red); }
@@ -713,10 +711,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin: 0 0 10px;
-    padding: 9px 12px;
-    border: 1px solid rgba(245, 166, 35, .35);
-    background: rgba(245, 166, 35, .08);
+    padding: 10px 18px;
+    border-radius: 8px;
+    background: var(--company-blue-soft);
     color: var(--company-text);
     font-size: 13px;
     word-break: keep-all;
@@ -728,18 +725,18 @@
     flex: 0 0 auto;
     min-height: 30px;
     padding: 0 10px;
-    border: 1px solid rgba(245, 184, 75, 0.65);
-    background: rgba(245, 184, 75, 0.12);
-    color: var(--company-orange);
-    font-size: 12px;
-    box-shadow: none;
+    border: 1px solid var(--shell-gold);
+    border-radius: 6px;
+    background: none;
+    color: var(--shell-gold);
+    font-size: 13px;
 }
 
 .company-dashboard button:focus-visible,
 .company-dashboard input:focus-visible,
 .company-dashboard select:focus-visible,
 .company-detail-dialog button:focus-visible {
-    outline: 2px solid #8fc8ff;
+    outline: 2px solid var(--company-blue);
     outline-offset: 2px;
 }
 
@@ -747,7 +744,7 @@
 .company-information-row:focus-visible {
     position: relative;
     z-index: 2;
-    background: #1a3044;
+    background: var(--company-blue-soft);
 }
 
 .company-detail-view::-webkit-scrollbar,
@@ -785,7 +782,7 @@
     display: grid;
     gap: 5px;
     color: var(--company-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .company-budget-policy form select {

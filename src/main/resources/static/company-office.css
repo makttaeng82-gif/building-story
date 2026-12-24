@@ -1,0 +1,280 @@
+/*
+ * 기업 화면 윗부분: 사옥 그림과 핵심 숫자, 결재, 승급 조건, 비서 기여도, 그리고 세 칸 작업대의 틀.
+ * 사옥 그림 위 글자는 테마와 상관없이 밝은 색을 쓴다.
+ */
+.company-dashboard { gap: 18px; }
+
+/* 사옥 그림과 핵심 숫자 */
+.company-summary-band,
+.company-preparation-hero {
+    position: relative;
+    display: grid;
+    gap: 34px;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 40px var(--gutter) 22px;
+    overflow: hidden;
+    background: #0a0f1a;
+}
+.company-hq-photo {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(66%, 1240px);
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 34%;
+}
+.company-summary-band::before,
+.company-preparation-hero::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background:
+        linear-gradient(0deg, #0a0f1a 4%, rgba(10, 15, 26, 0.82) 44%, transparent 72%),
+        linear-gradient(90deg, #0a0f1a max(34%, calc(100% - 1240px)), rgba(10, 15, 26, 0.3) 62%, rgba(10, 15, 26, 0.12));
+}
+/* 설립 전과 상품 출시 전에는 숫자 없이 이름과 다음 목표만 보여준다. */
+.company-preparation-hero { gap: 12px; align-content: end; min-height: 300px; padding-bottom: 34px; }
+.company-preparation-hero > div { position: relative; z-index: 2; display: grid; justify-items: start; gap: 12px; }
+.company-preparation-hero p { max-width: 560px; margin: 0; color: #d8dbe2; font-size: 15px; word-break: keep-all; }
+.company-establishment-complete, .company-preparation { gap: 18px; }
+.view-company :is(.company-legal-summary, .company-foundation-form, .company-readiness-panel, .company-investment-preview) > .company-panel-head { min-height: 0; padding: 0 0 14px; }
+.view-company .company-tutorial-panel { min-height: 0; padding-bottom: 6px; }
+.view-company .company-tutorial-panel > section { height: auto; }
+.view-company .company-tutorial-facts { border: 0; gap: 0 20px; }
+.view-company .company-tutorial-facts > div { padding: 14px 4px; border-right: 0; }
+.view-company .company-tutorial-facts strong { font-size: 18px; font-weight: 600; }
+.view-company .company-legal-summary dd { font-size: 16px; font-weight: 600; }
+.view-company .company-candidate { min-height: 56px; padding: 8px 18px; }
+.view-company .company-candidate b { font-size: 14px; }
+.view-company .company-candidate > strong { font-size: 13px; }
+.view-company .company-candidate input { accent-color: var(--company-blue); }
+.view-company .company-hiring-guidance { margin: 0 13px 10px; font-size: 13px; }
+.view-company .company-hiring-summary { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+.view-company .company-hiring-summary b { font-size: 15px; }
+
+.company-identity {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px 20px;
+}
+.company-name-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.company-name-row h2,
+.company-preparation-hero h2 {
+    min-width: 0;
+    margin: 0;
+    color: #f4ecdc;
+    font: 700 56px/1.1 var(--shell-serif);
+    letter-spacing: -0.05em;
+    overflow-wrap: anywhere;
+}
+.company-stage {
+    padding: 4px 10px;
+    border: 1px solid #e2b766;
+    border-radius: 4px;
+    background: rgba(10, 15, 26, 0.6);
+    color: #e2b766;
+    font-size: 14px;
+    font-weight: 600;
+}
+.company-identity p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; }
+.company-identity p span { color: #dcdad3; font-size: 14px; }
+.company-identity p i { width: 1px; height: 11px; background: rgba(244, 236, 220, 0.3); }
+.company-hq-link {
+    padding: 9px 14px;
+    border: 1px solid rgba(244, 236, 220, 0.34);
+    border-radius: 6px;
+    background: rgba(10, 15, 26, 0.66);
+    color: #f4ecdc;
+    font-size: 14px;
+    font-weight: 550;
+    text-decoration: none;
+}
+.company-hq-link:hover { border-color: #e2b766; }
+.company-summary-metrics {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    justify-content: space-between;
+    gap: 20px 28px;
+    margin: 0;
+}
+.company-summary-metrics > div { display: block; min-width: 0; max-width: 260px; padding: 0; border: 0; }
+.company-summary-metrics > .is-minor { order: 1; }
+.company-summary-metrics dt { color: #c9c8c4; font-size: 13px; }
+.company-summary-metrics dd {
+    margin: 2px 0;
+    color: #f4ecdc;
+    font-size: 25px;
+    font-weight: 650;
+    line-height: 1.25;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.company-summary-metrics > .is-minor dd { font-size: 17px; }
+.company-summary-metrics small { display: block; color: #b9bcc4; font-size: 12.5px; line-height: 1.4; word-break: keep-all; }
+.company-summary-metrics dd.good { color: #7fd1a5; }
+.company-summary-metrics dd.warn { color: #f3b27f; }
+.company-summary-metrics dd.danger { color: #ff8a80; }
+
+/* 오늘의 결재 */
+.company-dilemma-banner,
+.company-desk-quickbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 20px;
+}
+.company-dilemma-banner { padding: 16px 22px; border-radius: 8px; background: var(--company-blue-soft); }
+.company-dilemma-banner-copy { display: flex; flex: 1 1 300px; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-width: 0; }
+.company-dilemma-chip { color: var(--shell-gold); font-size: 13px; font-weight: 600; }
+.company-dilemma-banner-copy strong { color: var(--company-text); font-size: 16px; font-weight: 650; }
+.company-dilemma-banner-copy small { color: var(--company-muted); font-size: 13px; }
+.company-dilemma-open-btn {
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 6px;
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
+    font-size: 14px;
+    font-weight: 650;
+}
+.company-desk-quickbar { padding: 2px 0; }
+.company-desk-quickbar-title strong { color: var(--company-text); font-size: 17px; font-weight: 650; }
+.company-desk-quickbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.company-desk-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 38px;
+    padding: 0 14px;
+    border: 1px solid var(--company-line);
+    border-radius: 6px;
+    background: none;
+    color: var(--company-muted);
+    font-size: 14px;
+    font-weight: 550;
+}
+.company-desk-pill span { color: inherit; }
+.company-desk-pill b { color: inherit; font-weight: 650; }
+.company-desk-pill.has-pending { color: var(--company-text); }
+.company-desk-pill.has-pending b { color: var(--shell-gold); }
+.company-desk-pill:hover { border-color: var(--shell-gold); }
+
+/* 승급 조건 */
+.company-growth-progress {
+    display: grid;
+    grid-template-columns: minmax(190px, 0.8fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(200px, 1fr);
+    gap: 16px 36px;
+    padding: 20px 0;
+    border-block: 1px solid var(--company-line);
+}
+.company-growth-progress > * { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.company-growth-progress > div { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+.company-growth-progress :is(span, small, p) { margin: 0; color: var(--company-muted); font-size: 13px; }
+.company-growth-progress header strong { color: var(--company-text); font: 700 22px/1.25 var(--shell-serif); letter-spacing: -0.03em; word-break: keep-all; }
+.company-growth-progress > div > span,
+.company-growth-progress > div > i { grid-column: 1 / -1; }
+.company-growth-progress > div > b { grid-column: 1 / -1; color: var(--company-text); font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.company-growth-progress i { height: 4px; margin: 3px 0; overflow: hidden; border-radius: 2px; background: var(--company-line); }
+.company-growth-progress i em { display: block; height: 100%; background: var(--shell-gold); }
+.company-growth-progress .company-inline-nav-btn {
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--shell-gold);
+    font-size: 13px;
+    font-weight: 600;
+}
+.company-growth-progress .company-inline-nav-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.company-growth-progress .company-growth-unlock { display: block; }
+.company-growth-unlock p { margin-top: 4px; color: var(--company-text); font-size: 14px; line-height: 1.5; word-break: keep-all; }
+
+/* 비서 기여도 */
+.company-secretary-strip { display: grid; gap: 12px; padding-bottom: 6px; }
+.company-sec-strip-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.company-sec-strip-head strong { color: var(--company-text); font-size: 17px; font-weight: 650; }
+.company-sec-strip-head strong.is-danger { color: var(--company-red); }
+.company-sec-residence-pill { color: var(--shell-gold); font-size: 13px; font-weight: 600; }
+.company-sec-contrib-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 24px; }
+.company-sec-chip { display: grid; gap: 1px; min-width: 0; }
+.company-sec-chip b { color: var(--company-muted); font-size: 13px; font-weight: 450; }
+.company-sec-chip em { color: var(--company-green); font-size: 15px; font-style: normal; font-weight: 600; word-break: keep-all; }
+.company-sec-chip.is-unpaid em { color: var(--company-red); }
+
+/* 세 칸 작업대와 아래 기록 칸 */
+.view-company .company-panel { border: 0; border-radius: 8px; }
+.view-company .company-panel-head { padding: 12px 18px; }
+.view-company .company-panel-head h2 { font-size: 18px; font-weight: 650; }
+.view-company .company-preview-status { font-weight: 600; }
+.view-company .company-operation-group > header { min-height: 36px; padding: 0 18px; background: none; }
+.view-company .company-operation-row { min-height: 50px; padding: 7px 30px 7px 18px; font-size: 13px; }
+.view-company .company-operation-name strong { font-size: 14px; font-weight: 600; }
+.view-company :is(.company-operation-slots, .company-operation-result) { color: var(--company-text); font-weight: 600; }
+.view-company .company-operation-status { padding: 0; border: 0; background: none; }
+.view-company .company-operation-status b { font-size: 13px; font-weight: 500; }
+.view-company .company-operation-status.danger b { color: var(--company-red); }
+.view-company .company-operation-status.warn b { color: var(--company-orange); }
+.view-company .company-department-locked form button:disabled { border: 1px solid var(--company-line); background: none; color: var(--company-muted); opacity: 1; }
+.view-company .company-progress > i { height: 4px; border-radius: 2px; }
+.view-company .company-secretary-profile { padding: 0; border: 0; }
+.view-company .company-secretary-profile img { width: 100%; border: 0; border-radius: 0; }
+.view-company .company-secretary-bubble-top { flex-wrap: wrap; }
+.view-company :is(.company-secretary-bubble-badge, .company-secretary-bubble-next) { white-space: nowrap; }
+
+@media (max-width: 1500px) {
+    .view-company .company-operation-group.business-group :is(header, .company-operation-row) { grid-template-columns: minmax(118px, 1.35fr) 84px minmax(76px, 0.9fr) minmax(76px, 0.75fr) minmax(108px, 1.15fr) 72px; }
+}
+@media (max-width: 1180px) {
+    .company-summary-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .company-growth-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .company-bottom-grid { grid-template-columns: minmax(0, 1fr); height: auto; }
+    .company-bottom-grid > .company-panel { height: 340px; }
+}
+@media (max-width: 760px) {
+    .company-summary-band { gap: 22px; padding-top: 118px; }
+    .company-hq-photo { width: 100%; height: 250px; object-position: 50% 40%; }
+    .company-preparation-hero { min-height: 290px; }
+    .company-preparation-hero h2 { font-size: 38px; }
+    .view-company .company-investment-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :is(.company-summary-band, .company-preparation-hero)::before { background: linear-gradient(180deg, rgba(10, 15, 26, 0.1), rgba(10, 15, 26, 0.55) 120px, #0a0f1a 250px); }
+    .company-identity { grid-template-columns: minmax(0, 1fr); }
+    .company-name-row h2 { font-size: 38px; }
+    .company-hq-link { justify-self: start; }
+    .company-summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .company-summary-metrics dd { font-size: 19px; white-space: normal; overflow-wrap: anywhere; }
+    .company-summary-metrics > .is-minor dd { font-size: 16px; }
+    .company-dilemma-banner { padding: 14px 16px; }
+    .company-dilemma-open-btn { width: 100%; }
+    .company-desk-quickbar-actions { width: 100%; }
+    .company-desk-pill { flex: 1 1 auto; justify-content: space-between; }
+    .company-growth-progress { grid-template-columns: minmax(0, 1fr); }
+    /* 조직표: 이름과 상태, 성과와 가동률만 두 줄로. 팀장·인력·슬롯은 눌러서 여는 상세에 있다. */
+    .view-company .company-operations-panel { overflow: visible; }
+    .view-company .company-operation-group > header { display: none; }
+    .view-company .company-operation-group :is(.company-operation-row, .company-operation-row.company-executive-row) {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 12px;
+        padding: 11px 34px 11px 16px;
+    }
+    .view-company .company-operation-row > :not(.company-operation-name, .company-operation-status, .company-operation-result, .company-progress, form) { display: none; }
+    .view-company .company-operation-row > .company-operation-status { justify-self: end; }
+    .view-company .company-operation-row > .company-progress { width: 110px; }
+    .company-sec-contrib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    /* 기록 목록: 제목이나 분기를 첫 줄에 온전히, 나머지는 둘째 줄에 둔다. */
+    .company-bottom-grid > .company-panel { display: flex; flex-direction: column; height: auto; }
+    .company-bottom-grid .company-report-pane { flex: none; }
+    .company-bottom-grid > .company-panel .company-scroll-list { flex: none; max-height: 340px; }
+    .company-bottom-grid .company-table-head { display: none; }
+    .company-bottom-grid .company-table-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; height: auto; padding: 10px 30px 10px 16px; }
+    .company-bottom-grid .company-table-row > strong { order: -1; flex: 0 0 100%; white-space: normal; }
+    .company-bottom-grid .report-columns > span:nth-of-type(1)::before { content: "영업손익 "; font-weight: 400; }
+    .company-bottom-grid .report-columns > span:nth-of-type(2)::before { content: "현금증감 "; font-weight: 400; }
+    .company-bottom-grid .company-table-row > b { flex: 0 0 100%; white-space: normal; }
+}

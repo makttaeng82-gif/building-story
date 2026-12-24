@@ -6,6 +6,7 @@
       th:if="${companyPreparation != null}"
       th:attr="data-personal-cash=${companyPreparation.personalCash},data-minimum-investment=${companyPreparation.minimumInvestment},data-training-cost=${companyPreparation.secretaryTrainingCost},data-monthly-fixed-cost=${companyPreparation.estimatedMonthlyFixedCost},data-development-monthly-cost=${companyPreparation.estimatedDevelopmentMonthlyCost},data-development-months=${companyPreparation.developmentMonths}">
     <section class="company-preparation-hero">
+        <img class="company-hq-photo" src="/assets/hq/hq-lv1.png" alt="">
         <div>
             <h2>AI 기업 설립 준비</h2>
             <p>개인 자금을 법인 자금으로 출자해 비상장 IT 기업과 인공지능 AI 플랫폼을 시작합니다.</p>
@@ -91,11 +92,12 @@
 
 <main class="company-establishment-complete" th:if="${playerCompany != null and !playerCompany.tutorialStage.operational}">
     <section class="company-preparation-hero">
+        <img class="company-hq-photo" th:src="${companyHeadquarters.imagePath}" alt="">
         <div>
             <h2 th:text="${playerCompany.companyName}">회사명</h2>
             <p th:text="${playerCompany.serviceName} + '의 최초 상용화를 준비합니다.'">서비스 상용화 준비</p>
+            <span class="company-stage">법인 설립 완료</span>
         </div>
-        <span class="company-development-badge complete">법인 설립 완료</span>
     </section>
     <section class="company-establishment-grid">
         <article class="company-panel company-legal-summary">
@@ -238,6 +240,7 @@
         </form>
     </section>
     <section class="company-summary-band" aria-label="법인 요약">
+        <img class="company-hq-photo" th:src="${companyHeadquarters.imagePath}" alt="">
         <header class="company-identity">
             <div class="company-name-row">
                 <h2 th:text="${companyDashboard.identity.companyName}">회사명</h2>
@@ -249,15 +252,13 @@
                 <span th:text="${companyDashboard.identity.foundedText}">설립기간</span>
                 <i aria-hidden="true"></i>
                 <span th:text="'본사 ' + ${companyDashboard.identity.headquarters}">본사</span>
-                <th:block th:if="${companyGlobalExpansion != null}">
-                    <i aria-hidden="true"></i>
-                    <a class="company-inline-hq-link" href="/main?view=headquarters"
-                       th:text="'🏢 사옥·해외 ' + ${companyGlobalExpansion.openedCount} + '/' + ${companyGlobalExpansion.maxCount} + ' 관리 →'">사옥 관리</a>
-                </th:block>
             </p>
+            <a class="company-hq-link" href="/main?view=headquarters" th:if="${companyGlobalExpansion != null}"
+               th:text="${companyHeadquarters.displayName} + ' · 해외 ' + ${companyGlobalExpansion.openedCount} + '/' + ${companyGlobalExpansion.maxCount} + ' 관리'">사옥 관리</a>
         </header>
         <dl class="company-summary-metrics">
-            <div th:each="metric : ${companyDashboard.summaryMetrics}">
+            <div th:each="metric : ${companyDashboard.summaryMetrics}"
+                 th:classappend="${#strings.listSplit('전체인력,AI 벤치마크,기술부채', ',').contains(metric.label)} ? 'is-minor'">
                 <dt th:text="${metric.label}">지표</dt>
                 <dd th:classappend="${metric.tone}" th:attr="data-company-metric-label=${metric.label}" th:text="${metric.value}" th:title="${metric.value}">값</dd>
                 <small th:classappend="${metric.tone}" th:text="${metric.note}" th:title="${metric.note}">설명</small>
@@ -266,6 +267,43 @@
     </section>
 
     <th:block th:replace="~{fragments/company-guidance :: card}"></th:block>
+
+    <section class="company-dilemma-banner"
+             th:if="${companyDilemma != null}"
+             th:with="dilemma=${companyDilemma}">
+        <div class="company-dilemma-banner-copy">
+            <span class="company-dilemma-chip" th:text="'CEO 결재 · ' + ${dilemma.category}">CEO 결재</span>
+            <strong th:text="${dilemma.title}">경영 딜레마 안건</strong>
+            <small th:text="${dilemma.deadlineText}">기한</small>
+        </div>
+        <button type="button" class="company-dilemma-open-btn" data-company-dilemma-open>결재 안건 열기</button>
+    </section>
+
+    <section class="company-desk-quickbar" th:if="${companyDeskCounts != null}">
+        <div class="company-desk-quickbar-title">
+            <strong>오늘의 결재 데스크</strong>
+        </div>
+        <div class="company-desk-quickbar-actions">
+            <button type="button" class="company-desk-pill"
+                    th:classappend="${companyDeskCounts.issues > 0} ? ' has-pending' : ''"
+                    data-company-desk-open="issues">
+                <span>실시간 시장 이슈</span>
+                <b th:text="${companyDeskCounts.issues}">0</b>
+            </button>
+            <button type="button" class="company-desk-pill"
+                    th:classappend="${companyDeskCounts.conflict > 0} ? ' has-pending' : ''"
+                    data-company-desk-open="conflict">
+                <span>부서 의견 충돌</span>
+                <b th:text="${companyDeskCounts.conflict}">0</b>
+            </button>
+            <button type="button" class="company-desk-pill"
+                    th:classappend="${companyDeskCounts.actions > 0} ? ' has-pending' : ''"
+                    data-company-desk-open="actions">
+                <span>부서 고유업무</span>
+                <b th:text="${companyDeskCounts.actionDepts + '부서 · 후보 ' + companyDeskCounts.actions}">0</b>
+            </button>
+        </div>
+    </section>
 
     <section class="company-growth-progress" th:if="${companyGrowthProgress != null}" aria-label="기업 성장단계">
         <header>
@@ -299,11 +337,11 @@
              th:with="secOverview=${companySecretaryOverview}"
              th:classappend="${secOverview.unpaidCount > 0} ? ' has-unpaid'">
         <div class="company-sec-strip-head">
-            <strong th:if="${secOverview.unpaidCount == 0}">👩‍💼 임원 비서 실시간 기여도</strong>
+            <strong th:if="${secOverview.unpaidCount == 0}">임원 비서 실시간 기여도</strong>
             <strong th:if="${secOverview.unpaidCount > 0}" class="is-danger"
-                    th:text="'⚠️ 비서 급여 체불 (' + ${secOverview.unpaidCount} + '명) · 해당 비서 효과 중단, 역할별 불이익 적용'">비서 급여 체불 경고</strong>
+                    th:text="'비서 급여 체불 (' + ${secOverview.unpaidCount} + '명) · 해당 비서 효과 중단, 역할별 불이익 적용'">비서 급여 체불 경고</strong>
             <span class="company-sec-residence-pill" th:if="${secOverview.chiefResidenceActive && secOverview.chiefResidenceBonusPercent > 0}">
-                👑 서울 사택 특전 적용 중 (총괄 효율 +5%)
+                서울 사택 특전 적용 중 (총괄 효율 +5%)
             </span>
         </div>
         <div class="company-sec-contrib-grid">
@@ -311,43 +349,6 @@
                 <b th:text="${item.role} + ' · ' + ${item.name} + ' Lv.' + ${item.level}">역할</b>
                 <em th:text="${item.effectText}">효과</em>
             </span>
-        </div>
-    </section>
-
-    <section class="company-dilemma-banner"
-             th:if="${companyDilemma != null}"
-             th:with="dilemma=${companyDilemma}">
-        <div class="company-dilemma-banner-copy">
-            <span class="company-dilemma-chip" th:text="'CEO 결재 · ' + ${dilemma.category}">CEO 결재</span>
-            <strong th:text="${dilemma.title}">경영 딜레마 안건</strong>
-            <small th:text="${dilemma.deadlineText}">기한</small>
-        </div>
-        <button type="button" class="company-dilemma-open-btn" data-company-dilemma-open>결재 안건 열기</button>
-    </section>
-
-    <section class="company-desk-quickbar" th:if="${companyDeskCounts != null}">
-        <div class="company-desk-quickbar-title">
-            <strong>오늘의 결재 데스크</strong>
-        </div>
-        <div class="company-desk-quickbar-actions">
-            <button type="button" class="company-desk-pill"
-                    th:classappend="${companyDeskCounts.issues > 0} ? ' has-pending' : ''"
-                    data-company-desk-open="issues">
-                <span>⚡ 실시간 시장 이슈</span>
-                <b th:text="${companyDeskCounts.issues}">0</b>
-            </button>
-            <button type="button" class="company-desk-pill"
-                    th:classappend="${companyDeskCounts.conflict > 0} ? ' has-pending' : ''"
-                    data-company-desk-open="conflict">
-                <span>⚖️ 부서 의견 충돌</span>
-                <b th:text="${companyDeskCounts.conflict}">0</b>
-            </button>
-            <button type="button" class="company-desk-pill"
-                    th:classappend="${companyDeskCounts.actions > 0} ? ' has-pending' : ''"
-                    data-company-desk-open="actions">
-                <span>📋 부서 고유업무</span>
-                <b th:text="${companyDeskCounts.actionDepts + '부서 · 후보 ' + companyDeskCounts.actions}">0</b>
-            </button>
         </div>
     </section>
 
@@ -412,7 +413,7 @@
                     </section>
                     <section class="company-executive-company-profile" th:with="profile=${companyExecutiveOffice.companyProfile}">
                         <header>
-                            <div><span>CORPORATE &amp; STOCK</span><strong>회사·주식 현황</strong></div>
+                            <div><strong>회사·주식 현황</strong></div>
                             <em th:classappend="${profile.listed ? ' good' : ' muted'}" th:text="${profile.listingStatus}">상장 전</em>
                         </header>
                         <dl>
@@ -561,7 +562,7 @@
                         <div class="company-branch-chips" th:if="${!companyGlobalExpansion.openedNames.isEmpty()}">
                             <span th:each="city : ${companyGlobalExpansion.openedNames}" th:text="${city}">도쿄 지사</span>
                         </div>
-                        <a class="company-hq-jump-link" href="/main?view=headquarters">🏢 사옥 탭에서 본사 증축 · 해외지사 협상/건설 관리 →</a>
+                        <a class="company-hq-jump-link" href="/main?view=headquarters">사옥 탭에서 본사 증축 · 해외지사 협상/건설 관리 →</a>
                     </section>
                 </div>
                 <div class="company-exec-tab-group" data-company-detail-section="인력·지시">
@@ -948,7 +949,7 @@
                                 <button type="submit"
                                         th:disabled="${playerCompany.operationsSuspended || !companyOrganization.automaticHiringAvailable}"
                                         th:title="${!companyOrganization.automaticHiringAvailable ? '채용·급여 시스템 이상 구축 후 활성화' : ''}"
-                                        th:text="${companyOrganization.automaticHiringEnabled ? '자동채용 중지' : (companyOrganization.automaticHiringAvailable ? '자동채용 사용' : '🔒 자동채용 (시스템 필요)')}">
+                                        th:text="${companyOrganization.automaticHiringEnabled ? '자동채용 중지' : (companyOrganization.automaticHiringAvailable ? '자동채용 사용' : '자동채용 (시스템 필요)')}">
                                     자동채용 사용
                                 </button>
                             </form>
@@ -959,7 +960,7 @@
                                 <button class="secondary" type="submit"
                                         th:disabled="${!companyOrganization.nextAvailable}"
                                         th:title="${!companyOrganization.nextAvailable ? companyOrganization.nextRequirement : ''}"
-                                        th:text="${companyOrganization.upgradeInProgress ? '구축 진행 중' : (companyOrganization.nextAvailable ? companyOrganization.nextName + ' 구축' : '🔒 ' + companyOrganization.nextName)}">
+                                        th:text="${companyOrganization.upgradeInProgress ? '구축 진행 중' : (companyOrganization.nextAvailable ? companyOrganization.nextName + ' 구축' : '' + companyOrganization.nextName)}">
                                     다음 단계 구축
                                 </button>
                             </form>
@@ -1738,7 +1739,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                             </div>
                             <p>즉시 적용되고 30게임일 후 만료됩니다. 활성 중에는 추가 구매할 수 없습니다.</p>
                         </section>
-<details class="company-infra-compare" th:if="${companyInfrastructure.capacityAlternatives != null and !companyInfrastructure.capacityAlternatives.isEmpty()}"><summary>📊 증설 대안별 3개월 비용·실효 비교</summary><div class="company-infra-compare-list"><article th:each="alt : ${companyInfrastructure.capacityAlternatives}" th:classappend="${alt.recommended} ? ' is-recommended' : ''"><div><strong th:text="${alt.label}">대안</strong><span class="company-badge" th:if="${alt.recommended}">추천</span><small th:text="${alt.note}">메모</small></div><div class="company-infra-compare-meta"><b th:text="${alt.threeMonthCost}">비용</b><em th:text="${alt.effectiveGain}">실효</em><button type="button" class="company-inline-link-btn" th:attr="data-company-executive-command-target=${alt.actionTarget}">이동→</button></div></article></div></details>
+<details class="company-infra-compare" th:if="${companyInfrastructure.capacityAlternatives != null and !companyInfrastructure.capacityAlternatives.isEmpty()}"><summary>증설 대안별 3개월 비용·실효 비교</summary><div class="company-infra-compare-list"><article th:each="alt : ${companyInfrastructure.capacityAlternatives}" th:classappend="${alt.recommended} ? ' is-recommended' : ''"><div><strong th:text="${alt.label}">대안</strong><span class="company-badge" th:if="${alt.recommended}">추천</span><small th:text="${alt.note}">메모</small></div><div class="company-infra-compare-meta"><b th:text="${alt.threeMonthCost}">비용</b><em th:text="${alt.effectiveGain}">실효</em><button type="button" class="company-inline-link-btn" th:attr="data-company-executive-command-target=${alt.actionTarget}">이동→</button></div></article></div></details>
                         <section class="company-compute-construction" th:if="${companyInfrastructure.construction != null}">
                             <header><strong th:text="${companyInfrastructure.construction.name}">연산망 공사</strong><b th:text="${companyInfrastructure.construction.progress}">0 / 0개월</b></header>
                             <p><span th:style="'width:min(' + ${companyInfrastructure.construction.progressPercent} + '%, 100%)'"></span></p>
@@ -1936,7 +1937,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                          th:if="${companySecretaryReply != null and companySecretaryReply.secretaryKey == talk.secretaryKey}"
                          th:classappend="${!companySecretaryReply.succeeded} ? ' is-warn' : ''">
                         <div class="company-secretary-reply-head"
-                             th:text="${companySecretaryReply.succeeded ? '✅ 결재 완료 · 전략 대화 반영' : '⚠️ 확인 필요'}">✅ 결재 완료</div>
+                             th:text="${companySecretaryReply.succeeded ? '결재 완료 · 전략 대화 반영' : '확인 필요'}">결재 완료</div>
                         <p th:text="${companySecretaryReply.message}">전략 대화 결과</p>
                     </div>
                     <small class="company-control-note" th:unless="${talk.canTalk}">최근 전략 대화를 마쳤습니다. 마지막 대화로부터 2개월 뒤 새 질문이 도착합니다.</small>
@@ -1999,7 +2000,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                              th:if="${companySecretaryReply != null and companySecretaryReply.secretaryKey == talk.secretaryKey}"
                              th:classappend="${!companySecretaryReply.succeeded} ? ' is-warn' : ''">
                             <div class="company-secretary-reply-head"
-                                 th:text="${companySecretaryReply.succeeded ? '✅ 결재 완료 · 전략 대화 반영' : '⚠️ 확인 필요'}">✅ 결재 완료</div>
+                                 th:text="${companySecretaryReply.succeeded ? '결재 완료 · 전략 대화 반영' : '확인 필요'}">결재 완료</div>
                             <p th:text="${companySecretaryReply.message}">전략 대화 결과</p>
                         </div>
                         <small class="company-control-note" th:unless="${talk.canTalk}">최근 전략 대화를 마쳤습니다. 마지막 대화로부터 2개월 뒤 새 질문이 도착합니다.</small>
@@ -2200,7 +2201,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                     <small class="company-agm-theme-sub" th:text="${companyAgm.themeSubtitle}">주제 설명</small>
                 </div>
                 <div class="company-agm-head-right">
-                    <span class="company-agm-mood-pill" data-agm-mood-pill>🙂 가결권</span>
+                    <span class="company-agm-mood-pill" data-agm-mood-pill>가결권</span>
                     <button type="button" class="company-dilemma-close-btn" data-company-agm-close>닫기</button>
                 </div>
             </header>
@@ -2295,15 +2296,15 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
             </header>
             <div class="company-wire-tabs" data-company-desk-tabs role="tablist" aria-label="결재 데스크 분류">
                 <button type="button" role="tab" class="active" aria-selected="true" data-company-desk-tab="issues">
-                    ⚡ 실시간 시장 이슈
+                    실시간 시장 이슈
                     <span class="company-tab-badge" th:if="${companyDeskCounts.issues > 0}" th:text="${companyDeskCounts.issues}">0</span>
                 </button>
                 <button type="button" role="tab" aria-selected="false" data-company-desk-tab="conflict">
-                    ⚖️ 부서 간 의견 충돌
+                    부서 간 의견 충돌
                     <span class="company-tab-badge" th:if="${companyDeskCounts.conflict > 0}" th:text="${companyDeskCounts.conflict}">0</span>
                 </button>
                 <button type="button" role="tab" aria-selected="false" data-company-desk-tab="actions">
-                    📋 전 부서 월간 고유업무
+                    전 부서 월간 고유업무
                     <span class="company-tab-badge" th:if="${companyDeskCounts.actionDepts > 0}" th:text="${companyDeskCounts.actionDepts + '부서 / 후보 ' + companyDeskCounts.actions}">0</span>
                 </button>
             </div>
@@ -2328,7 +2329,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                            data-company-confirm=${ev.eventTitle + ' 이슈에 [' + ev.actionTitle + '] 전략 대응을 실행합니다. (' + ev.effectSummary + ')'}">
                                 <button type="submit" class="company-external-event-btn">긴급 대응 실행</button>
                             </form>
-                            <span class="company-external-event-done" th:if="${ev.responded}">✔ 대응 완료</span>
+                            <span class="company-external-event-done" th:if="${ev.responded}">대응 완료</span>
                             <span class="company-external-event-blocked" th:if="${!ev.available and !ev.responded}" th:text="${ev.statusText}">실행 불가</span>
                         </article>
                     </div>
@@ -2351,7 +2352,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                 </button>
                             </form>
                         </div>
-                        <small class="company-control-note" th:unless="${companyBoardDigest.mediation.available}">✔ 이번 달 경영회의 부서 갈등 중재를 마쳤습니다.</small>
+                        <small class="company-control-note" th:unless="${companyBoardDigest.mediation.available}">이번 달 경영회의 부서 갈등 중재를 마쳤습니다.</small>
                     </div>
                     <p class="company-list-empty" th:if="${companyBoardDigest == null or companyBoardDigest.mediation == null}">현재 접수된 부서 간 의견 충돌이 없습니다.</p>
                 </div>

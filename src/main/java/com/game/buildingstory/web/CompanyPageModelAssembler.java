@@ -314,6 +314,7 @@ public class CompanyPageModelAssembler {
                 operational ? buildMilestones(company, hasEverMadeProfit, ipoOverview) : List.of());
         model.addAttribute("companySeriesFunding",
                 operational ? companyFinanceService.seriesFundingView(company) : null);
+        model.addAttribute("companyHeadquarters", companyHeadquartersService.headquartersTier(company));
         model.addAttribute("companyGlobalExpansion",
                 operational ? companyHeadquartersService.globalExpansionSummaryView(company) : null);
         model.addAttribute("companyAgm",
@@ -489,17 +490,17 @@ public class CompanyPageModelAssembler {
                         + moneyText.format(autoSafetyCash) + ") 초과 시 월간 고유업무를 전사 월 최대 2건 자동 집행합니다.";
                 autoSummaryTone = "muted";
             } else if (!autoCashReady) {
-                autoSummaryText = "⏸️ 자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 · 안전 현금선 "
+                autoSummaryText = "자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 · 안전 현금선 "
                         + moneyText.format(autoSafetyCash) + " 미달(부족 " + moneyText.format(autoCashShortfall)
                         + ") → 이번 정산 자율 보류 예정 · 급한 업무는 아래에서 수동 실행하세요.";
                 autoSummaryTone = "warn";
             } else if (autoScheduledKeys.isEmpty()) {
-                autoSummaryText = "🤖 자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 · 안전 현금선 충족("
+                autoSummaryText = "자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 · 안전 현금선 충족("
                         + moneyText.format(company.getCorporateCash()) + " / " + moneyText.format(autoSafetyCash)
                         + ") · 자율 ON 부서의 이번 달 고유업무가 모두 완료되었거나 상한에 도달했습니다.";
                 autoSummaryTone = "good";
             } else {
-                autoSummaryText = "🤖 자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 (전사 월 최대 2건) · 안전 현금선 충족("
+                autoSummaryText = "자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 (전사 월 최대 2건) · 안전 현금선 충족("
                         + moneyText.format(company.getCorporateCash()) + " / " + moneyText.format(autoSafetyCash)
                         + ") · 이번 정산 자동 집행 예정: " + scheduledLabel + " (수동 선행도 가능)";
                 autoSummaryTone = "good";
@@ -533,7 +534,7 @@ public class CompanyPageModelAssembler {
                                 statusTag = "⏸️ 자율 보류(현금선 미달) · 수동 가능";
                                 statusTone = "is-auto-hold";
                             } else if (isScheduledAuto) {
-                                statusTag = "🤖 매월 1일 자동 실행 예정 · 수동 가능";
+                                statusTag = "매월 1일 자동 실행 예정 · 수동 가능";
                                 statusTone = "is-auto-ready";
                             } else {
                                 statusTag = "⏸️ 자율 대기(월 2건 한도) · 수동 가능";
@@ -1952,12 +1953,12 @@ public class CompanyPageModelAssembler {
                             long netDelta = contract.getMonthlyFee() - estMaint - displacedMrr;
                             String netSign = netDelta >= 0L ? "+" : "-";
                             capacityWarning = String.format(
-                                    "⚠️ 연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d) · 기존 유료 약 %,d명(MRR -%s) 잠식 → 예상 월 순증익 %s%s",
+                                    "연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d) · 기존 유료 약 %,d명(MRR -%s) 잠식 → 예상 월 순증익 %s%s",
                                     contractDemand, freeCap, shortfall, displaced,
                                     moneyText.format(displacedMrr), netSign, moneyText.format(Math.abs(netDelta)));
                         } else {
                             capacityWarning = String.format(
-                                    "⚠️ 연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d)",
+                                    "연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d)",
                                     contractDemand, freeCap, shortfall);
                         }
                     }

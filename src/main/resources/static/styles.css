@@ -4960,60 +4960,6 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     color: var(--shell-gold);
     font-weight: 800;
 }
-.company-secretary-strip {
-    margin: 0 0 14px;
-    padding: 12px 14px;
-    border: 1px solid rgba(216, 166, 76, 0.38);
-    border-radius: 12px;
-    background: var(--flow-panel, rgba(24, 28, 36, 0.85));
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-.company-secretary-strip.has-unpaid {
-    border-color: rgba(239, 68, 68, 0.68);
-    background: rgba(239, 68, 68, 0.09);
-}
-.company-sec-strip-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    font-size: 13px;
-}
-.company-sec-strip-head strong.is-danger { color: #ef4444; }
-.company-sec-residence-pill {
-    padding: 2px 9px;
-    border-radius: 999px;
-    background: rgba(216, 166, 76, 0.2);
-    border: 1px solid rgba(216, 166, 76, 0.55);
-    color: var(--shell-gold);
-    font-size: 11px;
-    font-weight: 800;
-}
-.company-sec-contrib-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-}
-.company-sec-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border: 1px solid var(--flow-line, rgba(255, 255, 255, 0.12));
-    border-radius: 999px;
-    background: var(--flow-soft, rgba(255, 255, 255, 0.04));
-    font-size: 11.5px;
-}
-.company-sec-chip b { color: var(--flow-ink, #f1f5f9); font-weight: 700; }
-.company-sec-chip em { font-style: normal; font-weight: 800; color: #10b981; }
-.company-sec-chip.is-unpaid {
-    border-color: rgba(239, 68, 68, 0.55);
-    background: rgba(239, 68, 68, 0.14);
-}
-.company-sec-chip.is-unpaid em { color: #ef4444; }
 
 /* ============================================================================
  * 포커싱 / 점프 대상 스포트라이트 하이라이트 펄스

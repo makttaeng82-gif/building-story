@@ -1,10 +1,8 @@
 /* 최근 월 정산 요약 바, 펼침 카드, 첫 정산 모달 및 상단 기업 탭 알림 점 */
 .cs-bar {
-    border: 1px solid var(--company-line-soft);
-    border-radius: 4px;
-    background: var(--company-surface-2);
+    border-top: 1px solid var(--company-line);
     color: var(--company-text);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.45;
     min-width: 0;
 }
@@ -13,8 +11,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
-    padding: 8px 10px;
+    gap: 4px 14px;
+    padding: 14px 0 0;
     cursor: pointer;
     list-style: none;
     min-width: 0;
@@ -44,26 +42,21 @@
 }
 
 .cs-kicker {
-    padding: 2px 7px;
-    border: 1px solid var(--company-line);
-    border-radius: 4px;
-    background: var(--company-surface);
-    color: var(--company-text);
-    font-size: 12px;
-    font-weight: 800;
+    color: var(--company-muted);
+    font-size: 14px;
     white-space: nowrap;
 }
 
 .cs-period {
-    font-size: 13px;
-    font-weight: 800;
+    font-size: 14px;
+    font-weight: 600;
     color: var(--company-text);
     white-space: nowrap;
 }
 
 .cs-headline {
-    font-size: 13px;
-    font-weight: 800;
+    font-size: 14px;
+    font-weight: 650;
     color: var(--company-text);
 }
 
@@ -76,28 +69,23 @@
 }
 
 .cs-lead {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--company-muted);
     min-width: 0;
     word-break: keep-all;
 }
 
 .cs-new {
-    padding: 2px 7px;
-    border: 1px solid var(--company-blue);
-    border-radius: 999px;
-    background: var(--company-blue-soft);
-    color: var(--company-text);
-    font-size: 12px;
-    font-weight: 800;
+    color: var(--shell-gold);
+    font-size: 13px;
+    font-weight: 600;
     white-space: nowrap;
 }
 
 .cs-body {
     display: grid;
     gap: 10px;
-    padding: 10px 12px 12px;
-    border-top: 1px solid var(--company-line-soft);
+    padding: 14px 0 0;
     min-width: 0;
 }
 

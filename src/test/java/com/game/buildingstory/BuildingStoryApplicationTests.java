@@ -3151,6 +3151,8 @@ class BuildingStoryApplicationTests {
 		gameService.completeStory(player.getId());
 		player.unlockStockContent();
 		player.markStockUnlockNoticeShown();
+		player.scheduleNoMonthlyMarketNews();
+		player.scheduleNoMonthlyStockNews();
 		player.resume();
 		stockService.ensureMarketInitialized(player);
 		int before = player.getElapsedDays();

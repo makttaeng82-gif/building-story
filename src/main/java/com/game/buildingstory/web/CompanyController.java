@@ -996,9 +996,9 @@ public class CompanyController {
             String msg = result.message();
             String tone = msg.contains("압도적 가결") ? "landslide" : (msg.contains("부결") ? "fail" : "pass");
             String stampText = switch (tone) {
-                case "landslide" -> "🎉 압도적 가결";
-                case "fail" -> "⚠️ 안건 부결";
-                default -> "✅ 주주총회 가결";
+                case "landslide" -> "압도적 가결";
+                case "fail" -> "안건 부결";
+                default -> "주주총회 가결";
             };
             String headline = switch (tone) {
                 case "landslide" -> "정기 주주총회 압도적 가결!";

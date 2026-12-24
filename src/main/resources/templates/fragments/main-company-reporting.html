@@ -38,7 +38,7 @@
             </div>
             <div class="company-table-head news-columns"><span>일자</span><span>분류</span><span>헤드라인</span><span>출처</span></div>
             <div class="company-scroll-list" data-company-news-list>
-                <button type="button" class="company-table-row company-information-row news-columns" th:each="item : ${companyNews}" th:classappend="${item.unread} ? ' unread' : ''" th:attr="data-company-news-open=${item.id},data-company-news-category=${item.category},data-company-read-url=@{/companies/news/{id}/read(id=${item.id})}"><span th:text="${item.dateText}">일자</span><span class="company-news-category" th:text="${item.category}">분류</span><strong><i class="company-new-mark" th:if="${item.unread}">NEW</i><span th:text="${item.title}">뉴스</span></strong><span th:text="${item.source}">출처</span></button>
+                <button type="button" class="company-table-row company-information-row news-columns" th:each="item : ${companyNews}" th:classappend="${item.unread} ? ' unread' : ''" th:attr="data-company-news-open=${item.id},data-company-news-category=${item.category},data-company-read-url=@{/companies/news/{id}/read(id=${item.id})}"><span th:text="${item.dateText}">일자</span><span class="company-news-category" th:text="${item.category}">분류</span><strong><i class="company-new-mark" th:if="${item.unread}" role="img" aria-label="읽지 않음"></i><span th:text="${item.title}">뉴스</span></strong><span th:text="${item.source}">출처</span></button>
                 <p class="company-list-empty" data-company-news-filter-empty hidden>선택한 분류에 해당하는 기업뉴스가 없습니다.</p>
                 <p class="company-list-empty" th:if="${companyNews.isEmpty()}">아직 발행된 기업뉴스가 없습니다.</p>
             </div>
@@ -67,14 +67,14 @@
                 </button>
             </div>
             <div class="company-report-pane" data-company-report-pane="reports">
-<details class="company-decision-retro" th:if="${companyDecisionRetro != null and !companyDecisionRetro.isEmpty()}"><summary>🧾 최근 경영 결정 결과 보고서 (<span th:text="${companyDecisionRetro.size()}">0</span>건)</summary><div class="company-decision-retro-list"><div class="company-decision-retro-row" th:each="r : ${companyDecisionRetro}"><span class="company-badge" th:text="${r.badge}">구분</span><strong th:text="${r.title}">항목</strong><small th:text="${r.outcome}">결과</small></div></div></details>
+<details class="company-decision-retro" th:if="${companyDecisionRetro != null and !companyDecisionRetro.isEmpty()}"><summary>최근 경영 결정 결과 보고서 (<span th:text="${companyDecisionRetro.size()}">0</span>건)</summary><div class="company-decision-retro-list"><div class="company-decision-retro-row" th:each="r : ${companyDecisionRetro}"><span class="company-badge" th:text="${r.badge}">구분</span><strong th:text="${r.title}">항목</strong><small th:text="${r.outcome}">결과</small></div></div></details>
                 <div class="company-table-head report-columns" data-company-report-list-anchor><span>분기</span><span>영업손익</span><span>현금증감</span><span>핵심원인</span></div>
                 <div class="company-scroll-list" data-company-report-list>
                     <button type="button" class="company-table-row company-information-row report-columns"
                             th:each="item : ${companyManagementReports}"
                             th:classappend="${item.unread} ? ' unread' : ''"
                             th:attr="data-company-report-open=${item.id},data-company-read-url=@{/companies/reports/{id}/read(id=${item.id})}">
-                        <strong><i class="company-new-mark" th:if="${item.unread}">NEW</i><span th:text="${item.period}">분기</span></strong>
+                        <strong><i class="company-new-mark" th:if="${item.unread}" role="img" aria-label="읽지 않음"></i><span th:text="${item.period}">분기</span></strong>
                         <span th:text="${item.operatingProfit}">영업손익</span>
                         <span th:text="${item.cashChange}">현금증감</span>
                         <b th:text="${item.cause}">핵심원인</b>

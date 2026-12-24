@@ -4672,7 +4672,7 @@ if (companyAgmModal) {
         }
         if (moodPill) {
             moodPill.className = `company-agm-mood-pill ${verdictClass}`;
-            moodPill.textContent = approval >= 75 ? "😊 압도적 우호" : (approval >= 50 ? "🙂 가결권" : "😠 부결 위기");
+            moodPill.textContent = approval >= 75 ? "압도적 우호" : (approval >= 50 ? "가결권" : "부결 위기");
         }
         if (costText) {
             costText.textContent = approval >= 50

@@ -1,7 +1,7 @@
-<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="launcher(available)">
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="launcher">
     <button type="button" class="asset-flow-open" aria-haspopup="dialog" aria-controls="asset-flow-dialog"
             data-shortcut-id="asset-flow" data-shortcut-label="자산 흐름" data-shortcut-default="Digit0"
-            th:disabled="${!available}" th:attr="data-report-url=${available ? '/asset-flow' : null}">
+            data-report-url="/asset-flow">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19h16M7 15v-4m5 4V5m5 10V8"></path>

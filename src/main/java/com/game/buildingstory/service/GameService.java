@@ -664,11 +664,6 @@ public class GameService {
         return buildingCatalog.all();
     }
 
-    @Transactional(readOnly = true)
-    public List<ReputationTier> reputationTiers() {
-        return reputationCatalog.all();
-    }
-
     public String reputationText(long amount) {
         return GameTextFormatter.reputationText(amount);
     }
@@ -694,11 +689,6 @@ public class GameService {
     @Transactional(readOnly = true)
     public List<GiftItemSpec> giftItems() {
         return shopService.giftItems();
-    }
-
-    @Transactional(readOnly = true)
-    public List<StockSpec> stockSpecs() {
-        return stockService.stocks();
     }
 
     @Transactional(readOnly = true)

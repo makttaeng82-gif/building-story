@@ -2,14 +2,10 @@
  * app-ui.js는 메인 화면 여러 곳에서 재사용하는 UI 상호작용을 모은 모듈이다.
  *
  * app.js가 게임 시간, 주식, 건물 선택처럼 화면별 기능을 담당한다면,
- * 이 파일은 확인 모달, 이미지 모달, 도움말 팝오버, 선물 수량 입력처럼
+ * 이 파일은 확인 모달, 도움말 팝오버, 선물 수량 입력처럼
  * 여러 화면 요소가 공통으로 쓰는 동작을 초기화한다.
  */
 export function setupUiInteractions({ syncGamePauseState }) {
-    const imageModal = document.querySelector("#imageModal");
-    const imageModalImg = document.querySelector("#imageModalImg");
-    const imageModalTitle = document.querySelector("#imageModalTitle");
-    const imageModalClose = document.querySelector("#imageModalClose");
     const secretaryListButton = document.querySelector("#secretaryListButton");
     const secretaryModal = document.querySelector("#secretaryModal");
     const secretaryModalClose = document.querySelector("#secretaryModalClose");
@@ -135,7 +131,6 @@ export function setupUiInteractions({ syncGamePauseState }) {
         });
     }
 
-    setupImageModal({ imageModal, imageModalImg, imageModalTitle, imageModalClose });
     setupHelpPopovers();
     setupSecretaryModal({
         secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState, setupConfirmForms, closeListGiftPopovers
@@ -338,40 +333,6 @@ function setupAuctionChat() {
         };
         window.setTimeout(reveal, 180);
     });
-}
-
-function setupImageModal({ imageModal, imageModalImg, imageModalTitle, imageModalClose }) {
-    // data-full-image가 붙은 버튼을 누르면 작은 카드 이미지를 큰 모달 이미지로 보여준다.
-    function closeImageModal() {
-        if (!imageModal || !imageModalImg) {
-            return;
-        }
-        imageModal.hidden = true;
-        imageModalImg.src = "";
-    }
-
-    document.querySelectorAll(".image-open-button[data-full-image]").forEach((button) => {
-        button.addEventListener("click", () => {
-            if (!imageModal || !imageModalImg || !imageModalTitle) {
-                return;
-            }
-            imageModalImg.src = button.dataset.fullImage;
-            imageModalTitle.textContent = button.dataset.imageTitle || "이미지";
-            imageModal.hidden = false;
-        });
-    });
-
-    if (imageModalClose) {
-        imageModalClose.addEventListener("click", closeImageModal);
-    }
-
-    if (imageModal) {
-        imageModal.addEventListener("click", (event) => {
-            if (event.target === imageModal) {
-                closeImageModal();
-            }
-        });
-    }
 }
 
 function setupHelpPopovers() {

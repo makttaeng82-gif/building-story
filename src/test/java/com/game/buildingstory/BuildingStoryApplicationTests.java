@@ -1085,9 +1085,6 @@ class BuildingStoryApplicationTests {
 				.doesNotContain("data-asset-flow-total", "data-asset-flow-unrealized");
 		assertThat(overviewHtml).contains("data-overview-needs-action=\"true\"",
 				"/buildings/" + newlyOccupied.getId() + "/sale-preview");
-		String infoHtml = mockMvc.perform(get("/info").session(session))
-				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-		assertThat(infoHtml).contains("data-shortcut-id=\"asset-flow\"").doesNotContain("data-report-url=\"/asset-flow\"");
 		mockMvc.perform(get("/asset-flow")).andExpect(status().isUnauthorized());
 		String report = mockMvc.perform(get("/asset-flow").session(session))
 				.andExpect(status().isOk()).andReturn().getResponse()
@@ -1263,37 +1260,6 @@ class BuildingStoryApplicationTests {
 				"대출 현황", "추가 대출 가능액", "월 이자", "개인 신용등급",
 				"대출 담보 원룸", "두 번째 대출 담보", "세 번째 대출 담보", "전액 상환",
 				"사치품", "품목당 1회 구매", "보유 비서에게 선물하면 호감도 경험치 상승");
-	}
-
-	@Test
-	void infoViewShowsCurrentGameGuides() throws Exception {
-		Player player = playerRepository.save(new Player("loan-info-render-test", "hash"));
-		gameService.completeStory(player.getId());
-		player = playerRepository.findById(player.getId()).orElseThrow();
-		player.unlockCompanyContent();
-		playerRepository.save(player);
-		MockHttpSession session = new MockHttpSession();
-		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
-
-		String html = mockMvc.perform(get("/info").session(session))
-				.andExpect(status().isOk())
-				.andReturn()
-				.getResponse()
-				.getContentAsString();
-
-		assertThat(html).contains(
-				"1년 1월 1일",
-				"대출 기본정보", "AAA(연 3.2% · LTV 70%)", "별도 조건 없이 24개월 갱신", "대출별로 독립 계산", "시세의 90%로 담보 건물 강제매각",
-				"부동산 기본정보", "시장가의 90%", "월세의 10%", "기본 입주확률 35%", "각 도시 화면에 처음 진입할 때 현금으로 1회 자동 지급",
-				"비서 기본정보와 목록", "영입 경로", "필요 평판", "초기 월급", "최대 월급", "숙련 효과", "호감도 효과",
-				"주식 기본정보와 용어", "종합지수", "경기국면", "β(베타)", "적정가치", "예상배당금", "평가손익",
-				"data-collapsible-key=\"info-loan\"", "data-collapsible-key=\"info-real-estate\"",
-				"data-collapsible-key=\"info-secretary\"", "data-collapsible-key=\"info-stock-guide\"",
-				"data-collapsible-key=\"info-company-guide\"", "성장단계와 기업가치", "개인 유상증자",
-				"href=\"/main?view=company\"", "기업 화면으로 이동", "설립과 최초 출시", "기업 화면 읽기", "대표실·총괄",
-				"직원 채용과 성장", "기업 비서", "총괄비서", "연산 인프라와 장애", "법인 거래원장",
-				"기업공개(IPO)", "준비비 120억원", "15%, 25%, 35%", "신규 회사채 금리 우대", "신용등급(AAA~BB)", "시리즈 A·B"
-		);
 	}
 
 	@Test

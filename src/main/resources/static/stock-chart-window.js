@@ -85,7 +85,7 @@ function setupChartWindow() {
             return;
         }
         document.documentElement.dataset.stockTheme = owner.document.documentElement.dataset.stockTheme || "dark";
-        const paused = body.classList.contains("game-paused") || body.dataset.viewMode === "info";
+        const paused = body.classList.contains("game-paused");
         status.textContent = paused ? "본 창 일시정지" : "본 창과 연동 중";
         const day = body.dataset.elapsedDays;
         const selectedStock = body.querySelector("[data-selected-stock-key]")?.dataset.selectedStockKey

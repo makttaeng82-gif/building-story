@@ -896,16 +896,6 @@ class CompanyPolishEnhancementsTests {
             assertThat(html).doesNotContain("새 메시지 도착");
         }
 
-        // 도움말 페이지 최신화 검증 (스마트폰 가이드, 시리즈 외부투자, 회사채 신용등급/부분상환, 구시대 문구 제거)
-        String infoHtml = mockMvc.perform(get("/info").session(sessionFor(fresh)))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        assertThat(infoHtml).contains("id=\"info-phone\"");
-        assertThat(infoHtml).contains("시리즈 A·B");
-        assertThat(infoHtml).contains("신용등급(AAA~BB)");
-        assertThat(infoHtml).doesNotContain("초기 IPO 범위에서는 제공하지 않습니다");
-        assertThat(infoHtml).doesNotContain("만기 전에는 원금 전액만 중도상환할 수 있습니다");
-
         // 시점별 비서 단체방 검증: 1명 미배치 → '미배치 비서', 1명 청주 배치 → '청주 담당', 2명 청주·대전 배치 → 양 도시 대화
         var phoneSvcCity = new com.game.buildingstory.service.CompanyPhoneService(moneyText);
         var secUnassigned = new com.game.buildingstory.domain.OwnedSecretary(fresh, "secretary-1", 1);

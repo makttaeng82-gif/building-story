@@ -401,12 +401,9 @@ class AuditV048RegressionTests {
 
         Player player = createCommittedPlayer("p3_info_check", false, false, 32_000_000L, 0L);
         MockHttpSession session = sessionFor(player);
-        String infoHtml = mockMvc.perform(get("/info").session(session))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        assertThat(infoHtml).contains("실무 교육");
-        assertThat(infoHtml).contains("월초 정산");
-        assertThat(infoHtml).contains("개인 고용");
+        mockMvc.perform(get("/info").session(session)).andExpect(status().isNotFound());
+        String helpJs = Files.readString(Path.of("src/main/resources/static/help-modal.js"));
+        assertThat(helpJs).contains("실무 교육", "법인 현금에서 매월 1일");
 
         String mainHtml = mockMvc.perform(get("/main").session(session))
                 .andExpect(status().isOk())

@@ -41,7 +41,6 @@ public class GameController {
      */
     private final GameService gameService;
     private final MainPageModelAssembler mainPageModelAssembler;
-    private final InfoPageModelAssembler infoPageModelAssembler;
     private final MonthlyAssetFlow monthlyAssetFlow;
     private final AchievementBook achievementBook;
     private final com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService;
@@ -55,7 +54,6 @@ public class GameController {
     public GameController(
             GameService gameService,
             MainPageModelAssembler mainPageModelAssembler,
-            InfoPageModelAssembler infoPageModelAssembler,
             MonthlyAssetFlow monthlyAssetFlow,
             AchievementBook achievementBook,
             com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService,
@@ -68,7 +66,6 @@ public class GameController {
     ) {
         this.gameService = gameService;
         this.mainPageModelAssembler = mainPageModelAssembler;
-        this.infoPageModelAssembler = infoPageModelAssembler;
         this.monthlyAssetFlow = monthlyAssetFlow;
         this.achievementBook = achievementBook;
         this.stockLimitOrderService = stockLimitOrderService;
@@ -320,20 +317,6 @@ public class GameController {
             AchievementActivity.mark(session);
             throw exception;
         }
-    }
-
-    @GetMapping("/info")
-    public String info(HttpSession session, Model model) {
-        Long playerId = currentPlayerId(session);
-        if (playerId == null) {
-            return "redirect:/login";
-        }
-        Player player = gameService.player(playerId);
-        if (!player.isStorySeen()) {
-            return "redirect:/story";
-        }
-        infoPageModelAssembler.addInfoPageAttributes(player, model);
-        return "info";
     }
 
     @GetMapping("/stocks")

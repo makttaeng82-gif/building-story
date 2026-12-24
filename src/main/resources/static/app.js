@@ -2065,7 +2065,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector(".ability-modal-backdrop:not([hidden])")
         || !!document.querySelector(".gift-select-popover:not([hidden])")
         || !!document.querySelector("[data-main-report][open]")
-        || !!document.querySelector("[data-shortcut-dialog][open], #imageModal:not([hidden])")
+        || !!document.querySelector("[data-shortcut-dialog][open]")
         || !!document.querySelector("[data-stock-account-dialog][open]")
         || !!document.querySelector("[data-stock-news-dialog][open]")
         || !!document.querySelector("[data-stock-dividend-dialog][open]")

@@ -54,9 +54,6 @@ class CharacterSettingsTests {
             assertThat(profile.hasPortrait()).isFalse();
         });
         mvc.perform(post("/story/complete").session(session));
-        mvc.perform(get("/info").session(session)).andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "src=\"" + catalog.find("secretary-1").orElseThrow().imagePath() + "\"")));
         var event = events.save(new GameEvent(player, "legacy_secretary_intro", "입주", "입주 안내",
                 "/assets/events/secretary-6-intro.png", "SECRETARY_TENANT_INTRO:secretary-6", "확인"));
         mvc.perform(get("/main").session(session)).andExpect(status().isOk())
@@ -95,13 +92,6 @@ class CharacterSettingsTests {
         mvc.perform(get("/main").session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("해봄 · 연구원")));
-
-        String help = mvc.perform(get("/info").session(session)).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(help).contains("도움말 검색", "data-shortcut-default=\"Digit9\"", "해봄", "연구원",
-                "src=\"/character-settings/portrait/secretary-1\"",
-                "data-full-image=\"/character-settings/portrait/secretary-1\"")
-                .doesNotContain(catalog.find("secretary-1").orElseThrow().imagePath());
         events.save(new GameEvent(player, "legacy_first_tenant", "첫 입주", "입주 안내",
                 "/assets/events/first-tenant.png", GameEventCatalog.EFFECT_FIRST_TENANT_MOVE_IN, "확인"));
         mvc.perform(get("/main").session(session)).andExpect(status().isOk())

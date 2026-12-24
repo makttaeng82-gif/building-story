@@ -143,7 +143,6 @@ public class CharacterSettingsController {
     private static String destination(String from) {
         return switch (from) {
             case "city", "stocks", "company" -> "/main?view=" + from;
-            case "info" -> "/info";
             default -> "/";
         };
     }

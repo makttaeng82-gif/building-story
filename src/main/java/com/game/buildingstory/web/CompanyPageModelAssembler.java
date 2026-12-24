@@ -1988,6 +1988,7 @@ public class CompanyPageModelAssembler {
         int orgLimit = companyWorkforceService.organizationLimit(company);
         int activeCoreCount = (int) coreEmployees.stream().filter(e -> !e.isResigned()).count();
         int globalQuickHireMax = Math.min(remainingMonthlyHires, remainingOrgSlots);
+        String hrHiringAdvice = companyWorkforceService.hrHiringAdvice(company);
         for (CompanyDepartment department : departments) {
             int maxApproved = companyWorkforceService.maximumApprovedHeadcount(
                     company, department, activeCoreCount, departments, orgLimit);
@@ -2006,7 +2007,9 @@ public class CompanyPageModelAssembler {
             if (remainingOrgSlots <= 0) {
                 unavailableReason = "전사 조직관리 한도(" + orgLimit + "명)에 도달했습니다. 인사조직팀에서 조직관리 시스템을 확장하세요.";
             } else if (remainingMonthlyHires <= 0) {
-                unavailableReason = "이번 달 채용 가능 한도를 모두 사용했습니다. 다음 월 정산 후 추가 채용할 수 있습니다.";
+                unavailableReason = companyWorkforceService.monthlyHireLimit(company) == 0 ? hrHiringAdvice
+                        : ("이번 달 채용 가능 한도를 모두 사용했습니다. 다음 월 정산 후 추가 채용할 수 있습니다. "
+                        + hrHiringAdvice).strip();
             } else if (deptQuickHireMax <= 0) {
                 unavailableReason = "해당 부서의 최대 승인 정원(" + maxApproved + "명)에 도달했습니다.";
             }

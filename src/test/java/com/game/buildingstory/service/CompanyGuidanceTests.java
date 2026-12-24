@@ -258,6 +258,26 @@ class CompanyGuidanceTests {
                 .anyMatch(item -> item.title().equals("조직관리 시스템 높이기"));
     }
 
+    /** 인사조직팀이 채용을 늦추면 무엇을 늘려야 하는지 말해 준다. */
+    @Test
+    void slowHiringNamesTheHrTeamWhenItIsTheLimit() {
+        ReflectionTestUtils.setField(company, "organizationSystem", CompanyOrganizationSystem.RECRUITING_PAYROLL);
+        fillCapacity(900_000L);
+        assertThat(capacityIssue(guide()).note()).doesNotContain("인사조직팀");
+
+        var hr = new CompanyDepartment(company, CompanyDepartmentType.HR_ORGANIZATION);
+        hr.assignFoundingWorkforce(5);
+        departmentRepository.saveAndFlush(hr);
+        int spare = workforceService.departmentLoad(company, CompanyDepartmentType.HR_ORGANIZATION).availableCapacity();
+        ReflectionTestUtils.setField(hr, "allocatedMajorWorkload", spare - 3);
+        assertThat(workforceService.remainingMonthlyHireLimit(company)).isEqualTo(3);
+        assertThat(capacityIssue(guide()).note()).contains("한 달에 3명까지만", "인사조직팀을 늘리면");
+
+        ReflectionTestUtils.setField(hr, "allocatedMajorWorkload", spare);
+        assertThat(capacityIssue(guide()).actions()).anyMatch(item -> item.title().equals("인사조직팀 늘리기")
+                && item.enabled() && item.target().equals("hr:org") && item.effectText().contains("옮기세요"));
+    }
+
     @Test
     void fullOrganizationPointsToTheOrganizationUpgrade() {
         fillCapacity(900_000L);

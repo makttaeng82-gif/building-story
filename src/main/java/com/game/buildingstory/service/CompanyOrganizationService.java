@@ -55,7 +55,8 @@ public class CompanyOrganizationService {
                 department.getApprovedHeadcount()
                         - department.getGeneralEmployeeCount()
                         - department.getPendingHireCount())).sum();
-        int monthlyHireLimit = current.monthlyHireLimit(workforceService.totalGeneralEmployees(company));
+        int monthlyHireLimit = workforceService.monthlyHireLimit(company);
+        String hrHiringAdvice = workforceService.hrHiringAdvice(company);
         return new CompanyOrganizationView(
                 current.getDisplayName(),
                 employeeLimit + "명",
@@ -68,7 +69,9 @@ public class CompanyOrganizationService {
                 current == CompanyOrganizationSystem.MANUAL
                         ? "조직관리 시스템 구축 후 사용 가능"
                         : company.isAutomaticHiringEnabled() ? "사용 중" : "중지",
-                current == CompanyOrganizationSystem.MANUAL
+                !hrHiringAdvice.isEmpty()
+                        ? hrHiringAdvice + " 시스템 한도는 월 " + workforceService.systemHireLimit(company) + "명입니다."
+                        : current == CompanyOrganizationSystem.MANUAL
                         ? "월 최대 " + monthlyHireLimit + "명"
                         : "일반인력 규모 비례 · 월 최대 " + monthlyHireLimit + "명",
                 company.isAutomaticHiringEnabled(),

@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [인사조직팀이 채용을 늦출 때 안내](hr-hiring-advice.md)
 - [v0.5.9 최종 밸런싱: 기업계약](contract-balance.md)
 - [사옥·도움말·각종 창·CEO 폰 새 디자인](ingame-premium-windows.md)
 - [별도 도움말 화면(/info) 삭제](remove-info-page.md)

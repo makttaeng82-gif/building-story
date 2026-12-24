@@ -421,6 +421,9 @@ class CompanyWorkforceServiceTests {
         workforceService.reserveMajorWork(company, CompanyDepartmentType.HR_ORGANIZATION, 35);
 
         assertThat(workforceService.remainingMonthlyHireLimit(company)).isEqualTo(5);
+        assertThat(workforceService.hrHiringAdvice(company)).contains("한 달에 5명까지만", "인사조직팀을 늘리면");
+        assertThat(organizationService.view(company).monthlyHireLimit()).isEqualTo("5명");
+        assertThat(organizationService.view(company).monthlyHireRule()).contains("인사조직팀을 늘리면", "시스템 한도는 월 10명");
     }
 
     @Test

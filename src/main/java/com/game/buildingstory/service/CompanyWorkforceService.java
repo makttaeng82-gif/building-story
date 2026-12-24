@@ -962,17 +962,36 @@ public class CompanyWorkforceService {
 
     @Transactional(readOnly = true)
     public int remainingMonthlyHireLimit(PlayerCompany company) {
-        var depts = cachedCompanyDepartments(company);
-        int pending = depts.stream()
+        int pending = cachedCompanyDepartments(company).stream()
                 .mapToInt(CompanyDepartment::getPendingHireCount)
                 .sum();
-        int organizationLimit = company.getOrganizationSystem().monthlyHireLimit(totalGeneralEmployees(company));
-        int processingLimit = depts.stream()
+        return Math.max(0, monthlyHireLimit(company) - pending);
+    }
+
+    /** 한 달에 실제로 뽑을 수 있는 인원. 조직관리 시스템 한도와 인사조직팀의 남는 처리능력 중 작은 쪽이다. */
+    public int monthlyHireLimit(PlayerCompany company) {
+        int systemLimit = systemHireLimit(company);
+        return cachedCompanyDepartments(company).stream()
                 .filter(d -> d.getDepartmentType() == CompanyDepartmentType.HR_ORGANIZATION)
                 .findFirst()
-                .map(department -> departmentLoad(company, department).availableCapacity())
-                .orElse(organizationLimit);
-        return Math.max(0, Math.min(organizationLimit, processingLimit) - pending);
+                .map(department -> Math.min(systemLimit, departmentLoad(company, department).availableCapacity()))
+                .orElse(systemLimit);
+    }
+
+    int systemHireLimit(PlayerCompany company) {
+        return company.getOrganizationSystem().monthlyHireLimit(totalGeneralEmployees(company));
+    }
+
+    /** 채용을 늦추는 것이 시스템 한도가 아니라 인사조직팀일 때, 무엇을 하면 되는지 알려 준다. 아니면 빈 문자열이다. */
+    @Transactional(readOnly = true)
+    public String hrHiringAdvice(PlayerCompany company) {
+        int limit = monthlyHireLimit(company);
+        if (limit >= systemHireLimit(company)) {
+            return "";
+        }
+        return limit == 0
+                ? "인사조직팀 업무가 꽉 차 아무도 뽑을 수 없습니다. 다른 부서 직원을 인사조직팀으로 옮기세요."
+                : "인사조직팀 일손이 모자라 한 달에 " + limit + "명까지만 뽑을 수 있습니다. 인사조직팀을 늘리면 더 빨리 뽑습니다.";
     }
 
     @Transactional(readOnly = true)

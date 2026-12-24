@@ -144,6 +144,7 @@ public class CompanyGuidanceService {
         if (infra.reserveCapacity() > 0) {
             note = (note + " 임시 예비용량은 " + infra.reserveRemainingDays() + "일 뒤 끝나므로 예상에서 뺐습니다.").strip();
         }
+        note = (note + " " + hire.hrAdvice()).strip();
         String tone = waiting ? shortNext ? "warn" : "good" : shortNext ? "danger" : "warn";
         List<Action> actions = infra.operationsBottlenecked() || operationsFirst
                 ? List.of(hire.action(), cloud.action()) : List.of(cloud.action(), hire.action());
@@ -202,10 +203,15 @@ public class CompanyGuidanceService {
                     "회사 인원 한도가 차서 더 채용할 수 없습니다. 인사조직팀에서 조직관리 시스템을 먼저 높여야 합니다.",
                     "인사조직 보기", true, "", "hr:org", "", Map.of()), reservedOperations);
         }
+        String hrAdvice = monthlyLimit <= maximum ? workforceService.hrHiringAdvice(company) : "";
+        if (maximum <= 0 && pending == 0 && !hrAdvice.isEmpty()) {
+            return new HireStep(new Action(ActionType.NAVIGATE, "인사조직팀 늘리기", "", "", "", hrAdvice,
+                    "인사조직 보기", true, "", "hr:org", "", Map.of()), reservedOperations, "");
+        }
         if (maximum <= 0) {
             String reason = monthlyLimit <= 0 ? (pending > 0 ? pending + "명 입사 예정 · " : "") + "이번 달 채용 한도를 모두 썼습니다"
                     : "채용비를 낼 법인 현금이 부족합니다";
-            return new HireStep(disabledHire(title, reason, "채용 승인"), reservedOperations);
+            return new HireStep(disabledHire(title, reason, "채용 승인"), reservedOperations, hrAdvice);
         }
         int count = smallestSufficientHire(company, maximum, targetCapacity);
         long nextOperations = infrastructureService.operationsCapacityAfterHiring(company, count);
@@ -221,7 +227,8 @@ public class CompanyGuidanceService {
                 "다음 정산에 입사 · 이용자는 그다음 정산부터 증가",
                 effect(reservedUsers, scale.users(Math.min(reservedTotal, nextOperations)), flow),
                 "채용 승인", true, "", "operations:workforce", "/companies/workforce/quick-hire",
-                Map.of("departmentType", type.name(), "count", String.valueOf(count))), nextOperations);
+                Map.of("departmentType", type.name(), "count", String.valueOf(count))), nextOperations,
+                nextOperations < targetCapacity ? hrAdvice : "");
     }
 
     private int smallestSufficientHire(PlayerCompany company, int maximum, long targetCapacity) {
@@ -260,7 +267,12 @@ public class CompanyGuidanceService {
     }
 
     private record CloudStep(Action action, long capacity) {}
-    private record HireStep(Action action, long capacity) {}
+    /** hrAdvice는 인사조직팀 때문에 필요한 만큼 뽑지 못할 때만 채운다. */
+    private record HireStep(Action action, long capacity, String hrAdvice) {
+        HireStep(Action action, long capacity) {
+            this(action, capacity, "");
+        }
+    }
 
     /** 처리용량과 이용자 수를 현재 요금제 구성 비율로 서로 바꾼다. */
     private final class UserScale {

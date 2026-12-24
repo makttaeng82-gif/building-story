@@ -42,6 +42,16 @@ class DailyGameOrchestratorTests {
         assertThat(result.notice()).isEqualTo("정산 알림");
     }
 
+    /** 경매로 하루가 끊긴 날에 실적만 먼저 공개되면 주가가 움직이기 전에 사 둘 수 있다. */
+    @Test
+    void earningsAreSettledAfterAuctionGateAndBeforePrices() {
+        int earnings = new DailyListedCompanyProcessor(null, null, null).order();
+
+        assertThat(earnings).isGreaterThan(new DailyAuctionGateProcessor(null).order());
+        assertThat(earnings).isLessThan(new DailyNpcCompanyListingProcessor(null).order());
+        assertThat(earnings).isLessThan(new DailyStockProcessor(null, null, null).order());
+    }
+
     private DailyGameProcessor processor(
             int order,
             List<Integer> executedOrders,

@@ -20,7 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 
-/** Runs fixed-seed, DB-free experiments against the production stock price formula. */
+/** Runs fixed-seed, DB-free experiments against the production stock price formula. 회사의 기세와 이어지는 사건은 재현하지 않는다. */
 public final class StockPriceLongTermSimulator {
     public static final int DEFAULT_SEEDS = 500;
     public static final int DEFAULT_YEARS = 10;
@@ -29,7 +29,6 @@ public final class StockPriceLongTermSimulator {
 
     private static final int UPDATE_DAYS = 5;
     private static final int UPDATES_PER_YEAR = 365 / UPDATE_DAYS;
-    private static final double TREND_EFFECT_PERCENT = 0.5;
     private static final int GAP_HISTOGRAM_STEP_BASIS_POINTS = 25;
     private static final int GAP_HISTOGRAM_MAX_BASIS_POINTS = 30_000;
     private static final int SHOCK_MAX_UPDATES = 146;
@@ -229,6 +228,7 @@ public final class StockPriceLongTermSimulator {
                     process.recordRegime(currentRegime);
                     process.settleIfDue(update);
                 }
+                news.publishDue(update, fundamentals, listedKeys);
                 double marketPercent = market.nextPulse() + news.marketEffectPercent();
                 for (StockState state : states) {
                     int listingUpdate = listingUpdates.getOrDefault(state.spec.key(), 0);
@@ -259,7 +259,7 @@ public final class StockPriceLongTermSimulator {
                             marketPercent * state.spec.beta(),
                             industryPercent,
                             news.companyEffectPercent(state.spec.key()),
-                            state.trendPercent(),
+                            0.0,
                             fundamental.consumeEarningsBasisPoints(),
                             state.spec.idiosyncraticVolatilityPercent(),
                             state.spec.riskType()
@@ -268,8 +268,8 @@ public final class StockPriceLongTermSimulator {
                     metrics.recordPoint(state.spec.riskType(), result, fairValue);
                 }
                 diagnostics.record(currentRegime, indexStates);
-                boolean regimeChanged = market.advance();
-                news.afterUpdate(update, regimeChanged, fundamentals, listedKeys);
+                market.advance();
+                news.afterUpdate();
             }
             for (StockState state : states) {
                 metrics.recordTerminal(
@@ -413,9 +413,6 @@ public final class StockPriceLongTermSimulator {
 
     private static final class StockState {
         private final StockSpec spec;
-        private final boolean[] recentDirections = new boolean[3];
-        private int directionCount;
-        private int directionCursor;
         private long price;
         private long peakPrice;
         private long startPrice;
@@ -430,27 +427,7 @@ public final class StockPriceLongTermSimulator {
             this.startPrice = price;
         }
 
-        private double trendPercent() {
-            int rising = 0;
-            for (int index = 0; index < directionCount; index++) {
-                if (recentDirections[index]) {
-                    rising++;
-                }
-            }
-            int falling = directionCount - rising;
-            if (rising >= 2) {
-                return TREND_EFFECT_PERCENT;
-            }
-            if (falling >= 2) {
-                return -TREND_EFFECT_PERCENT;
-            }
-            return 0.0;
-        }
-
         private void record(StockPriceModel.Result result) {
-            recentDirections[directionCursor] = result.close() > result.open();
-            directionCursor = (directionCursor + 1) % recentDirections.length;
-            directionCount = Math.min(recentDirections.length, directionCount + 1);
             lastReturn = result.close() / (double) price - 1.0;
             price = result.close();
             peakPrice = Math.max(peakPrice, price);
@@ -470,9 +447,9 @@ public final class StockPriceLongTermSimulator {
 
         private double nextPulse() {
             return switch (regime) {
-                case EXPANSION -> 0.25 + random.nextDouble(-0.50, 0.51);
-                case NEUTRAL -> 0.09 + random.nextDouble(-0.50, 0.51);
-                case RECESSION -> -0.25 + random.nextDouble(-0.70, 0.71);
+                case EXPANSION -> 0.30 + StockPriceModel.heavyTailed(random) * 0.65;
+                case NEUTRAL -> 0.14 + StockPriceModel.heavyTailed(random) * 0.65;
+                case RECESSION -> -0.20 + StockPriceModel.heavyTailed(random);
             };
         }
 
@@ -480,12 +457,11 @@ public final class StockPriceLongTermSimulator {
             return regime;
         }
 
-        private boolean advance() {
+        private void advance() {
             remainingUpdates--;
             if (remainingUpdates > 0) {
-                return false;
+                return;
             }
-            StockMarketRegime previous = regime;
             int roll = random.nextInt(100);
             regime = switch (regime) {
                 case EXPANSION -> roll < 55 ? StockMarketRegime.EXPANSION
@@ -496,7 +472,6 @@ public final class StockPriceLongTermSimulator {
                         : roll < 45 ? StockMarketRegime.NEUTRAL : StockMarketRegime.RECESSION;
             };
             remainingUpdates = duration();
-            return previous != regime;
         }
 
         private int duration() {

@@ -68,6 +68,7 @@ class PlayerCompanyStockDividendServiceTests {
 
         assertThat(dividendPerShare).isEqualTo(100L);
         assertThat(price.getClosePrice()).isEqualTo(900L);
-        assertThat(price.getOpenPrice()).isEqualTo(900L);
+        assertThat(price.getLowPrice()).isEqualTo(900L);
+        assertThat(price.getOpenPrice()).isEqualTo(1_000L);
     }
 }

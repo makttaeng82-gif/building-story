@@ -12,9 +12,8 @@ public record StockMarketNewsDefinition(
         int priceImpactBasisPoints,
         int durationRefreshes,
         int confirmationChancePercent,
-        boolean randomPublication,
         List<StockNewsVariant> variants
-) {
+) implements PricedStockNews {
     public StockMarketNewsDefinition {
         if (variants == null || variants.size() != 3) {
             throw new IllegalArgumentException("시장 뉴스는 기사 문구 3세트를 가져야 합니다.");

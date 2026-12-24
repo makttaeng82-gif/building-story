@@ -410,15 +410,15 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             }
             const dates = story.dividendUpdateDateText
                 ? `발표 ${story.publicationDateText} · 배당 확정 ${story.dividendUpdateDateText}` : story.dateText;
-            const meta = newsText("div", [story.categoryText, story.directionLabel, story.scopeText, dates, story.source]
+            const meta = newsText("div", [story.categoryText, story.scopeText, dates, story.source]
                 .filter(Boolean).join(" · "));
             meta.className = "stock-news-detail-meta";
             const summary = document.createElement("dl");
             summary.className = "stock-news-impact";
             [
-                ["결과", story.resultText],
-                ["주가 전망", story.priceOutlookText],
-                ["반영 상태", story.priceWindowText],
+                ["확인 상태", story.resultText],
+                ["결론 예정", story.pendingText],
+                ["주가 반영", story.priceWindowText],
                 ["재무 반영", story.financialEffectText]
             ].filter(([, value]) => value).forEach(([label, value]) => {
                 const row = document.createElement("div");
@@ -1016,14 +1016,14 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             signals.push({
                 label: `적정가 하단 (-${Math.max(1, pct)}%)`,
                 tone: "buy",
-                title: "실적 기반 적정가보다 저평가 구간입니다 · 매 5일봉마다 적정가 회귀 상승 압력이 작용합니다"
+                title: "최근 4분기 실적으로 계산한 적정가 범위보다 낮습니다. 최근 소식은 아직 담기지 않았을 수 있습니다."
             });
         } else if (fairHigh > 0 && lastClose > fairHigh) {
             const pct = Math.round(((lastClose - fairHigh) * 100) / fairHigh);
             signals.push({
                 label: `적정가 상단 (+${Math.max(1, pct)}%)`,
                 tone: "hot",
-                title: "실적 기반 적정가보다 고평가 구간입니다 · 매 5일봉마다 적정가 회귀 하락 압력이 작용합니다"
+                title: "최근 4분기 실적으로 계산한 적정가 범위보다 높습니다. 최근 소식은 아직 담기지 않았을 수 있습니다."
             });
         }
 

@@ -101,7 +101,7 @@
     display: grid;
     grid-template: "name change" auto "name cap" auto / minmax(0, 1fr) auto;
     align-content: center;
-    gap: 1px 8px;
+    gap: 1px 6px;
     width: 100%;
     min-width: 0;
     min-height: 60px;
@@ -121,18 +121,22 @@
 .view-stocks .stock-list-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .view-stocks .stock-list-name strong { min-width: 0; overflow: hidden; color: var(--stock-text); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .view-stocks .stock-list-title .stock-brand-mark { width: 24px; }
-.view-stocks .stock-list-name small { padding-left: 31px; color: var(--stock-muted); font-size: 12px; font-weight: 400; }
+.view-stocks .stock-list-name small { justify-content: flex-start; gap: 4px; padding-left: 31px; color: var(--stock-muted); font-size: 12px; font-weight: 400; }
 .view-stocks .stock-company-button > em { grid-area: change; align-self: end; font-size: 14px; font-style: normal; font-weight: 600; text-align: right; }
 .view-stocks .stock-company-button > b { grid-area: cap; color: var(--stock-muted); font-size: 12px; font-weight: 400; text-align: right; white-space: nowrap; }
 .view-stocks .stock-company-button > em.up { color: var(--stock-red); }
 .view-stocks .stock-company-button > em.down { color: var(--stock-down); }
 .view-stocks .stock-company-button > em.flat { color: var(--stock-muted); }
 
-/* 지금 반영 중인 뉴스 */
+/* 예수금이 모자랄 때 나오는 입금 버튼 */
+.view-stocks form .stock-account-open { border-color: var(--stock-line); background: transparent; color: var(--stock-accent); }
+
+/* 이 종목의 최근 소식 */
 .view-stocks .stock-active-news-strip { display: grid; border-top: 1px solid var(--stock-line-soft); }
 .view-stocks .stock-active-news-chip { display: flex; align-items: baseline; gap: 10px; width: 100%; min-width: 0; min-height: 0; padding: 9px 0; border: 0; border-bottom: 1px solid var(--stock-line-soft); border-radius: 0; background: none; box-shadow: none; color: var(--stock-text); font-size: 13px; text-align: left; cursor: pointer; }
 .view-stocks .stock-active-news-chip strong { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .view-stocks .stock-active-news-chip:hover strong { color: var(--stock-accent); }
+.view-stocks .stock-active-news-chip .stock-news-certainty-pill { flex: 0 0 auto; }
 .view-stocks .stock-active-news-chip em { margin-left: auto; color: var(--stock-muted); font-size: 13px; font-style: normal; white-space: nowrap; }
 
 /* 기업 상세: 선으로만 나눈다 */
@@ -260,10 +264,7 @@
 .view-stocks .stock-news-copy strong { display: -webkit-box; min-width: 0; overflow: hidden; color: var(--stock-text); font-size: 14px; font-weight: 500; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .view-stocks .stock-news-copy strong > span { margin-right: 6px; color: inherit; font-size: inherit; font-weight: inherit; }
 .view-stocks .stock-news-copy strong > .stock-news-new { font-size: 0; }
-.view-stocks .stock-news-copy strong > :is(.stock-news-dir-pill, .stock-news-certainty-pill) { font-size: 12px; font-weight: 600; }
-.view-stocks .stock-news-copy strong > .stock-news-dir-pill.up { color: var(--stock-red); }
-.view-stocks .stock-news-copy strong > .stock-news-dir-pill.down { color: var(--stock-down); }
-.view-stocks .stock-news-copy strong > .stock-news-dir-pill.flat { color: var(--stock-muted); }
+.view-stocks .stock-news-copy strong > .stock-news-certainty-pill { font-size: 12px; font-weight: 600; }
 .view-stocks .stock-news-copy strong > .stock-news-certainty-pill { color: var(--stock-muted); }
 .view-stocks .stock-news-new { display: inline-block; font-size: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--stock-accent); vertical-align: middle; }
 .view-stocks .stock-news-submeta { display: flex; flex-wrap: wrap; gap: 2px 10px; }

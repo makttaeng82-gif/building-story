@@ -450,14 +450,14 @@ class BuildingStoryApplicationTests {
 
 		assertThat(stockHtml).contains(
 				"1년 1월 1일",
-				"data-stock-market-overview", "상승 / 하락 / 보합", "시장이슈",
+				"data-stock-market-overview", "상승 / 하락 / 보합", "최근 시장 소식",
 				"stock-portfolio-toggle", "포트폴리오", "stock-brand-mark", "company-product-chips", "company-activity-summary", "기업 정보", "data-company-activity-open", "company-activity-dialog", "data-market-buy-limit",
-				"3조원", "실적 발표 D-", "모델 적정가", "시가총액", "내 지분", "중립",
+				"3조원", "실적 발표 D-", "적정가", "시가총액", "내 지분", "경기 지표", "data-stock-filter=\"signal\"",
 				"기업 개요", "한도윤", "최근 4분기", "재무·가치평가", "PER", "PBR",
 				"배당성향", "최근 주당배당", "예상 주당배당", "내 예상배당금", "stock-news-new", "NEW",
 				"주가 갱신", "stock-update-status", "공공 클라우드 전환 예산 확정",
 				"정부가 공공 정보시스템의 클라우드 전환 예산을 확정했다.",
-				"stock-news-active-pill", "수수료 0.3%", "stock-limit-count",
+				"stock-news-certainty-pill", "수수료 0.3%", "stock-limit-count",
 				"data-stock-chart", "data-chart-period=\"18\"", "data-chart-period=\"all\"",
 				"data-chart-toggle=\"events\"", "data-chart-toggle=\"fair\"",
 				"data-chart-toggle=\"index\"", "data-chart-toggle=\"average\"",
@@ -639,12 +639,12 @@ class BuildingStoryApplicationTests {
 				retiredDefinition, retiredDefinition.variants().getFirst(), player.getElapsedDays() + 5));
 		var article = stockNewsArticleRepository.saveAndFlush(
 				com.game.buildingstory.domain.StockNewsArticle.companyOutcomeFollowUp(player, original,
-						com.game.buildingstory.service.StockCompanyNewsOutcome.FINANCING_SECURED));
+						com.game.buildingstory.service.StockCompanyNewsOutcome.FINANCING_SECURED, -50));
 		MockHttpSession session = new MockHttpSession();
 		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
 		mockMvc.perform(get("/stocks/news/{id}", article.getId()).session(session)).andExpect(status().isOk())
 				.andExpect(jsonPath("$.resultText").value("자금 조달 확정"))
-				.andExpect(jsonPath("$.priceWindowText").value("다음 가격 갱신부터 반영"))
+				.andExpect(jsonPath("$.priceWindowText").value("다음 봉에 반영"))
 				.andExpect(jsonPath("$.financialEffectText").value(org.hamcrest.Matchers.containsString("현금 +3.95%")));
 		String feed = mockMvc.perform(get("/main").param("view", "stocks").session(session))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
@@ -2067,6 +2067,22 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
+	void earningsCountdownStaysOnUnsettledQuarterUntilFirstMarketUpdate() {
+		Player player = playerRepository.save(new Player("earnings-countdown-test", "hash"));
+		while (player.getMonth() != 3 || player.getDay() != 29) {
+			player.advanceDay();
+		}
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+
+		for (int daysLeft = 5; daysLeft >= 0; daysLeft--) {
+			assertThat(stockService.marketStatus(player).daysUntilEarnings()).isEqualTo(daysLeft);
+			player.advanceDay();
+		}
+	}
+
+	@Test
+	@Transactional
 	void stockPricesUpdateEveryFiveElapsedDays() {
 		Player player = playerRepository.save(new Player("stock-price-update-test", "hash"));
 		player.unlockStockContent();
@@ -2126,8 +2142,7 @@ class BuildingStoryApplicationTests {
 		stockIndustryNewsService.publish(player, "it-export-order", 1);
 		assertThat(bytecore.getExpectedRevenue()).isEqualTo(confirmedExpectedRevenue);
 		assertThat(bytecore.getPendingIndustryRevenueImpactBasisPoints()).isEqualTo(180);
-		assertThat(stockService.marketStatus(player).activeNewsText()).isEqualTo("IT 호재 외 1건 반영 예정");
-		assertThat(stockService.marketStatus(player).activeNewsDirection()).isEqualTo("up");
+		assertThat(stockService.marketStatus(player).issueText()).isEqualTo(stockService.newsArticles(player).getFirst().title());
 		assertThat(gameEventRepository.findFirstByPlayerAndStatus(player, com.game.buildingstory.domain.GameEventStatus.ACTIVE))
 				.isEmpty();
 
@@ -2140,7 +2155,7 @@ class BuildingStoryApplicationTests {
 				.filteredOn(article -> article.getEventKey().equals("it-public-cloud"))
 				.singleElement()
 				.satisfies(article -> {
-					assertThat(article.getRemainingPriceRefreshes()).isEqualTo(2);
+					assertThat(article.getRemainingPriceRefreshes()).isZero();
 					assertThat(article.getFirstPriceAppliedElapsedDay()).isEqualTo(player.getElapsedDays());
 				});
 		assertThat(stockPriceHistoryRepository
@@ -2163,7 +2178,8 @@ class BuildingStoryApplicationTests {
 		assertThat(news.getTitle()).contains("판매 마진 하락");
 		assertThat(company.getExpectedRevenue()).isGreaterThan(previousRevenue);
 		assertThat(company.getExpectedNetIncome()).isLessThan(previousProfit);
-		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "marketway")).isEqualTo(-0.65);
+		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "marketway"))
+				.isEqualTo(news.getPriceImpactBasisPoints() / 100.0).isLessThan(-0.65);
 		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "quickbox")).isZero();
 	}
 
@@ -2191,7 +2207,7 @@ class BuildingStoryApplicationTests {
 					.filter(stock -> stock.key().equals("bytecore"))
 					.findFirst().orElseThrow().name());
 		});
-		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "bytecore")).isEqualTo(0.65);
+		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "bytecore")).isEqualTo(1.95);
 		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "neonsoft")).isZero();
 
 		for (int i = 0; i < 5; i++) {
@@ -2203,7 +2219,7 @@ class BuildingStoryApplicationTests {
 				.filteredOn(article -> article.getEventKey().equals("bytecore-efficiency"))
 				.singleElement()
 				.extracting(article -> article.getRemainingPriceRefreshes())
-				.isEqualTo(2);
+				.isEqualTo(0);
 		assertThat(stockPriceHistoryRepository
 				.findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, "neonsoft").orElseThrow()
 				.getCompanyImpactBasisPoints()).isZero();
@@ -2218,13 +2234,13 @@ class BuildingStoryApplicationTests {
 
 		stockMarketNewsService.publish(player, "market-fiscal-stimulus", 0);
 
-		assertThat(stockMarketNewsService.activePriceEffectPercent(player)).isEqualTo(0.70);
+		assertThat(stockMarketNewsService.activePriceEffectPercent(player)).isEqualTo(2.10);
 		assertThat(stockService.newsArticles(player)).singleElement().satisfies(article -> {
 			assertThat(article.category()).isEqualTo("market");
 			assertThat(article.scopeText()).isEqualTo("종합시장");
 			assertThat(article.title()).isEqualTo("경기 보강 재정안 확정");
 		});
-		assertThat(stockService.marketStatus(player).activeNewsText()).isEqualTo("시장 호재 반영 예정");
+		assertThat(stockService.marketStatus(player).issueText()).isEqualTo("경기 보강 재정안 확정");
 
 		for (int i = 0; i < 5; i++) {
 			player.advanceDay();
@@ -2235,7 +2251,7 @@ class BuildingStoryApplicationTests {
 				.filteredOn(article -> article.getEventKey().equals("market-fiscal-stimulus"))
 				.singleElement()
 				.extracting(article -> article.getRemainingPriceRefreshes())
-				.isEqualTo(2);
+				.isEqualTo(0);
 		assertThat(stockMarketIndexHistoryRepository.count()).isEqualTo(2L);
 	}
 
@@ -2672,6 +2688,20 @@ class BuildingStoryApplicationTests {
 				.anyMatch(entry -> entry.title().equals(activity.getTitle()));
 	}
 
+	/** 이어지는 사건은 중간에 무산될 수 있다. 확정되는 쪽만 확인할 때 쓴다. */
+	private void withConfirmedChains(Runnable action) {
+		Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(companyEventChainService);
+		Object original = org.springframework.test.util.ReflectionTestUtils.getField(target, "random");
+		org.springframework.test.util.ReflectionTestUtils.setField(target, "random", new java.util.Random() {
+			@Override public int nextInt(int bound) { return 0; }
+		});
+		try {
+			action.run();
+		} finally {
+			org.springframework.test.util.ReflectionTestUtils.setField(target, "random", original);
+		}
+	}
+
 	@Test
 	@Transactional
 	void companyEventChainAdvancesAndCloses() {
@@ -2683,20 +2713,17 @@ class BuildingStoryApplicationTests {
 		var chain = companyEventChainService.start(player, "bytecore",
 				com.game.buildingstory.service.CompanyEventChainCatalog.ChainType.CONTRACT);
 		assertThat(chain.getStage()).isEqualTo(1);
-		assertThat(companyEventChainService.stageText(player, "bytecore")).isEqualTo("수주 1/3");
+		assertThat(companyEventChainService.stageText(player, "bytecore")).isEqualTo("수주 결론 대기");
 		assertThat(stockNewsArticleRepository.existsByPlayerAndEventKey(player, "bytecore-chain-contract-1")).isTrue();
 
 		chain.scheduleNextStage(player.getElapsedDays());
-		companyEventChainService.advanceDue(player);
+		withConfirmedChains(() -> companyEventChainService.advanceDue(player));
 		assertThat(chain.getStage()).isEqualTo(2);
 		assertThat(stockNewsArticleRepository.existsByPlayerAndEventKey(player, "bytecore-chain-contract-2")).isTrue();
 
 		chain.scheduleNextStage(player.getElapsedDays());
 		companyEventChainService.advanceDue(player);
 		assertThat(chain.getStage()).isEqualTo(3);
-
-		chain.scheduleNextStage(player.getElapsedDays());
-		companyEventChainService.advanceDue(player);
 		assertThat(chain.isActive()).isFalse();
 		assertThat(companyEventChainService.stageText(player, "bytecore")).isNull();
 	}
@@ -2710,7 +2737,7 @@ class BuildingStoryApplicationTests {
 			int down = companyEventChainCatalog.stage(type, 3, false).priceBasisPoints();
 			int worst = Math.abs(stage1) + Math.abs(stage2)
 					+ Math.max(Math.abs(up), Math.abs(down));
-			assertThat(worst).isLessThanOrEqualTo(400);
+			assertThat(worst).isLessThanOrEqualTo(800);
 		}
 	}
 
@@ -2724,19 +2751,19 @@ class BuildingStoryApplicationTests {
 
 		assertThat(companySpecialEventService.trigger(player, "bytecore",
 				com.game.buildingstory.service.CompanySpecialEventCatalog.SpecialType.DISASTER)).isTrue();
-		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "bytecore")).isEqualTo(-8.0);
+		assertThat(stockCompanyNewsService.activePriceEffectPercent(player, "bytecore")).isEqualTo(-14.0);
 		assertThat(stockNewsArticleRepository.findByPlayerAndRemainingPriceRefreshesGreaterThan(player, 0))
 				.anyMatch(article -> article.isSpecialEvent()
-						&& article.getPriceImpactBasisPoints() == -800);
+						&& article.getPriceImpactBasisPoints() == -1_400);
 		var disaster = stockNewsArticleRepository.findByPlayerAndRemainingPriceRefreshesGreaterThan(player, 0).stream()
-				.filter(article -> article.isSpecialEvent() && article.getPriceImpactBasisPoints() == -800)
+				.filter(article -> article.isSpecialEvent() && article.getPriceImpactBasisPoints() == -1_400)
 				.findFirst().orElseThrow();
 		var view = gameService.stockNewsArticle(player, disaster.getId()).orElseThrow();
-		assertThat(view.activeBadgeText()).isEqualTo("반영 예정");
+		assertThat(view.priceWindowText()).isEqualTo("다음 봉에 반영");
 		assertThat(view.financialEffectText()).contains("현금 -", "매출 성장률 -4.00%p", "영업비용률 +2.00%p");
 		disaster.consumePriceRefresh(player.getElapsedDays());
 		assertThat(gameService.stockNewsArticle(player, disaster.getId()).orElseThrow().priceWindowText())
-				.startsWith("반영 중 · 첫 반영");
+				.isEqualTo(com.game.buildingstory.domain.GameCalendar.dateText(player.getElapsedDays()) + " 봉에 반영");
 		assertThat(companySpecialEventService.trigger(player, "bytecore",
 				com.game.buildingstory.service.CompanySpecialEventCatalog.SpecialType.DISASTER)).isFalse();
 	}
@@ -2914,6 +2941,7 @@ class BuildingStoryApplicationTests {
 			for (int day = 0; day < 5; day++) {
 				player.advanceDay();
 			}
+			stockCompanyNewsService.publishDueNews(player);
 			stockCompanyNewsService.afterPriceUpdate(player);
 		}
 
@@ -2985,7 +3013,8 @@ class BuildingStoryApplicationTests {
 		assertThat(reports).isNotEmpty();
 		assertThat(big).isPositive();
 		assertThat(bigActivities).isEqualTo(big);
-		assertThat(big * 100.0 / reports.size()).isLessThan(2.0);
+		// 기세가 바뀐 분기에는 예상이 크게 빗나가므로 일회성 손익만 있을 때보다 조금 잦다.
+		assertThat(big * 100.0 / reports.size()).isLessThan(3.5);
 	}
 
 	@Test
@@ -2999,9 +3028,9 @@ class BuildingStoryApplicationTests {
 		var chain = companyEventChainService.start(player, "bytecore",
 				com.game.buildingstory.service.CompanyEventChainCatalog.ChainType.CONTRACT);
 		chain.scheduleNextStage(player.getElapsedDays());
-		companyEventChainService.advanceDue(player);
+		withConfirmedChains(() -> companyEventChainService.advanceDue(player));
 
-		assertThat(stockCompanyNewsService.activeArticleCount(player)).isGreaterThanOrEqualTo(2);
+		assertThat(stockCompanyNewsService.activeArticleCount(player)).isPositive();
 		assertThat(stockCompanyNewsService.activeNormalArticleCount(player)).isZero();
 	}
 
@@ -3432,7 +3461,7 @@ class BuildingStoryApplicationTests {
 				com.game.buildingstory.service.CompanyEventChainCatalog.ChainType.OWNER);
 		player.advanceDay();
 		chain.scheduleNextStage(player.getElapsedDays());
-		companyEventChainService.advanceDue(player);
+		withConfirmedChains(() -> companyEventChainService.advanceDue(player));
 
 		var confirmation = stockNewsArticleRepository.findFirstByPlayerAndEventKeyOrderByIdDesc(player,
 				"bytecore-chain-owner-1:confirmed").orElseThrow();
@@ -3480,7 +3509,6 @@ class BuildingStoryApplicationTests {
 		assertThat(update.publicationDateText()).isEqualTo(initial.publicationDateText());
 		assertThat(update.dividendUpdateDateText()).isNotEqualTo(update.publicationDateText());
 		assertThat(update.priceWindowText()).contains("배당락", "200원 하향 조정");
-		assertThat(update.priceOutlookText()).contains("추가 매도 압력 없음");
 		var spec = stockService.stocks(player).stream().filter(stock -> stock.key().equals("player-company")).findFirst().orElseThrow();
 		var candles = stockChartDataService.points(player, spec, null);
 		assertThat(candles.getFirst().news()).anyMatch(news -> news.id().equals(initial.id()) && news.title().contains("실적 확정"));

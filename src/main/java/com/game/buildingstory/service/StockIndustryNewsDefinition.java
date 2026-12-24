@@ -17,7 +17,7 @@ public record StockIndustryNewsDefinition(
         List<StockNewsVariant> variants,
         CostRange costRange,
         FixedCost fixedCost
-) {
+) implements PricedStockNews {
     public StockIndustryNewsDefinition(String key, String industry, String family, StockNewsDirection direction,
                                        StockNewsCertainty certainty, String source, int priceImpactBasisPoints,
                                        int financialImpactBasisPoints, int durationRefreshes, int confirmationChancePercent,

@@ -232,9 +232,8 @@ public class StockPriceHistory {
             return;
         }
         long adjusted = Math.max(1L, closePrice - dividendPerShare);
+        // 시가는 앞 봉의 종가이므로 그대로 두고 배당락만큼 봉을 아래로 늘린다.
         closePrice = adjusted;
-        openPrice = Math.max(1L, openPrice - dividendPerShare);
-        highPrice = Math.max(adjusted, highPrice - dividendPerShare);
-        lowPrice = Math.max(1L, lowPrice - dividendPerShare);
+        lowPrice = Math.min(lowPrice, adjusted);
     }
 }

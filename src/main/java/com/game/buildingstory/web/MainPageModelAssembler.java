@@ -34,6 +34,7 @@ public class MainPageModelAssembler {
     private final com.game.buildingstory.service.ProductLifecycleService productLifecycleService;
     private final com.game.buildingstory.service.CompanyPhoneService companyPhoneService;
     private final com.game.buildingstory.service.CompanySettlementService companySettlementService;
+    private final com.game.buildingstory.service.StockSignalService stockSignalService;
     private final SecretaryDisplay secretaryDisplay;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
@@ -47,6 +48,7 @@ public class MainPageModelAssembler {
                                   com.game.buildingstory.service.ProductLifecycleService productLifecycleService,
                                   com.game.buildingstory.service.CompanyPhoneService companyPhoneService,
                                   com.game.buildingstory.service.CompanySettlementService companySettlementService,
+                                  com.game.buildingstory.service.StockSignalService stockSignalService,
                                   SecretaryDisplay secretaryDisplay) {
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
@@ -61,6 +63,7 @@ public class MainPageModelAssembler {
         this.productLifecycleService = productLifecycleService;
         this.companyPhoneService = companyPhoneService;
         this.companySettlementService = companySettlementService;
+        this.stockSignalService = stockSignalService;
         this.secretaryDisplay = secretaryDisplay;
     }
 
@@ -79,7 +82,7 @@ public class MainPageModelAssembler {
         var stock = quote.stock();
         model.addAttribute("stockNewsArticles", articles);
         model.addAttribute("selectedStockActiveNews", articles.stream()
-                .filter(article -> article.active() && ("market".equals(article.category())
+                .filter(article -> article.recent() && ("market".equals(article.category())
                         || ("industry".equals(article.category()) && stock.industry().equals(article.industry()))
                         || stock.key().equals(article.stockKey())))
                 .limit(3).toList());
@@ -221,6 +224,7 @@ public class MainPageModelAssembler {
             model.addAttribute("stockSpecs", sharedStockQuotes.stream().map(com.game.buildingstory.service.StockListQuoteView::stock).toList());
             model.addAttribute("stockQuotes", sharedStockQuotes);
             model.addAttribute("newListingKeys", newListingKeys);
+            model.addAttribute("stockSignals", stockSignalService.signals(player));
             model.addAttribute("selectedStockKey", selectedStockKey);
             model.addAttribute("selectedStockQuote", selectedStockQuote);
             model.addAttribute("shareholderStanding", com.game.buildingstory.service.StockShareholderService.standing(
@@ -575,7 +579,7 @@ public class MainPageModelAssembler {
                         items.add(new NewsTickerItem(
                                 "주식 속보",
                                 article.title(),
-                                "up".equals(article.directionClass()) ? "rise" : ("down".equals(article.directionClass()) ? "fall" : "info"),
+                                "info",
                                 articleUrl
                         ));
                     });

@@ -14,7 +14,7 @@ public class StockPriceModel {
      * 중립 국면 기준 파라미터. 실제 가격 갱신은 {@link #productionParameters(StockMarketRegime)}를 쓴다.
      * 확장기에는 회귀를 낮춰 추세를 허용하고, 침체기에는 높여 조정을 빠르게 한다.
      */
-    public static final Parameters PRODUCTION_PARAMETERS = new Parameters(0.035, 2.0, 12.0, 0.0015, 10.0);
+    public static final Parameters PRODUCTION_PARAMETERS = new Parameters(0.035, 2.0, 15.0, 0.0015, 10.0);
 
     public static Parameters productionParameters(StockMarketRegime regime) {
         double reversion = switch (regime) {
@@ -44,7 +44,7 @@ public class StockPriceModel {
             throw new IllegalArgumentException("고유 변동성은 0 이상이어야 합니다.");
         }
 
-        double earningsGapPercent = clamp(
+        double earningsPercent = clamp(
                 input.earningsSurpriseBasisPoints() * parameters.earningsGapMultiplier(),
                 -parameters.earningsGapLimitPercent(),
                 parameters.earningsGapLimitPercent()
@@ -55,24 +55,24 @@ public class StockPriceModel {
         );
         double idiosyncraticNoise = input.idiosyncraticVolatilityPercent() == 0
                 ? 0.0
-                : random.nextDouble(-input.idiosyncraticVolatilityPercent(), input.idiosyncraticVolatilityPercent());
+                : heavyTailed(random) * input.idiosyncraticVolatilityPercent();
         double noisePercent = input.trendPercent() + idiosyncraticNoise;
         double rawPathPercent = input.marketPercent() + input.industryPercent() + input.companyPercent()
-                + valuationPercent + noisePercent;
+                + earningsPercent + valuationPercent + noisePercent;
         double limitedPathPercent = clamp(
                 rawPathPercent,
                 -parameters.pathLimitPercent(),
                 parameters.pathLimitPercent()
         );
 
-        long open = Math.max(1L, applyPercent(input.previousClose(), earningsGapPercent));
+        // 시장은 닫히지 않으므로 봉은 항상 앞 봉이 끝난 가격에서 시작한다.
+        long open = input.previousClose();
         long close = Math.max(1L, applyPercent(open, limitedPathPercent));
         PricePath path = createPricePath(open, close, input.riskType(), random);
-        int earningsImpactBasisPoints = realizedBasisPoints(input.previousClose(), open);
         int pathImpactBasisPoints = realizedBasisPoints(open, close);
         Attribution attribution = attributePath(
                 input.marketPercent(), input.industryPercent(), input.companyPercent(), valuationPercent,
-                input.trendPercent(), idiosyncraticNoise,
+                earningsPercent, input.trendPercent(), idiosyncraticNoise,
                 rawPathPercent, pathImpactBasisPoints
         );
 
@@ -84,7 +84,7 @@ public class StockPriceModel {
                 attribution.marketBasisPoints(),
                 attribution.industryBasisPoints(),
                 attribution.companyBasisPoints(),
-                earningsImpactBasisPoints,
+                attribution.earningsBasisPoints(),
                 attribution.valuationBasisPoints(),
                 attribution.trendBasisPoints(),
                 attribution.idiosyncraticBasisPoints(),
@@ -94,28 +94,41 @@ public class StockPriceModel {
         );
     }
 
+    /** 표준편차 1인 두꺼운 꼬리 난수. 대부분 작고 가끔 크게 움직인다. */
+    public static double heavyTailed(RandomGenerator random) {
+        double chiSquare = 0;
+        for (int i = 0; i < 4; i++) {
+            double gaussian = random.nextGaussian();
+            chiSquare += gaussian * gaussian;
+        }
+        double value = random.nextGaussian() / Math.sqrt(chiSquare / 4) / Math.sqrt(2);
+        return Math.max(-5, Math.min(5, value));
+    }
+
     private Attribution attributePath(
             double marketPercent,
             double industryPercent,
             double companyPercent,
             double valuationPercent,
+            double earningsPercent,
             double trendPercent,
             double idiosyncraticPercent,
             double rawPathPercent,
             int realizedPathBasisPoints
     ) {
         if (realizedPathBasisPoints == 0 || Math.abs(rawPathPercent) < 0.000_001) {
-            return new Attribution(0, 0, 0, 0, 0, 0);
+            return new Attribution(0, 0, 0, 0, 0, 0, 0);
         }
         double scale = realizedPathBasisPoints / (rawPathPercent * 100.0);
         int market = (int) Math.round(marketPercent * 100.0 * scale);
         int industry = (int) Math.round(industryPercent * 100.0 * scale);
         int company = (int) Math.round(companyPercent * 100.0 * scale);
         int valuation = (int) Math.round(valuationPercent * 100.0 * scale);
+        int earnings = (int) Math.round(earningsPercent * 100.0 * scale);
         int trend = (int) Math.round(trendPercent * 100.0 * scale);
         // 마지막 고유 변동 항에 반올림 잔차를 모아 모든 항의 합이 실제 경로 수익률과 정확히 일치하게 한다.
-        int idiosyncratic = realizedPathBasisPoints - market - industry - company - valuation - trend;
-        return new Attribution(market, industry, company, valuation, trend, idiosyncratic);
+        int idiosyncratic = realizedPathBasisPoints - market - industry - company - valuation - earnings - trend;
+        return new Attribution(market, industry, company, valuation, earnings, trend, idiosyncratic);
     }
 
     private double valuationEffectPercent(long currentPrice, long fairValue, double factor, double limitPercent) {
@@ -165,6 +178,7 @@ public class StockPriceModel {
             double marketPercent,
             double industryPercent,
             double companyPercent,
+            /** 회사의 기세가 미는 힘. */
             double trendPercent,
             int earningsSurpriseBasisPoints,
             double idiosyncraticVolatilityPercent,
@@ -204,6 +218,7 @@ public class StockPriceModel {
             int industryBasisPoints,
             int companyBasisPoints,
             int valuationBasisPoints,
+            int earningsBasisPoints,
             int trendBasisPoints,
             int idiosyncraticBasisPoints
     ) {

@@ -16,6 +16,7 @@ import java.util.Optional;
 @Service
 @Transactional(readOnly = true)
 public class StockNewsFeedService {
+    static final int RECENT_NEWS_DAYS = 15;
     private final StockNewsArticleRepository articleRepository;
 
     public StockNewsFeedService(StockNewsArticleRepository articleRepository) {
@@ -30,6 +31,15 @@ public class StockNewsFeedService {
 
     public Optional<StockNewsArticleView> article(Player player, long articleId) {
         return articleRepository.findByIdAndPlayer(articleId, player).map(article -> view(player, article));
+    }
+
+    /** 시장 요약에 보여줄 가장 최근의 시장·업종 소식. */
+    public String latestIssue(Player player) {
+        return articleRepository.findFirstByPlayerAndCategoryInAndEventFamilyNotAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
+                        player, List.of(StockNewsCategory.MARKET, StockNewsCategory.INDUSTRY), EconomicIndicators.FAMILY,
+                        player.getElapsedDays() - RECENT_NEWS_DAYS)
+                .map(StockNewsArticle::getTitle)
+                .orElse("없음");
     }
 
     public boolean hasNewsPublishedToday(Player player) {
@@ -56,51 +66,15 @@ public class StockNewsFeedService {
             case INDUSTRY -> article.getIndustry() + " 업종";
             case COMPANY, IPO -> article.getCompanyName();
         };
-        int priceBp = article.getPriceImpactBasisPoints();
         var outcome = article.getCompanyOutcome();
-        String activeBadgeText = article.activePriceStatus();
-        boolean active = !activeBadgeText.isEmpty();
-        String directionLabel = switch (article.getDirection()) {
-            case POSITIVE -> "▲ 호재";
-            case NEGATIVE -> "▼ 악재";
-            case NEUTRAL -> "● 중립";
-        };
-        String impactShortText = priceBp == 0
-                ? ""
-                : String.format(Locale.ROOT, "모델 %+.1f%%/5일", priceBp / 100.0);
-        var firstAppliedDay = article.getFirstPriceAppliedElapsedDay();
-
         String resultText = outcome == null ? article.getCertainty().label() : outcome.label();
-        String outlook = outcome != null ? outcome.priceOutlook()
-                : switch (Integer.signum(priceBp)) {
-                    case 1 -> "매수 압력이 커질 것으로 보입니다.";
-                    case -1 -> "매도 압력이 커질 것으로 보입니다.";
-                    default -> category == StockNewsCategory.IPO ? "공모주 일정 참고" : "직접적인 단기 가격 효과 없음";
-                };
-        if (article.getIndustryCostPeriod() != null && article.getParentArticleId() != null && priceBp != 0
-                && StockIndustryNewsCatalog.FORECAST_COST_FAMILY.equals(article.getEventFamily())) {
-            outlook = priceBp > 0 ? "원가가 직전 예상 중간값보다 낮아 매수세가 들어올 수 있습니다."
-                    : "원가가 직전 예상 중간값보다 높아 매도 압력이 커질 수 있습니다.";
-        }
-        String window = active ? (firstAppliedDay == null ? "다음 가격 갱신부터 반영" : "반영 중")
-                : priceBp == 0 ? "직접 반영 없음" : "단기 반영 종료";
-        if (firstAppliedDay != null) {
-            window += " · 첫 반영 " + GameCalendar.dateText(firstAppliedDay);
-        }
-        if (dividendDay != null) {
-            outlook = "배당에 따른 추가 매도 압력 없음";
-            long adjustment = article.getDividendPriceAdjustment();
-            window = adjustment > 0 ? String.format(Locale.ROOT, "배당락 · 기준 주가 %,d원 하향 조정", adjustment)
-                    : "배당락 없음 · 기준 주가 조정 없음";
-        }
+        String pendingText = pendingText(player, article);
 
         return new StockNewsArticleView(
                 article.getId(),
                 category.cssClass(),
                 category.label(),
                 scopeText,
-                article.getDirection().cssClass(),
-                directionLabel,
                 article.getTitle(),
                 article.getSource(),
                 dateText,
@@ -110,16 +84,34 @@ public class StockNewsFeedService {
                 article.getSecondParagraph(),
                 article.getCertainty().label(),
                 resultText,
-                outlook,
-                window,
+                priceWindowText(article),
                 financialEffectText(article),
                 !article.isRead(),
-                active,
-                activeBadgeText,
-                impactShortText,
+                pendingText,
+                !pendingText.isEmpty() || age <= RECENT_NEWS_DAYS,
                 article.getStockKey(),
                 article.getIndustry()
         );
+    }
+
+    /** 결론이 남은 기사에만 예정일을 보여준다. */
+    private String pendingText(Player player, StockNewsArticle article) {
+        if (!article.isAwaitingResult()) return "";
+        int day = article.getResolutionElapsedDays();
+        String dateText = GameCalendar.dateText(day);
+        return day > player.getElapsedDays() ? dateText.substring(dateText.indexOf(' ') + 1) + " 결론" : "결과 대기";
+    }
+
+    private String priceWindowText(StockNewsArticle article) {
+        if (article.getDividendUpdateElapsedDay() != null) {
+            long adjustment = article.getDividendPriceAdjustment();
+            return adjustment > 0 ? String.format(Locale.ROOT, "배당락 · 기준 주가 %,d원 하향 조정", adjustment)
+                    : "배당락 없음 · 기준 주가 조정 없음";
+        }
+        Integer applied = article.getFirstPriceAppliedElapsedDay();
+        if (applied != null) return GameCalendar.dateText(applied) + " 봉에 반영";
+        return article.getRemainingPriceRefreshes() > 0 && article.getPriceImpactBasisPoints() != 0
+                ? "다음 봉에 반영" : "직접 반영 없음";
     }
 
     private String industryCostText(StockNewsArticle article) {
@@ -134,8 +126,8 @@ public class StockNewsFeedService {
     }
 
     private String marketFinancialText(StockNewsArticle article) {
-        return "경기국면".equals(article.getEventFamily())
-                ? "기사의 추가 재무 효과 없음 · 경기 국면은 별도로 결산에 반영"
+        return EconomicIndicators.FAMILY.equals(article.getEventFamily()) || "경기국면".equals(article.getEventFamily())
+                ? "지난 분기 집계 · 이미 결산에 반영"
                 : "시장 심리 반영 · 세율·이자·분기 재무 직접 변경 없음";
     }
     private String financialEffectText(StockNewsArticle article) {

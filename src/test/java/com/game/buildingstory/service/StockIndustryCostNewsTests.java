@@ -27,17 +27,17 @@ class StockIndustryCostNewsTests {
                 .findFirst().orElseThrow();
         var confirmedReview = new StockNewsArticle(player, definition, definition.variants().getFirst(), 6);
         confirmedReview.consumePriceRefresh(6);
-        var followUp = StockNewsArticle.followUp(player, confirmedReview, true);
+        var followUp = StockNewsArticle.followUp(player, confirmedReview, true, definition.fullImpactBasisPoints());
         assertThat(confirmedReview.getRemainingPriceRefreshes()).isZero();
         assertThat(confirmedReview.getFirstPriceAppliedElapsedDay()).isEqualTo(6);
-        assertThat(followUp.getPriceImpactBasisPoints()).isEqualTo(90);
+        assertThat(confirmedReview.getPriceImpactBasisPoints() + followUp.getPriceImpactBasisPoints()).isEqualTo(definition.fullImpactBasisPoints());
         assertThat(followUp.getFinancialImpactBasisPoints()).isEqualTo(240);
 
         var deniedReview = new StockNewsArticle(player, definition, definition.variants().getFirst(), 6);
         deniedReview.consumePriceRefresh(6);
-        var denial = StockNewsArticle.followUp(player, deniedReview, false);
+        var denial = StockNewsArticle.followUp(player, deniedReview, false, definition.fullImpactBasisPoints());
         assertThat(deniedReview.getRemainingPriceRefreshes()).isZero();
-        assertThat(denial.getPriceImpactBasisPoints()).isEqualTo(-90);
+        assertThat(deniedReview.getPriceImpactBasisPoints() + denial.getPriceImpactBasisPoints()).isZero();
         assertThat(denial.getFinancialImpactBasisPoints()).isZero();
     }
 
@@ -58,13 +58,13 @@ class StockIndustryCostNewsTests {
 
     @ParameterizedTest
     @CsvSource({
-            "manufacturing-import-parts-tariff, 10, 40, 10",
-            "manufacturing-import-parts-tariff, 10, 65, -15",
-            "manufacturing-import-parts-tariff, 10, 50, 0",
-            "manufacturing-import-parts-tariff, 90, , 50",
-            "food-ingredient-sourcing, 10, -50, 10"
+            "manufacturing-import-parts-tariff, 10, 40, -40",
+            "manufacturing-import-parts-tariff, 10, 65, -65",
+            "manufacturing-import-parts-tariff, 10, 50, -50",
+            "manufacturing-import-parts-tariff, 90, , 0",
+            "food-ingredient-sourcing, 10, -50, 50"
     })
-    void onlyTheChangeFromTheCostForecastMovesPricesAtConfirmation(String key, int roll, Integer cost, int pressure) {
+    void openingAndConclusionTogetherMoveThePriceByTheActualCost(String key, int roll, Integer cost, int totalMove) {
         var player = new Player("industry-cost", "hash");
         var articles = mock(StockNewsArticleRepository.class);
         var financial = mock(ListedCompanyFinancialService.class);
@@ -94,11 +94,11 @@ class StockIndustryCostNewsTests {
         }
         when(articles.findByPlayerAndResolvedFalseAndResolutionElapsedDaysLessThanEqual(player, player.getElapsedDays()))
                 .thenReturn(List.of(review));
-        service.afterPriceUpdate(player);
+        service.publishDueNews(player);
         var result = saved.getLast();
         assertThat(saved).hasSize(2);
         assertThat(review.getRemainingPriceRefreshes()).isZero();
-        assertThat(result.getPriceImpactBasisPoints()).isEqualTo(pressure);
+        assertThat(review.getPriceImpactBasisPoints() + result.getPriceImpactBasisPoints()).isEqualTo(totalMove);
         assertThat(result.getIndustryCostBasisPoints()).isEqualTo(cost);
         assertThat(result.getFirstParagraph()).contains("직전 예상 매출원가율", cost == null ? "미시행" : "확정");
         verifyNoInteractions(financial);

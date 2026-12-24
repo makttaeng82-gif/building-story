@@ -38,7 +38,7 @@ public class CompanySpecialEventService {
         this.catalog = catalog;
     }
 
-    public void afterPriceUpdate(Player player) {
+    public void publishDueNews(Player player) {
         if (random.nextInt(100) >= TRIGGER_CHANCE_PERCENT) {
             return;
         }
@@ -76,6 +76,10 @@ public class CompanySpecialEventService {
     private void publish(Player player, StockSpec stock) {
         var types = CompanySpecialEventCatalog.SpecialType.values();
         CompanySpecialEventCatalog.SpecialType type = types[random.nextInt(types.length)];
+        // 대형 사고의 절반쯤은 현장 점검 소문을 거쳐 나온다. 여기서는 예고 없는 사고만 만든다.
+        if (type == CompanySpecialEventCatalog.SpecialType.DISASTER && random.nextBoolean()) {
+            return;
+        }
         newsService.publishSpecial(player, catalog.definition(stock, type, random));
     }
 }

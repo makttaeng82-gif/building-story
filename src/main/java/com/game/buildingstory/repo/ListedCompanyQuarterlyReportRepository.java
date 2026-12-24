@@ -23,6 +23,9 @@ public interface ListedCompanyQuarterlyReportRepository extends JpaRepository<Li
 
     Optional<ListedCompanyQuarterlyReport> findFirstByListedCompanyOrderByFiscalPeriodIndexDesc(ListedCompany listedCompany);
 
+    List<ListedCompanyQuarterlyReport> findByListedCompany_PlayerAndPublishedElapsedDayGreaterThan(
+            Player player, int publishedElapsedDay);
+
     long countByListedCompanyAndBaselineHistoryFalseAndPublishedElapsedDayBetween(
             ListedCompany listedCompany,
             int firstPublishedElapsedDay,

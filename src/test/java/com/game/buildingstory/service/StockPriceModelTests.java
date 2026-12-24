@@ -42,16 +42,29 @@ class StockPriceModelTests {
 
         StockPriceModel.Result result = model.calculate(input, new Random(7));
 
-        assertThat(result.pathImpactBasisPoints()).isEqualTo(1_200);
+        assertThat(result.pathImpactBasisPoints()).isEqualTo(1_500);
         assertThat(result.marketImpactBasisPoints()
                 + result.industryImpactBasisPoints()
                 + result.companyImpactBasisPoints()
+                + result.earningsImpactBasisPoints()
                 + result.valuationImpactBasisPoints()
                 + result.noiseImpactBasisPoints()).isEqualTo(result.pathImpactBasisPoints());
         assertThat(result.trendImpactBasisPoints() + result.idiosyncraticImpactBasisPoints())
                 .isEqualTo(result.noiseImpactBasisPoints());
         assertThat(result.high()).isGreaterThanOrEqualTo(Math.max(result.open(), result.close()));
         assertThat(result.low()).isLessThanOrEqualTo(Math.min(result.open(), result.close()));
+    }
+
+    @Test
+    void candleOpensAtThePreviousCloseEvenWhenEarningsArrive() {
+        StockPriceModel.Result result = model.calculate(new StockPriceModel.Input(
+                100_000L, 100_000L, 0.0, 0.0, 0.0, 0.0, 1_000, 0.0, StockRiskType.NORMAL
+        ), new Random(5));
+
+        assertThat(result.open()).isEqualTo(100_000L);
+        assertThat(result.earningsImpactBasisPoints()).isPositive();
+        assertThat(result.pathImpactBasisPoints()).isEqualTo(result.earningsImpactBasisPoints());
+        assertThat(result.close()).isGreaterThan(result.open());
     }
 
     @Test

@@ -19,12 +19,12 @@ class StockCompanyNewsCatalogTests {
         assertThat(definition.certainty()).isEqualTo(StockNewsCertainty.RUMOR);
         assertThat(definition.confirmationChancePercent()).isEqualTo(50);
         assertThat(definition.financialEffect()).isEqualTo(new StockCompanyFinancialEffect(-180, 90, -120, 0));
-        assertThat(original.getPriceImpactBasisPoints()).isEqualTo(-175);
-        assertThat(original.getRemainingPriceRefreshes()).isEqualTo(2);
-        var confirmed = StockNewsArticle.followUp(player, original, true);
-        var denied = StockNewsArticle.followUp(player, original, false);
-        assertThat(confirmed.getPriceImpactBasisPoints()).isEqualTo(-175);
-        assertThat(denied.getPriceImpactBasisPoints()).isEqualTo(175);
+        assertThat(original.getPriceImpactBasisPoints()).isEqualTo(definition.openingImpactBasisPoints()).isNegative();
+        assertThat(original.getRemainingPriceRefreshes()).isEqualTo(1);
+        var confirmed = StockNewsArticle.followUp(player, original, true, definition.fullImpactBasisPoints());
+        var denied = StockNewsArticle.followUp(player, original, false, definition.fullImpactBasisPoints());
+        assertThat(original.getPriceImpactBasisPoints() + confirmed.getPriceImpactBasisPoints()).isEqualTo(-350);
+        assertThat(original.getPriceImpactBasisPoints() + denied.getPriceImpactBasisPoints()).isZero();
         assertThat(confirmed.getRemainingPriceRefreshes()).isEqualTo(1);
         assertThat(denied.getRemainingPriceRefreshes()).isEqualTo(1);
         assertThat(denied.getFinancialImpactBasisPoints()).isZero();

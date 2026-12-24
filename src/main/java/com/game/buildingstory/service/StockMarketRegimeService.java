@@ -26,19 +26,17 @@ public class StockMarketRegimeService {
     public MarketPulse currentPulse(Player player) {
         StockMarketRegime regime = currentRegime(player);
         double effect = switch (regime) {
-            case EXPANSION -> 0.25 + random.nextDouble(-0.50, 0.51);
-            case NEUTRAL -> 0.09 + random.nextDouble(-0.50, 0.51);
-            case RECESSION -> -0.25 + random.nextDouble(-0.70, 0.71);
+            case EXPANSION -> 0.30 + StockPriceModel.heavyTailed(random) * 0.65;
+            case NEUTRAL -> 0.14 + StockPriceModel.heavyTailed(random) * 0.65;
+            case RECESSION -> -0.20 + StockPriceModel.heavyTailed(random);
         };
         return new MarketPulse(regime, effect);
     }
 
-    public RegimeTransition advance(Player player) {
+    public void advance(Player player) {
         StockMarketRegimeState state = ensureInitialized(player);
         StockMarketRegime current = StockMarketRegime.valueOf(state.getRegime());
         state.advance(nextRegime(current).name(), duration());
-        StockMarketRegime next = StockMarketRegime.valueOf(state.getRegime());
-        return new RegimeTransition(current, next, current != next);
     }
 
     /** 이번 5일 가격 경로에 사용한 국면을 분기 실적용 누적값에 기록한다. */
@@ -56,6 +54,16 @@ public class StockMarketRegimeService {
         );
         state.clearQuarterExposure();
         return exposure;
+    }
+
+    /** 분기마다 발표한 경기 지표를 다음 발표 때까지 시장 현황에 보여준다. */
+    public void recordIndicators(Player player, String text) {
+        ensureInitialized(player).recordIndicators(text);
+    }
+
+    @Transactional(readOnly = true)
+    public String indicatorText(Player player) {
+        return repository.findByPlayer(player).map(StockMarketRegimeState::getIndicatorText).orElse("다음 분기 발표");
     }
 
     @Transactional(readOnly = true)
@@ -82,9 +90,6 @@ public class StockMarketRegimeService {
     }
 
     public record MarketPulse(StockMarketRegime regime, double effectPercent) {
-    }
-
-    public record RegimeTransition(StockMarketRegime previous, StockMarketRegime current, boolean changed) {
     }
 
     public record RegimeExposure(int expansionUpdates, int neutralUpdates, int recessionUpdates) {

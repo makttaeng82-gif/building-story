@@ -37,9 +37,8 @@ class StockCompanyNewsBalanceTests {
     private final StockPriceModel priceModel = new StockPriceModel();
 
     @Test
-    void pairedNewsScenariosKeepQuarterlyFinancesBalancedWithoutAmplifyingAverageMoves() {
-        var previous = new Metrics();
-        var updated = new Metrics();
+    void newsScenariosKeepQuarterlyFinancesBalancedAndPricesInRange() {
+        var metrics = new Metrics();
         var catalog = new StockCompanyNewsCatalog(stocks);
         for (String key : List.of("bytecore", "goldenfood", "hubstore", "motorline", "linktel")) {
             StockSpec stock = stocks.find(key).orElseThrow();
@@ -51,18 +50,16 @@ class StockCompanyNewsBalanceTests {
                     .toList();
             assertThat(events).hasSize(3);
             for (long seed = 1; seed <= SEEDS; seed++) {
-                simulate(stock, events, seed, false, previous);
-                simulate(stock, events, seed, true, updated);
+                simulate(stock, events, seed, metrics);
             }
         }
-        assertThat(updated.followUps).isEqualTo(previous.followUps).isEqualTo(5 * SEEDS * QUARTERS);
-        assertThat(updated.meanMove()).isLessThanOrEqualTo(previous.meanMove() + 0.25);
-        previous.print("previous");
-        updated.print("updated");
+        assertThat(metrics.followUps).isEqualTo(5 * SEEDS * QUARTERS);
+        assertThat(metrics.meanMove()).isLessThan(6.0);
+        metrics.print("news scenarios");
     }
 
     private void simulate(StockSpec stock, List<StockCompanyNewsDefinition> definitions, long seed,
-                          boolean updated, Metrics metrics) {
+                          Metrics metrics) {
         var player = new Player("news-balance", "hash");
         ReflectionTestUtils.setField(player, "id", seed);
         player.unlockStockContent();
@@ -115,13 +112,10 @@ class StockCompanyNewsBalanceTests {
             int resolve = publish + 5 * events.nextInt(1, 4);
             int roll = events.nextInt(100);
             var event = definitions.get((int) (quarter + seed) % definitions.size());
-            boolean confirmed = roll < event.confirmationChancePercent();
             var outcome = StockCompanyNewsOutcome.resolve(event.family(), roll, event.confirmationChancePercent());
-            int rumorImpact = event.direction().signed(event.priceImpactBasisPoints());
-            int followUp = updated ? outcome.priceImpactBasisPoints()
-                    : (confirmed ? 1 : -1) * rumorImpact;
-            var effect = updated ? outcome.financialEffect()
-                    : confirmed ? event.financialEffect() : StockCompanyFinancialEffect.NONE;
+            int opening = event.openingImpactBasisPoints();
+            int followUp = event.fullImpactBasisPoints() * outcome.fullImpactSharePercent() / 100 - opening;
+            var effect = outcome.financialEffect();
             for (int day = start + 1; day <= end; day++) {
                 player.advanceDay();
                 long debtBeforeSettlement = company.getDebt();
@@ -131,9 +125,7 @@ class StockCompanyNewsBalanceTests {
                             * ListedCompanyFinancialService.QUARTERLY_INTEREST_BASIS_POINTS / 10_000);
                 }
                 if ((day - 1) % 5 != 0) continue;
-                int rumor = day > publish && day <= publish + 10 && (!updated || day <= resolve)
-                        ? rumorImpact : 0;
-                int pressure = Math.clamp(rumor + (day == resolve + 5 ? followUp : 0), -400, 400);
+                int pressure = Math.clamp(day == publish ? opening : day == resolve ? followUp : 0, -800, 800);
                 var result = priceModel.calculate(new StockPriceModel.Input(
                         close, values.get(company.getLatestSettledFiscalPeriod()).getFairValueBase(),
                         market.nextDouble(-1.5, 1.5) * stock.beta(),
@@ -153,7 +145,7 @@ class StockCompanyNewsBalanceTests {
                         assertThat(company.getDebt()).isEqualTo(debtBefore + borrowing);
                     }
                 }
-                if (day == resolve + 5) metrics.recordFollowUp(result.totalChangePercent());
+                if (day == resolve) metrics.recordFollowUp(result.totalChangePercent());
             }
             assertThat(company.hasBalancedFinancialPosition()).isTrue();
             if (ledger.getFirst().getNetIncome() < 0) metrics.lossQuarters++;

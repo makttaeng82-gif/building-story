@@ -55,7 +55,7 @@ public class StockService {
     private static final String STOCK_UNLOCK_IMAGE = "AI 주식 이미지";
     private static final int UPDATE_INTERVAL_DAYS = 5;
     private static final int DEFAULT_CHART_CANDLE_COUNT = 73;
-    private static final double TREND_EFFECT_PERCENT = 0.5;
+    private static final double INDUSTRY_MOVE_PERCENT = 0.9;
     private static final double TRADE_FEE_RATE = 0.003;
     private static final long STOCK_UNLOCK_NET_WORTH = 3_000_000_000L;
     private static final int STOCK_UNLOCK_REPUTATION = 8_250;
@@ -208,40 +208,53 @@ public class StockService {
             return;
         }
         ensureMarketInitialized(player);
-        int lastUpdateDay = lastMarketUpdateDay(player);
-        if (player.getElapsedDays() - lastUpdateDay < UPDATE_INTERVAL_DAYS) {
+        if (!isPriceUpdateDue(player)) {
             return;
         }
         long ready = System.nanoTime();
+        // 기사를 먼저 정하고 봉을 계산한다. 소식은 나온 봉에서 바로 움직인다.
+        stockMarketNewsService.publishDueNews(player);
+        stockIndustryNewsService.publishDueNews(player);
+        stockCompanyNewsService.publishDueNews(player);
+        companyEventChainService.publishDueNews(player);
+        companySpecialEventService.publishDueNews(player);
+        long published = System.nanoTime();
         StockMarketRegimeService.MarketPulse marketPulse = stockMarketRegimeService.currentPulse(player);
-        double marketEffectPercent = marketPulse.effectPercent()
-                + stockMarketNewsService.activePriceEffectPercent(player);
+        double marketNewsPercent = stockMarketNewsService.activePriceEffectPercent(player);
         Map<String, ListedCompany> companies = listedCompanyService.companiesByStockKey(player);
         var industryEffects = stockIndustryNewsService.activePriceEffectsByIndustry(player);
         var companyEffects = stockCompanyNewsService.activePriceEffectsByStock(player);
-        stockUniverseService.stocks(player).forEach(
-                stock -> appendNextHistory(player, stock, companies.get(stock.key()), marketEffectPercent,
-                        industryEffects.getOrDefault(stock.industry(), 0.0) * stock.industryBeta(),
-                        companyEffects.getOrDefault(stock.key(), 0.0),
-                        marketPulse.regime()));
+        Map<String, Double> industryMoves = new HashMap<>();
+        stockUniverseService.stocks(player).forEach(stock -> {
+            double industryMove = industryMoves.computeIfAbsent(stock.industry(),
+                    industry -> StockPriceModel.heavyTailed(random) * INDUSTRY_MOVE_PERCENT);
+            appendNextHistory(player, stock, companies.get(stock.key()), marketPulse, industryMove,
+                    new NewsMove(marketNewsPercent * stock.beta(),
+                            industryEffects.getOrDefault(stock.industry(), 0.0) * stock.industryBeta(),
+                            companyEffects.getOrDefault(stock.key(), 0.0)));
+        });
         long candles = System.nanoTime();
         stockLiquidityService.refreshAll(player);
         stockMarketIndexService.recordCurrent(player);
         stockMarketRegimeService.recordQuarterExposure(player);
-        StockMarketRegimeService.RegimeTransition transition = stockMarketRegimeService.advance(player);
+        stockMarketRegimeService.advance(player);
         long market = System.nanoTime();
-        stockMarketNewsService.afterPriceUpdate(player, transition);
+        stockMarketNewsService.afterPriceUpdate(player);
         stockIndustryNewsService.afterPriceUpdate(player);
         stockCompanyNewsService.afterPriceUpdate(player);
         companyActivityService.afterPriceUpdate(player);
-        companyEventChainService.afterPriceUpdate(player);
-        companySpecialEventService.afterPriceUpdate(player);
         companyMilestoneService.afterPriceUpdate(player);
         productLifecycleService.afterPriceUpdate(player);
         LOG.debug(
-                "stock tick day={} setupUs={} candlesUs={} marketUs={} newsAndCompanyUs={}",
-                player.getElapsedDays(), (ready - started) / 1000, (candles - ready) / 1000,
+                "stock tick day={} setupUs={} newsUs={} candlesUs={} marketUs={} companyUs={}",
+                player.getElapsedDays(), (ready - started) / 1000, (published - ready) / 1000, (candles - published) / 1000,
                 (market - candles) / 1000, (System.nanoTime() - market) / 1000);
+    }
+
+    /** 오늘이 5일마다 돌아오는 시장 갱신일인지 확인한다. 실적도 이날 함께 공개한다. */
+    @Transactional(readOnly = true)
+    public boolean isPriceUpdateDue(Player player) {
+        return player.getElapsedDays() - lastMarketUpdateDay(player) >= UPDATE_INTERVAL_DAYS;
     }
 
     @Transactional(readOnly = true)
@@ -251,17 +264,15 @@ public class StockService {
         int daysUntilNextUpdate = Math.max(0, UPDATE_INTERVAL_DAYS - daysSinceUpdate);
         int progressPercent = Math.min(100, daysSinceUpdate * 100 / UPDATE_INTERVAL_DAYS);
         StockMarketIndexService.IndexSnapshot index = stockMarketIndexService.current(player);
-        String marketNewsText = stockMarketNewsService.activeStatusText(player);
-        boolean hasMarketNews = !marketNewsText.isBlank();
         return new StockMarketStatusView(
                 player.dateTextAfterDays(daysUntilNextUpdate),
                 daysUntilNextUpdate,
+                GameCalendar.monthIndex(lastUpdateDay) / 3 < GameCalendar.monthIndex(player.getElapsedDays()) / 3
+                        ? daysUntilNextUpdate
+                        : daysUntilEarnings(player, FiscalQuarter.nextQuarterStartElapsedDay(player)),
                 progressPercent,
-                hasMarketNews ? marketNewsText : stockIndustryNewsService.activeStatusText(player),
-                hasMarketNews
-                        ? stockMarketNewsService.activeStatusDirection(player)
-                        : stockIndustryNewsService.activeStatusDirection(player),
-                stockMarketRegimeService.currentRegime(player).label(),
+                stockNewsFeedService.latestIssue(player),
+                stockMarketRegimeService.indicatorText(player),
                 indexValueText(index.indexBasisPoints()),
                 signedPercent(index.changeBasisPoints() / 100.0),
                 changeDirection(index.changeBasisPoints()),
@@ -880,11 +891,10 @@ public class StockService {
     }
 
     private void appendNextHistory(Player player, StockSpec stock, ListedCompany company,
-                                    double marketEffectPercent, double industryPercent, double companyPercent,
-                                    StockMarketRegime regime) {
-        // 실적 충격은 시가 갭으로, 나머지 요인은 5일 동안의 가격 경로로 반영한다.
-        var recent = stockPriceHistoryRepository.findTop3ByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stock.key());
-        StockPriceHistory latest = recent.isEmpty() ? stockPriceHistoryRepository.save(new StockPriceHistory(
+                                    StockMarketRegimeService.MarketPulse pulse, double industryMovePercent, NewsMove news) {
+        StockPriceHistory latest = stockPriceHistoryRepository
+                .findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stock.key())
+                .orElseGet(() -> stockPriceHistoryRepository.save(new StockPriceHistory(
                         player,
                         stock.key(),
                         stock.basePrice(),
@@ -892,25 +902,27 @@ public class StockService {
                         stock.basePrice(),
                         stock.basePrice(),
                         initialVolume(stock)
-                )) : recent.getFirst();
+                )));
         // 신규상장 첫 봉을 같은 시장 갱신일에 만든 경우 두 번째 봉을 중복 생성하지 않는다.
         if (latest.getElapsedDays() >= player.getElapsedDays()) {
             return;
         }
-        double trendPercent = trendEffectPercent(recent);
+        int momentum = company == null ? 0 : company.getMomentum();
         StockFinancialDataService.PriceSignal signal =
                 stockFinancialDataService.consumePriceSignal(player, stock, company);
+        // 소식의 오래갈 몫만큼 적정가도 옮긴다. 주가만 움직이면 악재가 난 날 사는 것이 늘 이긴다.
+        double valueShiftPercent = company == null ? 0 : company.absorbNewsValue(news.totalPercent());
         StockPriceModel.Result result = stockPriceModel.calculate(new StockPriceModel.Input(
                 latest.getClosePrice(),
-                signal.fairValue(),
-                marketEffectPercent * stock.beta(),
-                industryPercent,
-                companyPercent,
-                trendPercent,
+                Math.round(signal.fairValue() * Math.exp(valueShiftPercent / 100.0)),
+                pulse.effectPercent() * stock.beta() + news.marketPercent(),
+                industryMovePercent * stock.industryBeta() + news.industryPercent(),
+                news.companyPercent(),
+                CompanyMomentumPolicy.driftPercent(momentum, stock.riskType()),
                 signal.earningsImpactBasisPoints(),
-                stock.idiosyncraticVolatilityPercent(),
+                CompanyMomentumPolicy.volatilityPercent(momentum, stock.riskType(), stock.idiosyncraticVolatilityPercent()),
                 stock.riskType()
-        ), StockPriceModel.productionParameters(regime), random);
+        ), StockPriceModel.productionParameters(pulse.regime()), random);
         stockPriceHistoryRepository.save(new StockPriceHistory(
                 player, stock.key(), result.open(), result.high(), result.low(), result.close(),
                 randomVolume(stock, result.totalChangePercent()),
@@ -924,6 +936,13 @@ public class StockService {
                 result.noiseImpactBasisPoints(),
                 result.pathImpactBasisPoints()
         ));
+    }
+
+    /** 이번 봉에 반영할 뉴스 효과(%). 시장과 업종은 종목 민감도를 곱한 값이다. */
+    private record NewsMove(double marketPercent, double industryPercent, double companyPercent) {
+        private double totalPercent() {
+            return marketPercent + industryPercent + companyPercent;
+        }
     }
 
     public String chartRevision(Player player, String stockKey) {
@@ -949,20 +968,11 @@ public class StockService {
                 .orElse(player.getElapsedDays());
     }
 
-    private double trendEffectPercent(List<StockPriceHistory> recentRows) {
-        long risingCount = recentRows.stream()
-                .filter(row -> row.getClosePrice() > row.getOpenPrice())
-                .count();
-        long fallingCount = recentRows.stream()
-                .filter(row -> row.getClosePrice() < row.getOpenPrice())
-                .count();
-        if (risingCount >= 2) {
-            return TREND_EFFECT_PERCENT;
-        }
-        if (fallingCount >= 2) {
-            return -TREND_EFFECT_PERCENT;
-        }
-        return 0.0;
+    /** 상장기업 실적은 분기가 바뀐 뒤 첫 시장 갱신일에 나온다. */
+    private int daysUntilEarnings(Player player, int quarterStartDay) {
+        int lastUpdateDay = lastMarketUpdateDay(player);
+        int updates = Math.ceilDiv(Math.max(1, quarterStartDay - lastUpdateDay), UPDATE_INTERVAL_DAYS);
+        return Math.max(0, lastUpdateDay + updates * UPDATE_INTERVAL_DAYS - player.getElapsedDays());
     }
 
     private StockQuoteView quote(Player player, StockSpec stock, OwnedStock ownedStock, ListedCompany company) {
@@ -1000,7 +1010,9 @@ public class StockService {
                         : financial.dividendPerShare() == 0
                         ? "무배당"
                         : stockPriceText(financial.dividendPerShare());
-        int earningsDday = Math.max(0, financial.nextEarningsElapsedDay() - player.getElapsedDays());
+        int earningsDday = stockUniverseService.isPlayerCompany(stock.key())
+                ? Math.max(0, financial.nextEarningsElapsedDay() - player.getElapsedDays())
+                : daysUntilEarnings(player, financial.nextEarningsElapsedDay());
         String fairValueRangeText = financial.fairValueBase() <= 0
                 ? "산정 전"
                 : stockPriceText(financial.fairValueLower()) + " - " + stockPriceText(financial.fairValueUpper());

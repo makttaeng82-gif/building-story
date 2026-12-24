@@ -1,5 +1,6 @@
 package com.game.buildingstory.simulation;
 
+import com.game.buildingstory.service.PricedStockNews;
 import com.game.buildingstory.service.StockCompanyNewsCatalog;
 import com.game.buildingstory.service.StockCompanyNewsDefinition;
 import com.game.buildingstory.service.StockCatalog;
@@ -43,8 +44,7 @@ final class StockNewsProcess {
 
     StockNewsProcess(long seed) {
         this.random = new Random(seed ^ 0x51A7C0DEL);
-        this.marketDefinitions = new StockMarketNewsCatalog().all().stream()
-                .filter(StockMarketNewsDefinition::randomPublication).toList();
+        this.marketDefinitions = new StockMarketNewsCatalog().all();
         // This lightweight process does not settle scheduled industry costs.
         this.industryDefinitions = new StockIndustryNewsCatalog().all().stream()
                 .filter(definition -> definition.costRange() == null && definition.fixedCost() == null)
@@ -59,7 +59,7 @@ final class StockNewsProcess {
         int basisPoints = activeEffects.stream()
                 .filter(effect -> effect.category() == Category.MARKET)
                 .mapToInt(ActiveEffect::signedPriceBasisPoints).sum();
-        return clamp(basisPoints, -200, 200) / 100.0;
+        return clamp(basisPoints, -500, 500) / 100.0;
     }
 
     double industryEffectPercent(String industry) {
@@ -67,7 +67,7 @@ final class StockNewsProcess {
                 .filter(effect -> effect.category() == Category.INDUSTRY)
                 .filter(effect -> effect.scope().equals(industry))
                 .mapToInt(ActiveEffect::signedPriceBasisPoints).sum();
-        return clamp(basisPoints, -300, 300) / 100.0;
+        return clamp(basisPoints, -600, 600) / 100.0;
     }
 
     double companyEffectPercent(String stockKey) {
@@ -75,18 +75,16 @@ final class StockNewsProcess {
                 .filter(effect -> effect.category() == Category.COMPANY)
                 .filter(effect -> effect.scope().equals(stockKey))
                 .mapToInt(ActiveEffect::signedPriceBasisPoints).sum();
-        return clamp(basisPoints, -400, 400) / 100.0;
+        return clamp(basisPoints, -800, 800) / 100.0;
     }
 
-    void afterUpdate(
+    void publishDue(
             int update,
-            boolean regimeChanged,
             Map<String, StockFundamentalProcess> fundamentals,
             java.util.Set<String> listedKeys
     ) {
-        consumeActiveEffects();
         resolveDue(update, fundamentals);
-        if (!regimeChanged && activeCount(Category.MARKET) < 1 && random.nextInt(100) < 8) {
+        if (activeCount(Category.MARKET) < 1 && random.nextInt(100) < 8) {
             publishMarket(update);
         }
         if (activeCount(Category.INDUSTRY) < 2
@@ -96,6 +94,10 @@ final class StockNewsProcess {
         if (activeCount(Category.COMPANY) < 2 && random.nextInt(100) < 6) {
             publishCompany(update, fundamentals, listedKeys);
         }
+    }
+
+    void afterUpdate() {
+        activeEffects.clear();
     }
 
     int marketArticleCount() {
@@ -122,8 +124,7 @@ final class StockNewsProcess {
         StockMarketNewsDefinition definition = candidates.get(random.nextInt(candidates.size()));
         registerPublication(Category.MARKET, definition.key(), definition.family(), "market", definition.direction(), update);
         activeEffects.add(new ActiveEffect(
-                Category.MARKET, "market", definition.direction().signed(definition.priceImpactBasisPoints()),
-                definition.durationRefreshes()
+                Category.MARKET, "market", definition.openingImpactBasisPoints()
         ));
         scheduleResolution(update, definition);
         marketArticleCount++;
@@ -145,7 +146,7 @@ final class StockNewsProcess {
         );
         activeEffects.add(new ActiveEffect(
                 Category.INDUSTRY, definition.industry(),
-                definition.direction().signed(definition.priceImpactBasisPoints()), definition.durationRefreshes()
+                definition.openingImpactBasisPoints()
         ));
         if (definition.certainty().financialEffectImmediate()) {
             applyIndustryFinancial(definition, fundamentals);
@@ -173,7 +174,7 @@ final class StockNewsProcess {
         );
         activeEffects.add(new ActiveEffect(
                 Category.COMPANY, definition.stockKey(),
-                definition.direction().signed(definition.priceImpactBasisPoints()), definition.durationRefreshes()
+                definition.openingImpactBasisPoints()
         ));
         if (definition.certainty().financialEffectImmediate()) {
             fundamentals.get(definition.stockKey()).applyCompanyFinancialImpact(definition.financialEffect());
@@ -227,8 +228,7 @@ final class StockNewsProcess {
     private void scheduleResolution(int update, StockMarketNewsDefinition definition) {
         if (definition.certainty() != StockNewsCertainty.CONFIRMED) {
             pendingResolutions.add(new PendingResolution(
-                    Category.MARKET, "market", definition.direction(),
-                    definition.priceImpactBasisPoints(), 0, null,
+                    Category.MARKET, "market", definition, 0, null,
                     definition.confirmationChancePercent(), update + random.nextInt(1, 4)
             ));
         }
@@ -236,16 +236,15 @@ final class StockNewsProcess {
 
     private void scheduleResolution(int update, StockIndustryNewsDefinition definition) {
         pendingResolutions.add(new PendingResolution(
-                Category.INDUSTRY, definition.industry(), definition.direction(),
-                definition.priceImpactBasisPoints(), definition.financialImpactBasisPoints(), null,
+                Category.INDUSTRY, definition.industry(), definition,
+                definition.direction().signed(definition.financialImpactBasisPoints()), null,
                 definition.confirmationChancePercent(), update + random.nextInt(1, 4)
         ));
     }
 
     private void scheduleResolution(int update, StockCompanyNewsDefinition definition) {
         pendingResolutions.add(new PendingResolution(
-                Category.COMPANY, definition.stockKey(), definition.direction(),
-                definition.priceImpactBasisPoints(), 0, definition,
+                Category.COMPANY, definition.stockKey(), definition, 0, definition,
                 definition.confirmationChancePercent(), update + random.nextInt(1, 4)
         ));
     }
@@ -258,21 +257,15 @@ final class StockNewsProcess {
                 continue;
             }
             boolean confirmed = random.nextInt(100) < pending.confirmationChancePercent();
-            int followUpBasisPoints;
             if (confirmed && pending.category() == Category.INDUSTRY) {
-                followUpBasisPoints = pending.direction().signed(pending.financialBasisPoints());
                 fundamentals.values().stream()
                         .filter(process -> processIndustry(process).equals(pending.scope()))
-                        .forEach(process -> process.applyIndustryFinancialImpact(followUpBasisPoints));
+                        .forEach(process -> process.applyIndustryFinancialImpact(pending.signedFinancialBasisPoints()));
             } else if (confirmed && pending.category() == Category.COMPANY) {
-                followUpBasisPoints = pending.direction().signed(pending.priceBasisPoints());
                 fundamentals.get(pending.scope()).applyCompanyFinancialImpact(pending.companyDefinition().financialEffect());
-            } else if (confirmed) {
-                followUpBasisPoints = pending.direction().signed(pending.priceBasisPoints());
-            } else {
-                followUpBasisPoints = -pending.direction().signed(Math.max(20, pending.priceBasisPoints()));
             }
-            activeEffects.add(new ActiveEffect(pending.category(), pending.scope(), followUpBasisPoints, 1));
+            activeEffects.add(new ActiveEffect(pending.category(), pending.scope(),
+                    (confirmed ? pending.news().fullImpactBasisPoints() : 0) - pending.news().openingImpactBasisPoints()));
             iterator.remove();
         }
     }
@@ -289,20 +282,6 @@ final class StockNewsProcess {
 
     private String processIndustry(StockFundamentalProcess process) {
         return process.industry();
-    }
-
-    private void consumeActiveEffects() {
-        List<ActiveEffect> remaining = new ArrayList<>();
-        for (ActiveEffect effect : activeEffects) {
-            if (effect.remainingRefreshes() > 1) {
-                remaining.add(new ActiveEffect(
-                        effect.category(), effect.scope(), effect.signedPriceBasisPoints(),
-                        effect.remainingRefreshes() - 1
-                ));
-            }
-        }
-        activeEffects.clear();
-        activeEffects.addAll(remaining);
     }
 
     private long activeCount(Category category) {
@@ -322,17 +301,15 @@ final class StockNewsProcess {
     private record ActiveEffect(
             Category category,
             String scope,
-            int signedPriceBasisPoints,
-            int remainingRefreshes
+            int signedPriceBasisPoints
     ) {
     }
 
     private record PendingResolution(
             Category category,
             String scope,
-            StockNewsDirection direction,
-            int priceBasisPoints,
-            int financialBasisPoints,
+            PricedStockNews news,
+            int signedFinancialBasisPoints,
             StockCompanyNewsDefinition companyDefinition,
             int confirmationChancePercent,
             int resolutionUpdate

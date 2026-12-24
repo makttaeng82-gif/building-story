@@ -12,7 +12,7 @@ import java.util.Random;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** 전체 시장 사건의 발행, 가격 효과, 경기 국면 전환 기사와 후속 진위 보도를 담당한다. */
+/** 전체 시장 사건의 발행, 가격 효과와 후속 진위 보도를 담당한다. */
 @Service
 @Transactional
 public class StockMarketNewsService {
@@ -33,17 +33,14 @@ public class StockMarketNewsService {
         this.articleRepository = articleRepository;
     }
 
-    /**
-     * 현재 봉에 사용한 시장 효과를 먼저 한 회 소진한다.
-     * 국면 전환 기사는 국면 수익률을 설명만 하며 가격 효과를 추가하지 않는다.
-     */
-    public void afterPriceUpdate(Player player, StockMarketRegimeService.RegimeTransition transition) {
+    /** 이번 봉에 반영한 기사 효과를 비운다. */
+    public void afterPriceUpdate(Player player) {
         activeArticles(player).forEach(article -> article.consumePriceRefresh(player.getElapsedDays()));
+    }
+
+    /** 봉을 계산하기 전에 결론과 새 기사를 발행해 나온 봉에서 바로 반영되게 한다. */
+    public void publishDueNews(Player player) {
         resolveDueArticles(player);
-        if (transition.changed()) {
-            publishRegimeTransition(player, transition.current());
-            return;
-        }
         if (activeArticles(player).size() < MAX_ACTIVE_EVENTS
                 && random.nextInt(100) < PUBLICATION_CHANCE_PERCENT) {
             publishRandomArticle(player);
@@ -55,21 +52,7 @@ public class StockMarketNewsService {
         int totalBasisPoints = activeArticles(player).stream()
                 .mapToInt(StockNewsArticle::getPriceImpactBasisPoints)
                 .sum();
-        return Math.max(-2.0, Math.min(2.0, totalBasisPoints / 100.0));
-    }
-
-    @Transactional(readOnly = true)
-    public String activeStatusText(Player player) {
-        return activeArticles(player).stream().findFirst()
-                .map(article -> "시장 " + article.getDirection().label() + " " + article.activePriceStatus())
-                .orElse("");
-    }
-
-    @Transactional(readOnly = true)
-    public String activeStatusDirection(Player player) {
-        return activeArticles(player).stream().findFirst()
-                .map(article -> article.getDirection().cssClass())
-                .orElse("flat");
+        return Math.max(-5.0, Math.min(5.0, totalBasisPoints / 100.0));
     }
 
     /** 테스트와 운영 점검에서 확률을 거치지 않고 특정 시장 사건을 발행한다. */
@@ -78,16 +61,9 @@ public class StockMarketNewsService {
         return publish(player, definition, Math.floorMod(variantIndex, definition.variants().size()));
     }
 
-    private void publishRegimeTransition(Player player, StockMarketRegime regime) {
-        String key = "market-regime-" + regime.name().toLowerCase(java.util.Locale.ROOT);
-        StockMarketNewsDefinition definition = catalog.require(key);
-        publish(player, definition, Math.floorMod(player.getElapsedDays(), definition.variants().size()));
-    }
-
     private void publishRandomArticle(Player player) {
         List<StockNewsArticle> recent = recentMarketArticles(player);
         List<StockMarketNewsDefinition> candidates = catalog.all().stream()
-                .filter(StockMarketNewsDefinition::randomPublication)
                 .filter(definition -> allowed(player, definition, recent))
                 .toList();
         if (candidates.isEmpty()) {
@@ -146,7 +122,8 @@ public class StockMarketNewsService {
                 continue;
             }
             boolean confirmed = random.nextInt(100) < definition.confirmationChancePercent();
-            articleRepository.save(StockNewsArticle.followUp(player, article, confirmed));
+            articleRepository.save(StockNewsArticle.followUp(player, article, confirmed,
+                    definition.fullImpactBasisPoints()));
             article.markResolved();
         }
     }

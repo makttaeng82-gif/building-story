@@ -43,13 +43,13 @@ class StockCompanyNewsOutcomeTests {
     }
 
     @Test
-    void reducedContractEndsPriorPressureAndReportsLowerPriceOutlookWithPositiveRevenueEffect() {
+    void reducedContractSettlesToFortyPercentOfTheFullMoveWithPositiveRevenueEffect() {
         var rumor = original("bytecore-growth");
         when(random.nextInt(100)).thenReturn(0, 99);
         var followUp = resolve(rumor);
         assertThat(rumor.getRemainingPriceRefreshes()).isZero();
         assertThat(followUp.getDirection()).isEqualTo(StockNewsDirection.NEGATIVE);
-        assertThat(followUp.getPriceImpactBasisPoints()).isEqualTo(-45);
+        assertThat(rumor.getPriceImpactBasisPoints() + followUp.getPriceImpactBasisPoints()).isEqualTo(full("bytecore-growth") * 40 / 100);
         assertThat(followUp.getFinancialImpactBasisPoints()).isEqualTo(300);
         verify(financial).applyCompanyNews(player, "bytecore", StockCompanyNewsOutcome.REDUCED_CONTRACT.financialEffect());
 
@@ -57,12 +57,11 @@ class StockCompanyNewsOutcomeTests {
         when(news.findByIdAndPlayer(1L, player)).thenReturn(Optional.of(followUp));
         var view = new StockNewsFeedService(news).article(player, 1L).orElseThrow();
         assertThat(view.resultText()).isEqualTo("축소 체결");
-        assertThat(view.priceOutlookText()).contains("나올 수");
-        assertThat(view.priceWindowText()).contains("반영");
+        assertThat(view.priceWindowText()).isEqualTo("다음 봉에 반영");
         assertThat(view.financialEffectText()).contains("+3.00%p");
         followUp.consumePriceRefresh(player.getElapsedDays() + 5);
         assertThat(new StockNewsFeedService(news).article(player, 1L).orElseThrow().priceWindowText())
-                .startsWith("단기 반영 종료 · 첫 반영");
+                .endsWith("봉에 반영").doesNotStartWith("다음");
     }
 
     @Test
@@ -71,13 +70,13 @@ class StockCompanyNewsOutcomeTests {
         when(random.nextInt(100)).thenReturn(0, 99, 99);
         var severe = resolve(rumor);
         assertThat(severe.getCompanyOutcome()).isEqualTo(StockCompanyNewsOutcome.SEVERE_INCIDENT);
-        assertThat(severe.getPriceImpactBasisPoints()).isEqualTo(-250);
+        assertThat(rumor.getPriceImpactBasisPoints() + severe.getPriceImpactBasisPoints()).isEqualTo(full("bytecore-setback") * 250 / 100);
         assertThat(severe.getResolutionElapsedDays()).isEqualTo(player.getElapsedDays() + 15);
         assertThat(severe.isResolved()).isFalse();
         for (int day = 0; day < 15; day++) player.advanceDay();
         when(news.findByPlayerAndResolvedFalseAndResolutionElapsedDaysLessThanEqual(player, player.getElapsedDays()))
                 .thenReturn(List.of(severe));
-        service.afterPriceUpdate(player);
+        service.publishDueNews(player);
         var articles = org.mockito.ArgumentCaptor.forClass(StockNewsArticle.class);
         verify(news, times(2)).save(articles.capture());
         var recovery = articles.getAllValues().getLast();
@@ -90,24 +89,24 @@ class StockCompanyNewsOutcomeTests {
 
     @ParameterizedTest
     @CsvSource({
-            "9, FINANCING_PARTIAL, -115, +0.95%, +2.00%",
-            "10, FINANCING_SECURED, -35, +3.95%, +4.35%",
-            "64, FINANCING_SECURED, -35, +3.95%, +4.35%",
-            "65, FINANCING_DEFERRED, 25, '', ''"
+            "9, FINANCING_PARTIAL, 100, +0.95%, +2.00%",
+            "10, FINANCING_SECURED, 25, +3.95%, +4.35%",
+            "64, FINANCING_SECURED, 25, +3.95%, +4.35%",
+            "65, FINANCING_DEFERRED, 0, '', ''"
     })
     void financingFollowUpSeparatesPriceOutlookFromCashDebtAndInterest(int roll, StockCompanyNewsOutcome outcome,
-                                                                      int price, String netCash, String debt) {
+                                                                      int fullSharePercent, String netCash, String debt) {
         var rumor = original("bytecore-finance");
         when(random.nextInt(100)).thenReturn(roll, 99);
         var followUp = resolve(rumor);
         assertThat(rumor.getRemainingPriceRefreshes()).isZero();
         assertThat(followUp.getCompanyOutcome()).isEqualTo(outcome);
-        assertThat(followUp.getPriceImpactBasisPoints()).isEqualTo(price);
+        assertThat(rumor.getPriceImpactBasisPoints() + followUp.getPriceImpactBasisPoints())
+                .isEqualTo(full("bytecore-finance") * fullSharePercent / 100);
         ReflectionTestUtils.setField(followUp, "id", 1L);
         when(news.findByIdAndPlayer(1L, player)).thenReturn(Optional.of(followUp));
         var view = new StockNewsFeedService(news).article(player, 1L).orElseThrow();
         assertThat(view.resultText()).isEqualTo(outcome.label());
-        assertThat(view.priceOutlookText()).contains("수 있습니다");
         assertThat(view.priceWindowText()).contains("반영");
         if (outcome == StockCompanyNewsOutcome.FINANCING_DEFERRED) {
             assertThat(view.financialEffectText()).isEqualTo("추가 재무 반영 없음");
@@ -120,7 +119,7 @@ class StockCompanyNewsOutcomeTests {
     }
 
     @Test
-    void outcomeSplitKeepsConfirmationRatesAndAverageFollowUpPricePressureClose() {
+    void openingMoveMatchesTheAverageOutcomeSoTheConclusionIsNotPredictable() {
         var contract = IntStream.range(0, 100)
                 .mapToObj(roll -> StockCompanyNewsOutcome.resolve(StockCompanyNewsCatalog.CONTRACT_FAMILY, roll, 70)).toList();
         var incident = IntStream.range(0, 100)
@@ -128,12 +127,14 @@ class StockCompanyNewsOutcomeTests {
         assertThat(contract.stream().filter(outcome -> outcome == StockCompanyNewsOutcome.CONTRACT_CANCELLED).count()).isEqualTo(30L);
         assertThat(incident.stream().filter(outcome -> outcome == StockCompanyNewsOutcome.INCIDENT_CLEARED).count()).isEqualTo(45L);
         assertThat(incident.stream().filter(outcome -> outcome == StockCompanyNewsOutcome.SEVERE_INCIDENT).count()).isEqualTo(5L);
-        assertThat(contract.stream().mapToInt(StockCompanyNewsOutcome::priceImpactBasisPoints).sum()).isEqualTo(3_500);
-        assertThat(incident.stream().mapToInt(StockCompanyNewsOutcome::priceImpactBasisPoints).sum()).isEqualTo(-1_000);
+        assertThat(StockCompanyNewsOutcome.expectedSharePercent(StockCompanyNewsCatalog.CONTRACT_FAMILY, 70))
+                .isEqualTo((int) contract.stream().mapToInt(StockCompanyNewsOutcome::fullImpactSharePercent).average().orElseThrow());
+        assertThat(StockCompanyNewsOutcome.expectedSharePercent(StockCompanyNewsCatalog.OPERATIONS_FAMILY, 55))
+                .isEqualTo((int) incident.stream().mapToInt(StockCompanyNewsOutcome::fullImpactSharePercent).average().orElseThrow());
     }
 
     @Test
-    void financingSplitKeepsAveragePriceAndFinancialEffectsCloseToPreviousPolicy() {
+    void financingSplitKeepsFinancialEffectsCloseToPreviousPolicy() {
         var financing = IntStream.range(0, 100)
                 .mapToObj(roll -> StockCompanyNewsOutcome.resolve(StockCompanyNewsCatalog.FINANCING_FAMILY, roll, 65))
                 .toList();
@@ -141,11 +142,14 @@ class StockCompanyNewsOutcomeTests {
                 .isEqualTo(10L);
         assertThat(financing.stream().filter(outcome -> outcome == StockCompanyNewsOutcome.FINANCING_DEFERRED).count())
                 .isEqualTo(35L);
-        assertThat(financing.stream().mapToInt(StockCompanyNewsOutcome::priceImpactBasisPoints).sum()).isEqualTo(-2_200);
         assertThat(financing.stream().map(StockCompanyNewsOutcome::financialEffect)
                 .mapToInt(StockCompanyFinancialEffect::debtFinancingBasisPoints).sum()).isEqualTo(25_925);
         assertThat(financing.stream().map(StockCompanyNewsOutcome::financialEffect)
                 .mapToInt(StockCompanyFinancialEffect::immediateCashImpactBasisPoints).sum()).isEqualTo(-3_250);
+    }
+
+    private int full(String key) {
+        return catalog.all().stream().filter(event -> event.key().equals(key)).findFirst().orElseThrow().fullImpactBasisPoints();
     }
 
     private StockNewsArticle original(String key) {
@@ -156,7 +160,7 @@ class StockCompanyNewsOutcomeTests {
     private StockNewsArticle resolve(StockNewsArticle original) {
         when(news.findByPlayerAndResolvedFalseAndResolutionElapsedDaysLessThanEqual(player, player.getElapsedDays()))
                 .thenReturn(List.of(original));
-        service.afterPriceUpdate(player);
+        service.publishDueNews(player);
         var article = org.mockito.ArgumentCaptor.forClass(StockNewsArticle.class);
         verify(news).save(article.capture());
         return article.getValue();

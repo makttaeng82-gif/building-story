@@ -158,17 +158,23 @@ public class ListedCompanyFinancialService {
     }
 
     /**
-     * 4·7·10·1월 1일에 직전 분기를 한 번만 결산한다.
+     * 분기가 바뀐 뒤 첫 시장 갱신일에 직전 분기를 한 번만 결산한다.
+     * 실적 공개와 주가 반영이 같은 날이어야 공개된 실적을 보고 먼저 사 두는 허점이 없다.
      * 조회할 때 계산하지 않으므로 새로고침이나 화면 이동으로 실적이 달라지지 않는다.
      */
     public int settlePreviousQuarterIfDue(Player player) {
-        if (!player.isStockContentUnlocked() || !FiscalQuarter.isQuarterOpeningDay(player)) {
+        if (!player.isStockContentUnlocked()) {
             return 0;
         }
-        listedCompanyService.ensureCompaniesInitialized(player);
-        ensureBaselineHistory(player);
         int fiscalPeriodIndex = FiscalQuarter.currentPeriodIndex(player) - 1;
-        List<ListedCompany> companiesToSettle = listedCompanyRepository.findByPlayer(player).stream()
+        listedCompanyService.ensureCompaniesInitialized(player);
+        List<ListedCompany> companies = listedCompanyRepository.findByPlayer(player);
+        if (companies.stream().allMatch(company -> !financialCatalog.supports(company.getStockKey())
+                || company.getLatestSettledFiscalPeriod() >= fiscalPeriodIndex)) {
+            return 0;
+        }
+        ensureBaselineHistory(player);
+        List<ListedCompany> companiesToSettle = companies.stream()
                 .filter(company -> financialCatalog.supports(company.getStockKey()))
                 .filter(company -> company.getLatestSettledFiscalPeriod() < fiscalPeriodIndex)
                 .filter(company -> !reportRepository.existsByListedCompanyAndFiscalPeriodIndex(company, fiscalPeriodIndex))
@@ -177,6 +183,7 @@ public class ListedCompanyFinancialService {
             return 0;
         }
         StockMarketRegimeService.RegimeExposure regimeExposure = marketRegimeService.consumeQuarterExposure(player);
+        publishIndicators(player, regimeExposure, fiscalPeriodIndex);
         var settledCosts = industryCosts(player, fiscalPeriodIndex);
         var nextCosts = industryCosts(player, fiscalPeriodIndex + 1);
         Map<String, Integer> listingDays = new HashMap<>();
@@ -196,6 +203,16 @@ public class ListedCompanyFinancialService {
             settledCount++;
         }
         return settledCount;
+    }
+
+    private void publishIndicators(Player player, StockMarketRegimeService.RegimeExposure exposure, int fiscalPeriodIndex) {
+        if (exposure.totalUpdates() == 0) {
+            return;
+        }
+        var indicators = EconomicIndicators.from(exposure, new Random());
+        var definition = indicators.news(fiscalPeriodIndex);
+        newsRepository.save(new StockNewsArticle(player, definition, definition.variants().getFirst(), player.getElapsedDays()));
+        marketRegimeService.recordIndicators(player, indicators.summary());
     }
 
     @Transactional(readOnly = true)
@@ -274,8 +291,9 @@ public class ListedCompanyFinancialService {
             Integer listingDayForPolicyReview
     ) {
         ListedCompanyFinancialProfile profile = financialCatalog.require(company.getStockKey());
-        int annualGrowth = company.getAnnualGrowthBasisPoints()
-                + productLifecycleService.growthAdjustmentBasisPoints(player, company.getStockKey());
+        int productGrowth = productLifecycleService.growthAdjustmentBasisPoints(player, company.getStockKey());
+        int annualGrowth = company.getAnnualGrowthBasisPoints() + productGrowth
+                + CompanyMomentumPolicy.annualGrowthBasisPoints(company.getMomentum());
         Random random = new Random(financialSeed(player, company, fiscalPeriodIndex));
         int noise = random.nextInt(-profile.quarterlyNoiseBasisPoints(), profile.quarterlyNoiseBasisPoints() + 1);
         int industryImpact = company.consumeIndustryRevenueImpactBasisPoints();
@@ -385,6 +403,9 @@ public class ListedCompanyFinancialService {
         );
         valuationService.refresh(player, company, fiscalPeriodIndex, false);
         company.registerEarningsImpact(fiscalPeriodIndex, earningsSurpriseBasisPoints);
+        company.passMomentumQuarter();
+        company.startMomentum(CompanyMomentumPolicy.afterEarnings(company.getMomentum(), company.getMomentumQuarters(),
+                earningsSurpriseBasisPoints, productGrowth, random));
         stockDividendService.payPersonalDividend(player, company, dividendPerShare);
         if (listingDayForPolicyReview != null) {
             reviewDividendPolicy(player, company, report, profile.dividendPayoutBasisPoints(), listingDayForPolicyReview);

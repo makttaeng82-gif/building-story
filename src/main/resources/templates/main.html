@@ -228,21 +228,20 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                         th:text="${stockMarketStatus.indexValueText()} + ' · ' + ${stockMarketStatus.indexChangeText()}">1,000.00 · +0.00%</dd>
                 </div>
                 <div>
-                    <dt>경기국면</dt>
-                    <dd data-stock-regime th:text="${stockMarketStatus.regimeText()}">중립</dd>
+                    <dt>경기 지표 · 지난 분기</dt>
+                    <dd data-stock-indicator th:text="${stockMarketStatus.indicatorText()}">집계 전</dd>
                 </div>
                 <div>
                     <dt>상승 / 하락 / 보합</dt>
                     <dd class="stock-market-breadth"><span class="up" th:text="${stockRisingCount}">0</span> / <span class="down" th:text="${stockFallingCount}">0</span> / <span class="flat" th:text="${stockFlatCount}">0</span></dd>
                 </div>
                 <div>
-                    <dt>시장이슈</dt>
-                    <dd data-stock-issue th:class="${stockMarketStatus.hasActiveNews() ? stockMarketStatus.activeNewsDirection() : 'flat'}"
-                        th:text="${stockMarketStatus.hasActiveNews() ? stockMarketStatus.activeNewsText() : '없음'}">없음</dd>
+                    <dt>최근 시장 소식</dt>
+                    <dd data-stock-issue th:text="${stockMarketStatus.issueText()}">없음</dd>
                 </div>
             </dl>
             <div class="stock-update-status">
-                <small th:text="'주가 갱신 ' + ${stockMarketStatus.nextUpdateDateText()} + ' · D-' + ${stockMarketStatus.daysUntilNextUpdate()}">주가 갱신 D-5</small>
+                <small th:text="'주가 갱신 ' + ${stockMarketStatus.nextUpdateDateText()} + ' · D-' + ${stockMarketStatus.daysUntilNextUpdate()} + ' · 실적 발표 D-' + ${stockMarketStatus.daysUntilEarnings()}">주가 갱신 D-5</small>
                 <i aria-hidden="true"><b th:style="'width:' + ${stockMarketStatus.progressPercent()} + '%'" style="width: 0"></b></i>
             </div>
         </section>

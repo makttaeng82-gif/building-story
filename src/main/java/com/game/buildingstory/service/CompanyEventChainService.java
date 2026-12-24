@@ -2,6 +2,7 @@ package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.CompanyEventChain;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.StockNewsArticle;
 import com.game.buildingstory.repo.CompanyEventChainRepository;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class CompanyEventChainService {
     private final StockUniverseService stockUniverseService;
     private final StockCompanyNewsService newsService;
     private final CompanyEventChainCatalog catalog;
+    private final CompanySpecialEventCatalog specialCatalog;
     private final Random random = new Random();
 
     public CompanyEventChainService(
@@ -36,16 +38,18 @@ public class CompanyEventChainService {
             StockNewsArticleRepository articleRepository,
             StockUniverseService stockUniverseService,
             StockCompanyNewsService newsService,
-            CompanyEventChainCatalog catalog
+            CompanyEventChainCatalog catalog,
+            CompanySpecialEventCatalog specialCatalog
     ) {
         this.chainRepository = chainRepository;
         this.articleRepository = articleRepository;
         this.stockUniverseService = stockUniverseService;
         this.newsService = newsService;
         this.catalog = catalog;
+        this.specialCatalog = specialCatalog;
     }
 
-    public void afterPriceUpdate(Player player) {
+    public void publishDueNews(Player player) {
         advanceDue(player);
         startRandom(player);
     }
@@ -76,15 +80,34 @@ public class CompanyEventChainService {
             CompanyEventChainCatalog.ChainType type =
                     CompanyEventChainCatalog.ChainType.valueOf(chain.getChainType());
             int nextStage = chain.getStage() + 1;
+            if (nextStage == 2 && random.nextInt(100) >= type.confirmationChancePercent()) {
+                newsService.settleChain(player, catalog.definition(spec, type, 1, true),
+                        newsService.publishChainStage(player, catalog.cancelledDefinition(spec, type)));
+                chain.close();
+                continue;
+            }
+            if (nextStage == 2 && type == CompanyEventChainCatalog.ChainType.OPERATIONS
+                    && random.nextInt(100) < CompanyEventChainCatalog.DISASTER_AFTER_INSPECTION_CHANCE_PERCENT) {
+                newsService.settleChain(player, catalog.definition(spec, type, 1, true), newsService.publishSpecial(player,
+                        specialCatalog.definition(spec, CompanySpecialEventCatalog.SpecialType.DISASTER, random)));
+                chain.close();
+                continue;
+            }
             boolean positive = random.nextInt(100) < 50;
             CompanyEventChainCatalog.Stage stage = catalog.stage(type, nextStage, positive);
             var definition = catalog.definition(spec, type, nextStage, positive);
             if (type == CompanyEventChainCatalog.ChainType.OWNER && nextStage == 2) {
                 newsService.resolveOwnerRiskChain(player, catalog.definition(spec, type, 1, true), definition);
             } else {
-                newsService.publishChainStage(player, definition);
+                StockNewsArticle article = newsService.publishChainStage(player, definition);
+                if (nextStage == 2) {
+                    newsService.settleChain(player, catalog.definition(spec, type, 1, true), article);
+                }
             }
             chain.advance(nextStage, player.getElapsedDays() + stage.delayDays());
+            if (nextStage == FINAL_STAGE) {
+                chain.close();
+            }
         }
     }
 
@@ -106,8 +129,7 @@ public class CompanyEventChainService {
     @Transactional(readOnly = true)
     public String stageText(Player player, String stockKey) {
         return chainRepository.findByPlayerAndStockKeyAndActiveTrue(player, stockKey)
-                .map(chain -> CompanyEventChainCatalog.ChainType.valueOf(chain.getChainType()).label()
-                        + " " + chain.getStage() + "/" + FINAL_STAGE)
+                .map(chain -> CompanyEventChainCatalog.ChainType.valueOf(chain.getChainType()).label() + " 결론 대기")
                 .orElse(null);
     }
 

@@ -1,20 +1,23 @@
 package com.game.buildingstory.service.time;
 
 import com.game.buildingstory.service.ListedCompanyFinancialService;
+import com.game.buildingstory.service.StockService;
 import com.game.buildingstory.service.StockShareholderService;
 import org.springframework.stereotype.Component;
 
-/** 분기 첫날에 상장기업 실적을 확정하며, 중단 가능한 이벤트 처리보다 먼저 실행된다. */
+/** 분기가 바뀐 뒤 첫 시장 갱신일에 상장기업 실적을 확정한다. 경매로 하루가 끊기면 주가 갱신과 함께 다음 날로 미룬다. */
 @Component
 public class DailyListedCompanyProcessor implements DailyGameProcessor {
-    private static final int ORDER = 150;
+    private static final int ORDER = 250;
     private final ListedCompanyFinancialService financialService;
     private final StockShareholderService shareholderService;
+    private final StockService stockService;
 
     public DailyListedCompanyProcessor(ListedCompanyFinancialService financialService,
-                                       StockShareholderService shareholderService) {
+                                       StockShareholderService shareholderService, StockService stockService) {
         this.financialService = financialService;
         this.shareholderService = shareholderService;
+        this.stockService = stockService;
     }
 
     @Override
@@ -24,7 +27,8 @@ public class DailyListedCompanyProcessor implements DailyGameProcessor {
 
     @Override
     public DailyProcessResult process(DailyProcessContext context) {
-        if (financialService.settlePreviousQuarterIfDue(context.player()) == 0) {
+        if (!stockService.isPriceUpdateDue(context.player())
+                || financialService.settlePreviousQuarterIfDue(context.player()) == 0) {
             return DailyProcessResult.continueWithoutNotice();
         }
         var meetings = shareholderService.openMeetingNames(context.player());

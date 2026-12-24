@@ -51,6 +51,7 @@ public class GameController {
     private final com.game.buildingstory.service.PlayerCompanyService playerCompanyService;
     private final com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService;
     private final com.game.buildingstory.service.StockShareholderService stockShareholderService;
+    private final com.game.buildingstory.service.StockSignalService stockSignalService;
 
     public GameController(
             GameService gameService,
@@ -64,7 +65,8 @@ public class GameController {
             com.game.buildingstory.service.CompanyEventChainService companyEventChainService,
             com.game.buildingstory.service.PlayerCompanyService playerCompanyService,
             com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService,
-            com.game.buildingstory.service.StockShareholderService stockShareholderService
+            com.game.buildingstory.service.StockShareholderService stockShareholderService,
+            com.game.buildingstory.service.StockSignalService stockSignalService
     ) {
         this.gameService = gameService;
         this.mainPageModelAssembler = mainPageModelAssembler;
@@ -78,6 +80,7 @@ public class GameController {
         this.playerCompanyService = playerCompanyService;
         this.companyHeadquartersService = companyHeadquartersService;
         this.stockShareholderService = stockShareholderService;
+        this.stockSignalService = stockSignalService;
     }
 
     @GetMapping("/")
@@ -228,6 +231,7 @@ public class GameController {
         if (!stockKey.equals(quote.stock().key())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         var quotes = gameService.stockListQuotes(player);
         var holdings = gameService.stockHoldingSummary(player, quotes);
+        var signals = stockSignalService.signals(player);
         response.setHeader("Cache-Control", "no-store");
         model.addAttribute("quote", quote);
         model.addAttribute("viewMode", "stocks");
@@ -239,15 +243,15 @@ public class GameController {
                 row.marketCapText(), row.changePercent(), row.changePercentText(), row.changeDirection(),
                 row.stock().idiosyncraticVolatilityPercent(), row.projectedDividendYield(), row.quantity(),
                 row.valuationProfit(), row.valuationProfitText(), row.valuationText(),
-                row.portfolioWeightPercent(holdings.totalValuation()))).toList());
+                row.portfolioWeightPercent(holdings.totalValuation()),
+                signals.getOrDefault(row.stock().key(), ""))).toList());
         model.addAttribute("stockPriceHoldings", holdings);
         model.addAttribute("includeNews", news);
         if (news) {
             mainPageModelAssembler.addStockNews(player, quote, model);
         } else {
             model.addAttribute("stockPriceNews", gameService.stockNewsArticles(player).stream()
-                    .map(article -> new StockPriceNews(article.id(), article.active(), article.activeBadgeText(),
-                            article.impactShortText(), article.priceWindowText())).toList());
+                    .map(article -> new StockPriceNews(article.id(), article.pendingText(), article.priceWindowText())).toList());
         }
         return "fragments/stock-price-update :: panel";
     }
@@ -283,9 +287,9 @@ public class GameController {
 
     public record StockPriceRow(String key, long price, long cap, String capText, double change, String changeText,
                                 String direction, double volatility, Double dividendYield, long quantity, long profit,
-                                String profitText, String valuationText, int weight) {}
+                                String profitText, String valuationText, int weight, String signal) {}
 
-    public record StockPriceNews(long id, boolean active, String badge, String impact, String window) {}
+    public record StockPriceNews(long id, String pending, String window) {}
 
     @GetMapping("/asset-flow")
     public String assetFlow(HttpSession session, Model model) {

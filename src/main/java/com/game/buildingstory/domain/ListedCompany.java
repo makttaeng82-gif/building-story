@@ -58,6 +58,11 @@ public class ListedCompany {
     private Integer pendingIndustryRevenueImpactBasisPoints;
     private Integer pendingCompanyRevenueImpactBasisPoints;
     private Integer pendingCompanyOperatingExpenseImpactBasisPoints;
+    // 회사의 기세: 호황 1, 보통 0, 부진 -1. 화면에는 보여주지 않는다.
+    private Integer momentum;
+    private Integer momentumQuarters;
+    // 최근 소식이 적정가를 옮긴 폭. 실적에 드러나기 전까지 주가가 옛 적정가로 끌려가지 않게 한다.
+    private Double newsValueShiftPercent;
 
     protected ListedCompany() {
     }
@@ -151,6 +156,24 @@ public class ListedCompany {
     public int getPendingCompanyOperatingExpenseImpactBasisPoints() {
         return pendingCompanyOperatingExpenseImpactBasisPoints == null
                 ? 0 : pendingCompanyOperatingExpenseImpactBasisPoints;
+    }
+
+    public int getMomentum() { return momentum == null ? 0 : momentum; }
+    public int getMomentumQuarters() { return momentumQuarters == null ? 0 : momentumQuarters; }
+
+    public void startMomentum(int next) {
+        if (next != getMomentum()) momentumQuarters = 0;
+        momentum = next;
+    }
+
+    public void passMomentumQuarter() {
+        momentumQuarters = getMomentumQuarters() + 1;
+    }
+
+    /** 이번 봉의 뉴스 효과 가운데 오래갈 몫을 적정가 이동에 더한다. 지난 이동은 실적에 반영되며 서서히 줄어든다. */
+    public double absorbNewsValue(double newsPercent) {
+        newsValueShiftPercent = (newsValueShiftPercent == null ? 0 : newsValueShiftPercent) * 0.98 + newsPercent * 0.8;
+        return newsValueShiftPercent;
     }
 
     /** 확정 업종 사건의 매출 영향을 현재 분기에 누적하되 과도한 중첩은 ±20%로 제한한다. */

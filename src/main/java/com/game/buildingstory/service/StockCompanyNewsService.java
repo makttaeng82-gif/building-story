@@ -31,9 +31,9 @@ public class StockCompanyNewsService {
     private static final int MAX_ACTIVE_EVENTS = 3;
     private static final int SEVERE_OWNER_RISK_CHANCE_PERCENT = 15;
     private static final int SEVERE_OWNER_RISK_PRICE_BASIS_POINTS = -900;
-    private static final int COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS = 400;
-    private static final int SPECIAL_PRICE_EFFECT_LIMIT_BASIS_POINTS = 1_000;
-    private static final int TOTAL_PRICE_EFFECT_LIMIT_BASIS_POINTS = 1_200;
+    private static final int COMPANY_PRICE_EFFECT_LIMIT_BASIS_POINTS = 800;
+    private static final int SPECIAL_PRICE_EFFECT_LIMIT_BASIS_POINTS = 1_500;
+    private static final int TOTAL_PRICE_EFFECT_LIMIT_BASIS_POINTS = 1_500;
     private static final StockCompanyFinancialEffect SEVERE_OWNER_RISK_EFFECT =
             new StockCompanyFinancialEffect(-350, 180, -300, 0);
     private static final List<String> EXECUTIVE_SURNAMES =
@@ -80,9 +80,19 @@ public class StockCompanyNewsService {
         this.random = random;
     }
 
-    /** 새 기업 사건도 현재 봉 계산 뒤 발행해 다음 5일봉부터 적용한다. */
+    static int ownerRiskExpectedSharePercent(int confirmationChance, int fullImpactBasisPoints) {
+        int average = ((100 - SEVERE_OWNER_RISK_CHANCE_PERCENT) * Math.abs(fullImpactBasisPoints)
+                - SEVERE_OWNER_RISK_CHANCE_PERCENT * SEVERE_OWNER_RISK_PRICE_BASIS_POINTS) / 100;
+        return confirmationChance * average / Math.max(1, Math.abs(fullImpactBasisPoints));
+    }
+
+    /** 이번 봉에 반영한 기사 효과를 비운다. */
     public void afterPriceUpdate(Player player) {
         activeArticles(player).forEach(article -> article.consumePriceRefresh(player.getElapsedDays()));
+    }
+
+    /** 봉을 계산하기 전에 결론과 새 기사를 발행해 나온 봉에서 바로 반영되게 한다. */
+    public void publishDueNews(Player player) {
         resolveDueArticles(player);
         if (activeNormalArticleCount(player) < MAX_ACTIVE_EVENTS
                 && random.nextInt(100) < PUBLICATION_CHANCE_PERCENT) {
@@ -124,7 +134,18 @@ public class StockCompanyNewsService {
     public StockNewsArticle publishSpecial(Player player, StockCompanyNewsDefinition definition) {
         StockNewsArticle article = publish(player, definition, random.nextInt(definition.variants().size()));
         article.markSpecial();
+        // 큰 사건 뒤의 방향은 정해져 있지 않다. 사건 방향대로 이어지거나 반대로 꺾인다.
+        listedCompanyRepository.findByPlayerAndStockKey(player, definition.stockKey())
+                .ifPresent(company -> company.startMomentum(random.nextBoolean() ? 1 : -1));
         return article;
+    }
+
+    /** 이어지는 사건의 결론. 앞 기사가 이미 움직인 만큼은 뺀다. */
+    public void settleChain(Player player, StockCompanyNewsDefinition opening, StockNewsArticle conclusion) {
+        articleRepository.findFirstByPlayerAndEventKeyOrderByIdDesc(player, opening.key()).ifPresent(original -> {
+            conclusion.settleAgainst(original);
+            original.markResolved();
+        });
     }
 
     /** 사건 체인 단계를 발행한다. 가격·재무 효과는 일반 기사와 같은 경로를 탄다. */
@@ -245,7 +266,7 @@ public class StockCompanyNewsService {
                 .toList()) {
             if (article.getCompanyOutcome() == StockCompanyNewsOutcome.SEVERE_INCIDENT) {
                 articleRepository.save(StockNewsArticle.companyOutcomeFollowUp(
-                        player, article, StockCompanyNewsOutcome.OPERATIONS_RECOVERED));
+                        player, article, StockCompanyNewsOutcome.OPERATIONS_RECOVERED, 0));
                 article.markResolved();
                 continue;
             }
@@ -259,7 +280,9 @@ public class StockCompanyNewsService {
             boolean confirmed = roll < definition.confirmationChancePercent();
             if (outcome != null) {
                 article.endPriceImpact();
-                var followUp = StockNewsArticle.companyOutcomeFollowUp(player, article, outcome);
+                var followUp = StockNewsArticle.companyOutcomeFollowUp(player, article, outcome,
+                        definition.fullImpactBasisPoints() * outcome.fullImpactSharePercent() / 100
+                                - article.getPriceImpactBasisPoints());
                 if (!StockCompanyFinancialEffect.NONE.equals(outcome.financialEffect())) {
                     followUp.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), outcome.financialEffect()));
                 }
@@ -267,7 +290,8 @@ public class StockCompanyNewsService {
             } else if (confirmed && StockCompanyNewsCatalog.OWNER_RISK_FAMILY.equals(definition.family())) {
                 resolveConfirmedOwnerRisk(player, article, definition);
             } else {
-                var followUp = StockNewsArticle.followUp(player, article, confirmed);
+                var followUp = StockNewsArticle.followUp(player, article, confirmed,
+                        definition.fullImpactBasisPoints());
                 if (confirmed) {
                     followUp.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), definition.financialEffect()));
                 }
@@ -280,8 +304,8 @@ public class StockCompanyNewsService {
     private void resolveConfirmedOwnerRisk(Player player, StockNewsArticle article, StockCompanyNewsDefinition definition) {
         boolean severe = random.nextInt(100) < SEVERE_OWNER_RISK_CHANCE_PERCENT;
         StockCompanyFinancialEffect effect = severe ? SEVERE_OWNER_RISK_EFFECT : definition.financialEffect();
-        int priceImpact = severe ? SEVERE_OWNER_RISK_PRICE_BASIS_POINTS
-                : definition.direction().signed(definition.priceImpactBasisPoints());
+        int priceImpact = (severe ? SEVERE_OWNER_RISK_PRICE_BASIS_POINTS : definition.fullImpactBasisPoints())
+                - article.getPriceImpactBasisPoints();
         String companyName = definition.companyName();
         String officialAnnouncement = companyName + " 공시에 따르면 " + (severe
                 ? "특별감사에서 주요 내부거래 위반과 중대한 손실이 확인됐다."

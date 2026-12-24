@@ -17,7 +17,7 @@
                         <option value="changeDesc">급등 순 (등락률↑)</option>
                         <option value="changeAsc">급락 순 (등락률↓)</option>
                         <option value="capDesc">시가총액 큰 순</option>
-                        <option value="volatility">모델 변동성 낮은 순</option>
+                        <option value="volatility">변동성 낮은 순</option>
                         <option value="dividend">배당수익률 높은 순</option>
                     </select>
                     <select class="stock-sort" data-stock-industry-filter aria-label="업종 필터">
@@ -29,6 +29,7 @@
                 <button type="button" class="active" data-stock-filter="all">전체</button>
                 <button type="button" data-stock-filter="owned">보유</button>
                 <button type="button" data-stock-filter="watched">관심</button>
+                <button type="button" data-stock-filter="signal">소식</button>
             </div>
             <button type="button" class="stock-watch-import" data-stock-watch-import hidden>이전 관심종목 가져오기</button>
             <div class="stock-list-heading" aria-hidden="true">
@@ -40,7 +41,7 @@
                      th:attr="data-stock-row=${stock.key()},data-stock-name=${stock.name()},data-owned-quantity=${quote.quantity()},
                               data-stock-volatility=${stock.idiosyncraticVolatilityPercent()},data-stock-dividend=${quote.projectedDividendYield()},
                               data-stock-change=${quote.changePercent()},data-stock-cap=${quote.currentPrice() * stock.issuedShares()},
-                              data-stock-industry=${stock.industry()},data-stock-price=${quote.currentPrice()},
+                              data-stock-industry=${stock.industry()},data-stock-signal-text=${stockSignals[stock.key()]},data-stock-price=${quote.currentPrice()},
                               data-owned-avg-price=${quote.averagePrice()},data-total-cost-basis=${quote.totalCostBasis()},
                               data-stock-realized=${stockPortfolioStats[stock.key()] != null ? stockPortfolioStats[stock.key()].realizedProfit() : 0},
                               data-stock-dividend-income=${stockPortfolioStats[stock.key()] != null ? stockPortfolioStats[stock.key()].dividendIncome() : 0},
@@ -56,7 +57,7 @@
                                       th:text="${@companyBrandCatalog.monogram(stock.key())}">BC</span>
                                 <strong th:text="${stock.name()}">회사</strong>
                             </span>
-                            <small th:text="${stock.industry()} + ' · 내 기업'">업종</small>
+                            <small><span th:text="${stock.industry()} + ' · 내 기업'">업종</span><b class="stock-signal" data-stock-signal th:text="${stockSignals[stock.key()]}">새 소식</b></small>
                         </span>
                         <b th:text="${quote.marketCapText()}">0원</b>
                         <em th:classappend="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</em>
@@ -71,7 +72,7 @@
                                 <strong th:text="${stock.name()}">회사</strong>
                                 <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
                             </span>
-                            <small><span th:text="${stock.industry()}">업종</span><b class="stock-new-badge" th:if="${newListingKeys != null && newListingKeys.contains(stock.key())}">NEW</b></small>
+                            <small><span th:text="${stock.industry()}">업종</span><b class="stock-new-badge" th:if="${newListingKeys != null && newListingKeys.contains(stock.key())}">NEW</b><b class="stock-signal" data-stock-signal th:text="${stockSignals[stock.key()]}">새 소식</b></small>
                         </span>
                         <b th:text="${quote.marketCapText()}">0원</b>
                         <em th:classappend="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</em>
@@ -84,14 +85,13 @@
             <article th:with="quote=${selectedStockQuote},stock=${quote.stock()}" class="stock-detail active"
                      th:attr="data-stock-detail=${stock.key()}">
                 <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${stock})}"></header>
-                <div th:fragment="activeNewsStrip" class="stock-active-news-strip" th:if="${selectedStockActiveNews != null && !selectedStockActiveNews.isEmpty()}" aria-label="이 종목에 현재 반영 중인 뉴스">
+                <div th:fragment="activeNewsStrip" class="stock-active-news-strip" th:if="${selectedStockActiveNews != null && !selectedStockActiveNews.isEmpty()}" aria-label="이 종목의 최근 소식">
                     <button th:each="activeNews : ${selectedStockActiveNews}" type="button"
                             class="stock-active-news-chip"
-                            th:classappend="' tone-' + ${activeNews.directionClass()}"
                             th:attr="data-stock-news-open=${activeNews.id()},data-stock-news-read-url=@{/stocks/news/{id}/read(id=${activeNews.id()})}">
-                        <span class="stock-news-dir-pill" th:classappend="' ' + ${activeNews.directionClass()}" th:text="${activeNews.directionLabel()}">▲ 호재</span>
+                        <span class="stock-news-certainty-pill" th:text="${activeNews.resultText()}">확정</span>
                         <strong th:text="${activeNews.categoryText()} + ' · ' + ${activeNews.title()}">뉴스 제목</strong>
-                        <em th:text="${activeNews.impactShortText()} + ' (' + ${activeNews.activeBadgeText()} + ')'">+2.0%/5일</em>
+                        <em data-stock-news-pending th:text="${activeNews.pendingText().isEmpty() ? activeNews.dateText() : activeNews.pendingText()}">7월 5일 결론</em>
                     </button>
                 </div>
                 <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
@@ -116,7 +116,7 @@
                             <div><dt>시가총액</dt><dd data-price-field="cap" th:text="${quote.marketCapText()}">0원</dd></div>
                             <div><dt>내 지분</dt><dd th:text="${quote.ownershipPercentText()}">0%</dd></div>
                             <div><dt>최근 변동</dt><dd data-price-field="change" th:class="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</dd></div>
-                            <div><dt>모델 적정가</dt><dd data-price-field="fair-value" th:text="${quote.fairValueRangeText()}">산정 전</dd></div>
+                            <div><dt>적정가</dt><dd data-price-field="fair-value" th:text="${quote.fairValueRangeText()}">산정 전</dd></div>
                         </dl>
                     </div>
 
@@ -336,13 +336,12 @@
             </div>
             <div class="stock-market-news-list">
                 <button th:each="article : ${stockNewsArticles}" type="button" class="stock-market-news-item"
-                        th:classappend="(${article.unread()} ? ' unread' : '') + ' tone-' + ${article.directionClass()} + (${article.active()} ? ' is-active-impact' : '')"
+                        th:classappend="${article.unread()} ? ' unread'"
                         th:attr="data-stock-news-category=${article.category()},data-stock-news-open=${article.id()},data-stock-news-read-url=@{/stocks/news/{id}/read(id=${article.id()})}">
                     <span th:class="'stock-news-kind ' + ${article.category()}" th:text="${article.categoryText()}">업종</span>
                     <span class="stock-news-copy">
                         <strong>
                             <span class="stock-news-new" th:if="${article.unread()}">NEW</span>
-                            <span class="stock-news-dir-pill" th:classappend="' ' + ${article.directionClass()}" th:text="${article.directionLabel()}">▲ 호재</span>
                             <span class="stock-news-certainty-pill"
                                   th:classappend="${article.certaintyText() == '확정' ? ' confirmed' : (article.certaintyText() == '미확인' ? ' rumor' : ' outlook')}"
                                   th:text="${article.resultText()}">확정</span>
@@ -350,8 +349,7 @@
                         </strong>
                         <small class="stock-news-submeta">
                             <span th:text="${article.dividendUpdateDateText().isEmpty()} ? ${article.scopeText() + ' · ' + article.source()} : ${'배당 업데이트 · ' + article.dividendUpdateDateText()}">범위 · 출처</span>
-                            <span class="stock-news-active-pill" th:if="${article.active()}" th:classappend="' ' + ${article.directionClass()}"
-                                  th:text="${article.impactShortText()} + ' · ' + ${article.activeBadgeText()}">반영 중</span>
+                            <span class="stock-news-pending-pill" data-stock-news-pending th:if="${!article.pendingText().isEmpty()}" th:text="${article.pendingText()}">7월 5일 결론</span>
                         </small>
                     </span>
                     <time th:text="${article.dateText()}">오늘</time>
@@ -405,16 +403,14 @@
                  th:attr="data-stock-news-detail=${article.id()}" hidden>
             <div class="stock-news-detail-meta">
                 <span th:class="'stock-news-kind ' + ${article.category()}" th:text="${article.categoryText()}">업종</span>
-                <span class="stock-news-dir-pill" th:classappend="' ' + ${article.directionClass()}" th:text="${article.directionLabel()}">▲ 호재</span>
-                <span class="stock-news-active-pill" th:if="${article.active()}" th:classappend="' ' + ${article.directionClass()}" th:text="${article.activeBadgeText()}">반영 중</span>
+                <span class="stock-news-pending-pill" data-stock-news-pending th:if="${!article.pendingText().isEmpty()}" th:text="${article.pendingText()}">7월 5일 결론</span>
                 <span th:text="${article.dividendUpdateDateText().isEmpty()} ? ${article.dateText()} : ${'발표 ' + article.publicationDateText() + ' · 배당 확정 ' + article.dividendUpdateDateText()}">오늘</span>
                 <span th:text="${article.source()}">출처</span>
             </div>
             <h3 th:text="${article.title()}">뉴스 제목</h3>
             <dl class="stock-news-impact">
-                <div><dt>결과</dt><dd th:text="${article.resultText()}">확정</dd></div>
-                <div><dt>주가 전망</dt><dd th:text="${article.priceOutlookText()}">주가 전망</dd></div>
-                <div><dt>반영 상태</dt><dd data-stock-news-price-window th:text="${article.priceWindowText()}">직접 반영 없음</dd></div>
+                <div><dt>확인 상태</dt><dd th:text="${article.resultText()}">확정</dd></div>
+                <div><dt>주가 반영</dt><dd data-stock-news-price-window th:text="${article.priceWindowText()}">직접 반영 없음</dd></div>
                 <div th:if="${!article.financialEffectText().isEmpty()}"><dt>재무 반영</dt><dd th:text="${article.financialEffectText()}">재무 반영</dd></div>
             </dl>
             <p th:text="${article.firstParagraph()}">첫 번째 문단</p>
@@ -668,7 +664,7 @@
                     </div>
                     <p class="stock-limit-summary" data-limit-summary aria-live="polite"></p>
                     <p class="stock-order-note"
-                       title="+10% 익절은 버튼을 누른 순간의 현재가가 기준입니다. 예약 매수·매도는 유동성이 부족하거나 일부만 체결된 경우 남은 수량을 조건이 맞는 다음 날짜에 다시 시도합니다. 예수금과 주식은 미리 묶이지 않으며, 체결 시점에 예수금·보유 주식이 부족하거나 매집 한도를 초과하면 취소됩니다.">목표가는 실행 조건 · 실제 체결가는 다를 수 있습니다. 유동성 부족·잔량은 다음 기회에 재시도(예수금·보유 부족 시 취소).</p>
+                       title="+10% 익절은 버튼을 누른 순간의 현재가가 기준입니다. 예약 매수·매도는 유동성이 부족하거나 일부만 체결된 경우 남은 수량을 조건이 맞는 다음 날짜에 다시 시도합니다. 예수금과 주식은 미리 묶이지 않으며, 체결 시점에 예수금·보유 주식이 부족하거나 매집 한도를 초과하면 취소됩니다.">목표가는 실행 조건이며, 주가가 급변하면 갱신된 가격으로 체결됩니다. 유동성 부족·잔량은 다음 기회에 재시도(예수금·보유 부족 시 취소).</p>
                     <button type="submit" class="stock-limit-submit">예약 주문 등록</button>
                 </form>
                 <small class="stock-limit-manage-guide" th:if="${stockLimitOrders != null && !stockLimitOrders.isEmpty()}">

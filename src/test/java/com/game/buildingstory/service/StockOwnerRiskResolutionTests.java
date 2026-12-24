@@ -22,12 +22,12 @@ import static org.mockito.Mockito.when;
 class StockOwnerRiskResolutionTests {
     @ParameterizedTest
     @CsvSource({
-            "99, 99,  175,    0, false",
-            " 0, 15, -175, -180, false",
+            "99, 99,    0,    0, false",
+            " 0, 15, -350, -180, false",
             " 0, 14, -900, -350, true"
     })
     void resolvesOwnerRiskWithoutChangingUnrelatedCompanies(
-            int confirmationRoll, int severityRoll, int priceImpact, int revenueImpact,
+            int confirmationRoll, int severityRoll, int totalPriceImpact, int revenueImpact,
             boolean replacesChiefExecutive
     ) {
         var player = new Player("owner-risk-resolution", "hash");
@@ -49,12 +49,12 @@ class StockOwnerRiskResolutionTests {
         var service = new StockCompanyNewsService(catalog, news, finances, mock(StockUniverseService.class),
                 listedCompanies, new StockCompanyOverviewCatalog(), random);
 
-        service.afterPriceUpdate(player);
+        service.publishDueNews(player);
 
         var followUp = ArgumentCaptor.forClass(StockNewsArticle.class);
         verify(news).save(followUp.capture());
         assertThat(article.isResolved()).isTrue();
-        assertThat(followUp.getValue().getPriceImpactBasisPoints()).isEqualTo(priceImpact);
+        assertThat(followUp.getValue().getPriceImpactBasisPoints()).isEqualTo(totalPriceImpact - article.getPriceImpactBasisPoints());
         assertThat(followUp.getValue().getFinancialImpactBasisPoints()).isEqualTo(revenueImpact);
         assertThat(followUp.getValue().getRemainingPriceRefreshes()).isEqualTo(1);
         assertThat(followUp.getValue().isSpecialEvent()).isEqualTo(replacesChiefExecutive);

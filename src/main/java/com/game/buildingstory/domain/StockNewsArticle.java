@@ -106,9 +106,9 @@ public class StockNewsArticle {
         this.publishedMonth = player.getMonth();
         this.publishedDay = player.getDay();
         this.publishedElapsedDays = player.getElapsedDays();
-        this.priceImpactBasisPoints = definition.direction().signed(definition.priceImpactBasisPoints());
+        this.priceImpactBasisPoints = definition.openingImpactBasisPoints();
         this.financialImpactBasisPoints = definition.direction().signed(definition.financialImpactBasisPoints());
-        this.remainingPriceRefreshes = definition.durationRefreshes();
+        this.remainingPriceRefreshes = 1;
         this.resolutionElapsedDays = definition.certainty() == StockNewsCertainty.CONFIRMED
                 ? null : resolutionElapsedDays;
         this.resolved = definition.certainty() == StockNewsCertainty.CONFIRMED;
@@ -136,9 +136,9 @@ public class StockNewsArticle {
         this.publishedMonth = player.getMonth();
         this.publishedDay = player.getDay();
         this.publishedElapsedDays = player.getElapsedDays();
-        this.priceImpactBasisPoints = definition.direction().signed(definition.priceImpactBasisPoints());
+        this.priceImpactBasisPoints = definition.openingImpactBasisPoints();
         this.financialImpactBasisPoints = definition.financialEffect().revenueImpactBasisPoints();
-        this.remainingPriceRefreshes = definition.durationRefreshes();
+        this.remainingPriceRefreshes = 1;
         this.resolutionElapsedDays = definition.certainty() == StockNewsCertainty.CONFIRMED
                 ? null : resolutionElapsedDays;
         this.resolved = definition.certainty() == StockNewsCertainty.CONFIRMED;
@@ -163,9 +163,9 @@ public class StockNewsArticle {
         this.publishedMonth = player.getMonth();
         this.publishedDay = player.getDay();
         this.publishedElapsedDays = player.getElapsedDays();
-        this.priceImpactBasisPoints = definition.direction().signed(definition.priceImpactBasisPoints());
+        this.priceImpactBasisPoints = definition.openingImpactBasisPoints();
         this.financialImpactBasisPoints = 0;
-        this.remainingPriceRefreshes = definition.durationRefreshes();
+        this.remainingPriceRefreshes = 1;
         this.resolutionElapsedDays = definition.certainty() == StockNewsCertainty.CONFIRMED
                 ? null : resolutionElapsedDays;
         this.resolved = definition.certainty() == StockNewsCertainty.CONFIRMED;
@@ -203,9 +203,9 @@ public class StockNewsArticle {
         this.publishedMonth = player.getMonth();
         this.publishedDay = player.getDay();
         this.publishedElapsedDays = player.getElapsedDays();
-        this.priceImpactBasisPoints = signedPriceImpactBasisPoints;
+        this.priceImpactBasisPoints = signedPriceImpactBasisPoints * Math.max(0, durationRefreshes);
         this.financialImpactBasisPoints = 0;
-        this.remainingPriceRefreshes = Math.max(0, durationRefreshes);
+        this.remainingPriceRefreshes = durationRefreshes > 0 ? 1 : 0;
         this.resolved = true;
     }
 
@@ -279,34 +279,31 @@ public class StockNewsArticle {
         this.parentArticleId = original.id;
     }
 
-    public static StockNewsArticle followUp(Player player, StockNewsArticle original, boolean confirmed) {
+    /** 결론 기사. 처음 기사에서 이미 움직인 만큼을 뺀 나머지만 주가에 반영한다. */
+    public static StockNewsArticle followUp(Player player, StockNewsArticle original, boolean confirmed,
+                                            int fullImpactBasisPoints) {
         original.endPriceImpact();
+        int priceImpact = (confirmed ? fullImpactBasisPoints : 0) - original.priceImpactBasisPoints;
         String target = switch (original.getCategory()) {
             case MARKET -> "전체 시장";
             case INDUSTRY -> original.industry + " 업종";
             case COMPANY, IPO -> original.companyName;
         };
         if (confirmed) {
-            String second = original.direction == StockNewsDirection.POSITIVE
-                    ? "불확실성이 걷히면서 " + target + "에 대한 매수세가 유입될 수 있다."
-                    : "시장 우려가 현실화되면서 " + target + "에 대한 매도 압력이 커질 수 있다.";
             return new StockNewsArticle(
                     player, original, true,
-                      original.priceImpactBasisPoints,
+                    priceImpact,
                     original.financialImpactBasisPoints,
                     "[확정] " + original.title,
                     "시장 안팎에서 거론되던 " + target + " 관련 관측이 공식 발표와 공시를 통해 사실로 최종 확인됐다.",
-                    second
+                    "실제 영향의 크기는 다음 실적에서 드러난다."
             );
         }
-        String second = original.direction == StockNewsDirection.NEGATIVE
-                ? "악재 우려가 해소되면서 " + target + "에 저가 매수세가 유입될 수 있다."
-                : "기대감이 낮아지면서 " + target + "에 단기 차익 실현 매물이 나올 수 있다.";
         return new StockNewsArticle(
-                player, original, false, opposite(original.direction).signed(Math.max(20, Math.abs(original.priceImpactBasisPoints))), 0,
+                player, original, false, priceImpact, 0,
                 "[사실무근] " + original.title,
                 "최근 " + target + " 주가를 흔들었던 관련 소문은 관계기관·기업 측 확인 결과 뚜렷한 근거가 없는 해프닝으로 판명됐다.",
-                second
+                "처음 보도 때 주가에 반영됐던 기대나 우려는 되돌려졌다."
         );
     }
 
@@ -346,9 +343,9 @@ public class StockNewsArticle {
     }
 
     public static StockNewsArticle companyOutcomeFollowUp(
-            Player player, StockNewsArticle original, StockCompanyNewsOutcome outcome
+            Player player, StockNewsArticle original, StockCompanyNewsOutcome outcome, int priceImpactBasisPoints
     ) {
-        int impact = outcome.priceImpactBasisPoints();
+        int impact = priceImpactBasisPoints;
         var article = new StockNewsArticle(player, original, true, impact,
                 outcome.financialEffect().revenueImpactBasisPoints(),
                 original.companyName + " · " + outcome.label(), outcome.reportText(), "");
@@ -404,9 +401,11 @@ public class StockNewsArticle {
         publishedDay = GameCalendar.day(elapsedDay);
     }
 
-    public String activePriceStatus() {
-        return remainingPriceRefreshes > 0 && priceImpactBasisPoints != 0
-                ? (firstPriceAppliedElapsedDay == null ? "반영 예정" : "반영 중") : "";
+    /** 이어지는 사건의 다음 기사에서, 앞 기사가 이미 움직인 만큼을 뺀다. */
+    public void settleAgainst(StockNewsArticle opening) {
+        opening.endPriceImpact();
+        priceImpactBasisPoints -= opening.priceImpactBasisPoints;
+        remainingPriceRefreshes = 1;
     }
 
     public void endPriceImpact() {
@@ -463,6 +462,7 @@ public class StockNewsArticle {
     public int getFinancialImpactBasisPoints() { return financialImpactBasisPoints; }
     public int getRemainingPriceRefreshes() { return remainingPriceRefreshes; }
     public Integer getResolutionElapsedDays() { return resolutionElapsedDays; }
+    public boolean isAwaitingResult() { return !isResolved() && resolutionElapsedDays != null; }
     public boolean isResolved() { return Boolean.TRUE.equals(resolved); }
     public Long getParentArticleId() { return parentArticleId; }
     public boolean isRead() { return Boolean.TRUE.equals(readByPlayer); }

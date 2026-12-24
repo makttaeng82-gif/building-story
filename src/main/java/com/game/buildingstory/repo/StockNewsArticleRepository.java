@@ -28,6 +28,10 @@ public interface StockNewsArticleRepository extends JpaRepository<StockNewsArtic
 
     Optional<StockNewsArticle> findByIdAndPlayer(long id, Player player);
 
+    Optional<StockNewsArticle> findFirstByPlayerAndCategoryInAndEventFamilyNotAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
+            Player player, List<com.game.buildingstory.service.StockNewsCategory> categories, String excludedFamily,
+            int publishedElapsedDays);
+
     boolean existsByPlayerAndEventKey(Player player, String eventKey);
     @Query("""
             select count(article) > 0 from StockNewsArticle article where article.player = :player

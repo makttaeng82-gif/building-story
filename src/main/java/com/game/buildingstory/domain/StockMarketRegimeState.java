@@ -26,6 +26,7 @@ public class StockMarketRegimeState {
     private Integer quarterExpansionUpdates;
     private Integer quarterNeutralUpdates;
     private Integer quarterRecessionUpdates;
+    private String indicatorText;
 
     protected StockMarketRegimeState() {
     }
@@ -48,6 +49,9 @@ public class StockMarketRegimeState {
     public int getQuarterRecessionUpdates() {
         return quarterRecessionUpdates == null ? 0 : quarterRecessionUpdates;
     }
+
+    public String getIndicatorText() { return indicatorText == null ? "다음 분기 발표" : indicatorText; }
+    public void recordIndicators(String text) { indicatorText = text; }
 
     /** 현재 가격 갱신에 실제 사용된 경기 국면을 분기 노출 횟수에 누적한다. */
     public void recordQuarterExposure() {

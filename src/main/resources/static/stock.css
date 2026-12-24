@@ -961,9 +961,8 @@ html[data-stock-theme="light"] .view-stocks {
     background: rgba(16, 185, 129, 0.1);
 }
 /* 뉴스 머리표: 테두리 대신 글자색으로 구분 */
-.view-stocks :is(.stock-news-dir-pill, .stock-news-certainty-pill, .stock-news-active-pill, .stock-news-kind) { display: inline; padding: 0; border: 0; background: none; color: var(--stock-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.view-stocks :is(.stock-news-dir-pill, .stock-news-active-pill).up { color: var(--stock-red); }
-.view-stocks :is(.stock-news-dir-pill, .stock-news-active-pill).down { color: var(--stock-down); }
+.view-stocks :is(.stock-news-certainty-pill, .stock-news-pending-pill, .stock-news-kind) { display: inline; padding: 0; border: 0; background: none; color: var(--stock-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.view-stocks .stock-news-pending-pill { color: var(--stock-accent); }
 .view-stocks .stock-news-certainty-pill.confirmed { color: var(--stock-green); }
 .view-stocks .stock-news-certainty-pill:is(.outlook, .rumor) { color: var(--stock-amber); }
 
@@ -2553,7 +2552,11 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     color: var(--stock-muted);
     font-size: 13px;
 }
-.view-stocks .stock-list-name small .stock-new-badge { color: var(--stock-accent); margin-left: 4px; padding: 0; border: 0; background: none; font-size: 12px; }
+.view-stocks .stock-signal { color: var(--stock-accent); font-weight: 600; }
+.view-stocks .stock-signal:empty,
+.view-stocks .stock-new-badge:has(+ .stock-signal:not(:empty)),
+.view-stocks .stock-company-button[href$="player-company"] small > span:has(+ .stock-signal:not(:empty)) { display: none; }
+.view-stocks .stock-list-name small .stock-new-badge { color: var(--stock-accent); padding: 0; border: 0; background: none; font-size: 12px; }
 
 .stock-price-confirm {
     width: min(360px, calc(100vw - 32px));

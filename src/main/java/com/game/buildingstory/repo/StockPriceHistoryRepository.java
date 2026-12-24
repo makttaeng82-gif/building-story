@@ -33,8 +33,6 @@ public interface StockPriceHistoryRepository extends JpaRepository<StockPriceHis
 
     List<StockPriceHistory> findTop2ByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(Player player, String stockKey);
 
-    List<StockPriceHistory> findTop3ByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(Player player, String stockKey);
-
     List<StockPriceHistory> findTop60ByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(Player player, String stockKey);
 
     long countByPlayerAndStockKey(Player player, String stockKey);

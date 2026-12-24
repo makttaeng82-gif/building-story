@@ -14,8 +14,8 @@ function updateMarketOverview(status, quotes) {
     const text = (selector, value, direction) => setPriceText(overview.querySelector(selector), value, direction);
     text("[data-stock-index-label]", `종합지수 · ${status.indexConstituentCount}종목`);
     text("[data-stock-index-value]", `${status.indexValueText} · ${status.indexChangeText}`, status.indexDirection);
-    text("[data-stock-regime]", status.regimeText);
-    text("[data-stock-issue]", status.activeNewsText || "없음", status.activeNewsText ? status.activeNewsDirection : "flat");
+    text("[data-stock-indicator]", status.indicatorText);
+    text("[data-stock-issue]", status.issueText);
     for (const tone of tones) {
         text(".stock-market-breadth ." + tone, quotes.filter((quote) => quote.direction === tone).length);
     }
@@ -26,18 +26,9 @@ function updateNewsStatus(articles) {
     for (const item of document.querySelectorAll("[data-stock-news-open], [data-stock-news-detail]")) {
         const article = news.get(item.dataset.stockNewsOpen ?? item.dataset.stockNewsDetail);
         if (!article) continue;
-        const chip = item.matches(".stock-active-news-chip");
-        const badge = item.querySelector(chip ? "em" : ".stock-news-active-pill");
-        if (badge) {
-            badge.style.display = article.active ? "" : "none";
-            badge.textContent = chip ? `${article.impact} (${article.badge})`
-                : item.hasAttribute("data-stock-news-detail") ? article.badge : `${article.impact} · ${article.badge}`;
-        }
-        if (chip) item.style.display = article.active ? "" : "none";
+        if (article.pending) setPriceText(item.querySelector("[data-stock-news-pending]"), article.pending);
         setPriceText(item.querySelector("[data-stock-news-price-window]"), article.window);
     }
-    const strip = document.querySelector(".stock-active-news-strip");
-    if (strip && ![...strip.children].some((chip) => chip.style.display !== "none")) strip.style.display = "none";
 }
 
 function replaceNews(panel, detail, pendingUnread) {
@@ -123,8 +114,9 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
         const quote = byKey.get(row.dataset.stockRow);
         Object.assign(row.dataset, {
             stockPrice: quote.price, stockCap: quote.cap, stockChange: quote.change,
-            stockVolatility: quote.volatility
+            stockVolatility: quote.volatility, stockSignalText: quote.signal
         });
+        setPriceText(row.querySelector("[data-stock-signal]"), quote.signal);
         if (quote.dividendYield == null) delete row.dataset.stockDividend;
         else row.dataset.stockDividend = quote.dividendYield;
         setPriceText(row.querySelector(".stock-company-button > b"), quote.capText);

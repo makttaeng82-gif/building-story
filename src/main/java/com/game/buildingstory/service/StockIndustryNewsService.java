@@ -50,17 +50,18 @@ public class StockIndustryNewsService {
         this.random = random;
     }
 
-    /**
-     * 한 번의 5일 주가 갱신이 끝난 뒤 기존 효과를 소진하고 후속 기사와 신규 기사를 처리한다.
-     * 새 기사는 이미 계산된 현재 봉을 바꾸지 않고 다음 봉부터 영향을 준다.
-     */
+    /** 이번 봉에 반영한 기사 효과를 비운다. */
     public void afterPriceUpdate(Player player) {
+        consumeActivePriceEffects(player);
+    }
+
+    /** 봉을 계산하기 전에 결론과 새 기사를 발행해 나온 봉에서 바로 반영되게 한다. */
+    public void publishDueNews(Player player) {
         articleRepository.deleteExpired(
                 player,
                 Math.max(0, player.getElapsedDays() - ARTICLE_RETENTION_DAYS),
                 Math.max(0, player.getElapsedDays() - COST_ARTICLE_RETENTION_DAYS)
         );
-        consumeActivePriceEffects(player);
         resolveDueArticles(player);
         if (activeArticles(player).size() < MAX_ACTIVE_EVENTS
                 && random.nextInt(100) < PUBLICATION_CHANCE_PERCENT) {
@@ -86,24 +87,7 @@ public class StockIndustryNewsService {
     }
 
     private static double priceEffectPercent(int basisPoints) {
-        return Math.max(-3.0, Math.min(3.0, basisPoints / 100.0));
-    }
-
-    @Transactional(readOnly = true)
-    public String activeStatusText(Player player) {
-        List<StockNewsArticle> active = activeArticles(player);
-        if (active.isEmpty()) {
-            return "";
-        }
-        StockNewsArticle first = active.get(0);
-        String suffix = active.size() > 1 ? " 외 " + (active.size() - 1) + "건" : "";
-        return first.getIndustry() + " " + first.getDirection().label() + suffix + " " + first.activePriceStatus();
-    }
-
-    @Transactional(readOnly = true)
-    public String activeStatusDirection(Player player) {
-        List<StockNewsArticle> active = activeArticles(player);
-        return active.isEmpty() ? "flat" : active.get(0).getDirection().cssClass();
+        return Math.max(-6.0, Math.min(6.0, basisPoints / 100.0));
     }
 
     /** 테스트와 운영 점검에서 확률을 거치지 않고 특정 사건을 발행한다. */
@@ -207,7 +191,8 @@ public class StockIndustryNewsService {
                 continue;
             }
             article.markResolved();
-            StockNewsArticle followUp = StockNewsArticle.followUp(player, article, confirmed);
+            StockNewsArticle followUp = StockNewsArticle.followUp(player, article, confirmed,
+                    definition.fullImpactBasisPoints());
             if (confirmed) {
                 saveConfirmedArticle(player, followUp, definition);
             } else {
@@ -234,13 +219,13 @@ public class StockIndustryNewsService {
     private void resolveCostReview(Player player, StockNewsArticle article,
                                    StockIndustryNewsDefinition.CostRange range, boolean confirmed) {
         int cost = confirmed ? random.nextInt(range.minimumBasisPoints(), range.maximumBasisPoints() + 1) : 0;
-        int surprise = range.midpoint() - cost;
+        int priceImpact = -cost - article.getPriceImpactBasisPoints();
         String comparison = String.format(Locale.ROOT, "직전 예상 매출원가율 %+.2f%%p ~ %+.2f%%p (중간값 %+.2f%%p) → %s.",
                 range.minimumBasisPoints() / 100.0, range.maximumBasisPoints() / 100.0, range.midpoint() / 100.0,
                 confirmed ? String.format(Locale.ROOT, "확정 %+.2f%%p", cost / 100.0) : "미시행");
         article.endPriceImpact();
         article.markResolved();
-        articleRepository.save(StockNewsArticle.industryCostFollowUp(player, article, confirmed, surprise, cost,
+        articleRepository.save(StockNewsArticle.industryCostFollowUp(player, article, confirmed, priceImpact, cost,
                 range.subject() + (confirmed ? " 확정" : " 미시행"), comparison));
     }
 

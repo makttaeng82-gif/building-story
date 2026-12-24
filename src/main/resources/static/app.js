@@ -805,7 +805,7 @@ function setupStockPanel() {
     }
 
     function applyFilter(filter) {
-        currentFilter = ["owned", "watched"].includes(filter) ? filter : "all";
+        currentFilter = ["owned", "watched", "signal"].includes(filter) ? filter : "all";
         writeStorage(window.sessionStorage, "buildingStory.stockFilter", currentFilter);
         filterButtons.forEach((button) => {
             button.classList.toggle("active", button.dataset.stockFilter === currentFilter);
@@ -815,7 +815,8 @@ function setupStockPanel() {
         rows.forEach((row) => {
             const owned = Number(row.dataset.ownedQuantity || 0) > 0;
             const watched = watchedStocks.has(row.dataset.stockRow);
-            const filterMatches = currentFilter === "all" || (currentFilter === "owned" && owned) || (currentFilter === "watched" && watched);
+            const filterMatches = currentFilter === "all" || (currentFilter === "owned" && owned) || (currentFilter === "watched" && watched)
+                || (currentFilter === "signal" && Boolean(row.dataset.stockSignalText));
             const searchMatches = !keyword || (row.dataset.stockName || "").toLocaleLowerCase("ko-KR").includes(keyword);
             const industryMatches = selectedIndustry === "all" || row.dataset.stockIndustry === selectedIndustry;
             row.hidden = !(filterMatches && searchMatches && industryMatches);
@@ -974,6 +975,7 @@ function setupStockPanel() {
         panel.addEventListener("stock-prices-updated", () => {
             const scrollTop = list.scrollTop;
             applySort();
+            if (currentFilter === "signal") applyFilter(currentFilter);
             list.scrollTop = scrollTop;
         });
         sortSelect.addEventListener("change", () => {
@@ -4174,7 +4176,7 @@ async function applySoftTick(result) {
     if (status) {
         const statusText = document.querySelector(".stock-update-status small");
         if (statusText) {
-            statusText.textContent = `주가 갱신 ${status.nextUpdateDateText} · D-${status.daysUntilNextUpdate}`;
+            statusText.textContent = `주가 갱신 ${status.nextUpdateDateText} · D-${status.daysUntilNextUpdate} · 실적 발표 D-${status.daysUntilEarnings}`;
         }
         const statusBar = document.querySelector(".stock-update-status i b");
         if (statusBar) {

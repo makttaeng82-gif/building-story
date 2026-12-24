@@ -28,8 +28,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 영업마케팅·인사조직·전략재무팀의 고유 월간 능동 경영 업무를 제공한다.
@@ -118,27 +120,31 @@ public class CompanyDepartmentActionService {
             boolean deptDone = executedDepts.contains(spec.departmentType());
             boolean affordable = company.getCorporateCash() >= spec.cost();
             boolean hasGain = hasEffectiveGain(company, spec);
-            boolean partialCap = hasGain && isPartiallyCapped(company, spec);
-            boolean available = !company.isOperationsSuspended() && !deptDone && affordable && hasGain;
+            String blockReason = tradeoffBlockReason(company, spec);
+            boolean available = !company.isOperationsSuspended() && !deptDone && affordable && hasGain
+                    && blockReason == null;
             String statusText = company.isOperationsSuspended() ? "운영중단"
                     : done ? "이번 달 완료"
                     : deptDone ? "이번 달 부서 업무 완료"
                     : !hasGain ? "이미 최대치"
+                    : blockReason != null ? "실행 불가"
                     : !affordable ? "법인 현금 부족"
                     : "실행 가능";
-            String effSummary = !hasGain
-                    ? spec.effectSummary() + " · 관련 지표 상한 도달(실행 불필요)"
-                    : (partialCap ? effectiveEffectSummary(company, spec) + " (고구간 체감·실효)" : spec.effectSummary());
+            List<ActionChange> gains = gains(company, spec);
+            List<ActionChange> losses = losses(company, spec);
             result.computeIfAbsent(spec.deptKey(), k -> new ArrayList<>())
                     .add(new DepartmentActionView(
                             spec.key(),
                             spec.title(),
                             spec.description(),
                             moneyText.format(spec.cost()),
-                            effSummary,
+                            gains,
+                            losses,
+                            "얻는 것: " + summary(gains) + (losses.isEmpty() ? "" : "\n잃는 것: " + summary(losses)),
                             available,
                             done,
-                            statusText
+                            statusText,
+                            "실행 불가".equals(statusText) ? blockReason : null
                     ));
         }
         return result;
@@ -190,6 +196,10 @@ public class CompanyDepartmentActionService {
         if (!hasEffectiveGain(company, spec)) {
             return new ActionResult(false, "관련 지표가 이미 최대치에 도달해 실행 효과가 없습니다. (비용 미차감)");
         }
+        String blockReason = tradeoffBlockReason(company, spec);
+        if (blockReason != null) {
+            return new ActionResult(false, blockReason);
+        }
         if (company.getCorporateCash() < spec.cost()) {
             return new ActionResult(false, "법인 현금이 부족합니다. 필요 금액 " + moneyText.format(spec.cost()));
         }
@@ -202,7 +212,8 @@ public class CompanyDepartmentActionService {
         )) {
             return new ActionResult(false, "법인 현금 출금에 실패했습니다.");
         }
-        String appliedSummary = effectiveEffectSummary(company, spec);
+        String appliedSummary = summary(Stream.concat(
+                gains(company, spec).stream(), losses(company, spec).stream()).toList());
         int effStab = softCappedInt(company.getProductStability(), spec.stabilityDelta());
         int effSec = softCappedInt(company.getProductSecurity(), spec.securityDelta());
         int effComp = softCappedInt(company.getProductCompleteness(), spec.completenessDelta());
@@ -222,7 +233,7 @@ public class CompanyDepartmentActionService {
         if (spec.riskReduction() > 0) {
             for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
                 if (!emp.isResigned()) {
-                    emp.updateResignationRisk(emp.getResignationRisk() - spec.riskReduction());
+                    emp.adjustResignationRisk(-spec.riskReduction());
                 }
             }
         }
@@ -231,6 +242,10 @@ public class CompanyDepartmentActionService {
     }
 
     private static final int DEPT_ACTION_SOFT_CEILING = 85;
+    /** 부서 업무의 대가로 수치를 이보다 낮출 수 없다. */
+    private static final int TRADEOFF_FLOOR = 30;
+    /** 부서 업무의 대가로 기술부채를 이보다 늘릴 수 없다. 차세대 모델 착수 조건과 같다. */
+    private static final int TRADEOFF_DEBT_LIMIT = 40;
 
     /** 부서 업무가 현재 지표 기준으로 실질 변화(85 이하 성장) 또는 상위 유지보수 방어 쉴드(6개월차+)를 제공하는지 판정. */
     private boolean hasEffectiveGain(PlayerCompany c, ActionSpec s) {
@@ -285,42 +300,85 @@ public class CompanyDepartmentActionService {
         return shields;
     }
 
-    private boolean isPartiallyCapped(PlayerCompany c, ActionSpec s) {
-        if (s.riskReduction() > 0) {
-            boolean hasRiskyCore = CompanyReadCache.forCompany(c.getId(), "coreEmployees",
-                            () -> coreEmployeeRepository.findByCompanyOrderById(c))
-                    .stream()
-                    .anyMatch(e -> !e.isResigned() && e.getResignationRisk() > 0);
-            if (!hasRiskyCore) return true;
+    /** 대가로 낼 수치가 하한에 걸리면 이유와 회복 방법을 돌려준다. 실행할 수 있으면 null. */
+    private String tradeoffBlockReason(PlayerCompany c, ActionSpec s) {
+        if (belowFloor(c.getProductStability(), s.stabilityDelta())) {
+            return floorReason("안정성이", "서비스운영팀의 장애 모의훈련·보안 점검으로");
         }
-        if (s.stabilityDelta() > 0 && softCappedInt(c.getProductStability(), s.stabilityDelta()) < s.stabilityDelta()) return true;
-        if (s.securityDelta() > 0 && softCappedInt(c.getProductSecurity(), s.securityDelta()) < s.securityDelta()) return true;
-        if (s.completenessDelta() > 0 && softCappedInt(c.getProductCompleteness(), s.completenessDelta()) < s.completenessDelta()) return true;
-        if (s.efficiencyDelta() > 0 && softCappedInt(c.getComputeEfficiency(), s.efficiencyDelta()) < s.efficiencyDelta()) return true;
-        if (s.techDebtDelta() < 0 && c.getTechnicalDebt() + s.techDebtDelta() < 0) return true;
-        if (s.brandDelta() > 0 && softCappedDouble(c.getBrandScore(), s.brandDelta()) + 0.05 < s.brandDelta()) return true;
-        return s.marketingDelta() > 0 && softCappedDouble(c.getMarketingEffect(), s.marketingDelta()) + 0.05 < s.marketingDelta();
+        if (belowFloor(c.getProductSecurity(), s.securityDelta())) {
+            return floorReason("보안성이", "서비스운영팀의 장애 모의훈련·보안 점검으로");
+        }
+        if (belowFloor(c.getBrandScore(), s.brandDelta())) {
+            return floorReason("브랜드가", "영업마케팅팀의 브랜드 캠페인으로");
+        }
+        if (s.techDebtDelta() > 0 && c.getTechnicalDebt() + s.techDebtDelta() > TRADEOFF_DEBT_LIMIT) {
+            return "기술부채가 " + TRADEOFF_DEBT_LIMIT + "을 넘어 실행할 수 없습니다. AI개발팀의 기술부채 리팩토링으로 먼저 줄이세요.";
+        }
+        return null;
     }
 
-    /** 고구간 체감(70/90) 및 상한(100/0) 반영 후 실제 적용될 실효 변화 요약 문구. */
-    private String effectiveEffectSummary(PlayerCompany c, ActionSpec s) {
-        List<String> parts = new ArrayList<>();
-        if (s.benchmarkDelta() > 0) parts.add("벤치마크 +" + s.benchmarkDelta());
+    private boolean belowFloor(double current, double delta) {
+        return delta < 0 && current + delta < TRADEOFF_FLOOR;
+    }
+
+    private String floorReason(String metric, String recovery) {
+        return metric + " " + TRADEOFF_FLOOR + " 아래로 내려가 실행할 수 없습니다. " + recovery + " 먼저 올리세요.";
+    }
+
+    private List<ActionChange> gains(PlayerCompany c, ActionSpec s) {
+        List<ActionChange> gains = new ArrayList<>();
+        if (s.benchmarkDelta() > 0) gains.add(change("벤치마크", c.getPrototypeBenchmark(), s.benchmarkDelta()));
         if (s.techDebtDelta() < 0) {
-            int eff = Math.min(c.getTechnicalDebt(), -s.techDebtDelta());
-            parts.add("기술부채 -" + eff);
-        } else if (s.techDebtDelta() > 0) {
-            parts.add("기술부채 +" + s.techDebtDelta());
+            gains.add(change("기술부채", c.getTechnicalDebt(), -Math.min(c.getTechnicalDebt(), -s.techDebtDelta())));
         }
-        if (s.stabilityDelta() > 0) parts.add("안정성 +" + softCappedInt(c.getProductStability(), s.stabilityDelta()));
-        if (s.securityDelta() > 0) parts.add("보안성 +" + softCappedInt(c.getProductSecurity(), s.securityDelta()));
-        if (s.completenessDelta() > 0) parts.add("완성도 +" + softCappedInt(c.getProductCompleteness(), s.completenessDelta()));
-        if (s.efficiencyDelta() > 0) parts.add("연산효율 +" + softCappedInt(c.getComputeEfficiency(), s.efficiencyDelta()));
-        if (s.brandDelta() > 0) parts.add(String.format("브랜드 +%.1f", softCappedDouble(c.getBrandScore(), s.brandDelta())));
-        if (s.marketingDelta() > 0) parts.add(String.format("마케팅 +%.1f", softCappedDouble(c.getMarketingEffect(), s.marketingDelta())));
-        if (s.riskReduction() > 0) parts.add("퇴사위험 -" + s.riskReduction());
-        if (providesMaintenanceShield(c, s)) parts.add("유지보수 감소 방어");
-        return parts.isEmpty() ? s.effectSummary() : String.join(" · ", parts);
+        if (s.stabilityDelta() > 0) gains.add(cappedChange("안정성", c.getProductStability(), s.stabilityDelta()));
+        if (s.securityDelta() > 0) gains.add(cappedChange("보안성", c.getProductSecurity(), s.securityDelta()));
+        if (s.completenessDelta() > 0) gains.add(cappedChange("완성도", c.getProductCompleteness(), s.completenessDelta()));
+        if (s.efficiencyDelta() > 0) gains.add(cappedChange("연산효율", c.getComputeEfficiency(), s.efficiencyDelta()));
+        if (s.brandDelta() > 0) gains.add(change("브랜드", c.getBrandScore(), softCappedDouble(c.getBrandScore(), s.brandDelta())));
+        if (s.marketingDelta() > 0) {
+            gains.add(change("마케팅효과", c.getMarketingEffect(), softCappedDouble(c.getMarketingEffect(), s.marketingDelta())));
+        }
+        if (s.riskReduction() > 0) {
+            gains.add(new ActionChange("퇴사위험", "-" + s.riskReduction() + " (3개월)", "퇴사위험 -" + s.riskReduction()));
+        }
+        if (providesMaintenanceShield(c, s)) gains.add(new ActionChange("자연 감소", "이번 달 막음", "이번 달 자연 감소 막음"));
+        gains.removeIf(Objects::isNull);
+        return gains;
+    }
+
+    private List<ActionChange> losses(PlayerCompany c, ActionSpec s) {
+        List<ActionChange> losses = new ArrayList<>();
+        if (s.techDebtDelta() > 0) losses.add(change("기술부채", c.getTechnicalDebt(), s.techDebtDelta()));
+        if (s.stabilityDelta() < 0) losses.add(change("안정성", c.getProductStability(), s.stabilityDelta()));
+        if (s.securityDelta() < 0) losses.add(change("보안성", c.getProductSecurity(), s.securityDelta()));
+        if (s.brandDelta() < 0) losses.add(change("브랜드", c.getBrandScore(), s.brandDelta()));
+        if (s.marketingDelta() < 0) {
+            losses.add(change("마케팅효과", c.getMarketingEffect(), Math.max(-c.getMarketingEffect(), s.marketingDelta())));
+        }
+        losses.removeIf(Objects::isNull);
+        return losses;
+    }
+
+    private ActionChange cappedChange(String label, int current, int rawDelta) {
+        return change(label, current, softCappedInt(current, rawDelta));
+    }
+
+    /** 상한에 닿아 바뀌지 않는 수치는 null이다. */
+    private ActionChange change(String label, double current, double delta) {
+        if (delta == 0) return null;
+        return new ActionChange(label, point(current) + " → " + point(current + delta),
+                label + (delta < 0 ? " -" : " +") + point(Math.abs(delta)));
+    }
+
+    private String point(double value) {
+        double rounded = Math.round(value * 10.0) / 10.0;
+        return rounded == Math.rint(rounded) ? String.valueOf((long) rounded) : String.valueOf(rounded);
+    }
+
+    private String summary(List<ActionChange> changes) {
+        return changes.isEmpty() ? "없음"
+                : changes.stream().map(ActionChange::summary).collect(Collectors.joining(" · "));
     }
 
     /** 부서업무 85 실무 상한: 70 미만 100%, 70~84 구간 50%(최소 +1), 85 이상 0 (85+는 프로젝트·주총·전략으로 돌파, 부서업무는 유지보수 방어 역할) */
@@ -354,51 +412,40 @@ public class CompanyDepartmentActionService {
 
         return List.of(
                 new ActionSpec("DEV_TECH_DEBT_SPRINT", "development", CompanyDepartmentType.AI_DEVELOPMENT,
-                        "기술부채 집중 리팩토링 스프린트", "프로젝트 슬롯을 쓰지 않고 누적된 기술부채와 코드 병목을 집중 정리합니다.",
-                        devSprintCost, 0, 2, 0, 0, 1, -6, 0.0, 0.0, 0,
-                        "기술부채 -6 · 안정성 +2 · 연산효율 +1"),
+                        "기술부채 집중 리팩토링 스프린트", "누적된 기술부채와 코드 병목을 집중 정리합니다. 새 기능 소식이 없어 시장의 관심이 줄어듭니다.",
+                        devSprintCost, 0, 2, 0, 0, 0, -8, 0.0, -4.0, 0),
                 new ActionSpec("DEV_MODEL_HACKATHON", "development", CompanyDepartmentType.AI_DEVELOPMENT,
-                        "사내 AI 모델 성능 해커톤", "단기 집중 실험으로 모델 벤치마크와 완성도를 끌어올립니다(소폭 부채 누적).",
-                        devHackathonCost, 6, 0, 0, 2, 0, 2, 0.0, 0.0, 0,
-                        "벤치마크 +6 · 완성도 +2 · 기술부채 +2"),
+                        "사내 AI 모델 성능 해커톤", "단기 집중 실험으로 벤치마크와 완성도를 끌어올립니다. 급하게 붙인 코드가 부채로 남습니다.",
+                        devHackathonCost, 6, -1, 0, 2, 0, 5, 0.0, 0.0, 0),
                 new ActionSpec("OPS_CHAOS_DRILL", "operations", CompanyDepartmentType.SERVICE_OPERATIONS,
-                        "무중단 장애 모의훈련·보안 점검", "장애 대응 시나리오를 사전 점검해 서비스 안정성과 보안 수준을 높입니다.",
-                        opsDrillCost, 0, 2, 2, 0, 0, 0, 0.0, 0.0, 0,
-                        "안정성 +2 · 보안성 +2"),
+                        "무중단 장애 모의훈련·보안 점검", "장애 상황을 미리 겪어 보고 보안을 점검합니다. 점검하는 동안 신규 홍보를 멈춥니다.",
+                        opsDrillCost, 0, 3, 3, 0, 0, 0, 0.0, -3.0, 0),
                 new ActionSpec("OPS_INFERENCE_TUNING", "operations", CompanyDepartmentType.SERVICE_OPERATIONS,
-                        "추론 파이프라인·캐시 최적화", "서빙 병목과 캐시 적중률을 개선해 인프라 처리 효율을 높입니다.",
-                        opsTuningCost, 0, 0, 0, 0, 3, -2, 0.0, 0.0, 0,
-                        "연산효율 +3 · 기술부채 -2"),
+                        "추론 파이프라인·캐시 최적화", "서빙 병목과 캐시 적중률을 개선합니다. 구성을 크게 바꾸는 동안 서비스가 불안정해집니다.",
+                        opsTuningCost, 0, -1, 0, 0, 3, -2, 0.0, 0.0, 0),
                 new ActionSpec("SALES_BRAND_CAMPAIGN", "sales", CompanyDepartmentType.SALES_MARKETING,
-                        "대규모 브랜드 캠페인", "외부 채널 집중 노출로 서비스 인지도와 브랜드를 끌어올립니다.",
-                        brandCampaignCost, 0, 0, 0, 0, 0, 0, 1.5, 4.0, 0,
-                        "브랜드 +1.5 · 마케팅효과 +4.0"),
+                        "대규모 브랜드 캠페인", "외부 채널에 집중 노출합니다. 접속이 한꺼번에 몰려 서비스가 흔들립니다.",
+                        brandCampaignCost, 0, -1, 0, 0, 0, 0, 2.5, 4.0, 0),
                 new ActionSpec("SALES_CONVERSION_DRIVE", "sales", CompanyDepartmentType.SALES_MARKETING,
-                        "유료전환 집중 프로모션", "무료 이용자 대상 체험 프로모션으로 유료 전환 속도를 높입니다.",
-                        conversionCost, 0, 0, 0, 0, 0, 0, 1.0, 5.0, 0,
-                        "마케팅효과 +5.0 · 브랜드 +1.0"),
+                        "유료전환 집중 프로모션", "무료 이용자에게 유료 체험을 권합니다. 잦은 광고에 평판이 깎입니다.",
+                        conversionCost, 0, 0, 0, 0, 0, 0, -1.0, 7.0, 0),
                 new ActionSpec("SALES_COMPETITOR_SWITCH", "sales", CompanyDepartmentType.SALES_MARKETING,
-                        "경쟁사 이탈 고객 스위칭 프로모션", "경쟁 AI 서비스 이용자에게 데이터 이전 지원과 할인 혜택을 제공해 점유율을 흡수합니다.",
-                        brandCampaignCost, 0, 0, 0, 1, 0, 0, 1.0, 5.0, 0,
-                        "마케팅효과 +5.0 · 브랜드 +1.0 · 완성도 +1"),
+                        "경쟁사 이탈 고객 스위칭 프로모션", "경쟁 AI 서비스 이용자의 데이터를 옮겨 받습니다. 그만큼 보안 부담이 커집니다.",
+                        brandCampaignCost, 0, 0, -2, 1, 0, 0, 1.0, 5.0, 0),
                 new ActionSpec("HR_SKILL_WORKSHOP", "hr", CompanyDepartmentType.HR_ORGANIZATION,
-                        "전사 역량 강화 워크숍", "부서 간 기술 교류와 프로세스 정비로 완성도와 효율을 높입니다.",
-                        workshopCost, 0, 0, 0, 2, 1, -2, 0.0, 0.0, 10,
-                        "완성도 +2 · 연산효율 +1 · 기술부채 -2 · 퇴사위험 -10"),
+                        "전사 역량 강화 워크숍", "부서 간 기술 교류로 완성도와 효율을 높입니다. 전 직원이 참여해 영업 활동이 줄어듭니다.",
+                        workshopCost, 0, 0, 0, 2, 1, -2, 0.0, -3.0, 10),
                 new ActionSpec("HR_RETENTION_PROGRAM", "hr", CompanyDepartmentType.HR_ORGANIZATION,
-                        "핵심인재 처우·문화 리프레시", "근무환경 개선과 복리후생 강화로 핵심인재 이탈을 선제 방어합니다.",
-                        retentionCost, 0, 1, 0, 0, 0, 0, 0.0, 0.0, 18,
-                        "핵심인재 퇴사위험 -18 · 안정성 +1"),
+                        "핵심인재 처우·문화 리프레시", "근무환경과 복리후생을 개선해 핵심인재 이탈을 막습니다. 그동안 대외 홍보가 줄어듭니다.",
+                        retentionCost, 0, 2, 0, 0, 0, 0, 0.0, -4.0, 18),
                 new ActionSpec("FINANCE_COST_AUDIT", "finance", CompanyDepartmentType.STRATEGY_FINANCE,
-                        "전사 비용·인프라 효율 감사", "중복 리소스와 비효율 운영 구조를 점검해 기술부채와 연산 효율을 개선합니다.",
-                        costAuditCost, 0, 0, 0, 0, 2, -2, 0.0, 0.0, 0,
-                        "연산효율 +2 · 기술부채 -2"),
+                        "전사 비용·인프라 효율 감사", "중복 리소스와 비효율 구조를 정리합니다. 고객 지원까지 줄어 평판이 깎입니다.",
+                        costAuditCost, 0, 0, 0, 0, 2, -2, -1.0, 0.0, 0),
                 new ActionSpec("FINANCE_IR_BRIEFING", "finance", CompanyDepartmentType.STRATEGY_FINANCE,
                         listed ? "상장사 IR·실적 가이던스 브리핑" : "투자자·시장 신뢰 브리핑",
-                        listed ? "기관·개인 주주 대상 분기 가이던스 발표로 시장 신뢰를 강화합니다."
-                                : "주요 실적과 보안 체계를 대외 공개해 기업 신뢰도를 높입니다.",
-                        irBriefingCost, 0, 0, 1, 0, 0, 0, irBrandGain, 0.0, 0,
-                        String.format("브랜드 +%.1f · 보안성 +1", irBrandGain))
+                        listed ? "기관·개인 주주 대상 분기 가이던스 발표로 시장 신뢰를 강화합니다. 약속한 실적을 맞추느라 코드 정리가 밀립니다."
+                                : "주요 실적과 보안 체계를 대외 공개해 기업 신뢰도를 높입니다. 약속한 실적을 맞추느라 코드 정리가 밀립니다.",
+                        irBriefingCost, 0, 0, 1, 0, 0, 2, irBrandGain, 0.0, 0)
         );
     }
 
@@ -592,19 +639,24 @@ public class CompanyDepartmentActionService {
             int techDebtDelta,
             double brandDelta,
             double marketingDelta,
-            int riskReduction,
-            String effectSummary
+            int riskReduction
     ) {}
+
+    /** 실행하면 바뀌는 수치 하나. value는 화면의 "74 → 77", summary는 결과 문구의 "안정성 +3"이다. */
+    public record ActionChange(String label, String value, String summary) {}
 
     public record DepartmentActionView(
             String key,
             String title,
             String description,
             String costText,
+            List<ActionChange> gains,
+            List<ActionChange> losses,
             String effectSummary,
             boolean available,
             boolean completedThisMonth,
-            String statusText
+            String statusText,
+            String blockReason
     ) {}
 
     public record ActionResult(boolean succeeded, String message) {}
@@ -1039,7 +1091,7 @@ public class CompanyDepartmentActionService {
             case "CEO_TALENT_ESOP" -> {
                 for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
                     if (!emp.isResigned()) {
-                        emp.updateResignationRisk(emp.getResignationRisk() - 15);
+                        emp.adjustResignationRisk(-15);
                         emp.addInterviewTrust(5);
                     }
                 }
@@ -1227,7 +1279,7 @@ public class CompanyDepartmentActionService {
                 company.applyDilemmaOutcome(0, 0, 0, 0, 4, 0, 0.0, 0.0);
                 for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
                     if (!emp.isResigned()) {
-                        emp.updateResignationRisk(emp.getResignationRisk() - 25);
+                        emp.adjustResignationRisk(-25);
                     }
                 }
             }
@@ -1290,7 +1342,7 @@ public class CompanyDepartmentActionService {
             case "AUTOMATION" -> { company.applyDilemmaOutcome(0, 1, 0, 0, 2, 0, 0.0, 0.0); trustDelta = 7; summary = "연산효율 +2 · 안정성 +1"; }
             case "TEAM_CARE", "CULTURE_CARE" -> {
                 for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
-                    if (!emp.isResigned()) emp.updateResignationRisk(emp.getResignationRisk() - 6);
+                    if (!emp.isResigned()) emp.adjustResignationRisk(-6);
                 }
                 trustDelta = 7; summary = "전 핵심인재 퇴사위험 -6";
             }
@@ -1441,35 +1493,35 @@ public class CompanyDepartmentActionService {
             case "FAVOR_WELFARE" -> {
                 company.applyDilemmaOutcome(0, 1, 0, 1, 0, 0, 0.6, 0.0);
                 for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
-                    if (!emp.isResigned()) emp.updateResignationRisk(emp.getResignationRisk() - 6);
+                    if (!emp.isResigned()) emp.adjustResignationRisk(-6);
                 }
                 summary = "인사팀 복지 지지 · 퇴사위험 -6 · 안정성 +1 · 완성도 +1 · 브랜드 +0.6";
             }
             case "FAVOR_BUDGET" -> {
                 company.applyDilemmaOutcome(0, 0, 0, 0, 2, -1, 0.0, 0.0);
                 for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
-                    if (!emp.isResigned()) emp.updateResignationRisk(emp.getResignationRisk() + 2);
+                    if (!emp.isResigned()) emp.adjustResignationRisk(2);
                 }
                 summary = "재무팀 비용 통제 지지 · 연산효율 +2 · 기술부채 -1 · 퇴사위험 +2";
             }
             case "FAVOR_SPEED" -> {
                 company.applyDilemmaOutcome(5, 0, 0, 1, 0, 0, 0.0, 0.0);
                 for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
-                    if (!emp.isResigned()) emp.updateResignationRisk(emp.getResignationRisk() + 3);
+                    if (!emp.isResigned()) emp.adjustResignationRisk(3);
                 }
                 summary = "개발팀 지지 · 벤치마크 +5 · 완성도 +1 · 퇴사위험 +3";
             }
             case "FAVOR_HR" -> {
                 company.applyDilemmaOutcome(0, 1, 0, 0, 0, 0, 0.0, 0.0);
                 for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
-                    if (!emp.isResigned()) emp.updateResignationRisk(emp.getResignationRisk() - 7);
+                    if (!emp.isResigned()) emp.adjustResignationRisk(-7);
                 }
                 summary = "인사팀 지지 · 전 핵심인재 퇴사위험 -7 · 안정성 +1";
             }
             case "MED_BALANCE" -> {
                 company.applyDilemmaOutcome(0, 1, 1, 1, 0, -1, 0.8, 0.0);
                 for (CompanyCoreEmployee emp : coreEmployeeRepository.findByCompanyOrderById(company)) {
-                    if (!emp.isResigned()) emp.updateResignationRisk(emp.getResignationRisk() - 3);
+                    if (!emp.isResigned()) emp.adjustResignationRisk(-3);
                 }
                 summary = "균형 절충안 채택 · 안정/보안/완성도 +1 · 브랜드 +0.8";
             }
@@ -1573,13 +1625,21 @@ public class CompanyDepartmentActionService {
                 logs.add(deptName + " [자율 대기]: 이번 달 부서 업무 이미 완료");
                 continue;
             }
-            ActionSpec chosen = candidateKeys.stream()
+            List<ActionSpec> useful = candidateKeys.stream()
                     .map(specsByKey::get)
                     .filter(s -> s != null && hasEffectiveGain(company, s))
+                    .toList();
+            ActionSpec chosen = useful.stream()
+                    .filter(s -> tradeoffBlockReason(company, s) == null)
+                    // 브랜드를 올리려던 영업팀이 대신 브랜드를 깎는 업무를 고르지 않게 한다
+                    .filter(s -> s.departmentType() != CompanyDepartmentType.SALES_MARKETING
+                            || company.getBrandScore() >= 55.0 || s.brandDelta() >= 0)
                     .findFirst()
                     .orElse(null);
             if (chosen == null) {
-                logs.add(deptName + " [자율 대기]: 관련 지표 상한 도달로 보류");
+                logs.add(deptName + (useful.isEmpty()
+                        ? " [자율 대기]: 관련 지표 상한 도달로 보류"
+                        : " [자율 대기]: 대가로 낼 수치가 부족해 보류"));
                 continue;
             }
             String secKey = switch (dept.getDepartmentType()) {

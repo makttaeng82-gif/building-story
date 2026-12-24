@@ -172,6 +172,7 @@ public class CompanyWorkforceService {
             }
             int risk = calculateResignationRisk(company, employee);
             employee.updateResignationRisk(risk);
+            employee.advanceResignationRiskAdjustment();
             if (employee.advanceResignationNotice()) {
                 if (risk >= 60) {
                     employee.resign(company.getPlayer().getElapsedDays());
@@ -613,7 +614,7 @@ public class CompanyWorkforceService {
                     company.applyDilemmaOutcome(0, 0, 0, 1, 0, 0, 0.0, 0.0);
                 }
                 int totalRisk = -35 + toneRiskDelta;
-                employee.updateResignationRisk(employee.getResignationRisk() + totalRisk);
+                employee.adjustResignationRisk(totalRisk);
                 employee.addWorkExperience(8.0, 1.0);
                 employee.addInterviewTrust(toneTrustDelta + 10);
                 employee.recordInterview(currentMonth);
@@ -625,7 +626,7 @@ public class CompanyWorkforceService {
                     company.applyDilemmaOutcome(0, 0, 0, 1, 0, 0, 0.0, 0.0);
                 }
                 int totalRisk = -18 + toneRiskDelta;
-                employee.updateResignationRisk(employee.getResignationRisk() + totalRisk);
+                employee.adjustResignationRisk(totalRisk);
                 employee.addWorkExperience(4.0, 1.0);
                 employee.addInterviewTrust(toneTrustDelta + 6);
                 employee.recordInterview(currentMonth);
@@ -637,7 +638,7 @@ public class CompanyWorkforceService {
                     company.applyDilemmaOutcome(0, 0, 0, 1, 0, 0, 0.0, 0.0);
                 }
                 int totalRisk = 8 + toneRiskDelta;
-                employee.updateResignationRisk(employee.getResignationRisk() + totalRisk);
+                employee.adjustResignationRisk(totalRisk);
                 company.applyDilemmaOutcome(0, 1, 0, 1, 0, 0, 0.0, 0.0);
                 employee.addInterviewTrust(toneTrustDelta - 4);
                 employee.recordInterview(currentMonth);
@@ -1112,6 +1113,7 @@ public class CompanyWorkforceService {
         if (employee.hasActiveRetentionAgreement(company.getPlayer().getElapsedDays())) risk -= 35;
         risk -= hrExpertise(company) / 10;
         risk -= headquartersService.turnoverReductionPercent(company);
+        risk += employee.getResignationRiskAdjustment();
         return Math.max(0, Math.min(100, risk));
     }
 

@@ -1260,7 +1260,7 @@ class CompanyPolishEnhancementsTests {
         assertThat(dev2.succeeded()).isFalse();
         assertThat(dev2.message()).contains("부서당 월 1회");
 
-        // 2) 고구간 체감(70~84 50%) 및 85 실무 상한: 안정성·보안성 80에서 OPS_CHAOS_DRILL(+2)은 UI에 '+1 (고구간 체감·실효)' 표시 & 실제 +1 적용
+        // 2) 고구간 체감(70~84 50%) 및 85 실무 상한: 안정성·보안성 80에서 OPS_CHAOS_DRILL(+3)은 화면에 +2로 표시하고 실제로도 +2 적용
         new TransactionTemplate(transactionManager).execute(status -> {
             PlayerCompany c = playerCompanyRepository.findByPlayer(player).orElseThrow();
             c.applyDilemmaOutcome(0, 80 - c.getProductStability(), 80 - c.getProductSecurity(), 0, 0, 0, 0.0, 0.0);
@@ -1271,13 +1271,13 @@ class CompanyPolishEnhancementsTests {
                 playerCompanyRepository.findByPlayer(player).orElseThrow(), 10_000_000_000L, false)
                 .get("operations");
         var drillView = opsViews.stream().filter(v -> v.key().equals("OPS_CHAOS_DRILL")).findFirst().orElseThrow();
-        assertThat(drillView.effectSummary()).contains("안정성 +1").contains("보안성 +1").contains("고구간 체감");
+        assertThat(drillView.effectSummary()).contains("안정성 +2").contains("보안성 +2");
 
         var opsRes = companyDepartmentActionService.execute(player.getId(), "OPS_CHAOS_DRILL", 10_000_000_000L);
         assertThat(opsRes.succeeded()).isTrue();
         PlayerCompany afterOps = playerCompanyRepository.findByPlayer(player).orElseThrow();
-        assertThat(afterOps.getProductStability()).isEqualTo(81);
-        assertThat(afterOps.getProductSecurity()).isEqualTo(81);
+        assertThat(afterOps.getProductStability()).isEqualTo(82);
+        assertThat(afterOps.getProductSecurity()).isEqualTo(82);
 
         // 3) 계단식 유지보수(93+ -3, 85~92 -2, 71~84 -1, 바닥 75/70 보호) + 쉴드 방어 검증
         new TransactionTemplate(transactionManager).execute(status -> {

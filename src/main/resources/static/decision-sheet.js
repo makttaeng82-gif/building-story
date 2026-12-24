@@ -37,7 +37,7 @@ export function decisionFromNotice(notice) {
         seal: found[1],
         tone: found[2] || "good",
         subject: subject.replace(/^\[(.*?)\]\s*/, "$1 "),
-        lines: rest.slice(0, 4).map((text) => ({
+        lines: rest.slice(0, 6).map((text) => ({
             text,
             // 퇴사위험이나 기술부채는 줄어드는 것이 좋은 일이다.
             tone: /\+\d/.test(text) !== /퇴사위험|기술부채/.test(text) && /[+-]\d/.test(text) ? "up" : /[+-]\d/.test(text) ? "down" : ""

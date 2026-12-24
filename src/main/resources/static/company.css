@@ -2951,13 +2951,6 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
     line-height: 1.45;
 }
 
-.view-company .company-dept-action-card small {
-    color: var(--company-green);
-    font-size: 12px;
-    font-weight: 700;
-    margin-bottom: auto;
-}
-
 .view-company .company-dept-action-card button[type="submit"] {
     min-height: 30px;
     margin-top: 4px;
@@ -5241,12 +5234,6 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
     font-size: 12px;
     line-height: 1.45;
     color: var(--company-muted);
-}
-
-.view-company .company-desk-modal .company-dept-action-effect {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--company-green);
 }
 
 .view-company .company-desk-modal .company-dept-action-card form {

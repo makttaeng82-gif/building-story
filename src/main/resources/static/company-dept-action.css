@@ -1,0 +1,17 @@
+/* 부서 월간 업무: 실행하면 얻는 것과 잃는 것 */
+.view-company .company-dept-tradeoff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; margin: 4px 0 auto; padding-top: 9px; border-top: 1px solid var(--company-line-soft); }
+.view-company .company-dept-tradeoff dl { display: block; margin: 0; padding: 0; border: 0; background: none; }
+.view-company .company-dept-tradeoff dt { margin: 0 0 3px; color: var(--company-muted); font-size: 12px; font-weight: 400; }
+.view-company .company-dept-tradeoff dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; margin: 0; color: var(--company-text); font-size: 13px; font-weight: 400; line-height: 1.65; text-align: left; }
+.view-company .company-dept-tradeoff b { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.view-company .company-dept-tradeoff .is-gain b { color: var(--company-green); }
+.view-company .company-dept-tradeoff .is-loss b { color: var(--company-red); }
+.view-company .company-command-summary dd[data-company-command-risk] { white-space: pre-line; }
+.view-company .company-dept-action-card p.company-dept-block.company-dept-block { color: var(--company-red); word-break: keep-all; }
+.view-company .company-dept-action-card button[type="submit"]:disabled { border-color: var(--company-line); background: transparent; color: var(--company-muted); opacity: 1; }
+@media (max-width: 640px) {
+    .view-company .company-desk-action-grid { grid-template-columns: minmax(0, 1fr); }
+    .view-company .company-dept-tradeoff { gap: 0 12px; }
+    .view-company .company-dept-tradeoff dd { gap: 0 4px; }
+    .view-company .company-dept-tradeoff :is(dd span, b) { font-size: 12px; }
+}

@@ -1,0 +1,19 @@
+<!-- 부서 월간 업무: 실행하면 얻는 것과 잃는 것 -->
+<th:block xmlns:th="http://www.thymeleaf.org">
+
+<th:block th:fragment="tradeoff(act)">
+    <div class="company-dept-tradeoff" th:unless="${act.completedThisMonth}">
+        <dl class="is-gain">
+            <dt>얻는 것</dt>
+            <dd th:each="c : ${act.gains}"><span th:text="${c.label}">안정성</span><b th:text="${c.value}">74 → 77</b></dd>
+            <dd th:if="${#lists.isEmpty(act.gains)}"><span>더 오를 수치가 없음</span></dd>
+        </dl>
+        <dl class="is-loss" th:unless="${#lists.isEmpty(act.losses)}">
+            <dt>잃는 것</dt>
+            <dd th:each="c : ${act.losses}"><span th:text="${c.label}">마케팅효과</span><b th:text="${c.value}">38 → 35</b></dd>
+        </dl>
+    </div>
+    <p class="company-dept-block" th:if="${act.blockReason != null}" th:text="${act.blockReason}">실행할 수 없는 이유</p>
+</th:block>
+
+</th:block>

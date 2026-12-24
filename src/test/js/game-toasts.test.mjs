@@ -89,3 +89,9 @@ test("completed stock trades count as important notices, order failures stay war
     assert.equal(tone("바이트코어 500주 매도"), "highlight");
     assert.equal(tone("매수 유동성 부족"), "danger");
 });
+
+test("a lower resignation risk is not shown as a warning", () => {
+    const tones = (message) => parseToastNotice(message, { mode: "all" }).map((notice) => notice.tone);
+    assert.ok(!tones("팀 처우 개선 완료 · 안정성 +2 · 퇴사위험 -10 · 마케팅효과 -4").includes("danger"));
+    assert.ok(tones("일정 압박 · 퇴사위험 +3").includes("danger"));
+});

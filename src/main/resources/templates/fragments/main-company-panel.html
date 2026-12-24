@@ -900,13 +900,13 @@
                              th:if="${deptActions != null and !deptActions.isEmpty()}">
                         <header>
                             <div><strong>부서 고유 월간 업무</strong></div>
-                            <small>부서당 월 1회 택일 · 85 상한</small>
+                            <small>이번 달 하나를 고릅니다</small>
                         </header>
                         <div class="company-dept-action-list">
                             <form method="post" action="/companies/departments/actions"
                                   th:each="act : ${deptActions}"
                                   class="company-dept-action-card"
-                                  th:attr="data-company-dept-action-key=${act.key},data-company-confirm=${act.title} + ' · ' + ${act.effectSummary},data-company-cost=${'법인 지출 -' + act.costText}"
+                                  th:attr="data-company-dept-action-key=${act.key},data-company-confirm=${act.title},data-company-risk=${act.effectSummary},data-company-cost=${'법인 지출 -' + act.costText}"
                                   data-company-period="즉시 반영 (월 1회)"
                                   data-company-monthly-cost="월 고정비 변동 없음">
                                 <input type="hidden" name="actionKey" th:value="${act.key}">
@@ -915,7 +915,7 @@
                                     <span class="company-dept-action-cost" th:text="${act.costText}">비용</span>
                                 </div>
                                 <p th:text="${act.description}">설명</p>
-                                <small th:text="${act.effectSummary}">효과</small>
+                                <th:block th:replace="~{fragments/company-dept-action :: tradeoff(${act})}"></th:block>
                                 <button type="submit"
                                         th:disabled="${!act.available}"
                                         th:text="${act.available ? '업무 실행' : act.statusText}">업무 실행</button>
@@ -2152,7 +2152,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                 <span data-interview-bonus-text>격려금</span>
                             </div>
                             <p>“지금까지의 기여에 걸맞은 특별 격려금을 즉시 지급하겠습니다.”</p>
-                            <small>퇴사 위험 -35 · 경험치 +8 · 신뢰도 +10 (2개월 쿨다운)</small>
+                            <small>퇴사 위험 -35 · 경험치 +8 · 신뢰도 +10 (위험 변화는 3개월 · 2개월 뒤 다시 면담)</small>
                         </button>
                     </form>
                     <form method="post" action="/companies/workforce/interview">
@@ -2165,7 +2165,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                 <span>비용 없음</span>
                             </div>
                             <p>“다음 핵심 과제의 주도권을 맡기겠습니다. 함께 회사를 키워봅시다.”</p>
-                            <small>퇴사 위험 -18 · 경험치 +4 · 신뢰도 +6 (2개월 쿨다운)</small>
+                            <small>퇴사 위험 -18 · 경험치 +4 · 신뢰도 +6 (위험 변화는 3개월 · 2개월 뒤 다시 면담)</small>
                         </button>
                     </form>
                     <form method="post" action="/companies/workforce/interview">
@@ -2178,7 +2178,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                 <span>비용 없음</span>
                             </div>
                             <p>“어려운 시기일수록 결과로 증명해야 합니다. 완성도에 집중해 주십시오.”</p>
-                            <small>완성도 +1 · 안정성 +1 · 퇴사 위험 +8 · 신뢰도 -6 (2개월 쿨다운)</small>
+                            <small>완성도 +1 · 안정성 +1 · 퇴사 위험 +8 · 신뢰도 -6 (위험 변화는 3개월 · 2개월 뒤 다시 면담)</small>
                         </button>
                     </form>
                 </div>
@@ -2371,14 +2371,14 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                             </div>
                             <strong th:text="${act.title}">업무명</strong>
                             <p th:text="${act.description}">설명</p>
-                            <small class="company-dept-action-effect" th:text="${act.effectSummary}">효과</small>
+                            <th:block th:replace="~{fragments/company-dept-action :: tradeoff(${act})}"></th:block>
                             <form method="post" action="/companies/departments/actions"
                                   data-company-period="즉시 완료 (월 1회)"
                                   data-company-monthly-cost="월 고정비 변동 없음"
                                   th:attr="data-company-departments=${row.deptLabel},
                                            data-company-cost=${'법인 지출 -' + act.costText},
                                            data-company-risk=${act.effectSummary},
-                                           data-company-confirm=${'[' + row.deptLabel + '] ' + act.title + '를 실행합니다. (' + act.effectSummary + ')'}">
+                                           data-company-confirm=${'[' + row.deptLabel + '] ' + act.title}">
                                 <input type="hidden" name="actionKey" th:value="${act.key}">
                                 <button type="submit"
                                         th:disabled="${!act.available}"

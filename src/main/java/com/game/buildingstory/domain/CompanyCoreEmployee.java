@@ -46,6 +46,9 @@ public class CompanyCoreEmployee {
     private Integer resignedElapsedDay;
     private Integer resignationRisk;
     private Integer resignationNoticeMonths;
+    private Integer riskChangeThisMonth;
+    private Integer riskChangeLastMonth;
+    private Integer riskChangeTwoMonthsAgo;
     private Integer consecutiveOverloadMonths;
     private Integer retentionAgreementExpiresDay;
     private Integer trainingMonthsRemaining;
@@ -147,6 +150,26 @@ public class CompanyCoreEmployee {
 
     public void updateResignationRisk(int risk) {
         resignationRisk = Math.max(0, Math.min(100, risk));
+    }
+
+    /** 면담이나 처우 개선처럼 대표가 바꾼 위험. 매달 조건으로 다시 계산한 위험에도 정산 3번 동안 더해진다. */
+    public void adjustResignationRisk(int delta) {
+        riskChangeThisMonth = value(riskChangeThisMonth) + delta;
+        updateResignationRisk(getResignationRisk() + delta);
+    }
+
+    public int getResignationRiskAdjustment() {
+        return value(riskChangeThisMonth) + value(riskChangeLastMonth) + value(riskChangeTwoMonthsAgo);
+    }
+
+    public void advanceResignationRiskAdjustment() {
+        riskChangeTwoMonthsAgo = value(riskChangeLastMonth);
+        riskChangeLastMonth = value(riskChangeThisMonth);
+        riskChangeThisMonth = 0;
+    }
+
+    private static int value(Integer number) {
+        return number == null ? 0 : number;
     }
 
     public boolean beginResignationNotice() {

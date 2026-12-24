@@ -51,6 +51,13 @@ public class PlayerCompany {
     private Integer commercializationMonthsCompleted;
     private Long commercializationAccumulatedCost;
     private Boolean commercializationFundingPaused;
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(40)")
+    private CompanyLaunchDirection launchDirection;
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(40)")
+    private CompanyPrototypeResponse prototypeResponse;
+    private Boolean commercializationExtended;
     private Integer productCompleteness;
     private Integer productStability;
     private Integer productSecurity;
@@ -422,11 +429,96 @@ public class PlayerCompany {
         commercializationFundingPaused = false;
         commercializationAccumulatedCost = Math.addExact(getCommercializationAccumulatedCost(), monthlyCost);
         commercializationMonthsCompleted = getCommercializationMonthsCompleted() + 1;
-        if (getCommercializationMonthsCompleted() >= 4) {
+        if (getCommercializationMonthsCompleted() >= getCommercializationMonthsRequired()) {
             tutorialStage = CompanyTutorialStage.LAUNCH_REVIEW;
             return true;
         }
         return false;
+    }
+
+    public CompanyLaunchDirection getLaunchDirection() { return launchDirection; }
+    public CompanyPrototypeResponse getPrototypeResponse() { return prototypeResponse; }
+    public boolean isCommercializationExtended() { return Boolean.TRUE.equals(commercializationExtended); }
+    public int getCommercializationMonthsRequired() { return isCommercializationExtended() ? 5 : 4; }
+
+    public void chooseLaunchDirection(CompanyLaunchDirection direction) {
+        if (getTutorialStage() != CompanyTutorialStage.READY_TO_DEVELOP) {
+            throw new IllegalStateException("개발 방향을 고를 수 있는 단계가 아닙니다");
+        }
+        launchDirection = Objects.requireNonNull(direction);
+    }
+
+    /** 시제품 시험에 답할 수 있는지. 2개월을 마친 뒤부터 개발이 끝날 때까지 열린다. */
+    public boolean isPrototypeTestOpen() {
+        return getTutorialStage() == CompanyTutorialStage.COMMERCIALIZATION_IN_PROGRESS
+                && launchDirection != null && prototypeResponse == null
+                && getCommercializationMonthsCompleted() >= 2 && !isCommercializationExtended();
+    }
+
+    public void answerPrototypeTest(CompanyPrototypeResponse response) {
+        if (!isPrototypeTestOpen()) {
+            throw new IllegalStateException("시제품 시험에 답할 수 있는 단계가 아닙니다");
+        }
+        prototypeResponse = Objects.requireNonNull(response);
+    }
+
+    public boolean canExtendCommercialization() {
+        return getTutorialStage() == CompanyTutorialStage.LAUNCH_REVIEW && !isCommercializationExtended();
+    }
+
+    /** 출시를 미루고 한 달 더 개발한다. 한 번만 할 수 있다. */
+    public void extendCommercialization() {
+        if (!canExtendCommercialization()) {
+            throw new IllegalStateException("더 다듬을 수 있는 단계가 아닙니다");
+        }
+        commercializationExtended = true;
+        tutorialStage = CompanyTutorialStage.COMMERCIALIZATION_IN_PROGRESS;
+    }
+
+    /** 지금까지 고른 내용대로 출시했을 때의 수치. */
+    public CompanyLaunchProduct getLaunchProduct() {
+        CompanyLaunchProduct product = CompanyLaunchProduct.BASE;
+        if (launchDirection != null) {
+            product = product.plus(launchDirection.getEffect());
+            if (prototypeResponse != null) {
+                product = product.plus(launchDirection.effectOf(prototypeResponse));
+            }
+        }
+        return isCommercializationExtended() ? product.plus(CompanyLaunchProduct.POLISH) : product;
+    }
+
+    /** 지금까지 만들어진 만큼의 수치. 180점 시제품에서 시작해 4개월 동안 목표에 다가간다. */
+    public CompanyLaunchProduct getDevelopedProduct() {
+        CompanyLaunchProduct target = getLaunchProduct();
+        if (getTutorialStage() == CompanyTutorialStage.LAUNCH_REVIEW) {
+            return target;
+        }
+        if (isCommercializationExtended()) {
+            return new CompanyLaunchProduct(
+                    target.benchmark() - CompanyLaunchProduct.POLISH.benchmark(),
+                    target.completeness() - CompanyLaunchProduct.POLISH.completeness(),
+                    target.stability() - CompanyLaunchProduct.POLISH.stability(),
+                    target.security(), target.efficiency(),
+                    target.technicalDebt() - CompanyLaunchProduct.POLISH.technicalDebt());
+        }
+        int months = getCommercializationMonthsCompleted();
+        return new CompanyLaunchProduct(
+                180 + (target.benchmark() - 180) * months / 4, target.completeness() * months / 4,
+                target.stability() * months / 4, target.security() * months / 4,
+                target.efficiency() * months / 4, target.technicalDebt() * months / 4);
+    }
+
+    /** 출시 방식에 따라 첫 이용자와 알려진 정도가 달라진다. 출시 직후에만 부른다. */
+    public void applyLaunchEvent(CompanyLaunchEvent event) {
+        if (getTutorialStage() != CompanyTutorialStage.LAUNCHED || marketMonthsProcessed != 0) {
+            throw new IllegalStateException("출시 직후가 아닙니다");
+        }
+        brandScore = clamp(brandScore + event.getBrandDelta(), 0.0, 100.0);
+        marketingEffect = clamp(marketingEffect + event.getMarketingDelta(), 0.0, 100.0);
+        monthlyRecurringRevenue = monthlyRecurringRevenue / paidUsers * event.getFirstUsers();
+        paidUsers = event.getFirstUsers();
+        normalSubscribers = event.getFirstUsers();
+        marketShare = event.getFirstUsers() * 100.0 / totalMarketUsers;
     }
 
     public void launchFirstProduct() {
@@ -434,12 +526,16 @@ public class PlayerCompany {
             throw new IllegalStateException("출시 검토 단계가 아닙니다");
         }
         tutorialStage = CompanyTutorialStage.LAUNCHED;
-        prototypeBenchmark = 200;
-        productCompleteness = 35;
-        productStability = 65;
-        productSecurity = 45;
-        computeEfficiency = 55;
-        technicalDebt = 15;
+        CompanyLaunchProduct product = getLaunchProduct();
+        prototypeBenchmark = product.benchmark();
+        productCompleteness = product.completeness();
+        productStability = product.stability();
+        productSecurity = product.security();
+        computeEfficiency = product.efficiency();
+        technicalDebt = product.technicalDebt();
+        if (launchDirection != null) {
+            changeStrategicPositioning(launchDirection.name());
+        }
         technicalDebtBudgetRemainder = 0.0;
         developmentBudgetPolicy = CompanyDevelopmentBudgetPolicy.STANDARD;
         marketingBudgetPolicy = CompanyMarketingBudgetPolicy.STANDARD;

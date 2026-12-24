@@ -39,13 +39,15 @@ public class CompanyMarketService {
         if (competitorRepository.existsByCompany(company)) {
             return;
         }
+        // 첫 달 할인으로 자사 점유율이 12%보다 높으면 경쟁사 몫(합계 88%)을 그만큼 줄인다.
+        double rivalScale = (100.0 - company.getMarketShare()) / 88.0;
         competitorRepository.saveAll(List.of(
                 new CompanyCompetitor(company, "frontier", "프론티어AI", "기술선도",
-                        230, 32, 58, 42, 18, 35, 26),
+                        230, 32, 58, 42, 18, 35, 26 * rivalScale),
                 new CompanyCompetitor(company, "popular", "모두AI", "대중화",
-                        185, 42, 62, 40, 35, 60, 36),
+                        185, 42, 62, 40, 35, 60, 36 * rivalScale),
                 new CompanyCompetitor(company, "trust", "트러스트랩", "신뢰중심",
-                        195, 34, 78, 72, 27, 38, 26)
+                        195, 34, 78, 72, 27, 38, 26 * rivalScale)
         ));
     }
 

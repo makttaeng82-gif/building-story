@@ -1,0 +1,102 @@
+<!-- 첫 제품: 방향 고르기, 시제품 시험, 출시 검토, 출시 장면 -->
+<th:block xmlns:th="http://www.thymeleaf.org">
+
+<ul th:fragment="changes(items)" class="fp-changes" th:unless="${#lists.isEmpty(items)}">
+    <li th:each="c : ${items}" th:class="${c.better} ? 'good' : 'bad'"
+        th:text="${c.label} + ' ' + ${c.from} + ' → ' + ${c.to}">성능 200 → 215</li>
+</ul>
+
+<form th:fragment="direction" class="fp-form" method="post" action="/companies/tutorial/start">
+    <h3>첫 제품은 무엇으로 기억될까요?</h3>
+    <p class="fp-lead">개발비와 기간은 모두 같습니다. 출시하면 같은 이름의 전략 노선으로 시작하고, 노선은 나중에 바꿀 수 있습니다.</p>
+    <div class="fp-choices">
+        <label class="fp-choice" th:each="d : ${companyFirstProduct.directions}">
+            <input type="radio" name="direction" th:value="${d.key}" required>
+            <b th:text="${d.name}">초격차 모델</b>
+            <span class="fp-note" th:text="${d.note}">설명</span>
+            <ul th:replace="~{fragments/company-first-product :: changes(${d.changes})}"></ul>
+        </label>
+    </div>
+    <button class="company-foundation-submit" type="submit">이 방향으로 개발 시작</button>
+</form>
+
+<form th:fragment="prototypeTest" class="fp-form fp-test" method="post" action="/companies/tutorial/prototype">
+    <h3 th:text="'“' + ${companyFirstProduct.testReaction} + '”'">“똑똑한데, 자주 멈춰요.”</h3>
+    <p class="fp-lead">시제품을 써 본 사람들의 반응입니다. 답하지 않으면 그대로 개발합니다.</p>
+    <div class="fp-choices">
+        <button class="fp-choice" type="submit" name="response" th:each="a : ${companyFirstProduct.testAnswers}"
+                th:value="${a.key}" th:disabled="${!a.affordable}">
+            <b th:text="${a.name}">약점을 고친다</b>
+            <span class="fp-note" th:unless="${#strings.isEmpty(a.note)}" th:text="${a.note}">변화 없음</span>
+            <ul th:replace="~{fragments/company-first-product :: changes(${a.changes})}"></ul>
+            <span class="fp-cost" th:if="${a.cost > 0}" th:text="${a.affordable} ? '비용 ' + ${@moneyText.format(a.cost)} : '법인현금 부족 · ' + ${@moneyText.format(a.cost)}">비용 30억원</span>
+        </button>
+    </div>
+</form>
+
+<th:block th:fragment="review">
+    <div class="company-tutorial-facts launch">
+        <div><span>성능</span><strong th:text="${companyFirstProduct.target.benchmark} + '점'">200점</strong></div>
+        <div><span>완성도</span><strong th:text="${companyFirstProduct.target.completeness}">35</strong></div>
+        <div><span>안정성</span><strong th:text="${companyFirstProduct.target.stability}">65</strong></div>
+        <div><span>보안</span><strong th:text="${companyFirstProduct.target.security}">45</strong></div>
+        <div><span>연산효율</span><strong th:text="${companyFirstProduct.target.efficiency}">55</strong></div>
+        <div><span>기술부채</span><strong th:text="${companyFirstProduct.target.technicalDebt}">15</strong></div>
+    </div>
+    <form class="fp-form" method="post" action="/companies/tutorial/launch">
+        <h3>어떻게 세상에 알릴까요?</h3>
+        <div class="fp-choices">
+            <label class="fp-choice" th:each="e : ${companyFirstProduct.launchEvents}" th:classappend="${!e.affordable} ? 'is-off'">
+                <input type="radio" name="event" th:value="${e.key}" th:checked="${e.key == 'QUIET'}" th:disabled="${!e.affordable}">
+                <b th:text="${e.name}">발표회</b>
+                <span class="fp-note" th:text="${e.note}">효과</span>
+                <span class="fp-cost" th:if="${e.cost > 0}" th:text="${e.affordable} ? '비용 ' + ${@moneyText.format(e.cost)} : '법인현금 부족 · ' + ${@moneyText.format(e.cost)}">비용 30억원</span>
+            </label>
+        </div>
+        <button class="company-foundation-submit" type="submit" th:text="${playerCompany.serviceName} + ' 정식 출시'">정식 출시</button>
+    </form>
+    <form class="fp-extend" method="post" action="/companies/tutorial/extend" th:if="${companyFirstProduct.canExtend}"
+          th:with="short=${playerCompany.corporateCash < companyMonthlyTutorialCost}">
+        <div>
+            <b>아직 아쉽다면 한 달 더 다듬을 수 있습니다</b>
+            <ul th:replace="~{fragments/company-first-product :: changes(${companyFirstProduct.polishChanges})}"></ul>
+            <span class="fp-cost" th:text="(${short} ? '법인현금 부족 · ' : '') + '한 달치 개발비 ' + ${@moneyText.format(companyMonthlyTutorialCost)}">한 달치 개발비</span>
+        </div>
+        <button type="submit" th:disabled="${short}">한 달 더 다듬기</button>
+    </form>
+</th:block>
+
+<dialog th:fragment="scene" th:if="${companyLaunchScene != null}" class="launch-scene" data-company-launch-scene
+        th:classappend="${companyLaunchScene.showcase} ? 'is-stage' : 'is-office'"
+        th:attr="data-users=${companyLaunchScene.firstUsers}" aria-labelledby="launch-scene-title">
+    <div class="launch-picture" data-launch-picture>
+        <div class="launch-set">
+            <img th:src="${companyLaunchScene.showcase} ? '/assets/launch/stage.webp' : '/assets/launch/office.webp'" alt="">
+            <div class="launch-dark" data-launch-dark></div>
+            <div class="launch-screen" data-launch-screen>
+                <small th:text="${companyLaunchScene.companyName}">회사명</small>
+                <h2 id="launch-scene-title" th:text="${companyLaunchScene.serviceName}">서비스명</h2>
+                <p>첫 이용자 <strong data-launch-users th:text="${#numbers.formatInteger(companyLaunchScene.firstUsers, 0, 'COMMA')}">240,000</strong>명</p>
+            </div>
+            <i class="launch-flash" data-launch-flash></i>
+        </div>
+    </div>
+    <div class="launch-steps">
+        <h3>내가 고른 출시</h3>
+        <dl>
+            <div th:each="s : ${companyLaunchScene.steps}" data-launch-step>
+                <dt><small th:text="${s.title}">개발 방향</small><b th:text="${s.choice}">초격차 모델</b></dt>
+                <dd>
+                    <ul th:replace="~{fragments/company-first-product :: changes(${s.changes})}"></ul>
+                    <span class="fp-note" th:unless="${#strings.isEmpty(s.note)}" th:text="${s.note}">효과</span>
+                </dd>
+            </div>
+        </dl>
+        <p th:unless="${#strings.isEmpty(companyLaunchScene.promise)}" th:text="${companyLaunchScene.promise}">방향 설명</p>
+        <footer>
+            <span th:text="'첫 월 반복매출 ' + ${@moneyText.format(companyLaunchScene.firstRevenue)}">첫 월 반복매출 48억원</span>
+            <button type="button" data-launch-close>운영 시작</button>
+        </footer>
+    </div>
+</dialog>
+</th:block>

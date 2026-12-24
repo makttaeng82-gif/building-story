@@ -13,6 +13,7 @@ import com.game.buildingstory.domain.CompanyMarketingBudgetPolicy;
 import com.game.buildingstory.domain.CompanyComputeConstructionStatus;
 import com.game.buildingstory.domain.CompanyCustomerContractStatus;
 import com.game.buildingstory.domain.CompanyGrowthStage;
+import com.game.buildingstory.domain.CompanyLaunchEvent;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.PlayerCompanyService;
 import com.game.buildingstory.service.CompanyNextStepService;
@@ -277,7 +278,10 @@ public class CompanyPageModelAssembler {
                         ? companyDepartmentService.opportunities(company)
                         : List.of());
         model.addAttribute("companyMonthlyTutorialCost", companyTutorialService.monthlyCommercializationCost(company));
-        model.addAttribute("companyCommercializationProgress", company.getCommercializationMonthsCompleted() * 25);
+        model.addAttribute("companyFirstProduct", operational ? null : CompanyFirstProductView.of(company));
+        model.addAttribute("companyLaunchScene",
+                operational && model.getAttribute("companyLaunchEvent") instanceof CompanyLaunchEvent event
+                        ? CompanyFirstProductView.LaunchScene.of(company, event) : null);
         var recentSettlements = operational ? companySettlementService.recentMonthlySettlements(company)
                 : List.<com.game.buildingstory.domain.CompanyMonthlySettlement>of();
         var monthlySettlements = recentSettlements.size() <= 2 ? recentSettlements : recentSettlements.subList(0, 2);

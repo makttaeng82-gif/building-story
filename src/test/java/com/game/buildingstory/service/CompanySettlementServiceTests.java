@@ -1857,11 +1857,13 @@ class CompanySettlementServiceTests {
         foundationTestSupport.clearPreparationStaff(player);
         tutorialService.confirmFoundingTeam(player.getId(),
                 List.of("dev-01", "dev-02", "dev-03", "sales-01", "ops-01", "ops-02"));
-        tutorialService.startCommercialization(player.getId());
+        var preparedCompany = companyRepository.findByPlayer(player).orElseThrow();
+        preparedCompany.startCommercialization();
+        companyRepository.save(preparedCompany);
         for (int month = 0; month < 4; month++) {
             tutorialService.processMonthly(player);
         }
-        tutorialService.launch(player.getId());
+        tutorialService.launch(player.getId(), com.game.buildingstory.domain.CompanyLaunchEvent.QUIET);
         assertThat(companyRepository.findByPlayer(player).orElseThrow().getTutorialStage())
                 .isEqualTo(CompanyTutorialStage.LAUNCHED);
         return player;

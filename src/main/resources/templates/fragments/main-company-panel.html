@@ -139,6 +139,7 @@
 
             <section th:case="'READY_TO_DEVELOP'">
                 <header class="company-panel-head"><div><h2>최초 상용화 계획</h2></div><b>착수 대기</b></header>
+                <form th:replace="~{fragments/company-first-product :: direction}"></form>
                 <div class="company-tutorial-facts">
                     <div><span>핵심인재</span><strong th:text="${companyCoreEmployees.size()} + '명'">6명</strong></div>
                     <div><span>일반인력</span><strong>18명</strong></div>
@@ -148,15 +149,17 @@
                 <div class="company-department-summary">
                     <span th:each="department : ${companyDepartments}"><b th:text="${department.departmentType.displayName}">부서</b><small th:text="'일반인력 ' + ${department.generalEmployeeCount} + '명'">인력</small></span>
                 </div>
-                <form method="post" action="/companies/tutorial/start"><button class="company-foundation-submit" type="submit">균형형 상용화 개발 시작</button></form>
             </section>
 
             <section th:case="'COMMERCIALIZATION_IN_PROGRESS'">
-                <header class="company-panel-head"><div><h2>최초 상용화 개발</h2></div><b th:text="${playerCompany.commercializationMonthsCompleted} + ' / 4개월'">0 / 4개월</b></header>
-                <div class="company-project-visual"><span th:style="'width:' + ${companyCommercializationProgress} + '%'" aria-hidden="true"></span></div>
-                <div class="company-tutorial-facts">
-                    <div><span>프로토타입 점수</span><strong th:text="${playerCompany.prototypeBenchmark} + '점'">180점</strong></div>
-                    <div><span>클라우드</span><strong>외부 스타터</strong></div>
+                <header class="company-panel-head"><div><h2>최초 상용화 개발</h2></div><b th:text="${#strings.isEmpty(companyFirstProduct.directionName) ? '' : companyFirstProduct.directionName + ' · '} + ${companyFirstProduct.monthsDone} + ' / ' + ${companyFirstProduct.monthsRequired} + '개월'">0 / 4개월</b></header>
+                <form th:if="${!#lists.isEmpty(companyFirstProduct.testAnswers)}" th:insert="~{fragments/company-first-product :: prototypeTest}" th:remove="tag"></form>
+                <div class="company-project-visual"><span th:style="'width:' + ${companyFirstProduct.progressPercent} + '%'" aria-hidden="true"></span></div>
+                <div class="company-tutorial-facts launch">
+                    <div><span th:text="'성능 (목표 ' + ${companyFirstProduct.target.benchmark} + '점)'">성능</span><strong th:text="${companyFirstProduct.developed.benchmark} + '점'">180점</strong></div>
+                    <div><span th:text="'완성도 (목표 ' + ${companyFirstProduct.target.completeness} + ')'">완성도</span><strong th:text="${companyFirstProduct.developed.completeness}">0</strong></div>
+                    <div><span th:text="'안정성 (목표 ' + ${companyFirstProduct.target.stability} + ')'">안정성</span><strong th:text="${companyFirstProduct.developed.stability}">0</strong></div>
+                    <div><span th:text="'보안 (목표 ' + ${companyFirstProduct.target.security} + ')'">보안</span><strong th:text="${companyFirstProduct.developed.security}">0</strong></div>
                     <div><span>누적 투자</span><strong th:text="${@moneyText.format(playerCompany.commercializationAccumulatedCost)}">0원</strong></div>
                     <div><span>월 예상비용</span><strong th:text="${@moneyText.format(companyMonthlyTutorialCost)}">0원</strong></div>
                 </div>
@@ -174,13 +177,7 @@
 
             <section th:case="'LAUNCH_REVIEW'">
                 <header class="company-panel-head"><div><h2>출시 검토</h2></div><b>개발 완료</b></header>
-                <div class="company-tutorial-facts launch">
-                    <div><span>벤치마크</span><strong>200점</strong></div><div><span>완성도</span><strong>35</strong></div>
-                    <div><span>안정성</span><strong>65</strong></div><div><span>보안</span><strong>45</strong></div>
-                    <div><span>연산효율</span><strong>55</strong></div><div><span>기술부채</span><strong>15</strong></div>
-                </div>
-                <p class="company-project-note">예상 유료 이용자 24만명 · 예상 월 반복매출 48억원</p>
-                <form method="post" action="/companies/tutorial/launch"><button class="company-foundation-submit" type="submit" th:text="${playerCompany.serviceName} + ' 정식 출시'">정식 출시</button></form>
+                <th:block th:replace="~{fragments/company-first-product :: review}"></th:block>
             </section>
 
             <section th:case="'LAUNCHED'">

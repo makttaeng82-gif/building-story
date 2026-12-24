@@ -687,11 +687,11 @@ class CompanyWorkforceServiceTests {
         foundationTestSupport.clearPreparationStaff(player);
         tutorialService.confirmFoundingTeam(player.getId(),
                 List.of("dev-01", "dev-02", "dev-03", "sales-01", "ops-01", "ops-02"));
-        tutorialService.startCommercialization(player.getId());
+        companyRepository.findByPlayer(player).orElseThrow().startCommercialization();
         for (int month = 0; month < 4; month++) {
             tutorialService.processMonthly(player);
         }
-        tutorialService.launch(player.getId());
+        tutorialService.launch(player.getId(), com.game.buildingstory.domain.CompanyLaunchEvent.QUIET);
         return playerRepository.findById(player.getId()).orElseThrow();
     }
 

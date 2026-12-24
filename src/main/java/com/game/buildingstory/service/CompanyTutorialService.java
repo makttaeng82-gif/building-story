@@ -4,6 +4,10 @@ import com.game.buildingstory.domain.CompanyCoreEmployee;
 import com.game.buildingstory.domain.CompanyCashFlowType;
 import com.game.buildingstory.domain.CompanyDepartment;
 import com.game.buildingstory.domain.CompanyDepartmentType;
+import com.game.buildingstory.domain.CompanyLaunchDirection;
+import com.game.buildingstory.domain.CompanyLaunchEvent;
+import com.game.buildingstory.domain.CompanyLaunchProduct;
+import com.game.buildingstory.domain.CompanyPrototypeResponse;
 import com.game.buildingstory.domain.CompanyTalentCandidate;
 import com.game.buildingstory.domain.CompanyTutorialStage;
 import com.game.buildingstory.domain.Player;
@@ -25,6 +29,7 @@ import java.util.Map;
 public class CompanyTutorialService {
     public static final int REQUIRED_CORE_EMPLOYEES = 6;
     public static final int COMMERCIALIZATION_MONTHS = 4;
+    private static final int PROTOTYPE_TEST_MONTH = 2;
     public static final long CLOUD_MONTHLY_COST = 9_000_000_000L;
     public static final long DEVELOPMENT_MONTHLY_COST = 2_000_000_000L;
     public static final long MARKETING_MONTHLY_COST = 800_000_000L;
@@ -120,15 +125,57 @@ public class CompanyTutorialService {
     }
 
     @Transactional
-    public String startCommercialization(long playerId) {
+    public String startCommercialization(long playerId, CompanyLaunchDirection direction) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         PlayerCompany company = playerCompanyRepository.findByPlayer(player).orElseThrow();
         if (company.getTutorialStage() != CompanyTutorialStage.READY_TO_DEVELOP) {
             return "상용화 개발을 시작할 수 없는 단계";
         }
+        if (direction == null) {
+            return "첫 제품의 개발 방향을 먼저 골라 주세요.";
+        }
+        company.chooseLaunchDirection(direction);
         company.startCommercialization();
         player.resume();
-        return "최초 상용화 개발 시작 · 4개월 예상";
+        return direction.getDisplayName() + " 개발 시작 · 4개월 예상";
+    }
+
+    @Transactional
+    public String answerPrototypeTest(long playerId, CompanyPrototypeResponse response) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        PlayerCompany company = playerCompanyRepository.findByPlayer(player).orElseThrow();
+        if (response == null || !company.isPrototypeTestOpen()) {
+            return "시제품 시험에 답할 수 없는 단계";
+        }
+        if (response.getCost() > 0 && !cashLedgerService.withdraw(
+                company, "commercialization:prototype", CompanyCashFlowType.OPERATING,
+                "시제품 개선비", response.getCost())) {
+            return "법인현금이 시제품 개선비보다 부족합니다.";
+        }
+        CompanyLaunchProduct before = company.getLaunchProduct();
+        company.answerPrototypeTest(response);
+        StringBuilder notice = new StringBuilder("시제품 결재 완료 · ").append(response.getDisplayName());
+        before.changesTo(company.getLaunchProduct()).forEach(change -> notice.append(" · ")
+                .append(change.label()).append(' ').append(change.from()).append(" → ").append(change.to()));
+        if (response.getCost() > 0) {
+            notice.append(" · 비용 ").append(response.getCost() / 100_000_000L).append("억원");
+        }
+        return notice.toString();
+    }
+
+    @Transactional
+    public String extendCommercialization(long playerId) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        PlayerCompany company = playerCompanyRepository.findByPlayer(player).orElseThrow();
+        if (!company.canExtendCommercialization()) {
+            return "더 다듬을 수 없는 단계";
+        }
+        if (company.getCorporateCash() < monthlyCommercializationCost(company)) {
+            return "법인현금이 한 달치 개발비보다 부족합니다.";
+        }
+        company.extendCommercialization();
+        player.resume();
+        return "출시 연기 결재 완료 · 한 달 더 개발";
     }
 
     @Transactional
@@ -156,20 +203,33 @@ public class CompanyTutorialService {
             player.pause();
             return "최초 상용화 개발 완료 · 출시 검토 필요";
         }
-        return "최초 상용화 개발 " + company.getCommercializationMonthsCompleted() + " / 4개월 완료";
+        if (company.getCommercializationMonthsCompleted() == PROTOTYPE_TEST_MONTH && company.isPrototypeTestOpen()) {
+            return "시제품 시험 결과 도착 · 기업 화면에서 확인하세요";
+        }
+        return "최초 상용화 개발 " + company.getCommercializationMonthsCompleted()
+                + " / " + company.getCommercializationMonthsRequired() + "개월 완료";
     }
 
     @Transactional
-    public String launch(long playerId) {
+    public LaunchResult launch(long playerId, CompanyLaunchEvent event) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         PlayerCompany company = playerCompanyRepository.findByPlayer(player).orElseThrow();
         if (company.getTutorialStage() != CompanyTutorialStage.LAUNCH_REVIEW) {
-            return "정식 출시할 수 없는 단계";
+            return new LaunchResult("정식 출시할 수 없는 단계", false);
+        }
+        if (event.getCost() > 0 && !cashLedgerService.withdraw(
+                company, "commercialization:launch", CompanyCashFlowType.OPERATING,
+                "출시 " + event.getDisplayName() + " 비용", event.getCost())) {
+            return new LaunchResult("법인현금이 " + event.getDisplayName() + " 비용보다 부족합니다.", false);
         }
         company.launchFirstProduct();
+        company.applyLaunchEvent(event);
         marketService.initializeMarket(company);
         player.resume();
-        return company.getServiceName() + " 정식 출시 완료";
+        return new LaunchResult(company.getServiceName() + " 정식 출시 완료", true);
+    }
+
+    public record LaunchResult(String notice, boolean launched) {
     }
 
     @Transactional(readOnly = true)

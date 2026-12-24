@@ -1,5 +1,8 @@
 package com.game.buildingstory.web;
 
+import com.game.buildingstory.domain.CompanyLaunchDirection;
+import com.game.buildingstory.domain.CompanyLaunchEvent;
+import com.game.buildingstory.domain.CompanyPrototypeResponse;
 import com.game.buildingstory.domain.CompanyCloudPlan;
 import com.game.buildingstory.domain.CompanyDepartmentType;
 import com.game.buildingstory.domain.CompanyDevelopmentBudgetPolicy;
@@ -465,22 +468,60 @@ public class CompanyController {
     }
 
     @PostMapping("/companies/tutorial/start")
-    public String startCompanyCommercialization(HttpSession session, RedirectAttributes redirectAttributes) {
+    public String startCompanyCommercialization(
+            @RequestParam(required = false) CompanyLaunchDirection direction,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        redirectAttributes.addFlashAttribute("notice", companyTutorialService.startCommercialization(playerId));
+        redirectAttributes.addFlashAttribute("notice", companyTutorialService.startCommercialization(playerId, direction));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/tutorial/prototype")
+    public String answerCompanyPrototypeTest(
+            @RequestParam(required = false) CompanyPrototypeResponse response,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", companyTutorialService.answerPrototypeTest(playerId, response));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/tutorial/extend")
+    public String extendCompanyCommercialization(HttpSession session, RedirectAttributes redirectAttributes) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", companyTutorialService.extendCommercialization(playerId));
         return "redirect:/main?view=company";
     }
 
     @PostMapping("/companies/tutorial/launch")
-    public String launchCompanyProduct(HttpSession session, RedirectAttributes redirectAttributes) {
+    public String launchCompanyProduct(
+            @RequestParam(defaultValue = "QUIET") CompanyLaunchEvent event,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        redirectAttributes.addFlashAttribute("notice", companyTutorialService.launch(playerId));
+        var result = companyTutorialService.launch(playerId, event);
+        if (result.launched()) {
+            // 출시 장면이 결과를 보여 주므로 알림은 띄우지 않는다.
+            redirectAttributes.addFlashAttribute("companyLaunchEvent", event);
+        } else {
+            redirectAttributes.addFlashAttribute("notice", result.notice());
+        }
         return "redirect:/main?view=company";
     }
 

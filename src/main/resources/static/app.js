@@ -16,6 +16,7 @@ import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompan
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v4";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=3";
+import { keepFirstProductChoice, setupLaunchScene } from "./company-launch-scene.js?v=1";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=2";
 
 /*
@@ -2092,7 +2093,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-help-modal-dialog][open]")
         || !!document.querySelector("[data-spotlight-tutorial]:not([hidden])")
         || !!document.querySelector("[data-annual-report-modal]:not([hidden])")
-        || !!document.querySelector("[data-building-deal], [data-cp-opening]");
+        || !!document.querySelector("[data-building-deal], [data-cp-opening], [data-company-launch-scene]");
 }
 
 /** 방금 끝난 건물 매매나 사옥 착공, 아직 보지 않은 사옥 완공이 있으면 장면을 보여 준다. 장면이 실제로 나왔으면 true로 끝난다. */
@@ -7625,4 +7626,6 @@ const openCompanyPromotion = () => setupCompanyPromotion({ hasBlockingOverlay, s
 // 사옥 완공 장면이 있으면 그 장면이 끝난 뒤 승급을 보여 준다.
 if (document.querySelector("[data-building-deal]")) buildingDealShown.then(openCompanyPromotion);
 else openCompanyPromotion();
+keepFirstProductChoice();
+void setupLaunchScene({ playSfx, syncGamePauseState });
 setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound });

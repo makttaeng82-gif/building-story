@@ -34,3 +34,4 @@
 - `static/assets/deal/{slip,plaque,wall}.webp`: 전표, 현판, 벽. Gemini 이미지 생성.
 - `static/assets/hq/build/*.webp`: 기존 사옥 그림 9장을 바탕으로 Gemini가 만든 공사 중 모습. 건물 부분만 원래 그림에 합성했다. Gemini가 그림 구석에 넣는 표시는 합성에 쓰지 않은 영역에 있어 결과물에는 없다.
 - `static/assets/hq/lights/*.webp`: `scripts/building-lights.py`가 기존 사옥 그림에서 계산한 창문 지도.
+- `static/assets/launch/{stage,office}.webp`: 첫 제품 출시 장면의 발표회장과 창업팀 사무실. Gemini 이미지 생성. 스크린이 화면 가운데에 크게 오도록 가장자리를 잘랐고, 사무실 그림 오른쪽 아래의 Gemini 표시도 잘린 영역에 있었다.

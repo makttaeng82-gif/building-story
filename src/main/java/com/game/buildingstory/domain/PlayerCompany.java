@@ -827,9 +827,9 @@ public class PlayerCompany {
 
     public String getPricingStrategyLabel() {
         return switch (getPricingStrategy()) {
-            case "AGGRESSIVE_GROWTH" -> "저가 점유율 공략 (-15% 단가 · +20% 확장)";
-            case "PREMIUM_MARGIN" -> "프리미엄 고마진 (+18% 단가 · -12% 확장)";
-            default -> "표준 균형 (기본 단가 · 기본 확장)";
+            case "AGGRESSIVE_GROWTH" -> "저가 점유율 공략 (단가 -8% · 시장성장 +18%)";
+            case "PREMIUM_MARGIN" -> "프리미엄 고마진 (단가 +14% · 가격 매력 -15%)";
+            default -> "표준 균형 (기본 단가)";
         };
     }
 

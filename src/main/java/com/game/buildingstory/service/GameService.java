@@ -20,6 +20,7 @@ import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.repo.SecretaryTenantEventRepository;
 import com.game.buildingstory.service.time.DailyGameOrchestrator;
 import com.game.buildingstory.service.time.DailyProcessResult;
+import com.game.buildingstory.web.MoneyText;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +64,7 @@ public class GameService {
     private final PersonalCreditService personalCreditService;
     private final SpecializedBusinessService specializedBusinessService;
     private final CompanyFoundationStoryService companyFoundationStoryService;
+    private final MoneyText moneyText;
 
     public GameService(
             PlayerRepository playerRepository,
@@ -89,7 +91,8 @@ public class GameService {
             DailyGameOrchestrator dailyGameOrchestrator,
             PersonalCreditService personalCreditService,
             SpecializedBusinessService specializedBusinessService,
-            CompanyFoundationStoryService companyFoundationStoryService
+            CompanyFoundationStoryService companyFoundationStoryService,
+            MoneyText moneyText
     ) {
         this.playerRepository = playerRepository;
         this.ownedBuildingRepository = ownedBuildingRepository;
@@ -116,6 +119,7 @@ public class GameService {
         this.personalCreditService = personalCreditService;
         this.specializedBusinessService = specializedBusinessService;
         this.companyFoundationStoryService = companyFoundationStoryService;
+        this.moneyText = moneyText;
     }
 
     @Transactional(readOnly = true)
@@ -1662,7 +1666,8 @@ public class GameService {
                     stockMoneyText(monthlyRent),
                     topBuildingName,
                     topBuildingRent > 0L ? stockMoneyText(topBuildingRent) : "-",
-                    comment
+                    comment,
+                    annualCompanyView(CompanyAnnualResult.parse(parts))
             );
         } catch (NumberFormatException ignored) {
             return null;
@@ -1687,7 +1692,52 @@ public class GameService {
             String monthlyRentText,
             String topBuildingName,
             String topBuildingRentText,
-            String comment
+            String comment,
+            AnnualCompanyView company
+    ) {}
+
+    /** 회사가 없던 해와 예전 결산 기록에는 null이다. */
+    private AnnualCompanyView annualCompanyView(CompanyAnnualResult result) {
+        if (result == null) {
+            return null;
+        }
+        String period = result.months() < 12 ? " (" + result.months() + "개월)" : "";
+        Long previous = result.previousPaidUsers();
+        long change = previous == null ? 0L : result.paidUsers() - previous;
+        return new AnnualCompanyView(
+                result.stageName(),
+                result.promoted(),
+                result.gradeRaised(),
+                "연 매출" + period,
+                annualCompanyMoney(result.revenue()),
+                "연 영업이익" + period,
+                (result.operatingProfit() > 0L ? "+" : "") + annualCompanyMoney(result.operatingProfit()),
+                result.operatingProfit() >= 0L,
+                CompanyGuidanceService.people(result.paidUsers()),
+                previous == null ? "" : "작년보다 " + (change >= 0L ? "+" : "-")
+                        + CompanyGuidanceService.people(Math.abs(change)),
+                result.enterpriseValue() > 0L ? annualCompanyMoney(result.enterpriseValue()) : "산정 전"
+        );
+    }
+
+    /** 회사 금액은 커서 억 원 아래를 버리고 읽기 쉽게 보여 준다. */
+    private String annualCompanyMoney(long amount) {
+        long eok = 100_000_000L;
+        return moneyText.format(Math.abs(amount) >= eok ? amount / eok * eok : amount);
+    }
+
+    public record AnnualCompanyView(
+            String stageName,
+            boolean promoted,
+            boolean gradeRaised,
+            String revenueLabel,
+            String revenueText,
+            String profitLabel,
+            String profitText,
+            boolean profitPositive,
+            String usersText,
+            String usersChangeText,
+            String valueText
     ) {}
 
     private String formatPercent(double value) {

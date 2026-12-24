@@ -13,12 +13,23 @@ function prefersReducedMotion() {
         && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+// 승급과 연간 결산이 같은 날 나오면 결산 창은 승급을 다 본 뒤에 연다.
+function showWaitingAnnualReport() {
+    const report = document.querySelector("[data-annual-report-modal][hidden]");
+    if (!report) {
+        return;
+    }
+    report.hidden = false;
+    report.querySelector("button")?.focus();
+}
+
 export async function setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound, playSfx }) {
     const dialog = document.querySelector("[data-company-promotion-dialog]");
     if (!dialog) {
         return;
     }
     if (typeof hasBlockingOverlay === "function" && hasBlockingOverlay()) {
+        showWaitingAnnualReport();
         return;
     }
 
@@ -77,6 +88,7 @@ export async function setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseS
     });
     dialog.addEventListener("close", () => {
         markRead();
+        showWaitingAnnualReport();
         if (typeof syncGamePauseState === "function") {
             syncGamePauseState();
         }

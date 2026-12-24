@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [중견기업 단계와 연간 결산의 회사 성과](company-midsize-stage.md)
 - [v0.5.7 배포](release-v0.5.7.md)
 - [휴대폰 경매 창 배치](auction-phone-layout.md)
 - [주식·기업·사옥·승급 장면](scene-extension.md)

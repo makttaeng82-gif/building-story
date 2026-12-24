@@ -252,6 +252,8 @@
                     <div class="annual-history-main">
                         <strong th:text="${rep.year()} + '년차 · ' + ${rep.gradeLabel()}">1년차 · 우수 성장</strong>
                         <small th:text="'효자 건물: ' + ${rep.topBuildingName()} + ' · 보유 ' + ${rep.buildingCount()} + '채'">효자 건물</small>
+                        <small th:if="${rep.company() != null}"
+                               th:text="'회사: ' + ${rep.company().stageName()} + ${rep.company().promoted() ? '(승급)' : ''} + ' · ' + ${rep.company().revenueLabel()} + ' ' + ${rep.company().revenueText()}">회사: 중견기업</small>
                     </div>
                     <div class="annual-history-numbers">
                         <strong th:text="${rep.netWorthText()}">0원</strong>

@@ -22,6 +22,16 @@ class CompanyGrowthStageTests {
         assertThat(CompanyGrowthStage.GLOBAL.getHighestContractType())
                 .isEqualTo(CompanyCustomerContractType.STRATEGIC);
 
+        assertThat(CompanyGrowthStage.values()).containsExactly(CompanyGrowthStage.FOUNDED, CompanyGrowthStage.GROWTH,
+                CompanyGrowthStage.MIDSIZE, CompanyGrowthStage.LARGE, CompanyGrowthStage.GLOBAL);
+        assertThat(CompanyGrowthStage.MIDSIZE.getContractLimit()).isEqualTo(7);
+        assertThat(CompanyGrowthStage.MIDSIZE.getMajorWorkSlotLimit()).isEqualTo(3);
+        assertThat(CompanyGrowthStage.MIDSIZE.isMaxPlanAvailable()).isFalse();
+        assertThat(CompanyHeadquartersTier.LV4.getRequiredStage()).isEqualTo(CompanyGrowthStage.MIDSIZE);
+        assertThat(CompanyHeadquartersTier.LV5.getRequiredStage()).isEqualTo(CompanyGrowthStage.LARGE);
+        assertThat(CompanyOverseasRegion.LONDON.getRequiredStage()).isEqualTo(CompanyGrowthStage.MIDSIZE);
+        assertThat(CompanyOverseasRegion.SINGAPORE.getRequiredStage()).isEqualTo(CompanyGrowthStage.LARGE);
+
         assertThat(CompanyGrowthStage.GROWTH.getDevelopmentCostPercent()).isEqualTo(22);
         assertThat(CompanyGrowthStage.GROWTH.getMarketingCostPercent()).isEqualTo(10);
         assertThat(CompanyGrowthStage.GROWTH.getPlatformCostPercent()).isEqualTo(12);

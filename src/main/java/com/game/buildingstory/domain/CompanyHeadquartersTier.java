@@ -28,7 +28,7 @@ public enum CompanyHeadquartersTier {
     ),
     LV4(
             4, "삼성동 하이테크 사옥", "클라우드 -6% · 플랫폼 -1.0%p · 업무효율 +10% · 계약 +1 · B2B 단가 +10% · Pro +1.0%p",
-            CompanyGrowthStage.LARGE, 450_000_000_000L, 6, 2_000_000_000L,
+            CompanyGrowthStage.MIDSIZE, 450_000_000_000L, 6, 2_000_000_000L,
             6, 100, 14, 12, 10, 1, 10, 100, 0,
             "/assets/hq/hq-lv4.png"
     ),

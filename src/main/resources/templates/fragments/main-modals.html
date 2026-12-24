@@ -423,6 +423,7 @@
 
     <div th:if="${annualReport != null && activeEvent == null && activeAuction == null}"
          class="event-modal-backdrop annual-report-backdrop"
+         th:attr="hidden=${companyPromotion != null ? 'hidden' : null}"
          data-annual-report-modal>
         <section class="annual-report-modal">
             <div class="annual-report-head">
@@ -463,6 +464,34 @@
                 <strong th:text="${annualReport.topBuildingName()}">건물명</strong>
                 <span class="annual-mvp-rent" th:text="'월세 ' + ${annualReport.topBuildingRentText()}">월세 0원</span>
             </div>
+
+            <section class="annual-company" th:if="${annualReport.company() != null}" th:with="c=${annualReport.company()}">
+                <header>
+                    <h3>올해의 회사</h3>
+                    <strong th:text="${c.stageName()}">중견기업</strong>
+                    <span class="annual-company-up" th:if="${c.promoted()}">올해 승급</span>
+                </header>
+                <p th:if="${c.gradeRaised()}">회사가 승급해 결산 등급이 한 단계 올랐습니다.</p>
+                <div class="annual-kpi-grid">
+                    <article class="annual-kpi-card">
+                        <span th:text="${c.revenueLabel()}">연 매출</span>
+                        <strong th:text="${c.revenueText()}">0원</strong>
+                    </article>
+                    <article class="annual-kpi-card">
+                        <span th:text="${c.profitLabel()}">연 영업이익</span>
+                        <strong th:classappend="${c.profitPositive()} ? 'is-pos' : 'is-neg'" th:text="${c.profitText()}">+0원</strong>
+                    </article>
+                    <article class="annual-kpi-card">
+                        <span>유료 이용자</span>
+                        <strong th:text="${c.usersText()}">0명</strong>
+                        <small th:unless="${#strings.isEmpty(c.usersChangeText())}" th:text="${c.usersChangeText()}">작년보다 +0명</small>
+                    </article>
+                    <article class="annual-kpi-card">
+                        <span>기업가치</span>
+                        <strong th:text="${c.valueText()}">산정 전</strong>
+                    </article>
+                </div>
+            </section>
 
             <form method="post" th:action="@{/annual-report/dismiss}" class="annual-report-actions">
                 <button type="submit" class="annual-report-submit enter-key-btn"><span th:text="${annualReport.year() + 1} + '년차 시작하기'">2년차 시작하기</span><kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd></button>

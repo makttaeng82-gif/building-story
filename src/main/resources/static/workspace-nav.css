@@ -1349,7 +1349,7 @@ html[data-company-theme="dark"] .view-company .workspace-action-error {
     font-size: 15px;
     font-weight: 900;
 }
-.annual-kpi-card strong.is-pos { color: #059669; }
+.annual-kpi-card strong.is-pos { color: #047857; }
 .annual-kpi-card strong.is-neg { color: #dc2626; }
 :is(:root[data-city-theme="dark"] .view-city, :root[data-stock-theme="dark"] .view-stocks, :root[data-company-theme="dark"] .view-company) .annual-kpi-card strong.is-pos { color: #34d399; }
 :is(:root[data-city-theme="dark"] .view-city, :root[data-stock-theme="dark"] .view-stocks, :root[data-company-theme="dark"] .view-company) .annual-kpi-card strong.is-neg { color: #f87171; }
@@ -1387,6 +1387,42 @@ html[data-company-theme="dark"] .view-company .workspace-action-error {
 }
 :is(:root[data-city-theme="dark"] .view-city, :root[data-stock-theme="dark"] .view-stocks, :root[data-company-theme="dark"] .view-company) .annual-mvp-rent {
     color: #fbbf24;
+}
+.annual-report-backdrop[hidden] {
+    display: none;
+}
+.annual-kpi-card small {
+    font-size: 11.5px;
+    color: #64748b;
+}
+.annual-company {
+    display: grid;
+    gap: 8px;
+}
+.annual-company header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.annual-company h3,
+.annual-company p {
+    margin: 0;
+    font-size: 13px;
+}
+.annual-company p {
+    color: #475569;
+}
+.annual-company-up {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #b57e27;
+    color: #1b1305;
+    font-size: 11px;
+    font-weight: 800;
+}
+:is(:root[data-city-theme="dark"] .view-city, :root[data-stock-theme="dark"] .view-stocks, :root[data-company-theme="dark"] .view-company) :is(.annual-kpi-card small, .annual-company p) {
+    color: #cbd5e1;
 }
 .annual-report-actions {
     display: flex;
@@ -1482,6 +1518,9 @@ html[data-company-theme="dark"] .view-company .workspace-action-error {
     }
     .annual-kpi-grid {
         grid-template-columns: 1fr;
+    }
+    .annual-company .annual-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .annual-mvp-banner {
         flex-wrap: wrap;

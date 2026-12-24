@@ -52,6 +52,7 @@ public class SettlementService {
     private final NetWorthService netWorthService;
     private final SpecializedBusinessService specializedBusinessService;
     private final PersonalCreditService personalCreditService;
+    private final CompanyAnnualResultService companyAnnualResultService;
 
     public SettlementService(
             OwnedBuildingRepository ownedBuildingRepository,
@@ -69,7 +70,8 @@ public class SettlementService {
             SpecialLeaseService specialLeaseService,
             NetWorthService netWorthService,
             SpecializedBusinessService specializedBusinessService,
-            PersonalCreditService personalCreditService
+            PersonalCreditService personalCreditService,
+            CompanyAnnualResultService companyAnnualResultService
     ) {
         this.ownedBuildingRepository = ownedBuildingRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
@@ -87,6 +89,7 @@ public class SettlementService {
         this.netWorthService = netWorthService;
         this.specializedBusinessService = specializedBusinessService;
         this.personalCreditService = personalCreditService;
+        this.companyAnnualResultService = companyAnnualResultService;
     }
 
     public String runDailySettlement(Player player) {
@@ -217,9 +220,16 @@ public class SettlementService {
                     }
                 }
                 String topName = topBuilding == null ? "없음" : topBuilding.getName().replace("|", " ").trim();
+                CompanyAnnualResult companyResult = companyAnnualResultService.lastYear(player);
+                if (companyResult != null && companyResult.promoted()) {
+                    String raised = CompanyAnnualResult.raise(grade);
+                    companyResult = companyResult.withGradeRaised(!raised.equals(grade));
+                    grade = raised;
+                }
                 String serialized = completedYear + "|" + grade + "|" + snapshot.total() + "|"
                         + growthAmount + "|" + growthPct10 + "|" + portfolio.size() + "|"
-                        + monthlyRentSummary[0] + "|" + topName + "|" + topRent;
+                        + monthlyRentSummary[0] + "|" + topName + "|" + topRent
+                        + (companyResult == null ? "" : companyResult.serialize());
                 player.issueAnnualReport(completedYear, snapshot.total(), serialized);
             }
         }

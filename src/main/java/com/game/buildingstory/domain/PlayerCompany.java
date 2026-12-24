@@ -329,6 +329,12 @@ public class PlayerCompany {
         return true;
     }
 
+    /** 최근 12번의 정산 안에 승급했는지. 설립 자체는 승급이 아니다. */
+    public boolean wasPromotedWithinYear() {
+        return getGrowthStage() != CompanyGrowthStage.FOUNDED && growthStagePromotedMarketMonth != null
+                && getMarketMonthsProcessed() - growthStagePromotedMarketMonth < 12;
+    }
+
     /**
      * 성장단계가 오를 때 일반직원 급여가 즉시 뛰지 않도록 12개월에 걸쳐 새 기준으로 이동한다.
      * 기존 저장 데이터에는 전환 시작값이 없으므로 현재 단계 기준을 즉시 적용한다.

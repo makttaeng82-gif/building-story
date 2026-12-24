@@ -90,6 +90,17 @@ class CompanyPromotionTests {
     }
 
     @Test
+    void midsizeCardExplainsWhatOpenedWithoutPromisingMoreWorkSlots() throws Exception {
+        promote();
+        company.promoteGrowthStage(CompanyGrowthStage.MIDSIZE);
+
+        assertThat(card().fromName()).isEqualTo("성장기업");
+        assertThat(card().stageName()).isEqualTo("중견기업");
+        assertThat(card().rules()).anyMatch(rule -> rule.label().contains("본사 Lv.4와 런던 지사"))
+                .anyMatch(rule -> rule.detail().equals("기업계약 한도 +2건"));
+    }
+
+    @Test
     void settlementNoticeMentionsThePromotion() {
         for (int month = 0; month < 2; month++) {
             settlementService.processMonthly(player);

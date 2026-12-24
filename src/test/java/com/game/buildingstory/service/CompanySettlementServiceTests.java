@@ -865,6 +865,9 @@ class CompanySettlementServiceTests {
                 company, 209, 211, 0, 0, 0, 0, 0,
                 company.getCorporateCash(), 1_000_000_000_000L, 15_000_000L));
         assertThat(growthService.evaluateAndPromote(company))
+                .isEqualTo(com.game.buildingstory.domain.CompanyGrowthStage.MIDSIZE);
+        assertThat(customerContractService.contractLimit(company)).isEqualTo(7);
+        assertThat(growthService.evaluateAndPromote(company))
                 .isEqualTo(com.game.buildingstory.domain.CompanyGrowthStage.LARGE);
         assertThat(customerContractService.contractLimit(company)).isEqualTo(10);
         assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(4);

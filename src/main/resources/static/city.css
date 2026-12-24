@@ -1587,7 +1587,7 @@
     font-size: 15px;
     font-weight: 900;
 }
-.annual-kpi-card strong.is-pos { color: #059669; }
+.annual-kpi-card strong.is-pos { color: #047857; }
 .annual-kpi-card strong.is-neg { color: #dc2626; }
 [data-city-theme="dark"] .annual-kpi-card strong.is-pos,
 [data-stock-theme="dark"] .annual-kpi-card strong.is-pos,

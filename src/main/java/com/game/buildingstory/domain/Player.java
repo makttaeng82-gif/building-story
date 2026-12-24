@@ -12,6 +12,8 @@ import java.util.List;
 @Entity
 @Table(name = "players")
 public class Player {
+    private static final int ANNUAL_REPORT_HISTORY_LENGTH = 4000;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -121,7 +123,7 @@ public class Player {
     @Column(length = 1000)
     private String pendingAnnualReport;
 
-    @Column(length = 4000)
+    @Column(length = ANNUAL_REPORT_HISTORY_LENGTH)
     private String annualReportHistory;
 
     // 부동산 단계 개인 신용등급 연체 이력·알림 및 특화 운영사업 고유 이벤트 상태 (기존 세이브 호환 nullable)
@@ -284,7 +286,8 @@ public class Player {
                 }
             }
             lines.add(serializedReport);
-            while (lines.size() > 20) {
+            // 저장 칸을 넘기면 하루 진행이 막히므로 오래된 해부터 뺀다.
+            while (lines.size() > 20 || String.join("\n", lines).length() > ANNUAL_REPORT_HISTORY_LENGTH) {
                 lines.remove(0);
             }
             this.annualReportHistory = String.join("\n", lines);

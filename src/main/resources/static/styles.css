@@ -4848,8 +4848,8 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     .auction-bidders { grid-template-columns: 1fr; }
     .auction-bidders li { display: flex; align-items: baseline; gap: 8px; }
     .auction-bidder-head { flex: none; }
-    /* 떠 있는 휴대폰 단추와 고양이가 입찰·포기 단추를 가리지 않게 한다 */
-    body:has(.auction-modal-backdrop) :is(.company-phone-fab, .screen-pet-stage) { display: none; }
+    /* 떠 있는 휴대폰 단추와 고양이가 창의 단추를 가리지 않게 한다 */
+    body:has(.auction-modal-backdrop, .annual-report-backdrop:not([hidden])) :is(.company-phone-fab, .screen-pet-stage) { display: none; }
     .auction-signature-field canvas { height: 84px; }
 }
 

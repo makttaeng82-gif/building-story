@@ -25,7 +25,7 @@ public enum CompanyOverseasRegion {
     ),
     LONDON(
             3, "런던 지사", "유럽", "유럽 금융·IR·신뢰 허브",
-            CompanyGrowthStage.LARGE,
+            CompanyGrowthStage.MIDSIZE,
             300_000_000_000L, 600_000_000L, 4,
             4, 3, 0, 3, 3, 0, 0, 6.0, 0.0,
             "보안성 +3 · 안정성 +2 영구 추가",

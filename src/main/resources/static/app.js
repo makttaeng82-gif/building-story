@@ -6,7 +6,7 @@ import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=14";
-import { setupHelpModal } from "./help-modal.js?v=stock-news-v2";
+import { setupHelpModal } from "./help-modal.js?v=midsize-v1";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=13";
 import { setupScreenPet } from "./screen-pet.js?v=15";
@@ -14,7 +14,7 @@ import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-rep
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=12";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
-import { setupCompanyPromotion } from "./company-promotion.js?v=2";
+import { setupCompanyPromotion } from "./company-promotion.js?v=3";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=1";
 
 /*
@@ -2090,7 +2090,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-local-update-dialog][open]")
         || !!document.querySelector("[data-help-modal-dialog][open]")
         || !!document.querySelector("[data-spotlight-tutorial]:not([hidden])")
-        || !!document.querySelector("[data-annual-report-modal]")
+        || !!document.querySelector("[data-annual-report-modal]:not([hidden])")
         || !!document.querySelector("[data-building-deal], [data-cp-opening]");
 }
 
@@ -2372,7 +2372,7 @@ buildingDealShown.then((shown) => setupCashDeltaFeedback({
 }));
 setupBackgroundMusic();
 buildingDealShown.then(() => {
-    if (document.querySelector("[data-annual-report-modal]")) playAnnualFanfareSound();
+    if (document.querySelector("[data-annual-report-modal]:not([hidden])")) playAnnualFanfareSound();
     if (document.querySelector(".auction-modal")) playAuctionSound();
 });
 setupScreenPet();
@@ -7617,5 +7617,8 @@ if (!document.querySelector(".company-workspace")) {
         });
     });
 }
-setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound: playAnnualFanfareSound, playSfx });
+const openCompanyPromotion = () => setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound: playAnnualFanfareSound, playSfx });
+// 사옥 완공 장면이 있으면 그 장면이 끝난 뒤 승급을 보여 준다.
+if (document.querySelector("[data-building-deal]")) buildingDealShown.then(openCompanyPromotion);
+else openCompanyPromotion();
 setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound });

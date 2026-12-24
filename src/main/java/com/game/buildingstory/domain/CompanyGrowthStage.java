@@ -22,7 +22,7 @@ public enum CompanyGrowthStage {
     LARGE("대기업", 1_000_000_000_000L, 15_000_000L, 10, 4, 15, 8, 20, 1.35,
             CompanyCustomerContractType.LARGE, true, true,
             "맥스 요금제 · 대형계약 · 업무 슬롯 4개 · 대기업 인재"),
-    GLOBAL("글로벌기업", 10_000_000_000_000L, 80_000_000L, 20, 6, 12, 6, 25, 2.50,
+    GLOBAL("글로벌기업", 5_000_000_000_000L, 80_000_000L, 12, 6, 12, 6, 25, 2.50,
             CompanyCustomerContractType.STRATEGIC, true, true,
             "전략계약 · 업무 슬롯 6개 · 최종 조직 확장");
 

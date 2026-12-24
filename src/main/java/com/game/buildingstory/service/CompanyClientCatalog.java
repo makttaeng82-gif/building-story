@@ -44,15 +44,15 @@ public final class CompanyClientCatalog {
             new Client("nextchem-lab", "넥스트켐", "배터리 소재 연구 AI 구축", "nextchem", MIDSIZE, 840, 76, 80, 11),
             new Client("cloudnine-platform", "클라우드나인", "클라우드 운영 자동화 AI 구축", "cloudnine", MIDSIZE, 940, 80, 78, 12),
 
-            new Client("marketway-commerce-ai", "마켓웨이", "통합 유통 의사결정 AI 구축", "marketway", LARGE, 1_000, 80, 76, 12),
-            new Client("ironworks-smart-factory", "아이언웍스", "전사 스마트팩토리 AI 구축", "ironworks", LARGE, 1_100, 84, 78, 14),
-            new Client("hanul-national-ai", "한울리", "대규모 공공업무 AI 전환", null, LARGE, 1_200, 80, 84, 16),
-            new Client("bytecore-global-knowledge", "바이트코어", "글로벌 사내 AI 플랫폼 구축", "bytecore", LARGE, 1_350, 84, 82, 18),
+            new Client("marketway-commerce-ai", "마켓웨이", "통합 유통 의사결정 AI 구축", "marketway", LARGE, 1_000, 80, 76, 10),
+            new Client("ironworks-smart-factory", "아이언웍스", "전사 스마트팩토리 AI 구축", "ironworks", LARGE, 1_100, 84, 78, 11),
+            new Client("hanul-national-ai", "한울리", "대규모 공공업무 AI 전환", null, LARGE, 1_200, 80, 84, 12),
+            new Client("bytecore-global-knowledge", "바이트코어", "글로벌 사내 AI 플랫폼 구축", "bytecore", LARGE, 1_350, 84, 82, 13),
 
-            new Client("neonsoft-alliance", "네온소프트", "차세대 업무 AI 공동사업", "neonsoft", STRATEGIC, 1_700, 84, 84, 20),
-            new Client("ironworks-industrial-ai", "아이언웍스", "글로벌 산업 AI 표준 플랫폼", "ironworks", STRATEGIC, 1_900, 86, 84, 23),
-            new Client("bytecore-sovereign-ai", "바이트코어", "글로벌 독립형 AI 연산망 구축", "bytecore", STRATEGIC, 2_150, 85, 86, 26),
-            new Client("hanul-public-platform", "한울리", "국가 단위 공공 AI 플랫폼", null, STRATEGIC, 2_400, 86, 88, 30)
+            new Client("neonsoft-alliance", "네온소프트", "차세대 업무 AI 공동사업", "neonsoft", STRATEGIC, 1_700, 84, 84, 12),
+            new Client("ironworks-industrial-ai", "아이언웍스", "글로벌 산업 AI 표준 플랫폼", "ironworks", STRATEGIC, 1_900, 86, 84, 13),
+            new Client("bytecore-sovereign-ai", "바이트코어", "글로벌 독립형 AI 연산망 구축", "bytecore", STRATEGIC, 2_150, 85, 86, 14),
+            new Client("hanul-public-platform", "한울리", "국가 단위 공공 AI 플랫폼", null, STRATEGIC, 2_400, 86, 88, 15)
     );
 
     private CompanyClientCatalog() {

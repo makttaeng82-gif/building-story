@@ -57,6 +57,7 @@ class CompanyClientTests {
     @Autowired private CompanyCustomerContractRepository contractRepository;
     @Autowired private CompanyShortTermProjectRepository shortTermProjectRepository;
     @Autowired private OwnedStockRepository ownedStockRepository;
+    @Autowired private CompanyInfrastructureService infrastructureService;
     @Autowired private MockMvc mockMvc;
 
     private Player player;
@@ -268,6 +269,22 @@ class CompanyClientTests {
                 .containsExactly("motorline-support");
         mockMvc.perform(get("/companies/clients/deal").param("clientKey", "motorline-support")
                 .sessionAttr(SessionKeys.PLAYER_ID, player.getId())).andExpect(status().isNotFound());
+    }
+
+    /** 프로 이용자는 처리용량을 6단위씩 쓰므로, 밀려나는 사람 수는 모자란 용량보다 적다. */
+    @Test
+    void dealPageEstimatesDisplacedUsersByTheCapacityTheyUse() throws Exception {
+        product(430, 72, 64);
+        company.updateMarketResult(10_000_000L, 2.0, 100_000L, 100_000L, 0L, 22_000_000_000L);
+        var infrastructure = infrastructureService.snapshot(company);
+        assertThat(infrastructure.demand()).isGreaterThan(infrastructure.usableCapacity());
+
+        long fee = contractService.expectedMonthlyFee(company, state("motorline-support").client());
+        long shortfall = fee / 100_000L;
+        long displaced = Math.round((double) shortfall * 200_000L / infrastructure.demand());
+        assertThat(displaced).isPositive().isLessThan(shortfall);
+        assertThat(dealPage("motorline-support")).contains(
+                String.format("(부족 %,d)", shortfall), String.format("기존 유료 약 %,d명", displaced), "순증익 +");
     }
 
     /** 실제 요청처럼 트랜잭션 없이 열어도 창이 나온다. */

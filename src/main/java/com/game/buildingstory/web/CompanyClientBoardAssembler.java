@@ -103,7 +103,7 @@ public class CompanyClientBoardAssembler {
             return "";
         }
         long freeCap = Math.max(0L, infrastructure.usableCapacity() - infrastructure.demand());
-        long contractDemand = monthlyFee / 20_000L;
+        long contractDemand = CompanyCustomerContractService.processingDemand(monthlyFee);
         if (contractDemand <= freeCap) {
             return "";
         }
@@ -112,7 +112,10 @@ public class CompanyClientBoardAssembler {
             return String.format("연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d)", contractDemand, freeCap, shortfall);
         }
         long avgArpu = company.getMonthlyRecurringRevenue() / company.getPaidUsers();
-        long displaced = Math.min(company.getPaidUsers(), shortfall);
+        // 프로·맥스 이용자는 한 명이 여러 단위를 쓰므로 이용자들이 실제로 쓰는 처리수요로 환산한다.
+        long subscriberDemand = Math.max(1L, infrastructure.demand() - contractService.processingDemand(company));
+        long displaced = Math.min(company.getPaidUsers(),
+                Math.round((double) shortfall * company.getPaidUsers() / subscriberDemand));
         long displacedMrr = Math.multiplyExact(displaced, avgArpu);
         long netDelta = monthlyFee - monthlyFee * 15L / 100L - displacedMrr;
         return String.format(

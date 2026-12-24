@@ -877,16 +877,16 @@ class CompanySettlementServiceTests {
 
         quarterlyRepository.save(new CompanyQuarterlyReport(
                 company, 212, 214, 0, 0, 0, 0, 0,
-                company.getCorporateCash(), 10_000_000_000_000L, 80_000_000L));
+                company.getCorporateCash(), 5_000_000_000_000L, 80_000_000L));
         assertThat(growthService.evaluateAndPromote(company))
                 .isEqualTo(com.game.buildingstory.domain.CompanyGrowthStage.LARGE);
 
         quarterlyRepository.save(new CompanyQuarterlyReport(
                 company, 215, 217, 0, 0, 0, 0, 0,
-                company.getCorporateCash(), 10_000_000_000_000L, 80_000_000L));
+                company.getCorporateCash(), 5_000_000_000_000L, 80_000_000L));
         assertThat(growthService.evaluateAndPromote(company))
                 .isEqualTo(com.game.buildingstory.domain.CompanyGrowthStage.GLOBAL);
-        assertThat(customerContractService.contractLimit(company)).isEqualTo(20);
+        assertThat(customerContractService.contractLimit(company)).isEqualTo(12);
         assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(6);
 
         quarterlyRepository.save(new CompanyQuarterlyReport(

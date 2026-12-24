@@ -8,15 +8,15 @@ class CompanyCustomerContractTests {
 
     @Test
     void contractTypesPreserveDesignedScaleAndRiskRules() {
-        assertThat(CompanyCustomerContractType.LARGE.getMinimumFeePercent()).isEqualTo(12);
-        assertThat(CompanyCustomerContractType.LARGE.getMaximumFeePercent()).isEqualTo(18);
+        assertThat(CompanyCustomerContractType.LARGE.getMinimumFeePercent()).isEqualTo(10);
+        assertThat(CompanyCustomerContractType.LARGE.getMaximumFeePercent()).isEqualTo(13);
         assertThat(CompanyCustomerContractType.LARGE.getConstructionFeePercent()).isEqualTo(250);
         assertThat(CompanyCustomerContractType.LARGE.getDurationMonths()).isEqualTo(18);
         assertThat(CompanyCustomerContractType.LARGE.getTotalWork()).isEqualTo(900);
         assertThat(CompanyCustomerContractType.LARGE.getBuildDeadlineMonths()).isEqualTo(9);
 
-        assertThat(CompanyCustomerContractType.STRATEGIC.getMinimumFeePercent()).isEqualTo(20);
-        assertThat(CompanyCustomerContractType.STRATEGIC.getMaximumFeePercent()).isEqualTo(30);
+        assertThat(CompanyCustomerContractType.STRATEGIC.getMinimumFeePercent()).isEqualTo(12);
+        assertThat(CompanyCustomerContractType.STRATEGIC.getMaximumFeePercent()).isEqualTo(15);
         assertThat(CompanyCustomerContractType.STRATEGIC.getConstructionFeePercent()).isEqualTo(200);
         assertThat(CompanyCustomerContractType.STRATEGIC.getDurationMonths()).isEqualTo(24);
         assertThat(CompanyCustomerContractType.STRATEGIC.getTotalWork()).isEqualTo(2_000);

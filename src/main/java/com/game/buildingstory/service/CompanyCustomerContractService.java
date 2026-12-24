@@ -29,6 +29,8 @@ import java.util.Optional;
 @Service
 public class CompanyCustomerContractService {
     private static final long MINIMUM_BASE_REVENUE = 4_800_000_000L;
+    /** 월 이용료 이만큼마다 처리수요 1단위를 쓴다. 작을수록 계약이 기존 이용자를 더 밀어낸다. */
+    private static final long FEE_PER_PROCESSING_UNIT = 100_000L;
 
     private final PlayerRepository playerRepository;
     private final PlayerCompanyRepository companyRepository;
@@ -381,7 +383,12 @@ public class CompanyCustomerContractService {
 
     @Transactional(readOnly = true)
     public long processingDemand(PlayerCompany company) {
-        return activeMonthlyFee(company) / 20_000L;
+        return processingDemand(activeMonthlyFee(company));
+    }
+
+    /** 이 월 이용료의 계약이 쓰는 처리수요. */
+    public static long processingDemand(long monthlyFee) {
+        return monthlyFee / FEE_PER_PROCESSING_UNIT;
     }
 
     @Transactional(readOnly = true)

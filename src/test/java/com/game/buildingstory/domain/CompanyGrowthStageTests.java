@@ -32,6 +32,10 @@ class CompanyGrowthStageTests {
         assertThat(CompanyOverseasRegion.LONDON.getRequiredStage()).isEqualTo(CompanyGrowthStage.MIDSIZE);
         assertThat(CompanyOverseasRegion.SINGAPORE.getRequiredStage()).isEqualTo(CompanyGrowthStage.LARGE);
 
+        assertThat(CompanyGrowthStage.GLOBAL.qualifies(5_000_000_000_000L, 80_000_000L)).isTrue();
+        assertThat(CompanyGrowthStage.GLOBAL.qualifies(4_999_999_999_999L, 80_000_000L)).isFalse();
+        assertThat(CompanyGrowthStage.GLOBAL.qualifies(5_000_000_000_000L, 79_999_999L)).isFalse();
+
         assertThat(CompanyGrowthStage.GROWTH.getDevelopmentCostPercent()).isEqualTo(22);
         assertThat(CompanyGrowthStage.GROWTH.getMarketingCostPercent()).isEqualTo(10);
         assertThat(CompanyGrowthStage.GROWTH.getPlatformCostPercent()).isEqualTo(12);

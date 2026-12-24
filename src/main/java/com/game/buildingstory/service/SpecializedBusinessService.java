@@ -301,7 +301,7 @@ public class SpecializedBusinessService {
         int deltaPct = beforeNet > 0L ? (int) Math.round((delta * 100.0) / beforeNet) : 100;
         boolean synergyActivated = !hadSynergyBefore && afterSummary.hasCitySynergy(city);
 
-        String msg = building.getName() + " · " + targetType.getIcon() + " " + targetType.getDisplayName()
+        String msg = building.getName() + " · " + targetType.getDisplayName()
                 + " 특화운영사업 개시!" + (synergyActivated ? " (" + city + " 특화 상권 시너지 +10% 발동!)" : "");
         return new ConversionResult(
                 true, msg, building.getName(), city, targetType.getDisplayName(), targetType.getIcon(),
@@ -402,7 +402,7 @@ public class SpecializedBusinessService {
             return "[특화운영 보너스] " + city + " " + type.getDisplayName() + " · " + spec.title()
                     + " +" + amountText + " (월 수익 " + spec.bonusPercent() + "%) 입금";
         }
-        return secretaryName + " 비서: 사장님! 이번 달 " + city + " " + type.getIcon() + " " + type.getDisplayName()
+        return secretaryName + " 비서: 사장님! 이번 달 " + city + " " + type.getDisplayName()
                 + " 특화운영사업 관련으로 '" + spec.title() + "'이(가) 들어와 +" + amountText
                 + "(월 수익 " + spec.bonusPercent() + "%)가 입금됐어요! 🎉";
     }

@@ -1,0 +1,458 @@
+/*
+ * 게임 화면 위에 뜨는 모든 창의 공통 바탕: 가림막, 틀, 제목줄, 닫기, 탭, 표.
+ * 색은 game-shell.css 변수만 쓴다. 창 안쪽 배치는 각 화면의 CSS가 정한다.
+ * 연출 장면(deal-scene, plaque-scene)은 자기 바탕을 따로 쓴다.
+ */
+:is(.view-city, .view-stocks, .view-company) {
+    --win-bg: var(--company-surface, var(--stock-surface, var(--panel)));
+    --win-veil: rgba(4, 7, 13, 0.72);
+    --win-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+:is(:root[data-city-theme="light"] .view-city, :root[data-stock-theme="light"] .view-stocks, :root[data-company-theme="light"] .view-company) {
+    --win-veil: rgba(38, 32, 22, 0.5);
+    --win-shadow: 0 30px 80px rgba(60, 46, 22, 0.28);
+}
+
+/* 가림막 */
+:is(.view-city, .view-stocks, .view-company) dialog:not(.deal-scene, .plaque-scene)::backdrop {
+    background: var(--win-veil);
+    backdrop-filter: none;
+}
+:is(.view-city, .view-stocks, .view-company) :is(.event-modal-backdrop, .shop-confirm-backdrop, .image-modal-backdrop) {
+    background: var(--win-veil);
+    backdrop-filter: none;
+}
+
+/* 틀. 예전 밝은 색 변수를 쓰는 창도 같은 바탕을 따르게 한다. */
+:is(.view-city, .view-stocks, .view-company) :is(
+    .asset-flow-dialog, .company-detail-dialog, .company-dilemma-modal, .company-agm-modal,
+    .company-interview-modal, .company-desk-modal, .company-agm-result-modal,
+    .stock-news-dialog, .stock-account-dialog, .stock-ipo-dialog, .stock-price-confirm,
+    .patch-notes-dialog, .help-modal-dialog,
+    .event-modal, .shop-confirm-modal, .secretary-modal, .ability-modal, .image-modal, .annual-report-modal
+) {
+    --panel: var(--win-bg);
+    --ink: var(--shell-ink);
+    --muted: var(--shell-muted);
+    --line: var(--shell-line);
+    --blue: var(--shell-gold);
+    --flow-panel: var(--win-bg);
+    --flow-surface: var(--win-bg);
+    --flow-soft: var(--shell-raised);
+    --flow-ink: var(--shell-ink);
+    --flow-muted: var(--shell-muted);
+    --flow-line: var(--shell-line);
+    --flow-blue: var(--shell-gold);
+    --flow-green: var(--shell-good);
+    --flow-red: var(--shell-up);
+    --flow-amber: var(--shell-gold);
+    --flow-stock-up: var(--shell-up);
+    --flow-stock-down: var(--shell-down);
+    border: 1px solid var(--shell-line);
+    border-radius: 12px;
+    background: var(--win-bg);
+    color: var(--shell-ink);
+    box-shadow: var(--win-shadow);
+}
+
+/* 제목줄 */
+:is(.view-city, .view-stocks, .view-company) :is(
+    .asset-flow-header, .company-detail-dialog > header, .company-dilemma-modal-head, .company-agm-modal-head,
+    .company-desk-modal-head, .stock-news-dialog-head, .stock-account-dialog-head, .stock-ipo-dialog-head,
+    .patch-notes-header, .help-modal-header
+) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 0;
+    padding: 20px 26px 17px;
+    border-bottom: 1px solid var(--shell-line);
+    background: none;
+}
+:is(.view-city, .view-stocks, .view-company) :is(
+    .asset-flow-header, .company-detail-dialog > header, .company-dilemma-modal-head, .company-agm-modal-head,
+    .company-desk-modal-head, .stock-news-dialog-head, .stock-account-dialog-head, .stock-ipo-dialog-head,
+    .patch-notes-header, .help-modal-header
+) :is(h2, h3) {
+    margin: 0;
+    color: var(--shell-ink);
+    font: 700 22px/1.3 var(--shell-serif);
+    letter-spacing: -0.035em;
+    word-break: keep-all;
+}
+:is(.view-city, .view-stocks, .view-company) :is(.asset-flow-header, .stock-news-dialog-head) > div:first-child > span,
+:is(.view-city, .view-stocks, .view-company) :is(.company-dilemma-modal-head, .company-agm-modal-head) .company-dilemma-chip {
+    display: block;
+    margin-bottom: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--shell-gold);
+    font-size: 13px;
+    font-weight: 600;
+}
+/* 창이 열린 동안 시간이 멈춘다는 표시 */
+:is(.view-city, .view-stocks, .view-company) :is(.company-detail-dialog > header b, .stock-news-dialog-actions > span, .stock-ipo-dialog-actions > span, .company-desk-pause-chip, .company-dilemma-modal-meta small) {
+    padding: 0;
+    background: none;
+    color: var(--shell-muted);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* 닫기 */
+:is(.view-city, .view-stocks, .view-company) :is(
+    .asset-flow-dialog .asset-flow-close, .company-detail-dialog > header button, .stock-dialog-close,
+    .patch-notes-close, .help-modal-close, .company-dilemma-close-btn[aria-label="닫기"], .secretary-modal > .section-head > button, .gift-modal-close
+) {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    box-shadow: none;
+    color: var(--shell-muted);
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 1;
+}
+:is(.view-city, .view-stocks, .view-company) :is(
+    .asset-flow-dialog .asset-flow-close, .company-detail-dialog > header button, .stock-dialog-close,
+    .patch-notes-close, .help-modal-close, .company-dilemma-close-btn[aria-label="닫기"], .secretary-modal > .section-head > button, .gift-modal-close
+):is(:hover, :focus-visible) {
+    background: var(--shell-raised);
+    color: var(--shell-ink);
+}
+
+/* 창 아래 단추 줄 */
+:is(.view-city, .view-stocks, .view-company) :is(
+    .company-detail-dialog > footer, .stock-news-dialog-footer, .stock-ipo-dialog-footer,
+    .patch-notes-footer, .beginner-guide-footer, .settings-display-footer
+) {
+    gap: 10px;
+    padding: 14px 26px 18px;
+    border-top: 1px solid var(--shell-line);
+    background: none;
+}
+:is(.view-city, .view-stocks, .view-company) :is(dialog, .event-modal, .shop-confirm-modal, .annual-report-modal, .secretary-modal, .ability-modal, .image-modal, .gift-select-popover) button:is(.secondary, .secondary-button),
+:is(.view-city, .view-stocks, .view-company) :is(.stock-news-dialog-footer button, .stock-ipo-dialog-footer button, .settings-display-footer button, .company-detail-dialog:not(.company-command-dialog) > footer button) {
+    border: 1px solid var(--shell-line);
+    border-radius: 8px;
+    background: none;
+    box-shadow: none;
+    color: var(--shell-ink);
+}
+:is(.view-city, .view-stocks, .view-company) :is(dialog, .event-modal, .shop-confirm-modal, .annual-report-modal, .secretary-modal, .ability-modal, .image-modal, .gift-select-popover) button:is(.secondary, .secondary-button):hover:not(:disabled),
+:is(.view-city, .view-stocks, .view-company) :is(.stock-news-dialog-footer button, .stock-ipo-dialog-footer button, .settings-display-footer button, .company-detail-dialog:not(.company-command-dialog) > footer button):hover {
+    background: var(--shell-raised);
+}
+:is(.view-city, .view-stocks, .view-company) :is(.patch-notes-confirm, .company-agm-submit-btn, .company-agm-result-confirm-btn, .lease-counter-submit, .beginner-guide-footer button:not(.secondary)) {
+    border: 0;
+    border-radius: 8px;
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
+}
+
+/* 창 안의 탭: 글자와 금색 밑줄 */
+:is(.view-city, .view-stocks, .view-company) :is(.settings-modal-tabs, .beginner-guide-tabs, .company-desk-modal .company-wire-tabs, .stock-exchange-tabs, .achievement-filters) {
+    display: flex;
+    gap: 0 24px;
+    height: auto;
+    margin: 0;
+    padding: 0 26px;
+    border-bottom: 1px solid var(--shell-line);
+    background: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+:is(.view-city, .view-stocks, .view-company) :is(.settings-modal-tab, .beginner-guide-tabs button, .company-desk-modal .company-wire-tabs button, .stock-exchange-tabs button, .achievement-filters button) {
+    flex: none;
+    width: auto;
+    min-height: 46px;
+    padding: 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--shell-muted);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+:is(.view-city, .view-stocks, .view-company) :is(.settings-modal-tab, .beginner-guide-tabs button, .company-desk-modal .company-wire-tabs button, .stock-exchange-tabs button, .achievement-filters button):hover {
+    color: var(--shell-ink);
+}
+:is(.view-city, .view-stocks, .view-company) :is(.settings-modal-tab, .beginner-guide-tabs button, .company-desk-modal .company-wire-tabs button, .stock-exchange-tabs button, .achievement-filters button):is(.active, [aria-selected="true"], [aria-pressed="true"]) {
+    border-color: var(--shell-gold);
+    background: none;
+    color: var(--shell-ink);
+}
+
+/* 자산 흐름·업적·판매·칭호처럼 숫자를 늘어놓는 창: 상자 대신 선과 여백으로 나눈다 */
+:is(.view-city, .view-stocks, .view-company) .asset-flow-body { padding: 20px 26px 24px; }
+:is(.view-city, .view-stocks, .view-company) :is(.asset-flow-total, .asset-flow-comparison, .asset-flow-extra-card, .net-worth-card, .asset-mix-card, .achievement-overview, .building-sale-estimate, .title-current) {
+    padding: 0 0 18px;
+    border: 0;
+    border-bottom: 1px solid var(--shell-line);
+    border-radius: 0;
+    background: none;
+}
+:is(.view-city, .view-stocks, .view-company) :is(.asset-flow-extra-card header, .net-worth-chart) { border: 0; }
+:is(.view-city, .view-stocks, .view-company) .net-worth-chart { background: none; }
+:is(.view-city, .view-stocks, .view-company) .asset-flow-dialog :is(.asset-flow-total > div > strong, .asset-flow-section h3, .asset-flow-comparison h3, .asset-flow-extra-card h3, .net-worth-head h3, .asset-mix-head h3, .title-section-head) {
+    color: var(--shell-ink);
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: 0;
+}
+:is(.view-city, .view-stocks, .view-company) .asset-flow-total > strong { font-size: 28px; font-weight: 650; }
+:is(.view-city, .view-stocks, .view-company) .net-worth-headline strong { font-size: 22px; font-weight: 650; }
+:is(.view-city, .view-stocks, .view-company) .net-worth-overview-grid { gap: 28px; }
+:is(.view-city, .view-stocks, .view-company) .asset-flow-dialog :is(.asset-flow-total p, .asset-flow-section dl > div, .asset-flow-extra-card dl > div, .asset-flow-subtotal span, .asset-flow-note, .asset-flow-comparison) { font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .asset-flow-icon { background: none; }
+:is(.view-city, .view-stocks, .view-company) .net-worth-overview-grid { padding-top: 6px; }
+:is(.view-city, .view-stocks, .view-company) .asset-mix-debt-pill { padding: 0; border: 0; background: none; color: var(--shell-muted); font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .sale-confirm-enter-btn { border: 0; background: var(--shell-gold); color: var(--shell-gold-ink); }
+:is(.view-city, .view-stocks, .view-company) .sale-confirm-enter-btn > span { color: inherit; }
+:is(.view-city, .view-stocks, .view-company) :is(.building-sale-summary, .asset-flow-metrics) { gap: 14px 24px; }
+:is(.view-city, .view-stocks, .view-company) .building-sale-summary > div { padding: 0; border: 0; background: none; }
+:is(.view-city, .view-stocks, .view-company) .building-sale-summary :is(dt, dd) { font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .building-sale-summary dd { font-size: 16px; font-weight: 650; }
+:is(.view-city, .view-stocks, .view-company) .building-sale-estimate strong { font-size: 28px; font-weight: 650; }
+:is(.view-city, .view-stocks, .view-company) .building-sale-table { font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .building-sale-table thead th { background: none; font-weight: 500; }
+:is(.view-city, .view-stocks, .view-company) .annual-history-row {
+    padding: 12px 0;
+    border: 0;
+    border-bottom: 1px solid var(--shell-line);
+    border-radius: 0;
+    background: none;
+}
+:is(.view-city, .view-stocks, .view-company) .annual-history-grade {
+    border: 0;
+    background: none;
+    color: var(--shell-gold);
+    font: 700 26px/1 var(--shell-serif);
+}
+
+/* 업적 */
+:is(.view-city, .view-stocks, .view-company) .achievement-filters { margin: 0 0 6px; padding: 0; }
+:is(.view-city, .view-stocks, .view-company) .achievement-filters button { display: inline-flex; gap: 6px; justify-content: flex-start; }
+:is(.view-city, .view-stocks, .view-company) .achievement-count { font-size: 22px; font-weight: 650; }
+:is(.view-city, .view-stocks, .view-company) .achievement-mark { background: none; }
+:is(.view-city, .view-stocks, .view-company) .achievement-group .earned .achievement-mark { background: none; }
+:is(.view-city, .view-stocks, .view-company) .achievement-group .earned :is(.achievement-mark, .achievement-state) { color: var(--shell-gold); }
+:is(.view-city, .view-stocks, .view-company) .achievement-entry :is(strong, p) { font-size: 13px; }
+
+/* 칭호 */
+:is(.view-city, .view-stocks, .view-company) .title-current span { color: var(--shell-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+:is(.view-city, .view-stocks, .view-company) .title-current strong { color: var(--shell-gold); font: 700 28px/1.3 var(--shell-serif); letter-spacing: -0.035em; }
+:is(.view-city, .view-stocks, .view-company) .title-current p { font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .title-section-head { margin: 22px 0 4px; }
+:is(.view-city, .view-stocks, .view-company) .title-grid { gap: 0 28px; }
+:is(.view-city, .view-stocks, .view-company) .title-grid li { padding: 11px 0; border: 0; border-bottom: 1px solid var(--shell-line); border-radius: 0; background: none; }
+:is(.view-city, .view-stocks, .view-company) .title-grid li.is-locked { opacity: 0.62; }
+:is(.view-city, .view-stocks, .view-company) .title-grid :is(button, li > span) { min-height: 0; color: var(--shell-ink); font-size: 14px; font-weight: 600; }
+:is(.view-city, .view-stocks, .view-company) .title-grid button:is(:hover, .is-current) { background: none; color: var(--shell-gold); }
+
+/* 경매 기록 */
+:is(.view-city, .view-stocks, .view-company) .auction-history-list { gap: 0; }
+:is(.view-city, .view-stocks, .view-company) .auction-history-list li,
+:is(.view-city, .view-stocks, .view-company) .auction-history-list li:is(:hover, .is-win) {
+    padding: 14px 0;
+    border: 0;
+    border-bottom: 1px solid var(--shell-line);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+:is(.view-city, .view-stocks, .view-company) .auction-history-list .auction-history-result { padding: 0; border: 0; background: none; color: var(--shell-muted); font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .auction-history-list li.is-win :is(.auction-history-result, .auction-history-amount) { background: none; color: var(--shell-gold); }
+
+/* 가이드 */
+:is(.view-city, .view-stocks, .view-company) .guide-callout { padding: 0; border: 0; border-radius: 0; background: none; }
+:is(.view-city, .view-stocks, .view-company) .guide-callout strong { font: 700 20px/1.45 var(--shell-serif); letter-spacing: -0.03em; word-break: keep-all; }
+:is(.view-city, .view-stocks, .view-company) .guide-callout span { font-size: 13px; font-weight: 600; }
+:is(.view-city, .view-stocks, .view-company) .guide-grid-two { gap: 18px 30px; padding-block: 18px; border-block: 1px solid var(--shell-line); }
+:is(.view-city, .view-stocks, .view-company) .guide-card { padding: 0; border: 0; background: none; }
+:is(.view-city, .view-stocks, .view-company) .guide-card strong { font-size: 14px; }
+:is(.view-city, .view-stocks, .view-company) .guide-checklist { padding: 0 0 0 18px; background: none; }
+:is(.view-city, .view-stocks, .view-company) :is(.guide-callout p, .guide-card p, .guide-checklist) { font-size: 13px; line-height: 1.65; }
+
+/* 설정·업데이트 */
+:is(.view-city, .view-stocks, .view-company) .settings-option-list { gap: 0; padding: 4px 26px 8px; }
+:is(.view-city, .view-stocks, .view-company) :is(.settings-option-row, .settings-toast-types) { padding: 15px 0; border: 0; border-radius: 0; background: none; }
+:is(.view-city, .view-stocks, .view-company) .settings-option-list > * + * { border-top: 1px solid var(--shell-line); }
+:is(.view-city, .view-stocks, .view-company) .settings-option-copy strong { font-size: 14px; font-weight: 650; }
+:is(.view-city, .view-stocks, .view-company) .settings-option-copy small { font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) :is(.settings-preview-btn, .settings-bgm-tool-btn, .settings-link-btn, .settings-pet-select) { border-radius: 6px; background: none; font-weight: 600; }
+:is(.view-city, .view-stocks, .view-company) :is(.settings-preview-btn, .settings-bgm-tool-btn):is(:hover, .is-active) { border-color: var(--shell-gold); background: none; color: var(--shell-gold); }
+:is(.view-city, .view-stocks, .view-company) .settings-link-btn:hover { border-color: var(--shell-gold); }
+:is(.view-city, .view-stocks, .view-company) .settings-bgm-playlist { gap: 0 24px; }
+:is(.view-city, .view-stocks, .view-company) .settings-bgm-chip { padding: 6px 0; border: 0; border-bottom: 1px solid var(--shell-line); border-radius: 0; background: none; box-shadow: none; font-weight: 500; }
+:is(.view-city, .view-stocks, .view-company) .settings-bgm-chip.is-playing .settings-bgm-name { color: var(--shell-gold); }
+:is(.view-city, .view-stocks, .view-company) .settings-bgm-play-btn { border: 0; background: none; font-size: 12px; }
+:is(.view-city, .view-stocks, .view-company) .settings-bgm-play-btn:is(:hover, .is-playing) { background: var(--shell-raised); color: var(--shell-gold); }
+:is(.view-city, .view-stocks, .view-company) .game-settings-dialog input:is([type="range"], [type="checkbox"]) { accent-color: var(--shell-gold); }
+:is(.view-city, .view-stocks, .view-company) :is(.local-update-versions, .local-update-notes, .shortcut-guide) { padding: 0; border: 0; border-radius: 0; background: none; }
+:is(.view-city, .view-stocks, .view-company) .local-update-versions { font-size: 14px; font-weight: 600; }
+:is(.view-city, .view-stocks, .view-company) .local-update-notes { max-height: 300px; font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .local-update-notes-box > strong { font-size: 14px; }
+
+/* 버전 안내 */
+:is(.view-city, .view-stocks, .view-company) .patch-notes-kicker { font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .patch-version-pill { padding: 0; border: 0; background: none; color: var(--shell-gold); font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .patch-notes-header p { font-size: 13px; }
+:is(.view-city, .view-stocks, .view-company) .patch-notes-body { gap: 0; padding: 4px 26px; }
+:is(.view-city, .view-stocks, .view-company) .patch-note-section { padding: 16px 0; border: 0; border-radius: 0; background: none; }
+:is(.view-city, .view-stocks, .view-company) .patch-note-section + .patch-note-section { border-top: 1px solid var(--shell-line); }
+:is(.view-city, .view-stocks, .view-company) .patch-note-sec-head h3 { font-size: 15px; font-weight: 650; }
+:is(.view-city, .view-stocks, .view-company) .patch-note-badge { padding: 0; background: none; color: var(--shell-muted); font-size: 12px; font-weight: 500; letter-spacing: 0; }
+:is(.view-city, .view-stocks, .view-company) .patch-note-section li { font-size: 13px; line-height: 1.6; }
+:is(.view-city, .view-stocks, .view-company) .patch-notes-hint { font-size: 12px; }
+
+/* 기업 창 */
+.view-company :is(.company-dilemma-modal-box, .company-agm-modal-box) { gap: 18px; padding: 0 26px 24px; }
+.view-company :is(.company-dilemma-modal-head, .company-agm-modal-head) { margin: 0 -26px; }
+.view-company .company-dilemma-desc { font-size: 14px; line-height: 1.7; }
+.view-company .company-dilemma-options { gap: 0; }
+.view-company .company-dilemma-option { gap: 10px; padding: 4px 20px; border: 0; border-radius: 0; background: none; }
+.view-company .company-dilemma-option:first-child { padding-inline-start: 0; }
+.view-company .company-dilemma-option:last-child { padding-inline-end: 0; }
+.view-company .company-dilemma-option + .company-dilemma-option { border-inline-start: 1px solid var(--shell-line); }
+.view-company .company-dilemma-option-head strong { font-size: 15px; font-weight: 650; line-height: 1.4; word-break: keep-all; }
+.view-company .company-dilemma-cash { font-size: 14px; font-weight: 650; }
+.view-company .company-dilemma-option p { font-size: 13px; line-height: 1.6; }
+.view-company .company-dilemma-badges { gap: 4px 12px; }
+.view-company .company-dilemma-badge { padding: 0; border: 0; font-size: 13px; font-weight: 600; }
+.view-company .company-dilemma-option button[type="submit"] { min-height: 40px; border-radius: 8px; font-size: 13px; font-weight: 700; }
+.view-company :is(.company-agm-speaker, .company-interview-reply) { padding: 0; border: 0; border-radius: 0; background: none; }
+.view-company :is(.company-agm-speaker, .company-interview-reply) span { font-size: 13px; font-weight: 600; }
+.view-company :is(.company-agm-speaker, .company-interview-reply) p { font-size: 15px; font-weight: 600; line-height: 1.6; }
+.view-company .company-interview-step-label { color: var(--shell-muted); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.view-company .company-agm-choices { gap: 0; margin-top: 4px; border-top: 1px solid var(--shell-line); }
+.view-company .company-agm-choice-btn { gap: 6px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--shell-line); border-radius: 0; background: none; box-shadow: none; }
+.view-company .company-agm-choice-btn:is(:hover, :focus-visible) { border-color: var(--shell-gold); }
+.view-company .company-agm-choice-btn:is(:hover, :focus-visible) .company-agm-choice-top strong { color: var(--shell-gold); }
+.view-company .company-agm-choice-top strong { font-size: 15px; font-weight: 650; }
+.view-company .company-agm-choice-btn :is(p, small, .company-agm-choice-top span) { font-size: 13px; }
+.view-company .company-agm-meter { padding: 0 0 16px; border: 0; border-bottom: 1px solid var(--shell-line); border-radius: 0; background: none; }
+.view-company .company-agm-meter-top strong { color: var(--shell-ink); font-size: 24px; font-weight: 650; }
+.view-company .company-agm-bar { height: 4px; }
+.view-company .company-agm-final { padding: 0; border: 0; background: none; }
+.view-company .company-desk-modal-head h3 { margin: 0; }
+.view-company .company-desk-modal-box > .company-wire-tabs { flex: none; height: auto; }
+.view-company .company-desk-body { padding: 18px 26px 24px; }
+.view-company .company-command-summary,
+.view-company .company-report-lines { gap: 0 28px; border: 0; }
+.view-company :is(.company-command-summary, .company-report-lines) > div { padding: 11px 0; border: 0; border-bottom: 1px solid var(--shell-line); }
+.view-company :is(.company-command-summary dt, .company-command-summary dd, .company-report-lines > div, .company-detail-meta, .company-detail-dialog article > p, .company-report-note) { font-size: 13px !important; }
+.view-company .company-command-summary > div { display: flex; justify-content: space-between; gap: 14px; }
+.view-company .company-command-summary > div:last-child { grid-column: 1 / -1; }
+.view-company .company-command-summary dt { flex: none; margin: 0; }
+.view-company .company-command-summary dd { font-weight: 600; text-align: end; }
+.view-company .company-command-dialog > article { display: block; }
+.view-company .company-command-icon { display: none; }
+.view-company .company-detail-dialog > article { padding: 22px 26px 26px; }
+.view-company .company-command-dialog > article h3 { font-size: 17px; font-weight: 650; }
+
+/* 주식 창 */
+.view-stocks .stock-account-pause-notice { grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin: 14px 26px 0; padding: 0; border: 0; background: none; }
+.view-stocks .stock-account-pause-notice :is(strong, span) { color: var(--shell-muted); font-size: 13px; font-weight: 500; }
+.view-stocks .stock-account-balances { margin: 0; padding: 14px 26px 20px; background: none; }
+.view-stocks .stock-account-balances strong { font-size: 22px; font-weight: 650; }
+.view-stocks .stock-account-dialog .stock-exchange-panel { padding: 20px 26px 26px; border: 0; }
+.view-stocks .stock-account-dialog .stock-order-preview { padding: 0; border: 0; background: none; font-size: 13px; }
+.view-stocks :is(.stock-news-detail, .stock-chart-news-list) { padding-inline: 26px; }
+.view-stocks .stock-news-detail .stock-news-impact { background: none; }
+.view-stocks .stock-news-detail .stock-news-impact div { padding-inline: 0; }
+.view-stocks .stock-news-detail h3 { font: 700 22px/1.4 var(--shell-serif); letter-spacing: -0.035em; }
+.view-stocks .stock-news-detail :is(p, dt, dd) { font-size: 14px; }
+
+/* 사건·경매·확인·비서 */
+:is(.view-city, .view-stocks, .view-company) .event-image { border: 0; border-radius: 8px; }
+:is(.view-city, .view-stocks, .view-company) img.event-image:not(.auction-image) { height: auto; min-height: 0; align-self: center; }
+:is(.view-city, .view-stocks, .view-company) .event-kicker { color: var(--shell-gold); font-size: 13px; font-weight: 600; }
+:is(.view-city, .view-stocks, .view-company) .event-kicker.is-fail { color: var(--shell-up); }
+:is(.view-city, .view-stocks, .view-company) :is(.event-copy, .shop-confirm-modal, .secretary-modal, .ability-modal, .image-modal) h2 { color: var(--shell-ink); font-family: var(--shell-serif); font-weight: 700; letter-spacing: -0.035em; word-break: keep-all; }
+:is(.view-city, .view-stocks, .view-company) .shop-confirm-modal { padding: 24px 26px 22px; }
+:is(.view-city, .view-stocks, .view-company) .shop-confirm-modal h2 { font-size: 22px; }
+:is(.view-city, .view-stocks, .view-company) .event-copy p { color: var(--shell-muted); font-size: 16px; }
+:is(.view-city, .view-stocks, .view-company) :is(.event-modal, .shop-confirm-modal) button:not(.secondary, .secondary-button, .danger-button) { border: 0; border-radius: 8px; background: var(--shell-gold); color: var(--shell-gold-ink); }
+:is(.view-city, .view-stocks, .view-company) .event-modal button.danger-button { border: 1px solid color-mix(in srgb, var(--shell-up) 55%, transparent); border-radius: 8px; background: none; color: var(--shell-up); }
+:is(.view-city, .view-stocks, .view-company) :is(.auction-dialogue-status, .auction-bidders li, .auction-chat-log, .auction-signature-field, .auction-timer) {
+    border-color: var(--shell-line);
+    background: var(--shell-raised);
+    color: var(--shell-ink);
+}
+:is(.view-city, .view-stocks, .view-company) :is(.auction-dialogue-status dt, .auction-dialogue-status small, .auction-bidders small, .auction-signing-note, .auction-signing-summary dt) { color: var(--shell-muted); }
+:is(.view-city, .view-stocks, .view-company) :is(.auction-dialogue-status .auction-current-rate, .auction-timer strong) { color: var(--shell-gold); }
+:is(.view-city, .view-stocks, .view-company) .auction-chat-bubble.is-rival { border-color: var(--shell-line); background: var(--win-bg); color: var(--shell-ink); }
+:is(.view-city, .view-stocks, .view-company) .auction-chat-bubble.is-host { background: none; color: var(--shell-muted); }
+:is(.view-city, .view-stocks, .view-company) .auction-chat-bubble.is-me { border-color: transparent; background: color-mix(in srgb, var(--shell-gold) 22%, var(--win-bg)); color: var(--shell-ink); }
+:is(.view-city, .view-stocks, .view-company) :is(.auction-bid-grid, .auction-dialogue-actions > form) button:not(.secondary, .danger-button) {
+    padding-block: 9px;
+    border: 1px solid color-mix(in srgb, var(--shell-gold) 60%, transparent);
+    background: none;
+    color: var(--shell-ink);
+}
+:is(.view-city, .view-stocks, .view-company) :is(.auction-bid-grid, .auction-dialogue-actions > form) button:not(.secondary, .danger-button):hover:not(:disabled) { background: color-mix(in srgb, var(--shell-gold) 16%, transparent); }
+:is(.view-city, .view-stocks, .view-company) :is(.auction-bid-grid, .auction-dialogue-actions > form) button:disabled { border-color: var(--shell-line); color: var(--shell-muted); }
+
+/* 연간 결산 */
+.annual-report-backdrop[hidden] { display: none; }
+.annual-report-modal {
+    display: grid;
+    gap: 20px;
+    width: min(600px, 100%);
+    margin: auto;
+    padding: 26px 30px 26px;
+}
+.annual-report-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.annual-report-head h2 { margin: 0; font: 700 26px/1.3 var(--shell-serif); letter-spacing: -0.04em; word-break: keep-all; }
+.annual-grade-badge { display: grid; flex: none; justify-items: center; gap: 2px; color: var(--shell-gold); }
+.annual-grade-badge strong { color: inherit; font: 700 46px/1 var(--shell-serif); }
+.annual-grade-badge span { color: var(--shell-muted); font-size: 13px; }
+.annual-grade-badge.grade-c { color: var(--shell-up); }
+.annual-report-comment { margin: 0; color: var(--shell-muted); font-size: 14px; line-height: 1.65; }
+.annual-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; padding-top: 18px; border-top: 1px solid var(--shell-line); }
+.annual-kpi-card { display: grid; align-content: start; gap: 4px; }
+.annual-kpi-card :is(span, small) { color: var(--shell-muted); font-size: 13px; }
+.annual-kpi-card strong { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.annual-kpi-card strong.is-pos { color: var(--shell-good); }
+.annual-kpi-card strong.is-neg { color: var(--shell-up); }
+.annual-mvp-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-top: 18px; border-top: 1px solid var(--shell-line); font-size: 14px; }
+.annual-mvp-tag { color: var(--shell-muted); font-size: 13px; }
+.annual-mvp-banner strong { flex: 1; font-weight: 650; }
+.annual-mvp-rent { color: var(--shell-gold); font-weight: 650; }
+.annual-company { display: grid; gap: 14px; padding-top: 18px; border-top: 1px solid var(--shell-line); }
+.annual-company .annual-kpi-grid { padding: 0; border: 0; }
+.annual-company header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.annual-company h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.annual-company p { margin: 0; color: var(--shell-muted); font-size: 13px; }
+.annual-company-up { color: var(--shell-gold); font-size: 13px; font-weight: 600; }
+.annual-report-submit { width: 100%; min-height: 46px; border: 0; border-radius: 8px; background: var(--shell-gold); color: var(--shell-gold-ink); font-size: 15px; font-weight: 700; }
+.annual-report-submit span { color: inherit; }
+.annual-report-submit:hover { filter: brightness(1.06); }
+
+@media (max-width: 720px) {
+    .view-company .company-dilemma-option,
+    .view-company .company-dilemma-option:is(:first-child, :last-child) { padding: 16px 0; }
+    .view-company .company-dilemma-option + .company-dilemma-option { border: 0; border-top: 1px solid var(--shell-line); }
+    :is(.view-city, .view-stocks, .view-company) :is(.asset-flow-header, .company-detail-dialog > header, .company-dilemma-modal-head, .company-agm-modal-head, .company-desk-modal-head, .stock-news-dialog-head, .stock-account-dialog-head, .stock-ipo-dialog-head, .patch-notes-header, .help-modal-header) { padding: 16px 18px 14px; }
+    :is(.view-city, .view-stocks, .view-company) :is(.asset-flow-body, .settings-option-list, .patch-notes-body, .company-detail-dialog > article, .company-desk-body, .stock-news-detail, .stock-chart-news-list, .settings-modal-tabs, .beginner-guide-tabs, .company-desk-modal .company-wire-tabs, .stock-exchange-tabs, .stock-account-balances, .stock-exchange-panel) { padding-inline: 18px; }
+    :is(.view-city, .view-stocks, .view-company) .achievement-filters { padding: 0; }
+    .view-company :is(.company-dilemma-modal-box, .company-agm-modal-box) { padding: 0 18px 20px; }
+    .view-company :is(.company-dilemma-modal-head, .company-agm-modal-head) { margin: 0 -18px; }
+    .view-company .company-agm-choice-top { display: grid; justify-content: start; gap: 2px; }
+    .annual-report-modal { padding: 20px 18px; }
+    .annual-kpi-card strong { font-size: 17px; }
+}

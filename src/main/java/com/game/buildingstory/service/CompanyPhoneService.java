@@ -397,10 +397,10 @@ public class CompanyPhoneService {
         int displayHour = hour > 12 ? hour - 12 : hour;
         String clockText = String.format("%s %d:%02d", ampm, displayHour, minute);
         String season = switch (p.getMonth()) {
-            case 3, 4, 5 -> "봄 · ☀️ 맑음";
-            case 6, 7, 8 -> "여름 · 🌤️ 쾌청";
-            case 9, 10, 11 -> "가을 · 🍁 선선";
-            default -> "겨울 · ❄️ 맑음";
+            case 3, 4, 5 -> "봄 · 맑음";
+            case 6, 7, 8 -> "여름 · 쾌청";
+            case 9, 10, 11 -> "가을 · 선선";
+            default -> "겨울 · 맑음";
         };
         String dateWeatherText = p.getCurrentDateText() + " · " + season;
 
@@ -1020,7 +1020,7 @@ public class CompanyPhoneService {
         for (var st : com.game.buildingstory.domain.SpecializedBusinessType.values()) {
             int cnt = specCountByType.getOrDefault(st, 0);
             if (cnt > 0) {
-                typeParts.add(st.getIcon() + st.getDisplayName() + " " + cnt + "/2");
+                typeParts.add(st.getDisplayName() + " " + cnt + "/2");
             }
         }
         String quotaSummary = (player.getCurrentCity() != null ? player.getCurrentCity() + " " + curCitySpec + "/2 · " : "")
@@ -1036,7 +1036,7 @@ public class CompanyPhoneService {
             if (hasRepair) repair++;
             if (hasSpecial) specialLease++;
             String status = hasRepair ? "수리 요청"
-                    : isSpec ? building.specializedBusiness().getIcon() + " " + building.specializedBusiness().getDisplayName()
+                    : isSpec ? building.specializedBusiness().getDisplayName()
                     : !building.isOccupied() ? "공실"
                     : hasSpecial ? "특별임대 제안" : "임대 중";
             long displayRent = isSpec
@@ -1046,7 +1046,7 @@ public class CompanyPhoneService {
                 displayRent = OwnedBuilding.roundRent(Math.round(displayRent * (100.0 + com.game.buildingstory.domain.SpecializedBusinessType.CITY_SYNERGY_BONUS_PERCENT) / 100.0));
             }
             String detail = (isSpec ? "특화수익 " : "월세 ") + moneyText.format(displayRent)
-                    + (isMortgage ? " · 🏦 담보" : "")
+                    + (isMortgage ? " · 담보" : "")
                     + (hasRepair ? " · 방치 " + building.getRepairNeglectedMonths() + "개월" : "");
             String deepLinkKind = hasRepair ? "REPAIR"
                     : hasSpecial ? "SPECIAL_LEASE"
@@ -1625,7 +1625,7 @@ public class CompanyPhoneService {
                         "hq-event|" + hqEv.code() + "|" + hqEv.eventId(),
                         eKey, nm.getOrDefault(eKey, eKey), roleBySecKey.getOrDefault(eKey, "비서실"),
                         hqEv.dmPreview(),
-                        "🏢 사옥 이벤트 확인 →", "href", "/main?view=headquarters", null
+                        "사옥 이벤트 확인 →", "href", "/main?view=headquarters", null
                 ));
             }
             var rivalAlert = hqSnap.rivalAlert();
@@ -1638,7 +1638,7 @@ public class CompanyPhoneService {
                         "hq-rival|" + rivalAlert.month() + "|" + rivalAlert.text().hashCode(),
                         rKey, nm.getOrDefault(rKey, rKey), roleBySecKey.getOrDefault(rKey, "총괄비서"),
                         rivalAlert.text(),
-                        "🏢 글로벌 경쟁 현황 →", "href", "/main?view=headquarters", null
+                        "글로벌 경쟁 현황 →", "href", "/main?view=headquarters", null
                 ));
             }
         }
@@ -2318,17 +2318,17 @@ public class CompanyPhoneService {
         boolean a100 = totalAsset >= 10_000_000_000L;
         boolean sec1 = !hired.isEmpty();
 
-        list.add(new ShowcaseItem("HOME", "첫 건물 매입", "보유 " + buildings.size() + "채",
+        list.add(new ShowcaseItem("건물", "첫 건물 매입", "보유 " + buildings.size() + "채",
                 b1 ? "첫 건물의 주인이 되셨습니다! 건물주 라이프의 시작이에요 🏢" : "매물 시장에서 첫 건물을 매입해 보세요!", b1));
-        list.add(new ShowcaseItem("PORTFOLIO", "멀티 건물주 (3채 보유)", "보유 " + buildings.size() + " / 3채",
+        list.add(new ShowcaseItem("건물", "멀티 건물주 (3채 보유)", "보유 " + buildings.size() + " / 3채",
                 b3 ? "이제 어엿한 멀티 건물주! 월세 파이프라인이 든든합니다 🎉" : "건물 3채 이상 보유 시 포트폴리오 배지가 열립니다.", b3));
-        list.add(new ShowcaseItem("TEAM", "첫 전담 비서 영입", "고용 " + hired.size() + "명",
+        list.add(new ShowcaseItem("비서", "첫 전담 비서 영입", "고용 " + hired.size() + "명",
                 sec1 ? "든든한 비서와 함께 단체방이 열렸습니다! 앞으로 잘 부탁드려요 🤝" : "비서를 영입하면 단체방과 자동 관리가 활성화됩니다.", sec1));
-        list.add(new ShowcaseItem("ASSET", "총자산 10억 돌파", "현재 " + moneyText.format(totalAsset),
+        list.add(new ShowcaseItem("자산", "총자산 10억 돌파", "현재 " + moneyText.format(totalAsset),
                 a10 ? "10억 자산가 등극! 티타늄 실버 폰 스킨도 해금되었습니다 ✨" : "총자산 10억 달성 시 티타늄 스킨이 해금됩니다.", a10));
-        list.add(new ShowcaseItem("STOCK", "주식시장 개방", stockUnlocked ? "개방 완료" : "준비 중",
+        list.add(new ShowcaseItem("주식", "주식시장 개방", stockUnlocked ? "개방 완료" : "준비 중",
                 stockUnlocked ? "부동산과 주식을 넘나드는 멀티 투자자가 되셨습니다 📈" : "성장 조건을 채워 주식시장을 개방해 보세요.", stockUnlocked));
-        list.add(new ShowcaseItem("WEALTH", "총자산 100억 돌파", "현재 " + moneyText.format(totalAsset),
+        list.add(new ShowcaseItem("자산", "총자산 100억 돌파", "현재 " + moneyText.format(totalAsset),
                 a100 ? "100억 클럽 입성!! 샴페인 골드 폰 스킨이 해금되었습니다 🏆" : "총자산 100억 달성 시 샴페인 골드 스킨이 해금됩니다.", a100));
         return list;
     }
@@ -2342,22 +2342,22 @@ public class CompanyPhoneService {
         boolean global = c.getGlobalBranchCount() >= 1;
         boolean listed = ctx.agmSchedule() != null && !ctx.agmSchedule().scheduleLabel().contains("상장 후");
 
-        list.add(new ShowcaseItem("MODEL", "차세대 모델 " + c.getModelVersionLabel(),
+        list.add(new ShowcaseItem("모델", "차세대 모델 " + c.getModelVersionLabel(),
                 "벤치마크 " + c.getPrototypeBenchmark() + "점",
                 gen2 ? "대표님! 새 세대 모델 런칭 쇼케이스가 대성공이었어요!" : "제품 개선으로 v2.0 차세대 런칭을 노려보세요!", gen2));
-        list.add(new ShowcaseItem("USERS", "유료 이용자 50만 돌파",
+        list.add(new ShowcaseItem("이용자", "유료 이용자 50만 돌파",
                 String.format("현재 %,d명", c.getPaidUsers()),
                 paid500k ? "50만 유료 고객 돌파! 이제 명실상부한 대형 AI 플랫폼입니다 🎉" : "50만 유료 이용자 달성 시 대형 성장 축포가 열립니다.", paid500k));
-        list.add(new ShowcaseItem("MEGA", "밀리언 유료 플랫폼 (100만)",
+        list.add(new ShowcaseItem("이용자", "유료 이용자 100만 돌파",
                 String.format("현재 %,d명", c.getPaidUsers()),
                 paid1m ? "유료 이용자 100만 명!! 전 직원이 기립박수를 치고 있습니다 🏆" : "마케팅과 인프라 확장으로 100만 고지에 도전하세요.", paid1m));
-        list.add(new ShowcaseItem("SRE", "무사고 6개월 연속 스트릭",
+        list.add(new ShowcaseItem("안정성", "무사고 6개월 연속",
                 c.getIncidentFreeStreak() > 0 ? "현재 " + c.getIncidentFreeStreak() + "개월 연속" : "무사고 운영 시작",
                 streak6 ? "운영팀의 철통 방어로 6개월 무사고 신화를 썼습니다 🛡️" : "안정성을 지켜 무사고 6개월 기록을 세워보세요.", streak6));
-        list.add(new ShowcaseItem("GLOBAL", "글로벌 해외 거점 진출",
+        list.add(new ShowcaseItem("해외", "글로벌 해외 거점 진출",
                 c.getGlobalBranchCount() + " / 4 거점 개설",
                 global ? "서울을 넘어 글로벌 무대에 깃발을 꽂았습니다 ✈️" : "성장기업 달성 후 도쿄·실리콘밸리 지사를 열어보세요.", global));
-        list.add(new ShowcaseItem("IPO", "코스닥/거래소 상장(IPO)",
+        list.add(new ShowcaseItem("상장", "코스닥/거래소 상장(IPO)",
                 listed ? "상장사 운영 중" : "상장 준비 전",
                 listed ? "상장 종을 울리던 날의 감동, 아직도 생생합니다 대표님! 🎊" : "기업공개(IPO)로 자본시장의 주인공이 되어보세요.", listed));
         return list;

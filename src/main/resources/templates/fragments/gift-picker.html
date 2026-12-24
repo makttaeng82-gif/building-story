@@ -4,7 +4,7 @@
          th:with="required=${secretary.requiredAffinityExperience}, experience=${secretary.affinityExperience}">
     <div class="gift-picker-header">
         <h3 th:id="${pickerId} + '-title'" th:text="${secretaryName} + ' 선물'">선물</h3>
-        <button class="secondary gift-modal-close" type="button">닫기</button>
+        <button class="gift-modal-close" type="button" aria-label="닫기">×</button>
     </div>
     <div class="gift-affinity-summary">
         <strong th:text="'현재 호감도 ' + ${secretary.affinity} + '/30'">현재 호감도</strong>

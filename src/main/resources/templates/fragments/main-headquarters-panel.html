@@ -2,42 +2,35 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
 <main th:fragment="headquartersPanel" class="hq-workspace" th:if="${headquartersView != null}">
-    <section class="hq-summary-bar" aria-label="사옥 포트폴리오 요약">
-        <div class="hq-summary-head">
-            <div>
-                <h1 th:text="${playerCompany.companyName + ' 사옥 · 글로벌 거점'}">기업 사옥</h1>
+    <section id="hq-hero-card" class="company-summary-band hq-hero" aria-label="본사 사옥" th:with="hq=${headquartersView.headquarters}">
+        <img class="company-hq-photo" th:src="${hq.imagePath}" alt="">
+        <div class="company-identity">
+            <h1 th:text="${playerCompany.companyName + ' 사옥 · 글로벌 거점'}">기업 사옥</h1>
+            <div class="company-name-row">
+                <h2 th:text="${hq.displayName}">스타트업 본사</h2>
+                <span class="company-stage" th:text="'본사 Lv.' + ${hq.level} + (${hq.underConstruction} ? ' · 증축 중 ' + ${hq.progressPercent} + '%' : '')">본사 Lv.1</span>
             </div>
-            <a class="hq-back-link" href="/main?view=company">기업 경영 화면으로 →</a>
+            <p><span th:text="${hq.summary}">초기 출자금 포함 기본 사옥</span></p>
+            <a class="company-hq-link" href="/main?view=company">기업 경영 화면으로</a>
         </div>
-        <div class="hq-summary-chips">
-            <div class="hq-chip">
-                <span>보유 사옥</span>
-                <strong th:text="'본사 Lv.' + ${headquartersView.hqLevel} + ' · 해외 ' + ${headquartersView.operatingBranchCount} + '/4'">본사 Lv.1</strong>
-            </div>
-            <div class="hq-chip">
-                <span>클라우드 최적화</span>
-                <strong th:text="${headquartersView.cloudDiscountSummary}">할인 없음</strong>
-            </div>
-            <div class="hq-chip">
-                <span>플랫폼 수수료</span>
-                <strong th:text="${headquartersView.platformDiscountSummary}">기본 수수료</strong>
-            </div>
-            <div class="hq-chip">
-                <span>글로벌 시장 효과</span>
-                <strong th:text="${headquartersView.globalMarketSummary}">본사 단독 운영</strong>
-            </div>
-            <div class="hq-chip">
-                <span>B2B 계약 · 단가</span>
-                <strong th:text="${headquartersView.extraContractSummary}">기본 한도</strong>
-            </div>
-        </div>
+        <dl class="company-summary-metrics">
+            <div><dt>해외 거점</dt><dd th:text="${headquartersView.operatingBranchCount} + ' / 4'">0 / 4</dd></div>
+            <div><dt>월 유지비</dt><dd th:text="${hq.monthlyMaintenanceText}">0원/월</dd></div>
+            <div><dt>월 순절감(본사)</dt><dd th:text="${hq.lastMonthSavingsText}">0원/월</dd></div>
+            <div><dt>누적 절감(본사)</dt><dd th:text="${hq.cumulativeSavingsText}">0원</dd></div>
+            <div><dt>투자 / 회수율</dt><dd th:text="${hq.totalInvestedText + ' (' + hq.recoveryPercentText + ')'}">0원 (0%)</dd></div>
+            <div class="is-minor"><dt>클라우드 최적화</dt><dd th:text="${headquartersView.cloudDiscountSummary}">할인 없음</dd></div>
+            <div class="is-minor"><dt>플랫폼 수수료</dt><dd th:text="${headquartersView.platformDiscountSummary}">기본 수수료</dd></div>
+            <div class="is-minor"><dt>글로벌 시장 효과</dt><dd th:text="${headquartersView.globalMarketSummary}">본사 단독 운영</dd></div>
+            <div class="is-minor"><dt>B2B 계약 · 단가</dt><dd th:text="${headquartersView.extraContractSummary}">기본 한도</dd></div>
+        </dl>
     </section>
 
     <section class="hq-event-banner" th:if="${headquartersView.activeEvent != null}"
              th:with="ev=${headquartersView.activeEvent}">
         <div class="hq-event-head">
             <div>
-                <span class="hq-status-pill is-warn" th:text="'✨ ' + ${ev.targetLabel} + ' 이벤트 · ' + ${ev.monthsRemaining} + '개월 남음'">사옥 이벤트</span>
+                <span class="hq-tone is-warn" th:text="${ev.targetLabel} + ' 이벤트 · ' + ${ev.monthsRemaining} + '개월 남음'">사옥 이벤트</span>
                 <h2 th:text="${ev.title}">이벤트 제목</h2>
             </div>
             <small>미응답 시 만료 기간 후 페널티 없이 종료됩니다</small>
@@ -59,103 +52,56 @@
         </div>
     </section>
 
-    <section class="hq-top-row" aria-label="본사 사옥 및 글로벌 거점 세계지도">
-        <article id="hq-hero-card" class="hq-hero-card" th:with="hq=${headquartersView.headquarters}">
-            <div class="hq-hero-media">
-                <img th:src="${hq.imagePath}" th:alt="${hq.displayName}"
-                     onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                <div class="hq-art-fallback" hidden>
-                    <span th:text="'HEADQUARTERS LV.' + ${hq.level}">HEADQUARTERS LV.1</span>
-                    <strong th:text="${hq.displayName}">스타트업 본사</strong>
-                </div>
-                <span class="hq-media-badge" th:text="'본사 Lv.' + ${hq.level}">본사 Lv.1</span>
-                <span class="hq-status-pill hq-media-status"
-                      th:classappend="${hq.underConstruction ? ' is-warn' : ' is-good'}"
-                      th:text="${hq.underConstruction ? '증축 중 ' + hq.progressPercent + '%' : '운영 중'}">운영 중</span>
+    <section class="hq-upgrade" aria-label="본사 증축" th:with="hq=${headquartersView.headquarters}"
+             th:if="${headquartersView.headquarters.underConstruction || headquartersView.headquarters.hasNextTier}">
+        <header>
+            <span th:text="${hq.underConstruction ? '증축 중' : '다음 증축'}">다음 증축</span>
+            <h2 th:text="${hq.underConstruction ? hq.pendingName : hq.nextName}">다음 사옥</h2>
+            <em class="hq-tone" th:if="${!hq.underConstruction}" th:classappend="' is-' + ${hq.roiTone}" th:text="${hq.roiBadgeLabel}">회수 진단</em>
+        </header>
+        <div class="hq-progress" th:if="${hq.underConstruction}">
+            <span th:text="${hq.monthsRemaining} + '개월 남음 · ' + ${hq.monthlyInstallmentText}">남은 기간</span>
+            <b th:text="${hq.progressPercent} + '%'">0%</b>
+            <i><em th:style="'width:' + ${hq.progressPercent} + '%'"></em></i>
+        </div>
+        <th:block th:unless="${hq.underConstruction}">
+            <div class="hq-upgrade-copy">
+                <p th:text="${hq.nextSummary}">효과</p>
+                <small th:text="${hq.roiDetailText}">회수 설명</small>
             </div>
+            <dl class="hq-facts">
+                <div><dt>총 비용</dt><dd th:text="${hq.nextTotalCostText}">0원</dd></div>
+                <div><dt th:text="'이후 ' + ${hq.nextMonths} + '개월 분할'">분할</dt><dd th:text="${hq.nextMonthlyInstallmentText}">0원/월</dd></div>
+                <div><dt>완공 후 유지비</dt><dd th:text="${hq.nextMaintenanceText}">0원/월</dd></div>
+                <div><dt>필요 단계</dt><dd th:text="${hq.nextRequiredStageLabel}">성장기업</dd></div>
+            </dl>
+            <form method="post" action="/company/hq/upgrade">
+                <button type="submit" class="hq-primary-btn"
+                        th:disabled="${!hq.canStartUpgrade}"
+                        th:text="${hq.canStartUpgrade ? '착공 · 먼저 ' + hq.nextUpfrontText : '착공 불가 · ' + hq.upgradeBlockReason}">본사 증축 착공</button>
+            </form>
+        </th:block>
+    </section>
 
-            <div class="hq-hero-body">
-                <div class="hq-hero-title-row">
-                    <div>
-                        <h2 th:text="${hq.displayName}">스타트업 본사</h2>
-                        <p class="hq-hero-desc" th:text="${hq.summary}">초기 출자금 포함 기본 사옥</p>
-                    </div>
-                </div>
-
-                <div class="hq-metrics-grid">
-                    <div>
-                        <span>월 유지비</span>
-                        <strong th:text="${hq.monthlyMaintenanceText}">0원/월</strong>
-                    </div>
-                    <div>
-                        <span>월 순절감(본사)</span>
-                        <strong th:text="${hq.lastMonthSavingsText}">0원/월</strong>
-                    </div>
-                    <div>
-                        <span>누적 절감(본사)</span>
-                        <strong th:text="${hq.cumulativeSavingsText}">0원</strong>
-                    </div>
-                    <div>
-                        <span>투자 / 회수율</span>
-                        <strong th:text="${hq.totalInvestedText + ' (' + hq.recoveryPercentText + ')'}">0원 (0%)</strong>
-                    </div>
-                </div>
-
-                <div class="hq-branch-actions">
-                    <div class="hq-progress-box is-compact" th:if="${hq.underConstruction}">
-                        <div class="hq-progress-head">
-                            <strong th:text="${hq.pendingName + ' 증축 중'}">증축 진행 중</strong>
-                            <span th:text="${hq.monthsRemaining} + '개월 · ' + ${hq.monthlyInstallmentText}">남은 기간</span>
-                        </div>
-                        <div class="hq-progress-bar"><span th:style="'width:' + ${hq.progressPercent} + '%'"></span></div>
-                    </div>
-
-                    <details class="hq-drawer-details" th:if="${hq.hasNextTier && !hq.underConstruction}" th:open="${hq.level == 1}">
-                        <summary>
-                            <span th:text="'다음 증축 · ' + ${hq.nextName} + ' (' + ${hq.nextTotalCostText} + ')'">다음 단계 증축</span>
-                            <em class="hq-roi-tag" th:classappend="' is-' + ${hq.roiTone}" th:text="${hq.roiBadgeLabel}">ROI 진단</em>
-                        </summary>
-                        <div class="hq-drawer-content">
-                            <p class="hq-roi-detail" th:text="${hq.roiDetailText}">ROI 상세</p>
-                            <p class="hq-next-summary" th:text="'효과: ' + ${hq.nextSummary}">효과</p>
-                            <div class="hq-cost-row">
-                                <span>단계: <b th:text="${hq.nextRequiredStageLabel}">성장기업</b></span>
-                                <span>착공(40%): <b th:text="${hq.nextUpfrontText}">0원</b></span>
-                                <span>분할(<b th:text="${hq.nextMonths}">3</b>개월): <b th:text="${hq.nextMonthlyInstallmentText}">0원/월</b></span>
-                                <span>유지비: <b th:text="${hq.nextMaintenanceText}">0원/월</b></span>
-                            </div>
-                            <form method="post" action="/company/hq/upgrade">
-                                <button type="submit" class="hq-primary-btn"
-                                        th:disabled="${!hq.canStartUpgrade}"
-                                        th:text="${hq.canStartUpgrade ? hq.nextName + ' 착공 · ' + hq.nextUpfrontText : '착공 불가 · ' + hq.upgradeBlockReason}">본사 증축 착공</button>
-                            </form>
-                        </div>
-                    </details>
-                </div>
-            </div>
-        </article>
-
-        <section class="hq-world-panel" aria-label="글로벌 거점 네트워크 세계지도"
+    <section class="hq-world-panel" aria-label="글로벌 거점 네트워크 세계지도"
                  th:with="hq=${headquartersView.headquarters},
                           bMap=${headquartersView.branchByCode},
                           bLondon=${bMap['LONDON']},
                           bSg=${bMap['SINGAPORE']},
                           bTokyo=${bMap['TOKYO']},
                           bSv=${bMap['SILICON_VALLEY']}">
-            <header class="hq-world-head">
-                <div>
-                    <h2>서울 본사 ↔ 글로벌 4대 거점 실시간 관제</h2>
-                </div>
+            <header class="hq-section-head">
+                <h2>거점과 경쟁사</h2>
                 <div class="hq-map-legend" aria-label="지도 범례">
-                    <span class="is-hq">● 본사(서울)</span>
-                    <span class="is-operating">● 운영 거점</span>
-                    <span class="is-progress">◐ 협상·건설</span>
-                    <span class="is-rival">◆ 경쟁사 입주</span>
+                    <span class="is-hq">본사</span>
+                    <span class="is-operating">운영 중</span>
+                    <span class="is-progress">협상·건설</span>
+                    <span class="is-rival">경쟁사 입주</span>
                 </div>
             </header>
 
             <div class="hq-world-map-wrap">
-                <svg class="hq-world-svg" viewBox="0 0 960 360" role="img" aria-label="서울 본사와 도쿄·실리콘밸리·런던·싱가포르 거점 연결 세계지도">
+                <svg class="hq-world-svg" viewBox="0 8 960 296" role="img" aria-label="서울 본사와 도쿄·실리콘밸리·런던·싱가포르 거점 연결 세계지도">
                     <!-- 은은한 위도·경도 그리드 -->
                     <g class="hq-map-grid">
                         <line x1="0" y1="90" x2="960" y2="90"/>
@@ -256,12 +202,12 @@
                         <span data-tip-meta>비용</span>
                         <em data-tip-rival>경쟁</em>
                     </div>
-                    <small>클릭하면 아래 사옥 카드로 이동합니다</small>
+                    <small>누르면 아래 지사로 이동합니다</small>
                 </div>
                 <script defer src="/hq-world-map.js"></script>
             </div>
 
-            <footer class="hq-rival-board" th:if="${!headquartersView.rivals.isEmpty()}" aria-label="경쟁사 사옥 및 해외 거점 현황">
+            <div class="hq-rival-board" th:if="${!headquartersView.rivals.isEmpty()}" aria-label="경쟁사 사옥 및 해외 거점 현황">
                 <div class="hq-rival-item" th:each="rv : ${headquartersView.rivals}" th:classappend="' is-rival-' + ${rv.key}">
                     <div class="hq-rival-top">
                         <span class="hq-rival-emblem" aria-hidden="true" th:switch="${rv.key}">
@@ -278,16 +224,13 @@
                         <small class="hq-rival-cities" th:text="${rv.branchesText}">본사 단독</small>
                     </div>
                 </div>
-            </footer>
-        </section>
+            </div>
     </section>
 
     <section class="hq-branches-section" aria-label="글로벌 해외지사 4대 거점">
         <header class="hq-section-head">
-            <div>
-                <h2>글로벌 해외지사 4대 거점</h2>
-                <small>원하는 거점부터 자유롭게 진출할 수 있습니다. (현지 정부 협상 → 우대 토지 매입 → 분할 사옥 건설 · 동시 진행 최대 2곳)</small>
-            </div>
+            <h2>해외 지사</h2>
+            <small>원하는 곳부터 진출합니다. 현지 정부 협상, 토지 매입, 사옥 건설 순서이며 동시에 두 곳까지 진행할 수 있습니다.</small>
         </header>
 
         <div class="hq-branch-grid">
@@ -295,13 +238,8 @@
                      th:id="'hq-branch-' + ${b.regionCode}"
                      th:classappend="${b.operating ? ' is-operating' : (b.inProgress ? ' is-progress' : '')}">
                 <div class="hq-branch-media">
-                    <img th:src="${b.imagePath}" th:alt="${b.cityName}"
-                         onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <div class="hq-art-fallback" hidden>
-                        <span th:text="${b.regionLabel}">지역</span>
-                        <strong th:text="${b.cityName}">지사</strong>
-                    </div>
-                    <span class="hq-status-pill hq-branch-badge"
+                    <img th:src="${b.imagePath}" th:alt="${b.cityName}">
+                    <span class="hq-branch-badge"
                           th:classappend="${b.operating ? ' is-good' : (b.landReady || b.inProgress ? ' is-warn' : '')}"
                           th:text="${b.statusLabel}">미진출</span>
                 </div>
@@ -311,32 +249,28 @@
                         <h3 th:text="${b.cityName}">도쿄 지사</h3>
                         <small th:text="${b.regionLabel + ' · ' + b.specialtyLabel}">아시아 태평양</small>
                     </div>
-                    <div class="hq-rival-pill" th:classappend="${b.hasRivalInRegion ? ' is-rival' : ' is-open'}"
+                    <div class="hq-rival-note" th:classappend="${b.hasRivalInRegion ? ' is-rival' : ' is-open'}"
                          th:text="${b.rivalPresenceLabel}">선점 가능</div>
                     <p class="hq-branch-effect" th:text="${b.effectSummary}">효과 요약</p>
 
                     <div class="hq-branch-meta">
-                        <span th:if="${!b.operating}">기준가: <b th:text="${b.standardTotalCostText + ' (' + b.requiredStageLabel + '+)'}">500억</b></span>
-                        <span>월 기본 운영비: <b th:text="${b.monthlyOperatingCostText}">2억/월</b></span>
-                        <span th:if="${b.pactMonthsRemaining > 0}">고용공약: <b th:text="${b.pactFeeText + ' (' + b.pactMonthsRemaining + '개월 남음)'}">공약</b></span>
+                        <span th:if="${!b.operating}">기준가 <b th:text="${b.standardTotalCostText + ' (' + b.requiredStageLabel + '+)'}">500억</b></span>
+                        <span>월 운영비 <b th:text="${b.monthlyOperatingCostText}">2억/월</b></span>
+                        <span th:if="${b.pactMonthsRemaining > 0}">고용 공약 <b th:text="${b.pactFeeText + ' (' + b.pactMonthsRemaining + '개월 남음)'}">공약</b></span>
                     </div>
 
                     <div class="hq-branch-actions">
-                    <div class="hq-progress-box is-compact" th:if="${b.inProgress}">
-                        <div class="hq-progress-head">
-                            <span th:text="${b.progressDetail}">진행 중</span>
-                            <b th:text="${b.progressPercent + '%'}">0%</b>
-                        </div>
-                        <div class="hq-progress-bar"><span th:style="'width:' + ${b.progressPercent} + '%'"></span></div>
+                    <div class="hq-progress" th:if="${b.inProgress}">
+                        <span th:text="${b.progressDetail}">진행 중</span>
+                        <b th:text="${b.progressPercent + '%'}">0%</b>
+                        <i><em th:style="'width:' + ${b.progressPercent} + '%'"></em></i>
                     </div>
 
                     <!-- 운영 중 증축 진행률 -->
-                    <div class="hq-progress-box is-compact" th:if="${b.upgrading}">
-                        <div class="hq-progress-head">
-                            <span th:text="${b.upgradeProgressDetail}">증축 진행 중</span>
-                            <b th:text="${b.upgradeProgressPercent + '%'}">0%</b>
-                        </div>
-                        <div class="hq-progress-bar"><span th:style="'width:' + ${b.upgradeProgressPercent} + '%'"></span></div>
+                    <div class="hq-progress" th:if="${b.upgrading}">
+                        <span th:text="${b.upgradeProgressDetail}">증축 진행 중</span>
+                        <b th:text="${b.upgradeProgressPercent + '%'}">0%</b>
+                        <i><em th:style="'width:' + ${b.upgradeProgressPercent} + '%'"></em></i>
                     </div>
 
                     <!-- 운영 중: 표준 -> 대형 부지 차액 확장 -->
@@ -351,11 +285,11 @@
                     <details class="hq-drawer-details" th:if="${b.hasNextBranchLevel && !b.upgrading}">
                         <summary>
                             <span th:text="'Lv.' + ${b.nextBranchLevel} + ' 증축 (' + ${b.nextBranchCostText} + ')'">증축</span>
-                            <em class="hq-roi-tag" th:classappend="${b.canStartBranchUpgrade ? ' is-good' : ' is-warn'}"
+                            <em class="hq-tone" th:classappend="${b.canStartBranchUpgrade ? ' is-good' : ' is-warn'}"
                                 th:text="${b.canStartBranchUpgrade ? '착공 가능' : b.branchUpgradeBlockReason}">상태</em>
                         </summary>
                         <div class="hq-drawer-content">
-                            <p class="hq-note" th:text="'완공 효과: ' + ${b.nextBranchEffectSummary}">효과</p>
+                            <p class="hq-note" th:text="'완공 효과 · ' + ${b.nextBranchEffectSummary}">효과</p>
                             <p class="hq-note" th:text="'착공(40%) ' + ${b.nextBranchUpfrontText} + ' + ' + ${b.nextBranchMonths} + '개월 · ' + ${b.nextBranchMonthlyText}">비용</p>
                             <form method="post" th:action="@{/company/hq/branches/{region}/upgrade(region=${b.regionCode})}">
                                 <button type="submit" class="hq-primary-btn"
@@ -369,10 +303,10 @@
                     <details class="hq-drawer-details" th:if="${b.statusCode == 'NOT_STARTED'}">
                         <summary>
                             <span>1단계 · 현지 정부 협상 시작</span>
-                            <em class="hq-roi-tag" th:classappend="' is-' + ${b.readinessTone}" th:text="${b.readinessLabel}">진출 적기</em>
+                            <em class="hq-tone" th:classappend="' is-' + ${b.readinessTone}" th:text="${b.readinessLabel}">진출 적기</em>
                         </summary>
                         <div class="hq-drawer-content">
-                            <p class="hq-note" th:if="${!b.canStartNegotiation}" th:text="'진행 불가 사유: ' + ${b.blockReason}">사유</p>
+                            <p class="hq-note" th:if="${!b.canStartNegotiation}" th:text="'진행 불가 · ' + ${b.blockReason}">사유</p>
                             <div class="hq-neg-list">
                                 <form class="hq-neg-card" th:each="opt : ${b.negotiationOptions}"
                                       method="post" th:action="@{/company/hq/branches/{region}/negotiate(region=${b.regionCode})}">
@@ -383,8 +317,8 @@
                                     </div>
                                     <small th:text="${opt.extraConditionText}">조건</small>
                                     <div class="hq-neg-land">
-                                        <span>표준 토지: <b th:text="${opt.discountedStandardLandText}">0원</b></span>
-                                        <span>대형 토지: <b th:text="${opt.discountedLargeLandText}">0원</b></span>
+                                        <span>표준 토지 <b th:text="${opt.discountedStandardLandText}">0원</b></span>
+                                        <span>대형 토지 <b th:text="${opt.discountedLargeLandText}">0원</b></span>
                                     </div>
                                     <button type="submit" class="hq-secondary-btn"
                                             th:disabled="${!b.canStartNegotiation}"
@@ -397,8 +331,8 @@
                     <!-- 2~3단계: 협상 완료 -> 토지 매입 및 사옥 착공 -->
                     <details class="hq-drawer-details" th:if="${b.landReady}" open>
                         <summary>
-                            <span>2~3단계 · 우대 토지 매입 &amp; 사옥 착공</span>
-                            <em class="hq-roi-tag is-good" th:text="${b.negotiationTypeLabel}">협상 완료</em>
+                            <span>2~3단계 · 토지 매입과 착공</span>
+                            <em class="hq-tone is-good" th:text="${b.negotiationTypeLabel}">협상 완료</em>
                         </summary>
                         <div class="hq-drawer-content">
                             <p class="hq-note" th:text="'건설비 ' + ${b.constructionCostText} + ' (착공 40% ' + ${b.constructionUpfrontText} + ' + ' + ${b.constructionMonths} + '개월 · ' + ${b.constructionMonthlyText} + ')'">건설비 안내</p>

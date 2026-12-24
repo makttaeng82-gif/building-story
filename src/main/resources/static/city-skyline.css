@@ -248,9 +248,6 @@
     .view-city .slot-actions form { flex: none; }
     .view-city .slot-actions button { min-width: 0; padding: 0 6px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 }
-@media (min-width: 1936px) {
-    .view-city { --gutter: calc((100vw - 1880px) / 2); }
-}
 @media (max-width: 1180px) {
     .view-city .layout { grid-template-columns: minmax(0, 1fr); }
     .view-city .secretary-panel { padding: 20px 0 0; }
@@ -268,4 +265,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
     .view-city .slot-photo > img { transition: none; }
+}
+@media (max-width: 360px) {
+    /* 가장 좁은 휴대폰: 지수 선을 빼서 숫자 세 개를 한 줄에 두고 위 단추와 겹치지 않게 한다. */
+    .view-city .city-summary .city-index-sparkline { display: none; }
 }

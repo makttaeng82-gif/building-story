@@ -100,7 +100,7 @@ export function setupNavigationShortcuts({ isBlocked, syncGamePauseState, onNavi
         const shuffle = isBgmShuffle();
         bgmShuffleBtn.classList.toggle("is-active", shuffle);
         bgmShuffleBtn.setAttribute("aria-pressed", String(shuffle));
-        bgmShuffleBtn.textContent = shuffle ? "🔀 셔플 재생" : "🔁 순차 재생";
+        bgmShuffleBtn.textContent = shuffle ? "셔플 재생" : "순차 재생";
     }
 
     function updateBgmCount(selectedCount) {

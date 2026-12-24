@@ -57,12 +57,10 @@
 }
 .view-city :is(.tick-progress, .refresh-progress, .skill-meter) { background: var(--line); }
 .view-city :is(.tick-progress, .refresh-progress, .skill-meter, .secretary-exp-card.affinity .skill-meter) span { background: var(--blue); }
-.view-city .beginner-guide-steps { border-color: var(--line); }
 .view-city :is(.drawer-thumb-box, .drawer-metrics .drawer-metric-card, .drawer-records-list li) { border-color: var(--line); background: var(--city-soft); }
 .view-city .drawer-metrics dd.money-in { color: var(--green); }
 .view-city .drawer-metrics dd.money-out { color: var(--red); }
 .view-city .specialized-mult-pill { color: var(--green); }
-.view-city .overview-city-tag { background: var(--city-tint); color: var(--blue); }
 
 .view-city .status-card.cash-card-relative {
     position: relative;
@@ -249,7 +247,7 @@
     gap: 2px;
     margin: 5px 0 2px;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 .view-city .market-loan-summary > div {
     padding: 0;
@@ -315,7 +313,7 @@
 .view-city .loan-repay-preview dt {
     min-width: 0;
     color: var(--muted);
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.35;
     white-space: normal;
     word-break: keep-all;
@@ -335,7 +333,7 @@
 .view-city .loan-repay-preview dd.shortfall { color: var(--red); }
 .view-city .market-purchase-note {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.4;
 }
 .view-city .loan-repay-preview {
@@ -489,10 +487,7 @@
 }
 [data-city-theme="dark"] .view-city :is(
     .drawer-thumb-box, .drawer-metric-card, .drawer-records-list li, .drawer-records-empty,
-    .secretary-visual, .secretary-empty, .ability-list li,
-    .beginner-guide-bar, .event-modal, .shop-confirm-modal,
-    .ability-modal, .secretary-modal, .image-modal, .beginner-guide-actions .beginner-guide-dismiss,
-    .beginner-guide-steps li, .beginner-guide-steps li:not(.current, .done) .step-index
+    .secretary-visual, .secretary-empty, .ability-list li
 ) {
     color: var(--ink);
     background: var(--city-soft);
@@ -519,7 +514,7 @@
 [data-city-theme="dark"] .view-city .loan-type-badge { background: var(--line); color: var(--ink); }
 [data-city-theme="dark"] .view-city .market-valuation-hint:not(.over) { color: var(--green); }
 [data-city-theme="dark"] .view-city .market-valuation-hint.over { color: var(--red); }
-[data-city-theme="dark"] .view-city :is(.badge:not(.good, .danger, .active, .suspended), .beginner-guide-badge) {
+[data-city-theme="dark"] .view-city .badge:not(.good, .danger, .active, .suspended) {
     background: var(--city-tint);
     color: var(--blue);
 }
@@ -528,12 +523,9 @@
 }
 [data-city-theme="dark"] .view-city :is(.badge.good, .property-management-city-list .badge.active) { color: var(--green); }
 [data-city-theme="dark"] .view-city :is(.badge.danger, .property-management-city-list .badge.suspended) { color: var(--red); }
-[data-city-theme="dark"] .view-city :is(.beginner-guide-steps li.current, .beginner-guide-steps li.done) { background: var(--city-tint); }
-[data-city-theme="dark"] .view-city :is(.beginner-guide-steps li.current .step-index, .beginner-guide-steps li.done .step-index) { color: var(--bg); }
 [data-city-theme="dark"] .view-city :is(.buy-actions button:not(.secondary), .beginner-guide-primary, .secretary-panel-actions button:not(.secondary)):not(:disabled) {
     color: var(--bg);
 }
-[data-city-theme="dark"] .view-city .beginner-guide-dialog [data-guide-close] { color: var(--bg); }
 [data-city-theme="dark"] .view-city .property-management-profile :is(strong, h3, h4, p, span) {
     color: var(--ink);
 }
@@ -686,116 +678,6 @@
     color: #ffffff !important;
 }
 
-/* 다크모드 경매 · 이벤트 · 확인 모달 전반 가시성 보완 */
-[data-city-theme="dark"] .view-city .event-modal,
-[data-city-theme="dark"] .view-city .shop-confirm-modal,
-[data-city-theme="dark"] .view-city .secretary-modal,
-[data-city-theme="dark"] .view-city .ability-modal {
-    background: #171b24;
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #f1f5f9;
-}
-[data-city-theme="dark"] .view-city .event-copy h2,
-[data-city-theme="dark"] .view-city .event-copy strong {
-    color: #f8fafc;
-}
-[data-city-theme="dark"] .view-city .event-copy p {
-    color: #cbd5e1;
-}
-[data-city-theme="dark"] .view-city .auction-bid-grid button {
-    background: linear-gradient(180deg, #242c3b 0%, #1b2230 100%);
-    border-color: rgba(216, 166, 76, 0.36);
-    color: #f8fafc;
-}
-[data-city-theme="dark"] .view-city .auction-bid-grid button:hover:not(:disabled) {
-    background: linear-gradient(180deg, #2d374a 0%, #222b3c 100%);
-    border-color: #e0b35a;
-}
-[data-city-theme="dark"] .view-city .auction-bid-grid button:disabled {
-    background: #1d222d;
-    border-color: rgba(255, 255, 255, 0.08);
-    color: #64748b;
-}
-[data-city-theme="dark"] .view-city .auction-dialogue-status,
-[data-city-theme="dark"] .view-city .auction-bidders li,
-[data-city-theme="dark"] .view-city .auction-chat-log {
-    border-color: rgba(255, 255, 255, 0.12);
-    background: #1b2230;
-    color: #e2e8f0;
-}
-[data-city-theme="dark"] .view-city .auction-dialogue-status dt,
-[data-city-theme="dark"] .view-city .auction-dialogue-status small,
-[data-city-theme="dark"] .view-city .auction-bidders small {
-    color: #cbd5e1;
-}
-[data-city-theme="dark"] .view-city .auction-dialogue-status .auction-current-rate {
-    color: #f3cf82;
-}
-[data-city-theme="dark"] .view-city .auction-chat-bubble.is-rival {
-    border-color: rgba(255, 255, 255, 0.12);
-    background: #242c3b;
-    color: #e2e8f0;
-}
-[data-city-theme="dark"] .view-city .auction-chat-bubble.is-host {
-    background: rgba(148, 163, 184, 0.18);
-    color: #cbd5e1;
-}
-[data-city-theme="dark"] .view-city .auction-dialogue-actions > form button {
-    border-color: rgba(216, 166, 76, 0.36);
-    background: linear-gradient(180deg, #242c3b 0%, #1b2230 100%);
-    color: #f8fafc;
-}
-[data-city-theme="dark"] .view-city .auction-dialogue-actions > form button:disabled {
-    background: #1d222d;
-    border-color: rgba(255, 255, 255, 0.08);
-    color: #64748b;
-}
-[data-city-theme="dark"] .view-city .auction-signing {
-    border-top-color: rgba(255, 255, 255, 0.12);
-}
-[data-city-theme="dark"] .view-city .auction-signing-note,
-[data-city-theme="dark"] .view-city .auction-signing-summary dt {
-    color: #94a3b8;
-}
-[data-city-theme="dark"] .view-city .auction-signature-field {
-    border-color: rgba(255, 255, 255, 0.12);
-    background: #1b2230;
-}
-[data-city-theme="dark"] .view-city .auction-chat-bubble.is-me {
-    background: #3a2f18;
-    color: #fde68a;
-}
-[data-city-theme="dark"] .view-city .auction-cancel-button,
-[data-city-theme="dark"] .view-city .event-modal .danger-button {
-    background: linear-gradient(135deg, #dc2626, #b91c1c);
-    border-color: #ef4444;
-    color: #ffffff;
-}
-[data-city-theme="dark"] .view-city .auction-modal .auction-dialogue-actions .auction-dialogue-secondary .danger-button {
-    color: #ffffff;
-}
-[data-city-theme="dark"] .view-city .auction-signing button.secondary,
-[data-city-theme="dark"] .view-city .event-modal .secondary-button {
-    background: #232a38;
-    border-color: rgba(255, 255, 255, 0.16);
-    color: #e2e8f0;
-}
-[data-city-theme="dark"] .view-city .event-modal .secondary-button:hover {
-    background: #2e3748;
-    color: #ffffff;
-}
-[data-city-theme="dark"] .view-city .auction-timer {
-    background: rgba(15, 23, 42, 0.85);
-    border-color: rgba(216, 166, 76, 0.35);
-    color: #e2e8f0;
-}
-[data-city-theme="dark"] .view-city .auction-timer strong {
-    color: #f3cf82;
-}
-[data-city-theme="dark"] .view-city .auction-result-modal .auction-image {
-    background: #10141c;
-}
-
 /* Phase 2: 건물 카드 퇴거예고/리모델링 배지 + 상세 드로어 운영 전략 패널 */
 .view-city .drawer-badge { border-radius: 4px; font-weight: 600; }
 [data-city-theme="dark"] .view-city .drawer-badge:is(.owned, .tenant, .protect, .locked) { background: #1d2940; color: #dfe3ea; }
@@ -835,7 +717,7 @@
     color: var(--ink);
 }
 .drawer-ops-head small {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
 }
 .rent-adjust-pills {
@@ -852,7 +734,7 @@
     border-radius: 7px;
     background: var(--panel, #ffffff);
     color: var(--ink);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
     transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
@@ -900,10 +782,13 @@
     font-size: 12px;
 }
 .drawer-operation-comparison dd { margin: 0; color: var(--ink); font-weight: 700; }
+.buildings-overview-toolbar .overview-action-filter {
+    min-height: 34px;
+    font-size: 13px;
+}
 .buildings-overview-toolbar .overview-action-filter[aria-pressed="true"] {
-    border-color: var(--city-accent-line);
-    background: var(--city-tint);
-    color: var(--blue);
+    border-color: var(--shell-gold);
+    color: var(--shell-gold);
 }
 .buildings-overview-identity .overview-action-note {
     display: block;
@@ -919,7 +804,7 @@
     border-radius: 7px;
     background: var(--city-soft, #f1f5f9);
     color: var(--ink);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -951,7 +836,7 @@
     border-radius: 999px;
     background: rgba(216, 166, 76, 0.18);
     color: #9a691c;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 800;
 }
 [data-city-theme="dark"] .ops-current-pill {
@@ -979,7 +864,7 @@
     background: var(--panel, #ffffff);
 }
 .rent-preview-text {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--muted);
     line-height: 1.35;
@@ -999,7 +884,7 @@
     border-radius: 7px;
     background: var(--shell-gold);
     color: var(--shell-gold-ink);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
 }
@@ -1028,259 +913,8 @@
 .aging-meter-fill.stage-2 { background: #f59e0b; }
 .aging-meter-fill.stage-3 { background: #ef4444; }
 .aging-meter-wrap small {
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--muted);
     font-weight: 700;
 }
 
-/* 다크모드 보유 비서 목록 카드 및 드롭다운 가시성 정상화 */
-[data-city-theme="dark"] .secretary-card,
-[data-stock-theme="dark"] .secretary-card,
-[data-company-theme="dark"] .secretary-card {
-    background: #1d222e;
-    border-color: rgba(255, 255, 255, 0.14);
-    color: #f1f5f9;
-}
-[data-city-theme="dark"] .secretary-card h3,
-[data-city-theme="dark"] .secretary-card strong,
-[data-city-theme="dark"] .secretary-card dd,
-[data-stock-theme="dark"] .secretary-card h3,
-[data-stock-theme="dark"] .secretary-card strong,
-[data-stock-theme="dark"] .secretary-card dd,
-[data-company-theme="dark"] .secretary-card h3,
-[data-company-theme="dark"] .secretary-card strong,
-[data-company-theme="dark"] .secretary-card dd {
-    color: #f8fafc;
-}
-[data-city-theme="dark"] .secretary-card dt,
-[data-city-theme="dark"] .secretary-card p,
-[data-city-theme="dark"] .secretary-card small,
-[data-stock-theme="dark"] .secretary-card dt,
-[data-stock-theme="dark"] .secretary-card p,
-[data-stock-theme="dark"] .secretary-card small,
-[data-company-theme="dark"] .secretary-card dt,
-[data-company-theme="dark"] .secretary-card p,
-[data-company-theme="dark"] .secretary-card small {
-    color: #94a3b8;
-}
-[data-city-theme="dark"] .secretary-card select,
-[data-city-theme="dark"] .secretary-card option,
-[data-stock-theme="dark"] .secretary-card select,
-[data-stock-theme="dark"] .secretary-card option,
-[data-company-theme="dark"] .secretary-card select,
-[data-company-theme="dark"] .secretary-card option {
-    background: #252c3b;
-    border-color: rgba(255, 255, 255, 0.18);
-    color: #f8fafc;
-}
-[data-city-theme="dark"] .secretary-card .help-dot,
-[data-stock-theme="dark"] .secretary-card .help-dot,
-[data-company-theme="dark"] .secretary-card .help-dot {
-    background: #2b3447;
-    color: #e2e8f0;
-    border-color: rgba(255, 255, 255, 0.24);
-}
-[data-city-theme="dark"] .secretary-card .help-popover,
-[data-stock-theme="dark"] .secretary-card .help-popover,
-[data-company-theme="dark"] .secretary-card .help-popover {
-    background: #141923;
-    border-color: rgba(255, 255, 255, 0.16);
-    color: #e2e8f0;
-}
-
-/* 매년 1월 1일 연간 결산 리포트 모달 */
-.annual-report-modal {
-    width: min(560px, 92vw);
-    border-radius: 18px;
-    padding: 26px 26px 22px;
-    background: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
-    border: 1px solid rgba(181, 126, 39, 0.35);
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
-    color: #0f172a;
-    display: grid;
-    gap: 16px;
-}
-[data-city-theme="dark"] .annual-report-modal,
-[data-stock-theme="dark"] .annual-report-modal,
-[data-company-theme="dark"] .annual-report-modal {
-    background: linear-gradient(160deg, #161b26 0%, #10141d 100%);
-    border-color: rgba(216, 166, 76, 0.45);
-    color: #f8fafc;
-}
-.annual-report-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 14px;
-}
-.annual-report-head h2 {
-    margin: 0;
-    font-size: 21px;
-    font-weight: 900;
-}
-.annual-grade-badge {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-width: 72px;
-    padding: 8px 12px;
-    border-radius: 12px;
-    border: 1px solid rgba(216, 166, 76, 0.45);
-    background: rgba(216, 166, 76, 0.12);
-}
-.annual-grade-badge strong {
-    font-size: 26px;
-    line-height: 1;
-    font-weight: 900;
-    color: #b57e27;
-}
-.annual-grade-badge span {
-    font-size: 10.5px;
-    font-weight: 800;
-    margin-top: 3px;
-    color: inherit;
-    opacity: 0.9;
-}
-.annual-grade-badge.grade-s {
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(234, 179, 8, 0.12));
-    border-color: #f59e0b;
-}
-.annual-grade-badge.grade-s strong { color: #d97706; }
-[data-city-theme="dark"] .annual-grade-badge.grade-s strong,
-[data-stock-theme="dark"] .annual-grade-badge.grade-s strong,
-[data-company-theme="dark"] .annual-grade-badge.grade-s strong { color: #fbbf24; }
-.annual-grade-badge.grade-a {
-    background: rgba(16, 185, 129, 0.14);
-    border-color: rgba(16, 185, 129, 0.45);
-}
-.annual-grade-badge.grade-a strong { color: #059669; }
-[data-city-theme="dark"] .annual-grade-badge.grade-a strong,
-[data-stock-theme="dark"] .annual-grade-badge.grade-a strong,
-[data-company-theme="dark"] .annual-grade-badge.grade-a strong { color: #34d399; }
-.annual-grade-badge.grade-b {
-    background: rgba(59, 130, 246, 0.14);
-    border-color: rgba(59, 130, 246, 0.42);
-}
-.annual-grade-badge.grade-b strong { color: #2563eb; }
-[data-city-theme="dark"] .annual-grade-badge.grade-b strong,
-[data-stock-theme="dark"] .annual-grade-badge.grade-b strong,
-[data-company-theme="dark"] .annual-grade-badge.grade-b strong { color: #60a5fa; }
-.annual-grade-badge.grade-c {
-    background: rgba(239, 68, 68, 0.14);
-    border-color: rgba(239, 68, 68, 0.42);
-}
-.annual-grade-badge.grade-c strong { color: #b91c1c; }
-[data-city-theme="dark"] .annual-grade-badge.grade-c strong,
-[data-stock-theme="dark"] .annual-grade-badge.grade-c strong,
-[data-company-theme="dark"] .annual-grade-badge.grade-c strong { color: #f87171; }
-.annual-report-comment {
-    margin: 0;
-    font-size: 13.5px;
-    line-height: 1.5;
-    color: #475569;
-}
-[data-city-theme="dark"] .annual-report-comment,
-[data-stock-theme="dark"] .annual-report-comment,
-[data-company-theme="dark"] .annual-report-comment {
-    color: #cbd5e1;
-}
-.annual-kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}
-.annual-kpi-card {
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: rgba(148, 163, 184, 0.1);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    display: grid;
-    gap: 4px;
-}
-[data-city-theme="dark"] .annual-kpi-card,
-[data-stock-theme="dark"] .annual-kpi-card,
-[data-company-theme="dark"] .annual-kpi-card {
-    background: rgba(255, 255, 255, 0.04);
-    border-color: rgba(255, 255, 255, 0.09);
-}
-.annual-kpi-card span {
-    font-size: 11.5px;
-    font-weight: 700;
-    color: #64748b;
-}
-[data-city-theme="dark"] .annual-kpi-card span,
-[data-stock-theme="dark"] .annual-kpi-card span,
-[data-company-theme="dark"] .annual-kpi-card span {
-    color: #94a3b8;
-}
-.annual-kpi-card strong {
-    font-size: 15px;
-    font-weight: 900;
-}
-.annual-kpi-card strong.is-pos { color: #047857; }
-.annual-kpi-card strong.is-neg { color: #dc2626; }
-[data-city-theme="dark"] .annual-kpi-card strong.is-pos,
-[data-stock-theme="dark"] .annual-kpi-card strong.is-pos,
-[data-company-theme="dark"] .annual-kpi-card strong.is-pos { color: #34d399; }
-[data-city-theme="dark"] .annual-kpi-card strong.is-neg,
-[data-stock-theme="dark"] .annual-kpi-card strong.is-neg,
-[data-company-theme="dark"] .annual-kpi-card strong.is-neg { color: #f87171; }
-.annual-mvp-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 11px 14px;
-    border-radius: 12px;
-    background: rgba(216, 166, 76, 0.12);
-    border: 1px solid rgba(216, 166, 76, 0.32);
-    font-size: 13px;
-}
-.annual-mvp-tag {
-    font-size: 11px;
-    font-weight: 800;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: #8a5c12;
-    color: #ffffff;
-    white-space: nowrap;
-}
-.annual-mvp-banner strong {
-    flex: 1;
-    font-weight: 800;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.annual-mvp-rent {
-    font-weight: 800;
-    color: #85560f;
-    white-space: nowrap;
-}
-[data-city-theme="dark"] .annual-mvp-rent,
-[data-stock-theme="dark"] .annual-mvp-rent,
-[data-company-theme="dark"] .annual-mvp-rent {
-    color: #fbbf24;
-}
-.annual-report-actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 2px;
-}
-.annual-report-submit {
-    width: 100%;
-    min-height: 44px;
-    border: none;
-    border-radius: 11px;
-    background: var(--shell-gold);
-    color: var(--shell-gold-ink);
-    font-size: 14.5px;
-    font-weight: 900;
-    cursor: pointer;
-    box-shadow: 0 8px 20px rgba(181, 126, 39, 0.28);
-}
-.annual-report-submit span { color: inherit; }
-.annual-report-submit:hover {
-    filter: brightness(1.06);
-}

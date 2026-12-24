@@ -181,7 +181,7 @@ class CompanyHeadquartersStepBTests {
         String htmlHq = mockMvc.perform(get("/main").param("view", "headquarters").session(session))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(htmlHq).contains("hq-event-banner", "/company/hq/events/resolve", "🏢 사옥 이벤트 확인 →");
+        assertThat(htmlHq).contains("hq-event-banner", "/company/hq/events/resolve", "사옥 이벤트 확인 →");
 
         int activeEventId = new TransactionTemplate(txManager).execute(s -> {
             PlayerCompany c = companyRepository.findByPlayer(p).orElseThrow();

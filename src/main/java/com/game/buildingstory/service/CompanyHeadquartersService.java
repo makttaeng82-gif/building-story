@@ -1216,7 +1216,7 @@ public class CompanyHeadquartersService {
             boolean hasRivalHere = !rivalsHere.isEmpty();
             String rivalLabel = hasRivalHere
                     ? "경쟁사 입주: " + String.join(" · ", rivalsHere) + (b == null ? " (협상 -1개월)" : "")
-                    : (operating ? "선발 거점 운영 중" : "선점 가능 ✨ (최초 개소 브랜드 +3)");
+                    : (operating ? "선발 거점 운영 중" : "선점 가능 (최초 개소 브랜드 +3)");
 
             List<NegotiationOptionView> negOptions = new ArrayList<>();
             for (CompanyBranchNegotiationType opt : CompanyBranchNegotiationType.values()) {

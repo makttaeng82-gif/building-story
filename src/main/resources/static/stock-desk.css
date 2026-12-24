@@ -159,7 +159,8 @@
 .view-stocks :is(.stock-company-profile-grid, .stock-investment-core, .stock-finance-summary, .stock-company-finance-grid) dt { flex: 0 0 auto; }
 .view-stocks :is(.stock-company-profile-grid, .stock-investment-core, .stock-finance-summary, .stock-company-finance-grid) dd { text-align: right; }
 .view-stocks .stock-company-finance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
-.view-stocks .stock-company-finance-grid :is(dd, small) { white-space: nowrap; }
+.view-stocks .stock-company-finance-grid dd { overflow-wrap: normal; word-break: keep-all; }
+.view-stocks .stock-company-finance-grid small { white-space: nowrap; }
 .view-stocks .stock-company-finance-grid dd small { margin-left: 5px; color: var(--stock-muted); font-size: 12px; font-weight: 400; }
 .view-stocks .stock-finance-basis { margin: 8px 0 2px; color: var(--stock-muted); font-size: 13px; }
 .view-stocks .stock-finance-outlook-heading { margin: 14px 0 2px; color: var(--stock-text); font-size: 14px; font-weight: 650; }
@@ -345,4 +346,11 @@
     .view-stocks .stock-quarter-row { grid-template-columns: 52px repeat(3, minmax(0, 1fr)) 46px; }
     .view-stocks .stock-quarter-row > :is(strong, span) { white-space: normal; word-break: keep-all; }
     .view-stocks .stock-quarter-row > :nth-child(n+2):nth-child(-n+4) { overflow-wrap: anywhere; }
+}
+@media (max-width: 360px) {
+    .view-stocks .stock-position-summary { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1181px) and (max-width: 1400px) {
+    .view-stocks .stock-quarter-row { gap: 0 4px; }
+    .view-stocks .stock-quarter-row :is(strong, span) { font-size: 12px; }
 }

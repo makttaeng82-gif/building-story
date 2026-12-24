@@ -10,7 +10,6 @@ export const CURRENT_PATCH_NOTES = {
     subtitle: "건물을 사고팔 때, 주식이 체결될 때, 기업의 중요한 순간마다 장면과 녹음된 소리를 넣었습니다. 기업 화면에서는 지금 무엇을 해야 하고 그 결과가 어땠는지 바로 볼 수 있습니다.",
     sections: [
         {
-            icon: "🔑",
             badge: "장면 연출",
             title: "계약서와 열쇠, 불이 켜지는 건물, 새로 다는 현판",
             items: [
@@ -20,7 +19,6 @@ export const CURRENT_PATCH_NOTES = {
             ]
         },
         {
-            icon: "🏭",
             badge: "기업 안내",
             title: "'지금 할 일' · 정산 결과 · 승급 카드 · 초반 안내",
             items: [
@@ -31,7 +29,6 @@ export const CURRENT_PATCH_NOTES = {
             ]
         },
         {
-            icon: "🖥️",
             badge: "화면 정리",
             title: "기업 상세 화면 · 어두운 화면 글자색 · 휴대폰 경매 창",
             items: [
@@ -41,7 +38,6 @@ export const CURRENT_PATCH_NOTES = {
             ]
         },
         {
-            icon: "🔊",
             badge: "소리·알림",
             title: "효과음과 체결 알림 수정",
             items: [
@@ -64,7 +60,6 @@ function createPatchNotesDialog() {
     const sectionsHtml = CURRENT_PATCH_NOTES.sections.map((sec) => `
         <section class="patch-note-section">
             <div class="patch-note-sec-head">
-                <span class="patch-note-icon" aria-hidden="true">${sec.icon}</span>
                 <h3>${sec.title}</h3>
                 <span class="patch-note-badge">${sec.badge}</span>
             </div>
@@ -85,7 +80,7 @@ function createPatchNotesDialog() {
                     <h2 id="patch-notes-title">${CURRENT_PATCH_NOTES.headline}</h2>
                     <p>${CURRENT_PATCH_NOTES.subtitle}</p>
                 </div>
-                <button type="button" class="patch-notes-close" data-patch-close aria-label="닫기">✕</button>
+                <button type="button" class="patch-notes-close" data-patch-close aria-label="닫기">×</button>
             </header>
             <div class="patch-notes-body">
                 ${sectionsHtml}

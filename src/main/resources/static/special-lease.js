@@ -137,7 +137,6 @@ export function setupSpecialLeaseSignature(content) {
     const expiresDay = content.dataset.expiresDay;
     const resultOverlay = content.querySelector("[data-lease-result-overlay]");
     const resultCard = content.querySelector("[data-lease-result-card]");
-    const resultIcon = content.querySelector("[data-lease-result-icon]");
     const resultTitle = content.querySelector("[data-lease-result-title]");
     const resultDesc = content.querySelector("[data-lease-result-desc]");
     const resultSummary = content.querySelector("[data-lease-result-summary]");
@@ -147,13 +146,12 @@ export function setupSpecialLeaseSignature(content) {
         window.location.reload();
     });
 
-    function showResultOverlay({ tone, icon, title, desc, rows = [] }) {
+    function showResultOverlay({ tone, title, desc, rows = [] }) {
         if (!resultOverlay || !resultCard) {
             window.location.reload();
             return;
         }
         resultCard.className = `lease-result-card is-${tone}`;
-        if (resultIcon) resultIcon.textContent = icon;
         if (resultTitle) resultTitle.textContent = title;
         if (resultDesc) resultDesc.textContent = desc;
         if (resultSummary) {
@@ -215,7 +213,6 @@ export function setupSpecialLeaseSignature(content) {
                         }
                         showResultOverlay({
                             tone: "success",
-                            icon: "🎉",
                             title: "임대차 계약 체결 완료!",
                             desc: `${data.buildingName}의 기업 숙소 임대 계약이 정식으로 체결되었습니다.`,
                             rows
@@ -389,7 +386,7 @@ function setupNegotiator(content) {
 
         if (agreed) {
             counterBox.classList.add("is-agreed");
-            if (summaryEl) summaryEl.textContent = "✅ 제안이 성사되었습니다! 아래 계약서에 서명하고 도장을 찍어 체결을 완료하세요.";
+            if (summaryEl) summaryEl.textContent = "제안이 성사되었습니다! 아래 계약서에 서명하고 도장을 찍어 체결을 완료하세요.";
             if (chanceBadge) chanceBadge.hidden = true;
             if (submitBtn) submitBtn.disabled = true;
             return;
@@ -499,7 +496,7 @@ function setupNegotiator(content) {
             if (reply.redLineDeclared) {
                 if (redlinePill) {
                     redlinePill.hidden = false;
-                    redlinePill.textContent = `⚠️ 마지노선 ${currentRate}%`;
+                    redlinePill.textContent = `마지노선 ${currentRate}%`;
                 }
             }
             selectedRentDelta = 0;
@@ -507,7 +504,7 @@ function setupNegotiator(content) {
 
             if (moodPill) {
                 moodPill.className = `lease-mood-pill mood-${moodLevel}`;
-                moodPill.textContent = moodLevel === 0 ? "😊 우호적" : (moodLevel === 1 ? "😐 고민 중" : (moodLevel === 2 ? "😠 불쾌" : "🚪 결렬"));
+                moodPill.textContent = moodLevel === 0 ? "우호적" : (moodLevel === 1 ? "고민 중" : (moodLevel === 2 ? "불쾌" : "결렬"));
             }
             if (roundsLabel) roundsLabel.textContent = `남은 협상 ${remainingRounds}/3회`;
             if (paperRate) paperRate.textContent = `${currentRate}%`;
@@ -527,7 +524,6 @@ function setupNegotiator(content) {
                 if (typeof content._showLeaseResultOverlay === "function") {
                     content._showLeaseResultOverlay({
                         tone: "fail",
-                        icon: "📄",
                         title: "임대 협상 결렬",
                         desc: reply.message,
                         rows: [

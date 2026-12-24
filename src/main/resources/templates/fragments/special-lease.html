@@ -1,7 +1,7 @@
 <dialog xmlns:th="http://www.thymeleaf.org" th:fragment="dialog" class="asset-flow-dialog special-lease-dialog"
         id="special-lease-dialog" data-main-report aria-labelledby="special-lease-title">
     <header class="asset-flow-header">
-        <h2 id="special-lease-title">기업 숙소 임대 협상 · 계약서 <small style="font-size:11.5px;font-weight:600;opacity:0.72;margin-left:6px;">Ⅱ 협상·서명 중 시간 정지</small></h2>
+        <h2 id="special-lease-title">기업 숙소 임대 협상 · 계약서 <small>협상하는 동안 시간이 멈춥니다</small></h2>
         <form method="dialog">
             <button type="submit" class="asset-flow-close" aria-label="닫기" autofocus>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -41,7 +41,7 @@
                         <span class="lease-renewal-pill" th:if="${terms.renewalOffer}">재계약 제안</span>
                         <span class="lease-redline-pill" data-lease-redline-pill
                               th:hidden="${!terms.redLineDeclared}"
-                              th:text="'⚠️ 마지노선 ' + ${terms.rentRatePercent} + '%'">⚠️ 마지노선</span>
+                              th:text="'마지노선 ' + ${terms.rentRatePercent} + '%'">마지노선</span>
                     </div>
                     <small th:text="${terms.representativeLabel} + ' · ' + ${offer.city()} + ' ' + ${offer.buildingName()} + ' · 마감 ' + ${offer.deadline()}">담당자</small>
                 </div>
@@ -49,7 +49,7 @@
             <div class="lease-mood-status">
                 <span class="lease-mood-pill" data-lease-mood-pill
                       th:classappend="' mood-' + ${terms.moodLevel}"
-                      th:text="${terms.moodLevel == 0 ? '😊 우호적' : (terms.moodLevel == 1 ? '😐 고민 중' : '😠 불쾌')}">😊 우호적</span>
+                      th:text="${terms.moodLevel == 0 ? '우호적' : (terms.moodLevel == 1 ? '고민 중' : '불쾌')}">우호적</span>
                 <small data-lease-rounds-label th:text="'남은 협상 ' + ${terms.remainingNegotiationRounds} + '/3회'">남은 협상 3/3회</small>
             </div>
         </div>
@@ -57,7 +57,7 @@
         <!-- 배치 비서 / 전담 관리직원 협상 힌트 -->
         <div class="lease-secretary-hint" th:if="${hint.present()}">
             <img th:if="${!hint.imagePath().isBlank()}" th:src="${hint.imagePath()}" th:alt="${hint.name()}">
-            <span class="lease-manager-avatar" th:if="${hint.imagePath().isBlank()}" aria-hidden="true">🏢</span>
+            <span class="lease-manager-avatar" th:if="${hint.imagePath().isBlank()}" aria-hidden="true">관</span>
             <div>
                 <div class="lease-hint-head">
                     <strong th:text="${hint.name()} + ' 협상 조언'">협상 조언</strong>
@@ -108,7 +108,7 @@
                     <span data-counter-summary>원하는 조건을 골라 역제안해 보세요</span>
                     <em class="lease-chance-badge" data-counter-chance role="status" hidden></em>
                 </div>
-                <button type="button" class="lease-counter-submit" data-counter-submit disabled>💬 역제안 보내기</button>
+                <button type="button" class="lease-counter-submit" data-counter-submit disabled>역제안 보내기</button>
             </div>
         </div>
     </div>
@@ -117,7 +117,7 @@
     <div class="lease-paper-sheet" data-lease-paper>
         <div class="lease-paper-header">
             <span class="lease-paper-docno" th:text="'제 ' + ${offer.buildingId()} + '호 · ' + (${terms.renewalOffer} ? '연장 계약서' : '신규 임대차 계약서')">임대차 계약서</span>
-            <h3>부 동 산 임 대 차 계 약 서</h3>
+            <h3>부동산 임대차 계약서</h3>
             <p th:text="${offer.city()} + ' ' + ${offer.buildingName()} + ' (기업 숙소 전용)'">건물</p>
         </div>
 
@@ -194,7 +194,6 @@
     <!-- 체결 / 결렬 결과 팝업 오버레이 -->
     <div class="lease-result-overlay" data-lease-result-overlay hidden>
         <div class="lease-result-card" data-lease-result-card>
-            <div class="lease-result-icon" data-lease-result-icon>🎉</div>
             <h3 data-lease-result-title>임대차 계약 체결 완료!</h3>
             <p class="lease-result-desc" data-lease-result-desc></p>
             <dl class="lease-result-summary" data-lease-result-summary></dl>

@@ -786,13 +786,13 @@ html[data-stock-theme="light"] .view-stocks {
     max-height: min(28rem, calc(100dvh - 120px));
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 10px 16px;
+    padding: 12px 26px 22px;
     overflow-wrap: anywhere;
 }
 
 .view-stocks .stock-dividend-history h4 {
-    margin: 7px 0 3px;
-    font-size: 12px;
+    margin: 12px 0 4px;
+    font-size: 14px;
 }
 
 .view-stocks .stock-dividend-history small {
@@ -817,8 +817,9 @@ html[data-stock-theme="light"] .view-stocks {
     grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1.2fr);
     align-items: baseline;
     gap: 5px;
-    padding: 4px 0;
+    padding: 8px 0;
     border-bottom: 1px solid var(--stock-line-soft);
+    font-size: 13px;
 }
 
 .view-stocks .stock-dividend-history li > :not(:first-child) {
@@ -2281,19 +2282,15 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     max-height: min(560px, calc(100dvh - 180px));
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 14px 18px 16px;
+    padding: 18px 26px 20px;
     display: grid;
-    gap: 14px;
+    gap: 18px;
 }
 .view-stocks .stock-performance-note {
     margin: 0;
-    padding: 9px 11px;
-    border: 1px solid var(--stock-line-soft);
-    border-radius: 6px;
-    background: var(--stock-surface-2);
     color: var(--stock-muted);
-    font-size: 12px;
-    line-height: 1.55;
+    font-size: 13px;
+    line-height: 1.6;
 }
 .view-stocks .stock-performance-note strong {
     color: var(--stock-text);
@@ -2301,35 +2298,32 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 .view-stocks .stock-performance-summary {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 8px;
+    gap: 16px 24px;
     margin: 0;
+    padding: 16px 0;
+    border-block: 1px solid var(--stock-line-soft);
 }
 .view-stocks .stock-performance-summary > div {
-    padding: 10px 11px;
-    border: 1px solid var(--stock-line-soft);
-    border-radius: 7px;
-    background: var(--stock-surface-2);
+    padding: 0;
+    border: 0;
     display: grid;
-    gap: 4px;
+    align-content: start;
+    gap: 2px;
     min-width: 0;
 }
 .view-stocks .stock-performance-summary dt {
     color: var(--stock-muted);
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 13px;
 }
 .view-stocks .stock-performance-summary dt small {
-    display: block;
-    margin-top: 2px;
     color: var(--stock-subtle);
     font-size: 12px;
-    font-weight: 600;
 }
 .view-stocks .stock-performance-summary dd {
     margin: 0;
     color: var(--stock-text);
-    font-size: 15px;
-    font-weight: 700;
+    font-size: 18px;
+    font-weight: 650;
     overflow-wrap: anywhere;
 }
 .view-stocks .stock-performance-summary dd.up,
@@ -2344,7 +2338,7 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 }
 .view-stocks .stock-performance-monthly {
     display: grid;
-    gap: 7px;
+    gap: 4px;
 }
 .view-stocks .stock-performance-monthly > header {
     display: flex;
@@ -2355,7 +2349,8 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 .view-stocks .stock-performance-monthly h3 {
     margin: 0;
     color: var(--stock-text);
-    font-size: 12px;
+    font-size: 15px;
+    font-weight: 650;
 }
 .view-stocks .stock-performance-monthly > header small {
     color: var(--stock-subtle);
@@ -2363,18 +2358,15 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 }
 .view-stocks .stock-performance-monthly-list {
     display: grid;
-    gap: 5px;
 }
 .view-stocks .stock-performance-month-row {
     display: grid;
     grid-template-columns: minmax(78px, 1fr) minmax(110px, 1.3fr) 72px 88px;
     align-items: center;
     gap: 8px;
-    padding: 7px 9px;
-    border: 1px solid var(--stock-line-soft);
-    border-radius: 6px;
-    background: var(--stock-surface-2);
-    font-size: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--stock-line-soft);
+    font-size: 13px;
 }
 .view-stocks .stock-performance-month-row strong {
     color: var(--stock-text);
@@ -2410,30 +2402,24 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     overflow-y: auto;
 }
 .company-activity-section h3 {
-    margin: 0 0 8px;
-    color: var(--stock-muted);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
+    margin: 0 0 4px;
+    color: var(--stock-text);
+    font-size: 16px;
+    font-weight: 650;
 }
 .company-activity-section + .company-activity-section {
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px solid var(--stock-line);
+    margin-top: 26px;
 }
 .company-activity-list,
 .company-timeline {
     display: grid;
-    gap: 6px;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 .company-activity-list li {
-    padding: 9px 11px;
-    border: 1px solid var(--stock-line-soft);
-    border-radius: 8px;
-    background: var(--stock-surface-2);
+    padding: 14px 0;
+    border-bottom: 1px solid var(--stock-line-soft);
 }
 .company-activity-meta {
     display: flex;
@@ -2449,13 +2435,14 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     display: block;
     margin-top: 3px;
     color: var(--stock-text);
-    font-size: 12.5px;
+    font-size: 15px;
+    font-weight: 650;
 }
 .company-activity-list p {
     margin: 4px 0 0;
     color: var(--stock-muted);
-    font-size: 12px;
-    line-height: 1.45;
+    font-size: 13px;
+    line-height: 1.6;
 }
 .company-earnings { margin-top: 8px; }
 .company-earnings-caption {
@@ -2473,13 +2460,11 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 .company-earnings-outlook {
     display: grid;
     gap: 6px 10px;
-    margin: 7px 0 0;
+    margin: 10px 0 0;
     font-variant-numeric: tabular-nums;
 }
 .company-earnings-values {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 7px 0;
-    border-block: 1px solid var(--stock-line-soft);
 }
 .company-earnings-outlook { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .company-earnings dl > div {
@@ -2503,9 +2488,9 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     grid-template-columns: 86px 42px minmax(0, 1fr);
     gap: 8px;
     align-items: baseline;
-    padding: 6px 0;
+    padding: 9px 0;
     border-bottom: 1px solid var(--stock-line-soft);
-    font-size: 12px;
+    font-size: 13px;
 }
 .company-timeline time { color: var(--stock-subtle); font-size: 12px; }
 .company-timeline b { color: var(--stock-accent); font-size: 12px; }
@@ -2558,20 +2543,15 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     font-weight: 700;
 }
 
-.company-product-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.company-product-chips > span { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 9px; border: 1px solid var(--stock-line-soft); border-radius: 8px; background: var(--stock-surface-2); }
-.company-product-chips strong { color: var(--stock-text); font-size: 12px; }
-.company-product-chips small { color: var(--stock-muted); font-size: 12px; }
+.company-product-chips { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 6px 0; }
+.company-product-chips > span { display: inline-flex; align-items: baseline; gap: 8px; }
+.company-product-chips strong { color: var(--stock-text); font-size: 14px; }
+.company-product-chips small { color: var(--stock-muted); font-size: 13px; }
 
 .company-activity-summary {
-    margin: 0 0 10px;
-    padding: 8px 10px;
-    border: 1px solid var(--stock-line-soft);
-    border-radius: 8px;
-    background: var(--stock-surface-2);
+    margin: 0 0 18px;
     color: var(--stock-muted);
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 13px;
 }
 .view-stocks .stock-list-name small .stock-new-badge { color: var(--stock-accent); margin-left: 4px; padding: 0; border: 0; background: none; font-size: 12px; }
 

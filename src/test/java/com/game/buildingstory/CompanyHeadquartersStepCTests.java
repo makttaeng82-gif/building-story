@@ -153,7 +153,7 @@ class CompanyHeadquartersStepCTests {
         String htmlHq = mockMvc.perform(get("/main").param("view", "headquarters").session(session))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(htmlHq).contains("경쟁사 입주: 모두AI", "경쟁사 입주: 프론티어AI", "선점 가능 ✨", "협상 2개월(후발 우대)", "hq-rival|");
+        assertThat(htmlHq).contains("경쟁사 입주: 모두AI", "경쟁사 입주: 프론티어AI", "선점 가능", "협상 2개월(후발 우대)", "hq-rival|");
     }
 
     @Test

@@ -80,7 +80,7 @@
 }
 
 .achievement-mark svg { width: 16px; height: 16px; }
-.achievement-state { color: var(--flow-muted); font-size: 11px; white-space: nowrap; }
+.achievement-state { color: var(--flow-muted); font-size: 12px; white-space: nowrap; }
 .achievement-group .earned .achievement-mark { background: color-mix(in srgb, var(--flow-green) 14%, var(--flow-panel)); }
 .achievement-group .earned :is(.achievement-mark, .achievement-state) { color: var(--flow-green); }
 .achievement-entry strong { color: var(--flow-ink); font-size: 13px; overflow-wrap: anywhere; }
@@ -111,7 +111,7 @@
 }
 
 .achievement-notice svg { width: 24px; height: 24px; justify-self: center; color: #f1bf64; }
-.achievement-notice small { display: block; margin-bottom: 3px; color: #e6c585; font-size: 11px; }
+.achievement-notice small { display: block; margin-bottom: 3px; color: #e6c585; font-size: 12px; }
 .achievement-notice strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
 
 @keyframes achievement-in {

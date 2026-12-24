@@ -5,18 +5,18 @@ import { refreshStockPrices } from "./stock-price-refresh.js?v=2";
 import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-v1";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
-import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=14";
+import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v4";
 import { setupHelpModal } from "./help-modal.js?v=premium-v2";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v2";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=15";
-import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-reply";
+import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v4";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=12";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=0.4.7";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v4";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=3";
-import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=1";
+import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=2";
 
 /*
  * app.js는 서버가 렌더링한 HTML 위에 상호작용을 붙이는 파일이다.
@@ -3286,7 +3286,7 @@ function setupCompanyDashboard() {
                 ? ` · 현재 인력 기준 실효 여유 ${(nextUsableNum - demandNum).toLocaleString("ko-KR")}`
                 : "";
             const bottleneckText = opsBottlenecked
-                ? ` (⚠ 운영팀 한도 ${opsCapNum.toLocaleString("ko-KR")} 병목 · 실효 증가 ${effectiveDelta >= 0 ? "+" : ""}${effectiveDelta.toLocaleString("ko-KR")})`
+                ? ` (운영팀 한도 ${opsCapNum.toLocaleString("ko-KR")} 병목 · 실효 증가 ${effectiveDelta >= 0 ? "+" : ""}${effectiveDelta.toLocaleString("ko-KR")})`
                 : (lastIsUpgrade ? ` · 실효 증가 +${effectiveDelta.toLocaleString("ko-KR")}` : "");
             if (bottleneckBox) {
                 bottleneckBox.hidden = !opsBottlenecked;
@@ -4981,7 +4981,7 @@ if (document.body.classList.contains("view-company")) {
     const skinBtns = [...phoneShell.querySelectorAll("[data-phone-skin-pick]")];
     const wallpaperGrid = phoneShell.querySelector("[data-phone-wallpaper-grid]");
     const WALLPAPER_CATALOG = [
-        { key: "default", name: "미드나잇 퍼플", cond: "기본 제공" },
+        { key: "default", name: "저녁 하늘", cond: "기본 제공" },
         { key: "cheongju-sunset", name: "청주 노을", cond: "건물 1채 보유" },
         { key: "yeouido-neon", name: "여의도 증권가", cond: "주식 계좌 해금" },
         { key: "seoul-skyline", name: "서울 야경", cond: "총자산 50억 달성" },
@@ -5045,7 +5045,7 @@ if (document.body.classList.contains("view-company")) {
         showcase: "성과 쇼케이스",
         calendar: "캘린더",
         wallet: "내 지갑",
-        settings: "설정 · 케이스 스킨"
+        settings: "설정"
     };
     let currentThreadIdx = 0;
 
@@ -5122,6 +5122,7 @@ if (document.body.classList.contains("view-company")) {
     const switchPhoneApp = (appKey, optAlertTab, silent = false) => {
         const target = apps.some((a) => a.dataset.phoneApp === appKey) ? appKey : "home";
         activePhoneApp = target;
+        phoneShell.dataset.phoneScreen = target;
         if (target !== "chat") {
             const headerAvatar = phoneShell.querySelector(".company-phone-header-avatar");
             const headerEmoji = phoneShell.querySelector(".company-phone-header-emoji");
@@ -5431,7 +5432,7 @@ if (document.body.classList.contains("view-company")) {
     const chatStarterLines = PHONE_GROUP_STARTERS;
     let starterSeq = 0;
     let chatStreaming = false;
-    const chatContinueDefault = continueBtn?.textContent || "요즘 다들 어때? 💬";
+    const chatContinueDefault = continueBtn?.textContent || "요즘 다들 어때?";
 
     // 5-b) 문자 앱: 단체방 + 비서별 1:1 대화 목록
     const chatApp = phoneShell.querySelector('[data-phone-app="chat"]');
@@ -5462,7 +5463,7 @@ if (document.body.classList.contains("view-company")) {
     dmScroll.className = "phone-chat-dm-scroll";
     const dmQuick = document.createElement("div");
     dmQuick.className = "company-phone-quick-replies phone-chat-dm-quick";
-    [["briefing", "📊 실시간 현황 브리핑"], ["work", "업무 수다 💼"], ["personal", "개인 이야기 ☕"]].forEach(([category, label]) => {
+    [["briefing", "실시간 현황 브리핑"], ["work", "업무 수다"], ["personal", "개인 이야기"]].forEach(([category, label]) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.dataset.dmCategory = category;
@@ -5826,7 +5827,7 @@ if (document.body.classList.contains("view-company")) {
                 her: `${honorific}, ${hqPart}${evPart}${urgentPart}${talkNote}`,
                 actions: [
                     ...diagAction,
-                    { label: "🏢 사옥·거점 탭 →", kind: "href", value: "/main?view=headquarters" },
+                    { label: "사옥·거점 탭 →", kind: "href", value: "/main?view=headquarters" },
                     { label: "캘린더 보기", kind: "app", value: "calendar" },
                     ...extraTalkAction
                 ]
@@ -5909,7 +5910,7 @@ if (document.body.classList.contains("view-company")) {
                 actions: [
                     ...diagAction,
                     { label: "전략재무팀 →", kind: "companyNav", value: "finance" },
-                    { label: "🏢 사옥 탭 →", kind: "href", value: "/main?view=headquarters" },
+                    { label: "사옥 탭 →", kind: "href", value: "/main?view=headquarters" },
                     ...extraTalkAction
                 ]
             };
@@ -5926,7 +5927,7 @@ if (document.body.classList.contains("view-company")) {
             actions: [
                 ...diagAction,
                 { label: "기업 알림함", kind: "app", value: "approvals", tab: "company" },
-                { label: "🏢 사옥 탭 →", kind: "href", value: "/main?view=headquarters" },
+                { label: "사옥 탭 →", kind: "href", value: "/main?view=headquarters" },
                 ...extraTalkAction
             ]
         };
@@ -6055,7 +6056,7 @@ if (document.body.classList.contains("view-company")) {
         const info = secRoster[key] || {};
         dmRole.textContent = info.role || "비서";
         const talkReady = isSecretaryTalkReady(key);
-        dmStatusPill.textContent = talkReady ? "공식 전략 대화 가능 ✨" : "실시간 현황 연동";
+        dmStatusPill.textContent = talkReady ? "공식 전략 대화 가능" : "실시간 현황 연동";
         dmStatusPill.classList.toggle("is-ready", talkReady);
         hideDmTyping();
         dmScroll.replaceChildren();
@@ -6174,6 +6175,7 @@ if (document.body.classList.contains("view-company")) {
             safeTick();
         }, 1850);
     };
+    const PHONE_CHAT_ICON = '<svg viewBox="0 0 60 60"><use href="#phone-i-chat"></use></svg>';
     const inboxRow = (key, title, subtitle, preview, avatarPath, isGroup) => {
         const row = document.createElement("button");
         row.type = "button";
@@ -6188,7 +6190,7 @@ if (document.body.classList.contains("view-company")) {
             img.alt = title;
             icon.append(img);
         } else {
-            icon.textContent = "💬";
+            icon.innerHTML = PHONE_CHAT_ICON;
         }
         const body = document.createElement("span");
         body.className = "phone-chat-inbox-body";
@@ -6265,7 +6267,7 @@ if (document.body.classList.contains("view-company")) {
     renderChatInbox();
     const headerAvatarImg = phoneShell.querySelector(".company-phone-header-avatar");
     let headerEmojiEl = phoneShell.querySelector(".company-phone-header-emoji");
-    const setChatHeaderAvatar = (key, emoji = "💬") => {
+    const setChatHeaderAvatar = (key) => {
         if (headerAvatarImg) {
             if (key) {
                 const info = secRoster[key] || {};
@@ -6288,7 +6290,7 @@ if (document.body.classList.contains("view-company")) {
             if (titleBox && headerTitle) titleBox.insertBefore(headerEmojiEl, headerTitle);
         }
         if (headerEmojiEl) {
-            headerEmojiEl.textContent = emoji;
+            headerEmojiEl.innerHTML = PHONE_CHAT_ICON;
             headerEmojiEl.hidden = false;
         }
     };
@@ -6308,7 +6310,7 @@ if (document.body.classList.contains("view-company")) {
         chatConversation.hidden = true;
         groupPane.hidden = false;
         dmPane.hidden = true;
-        setChatHeaderAvatar(null, "💬");
+        setChatHeaderAvatar(null);
         if (headerTitle) headerTitle.textContent = "문자";
     }
     function currentGroupUrgentKey() {
@@ -6338,7 +6340,7 @@ if (document.body.classList.contains("view-company")) {
         chatConversation.hidden = false;
         groupPane.hidden = false;
         dmPane.hidden = true;
-        setChatHeaderAvatar(null, "💬");
+        setChatHeaderAvatar(null);
         if (headerTitle) headerTitle.textContent = groupChatTitle;
         if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
     };
@@ -7360,7 +7362,7 @@ if (document.body.classList.contains("view-company")) {
             msgs.forEach((message) => {
                 const item = document.createElement("p");
                 item.className = "phone-security-hit";
-                item.textContent = `🎯 ${message}`;
+                item.textContent = message;
                 alertsEl.append(item);
             });
         }
@@ -7402,7 +7404,7 @@ if (document.body.classList.contains("view-company")) {
                 if (!h?.message) return;
                 const item = document.createElement("p");
                 item.className = "phone-security-hit";
-                item.textContent = `🎯 ${h.message}`;
+                item.textContent = h.message;
                 alertsEl.append(item);
             });
         }

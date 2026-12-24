@@ -2070,7 +2070,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                 </div>
                 <div class="company-dilemma-modal-meta">
                     <small th:text="${dilemma.deadlineText}">기한</small>
-                    <button type="button" class="company-dilemma-close-btn" data-company-dilemma-close aria-label="닫기">닫기</button>
+                    <button type="button" class="company-dilemma-close-btn" data-company-dilemma-close aria-label="닫기">×</button>
                 </div>
             </header>
             <p class="company-dilemma-desc" th:text="${dilemma.description}">안건 설명</p>
@@ -2106,14 +2106,14 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                     <span class="company-dilemma-chip" data-interview-role>핵심인재 1:1 면담</span>
                     <h3 data-interview-name>핵심인재</h3>
                 </div>
-                <button type="button" class="company-dilemma-close-btn" data-company-interview-close>닫기</button>
+                <button type="button" class="company-dilemma-close-btn" data-company-interview-close aria-label="닫기">×</button>
             </header>
             <div class="company-agm-speaker">
                 <span data-interview-risk-label>현재 퇴사 위험</span>
                 <p data-interview-prompt>면담 내용</p>
             </div>
             <div class="company-interview-step" data-interview-step="1">
-                <span class="company-interview-step-label">ROUND 1 / 2 · 대표의 첫마디 (대화 톤 선택)</span>
+                <span class="company-interview-step-label">1단계 · 대표의 첫마디</span>
                 <div class="company-agm-choices">
                     <button type="button" class="company-agm-choice-btn" data-interview-tone="EMPATHY">
                         <div class="company-agm-choice-top">
@@ -2143,7 +2143,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                     <span data-interview-reply-speaker>핵심인재의 반응</span>
                     <p data-interview-reply-text>반응 대사</p>
                 </div>
-                <span class="company-interview-step-label">ROUND 2 / 2 · 최종 합의안 결정</span>
+                <span class="company-interview-step-label">2단계 · 최종 합의안</span>
                 <div class="company-agm-choices">
                     <form method="post" action="/companies/workforce/interview">
                         <input type="hidden" name="employeeId" data-interview-emp-id>
@@ -2202,7 +2202,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                 </div>
                 <div class="company-agm-head-right">
                     <span class="company-agm-mood-pill" data-agm-mood-pill>가결권</span>
-                    <button type="button" class="company-dilemma-close-btn" data-company-agm-close>닫기</button>
+                    <button type="button" class="company-dilemma-close-btn" data-company-agm-close aria-label="닫기">×</button>
                 </div>
             </header>
             <div class="company-agm-meter">
@@ -2225,7 +2225,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                  th:each="round : ${companyAgm.rounds}"
                  th:attr="data-agm-round=${round.roundNumber},data-agm-round-speaker=${round.speakerRole},data-agm-round-question=${round.question}"
                  th:hidden="${round.roundNumber != 1}">
-                <div class="company-interview-step-label" th:text="'ROUND ' + ${round.roundNumber} + ' / 3 · 대표이사 답변 선택'">ROUND 1 / 3 · 대표이사 답변 선택</div>
+                <div class="company-interview-step-label" th:text="'질문 ' + ${round.roundNumber} + ' / 3 · 대표이사 답변'">질문 1 / 3 · 대표이사 답변</div>
                 <div class="company-agm-choices">
                     <button type="button"
                             class="company-agm-choice-btn"
@@ -2291,7 +2291,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                 </div>
                 <div class="company-agm-head-right">
                     <small class="company-desk-pause-chip">Ⅱ 일시정지</small>
-                    <button type="button" class="company-dilemma-close-btn" data-company-desk-close>닫기</button>
+                    <button type="button" class="company-dilemma-close-btn" data-company-desk-close aria-label="닫기">×</button>
                 </div>
             </header>
             <div class="company-wire-tabs" data-company-desk-tabs role="tablist" aria-label="결재 데스크 분류">

@@ -52,7 +52,7 @@ html[data-company-theme="dark"] .view-company .important-schedule {
     border: 1px solid var(--schedule-line);
     border-radius: 4px;
     color: var(--schedule-muted);
-    font-size: 10px;
+    font-size: 12px;
     text-align: center;
 }
 
@@ -126,11 +126,11 @@ html[data-company-theme="dark"] .view-company .important-schedule {
     font-size: 13px;
     font-weight: 700;
 }
-.important-schedule-copy small { font-size: 11px; color: var(--schedule-muted); }
+.important-schedule-copy small { font-size: 12px; color: var(--schedule-muted); }
 
 .important-schedule-timing {
     padding: 3px 6px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
 }

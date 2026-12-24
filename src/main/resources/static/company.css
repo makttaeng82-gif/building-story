@@ -2631,10 +2631,6 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
 }
 
-.view-company .company-dilemma-modal::backdrop {
-    background: rgba(0, 0, 0, 0.58);
-}
-
 .view-company .company-dilemma-modal-box {
     display: grid;
     gap: 12px;
@@ -3473,10 +3469,6 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
 }
 
-.view-company .company-agm-modal::backdrop {
-    background: rgba(0, 0, 0, 0.62);
-}
-
 .view-company .company-agm-modal-box {
     display: grid;
     gap: 12px;
@@ -3763,10 +3755,6 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
     background: var(--company-surface);
     color: var(--company-text);
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
-}
-
-.view-company .company-interview-modal::backdrop {
-    background: rgba(0, 0, 0, 0.62);
 }
 
 /* 기업 손맛 피드백: 버튼 눌림감 · 결재 도장 스탬프 · 플로팅 스탯 · 지표 플래시 */
@@ -5014,10 +5002,6 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
     overflow: hidden;
 }
 
-.view-company .company-desk-modal::backdrop {
-    background: rgba(5, 10, 18, 0.68);
-}
-
 .view-company .company-desk-modal:not([open]) {
     content-visibility: hidden;
 }
@@ -5528,11 +5512,6 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
     background: var(--company-surface);
     color: var(--company-text);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-}
-
-.view-company .company-agm-result-modal::backdrop {
-    background: rgba(5, 10, 18, 0.72);
-    backdrop-filter: blur(3px);
 }
 
 .view-company .company-agm-result-modal.is-landslide {

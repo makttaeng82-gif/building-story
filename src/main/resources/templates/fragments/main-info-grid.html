@@ -81,7 +81,7 @@
             </div>
             <form method="post" action="/loans/refinance-all" th:if="${personalCredit.refinancableLoanCount() > 0}" class="credit-refinance-all-form">
                 <button type="submit" class="primary-button credit-refinance-all-btn"
-                        th:text="'✨ 일괄 우대금리 갈아타기 (' + ${personalCredit.refinancableLoanCount()} + '건 · 월 ' + ${@moneyText.format(personalCredit.refinancableMonthlySavings())} + ' 절감)'">일괄 우대금리 갈아타기</button>
+                        th:text="'일괄 우대금리 갈아타기 (' + ${personalCredit.refinancableLoanCount()} + '건 · 월 ' + ${@moneyText.format(personalCredit.refinancableMonthlySavings())} + ' 절감)'">일괄 우대금리 갈아타기</button>
             </form>
         </div>
 
@@ -99,7 +99,7 @@
         </dl>
 
         <div class="loan-group" th:if="${!mortgageLoans.isEmpty()}">
-            <h3 class="loan-group-title">🏦 담보대출 <span class="loan-group-count" th:text="${mortgageLoans.size()} + '건'">0건</span></h3>
+            <h3 class="loan-group-title">담보대출 <span class="loan-group-count" th:text="${mortgageLoans.size()} + '건'">0건</span></h3>
             <div class="loan-list">
                 <div class="loan-row" th:each="loan : ${mortgageLoans}">
                     <div class="loan-row-head">
@@ -164,7 +164,7 @@
         </div>
 
         <div class="loan-group" th:if="${!generalLoans.isEmpty()}">
-            <h3 class="loan-group-title">💳 일반·긴급대출 <span class="loan-group-count" th:text="${generalLoans.size()} + '건'">0건</span></h3>
+            <h3 class="loan-group-title">일반·긴급대출 <span class="loan-group-count" th:text="${generalLoans.size()} + '건'">0건</span></h3>
             <div class="loan-list">
                 <div class="loan-row" th:each="loan : ${generalLoans}">
                     <div class="loan-row-head">

@@ -12,15 +12,15 @@
             <div class="section-head">
                 <div>
                     <h2>보유 비서 목록</h2>
-                    <p>모달이 열린 동안 시간이 자동 정지됩니다 · 일시정지 중에도 배치·선물·교육 가능</p>
+                    <p>보는 동안 시간이 멈춥니다. 배치·선물·교육은 그대로 할 수 있습니다.</p>
                 </div>
-                <button id="secretaryModalClose" type="button">닫기</button>
+                <button id="secretaryModalClose" type="button" aria-label="닫기">×</button>
             </div>
             <div class="secretary-readiness-banner"
                  th:with="readyCount=${@gameService.readySecretaryCount(player)}, totalSalary=${@gameService.totalSecretaryMonthlySalary(player)}">
                 <div class="secretary-readiness-col">
                     <div class="secretary-readiness-head">
-                        <strong>🏢 기업 설립 준비 · 비서 육성 <span th:text="${readyCount} + ' / 6명'">0 / 6명</span></strong>
+                        <strong>기업 설립 준비 · 비서 육성 <span th:text="${readyCount} + ' / 6명'">0 / 6명</span></strong>
                         <span class="secretary-readiness-pct" th:text="${readyCount * 100 / 6} + '%'">0%</span>
                     </div>
                     <div class="skill-meter"><span th:style="'width:' + ${readyCount * 100 / 6} + '%'"></span></div>
@@ -40,11 +40,11 @@
                     <img class="secretary-thumb" th:src="${profile.imagePath()}" th:alt="${profile.name()} + ' 비서 이미지'">
                     <div class="secretary-card-body">
                         <div class="secretary-status-row">
-                            <span class="badge"
+                            <span class="secretary-status"
                                   th:classappend="${secretaryOwned ? (companyAssigned ? ' good' : (owned.assignedCity == null ? ' warn' : ' good')) : ''}"
                                   th:text="${secretaryOwned ? (companyAssigned ? '기업근무' : (owned.assignedCity == null ? '대기 중 · 월급 유지' : '보유중 · ' + owned.assignedCity + ' 배치')) : (secretaryHireable ? '고용 가능' : '조건 미달')}">상태</span>
-                            <span class="badge secretary-ready-pill" th:if="${secretaryOwned && owned.proficiency >= 30 && owned.affinity >= 30}">육성 완료 ✓</span>
-                            <span class="badge" th:text="'숙련도 ' + ${secretaryOwned ? owned.proficiency : secretary.baseProficiency()} + '/30 · 호감도 ' + ${secretaryOwned ? owned.affinity : 1} + '/30'">숙련도</span>
+                            <span class="secretary-status warn" th:if="${secretaryOwned && owned.proficiency >= 30 && owned.affinity >= 30}">육성 완료</span>
+                            <span class="secretary-status" th:text="'숙련도 ' + ${secretaryOwned ? owned.proficiency : secretary.baseProficiency()} + '/30 · 호감도 ' + ${secretaryOwned ? owned.affinity : 1} + '/30'">숙련도</span>
                         </div>
                         <h3>
                             <span th:text="${profile.label()}">비서명</span>
@@ -114,7 +114,7 @@
                                     <button class="secondary secretary-train-btn" type="submit"
                                             th:disabled="${!canTrain}"
                                             th:attr="aria-describedby=${owned.proficiency < 30 ? 'secretary-training-' + owned.id : null}"
-                                            th:text="${owned.proficiency >= 30 ? '숙련도 MAX' : (trainDaysLeft > 0 ? '교육 D-' + trainDaysLeft : '📚 교육 · ' + @moneyText.format(trainCost))}">📚 교육</button>
+                                            th:text="${owned.proficiency >= 30 ? '숙련도 MAX' : (trainDaysLeft > 0 ? '교육 D-' + trainDaysLeft : '교육 · ' + @moneyText.format(trainCost))}">교육</button>
                                 </form>
                             </div>
                             <small class="secretary-training-preview" th:if="${owned.proficiency < 30}"
@@ -158,7 +158,7 @@
         <section class="event-modal">
             <img class="event-image" th:src="${offerProfile.imagePath()}" alt="비서 이미지">
             <div class="event-copy">
-                <span class="badge good">비서 고용 제안</span>
+                <span class="event-kicker">비서 고용 제안</span>
                 <h2 th:text="${offerProfile.label()} + ' 고용 가능'">비서 고용 가능</h2>
                 <p th:text="${secretaryOffer.effect()} + ' · ' + ${secretaryOffer.specialEffectSummary()} + ' · 월급 ' + ${@moneyText.format(secretaryOffer.monthlySalaryForProficiency(secretaryOffer.baseProficiency()))}">비서 정보</p>
                 <form method="post" th:action="@{/secretaries/{key}/hire(key=${secretaryOffer.key()})}">
@@ -175,7 +175,7 @@
         <section class="event-modal auction-modal" th:if="${activeAuction.status.name() == 'ACTIVE'}">
             <img class="event-image auction-image" src="/assets/auction/auction-main.png" alt="경매 이미지" th:if="${auctionDialogue == null or !auctionDialogue.signing()}">
             <div class="event-copy auction-copy auction-dialogue" th:if="${auctionDialogue != null}" th:with="d=${auctionDialogue}">
-                <span class="badge good">경매</span>
+                <span class="event-kicker">경매</span>
                 <h2 th:text="${activeAuction.city} + ' ' + ${@gameService.auctionDisplayTypeName(activeAuction)} + ' 경매'">경매</h2>
                 <p>
                     <span th:text="${@gameService.auctionDisplayName(activeAuction)}">물건명</span>
@@ -274,7 +274,7 @@
                 </div>
             </div>
             <div class="event-copy auction-copy" th:if="${auctionDialogue == null}">
-                <span class="badge good">경매</span>
+                <span class="event-kicker">경매</span>
                 <h2 th:text="${activeAuction.city} + ' ' + ${@gameService.auctionDisplayTypeName(activeAuction)} + ' 경매'">경매</h2>
                 <p>
                     <span th:text="'시장가 ' + ${@moneyText.format(activeAuction.marketPrice)}">시장가</span>
@@ -319,7 +319,7 @@
         <section class="event-modal auction-modal auction-result-modal" th:if="${activeAuction.status.name() == 'RESULT'}">
             <img class="event-image auction-image" th:src="${activeAuction.successful ? '/assets/auction/auction-success.png' : '/assets/auction/auction-fail.png'}" alt="경매 결과">
             <div class="event-copy auction-copy">
-                <span class="badge" th:classappend="${activeAuction.successful} ? ' good' : ' danger'" th:text="${activeAuction.successful ? '낙찰 성공' : '낙찰 실패'}">결과</span>
+                <span class="event-kicker" th:classappend="${activeAuction.successful} ? '' : ' is-fail'" th:text="${activeAuction.successful ? '낙찰 성공' : '낙찰 실패'}">결과</span>
                 <h2 th:text="${activeAuction.resultMessage}">경매 결과</h2>
                 <p th:if="${activeAuction.isDialogueAuction()}"
                    th:text="'낙찰가 ' + ${@moneyText.format(activeAuction.bidPrice(activeAuction.selectedRate))} + ' (시장가 ' + ${activeAuction.selectedRate} + '%)'">결과 상세</p>
@@ -403,7 +403,7 @@
             <div th:if="${!isComicEvent && eventImage == 'EMPTY_SECRETARY_EVENT_IMAGE'}" class="event-image event-image-empty"></div>
             <div th:if="${!isComicEvent && !#strings.startsWith(eventImage, '/') && eventImage != 'EMPTY_SECRETARY_EVENT_IMAGE'}" class="event-image" th:text="${eventImage}">AI 이벤트 이미지</div>
             <div class="event-copy">
-                <span class="badge good" th:text="${isComicEvent ? '스토리 컷씬' : (eventProfile == null ? '이벤트' : eventProfile.label())}">이벤트</span>
+                <span class="event-kicker" th:text="${isComicEvent ? '스토리 컷씬' : (eventProfile == null ? '이벤트' : eventProfile.label())}">이벤트</span>
                 <h2 th:text="${eventProfile != null && #strings.startsWith(activeEvent.effectKey, 'SECRETARY_TENANT_HIRE:') ? eventProfile.name() + ' 고용 가능' : activeEvent.title}">이벤트 제목</h2>
                 <p th:text="${activeEvent.body}">이벤트 내용</p>
                 <div class="event-button-row" th:classappend="${activeEvent.effectKey == 'RESIGN_CONFIRM' || activeEvent.effectKey == 'FOUNDATION_D90_RUMOR'} ? ' split'">
@@ -571,14 +571,6 @@
     <dialog class="asset-flow-dialog auction-history-dialog" id="auction-history-dialog" aria-labelledby="auction-history-title">
         <header class="asset-flow-header auction-history-header">
             <div class="auction-history-titlebar">
-                <span class="auction-history-emblem" aria-hidden="true">
-                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14.2 4.4 19 9.2l-2.4 2.4-4.8-4.8z"></path>
-                        <path d="m10.4 8.2-5.9 5.9 1.9 1.9 5.9-5.9"></path>
-                        <path d="M4 20.5h7.5"></path>
-                    </svg>
-                </span>
                 <div>
                     <h2 id="auction-history-title">경매 기록</h2>
                     <p class="auction-history-summary"

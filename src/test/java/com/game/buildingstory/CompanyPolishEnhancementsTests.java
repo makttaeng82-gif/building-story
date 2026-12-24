@@ -469,7 +469,7 @@ class CompanyPolishEnhancementsTests {
                 .andReturn().getResponse().getContentAsString();
         assertThat(html).contains("data-company-agm-open");
         assertThat(html).contains("data-company-agm-modal");
-        assertThat(html).contains("ROUND 1 / 3");
+        assertThat(html).contains("질문 1 / 3");
 
         var passRes = companyDepartmentActionService.concludeInteractiveAgm(
                 highOwner.getId(), "DIVIDEND_FOCUS", "TRANSPARENT_IR", "TECH_FOCUS", 12_000_000_000L);

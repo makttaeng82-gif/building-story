@@ -14,7 +14,7 @@
                 <h2 th:text="${player.currentCity}">청주</h2>
                 <span class="city-hero-synergy-pill"
                       th:if="${cityHasSpecializedSynergy}"
-                      title="이 도시에 특화 운영사업 2채 보유 중 — 이 도시 전 건물 월세·수익 +10%">✨ 특화 상권 시너지 +10%</span>
+                      title="이 도시에 특화 운영사업 2채 보유 중 — 이 도시 전 건물 월세·수익 +10%">특화 상권 시너지 +10%</span>
                 <span class="city-hero-news-pill"
                       th:if="${player.hasActiveMarketNewsForCity(player.currentCity)}"
                       th:classappend="${player.activeMarketNewsTrend == 'RISE'} ? ' rise' : ' fall'"
@@ -122,8 +122,8 @@
                               profit=${@gameService.buildingValuationProfit(player, building)},
                               protectedDays=${building.tenantProtectedDaysLeft(player.elapsedDays)},
                               secretaryStatus=${@gameService.secretaryTenantStatusText(building)},
-                              tenantShort=${building.isSpecializedBusiness() ? (building.specializedBusiness().icon + ' ' + building.specializedBusiness().displayName) : (secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : '입주중') : '공실') : secretaryStatus)},
-                              tenantFull=${building.isSpecializedBusiness() ? (building.specializedBusiness().icon + ' ' + building.specializedBusiness().displayName + ' 운영중 (공실 없음 · 수익 ' + building.specializedBusiness().multiplierText() + ')') : (secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : (protectedDays > 0 ? '입주중 · 퇴거보호 ' + player.ddayText(protectedDays) : '입주중')) : '공실') : secretaryStatus)}">
+                              tenantShort=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName) : (secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : '입주중') : '공실') : secretaryStatus)},
+                              tenantFull=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중 (공실 없음 · 수익 ' + building.specializedBusiness().multiplierText() + ')') : (secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : (protectedDays > 0 ? '입주중 · 퇴거보호 ' + player.ddayText(protectedDays) : '입주중')) : '공실') : secretaryStatus)}">
                 <div class="drawer-header">
                     <div class="drawer-thumb-box">
                         <img class="drawer-thumb" th:src="${@gameService.buildingImagePath(building)}" th:alt="${building.name} + ' 이미지'">
@@ -132,15 +132,15 @@
                         <div class="drawer-badges">
                             <span class="drawer-badge owned">보유중</span>
                             <span class="drawer-badge mortgage" th:if="${loanDebtByBuildingId.containsKey(building.id)}"
-                                  th:text="'🏦 담보 ' + ${@moneyText.format(loanDebtByBuildingId.get(building.id))}">🏦 담보</span>
+                                  th:text="'담보 ' + ${@moneyText.format(loanDebtByBuildingId.get(building.id))}">담보</span>
                             <span class="drawer-badge specialized" th:if="${building.isSpecializedBusiness()}"
-                                  th:text="${building.specializedBusiness().icon + ' ' + building.specializedBusiness().displayName}">🏛️ 공공임대</span>
+                                  th:text="${building.specializedBusiness().displayName}">공공임대</span>
                             <span class="drawer-badge tenant" th:if="${!building.isSpecializedBusiness()}" th:classappend="${!building.occupied} ? ' vacant'" th:text="${tenantShort}">입주중</span>
                             <span class="drawer-badge protect" th:if="${protectedDays > 0}" th:text="'퇴거보호 ' + ${player.ddayText(protectedDays)}">퇴거보호 D-9</span>
                             <span class="drawer-badge repair" th:if="${building.hasMoveOutNotice()}"
                                   th:text="'퇴거예고 D-' + ${building.moveOutNoticeDaysLeft} + ${building.heldDepositAmount > 0 ? ' · 보증금 반환 예정' : ''}">퇴거예고 D-15</span>
                             <span class="drawer-badge repair" th:if="${building.repairRequested}">수리 요청중</span>
-                            <span class="drawer-badge chief-residence" th:if="${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'}">👑 총괄비서 전용 사택 · 수리 면제 · 기업 총괄 효율 +5%</span>
+                            <span class="drawer-badge chief-residence" th:if="${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'}">총괄비서 전용 사택 · 수리 면제 · 기업 총괄 효율 +5%</span>
                             <span class="drawer-badge locked" th:if="${building.secretaryResident && building.residentSecretaryKey != 'secretary-6'}">비서 이벤트 거주중 · 판매불가</span>
                             <span class="drawer-badge long-term"
                                   th:if="${!building.longTermBadgeLabel(player.elapsedDays).isBlank()}"
@@ -342,7 +342,7 @@
                          th:with="existingDebt=${loanDebtByBuildingId.getOrDefault(building.id, 0L)},
                                   addLimit=${additionalMortgageLimitByBuildingId.getOrDefault(building.id, 0L)}">
                         <div class="drawer-ops-head">
-                            <strong>🏦 보유 건물 담보 추가대출 <span class="ops-current-pill" th:text="${personalCredit.grade().name() + ' · ' + personalCredit.grade().rateText()}">BBB</span></strong>
+                            <strong>보유 건물 담보 추가대출 <span class="ops-current-pill" th:text="${personalCredit.grade().name() + ' · ' + personalCredit.grade().rateText()}">BBB</span></strong>
                             <small th:text="${existingDebt > 0 ? '기존 담보 ' + @moneyText.format(existingDebt) + ' · 추가 가능 ' + @moneyText.format(addLimit) : '담보 없음 · 추가 가능 ' + @moneyText.format(addLimit)}">담보 한도</small>
                         </div>
                         <div class="mortgage-quick-actions" th:if="${addLimit > 0}">
@@ -369,13 +369,13 @@
                                   serverBlockReason=${@gameService.specializedBusinessBlockReason(player, building)},
                                   canConvertBase=${!specializedOn && !lockedSpecial && !leaseLocked && (serverBlockReason == null || serverBlockReason.isEmpty())}">
                         <div class="drawer-ops-head">
-                            <strong>🏗️ 건물 특화 운영사업 <span class="ops-current-pill" th:text="${building.city + ' ' + citySpecCount + '/2채 · 전체 ' + specializedSlots.totalSpecializedCount() + '/12채'}">0/2채</span></strong>
+                            <strong>건물 특화 운영사업 <span class="ops-current-pill" th:text="${building.city + ' ' + citySpecCount + '/2채 · 전체 ' + specializedSlots.totalSpecializedCount() + '/12채'}">0/2채</span></strong>
                             <small th:text="${specializedOn ? '공실 없음 · 리모델링/노후화 유지 · 매월 업종별 고유 이벤트 발생 가능' : '공실 없음 · 도시별 2채 달성 시 이 도시 전 건물 월세 +10% 시너지 (동일 도시 중복 불가 · 전국 업종별 최대 2채)'}">특화사업 안내</small>
                         </div>
                         <div class="specialized-active-bar" th:if="${specializedOn}">
                             <div class="specialized-active-info">
-                                <strong th:text="${building.specializedBusiness().icon + ' ' + building.specializedBusiness().displayName + ' 운영중 · 수익 ' + building.specializedBusiness().multiplierText()}">공공임대</strong>
-                                <small th:text="${cityHasSpecializedSynergy ? '✨ ' + building.city + ' 특화 상권 시너지 +10% 적용 중' : '같은 도시에 특화사업 1채를 더 운영하면 도시 전 건물 월세 +10% 시너지가 발동합니다.'}">시너지</small>
+                                <strong th:text="${building.specializedBusiness().displayName + ' 운영중 · 수익 ' + building.specializedBusiness().multiplierText()}">공공임대</strong>
+                                <small th:text="${cityHasSpecializedSynergy ? building.city + ' 특화 상권 시너지 +10% 적용 중' : '같은 도시에 특화사업 1채를 더 운영하면 도시 전 건물 월세 +10% 시너지가 발동합니다.'}">시너지</small>
                             </div>
                             <form method="post" th:action="@{/buildings/{id}/specialized/revert(id=${building.id})}"
                                   class="confirm-form"
@@ -396,7 +396,7 @@
                                           globalFull=${globalCount >= 2},
                                           disabledReason=${!cityUnlocked ? stype.requiredCity + ' 해금 필요' : (serverBlockReason != null && !serverBlockReason.isEmpty() ? serverBlockReason : (!canConvertBase ? '특수 계약/임차인 전환 불가' : (cityFull ? '도시 2채 한도 도달' : (sameCityDup ? '이 도시 동일 업종 운영중' : (globalFull ? '전국 2채 한도 도달' : (player.cash < totalCashNeeded ? '현금 부족' : ''))))))}">
                                 <div class="specialized-type-head">
-                                    <strong th:text="${stype.icon + ' ' + stype.displayName}">공공임대</strong>
+                                    <strong th:text="${stype.displayName}">공공임대</strong>
                                     <span class="specialized-mult-pill" th:text="${stype.multiplierText()}">2.00배</span>
                                 </div>
                                 <div class="specialized-type-meta">
@@ -405,7 +405,7 @@
                                 </div>
                                 <form method="post" th:action="@{/buildings/{id}/specialized(id=${building.id})}"
                                       class="confirm-form"
-                                      th:attr="data-confirm-title=${stype.icon + ' ' + stype.displayName + ' 특화사업으로 전환할까요?'}, data-confirm-message=${'전환비 ' + @moneyText.format(convCost) + (building.heldDepositAmount > 0 ? ' + 보증금 반환 ' + @moneyText.format(building.heldDepositAmount) : '') + ' · 수익 ' + stype.multiplierText() + ' (공실 없음)'}">
+                                      th:attr="data-confirm-title=${stype.displayName + ' 특화사업으로 전환할까요?'}, data-confirm-message=${'전환비 ' + @moneyText.format(convCost) + (building.heldDepositAmount > 0 ? ' + 보증금 반환 ' + @moneyText.format(building.heldDepositAmount) : '') + ' · 수익 ' + stype.multiplierText() + ' (공실 없음)'}">
                                     <input type="hidden" name="businessType" th:value="${stype.name()}">
                                     <button type="submit" class="secondary specialized-convert-btn"
                                             th:disabled="${!disabledReason.isEmpty()}"
@@ -528,7 +528,7 @@
                 </div>
             </dl>
             <p class="specialized-popup-synergy" th:if="${specializedConversionPopup.citySynergyActivated}">
-                ✨ 이 도시에 특화 운영사업 2채가 완성되어 <strong>도시 내 전 건물 월세·수익 +10% 시너지</strong>가 즉시 발동되었습니다!
+                이 도시에 특화 운영사업 2채가 완성되어 <strong>도시 내 전 건물 월세·수익 +10% 시너지</strong>가 즉시 발동되었습니다!
             </p>
             <p class="specialized-popup-note">공실·퇴거 없이 매월 꾸준히 수익이 정산되며, 업종별 고유 이벤트가 발생하면 비서가 스마트폰으로 안내해 드립니다.</p>
             <form method="dialog" class="specialized-popup-actions">

@@ -742,7 +742,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
     scenarios: {
         // ── 기업 운영 시점 (10종) ──
         COMPANY_SUSPENDED: {
-            actionLabel: "🏭 기업 화면 · 유상증자 재가동 →",
+            actionLabel: "기업 화면 · 유상증자 재가동 →",
             solo: [
                 ["대표님, 지금은 다른 무엇보다 법인 재가동이 1순위예요! ({detail}) 개인 유상증자로 자금 보충하시면 바로 정상 복구됩니다."],
                 ["{honorific}, 회사가 운영중단 상태라 매달 성장 기회가 멈춰 있어요. ({detail}) 기업 화면 상단에서 유상증자부터 진행해 주세요!"],
@@ -760,7 +760,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         COMPANY_INCIDENT: {
-            actionLabel: "🛠️ 서비스운영팀 장애 대응 →",
+            actionLabel: "서비스운영팀 장애 대응 →",
             solo: [
                 ["대표님! 지금 서비스 장애가 터져 있어요! ({detail}) 방치하면 유료 이탈과 SLA 위약금이 쌓이니 서비스운영팀부터 눌러주세요!"],
                 ["{honorific}, 지금은 장애 복구가 최우선입니다. ({detail}) 빠르게 대응할수록 고객 신뢰 손실을 줄일 수 있어요!"],
@@ -778,7 +778,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         COMPANY_DILEMMA: {
-            actionLabel: "⚖️ CEO 경영 딜레마 결재 →",
+            actionLabel: "CEO 경영 딜레마 결재 →",
             solo: [
                 ["대표님, 책상 위에 CEO 경영 딜레마 안건이 올라와 있어요! ({detail}) 기한 내에 방향을 정해주셔야 보너스를 놓치지 않습니다."],
                 ["{honorific}, 지금 가장 중요한 건 경영 딜레마 결재예요. ({detail}) 대표님 선택에 따라 다음 분기 흐름이 크게 달라집니다!"],
@@ -796,7 +796,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         HQ_EVENT: {
-            actionLabel: "🏢 사옥 이벤트 확인 →",
+            actionLabel: "사옥 이벤트 확인 →",
             solo: [
                 ["대표님! 사옥에 특별한 이벤트가 도착해 있어요! ({detail}) 만료되기 전에 사옥 탭에서 A/B 중 유리한 쪽을 골라보세요!"],
                 ["{honorific}, 지금 1순위는 사옥 고유 이벤트예요! ({detail}) 비용 없이 보너스를 챙기거나 큰 환급을 받을 기회입니다."],
@@ -814,7 +814,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         COMPANY_CLOUD_BOTTLENECK: {
-            actionLabel: "⚡ 병목 진단 해결 화면 →",
+            actionLabel: "병목 진단 해결 화면 →",
             solo: [
                 ["대표님, 지금 시스템 병목이 잡혔어요! ({detail}) 방치하면 신규 유료 이용자를 놓치니 지금 바로 해결 화면을 확인해 주세요!"],
                 ["{honorific}, 지금 1순위는 처리용량·자금 진단 해소입니다. ({detail}) 선제적으로 손봐두면 다음 달 매출이 확 달라져요!"],
@@ -832,7 +832,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         COMPANY_DIAGNOSIS: {
-            actionLabel: "🔍 경영 진단 해결 화면 →",
+            actionLabel: "경영 진단 해결 화면 →",
             solo: [
                 ["대표님, 지금 경영 진단 경고가 잡혔어요! ({detail}) 커지기 전에 바로 조치해 두시면 다음 정산이 훨씬 안정됩니다."],
                 ["{honorific}, 지금 1순위는 경영 진단 이슈 정리예요. ({detail}) 아래 버튼으로 해당 부서·관리 화면을 바로 열어보세요!"],
@@ -850,7 +850,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         HQ_UPGRADE: {
-            actionLabel: "🏢 사옥 탭 · 본사 증축 →",
+            actionLabel: "사옥 탭 · 본사 증축 →",
             solo: [
                 ["대표님! 본사 사옥을 다음 단계로 증축할 여력이 충분해요! ({detail}) 클라우드·플랫폼 수수료 절감 효과가 커서 지금 착공하시면 좋습니다."],
                 ["{honorific}, 지금 추천 1순위는 본사 사옥 업그레이드예요! ({detail}) 착공 40% + 월 분할이라 부담도 적고 위상도 확 올라갑니다."],
@@ -868,7 +868,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         BRANCH_EXPAND: {
-            actionLabel: "🌏 사옥 탭 · 해외 거점 진출 →",
+            actionLabel: "사옥 탭 · 해외 거점 진출 →",
             solo: [
                 ["대표님, 이제 해외 거점을 더 넓혀볼 타이밍이에요! ({detail}) 경쟁사보다 먼저 선점하면 선발 주자 브랜드 +3 보너스도 챙길 수 있어요."],
                 ["{honorific}, 사옥 탭 세계지도를 한 번 확인해 보세요! ({detail}) 도쿄·실리콘밸리·런던·싱가포르 중 전략에 맞는 거점부터 협상을 시작해 보시죠."],
@@ -886,7 +886,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         COMPANY_APPROVALS: {
-            actionLabel: "📋 기업 경영 화면 확인 →",
+            actionLabel: "기업 경영 화면 확인 →",
             solo: [
                 ["대표님, 지금 챙기셔야 할 기업 안건이 있어요! ({detail}) 기업 화면에서 바로 확인해 주시면 흐름이 매끄럽게 이어집니다."],
                 ["{honorific}, 대기 중인 경영 결재가 있어요. ({detail}) 놓치지 않도록 지금 한 번 점검해 보시죠!"],
@@ -904,7 +904,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         COMPANY_STEADY: {
-            actionLabel: "🏭 기업 · 사옥 장기 전략 점검 →",
+            actionLabel: "기업 · 사옥 장기 전략 점검 →",
             solo: [
                 ["대표님, 현재 급한 불은 없고 회사가 탄탄하게 크고 있어요! ({detail}) 부서 고유업무·제품개선 프로젝트나 사옥 증축으로 격차를 더 벌려보시죠!"],
                 ["{honorific}, 아주 안정적인 흐름입니다! ({detail}) 지금처럼 여유 있을 때 차세대 모델 개발이나 해외 거점 Lv.2~3 증축을 노려보시면 좋아요."],
@@ -924,7 +924,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
 
         // ── 부동산 · 창업 준비 시점 (8종) ──
         RE_REPAIR: {
-            actionLabel: "🔧 수리 요청 도시 바로가기 →",
+            actionLabel: "수리 요청 도시 바로가기 →",
             solo: [
                 ["사장님! 지금 수리 요청이 들어온 건물이 있어요! ({detail}) 오래 방치하면 평판과 세입자 만족도가 떨어지니 바로 수리해 주세요!"],
                 ["{honorific}, 지금은 수리 요청 처리가 1순위예요. ({detail}) 빨리 고쳐줄수록 세입자가 오래 머물고 월세가 안정됩니다!"],
@@ -942,7 +942,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         RE_VACANCY: {
-            actionLabel: "🏢 공실 건물 도시 바로가기 →",
+            actionLabel: "공실 건물 도시 바로가기 →",
             solo: [
                 ["사장님, 비어 있는 공실 건물이 있어요! ({detail}) 일반 임대 모집이나 공실 없는 '특화 운영사업' 전환을 검토해 보세요!"],
                 ["{honorific}, 지금 1순위는 공실 해소예요. ({detail}) 매달 월세가 비고 있으니 임대 관리나 특화 전환으로 수익을 살려보시죠!"],
@@ -960,7 +960,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         RE_LOAN_REFI: {
-            actionLabel: "🏦 은행 탭 · 우대금리 갈아타기 →",
+            actionLabel: "은행 탭 · 우대금리 갈아타기 →",
             solo: [
                 ["사장님! 신용등급이 올라서 기존 대출을 우대금리로 일괄 갈아탈 수 있어요! ({detail}) 클릭 한 번으로 매달 이자가 확 줄어듭니다!"],
                 ["{honorific}, 지금 제일 공짜로 돈 버는 일은 대출 갈아타기예요! ({detail}) 은행 탭에서 일괄 우대금리 버튼부터 꼭 눌러주세요!"],
@@ -978,7 +978,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         RE_SEOUL_FOUNDATION: {
-            actionLabel: "🚀 폰 회사 앱 · 창업 준비 보드 →",
+            actionLabel: "폰 회사 앱 · 창업 준비 보드 →",
             solo: [
                 ["사장님! AI 기업 설립 제안까지 얼마 안 남았어요! ({detail}) 비서 6명 30/30 육성과 출자금 준비 상태를 미리 점검해 두시죠!"],
                 ["{honorific}, 지금 가장 중요한 목표는 AI 기업 설립 준비예요! ({detail}) 180일 카운트다운 동안 자금과 비서 교육을 틈틈이 채워두시면 완벽합니다."],
@@ -996,7 +996,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         RE_SPECIALIZED_SYNERGY: {
-            actionLabel: "✨ 시너지 직전 도시 이동 →",
+            actionLabel: "시너지 직전 도시 이동 →",
             solo: [
                 ["사장님! 대박 찬스예요! ({detail}) 같은 도시에 특화사업 2채를 맞추면 일반 임대 건물까지 포함해 도시 전체 월세가 +10% 뜁니다!"],
                 ["{honorific}, 지금 제일 수익률 높은 수는 특화 시너지 완성이에요! ({detail}) 공실도 사라지고 월세 보너스까지 한 번에 챙길 수 있어요."],
@@ -1014,7 +1014,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         RE_BUY_NEXT: {
-            actionLabel: "🏙️ 부동산 현황 · 매물 탐색 →",
+            actionLabel: "부동산 현황 · 매물 탐색 →",
             solo: [
                 ["사장님! 현금이 꽤 모였어요! ({detail}) 새 건물을 매입하거나 급매·경매로 시세보다 싸게 잡으면 자산 성장 속도가 확 빨라집니다."],
                 ["{honorific}, 현금을 놀리지 말고 굴릴 타이밍이에요! ({detail}) 상위 도시 매물이나 담보대출을 활용해 다음 건물을 노려보시죠!"],
@@ -1032,7 +1032,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         RE_REMODEL_STOCK: {
-            actionLabel: "📈 주식 시장 · 자산 운용 →",
+            actionLabel: "주식 시장 · 자산 운용 →",
             solo: [
                 ["사장님, 건물 운영이 안정적일 땐 리모델링이나 주식 분산 투자가 딱이에요! ({detail}) 관심 종목 목표가 알림도 걸어두시면 편합니다."],
                 ["{honorific}, 월세가 꾸준히 들어오고 있어요! ({detail}) 노후 건물 리모델링으로 수익을 끌어올리거나 저평가 주식을 담아보시죠."],
@@ -1050,7 +1050,7 @@ window.PHONE_NEXT_ACTION_DIALOGUES = {
             ]
         },
         RE_STEADY: {
-            actionLabel: "🏠 내 건물 관리 열기 →",
+            actionLabel: "내 건물 관리 열기 →",
             solo: [
                 ["사장님, 현재 모든 건물이 탈 없이 잘 돌아가고 있어요! ({detail}) 월세를 모으면서 비서 교육과 다음 매물 갱신을 기다려 보시죠."],
                 ["{honorific}, 아주 안정적인 흐름입니다! ({detail}) 현금이 모이는 대로 리모델링이나 특화 운영사업 전환을 노려보시면 좋아요."],

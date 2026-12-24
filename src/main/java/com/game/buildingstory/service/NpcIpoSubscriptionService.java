@@ -217,7 +217,8 @@ public class NpcIpoSubscriptionService {
                 com.game.buildingstory.domain.GameCalendar.dateText(listing.getListedElapsedDay()),
                 quantityText(listing.getSubscriptionRequestedQuantity()) + "주",
                 quantityText(listing.getSubscriptionAllocatedQuantity()) + "주",
-                moneyText(listing.getOfferPrice()), moneyText(purchaseAmount),
+                moneyText(listing.getOfferPrice()), moneyText(listing.getSubscriptionFee()),
+                moneyText(purchaseAmount),
                 moneyText(listing.getSubscriptionRefundAmount())
         );
     }

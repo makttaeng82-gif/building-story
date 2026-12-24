@@ -6,6 +6,7 @@ import { easeIn, easeInOut, easeOut, mix, shake, span } from "./scene-kit.js?v=1
  *
  * 사옥 벽에 걸린 옛 현판을 떼고 새 단계가 새겨진 황동 현판을 단다. 끝나면 승급 카드가 열린다.
  */
+const FRESH_START = 1.1;
 const HIT = 1.98;
 const SETTLED = 3.3;
 const END = 4.9;
@@ -19,20 +20,22 @@ ${plate("old")}${plate("fresh")}
 <p class="plaque-caption" data-plaque="caption"></p>
 <span class="deal-hint" data-plaque="hint">누르면 넘어갑니다</span>`;
 
-export function buildPlaque({ company, from, to }) {
+/** from이 없으면 떼어 낼 옛 현판 없이 새 현판만 단다. */
+export function buildPlaque({ company, from, to, caption = `${to}이 됐습니다` }) {
     const dialog = document.createElement("dialog");
     dialog.className = "plaque-scene";
     dialog.tabIndex = -1;
     dialog.dataset.plaqueScene = "";
-    dialog.setAttribute("aria-label", `${company} ${to} 승급`);
+    dialog.setAttribute("aria-label", `${company} · ${caption}`);
     dialog.innerHTML = MARKUP;
     const parts = Object.fromEntries([...dialog.querySelectorAll("[data-plaque]")].map((part) => [part.dataset.plaque, part]));
     for (const [part, stage] of [[parts.old, from], [parts.fresh, to]]) {
         part.querySelector("span").textContent = company;
         part.querySelector("b").textContent = stage;
+        part.hidden = !stage;
         part.style.setProperty("--plaque-fit", Math.min(1, 14 / company.length));
     }
-    parts.caption.textContent = `${to}이 됐습니다`;
+    parts.caption.textContent = caption;
     return { dialog, ...parts };
 }
 
@@ -65,7 +68,7 @@ export function drawPlaque({ wall, dark, old, fresh, caption, hint }, t) {
 }
 
 /** 현판식을 보여 주고 끝나면 true로 돌아온다. 그림을 불러오지 못하면 바로 false. */
-export async function playPlaque(promotion, { playSfx }) {
+export async function playPlaque(promotion, { playSfx, onOpen }) {
     const ready = await Promise.race([
         Promise.all(["wall", "plaque"].map((name) => loadImage(`/assets/deal/${name}.webp`))).then(() => true, () => false),
         new Promise((resolve) => window.setTimeout(resolve, 3000))
@@ -75,11 +78,14 @@ export async function playPlaque(promotion, { playSfx }) {
     const { dialog } = parts;
     document.body.append(dialog);
     dialog.showModal();
+    onOpen?.();
+    // 떼어 낼 현판이 없으면 새 현판이 다가오는 순간부터 시작한다.
+    const opening = promotion.from ? 0 : FRESH_START;
     try {
         await new Promise((done, fail) => {
             let start = null;
-            let clock = 0;
-            let cue = 0;
+            let clock = opening;
+            let cue = CUES.findIndex(([at]) => at >= opening);
             let closingAt = null;
             const next = () => {
                 if (clock < SETTLED) {
@@ -104,12 +110,12 @@ export async function playPlaque(promotion, { playSfx }) {
             const frame = (now) => {
                 try {
                     start ??= now;
-                    clock = (now - start) / 1000;
+                    clock = opening + (now - start) / 1000;
                     while (cue < CUES.length && clock >= CUES[cue][0]) playSfx(...CUES[cue++].slice(1));
                     if (clock >= END) closingAt ??= clock;
                     drawPlaque(parts, clock);
                     const closed = closingAt === null ? 0 : span(clock, closingAt, closingAt + 0.3);
-                    dialog.style.opacity = easeOut(span(clock, 0, 0.25)) * (1 - closed);
+                    dialog.style.opacity = easeOut(span(clock, opening, opening + 0.25)) * (1 - closed);
                     if (closed >= 1) done();
                     else window.requestAnimationFrame(frame);
                 } catch (error) {

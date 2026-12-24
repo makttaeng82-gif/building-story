@@ -1745,7 +1745,12 @@ async function processStockOrder(form, body) {
         if (data.status === "SUCCESS") {
             // 전표가 체결 내용을 보여 주므로 알림에는 예약 취소처럼 전표에 없는 내용만 남긴다.
             const { keepTradeSlip } = await import("./trade-slip.js?v=1");
-            const message = keepTradeSlip(data.trade) ? data.message.split(" · ").slice(1).join(" · ") : data.message;
+            const { keepShareholderPromotion, promotionCaption } = await import("./shareholder-plaques.js?v=1");
+            const messages = keepTradeSlip(data.trade) ? data.message.split(" · ").slice(1) : [data.message];
+            if (data.promotion && !keepShareholderPromotion(data.promotion)) {
+                messages.push(`${data.promotion.company} ${promotionCaption(data.promotion)}`);
+            }
+            const message = messages.join(" · ");
             gameToasts.push(message, { defer: true, type: "stock-orders", repeat: true });
             window.location.reload();
             return;
@@ -2093,7 +2098,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-help-modal-dialog][open]")
         || !!document.querySelector("[data-spotlight-tutorial]:not([hidden])")
         || !!document.querySelector("[data-annual-report-modal]:not([hidden])")
-        || !!document.querySelector("[data-building-deal], [data-cp-opening], [data-company-launch-scene]");
+        || !!document.querySelector("[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene]");
 }
 
 /** 방금 끝난 건물 매매나 사옥 착공, 아직 보지 않은 사옥 완공이 있으면 장면을 보여 준다. 장면이 실제로 나왔으면 true로 끝난다. */
@@ -2381,7 +2386,16 @@ buildingDealShown.then(() => {
 setupScreenPet();
 setupStockEnhancements();
 if (document.body.classList.contains("view-stocks")) {
-    import("./trade-slip.js?v=1").then(({ showTradeSlip }) => showTradeSlip({ playSfx })).catch(() => {});
+    // 주주 등급이 올랐으면 명패를 먼저 달고, 이어서 체결 전표를 보여 준다.
+    import("./shareholder-plaques.js?v=1")
+        .then(({ setupShareholderPlaques, showShareholderPromotion }) => {
+            setupShareholderPlaques();
+            return showShareholderPromotion({ playSfx, syncGamePauseState });
+        })
+        .catch(() => {})
+        .then(() => import("./trade-slip.js?v=1"))
+        .then(({ showTradeSlip }) => showTradeSlip({ playSfx }))
+        .catch(() => {});
 }
 setupLocalUpdateNotifier();
 const spotlightTutorial = setupSpotlightTutorial({ syncGamePauseState });
@@ -4270,7 +4284,7 @@ async function applySoftTick(result) {
 
 /** 체결 전표나 결재서가 나와 있는 동안에는 화면을 새로 그리지 않아 도중에 끊기지 않게 한다. */
 function isPaperShowing() {
-    return !!document.querySelector(".trade-slip, .decision-scene");
+    return !!document.querySelector(".trade-slip, .decision-scene, .plaque-scene");
 }
 
 function finishDayNavigation(result) {

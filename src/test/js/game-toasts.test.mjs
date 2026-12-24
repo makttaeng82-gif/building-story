@@ -95,3 +95,13 @@ test("a lower resignation risk is not shown as a warning", () => {
     assert.ok(!tones("팀 처우 개선 완료 · 안정성 +2 · 퇴사위험 -10 · 마케팅효과 -4").includes("danger"));
     assert.ok(tones("일정 압박 · 퇴사위험 +3").includes("danger"));
 });
+
+test("shareholder notices stay visible in important mode and keep a stock type", () => {
+    for (const [message, type] of [
+        ["데일리브루 외 2곳의 주주총회 투표가 열렸습니다", "stock-earnings"],
+        ["데일리브루 주요 주주가 됐습니다", "stock-orders"]
+    ]) {
+        assert.equal(parseToastNotice(message)[0].tone, "highlight");
+        assert.equal(parseToastNotice(message, { mode: "custom" })[0].type, type);
+    }
+});

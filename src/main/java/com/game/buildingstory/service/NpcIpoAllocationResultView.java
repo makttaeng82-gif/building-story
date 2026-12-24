@@ -8,6 +8,7 @@ public record NpcIpoAllocationResultView(
         String requestedQuantityText,
         String allocatedQuantityText,
         String offerPriceText,
+        String subscriptionFeeText,
         String purchaseAmountText,
         String refundAmountText
 ) {

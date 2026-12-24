@@ -7,6 +7,7 @@ import com.game.buildingstory.domain.ListedCompany;
 import com.game.buildingstory.domain.NpcCompanyListing;
 import com.game.buildingstory.domain.OwnedStock;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.ShareholderTier;
 import com.game.buildingstory.domain.StockLimitOrder;
 import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.domain.StockTradeHistory;
@@ -660,6 +661,11 @@ public class StockService {
                 grossAmount, fee, totalCost, totalCost, 0, execution.averageImpactBasisPoints(), reservedOrder
         ));
         return ActionResult.success(stock.name() + " " + quantity + "주 매수");
+    }
+
+    Optional<ShareholderTier> shareholderTier(Player player, String stockKey) {
+        return listedCompanyService.findCompany(player, stockKey)
+                .flatMap(company -> ShareholderTier.of(ownedQuantity(player, stockKey), company.getIssuedShares()));
     }
 
     /** 방금 체결된 주문 한 건. 체결 전표를 그리는 데 필요한 값만 담는다. */

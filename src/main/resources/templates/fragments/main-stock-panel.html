@@ -361,7 +361,7 @@
         </article>
 
         <article class="stock-portfolio-panel">
-            <div class="stock-panel-heading"><h3>보유종목</h3><span th:text="${stockHoldingSummary.holdingCount()} + '개 종목'">0개 종목</span></div>
+            <div class="stock-panel-heading"><h3>보유종목</h3><button th:replace="~{fragments/shareholder-plaques :: launcher}"></button><span th:text="${stockHoldingSummary.holdingCount()} + '개 종목'">0개 종목</span></div>
             <div class="stock-holdings-table" data-stock-holdings-table th:if="${stockHoldingSummary.holdingCount() > 0}">
                 <div class="stock-holdings-row stock-holdings-header">
                     <button type="button" class="holding-sort-btn" data-holding-sort="weight">종목 · 비중</button>
@@ -555,6 +555,7 @@
                 <div><dt>평균단가</dt><dd th:text="${quote.averagePriceText()}">0원</dd></div>
                 <div><dt>평가손익</dt><dd data-price-field="position-profit" th:class="${quote.valuationProfit() > 0 ? 'up' : (quote.valuationProfit() < 0 ? 'down' : 'flat')}" th:text="${quote.valuationProfitText()}">0원</dd></div>
             </dl>
+            <th:block th:unless="${stock.key() == 'player-company'}"><button th:replace="~{fragments/shareholder-plaques :: standing(${stock.key()})}"></button></th:block>
             <div class="stock-order-tabs" role="tablist" aria-label="주문 유형" th:unless="${stock.key() == 'player-company'}">
                 <button type="button" class="active" data-stock-order-tab="buy">매수</button>
                 <button type="button" data-stock-order-tab="sell">매도</button>

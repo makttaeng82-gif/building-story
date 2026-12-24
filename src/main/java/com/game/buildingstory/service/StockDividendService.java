@@ -56,9 +56,12 @@ public class StockDividendService {
             return 0;
         }
         long payment = Math.multiplyExact(dividendPerShare, quantity);
+        // 주주총회 투표로 더 받는 몫은 내 배당에만 더한다. 회사 현금과 배당락 가격은 바뀌지 않는다.
+        payment += payment * ownedStock.meetingDividendBonusPercent(
+                company.getLatestSettledFiscalPeriod(), company.getIssuedShares()) / 100;
         player.addSecuritiesCash(payment);
         tradeHistoryRepository.save(new StockTradeHistory(
-                player, stock.key(), stock.name(), "배당", quantity, dividendPerShare,
+                player, stock.key(), stock.name(), "배당", quantity, payment / quantity,
                 payment, 0, payment, 0, 0
         ));
         return payment;

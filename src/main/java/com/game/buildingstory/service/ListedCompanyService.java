@@ -67,6 +67,11 @@ public class ListedCompanyService {
                 .collect(Collectors.toMap(ListedCompany::getStockKey, Function.identity()));
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Optional<ListedCompany> findCompany(Player player, String stockKey) {
+        return listedCompanyRepository.findByPlayerAndStockKey(player, stockKey);
+    }
+
     public ListedCompany requireCompany(Player player, String stockKey) {
         return listedCompanyRepository.findByPlayerAndStockKey(player, stockKey).orElseThrow();
     }

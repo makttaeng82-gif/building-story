@@ -30,6 +30,7 @@ public class MainPageModelAssembler {
     private final com.game.buildingstory.service.CompanyActivityService companyActivityService;
     private final com.game.buildingstory.service.CompanyEventChainService companyEventChainService;
     private final com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService;
+    private final com.game.buildingstory.service.StockShareholderService stockShareholderService;
     private final com.game.buildingstory.service.ProductLifecycleService productLifecycleService;
     private final com.game.buildingstory.service.CompanyPhoneService companyPhoneService;
     private final com.game.buildingstory.service.CompanySettlementService companySettlementService;
@@ -42,6 +43,7 @@ public class MainPageModelAssembler {
                                   com.game.buildingstory.service.CompanyActivityService companyActivityService,
                                   com.game.buildingstory.service.CompanyEventChainService companyEventChainService,
                                   com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService,
+                                  com.game.buildingstory.service.StockShareholderService stockShareholderService,
                                   com.game.buildingstory.service.ProductLifecycleService productLifecycleService,
                                   com.game.buildingstory.service.CompanyPhoneService companyPhoneService,
                                   com.game.buildingstory.service.CompanySettlementService companySettlementService,
@@ -55,6 +57,7 @@ public class MainPageModelAssembler {
         this.companyActivityService = companyActivityService;
         this.companyEventChainService = companyEventChainService;
         this.companyMilestoneService = companyMilestoneService;
+        this.stockShareholderService = stockShareholderService;
         this.productLifecycleService = productLifecycleService;
         this.companyPhoneService = companyPhoneService;
         this.companySettlementService = companySettlementService;
@@ -220,6 +223,9 @@ public class MainPageModelAssembler {
             model.addAttribute("newListingKeys", newListingKeys);
             model.addAttribute("selectedStockKey", selectedStockKey);
             model.addAttribute("selectedStockQuote", selectedStockQuote);
+            model.addAttribute("shareholderStanding", com.game.buildingstory.service.StockShareholderService.standing(
+                    selectedStockQuote.quantity(), selectedStockQuote.stock().issuedShares()));
+            model.addAttribute("openMeetingCount", stockShareholderService.openMeetingNames(player).size());
             companyMilestoneService.ensureHistory(player, selectedStockKey);
             model.addAttribute("companyActivities", companyActivityService.recent(player, selectedStockKey));
             model.addAttribute("companyTimeline", companyActivityService.timeline(player, selectedStockKey));

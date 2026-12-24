@@ -13,6 +13,7 @@ import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.RecordType;
 import com.game.buildingstory.domain.SecretaryTenantEvent;
 import com.game.buildingstory.domain.SecretaryTenantEventStatus;
+import com.game.buildingstory.domain.ShareholderTier;
 import com.game.buildingstory.domain.StockTradeHistory;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
@@ -880,8 +881,9 @@ public class GameService {
         }
         if (expectedPrice > 0 && currentPrice != expectedPrice) {
             return new StockOrderResult("PRICE_CHANGED", "가격이 갱신되었습니다.",
-                    currentPrice, stockMoneyText(currentPrice), expectedPrice, quantity, null);
+                    currentPrice, stockMoneyText(currentPrice), expectedPrice, quantity, null, null);
         }
+        var previousTier = stockService.shareholderTier(player, stockKey);
         ActionResult result;
         if ("buy".equalsIgnoreCase(side)) {
             result = stockService.buyStockResult(player, stockKey, quantity, currentPrice);
@@ -890,13 +892,19 @@ public class GameService {
         } else {
             return stockOrderFailure("지원하지 않는 주문 유형입니다.", expectedPrice, quantity);
         }
+        var trade = result.succeeded() ? stockService.latestTradeSlip(player) : null;
         return new StockOrderResult(result.succeeded() ? "SUCCESS" : "FAILED", result.message(),
                 currentPrice, stockMoneyText(currentPrice), expectedPrice, quantity,
-                result.succeeded() ? stockService.latestTradeSlip(player) : null);
+                trade,
+                stockService.shareholderTier(player, stockKey)
+                        .filter(tier -> previousTier.isEmpty() || tier.compareTo(previousTier.get()) > 0)
+                        .map(tier -> new ShareholderPromotion(trade.name(),
+                                previousTier.map(ShareholderTier::title).orElse(null), tier.title()))
+                        .orElse(null));
     }
 
     private StockOrderResult stockOrderFailure(String message, long expectedPrice, long quantity) {
-        return new StockOrderResult("FAILED", message, 0L, "", expectedPrice, quantity, null);
+        return new StockOrderResult("FAILED", message, 0L, "", expectedPrice, quantity, null, null);
     }
 
     public record StockOrderResult(
@@ -907,8 +915,14 @@ public class GameService {
             long expectedPrice,
             long quantity,
             /* 체결됐을 때만 채운다. */
-            StockService.TradeSlip trade
+            StockService.TradeSlip trade,
+            /* 이번 주문으로 주주 등급이 올랐을 때만 채운다. */
+            ShareholderPromotion promotion
     ) {
+    }
+
+    /** from은 처음 주주가 됐으면 null이다. */
+    public record ShareholderPromotion(String company, String from, String to) {
     }
 
     @Transactional

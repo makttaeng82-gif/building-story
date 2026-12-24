@@ -203,6 +203,7 @@ public class StockLimitOrderService {
                     continue;
                 }
                 long executable = Math.min(order.getQuantity(), capacity.affordableQuantity());
+                var previousTier = stockService.shareholderTier(player, order.getStockKey());
                 var result = stockService.buyStockFromLimitOrder(player, order.getStockKey(), executable);
                 if (!result.succeeded()) {
                     limitOrderRepository.delete(order);
@@ -216,6 +217,10 @@ public class StockLimitOrderService {
                     } else {
                         limitOrderRepository.delete(order);
                         appendNotice(notices, "예약 체결: " + order.getStockName() + " 저점 매수 " + executable + "주");
+                    }
+                    var tier = stockService.shareholderTier(player, order.getStockKey());
+                    if (!tier.equals(previousTier)) {
+                        appendNotice(notices, order.getStockName() + " " + tier.orElseThrow().title() + "가 됐습니다");
                     }
                 }
             } else {

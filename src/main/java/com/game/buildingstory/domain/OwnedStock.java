@@ -1,6 +1,9 @@
 package com.game.buildingstory.domain;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,6 +35,11 @@ public class OwnedStock {
     private long quantity;
     private long averagePrice;
     private Long totalCostBasis;
+    // 마지막으로 투표한 주주총회(4분기 결산 번호)와 그때의 선택. 투표한 적이 없으면 null이다.
+    private Integer meetingVotePeriod;
+    @Enumerated(EnumType.STRING)
+    @Column(length = 40)
+    private ShareholderMeetingChoice meetingVoteChoice;
 
     protected OwnedStock() {
     }
@@ -70,6 +78,27 @@ public class OwnedStock {
             return Math.multiplyExact(averagePrice, quantity);
         }
         return totalCostBasis;
+    }
+
+    public Integer getMeetingVotePeriod() {
+        return meetingVotePeriod;
+    }
+
+    public ShareholderMeetingChoice getMeetingVoteChoice() {
+        return meetingVoteChoice;
+    }
+
+    public void voteAtMeeting(int fiscalPeriodIndex, ShareholderMeetingChoice choice) {
+        meetingVotePeriod = fiscalPeriodIndex;
+        meetingVoteChoice = choice;
+    }
+
+    /** 이 분기 배당에 주주총회 투표로 더해지는 비율. */
+    public int meetingDividendBonusPercent(int fiscalPeriodIndex, long issuedShares) {
+        if (meetingVotePeriod == null || meetingVoteChoice == null) return 0;
+        return ShareholderTier.of(quantity, issuedShares)
+                .map(tier -> meetingVoteChoice.bonusPercent(tier, fiscalPeriodIndex - meetingVotePeriod))
+                .orElse(0);
     }
 
     public void buy(long buyQuantity, long purchaseCost) {

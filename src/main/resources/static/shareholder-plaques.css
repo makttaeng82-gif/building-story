@@ -1,0 +1,83 @@
+/* 주주 명패: 주문 칸의 지금 등급, 보유종목의 버튼, 명패 창 */
+.view-stocks .shareholder-standing { display: grid; gap: 7px; width: 100%; min-height: 0; margin: 0 0 14px; padding: 11px 0 12px; border: 0; border-block: 1px solid var(--stock-line-soft); border-radius: 0; background: none; box-shadow: none; color: var(--stock-text); text-align: left; cursor: pointer; scroll-margin-top: min(340px, 40vh); }
+.view-stocks .shareholder-standing-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.view-stocks .shareholder-standing b { color: var(--stock-text); font-size: 14px; font-weight: 700; }
+.view-stocks .shareholder-standing-head span { color: var(--stock-accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.view-stocks .shareholder-standing:hover .shareholder-standing-head span { text-decoration: underline; text-underline-offset: 3px; }
+.view-stocks .shareholder-standing i { display: block; height: 3px; border-radius: 2px; background: var(--stock-line); overflow: hidden; }
+.view-stocks .shareholder-standing em { display: block; height: 100%; background: var(--stock-accent); }
+.view-stocks .shareholder-standing small { color: var(--stock-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.view-stocks .shareholder-open { min-height: 0; margin: 0 auto 0 0; padding: 4px 0; border: 0; background: none; box-shadow: none; color: var(--stock-accent); font-size: 13px; font-weight: 600; cursor: pointer; }
+.view-stocks .shareholder-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.view-stocks .shareholder-open b { margin-left: 8px; color: var(--stock-red); font-size: 12px; font-weight: 700; }
+.view-stocks :is(.shareholder-standing, .shareholder-open, .shareholder-dialog button, .shareholder-buy):focus-visible { outline: 2px solid var(--stock-accent); outline-offset: 3px; }
+
+.view-stocks .shareholder-dialog { width: min(1080px, calc(100vw - 24px)); max-width: none; word-break: keep-all; }
+.view-stocks .asset-flow-dialog.shareholder-dialog > .asset-flow-body { padding: 0; }
+.view-stocks .shareholder-dialog [data-report-slot] > p { margin: 0; padding: 22px 26px; }
+.view-stocks .shareholder-dialog [data-report-slot][aria-busy="true"] { opacity: .6; }
+.view-stocks .shareholder-dialog h3 { margin: 0; color: var(--stock-text); font-family: var(--shell-serif); font-size: 20px; font-weight: 700; outline: none; }
+.view-stocks .shareholder-error { color: var(--stock-red); }
+
+/* 황동 명패. 주주가 아닌 회사는 아직 새기지 않은 어두운 판이다. */
+.shareholder-plate { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1100 / 506; background: url("/assets/deal/plaque.webp") center / 100% 100%; container-type: inline-size; font-family: "Batang", "Noto Serif KR", "AppleMyungjo", serif; text-align: center; }
+.view-stocks .shareholder-plate > * { color: #3a2a10; font-weight: 700; line-height: 1.25; white-space: nowrap; text-shadow: 0 1px 0 rgb(255 243 205 / .7); }
+.view-stocks .shareholder-plate > span { font-size: max(12px, 5.4cqw); }
+.view-stocks .shareholder-plate > b { font-size: 10.5cqw; }
+.shareholder-plate.is-empty { background: linear-gradient(rgb(19 26 40 / .86), rgb(19 26 40 / .86)), url("/assets/deal/plaque.webp") center / 100% 100%; }
+.view-stocks .shareholder-plate.is-empty > b { color: #b4bccb; text-shadow: none; }
+
+/* 돌벽은 테마와 관계없이 어둡다. */
+.view-stocks .shareholder-goal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 34px; padding: 30px 34px; background: linear-gradient(90deg, rgb(10 15 26 / .2), rgb(10 15 26 / .93) 52%), url("/assets/deal/wall.webp") center / cover; }
+.view-stocks .shareholder-goal > .shareholder-plate { max-width: 400px; justify-self: center; filter: drop-shadow(0 18px 24px rgb(0 0 0 / .6)); }
+.view-stocks .shareholder-dialog .shareholder-goal h3 { color: #f4ecdc; font-size: 27px; line-height: 1.32; }
+.view-stocks .shareholder-dialog .shareholder-goal h3 span { display: block; color: inherit; }
+.shareholder-bar { display: block; height: 6px; margin: 18px 0 8px; border-radius: 3px; background: #2b3750; overflow: hidden; }
+.shareholder-bar em { display: block; height: 100%; background: #e2b766; }
+.view-stocks .shareholder-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 20px; padding: 0; list-style: none; text-align: right; }
+.view-stocks .shareholder-steps li { display: grid; padding-right: 7px; border-right: 2px solid #56617a; color: #aeb4c0; font-size: 12px; line-height: 1.4; }
+.view-stocks .shareholder-steps li :is(b, span) { color: inherit; font-size: 12px; }
+.view-stocks .shareholder-steps .is-reached { border-color: #e2b766; color: #f4ecdc; }
+.view-stocks .shareholder-steps .is-next { color: #e2b766; }
+.view-stocks .shareholder-goal dl { display: grid; gap: 6px; margin: 0; }
+.view-stocks .shareholder-goal dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; }
+.view-stocks .shareholder-goal dt { color: #aeb4c0; font-size: 14px; }
+.view-stocks .shareholder-goal dd { margin: 0; color: #f4ecdc; font-size: 14px; font-variant-numeric: tabular-nums; }
+.view-stocks .shareholder-goal dd b { color: inherit; font-weight: 700; }
+.view-stocks .shareholder-goal dd small { margin-left: 6px; color: #aeb4c0; font-size: 13px; }
+.view-stocks .shareholder-goal dd.is-reward { color: #e2b766; }
+.view-stocks .shareholder-goal .shareholder-buy { display: inline-block; margin-top: 20px; padding: 10px 18px; border-radius: 7px; background: #e2b766; color: #1a1305; font-size: 14px; font-weight: 700; text-decoration: none; }
+.view-stocks .shareholder-goal .shareholder-buy:hover { background: #efc97f; }
+
+.view-stocks .shareholder-meeting { padding: 24px 34px; border-bottom: 1px solid var(--stock-line); }
+.view-stocks .shareholder-meeting p { margin: 6px 0 0; color: var(--stock-muted); font-size: 14px; }
+.view-stocks .shareholder-meeting p.shareholder-error { color: var(--stock-red); }
+.view-stocks .shareholder-meeting form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0 12px; }
+.view-stocks .shareholder-meeting form button { display: grid; align-content: start; gap: 5px; height: auto; min-height: 0; padding: 16px 18px; border: 1px solid var(--stock-line); border-radius: 8px; background: var(--stock-surface); box-shadow: none; color: var(--stock-text); text-align: left; white-space: normal; cursor: pointer; }
+.view-stocks .shareholder-meeting form button:hover { border-color: var(--stock-accent); background: var(--stock-accent-soft); }
+.view-stocks .shareholder-meeting form b { color: var(--stock-text); font-size: 16px; font-weight: 700; }
+.view-stocks .shareholder-meeting form span { color: var(--stock-muted); font-size: 13px; font-weight: 400; }
+.view-stocks .shareholder-meeting form em { color: var(--stock-accent); font-size: 15px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.view-stocks .shareholder-meeting small { color: var(--stock-muted); font-size: 12px; }
+
+.view-stocks .shareholder-wall { padding: 24px 34px 32px; }
+.view-stocks .shareholder-wall header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 0 0 14px; }
+.view-stocks .shareholder-wall header span { color: var(--stock-muted); font-size: 13px; }
+.view-stocks .shareholder-wall > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px 8px; margin: 0 -8px; }
+.view-stocks .shareholder-wall button { display: block; height: auto; min-width: 0; min-height: 0; padding: 8px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--stock-text); text-align: left; white-space: normal; cursor: pointer; }
+.view-stocks .shareholder-wall button:is(:hover, [aria-pressed="true"]) { background: var(--stock-accent-soft); }
+.view-stocks .shareholder-wall button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--stock-accent); }
+.view-stocks .shareholder-wall strong { display: block; margin-top: 9px; color: var(--stock-accent); font-size: 14px; font-weight: 700; }
+.view-stocks .shareholder-wall .is-empty ~ strong { color: var(--stock-text); }
+.view-stocks .shareholder-wall small { display: block; color: var(--stock-muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 720px) {
+    .view-stocks .shareholder-goal { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 22px 18px 24px; background: linear-gradient(rgb(10 15 26 / .2), rgb(10 15 26 / .94) 38%), url("/assets/deal/wall.webp") top / cover; }
+    .view-stocks .shareholder-goal > .shareholder-plate { max-width: 290px; }
+    .view-stocks .shareholder-dialog .shareholder-goal h3 { font-size: 23px; }
+    .view-stocks .shareholder-goal dd small { display: block; margin: 0; }
+    .view-stocks .shareholder-meeting { padding: 20px 18px; }
+    .view-stocks .shareholder-meeting form { grid-template-columns: minmax(0, 1fr); }
+    .view-stocks .shareholder-wall { padding: 20px 18px 24px; }
+    .view-stocks .shareholder-wall > div { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 4px; }
+}

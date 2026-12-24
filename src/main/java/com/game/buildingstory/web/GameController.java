@@ -50,6 +50,7 @@ public class GameController {
     private final com.game.buildingstory.service.CompanyEventChainService companyEventChainService;
     private final com.game.buildingstory.service.PlayerCompanyService playerCompanyService;
     private final com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService;
+    private final com.game.buildingstory.service.StockShareholderService stockShareholderService;
 
     public GameController(
             GameService gameService,
@@ -62,7 +63,8 @@ public class GameController {
             com.game.buildingstory.service.CompanyMilestoneService companyMilestoneService,
             com.game.buildingstory.service.CompanyEventChainService companyEventChainService,
             com.game.buildingstory.service.PlayerCompanyService playerCompanyService,
-            com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService
+            com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService,
+            com.game.buildingstory.service.StockShareholderService stockShareholderService
     ) {
         this.gameService = gameService;
         this.mainPageModelAssembler = mainPageModelAssembler;
@@ -75,6 +77,7 @@ public class GameController {
         this.companyEventChainService = companyEventChainService;
         this.playerCompanyService = playerCompanyService;
         this.companyHeadquartersService = companyHeadquartersService;
+        this.stockShareholderService = stockShareholderService;
     }
 
     @GetMapping("/")
@@ -247,6 +250,35 @@ public class GameController {
                             article.impactShortText(), article.priceWindowText())).toList());
         }
         return "fragments/stock-price-update :: panel";
+    }
+
+    @GetMapping("/stocks/shareholder-plaques")
+    public String shareholderPlaques(@RequestParam(required = false) String stockKey, HttpSession session, Model model) {
+        Player player = stockPlayer(session);
+        model.addAttribute("shareholders", stockShareholderService.view(player, stockKey));
+        return "fragments/shareholder-plaques :: content";
+    }
+
+    @PostMapping("/stocks/{stockKey}/meeting-vote")
+    public String voteAtMeeting(@PathVariable String stockKey,
+                                @RequestParam com.game.buildingstory.domain.ShareholderMeetingChoice choice,
+                                HttpSession session, Model model) {
+        Long playerId = stockPlayer(session).getId();
+        var result = stockShareholderService.vote(playerId, stockKey, choice);
+        if (!result.succeeded()) {
+            model.addAttribute("shareholderError", result.message());
+        }
+        return shareholderPlaques(stockKey, session, model);
+    }
+
+    private Player stockPlayer(HttpSession session) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        Player player = gameService.player(playerId);
+        if (!player.isStorySeen() || !gameService.stockContentUnlocked(player)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return player;
     }
 
     public record StockPriceRow(String key, long price, long cap, String capText, double change, String changeText,
@@ -697,7 +729,7 @@ public class GameController {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return new com.game.buildingstory.service.GameService.StockOrderResult(
-                    "FAILED", "로그인이 필요합니다.", 0L, "", expectedPrice, quantity, null);
+                    "FAILED", "로그인이 필요합니다.", 0L, "", expectedPrice, quantity, null, null);
         }
         return gameService.orderStock(playerId, side, stockKey, quantity, expectedPrice);
     }

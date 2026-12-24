@@ -380,6 +380,7 @@ html[data-city-theme="dark"] .view-city .asset-flow-dialog {
     justify-content: center;
     gap: 7px;
 }
+.enter-key-btn > span { color: inherit; }
 .enter-key-btn:disabled .enter-key-cap {
     opacity: 0.45;
 }
@@ -387,11 +388,9 @@ html[data-city-theme="dark"] .view-city .asset-flow-dialog {
     display: inline-flex;
     align-items: center;
     padding: 2px 6px;
-    border: 1px solid rgba(255, 255, 255, 0.45);
+    border: 1px solid currentColor;
     border-radius: 5px;
-    background: rgba(0, 0, 0, 0.22);
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.34);
-    color: #ffffff;
+    color: inherit;
     font-family: inherit;
     font-size: 11px;
     font-weight: 700;

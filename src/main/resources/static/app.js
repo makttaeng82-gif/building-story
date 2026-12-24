@@ -8,7 +8,8 @@ import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=14";
 import { setupHelpModal } from "./help-modal.js?v=midsize-v1";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
-import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=13";
+import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
+import { showOccupancyChanges } from "./building-lights.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=15";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=negotiation-reply";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=12";
@@ -2365,6 +2366,7 @@ function setupCityOpsDock() {
 
 if (document.body.classList.contains("view-city")) setupCityOpsDock();
 setupSeasonAmbientCanvas();
+showOccupancyChanges();
 const buildingDealShown = playBuildingDeal();
 buildingDealShown.then((shown) => setupCashDeltaFeedback({
     quiet: shown,

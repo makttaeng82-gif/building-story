@@ -3,134 +3,45 @@
  * 도시 화면의 공통 CSS를 덮어쓰지 않도록 body.view-stocks 아래에서만 적용한다.
  */
 .view-stocks {
-    --stock-bg: #101722;
-    --stock-surface: #1b2532;
-    --stock-surface-2: #222e3d;
-    --stock-surface-3: #2a3748;
-    --stock-line: #3b4a5d;
-    --stock-line-soft: #2f3d4e;
-    --stock-text: #f3f6fa;
-    --stock-muted: #aab6c6;
-    --stock-subtle: #7c899b;
+    --stock-bg: #0a0f1a;
+    --stock-surface: #101828;
+    --stock-surface-2: #162033;
+    --stock-surface-3: #1d2940;
+    --stock-line: #2a354a;
+    --stock-line-soft: #1f293b;
+    --stock-text: #f4ecdc;
+    --stock-muted: #aeb4c0;
+    --stock-subtle: #8b93a3;
     --stock-blue: #4ea1ff;
     --stock-blue-soft: #102b45;
     --stock-red: #ff667a;
     --stock-green: #39d98a;
     --stock-amber: #ffb454;
+    /* 전역 p·span·small이 쓰는 보조 글자색. 정하지 않으면 라이트용 회색이 다크 화면에 남는다. */
+    --muted: var(--stock-muted);
+    --blue: var(--stock-blue);
     background: var(--stock-bg);
     color: var(--stock-text);
     color-scheme: dark;
-    font-family: "Malgun Gothic", Arial, sans-serif;
 }
 
 html[data-stock-theme="light"] .view-stocks {
-    --stock-bg: #eef6fb;
-    --stock-surface: #ffffff;
-    --stock-surface-2: #f4f7fa;
-    --stock-surface-3: #e8f0f5;
-    --stock-line: #d9e4ea;
-    --stock-line-soft: #e7eef2;
-    --stock-text: #1f2a37;
-    --stock-muted: #6b7280;
-    --stock-subtle: #9aa5b1;
-    --stock-blue: #2f80ed;
-    --stock-blue-soft: #e8f2ff;
-    --stock-red: #e25b4b;
-    --stock-green: #2fb36d;
-    --stock-amber: #c88712;
-    background: linear-gradient(180deg, #dff3ff 0%, var(--stock-bg) 42%, #f7fbfd 100%);
-    color-scheme: light;
-}
-
-.view-stocks .app {
-    width: 100%;
-    max-width: none;
-    padding: 0 28px 24px;
-}
-
-.view-stocks .topbar {
-    grid-template-columns: 270px minmax(0, 1fr);
-    min-height: 76px;
-    margin: 0 -28px;
-    padding: 10px 28px;
-    border-bottom: 1px solid var(--stock-line-soft);
-    background: rgba(20, 29, 40, 0.97);
-    backdrop-filter: blur(12px);
-}
-
-html[data-stock-theme="light"] .view-stocks .topbar {
-    background: rgba(238, 246, 251, 0.94);
-}
-
-.view-stocks .brand h1,
-.view-stocks .brand p,
-.view-stocks .status-card strong,
-.view-stocks .status-subline b {
-    color: var(--stock-text);
-}
-
-.view-stocks .brand p,
-.view-stocks .status-card span,
-.view-stocks .status-subline,
-.view-stocks .date-card small {
-    color: var(--stock-muted);
-}
-
-.view-stocks .logo {
-    border-radius: 8px;
-    background: var(--stock-blue);
-    box-shadow: none;
-}
-
-.view-stocks .status-grid {
-    grid-template-columns: repeat(6, minmax(118px, 1fr));
-    gap: 6px;
-}
-
-.view-stocks .status-card {
-    min-height: 54px;
-    padding: 7px 9px;
-    border: 1px solid var(--stock-line);
-    border-radius: 6px;
-    background: var(--stock-surface-2);
-    box-shadow: none;
-}
-
-.view-stocks .status-card span,
-.view-stocks .status-subline,
-.view-stocks .date-card small {
-    font-size: 10px;
-}
-
-.view-stocks .status-card strong {
-    margin-top: 2px;
-    font-size: 12px;
-}
-
-.view-stocks .status-subline {
-    margin-top: 3px;
-}
-
-.view-stocks .date-card strong {
-    color: var(--stock-blue);
-}
-
-.view-stocks .tick-progress {
-    height: 4px;
-    margin-top: 5px;
-    background: var(--stock-line);
-}
-
-.view-stocks .tick-progress span {
-    background: var(--stock-blue);
-}
-
-.view-stocks .city-tabs {
-    min-height: 56px;
-    margin: 0 -28px 14px;
-    padding: 10px 28px;
-    border-bottom: 1px solid var(--stock-line-soft);
+    --stock-bg: #f4efe6;
+    --stock-surface: #fffdf9;
+    --stock-surface-2: #f8f3ea;
+    --stock-surface-3: #efe8da;
+    --stock-line: #d9d0bf;
+    --stock-line-soft: #e8e0d2;
+    --stock-text: #1b2130;
+    --stock-muted: #565c69;
+    --stock-subtle: #686d78;
+    --stock-blue: #1f5fae;
+    --stock-blue-soft: #e4ecf5;
+    --stock-red: #b23a31;
+    --stock-green: #1d6b48;
+    --stock-amber: #85560f;
     background: var(--stock-bg);
+    color-scheme: light;
 }
 
 .view-stocks .stock-market-overview {
@@ -226,46 +137,6 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 
 .view-stocks .stock-market-overview dd.down {
     color: var(--stock-blue);
-}
-
-
-.view-stocks .city-tabs button,
-.view-stocks .info-tab {
-    min-width: 76px;
-    min-height: 36px;
-    padding: 0 12px;
-    border: 1px solid var(--stock-line);
-    border-radius: 6px;
-    background: var(--stock-surface-2);
-    color: var(--stock-muted);
-}
-
-.view-stocks .city-tabs .active,
-.view-stocks .info-tab.active {
-    border-color: var(--stock-blue);
-    background: var(--stock-blue-soft);
-    color: var(--stock-blue);
-}
-
-.view-stocks .city-tabs .locked {
-    border-color: var(--stock-line);
-    background: var(--stock-surface-3);
-    color: var(--stock-subtle);
-}
-
-.view-stocks .city-tabs .locked span {
-    color: inherit;
-}
-
-.view-stocks .tab-pause-button {
-    border-color: var(--stock-green);
-    background: var(--stock-surface-2);
-    color: var(--stock-green);
-}
-
-.view-stocks.game-paused .tab-pause-button {
-    border-color: var(--stock-amber);
-    color: var(--stock-amber);
 }
 
 .view-stocks .stock-layout {
@@ -1637,12 +1508,12 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 .view-stocks .stock-news-dir-pill.up {
     border-color: rgba(239, 68, 68, 0.5);
     background: rgba(239, 68, 68, 0.14);
-    color: #ef4444;
+    color: var(--stock-red);
 }
 .view-stocks .stock-news-dir-pill.down {
     border-color: rgba(59, 130, 246, 0.5);
     background: rgba(59, 130, 246, 0.14);
-    color: #3b82f6;
+    color: var(--stock-blue);
 }
 .view-stocks .stock-news-certainty-pill {
     display: inline-flex;
@@ -1661,7 +1532,7 @@ html[data-stock-theme="light"] .view-stocks .topbar {
 .view-stocks .stock-news-certainty-pill.confirmed {
     border-color: rgba(16, 185, 129, 0.45);
     background: rgba(16, 185, 129, 0.12);
-    color: #059669;
+    color: var(--stock-green);
 }
 .view-stocks .stock-news-certainty-pill.outlook {
     border-color: rgba(245, 158, 11, 0.45);
@@ -1773,7 +1644,7 @@ html[data-stock-theme="dark"] .view-stocks .stock-news-active-pill.down { color:
     white-space: nowrap;
     color: var(--stock-muted);
 }
-.view-stocks .stock-active-news-chip.tone-up em { color: #ef4444; }
+.view-stocks .stock-active-news-chip.tone-up em { color: var(--stock-red); }
 .view-stocks .stock-active-news-chip.tone-down em { color: #3b82f6; }
 html[data-stock-theme="dark"] .view-stocks .stock-active-news-chip.tone-up em { color: #fca5a5; }
 html[data-stock-theme="dark"] .view-stocks .stock-active-news-chip.tone-down em { color: #93c5fd; }
@@ -1830,7 +1701,7 @@ html[data-stock-theme="dark"] .view-stocks .stock-active-news-chip.tone-down em 
 .view-stocks .chart-signal-chip.tone-buy {
     border-color: rgba(16, 185, 129, 0.5);
     background: rgba(16, 185, 129, 0.12);
-    color: #059669;
+    color: var(--stock-green);
 }
 .view-stocks .chart-signal-chip.tone-hot {
     border-color: rgba(245, 158, 11, 0.55);
@@ -2848,7 +2719,7 @@ html[data-stock-theme="dark"] .view-stocks .chart-signal-chip.tone-hot { color: 
     min-height: 48px;
     border-radius: 6px;
     background: var(--stock-blue);
-    color: white;
+    color: var(--stock-bg);
     box-shadow: none;
 }
 
@@ -3088,14 +2959,6 @@ html[data-stock-theme="light"] .view-stocks .stock-exchange-panel button[type="s
 }
 
 @media (max-width: 1280px) {
-    .view-stocks .status-grid {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-
-    .view-stocks .status-card {
-        min-width: 0;
-        overflow-wrap: anywhere;
-    }
 
     .view-stocks .stock-layout {
         grid-template-columns: minmax(0, 1fr) 350px;
@@ -3169,13 +3032,6 @@ html[data-stock-theme="light"] .view-stocks .stock-exchange-panel button[type="s
 }
 
 @media (max-width: 1000px) {
-    .view-stocks .topbar {
-        grid-template-columns: 220px minmax(0, 1fr);
-    }
-
-    .view-stocks .status-grid {
-        grid-template-columns: repeat(3, minmax(118px, 1fr));
-    }
 
     .view-stocks .stock-market-overview {
         grid-template-columns: 150px minmax(0, 1fr);
@@ -3215,42 +3071,6 @@ html[data-stock-theme="light"] .view-stocks .stock-exchange-panel button[type="s
 }
 
 @media (max-width: 760px) {
-    .view-stocks .app {
-        padding: 0 12px 12px;
-    }
-
-    .view-stocks .topbar {
-        display: block;
-        margin: 0 -12px;
-        padding: 12px;
-    }
-
-    .view-stocks .status-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        margin-top: 10px;
-        overflow: visible;
-    }
-
-    .view-stocks .status-card {
-        min-width: 0;
-    }
-
-    .view-stocks .city-tabs {
-        flex-wrap: wrap;
-        margin: 0 -12px 12px;
-        padding: 10px 12px;
-        overflow: visible;
-    }
-
-    .view-stocks .city-tabs form,
-    .view-stocks .city-tabs .info-tab {
-        flex: 1 1 72px;
-    }
-
-    .view-stocks .city-tabs button,
-    .view-stocks .city-tabs .info-tab {
-        width: 100%;
-    }
 
     .view-stocks .stock-market-overview {
         grid-template-columns: 1fr;
@@ -3573,7 +3393,7 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     font-weight: 800;
 }
 .stock-avg-preview em { font-style: normal; }
-.stock-avg-preview em.up { color: #ef4444; }
+.stock-avg-preview em.up { color: var(--stock-red); }
 .stock-avg-preview em.down { color: #3b82f6; }
 .stock-avg-preview em.flat { color: var(--stock-muted); }
 
@@ -3695,10 +3515,10 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 }
 .stock-limit-submit {
     min-height: 34px;
-    border: 1px solid #b57e27;
+    border: 1px solid var(--shell-gold);
     border-radius: 7px;
-    background: linear-gradient(135deg, #d8a64c, #b57e27);
-    color: #ffffff;
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
     font-size: 12px;
     font-weight: 800;
     cursor: pointer;
@@ -3827,7 +3647,7 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     letter-spacing: 0.02em;
 }
 .stock-limit-list li.tone-buy em { color: #3b82f6; }
-.stock-limit-list li.tone-profit em { color: #ef4444; }
+.stock-limit-list li.tone-profit em { color: var(--stock-red); }
 .stock-limit-list li.tone-loss em { color: #f59e0b; }
 .limit-order-info strong {
     font-size: 12px;
@@ -3867,7 +3687,7 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 }
 .limit-cancel-btn:hover {
     border-color: #ef4444;
-    color: #ef4444;
+    color: var(--stock-red);
 }
 
 .view-stocks .limit-order-actions {
@@ -3996,7 +3816,7 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
 .view-stocks .stock-performance-summary dd.up,
 .view-stocks .stock-performance-month-row.is-up em,
 .view-stocks .stock-performance-month-row.is-up b {
-    color: #ef4444;
+    color: var(--stock-red);
 }
 .view-stocks .stock-performance-summary dd.down,
 .view-stocks .stock-performance-month-row.is-down em,

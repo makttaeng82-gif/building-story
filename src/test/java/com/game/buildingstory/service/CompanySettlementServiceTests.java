@@ -1017,7 +1017,6 @@ class CompanySettlementServiceTests {
                 "임원 비서 실시간 기여도",
                 "전사 효율 +3%",
                 "data-company-operation-key=\"contracts\"",
-                "ENTERPRISE CONTRACT",
                 "data-company-news-open",
                 "data-company-report-open",
                 "data-company-tutorial-notice",
@@ -1647,7 +1646,7 @@ class CompanySettlementServiceTests {
                 "플레이어 지분", "상장일", "공모가", "주식시장에서 상세 보기");
         assertThat(stockHtml)
                 .contains("내 기업", "기업 화면으로 이동", "상장일", "공모가", "창업자 보유", "창업자 지분가치")
-                .contains("stock-detail active", "chart-candle", "FOUNDER POSITION")
+                .contains("stock-detail active", "chart-candle", "창업자 지분은 기업 경영에서 관리합니다.")
                 .doesNotContain("/stocks/player-company/buy", "/stocks/player-company/sell");
 
     }

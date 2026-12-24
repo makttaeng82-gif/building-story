@@ -7,7 +7,6 @@
       th:attr="data-personal-cash=${companyPreparation.personalCash},data-minimum-investment=${companyPreparation.minimumInvestment},data-training-cost=${companyPreparation.secretaryTrainingCost},data-monthly-fixed-cost=${companyPreparation.estimatedMonthlyFixedCost},data-development-monthly-cost=${companyPreparation.estimatedDevelopmentMonthlyCost},data-development-months=${companyPreparation.developmentMonths}">
     <section class="company-preparation-hero">
         <div>
-            <span class="company-eyebrow">COMPANY FOUNDATION</span>
             <h2>AI 기업 설립 준비</h2>
             <p>개인 자금을 법인 자금으로 출자해 비상장 IT 기업과 인공지능 AI 플랫폼을 시작합니다.</p>
         </div>
@@ -16,7 +15,7 @@
     <section class="company-preparation-grid">
         <article class="company-panel company-foundation-form">
             <header class="company-panel-head">
-                <div><span>FOUNDATION PLAN</span><h2>설립 계획</h2></div>
+                <div><h2>설립 계획</h2></div>
                 <b>비상장 · IT</b>
             </header>
 
@@ -54,7 +53,7 @@
 
         <article class="company-panel company-readiness-panel">
             <header class="company-panel-head">
-                <div><span>HANDOVER STATUS</span><h2>설립 준비 상태</h2></div>
+                <div><h2>설립 준비 상태</h2></div>
                 <b th:text="'필수 ' + ${companyPreparation.satisfiedRequirementCount} + ' / ' + ${companyPreparation.enforcedRequirementCount}">필수 0 / 1</b>
             </header>
             <div class="company-requirement-list">
@@ -73,7 +72,7 @@
         </article>
 
         <article class="company-panel company-investment-preview">
-            <header class="company-panel-head"><div><span>CAPITAL PREVIEW</span><h2>출자 예상</h2></div><b id="companyRunwayTone">예상</b></header>
+            <header class="company-panel-head"><div><h2>출자 예상</h2></div><b id="companyRunwayTone">예상</b></header>
             <dl>
                 <div><dt>법인 이전액(출자금)</dt><dd id="companyTransferPreview">0원</dd></div>
                 <div><dt>출자 후 개인 잔액</dt><dd id="companyPersonalRemainingPreview">0원</dd></div>
@@ -93,7 +92,6 @@
 <main class="company-establishment-complete" th:if="${playerCompany != null and !playerCompany.tutorialStage.operational}">
     <section class="company-preparation-hero">
         <div>
-            <span class="company-eyebrow">INCORPORATION COMPLETE</span>
             <h2 th:text="${playerCompany.companyName}">회사명</h2>
             <p th:text="${playerCompany.serviceName} + '의 최초 상용화를 준비합니다.'">서비스 상용화 준비</p>
         </div>
@@ -101,7 +99,7 @@
     </section>
     <section class="company-establishment-grid">
         <article class="company-panel company-legal-summary">
-            <header class="company-panel-head"><div><span>CORPORATE PROFILE</span><h2>법인 기본정보</h2></div><b>비상장</b></header>
+            <header class="company-panel-head"><div><h2>법인 기본정보</h2></div><b>비상장</b></header>
             <dl>
                 <div><dt>업종</dt><dd th:text="${playerCompany.industry}">IT</dd></div>
                 <div><dt>설립 경과</dt><dd th:text="${companyEstablishedMonth} + '개월차'">1개월차</dd></div>
@@ -113,7 +111,7 @@
         </article>
         <article class="company-panel company-tutorial-panel" th:switch="${playerCompany.tutorialStage.name()}">
             <section th:case="'FOUNDING_HIRE'" data-company-hiring>
-                <header class="company-panel-head"><div><span>FOUNDING TEAM</span><h2>핵심인재 채용</h2></div><b><span data-company-selected-count>0</span> / 6명</b></header>
+                <header class="company-panel-head"><div><h2>핵심인재 채용</h2></div><b><span data-company-selected-count>0</span> / 6명</b></header>
                 <div class="company-hiring-rule">AI개발 2명 · 영업마케팅 1명 · 서비스운영 1명 이상</div>
                 <form method="post" action="/companies/tutorial/team">
                     <div class="company-candidate-list">
@@ -138,7 +136,7 @@
             </section>
 
             <section th:case="'READY_TO_DEVELOP'">
-                <header class="company-panel-head"><div><span>COMMERCIALIZATION</span><h2>최초 상용화 계획</h2></div><b>착수 대기</b></header>
+                <header class="company-panel-head"><div><h2>최초 상용화 계획</h2></div><b>착수 대기</b></header>
                 <div class="company-tutorial-facts">
                     <div><span>핵심인재</span><strong th:text="${companyCoreEmployees.size()} + '명'">6명</strong></div>
                     <div><span>일반인력</span><strong>18명</strong></div>
@@ -152,7 +150,7 @@
             </section>
 
             <section th:case="'COMMERCIALIZATION_IN_PROGRESS'">
-                <header class="company-panel-head"><div><span>PROJECT STATUS</span><h2>최초 상용화 개발</h2></div><b th:text="${playerCompany.commercializationMonthsCompleted} + ' / 4개월'">0 / 4개월</b></header>
+                <header class="company-panel-head"><div><h2>최초 상용화 개발</h2></div><b th:text="${playerCompany.commercializationMonthsCompleted} + ' / 4개월'">0 / 4개월</b></header>
                 <div class="company-project-visual"><span th:style="'width:' + ${companyCommercializationProgress} + '%'" aria-hidden="true"></span></div>
                 <div class="company-tutorial-facts">
                     <div><span>프로토타입 점수</span><strong th:text="${playerCompany.prototypeBenchmark} + '점'">180점</strong></div>
@@ -173,7 +171,7 @@
             </section>
 
             <section th:case="'LAUNCH_REVIEW'">
-                <header class="company-panel-head"><div><span>LAUNCH REVIEW</span><h2>출시 검토</h2></div><b>개발 완료</b></header>
+                <header class="company-panel-head"><div><h2>출시 검토</h2></div><b>개발 완료</b></header>
                 <div class="company-tutorial-facts launch">
                     <div><span>벤치마크</span><strong>200점</strong></div><div><span>완성도</span><strong>35</strong></div>
                     <div><span>안정성</span><strong>65</strong></div><div><span>보안</span><strong>45</strong></div>
@@ -184,7 +182,7 @@
             </section>
 
             <section th:case="'LAUNCHED'">
-                <header class="company-panel-head"><div><span>PRODUCT LIVE</span><h2>첫 제품 출시 완료</h2></div><b>운영 중</b></header>
+                <header class="company-panel-head"><div><h2>첫 제품 출시 완료</h2></div><b>운영 중</b></header>
                 <div class="company-tutorial-facts launch">
                     <div><span>AI 벤치마크</span><strong th:text="${playerCompany.prototypeBenchmark} + '점'">200점</strong></div>
                     <div><span>유료 이용자</span><strong th:text="${#numbers.formatInteger(playerCompany.paidUsers, 0, 'COMMA')} + '명'">240,000명</strong></div>
@@ -224,7 +222,6 @@
              aria-label="운영중단 재가동 유상증자">
         <header class="company-panel-head">
             <div>
-                <span>OPERATIONS SUSPENDED</span>
                 <h2>기업 운영중단 · 개인 유상증자로 재가동</h2>
             </div>
             <b th:text="'미지급 ' + ${@moneyText.format(playerCompany.unpaidSettlementAmount)}">미지급</b>
@@ -242,7 +239,6 @@
     </section>
     <section class="company-summary-band" aria-label="법인 요약">
         <header class="company-identity">
-            <span class="company-eyebrow">CORPORATE OVERVIEW</span>
             <div class="company-name-row">
                 <h2 th:text="${companyDashboard.identity.companyName}">회사명</h2>
                 <span class="company-stage" th:text="${companyDashboard.identity.stage}">설립기업</span>
@@ -273,7 +269,6 @@
 
     <section class="company-growth-progress" th:if="${companyGrowthProgress != null}" aria-label="기업 성장단계">
         <header>
-            <span>GROWTH MILESTONE</span>
             <strong th:text="${companyGrowthProgress.currentStage} + ' → ' + ${companyGrowthProgress.nextStage}">다음 성장단계</strong>
             <small th:text="${companyGrowthProgress.maximumStage ? companyGrowthProgress.basisText : companyGrowthProgress.basisText + ' · 조건 충족 ' + companyGrowthProgress.qualifiedQuarters + ' / 2'}">충족 분기</small>
         </header>
@@ -332,7 +327,6 @@
 
     <section class="company-desk-quickbar" th:if="${companyDeskCounts != null}">
         <div class="company-desk-quickbar-title">
-            <span>CEO COMMAND DESK</span>
             <strong>오늘의 결재 데스크</strong>
         </div>
         <div class="company-desk-quickbar-actions">
@@ -361,7 +355,6 @@
         <article class="company-panel company-detail-panel">
             <header class="company-panel-head">
                 <div>
-                    <span>SELECTED ITEM</span>
                     <h2>선택 상세</h2>
                 </div>
                 <span class="company-preview-status" data-company-selected-status>준비 중</span>
@@ -386,7 +379,7 @@
                 <div class="company-exec-tab-group" data-company-detail-section="현황">
                     <section class="company-board-digest" th:if="${companyBoardDigest != null}" th:with="bd=${companyBoardDigest}">
                         <header>
-                            <div><span>MONTHLY EXECUTIVE BOARD</span><strong>월간 경영회의 · 전사 브리핑</strong></div>
+                            <div><strong>월간 경영회의 · 전사 브리핑</strong></div>
                             <span class="company-streak-badge" th:text="${bd.streakBadge}">무사고 0개월</span>
                         </header>
                         <div class="company-board-digest-list">
@@ -441,7 +434,7 @@
                     <section class="company-market-pulse"
                              th:if="${companyExternalEventResponses != null and !companyExternalEventResponses.isEmpty()}">
                         <header>
-                            <div><span>LIVE MARKET PULSE</span><strong>실시간 시장 이슈 · 긴급 대응</strong></div>
+                            <div><strong>실시간 시장 이슈 · 긴급 대응</strong></div>
                             <small>활성 이슈당 1회 전략 대응</small>
                         </header>
                         <div class="company-market-pulse-list">
@@ -472,7 +465,7 @@
                      th:with="cf=${companyCashFlowSummary}">
                     <section class="company-cashflow-summary">
                         <header>
-                            <div><span>CAPITAL INJECTION</span><strong>개인 유상증자 (추가 출자)</strong></div>
+                            <div><strong>개인 유상증자 (추가 출자)</strong></div>
                             <small th:text="'개인 현금 ' + ${@moneyText.format(player.cash)}">개인 현금</small>
                         </header>
                         <p class="company-control-note"
@@ -517,7 +510,7 @@
                     </section>
                     <section class="company-cashflow-ledger">
                         <header>
-                            <div><span>CORPORATE CASH LEDGER</span><strong>최근 법인 자금 입출금 내역</strong></div>
+                            <div><strong>최근 법인 자금 입출금 내역</strong></div>
                             <small th:text="${'최근 ' + cf.ledgerRows.size() + '건'}">최근 내역</small>
                         </header>
                         <div class="company-ledger-list" th:if="${!cf.ledgerRows.isEmpty()}">
@@ -575,7 +568,7 @@
                     <section class="company-hr-board"
                              th:if="${companyHrBoard != null and !companyHrBoard.isEmpty()}">
                         <header>
-                            <div><span>HR COMMAND BOARD</span><strong>전사 인력 · 과부하 일괄 관리</strong></div>
+                            <div><strong>전사 인력 · 과부하 일괄 관리</strong></div>
                             <small>5개 부서 가동률 확인 및 원클릭 증원</small>
                         </header>
                         <div class="company-hr-board-list">
@@ -603,7 +596,7 @@
                     </section>
                     <section class="company-executive-command-center">
                         <header>
-                            <div><span>EXECUTIVE COMMAND</span><strong>전사 업무 지시</strong></div>
+                            <div><strong>전사 업무 지시</strong></div>
                             <small>부서별 실제 업무 제어 화면으로 연결</small>
                         </header>
                         <div class="company-executive-command-list">
@@ -627,7 +620,7 @@
                     <section class="company-milestones"
                              th:if="${companyMilestones != null and !companyMilestones.isEmpty()}">
                         <header>
-                            <div><span>COMPANY MILESTONES</span><strong>기업 연혁 · 성장 마일스톤</strong></div>
+                            <div><strong>기업 연혁 · 성장 마일스톤</strong></div>
                             <small th:text="${playerCompany.modelVersionLabel}">v1.0</small>
                         </header>
                         <div class="company-milestone-strip">
@@ -642,7 +635,7 @@
                     <section class="company-chronicle"
                              th:if="${companyNews != null}">
                         <header>
-                            <div><span>COMPANY CHRONICLE</span><strong>최근 기업 서사 · 주요 결정 로그</strong></div>
+                            <div><strong>최근 기업 서사 · 주요 결정 로그</strong></div>
                             <small th:text="${companyNews.isEmpty() ? '기록 대기' : '최근 주요 사건 ' + (companyNews.size() > 6 ? 6 : companyNews.size()) + '건'}">최근 기록</small>
                         </header>
                         <div class="company-chronicle-list" th:if="${!companyNews.isEmpty()}">
@@ -690,7 +683,7 @@
                              data-company-workforce-card
                              th:attr="data-fee-raw=${workforce.hiringFeeRaw},data-monthly-raw=${workforce.monthlyCostPerPersonRaw},data-quick-max=${workforce.quickHireMax}">
                         <header>
-                            <div><span>WORKFORCE</span><strong>일반인력 채용</strong></div>
+                            <div><strong>일반인력 채용</strong></div>
                             <small th:text="'재직 ' + ${workforce.currentEmployees} + '명 · 적응 ' + ${workforce.adaptingEmployees} + '명 · 입사 대기 ' + ${workforce.pendingEmployees} + '명'">인력 상태</small>
                         </header>
                         <div class="company-workforce-limits">
@@ -807,7 +800,7 @@
                     </section>
                     <section class="company-core-talent" data-company-detail-section="핵심인재" th:if="${talent != null}">
                         <header>
-                            <div><span>CORE TALENT</span><strong>핵심인재</strong></div>
+                            <div><strong>핵심인재</strong></div>
                             <small th:text="${talent.occupiedSlots} + ' / ' + ${talent.maximumSlots} + '명'">0 / 5명</small>
                         </header>
                         <div class="company-talent-guide">
@@ -908,7 +901,7 @@
                     <section class="company-dept-actions" data-company-detail-section="부서업무"
                              th:if="${deptActions != null and !deptActions.isEmpty()}">
                         <header>
-                            <div><span>DEPARTMENT OPERATIONS</span><strong>부서 고유 월간 업무</strong></div>
+                            <div><strong>부서 고유 월간 업무</strong></div>
                             <small>부서당 월 1회 택일 · 85 상한</small>
                         </header>
                         <div class="company-dept-action-list">
@@ -935,7 +928,7 @@
                     <section class="company-organization-control" data-company-detail-section="조직"
                              th:if="${item.key == 'hr' and companyOrganization != null}">
                         <header>
-                            <div><span>ORGANIZATION SYSTEM</span><strong>조직관리 자동화</strong></div>
+                            <div><strong>조직관리 자동화</strong></div>
                             <small th:text="${companyOrganization.currentName}">수동 관리</small>
                         </header>
                         <dl>
@@ -1002,7 +995,7 @@
                     <section class="company-organization-control company-finance-control" data-company-detail-section="재무"
                              th:if="${item.key == 'finance' and companyFinance != null}">
                         <header>
-                            <div><span>CORPORATE FINANCE</span><strong>기업가치·자본조달</strong></div>
+                            <div><strong>기업가치·자본조달</strong></div>
                             <small th:text="${companyFinance.valuation == null ? '분기 가치평가 대기' : companyFinance.governance}">
                                 분기 가치평가 대기
                             </small>
@@ -1014,7 +1007,7 @@
 
                         <section class="company-dividend-policy">
                             <header>
-                                <div><span>DIVIDEND POLICY</span><strong>배당 정책</strong></div>
+                                <div><strong>배당 정책</strong></div>
                                 <small th:text="${companyFinance.dividendStatus}">결산 대기</small>
                             </header>
                             <dl>
@@ -1134,7 +1127,7 @@
                         <section class="company-series-funding"
                                  th:if="${companySeriesFunding != null and !companySeriesFunding.listed}">
                             <header>
-                                <div><span>VENTURE FUNDING</span><strong>외부 투자 유치 (시리즈 A · B)</strong></div>
+                                <div><strong>외부 투자 유치 (시리즈 A · B)</strong></div>
                                 <small th:text="${companySeriesFunding.nextRoundLabel + ' · 완료 ' + companySeriesFunding.completedRounds + '/2'}">시리즈 A</small>
                             </header>
                             <p class="company-control-note"
@@ -1175,7 +1168,7 @@
                         <section class="company-earnings-guidance"
                                  th:if="${companyIpo != null and companyIpo.listed}">
                             <header>
-                                <div><span>EARNINGS CALL GUIDANCE</span><strong>상장사 분기 어닝콜 가이던스</strong></div>
+                                <div><strong>상장사 분기 어닝콜 가이던스</strong></div>
                                 <small th:text="${playerCompany.earningsGuidanceLabel}">균형 성장</small>
                             </header>
                             <p class="company-control-note">다음 분기 영업이익이 제시한 가이던스를 상회하면 어닝 서프라이즈(주가·브랜드 상승), 크게 미달하면 어닝 쇼크가 발생합니다.</p>
@@ -1191,7 +1184,7 @@
                         <section class="company-agm-panel"
                                  th:if="${companyAgm != null}">
                             <header>
-                                <div><span>ANNUAL GENERAL MEETING</span><strong th:text="${companyAgm.themeTitle}">정기 주주총회</strong></div>
+                                <div><strong th:text="${companyAgm.themeTitle}">정기 주주총회</strong></div>
                                 <small th:text="${'제' + companyAgm.fiscalYear + '기 · ' + companyAgm.scheduleLabel}">제1기</small>
                             </header>
                             <p class="company-control-note" th:text="${companyAgm.themeSubtitle}">주총 주제 설명</p>
@@ -1227,7 +1220,6 @@
                         <section class="company-ipo-panel" th:if="${companyIpo != null}">
                             <header>
                                 <div>
-                                    <span>INITIAL PUBLIC OFFERING</span>
                                     <strong>기업공개(IPO)</strong>
                                 </div>
                                 <em th:classappend="${companyIpo.tone}" th:text="${companyIpo.status}">신청 전</em>
@@ -1366,7 +1358,7 @@
                              th:attr="data-standard-development-cost=${companyBudget.standardDevelopmentCost},
                                       data-standard-marketing-cost=${companyBudget.standardMarketingCost}">
                         <header>
-                            <div><span>MONTHLY BUDGET</span><strong>다음 월 비용정책</strong></div>
+                            <div><strong>다음 월 비용정책</strong></div>
                             <small>월 정산 전까지 변경</small>
                         </header>
                         <form method="post" action="/companies/budget-policy"
@@ -1409,7 +1401,7 @@
                     </section>
                     <section class="company-product-project" data-company-detail-section="제품" th:if="${item.key == 'core-product' and companyProductProject != null}">
                         <header>
-                            <div><span>PRODUCT DEVELOPMENT</span><strong>핵심제품 개선</strong></div>
+                            <div><strong>핵심제품 개선</strong></div>
                             <small th:text="${companyProductProject.active ? '진행 중' : '착수 대기'}">상태</small>
                         </header>
                         <div class="company-product-project-active" th:if="${companyProductProject.active}">
@@ -1456,7 +1448,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                     </section>
                     <section class="company-product-project" data-company-detail-section="단기" th:if="${item.key == 'projects' and companyShortTermProject != null}">
                         <header>
-                            <div><span>SHORT-TERM BUSINESS</span><strong>단기 사업</strong></div>
+                            <div><strong>단기 사업</strong></div>
                             <small th:text="${companyShortTermProject.status}">상태</small>
                         </header>
                         <div class="company-product-project-active" th:if="${companyShortTermProject.activeName != ''}">
@@ -1526,7 +1518,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                     </section>
                     <section class="company-product-project" data-company-detail-section="계약" th:if="${item.key == 'contracts' and companyCustomerContract != null}">
                         <header>
-                            <div><span>ENTERPRISE CONTRACT</span><strong>기업 고객 계약</strong></div>
+                            <div><strong>기업 고객 계약</strong></div>
                             <small th:text="${companyCustomerContract.status}">상태</small>
                         </header>
                         <div class="company-contract-list" th:if="${!companyCustomerContract.contracts.isEmpty()}">
@@ -1601,7 +1593,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                         </p>
                     </section>
                     <section class="company-market-detail" data-company-detail-section="시장" th:if="${item.key == 'core-product' and companyMarket != null}">
-                        <header><div><span>MARKET POSITION</span><strong>AI 시장 경쟁 현황</strong></div><small th:text="'업계 평균 ' + ${companyMarket.marketBenchmark}">업계 평균</small></header>
+                        <header><div><strong>AI 시장 경쟁 현황</strong></div><small th:text="'업계 평균 ' + ${companyMarket.marketBenchmark}">업계 평균</small></header>
                         <dl class="company-market-summary">
                             <div><dt>전체 유료시장</dt><dd th:text="${companyMarket.totalMarketUsers}">0명</dd></div>
                             <div><dt>자사 점유율</dt><dd th:text="${companyMarket.marketShare}">0%</dd></div>
@@ -1642,7 +1634,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                              data-schedule-target="notice-incident" tabindex="-1"
                              th:if="${item.key == 'core-product' and companyServiceIncident != null}">
                         <header>
-                            <div><span>OPERATIONAL RISK</span><strong>서비스 장애 대응</strong></div>
+                            <div><strong>서비스 장애 대응</strong></div>
                             <small th:classappend="${companyServiceIncident.tone}"
                                    th:text="${companyServiceIncident.status}">정상</small>
                         </header>
@@ -1683,7 +1675,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                         </form>
                     </section>
                     <section class="company-infrastructure-control" data-company-detail-section="인프라" th:if="${item.key == 'compute' and companyInfrastructure != null}">
-                        <header><div><span>CAPACITY CONTROL</span><strong>연산 인프라 운용</strong></div><small th:classappend="${companyInfrastructure.tone}" th:text="${companyInfrastructure.status}">상태</small></header>
+                        <header><div><strong>연산 인프라 운용</strong></div><small th:classappend="${companyInfrastructure.tone}" th:text="${companyInfrastructure.status}">상태</small></header>
                         <div class="company-infra-guide">
                             <p><b>외부 클라우드 vs 자체 연산망</b> · <b>외부 클라우드</b>는 초기 공사 없이 월 요금만 내고 다음 달부터 바로 용량을 바꾸는 임대 서버, <b>자체 연산망(IDC)</b>은 초기 공사비·기간이 들지만 완공 후 낮은 월 운영비로 영구 용량을 확보하는 사내 설비입니다.</p>
                             <p><b>운영팀 한도 &amp; 실제 처리한도</b> · <b>운영팀 한도</b>는 서비스운영팀 인원·조직단계가 감당 가능한 최대 이용자 수(부서 업무량 '여유'와는 별개)이며, <b>실제 처리한도</b> = <b>min(총 처리용량, 운영팀 한도)</b>로 둘 중 작은 쪽이 병목이 됩니다.</p>
@@ -1723,7 +1715,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                             </div>
                         </form>
                         <section class="company-reserve-capacity">
-                            <header><div><span>EMERGENCY CAPACITY</span><strong>30일 긴급 예비용량</strong></div><small th:text="${companyInfrastructure.reserveActive} ? '사용 중' : '구매 가능'">상태</small></header>
+                            <header><div><strong>30일 긴급 예비용량</strong></div><small th:text="${companyInfrastructure.reserveActive} ? '사용 중' : '구매 가능'">상태</small></header>
                             <dl th:if="${companyInfrastructure.reserveActive}">
                                 <div><dt>추가 용량</dt><dd th:text="${companyInfrastructure.reserveCapacity}">0</dd></div>
                                 <div><dt>남은 기간</dt><dd th:text="${companyInfrastructure.reserveRemaining}">0일</dd></div>
@@ -1753,7 +1745,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                             <div><span th:text="${companyInfrastructure.construction.paymentDue} ? '완공 대금 지급 대기' : '월 정산마다 공사 진행'">진행 상태</span><strong th:text="'잔금 ' + ${companyInfrastructure.construction.remainingPayment}">잔금</strong></div>
                         </section>
                         <section class="company-compute-next" th:if="${companyInfrastructure.nextConstruction != null}">
-                            <header><span>NEXT NETWORK</span><strong th:text="${companyInfrastructure.nextConstruction.name}">다음 연산망</strong></header>
+                            <header><strong th:text="${companyInfrastructure.nextConstruction.name}">다음 연산망</strong></header>
                             <dl>
                                 <div><dt>완공 용량</dt><dd th:text="${companyInfrastructure.nextConstruction.capacity}">0</dd></div>
                                 <div><dt>총 공사비</dt><dd th:text="${companyInfrastructure.nextConstruction.totalCost}">0원</dd></div>
@@ -1790,7 +1782,6 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
         <article class="company-panel company-operations-panel">
             <header class="company-panel-head operations-head">
                 <div>
-                    <span>OPERATIONS</span>
                     <h2>조직 및 사업 현황</h2>
                 </div>
                 <dl>
@@ -1885,7 +1876,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
         <aside class="company-panel company-secretary-panel">
             <header class="company-panel-head">
                 <div>
-                    <span>EXECUTIVE ASSISTANT · <b data-company-secretary-department>담당 부서</b></span>
+                    <span><b data-company-secretary-department>담당 부서</b></span>
                     <h2 data-company-secretary-name>담당 비서</h2>
                 </div>
                 <span class="company-preview-status">역할 연동</span>
@@ -1956,7 +1947,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                         <div><dt>현재 배치</dt><dd>대표실·총괄</dd></div>
                     </dl>
                     <div class="company-secretary-effect"><span>전사 역할 효과</span><strong th:text="${item.secretary.effect}">효과</strong></div>
-                    <div class="company-secretary-advice"><span>CURRENT ADVICE</span><p th:text="${item.secretary.advice}">조언</p></div>
+                    <div class="company-secretary-advice"><p th:text="${item.secretary.advice}">조언</p></div>
                 </div>
             </section>
 
@@ -2019,7 +2010,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                             <div><dt>현재 배치</dt><dd th:text="${item.name}">부서</dd></div>
                         </dl>
                         <div class="company-secretary-effect"><span>역할 효과</span><strong th:text="${item.secretary.effect}">효과</strong></div>
-                        <div class="company-secretary-advice"><span>CURRENT ADVICE</span><p th:text="${item.secretary.advice}">조언</p></div>
+                        <div class="company-secretary-advice"><p th:text="${item.secretary.advice}">조언</p></div>
                     </div>
                 </section>
             </th:block>
@@ -2056,7 +2047,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                             <div><dt>현재 배치</dt><dd th:text="${item.name}">부서</dd></div>
                         </dl>
                         <div class="company-secretary-effect"><span>역할 효과</span><strong th:text="${item.secretary.effect}">효과</strong></div>
-                        <div class="company-secretary-advice"><span>CURRENT ADVICE</span><p th:text="${item.secretary.advice}">조언</p></div>
+                        <div class="company-secretary-advice"><p th:text="${item.secretary.advice}">조언</p></div>
                     </div>
                 </section>
             </th:block>
@@ -2295,7 +2286,6 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
         <div class="company-desk-modal-box">
             <header class="company-desk-modal-head">
                 <div>
-                    <span>CEO COMMAND DESK</span>
                     <h3>오늘의 결재 데스크</h3>
                 </div>
                 <div class="company-agm-head-right">

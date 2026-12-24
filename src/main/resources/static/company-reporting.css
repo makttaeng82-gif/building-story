@@ -515,7 +515,7 @@
     min-width: 90px;
     min-height: 34px;
     background: var(--company-blue);
-    color: #fff;
+    color: var(--company-bg);
 }
 
 .company-command-dialog {
@@ -584,7 +584,7 @@
     height: 40px;
     border: 1px solid #8a6722;
     border-radius: 50%;
-    background: #2a210f;
+    background: var(--company-surface-3);
     color: var(--company-amber);
     font-size: 18px;
     font-weight: 900;

@@ -1,162 +1,28 @@
 ﻿/* 기업 화면 전용 배치와 색상이다. 도시·주식 화면의 규칙과 섞이지 않도록 view-company 아래에 둔다. */
 .view-company {
-    --company-bg: #0b141e;
-    --company-surface: #14202c;
-    --company-surface-2: #182634;
-    --company-surface-3: #1d2c3b;
-    --company-line: #2b3a49;
-    --company-line-soft: #22303d;
-    --company-text: #f2f6fa;
-    --company-muted: #91a1b1;
-    --company-faint: #7b8d9f;
+    --company-bg: #0a0f1a;
+    --company-surface: #101828;
+    --company-surface-2: #162033;
+    --company-surface-3: #1d2940;
+    --company-line: #2a354a;
+    --company-line-soft: #1f293b;
+    --company-text: #f4ecdc;
+    --company-muted: #aeb4c0;
+    --company-faint: #8b93a3;
     --company-blue: #3d9bff;
     --company-blue-soft: #102b45;
     --company-red: #ff5f6d;
     --company-green: #3ccb8e;
     --company-orange: #f5b84b;
     --company-amber: #f5b84b;
-    --company-surface-soft: #111c27;
+    --company-surface-soft: #0e1523;
     /* 전역 p·span·small이 쓰는 보조 글자색. 정하지 않으면 라이트용 회색이 다크 화면에 남는다. */
     --muted: var(--company-muted);
+    --blue: var(--company-blue);
     min-width: 0;
     background: var(--company-bg);
     color: var(--company-text);
     color-scheme: dark;
-    font-family: "Malgun Gothic", Arial, sans-serif;
-}
-
-.view-company .app {
-    width: 100%;
-    max-width: none;
-    padding: 0 24px 22px;
-}
-
-.view-company .topbar {
-    grid-template-columns: 260px minmax(0, 1fr);
-    min-height: 76px;
-    margin: 0 -24px;
-    padding: 10px 24px;
-    border-bottom: 1px solid var(--company-line-soft);
-    background: #101b27;
-}
-
-.view-company .brand h1,
-.view-company .brand p,
-.view-company .status-card strong,
-.view-company .status-subline b {
-    color: var(--company-text);
-}
-
-.view-company .brand p,
-.view-company .status-card span,
-.view-company .status-subline,
-.view-company .date-card small {
-    color: var(--company-muted);
-}
-
-.view-company .logo {
-    border-radius: 6px;
-    background: var(--company-blue);
-    box-shadow: none;
-}
-
-.view-company .status-grid {
-    grid-template-columns: repeat(6, minmax(118px, 1fr));
-    gap: 6px;
-}
-
-.view-company .status-card {
-    min-height: 54px;
-    padding: 7px 9px;
-    border: 1px solid var(--company-line);
-    border-radius: 5px;
-    background: var(--company-surface-2);
-    box-shadow: none;
-}
-
-.view-company .status-card span,
-.view-company .status-subline,
-.view-company .date-card small {
-    font-size: 10px;
-}
-
-.view-company .status-card strong {
-    margin-top: 2px;
-    font-size: 12px;
-}
-
-.view-company .status-subline {
-    margin-top: 3px;
-}
-
-.view-company .status-subline.good-text {
-    color: var(--company-green);
-}
-
-.view-company .date-card strong {
-    color: var(--company-blue);
-}
-
-.view-company .tick-progress {
-    height: 4px;
-    margin-top: 5px;
-    background: var(--company-line);
-}
-
-.view-company .tick-progress span {
-    background: var(--company-blue);
-}
-
-.view-company .city-tabs {
-    align-items: center;
-    min-height: 54px;
-    margin: 0 -24px 12px;
-    padding: 9px 24px;
-    border-bottom: 1px solid var(--company-line-soft);
-    background: var(--company-bg);
-}
-
-.view-company .city-tabs > * {
-    flex-shrink: 0;
-}
-
-.view-company .city-tabs button,
-.view-company .info-tab {
-    min-width: 74px;
-    min-height: 36px;
-    padding: 0 12px;
-    border: 1px solid var(--company-line);
-    border-radius: 5px;
-    background: var(--company-surface-2);
-    color: var(--company-muted);
-    box-shadow: none;
-}
-
-.view-company .city-tabs .active,
-.view-company .info-tab.active {
-    border-color: var(--company-blue);
-    background: var(--company-blue-soft);
-    color: var(--company-blue);
-}
-
-.view-company .city-tabs .locked {
-    border-color: var(--company-line);
-    background: var(--company-surface-3);
-    color: var(--company-faint);
-}
-
-.view-company .city-tabs .locked span {
-    color: inherit;
-}
-
-.view-company .tab-pause-button {
-    border-color: var(--company-green);
-    color: var(--company-green);
-}
-
-.view-company.game-paused .tab-pause-button {
-    border-color: var(--company-orange);
-    color: var(--company-orange);
 }
 
 .company-dashboard {
@@ -580,7 +446,6 @@
     border-right: 1px solid var(--company-line);
 }
 
-.company-eyebrow,
 .company-panel-head > div > span,
 .company-secretary-advice > span {
     color: var(--company-blue);
@@ -2736,31 +2601,23 @@
 }
 
 html[data-company-theme="light"] .view-company {
-    --company-bg: #eef7fb;
-    --company-surface: #ffffff;
-    --company-surface-2: #f5f9fc;
-    --company-surface-3: #eaf2f7;
-    --company-line: #cfdce6;
-    --company-line-soft: #e1eaf0;
-    --company-text: #15212c;
-    --company-muted: #566878;
-    --company-faint: #5f7182;
+    --company-bg: #f4efe6;
+    --company-surface: #fffdf9;
+    --company-surface-2: #f8f3ea;
+    --company-surface-3: #efe8da;
+    --company-line: #d9d0bf;
+    --company-line-soft: #e8e0d2;
+    --company-text: #1b2130;
+    --company-muted: #565c69;
+    --company-faint: #666b76;
     --company-blue: #1f63c4;
     --company-blue-soft: #e8f3ff;
     --company-red: #c23b34;
     --company-green: #1a7349;
     --company-orange: #8f5b08;
     --company-amber: #8f5b08;
-    --company-surface-soft: #f5f9fc;
+    --company-surface-soft: #f8f3ea;
     color-scheme: light;
-}
-
-html[data-company-theme="light"] .view-company .app {
-    background: var(--company-bg);
-}
-
-html[data-company-theme="light"] .view-company .topbar {
-    background: #f7fbfd;
 }
 
 html[data-company-theme="light"] .view-company .company-foundation-fields input,
@@ -6385,13 +6242,6 @@ html[data-company-theme="light"] .view-company textarea:disabled {
 }
 
 @media (max-width: 1180px) {
-    .view-company .topbar {
-        grid-template-columns: 1fr;
-    }
-
-    .view-company .status-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
 
     .company-summary-band,
     .company-preparation-grid,
@@ -6425,26 +6275,9 @@ html[data-company-theme="light"] .view-company textarea:disabled {
 }
 
 @media (max-width: 768px) {
-    .view-company .app {
-        padding: 0 12px 18px;
-        overflow-x: clip;
-    }
 
-    .view-company .topbar {
-        margin: 0 -12px;
-        padding: 10px 12px;
-    }
-
-    .view-company .status-grid,
     .company-summary-metrics {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .view-company .city-tabs {
-        margin: 0 -12px 12px;
-        padding: 8px 12px;
-        overflow-x: auto;
-        max-width: calc(100% + 24px);
     }
 
     .company-growth-progress,

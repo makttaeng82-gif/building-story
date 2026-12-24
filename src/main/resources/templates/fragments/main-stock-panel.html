@@ -101,7 +101,7 @@
                 <section class="stock-company-insight" aria-label="기업 상세 정보">
                     <div class="stock-company-overview-block">
                         <button type="button" class="company-activity-open" data-company-activity-open>기업 정보</button>
-                        <header><span>COMPANY</span><h3>기업 개요</h3></header>
+                        <header><h3>기업 개요</h3></header>
                         <dl class="stock-company-profile-grid">
                             <div><dt>대표</dt><dd th:text="${quote.companyDetail().chiefExecutive()}">대표자</dd></div>
                             <div><dt>설립</dt><dd th:text="${quote.companyDetail().foundedText()}">0년차</dd></div>
@@ -124,7 +124,6 @@
 
                     <div class="stock-quarter-history-block">
                         <header>
-                            <span>EARNINGS</span>
                             <div class="stock-quarter-heading">
                                 <h3>최근 4분기</h3>
                                 <small data-price-field="earnings-date" th:text="${quote.nextEarningsText()}">실적 발표 D-90</small>
@@ -171,7 +170,7 @@
 
                     <div class="stock-company-finance-block">
                         <header>
-                            <div><span>FINANCIALS</span><h3>재무·가치평가</h3></div>
+                            <div><h3>재무·가치평가</h3></div>
                             <em th:class="${quote.companyDetail().financialHealthDirection()}"
                                 th:text="${quote.companyDetail().financialHealthText()}">안정</em>
                         </header>
@@ -399,7 +398,7 @@
 
     <dialog th:fragment="newsDialog" class="stock-news-dialog" data-stock-news-dialog>
         <div class="stock-news-dialog-head">
-            <div><span>MARKET NEWS</span><h2 data-stock-news-heading>뉴스 상세</h2></div>
+            <div><h2 data-stock-news-heading>뉴스 상세</h2></div>
             <div class="stock-news-dialog-actions"><span>Ⅱ 일시정지</span><button class="stock-dialog-close" type="button" data-stock-news-close aria-label="닫기">×</button></div>
         </div>
         <ul class="stock-news-detail stock-chart-news-list" data-stock-chart-news-list hidden></ul>
@@ -431,7 +430,7 @@
 
     <dialog class="stock-account-dialog" data-stock-account-dialog>
         <div class="stock-account-dialog-head">
-            <div><span>SECURITIES ACCOUNT</span><h2>증권계좌 입출금</h2></div>
+            <div><h2>증권계좌 입출금</h2></div>
             <button class="stock-dialog-close" type="button" data-stock-account-close aria-label="닫기">×</button>
         </div>
         <div class="stock-account-pause-notice"><strong>Ⅱ</strong><span>입출금 창을 닫을 때까지 게임 시간이 정지됩니다.</span></div>
@@ -475,7 +474,7 @@
             th:attr="data-ipo-stock-key=${activeNpcIpo.stockKey()},data-offer-price=${activeNpcIpo.offerPrice()},
                      data-allocation-percent=${activeNpcIpo.expectedAllocationPercent()},data-subscription-fee=${activeNpcIpo.subscriptionFee()}">
         <div class="stock-ipo-dialog-head">
-            <div><span>PUBLIC OFFERING</span><h2>공모주 청약</h2></div>
+            <div><h2>공모주 청약</h2></div>
             <div class="stock-ipo-dialog-actions"><span>Ⅱ 일시정지</span><button class="stock-dialog-close" type="button" data-stock-ipo-close aria-label="닫기">×</button></div>
         </div>
         <div class="stock-ipo-company-head">
@@ -494,7 +493,7 @@
             <div><span>순이익</span><strong th:text="${activeNpcIpo.netIncomeText()}">0원</strong></div>
         </div>
         <section class="stock-ipo-decision-data">
-            <header><span>INVESTMENT CHECK</span><h3>청약 판단 지표</h3></header>
+            <header><h3>청약 판단 지표</h3></header>
             <dl>
                 <div><dt>매출 성장률</dt><dd th:text="${activeNpcIpo.revenueGrowthText()}">+0.0%</dd></div>
                 <div><dt>영업이익률</dt><dd th:text="${activeNpcIpo.operatingMarginText()}">0.0%</dd></div>
@@ -504,7 +503,7 @@
             </dl>
         </section>
         <section class="stock-ipo-quarter-section">
-            <header><span>EARNINGS TREND</span><h3>최근 4개 분기</h3></header>
+            <header><h3>최근 4개 분기</h3></header>
             <div class="stock-ipo-quarter-head"><span>분기</span><span>매출</span><span>영업이익</span><span>순이익</span><span>성장률</span></div>
             <div class="stock-ipo-quarter-row" th:each="quarter : ${activeNpcIpo.recentQuarters()}">
                 <strong th:text="${quarter.periodText()}">1년 1분기</strong>
@@ -548,7 +547,7 @@
 <aside th:fragment="stockSidePanel" class="stock-record-panel">
     <section class="stock-holding-summary">
         <div class="stock-panel-heading">
-            <div><span>MY PORTFOLIO</span><h2>투자현황</h2></div>
+            <div><h2>투자현황</h2></div>
             <div class="stock-portfolio-actions">
                 <button class="stock-performance-open" type="button" data-stock-performance-open
                         aria-haspopup="dialog" aria-controls="stock-performance-dialog">투자 성과</button>
@@ -767,7 +766,6 @@
                 체결 예상가·거래 후 주가·예상 수익률은 현재 입력 수량과 현재 유동성 기준 예상치이며, 실제 체결가와 다를 수 있습니다.
             </p>
             <section class="stock-owner-company-action" th:if="${stock.key() == 'player-company'}">
-                <span>FOUNDER POSITION</span>
                 <strong>창업자 지분은 기업 경영에서 관리합니다.</strong>
                 <dl>
                     <div><dt>상장일</dt><dd th:text="${quote.listingDateText}">1월 1일</dd></div>
@@ -851,7 +849,6 @@
             data-stock-performance-dialog aria-labelledby="stock-performance-title">
         <div class="stock-news-dialog-head">
             <div>
-                <span>INVESTMENT PERFORMANCE</span>
                 <h2 id="stock-performance-title">투자 성과 분석</h2>
             </div>
             <form method="dialog"><button class="stock-dialog-close" type="submit" aria-label="닫기">×</button></form>

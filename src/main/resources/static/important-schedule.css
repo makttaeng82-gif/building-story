@@ -1,6 +1,6 @@
 .important-schedule {
     --schedule-surface: var(--company-surface, var(--stock-surface, var(--panel)));
-    --schedule-tint: var(--company-surface-2, var(--stock-surface-2, #f2f7fb));
+    --schedule-tint: var(--company-surface-2, var(--stock-surface-2, var(--city-soft)));
     --schedule-text: var(--company-text, var(--stock-text, var(--ink)));
     --schedule-muted: var(--company-muted, var(--stock-muted, var(--muted)));
     --schedule-line: var(--company-line, var(--stock-line, var(--line)));
@@ -18,11 +18,6 @@
 }
 
 html[data-city-theme="dark"] .view-city .important-schedule {
-    --schedule-surface: var(--city-surface, #1c1d22);
-    --schedule-tint: var(--city-surface-2, #25272e);
-    --schedule-text: var(--city-text, #f1f5f9);
-    --schedule-muted: var(--city-muted, #9aa4b2);
-    --schedule-line: var(--city-line, rgba(255, 255, 255, 0.12));
     --schedule-blue: #79b9ff;
     --schedule-amber: #ffc977;
     --schedule-red: #ff8b9b;

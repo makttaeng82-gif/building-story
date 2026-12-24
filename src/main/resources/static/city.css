@@ -1,14 +1,14 @@
 .view-city {
-    --bg: #f1f2f3;
-    --panel: #fff;
-    --ink: #222326;
-    --muted: #606168;
-    --line: #dadbde;
+    --bg: #f4efe6;
+    --panel: #fffdf9;
+    --ink: #1b2130;
+    --muted: #565c69;
+    --line: #d9d0bf;
     --blue: #825315;
     --green: #216d4c;
     --red: #a53b42;
-    --city-soft: #f6f6f7;
-    --city-tint: #f8f2e8;
+    --city-soft: #f8f3ea;
+    --city-tint: #f5e9d2;
     --city-accent-line: #c6a875;
     --city-radius: 8px;
     --city-warning: #8c5118;
@@ -18,109 +18,28 @@
 
 [data-city-theme="dark"] .view-city {
     color-scheme: dark;
-    --bg: #141415;
-    --panel: #1b1b1d;
-    --ink: #eeedef;
-    --muted: #b5b4ba;
-    --line: #38383d;
-    --blue: #e3b971;
+    --bg: #0a0f1a;
+    --panel: #101828;
+    --ink: #f4ecdc;
+    --muted: #aeb4c0;
+    --line: #2a354a;
+    --blue: #e2b766;
     --green: #91c8a5;
     --red: #f3a1a0;
-    --city-soft: #232325;
-    --city-tint: #30291f;
+    --city-soft: #162033;
+    --city-tint: #2b2519;
     --city-accent-line: #7c613c;
     --city-warning: #edc386;
     --shadow: none;
-}
-
-.view-city :is(.topbar, .city-tabs) {
-    background: var(--panel);
-    border-color: var(--line);
-}
-.view-city .topbar {
-    border-radius: 14px;
-    padding: 12px 20px;
-    border: 1px solid var(--line);
-    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
-}
-[data-city-theme="dark"] .view-city .topbar {
-    background: linear-gradient(180deg, #1f1e21 0%, #18181a 100%);
-    border-color: #2f2d32;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-}
-.view-city .topbar .status-grid {
-    gap: 0;
-}
-.view-city .topbar .status-card {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    padding: 4px 16px;
-}
-.view-city .topbar .status-card + .status-card {
-    border-left: 1px solid var(--line);
-}
-.view-city .topbar .status-card > span {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.01em;
-    color: var(--muted);
-}
-.view-city .topbar .status-card > strong {
-    font-size: 17px;
-    font-weight: 850;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-}
-.view-city .topbar .date-card > strong {
-    color: var(--blue);
-}
-.view-city .city-tabs {
-    border-radius: 12px;
-}
-.view-city .workspace-brand {
-    --brand-soft: var(--panel);
-    --brand-accent: var(--blue);
-    border-color: transparent;
 }
 .view-city :is(.status-card, .panel, .city-panel) {
     border-radius: var(--city-radius);
     background: var(--panel);
 }
-.view-city .app .workspace-nav :is(.workspace-destinations, .workspace-controls) :is(button, .info-tab):not(.tab-pause-button),
 .view-city button.secondary {
     color: var(--ink);
     background: var(--city-soft);
     border-color: var(--line);
-}
-.view-city .app .workspace-nav .workspace-destinations button[aria-current="page"] {
-    color: var(--blue);
-    background: var(--city-tint);
-    border-color: var(--city-accent-line);
-}
-.view-city .app .workspace-nav .workspace-controls .game-speed-switch button.active {
-    border-color: var(--city-accent-line);
-    background: var(--city-tint);
-    color: var(--blue);
-    box-shadow: none;
-}
-.view-city .app .workspace-nav .workspace-controls .game-speed-switch button[data-game-speed="2"].active {
-    border-color: var(--blue);
-    background: var(--blue);
-    color: #ffffff;
-    box-shadow: 0 2px 8px rgba(130, 83, 21, 0.28);
-}
-[data-city-theme="dark"] .view-city .app .workspace-nav .workspace-controls .game-speed-switch button[data-game-speed="2"].active {
-    color: #141415;
-    box-shadow: 0 2px 10px rgba(227, 185, 113, 0.28);
-}
-.view-city .workspace-destinations button[aria-current="page"] > span:first-child { color: inherit; }
-.view-city .app .workspace-nav .tab-pause-button {
-    background: var(--city-tint);
-    color: var(--blue);
-    border-color: var(--city-accent-line);
-    box-shadow: none;
 }
 .view-city :is(button, summary, input, a, [role="button"]):focus-visible {
     outline: 2px solid var(--blue);
@@ -139,62 +58,11 @@
 .view-city :is(.tick-progress, .refresh-progress, .skill-meter) { background: var(--line); }
 .view-city :is(.tick-progress, .refresh-progress, .skill-meter, .secretary-exp-card.affinity .skill-meter) span { background: var(--blue); }
 .view-city .beginner-guide-steps { border-color: var(--line); }
-.view-city .layout { align-items: stretch; }
-.view-city .city-panel {
-    display: flex;
-    flex-direction: column;
-}
-.view-city .city-hero-header {
-    position: relative;
-    overflow: hidden;
-    border-radius: var(--city-radius) var(--city-radius) 0 0;
-    min-height: 112px;
-    padding: 18px 20px;
-    background-size: cover;
-    background-position: center 42%;
-    background-repeat: no-repeat;
-    color: #ffffff;
-    margin-bottom: 12px;
-}
-.view-city .city-hero-header::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, rgba(12, 14, 19, 0.9) 0%, rgba(12, 14, 19, 0.64) 55%, rgba(12, 14, 19, 0.42) 100%);
-    pointer-events: none;
-    z-index: 1;
-}
-.view-city .city-hero-header.hero-news-rise::before {
-    background: linear-gradient(90deg, rgba(24, 12, 14, 0.9) 0%, rgba(72, 22, 20, 0.58) 55%, rgba(185, 52, 40, 0.34) 100%);
-}
-.view-city .city-hero-header.hero-news-fall::before {
-    background: linear-gradient(90deg, rgba(11, 16, 26, 0.9) 0%, rgba(20, 42, 78, 0.58) 55%, rgba(37, 99, 235, 0.3) 100%);
-}
-.view-city .city-season-canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 2;
-}
-.view-city .city-hero-header > :not(.city-season-canvas) {
-    position: relative;
-    z-index: 3;
-}
-
-.view-city .season-backdrop-canvas {
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    pointer-events: none;
-    z-index: 0;
-}
-.view-city .app {
-    position: relative;
-    z-index: 1;
-}
+.view-city :is(.drawer-thumb-box, .drawer-metrics .drawer-metric-card, .drawer-records-list li) { border-color: var(--line); background: var(--city-soft); }
+.view-city .drawer-metrics dd.money-in { color: var(--green); }
+.view-city .drawer-metrics dd.money-out { color: var(--red); }
+.view-city .specialized-mult-pill { color: var(--green); }
+.view-city .overview-city-tag { background: var(--city-tint); color: var(--blue); }
 
 .view-city .status-card.cash-card-relative {
     position: relative;
@@ -272,47 +140,13 @@
 .view-city .market-card.high {
     border-top: 2px solid var(--red);
 }
-.view-city .skyline .building-slot.needs-repair {
-    border-color: rgba(217, 56, 41, 0.65);
-    animation: repairCardBreath 2.4s ease-in-out infinite;
-}
 @keyframes repairCardBreath {
     0%, 100% { box-shadow: 0 0 0 0 rgba(217, 56, 41, 0.16); }
     50% { box-shadow: 0 0 0 4px rgba(217, 56, 41, 0.24); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .view-city .skyline .building-slot.needs-repair { animation: none; }
     .view-city .cash-delta-float { animation: none; }
 }
-.view-city .city-hero-header h2 {
-    color: #ffffff;
-    font-size: 25px;
-    letter-spacing: -0.02em;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.48);
-}
-.view-city .city-hero-header p,
-.view-city .city-hero-header p.city-secondary-indicators,
-.view-city .city-hero-header span {
-    color: rgba(255, 250, 240, 0.94);
-    font-weight: 600;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
-}
-.view-city .city-hero-header .buildings-overview-open {
-    background: rgba(20, 20, 22, 0.62);
-    color: #f8f4ed;
-    border-color: rgba(227, 185, 113, 0.55);
-    backdrop-filter: blur(6px);
-}
-.view-city .city-hero-header .buildings-overview-open:hover {
-    background: rgba(20, 20, 22, 0.84);
-    border-color: #e3b971;
-}
-.view-city .city-hero-cheongju { background-image: url("/assets/cities/banners/cheongju.jpg?v=1"); }
-.view-city .city-hero-sejong { background-image: url("/assets/cities/banners/sejong.jpg?v=1"); }
-.view-city .city-hero-daejeon { background-image: url("/assets/cities/banners/daejeon.jpg?v=1"); }
-.view-city .city-hero-busan { background-image: url("/assets/cities/banners/busan.jpg?v=1"); }
-.view-city .city-hero-incheon { background-image: url("/assets/cities/banners/incheon.jpg?v=1"); }
-.view-city .city-hero-seoul { background-image: url("/assets/cities/banners/seoul.jpg?v=1"); }
 
 .view-city :is(.city-summary, .city-loan-stats) {
     display: grid;
@@ -329,11 +163,6 @@
     min-width: 0;
 }
 .view-city :is(.city-summary, .city-loan-stats) > div + div { border-inline-start: 1px solid var(--line); }
-.view-city .city-summary {
-    margin-inline: 16px;
-    border: 1px solid var(--line);
-    border-radius: var(--city-radius);
-}
 .view-city :is(.city-summary, .city-loan-stats, .city-loan-highlight) dt {
     color: var(--muted);
     font-size: 12px;
@@ -346,9 +175,7 @@
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
-.view-city .city-summary .city-needs-action { color: var(--city-warning); }
 .view-city .city-secondary-indicators { color: var(--muted); }
-.view-city .city-hero-header .city-secondary-indicators { color: rgba(255, 250, 240, 0.94); }
 .view-city .secretary-focus {
     align-content: start;
 }
@@ -358,37 +185,11 @@
 .view-city .secretary-panel-actions button {
     min-height: 40px;
 }
-.view-city .skyline {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
-    gap: 10px;
-    min-height: 0;
-    padding: 12px 16px 16px;
-    background: none;
-    isolation: isolate;
-}
-.view-city .skyline:has(.building-inline-drawer:not([hidden])) {
-    /* Raise the entire stacking context above the market card overlays. */
-    z-index: 6;
-}
-.view-city .skyline :is(.sun, .cloud) { display: none; }
-.view-city .skyline .building-slot,
 .view-city .market-card {
     border-radius: var(--city-radius);
     border: 1px solid var(--line);
     background: var(--city-soft);
     transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
-}
-.view-city .skyline .building-slot.owned:hover {
-    border-color: #b47d2a;
-    background: #fbf6ec;
-    box-shadow: 0 8px 22px rgba(130, 83, 21, 0.14), 0 0 0 1px rgba(180, 125, 42, 0.22);
-    transform: translateY(-2px);
-}
-[data-city-theme="dark"] .view-city .skyline .building-slot.owned:hover {
-    border-color: var(--city-accent-line);
-    background: #272522;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 .view-city .market-card:hover {
     border-color: #b47d2a;
@@ -399,72 +200,6 @@
     border-color: var(--city-accent-line);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
 }
-.view-city .skyline .building-slot {
-    min-height: 204px;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-}
-.view-city .skyline .building-slot :is(.sale-lock-badge, .protection, .repair) {
-    z-index: 4;
-}
-[data-city-theme="dark"] .view-city .skyline .building-slot :is(.sale-lock-badge, .protection) {
-    background: rgba(15, 23, 42, 0.94);
-    border: 1px solid rgba(227, 185, 113, 0.55);
-    color: #f8f4ed;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-}
-.view-city .skyline .building-slot.empty {
-    align-content: center;
-    min-height: 204px;
-    border-style: dashed;
-    border-color: var(--line);
-    background:
-        radial-gradient(circle at 50% 42%, rgba(198, 168, 117, 0.08), transparent 68%),
-        var(--panel);
-    box-shadow: none;
-}
-.view-city .skyline .building-slot.empty:hover {
-    border-color: #b47d2a;
-    background:
-        radial-gradient(circle at 50% 42%, rgba(180, 125, 42, 0.16), transparent 72%),
-        #fbf7ef;
-    box-shadow: 0 6px 18px rgba(130, 83, 21, 0.11);
-    transform: translateY(-1px);
-}
-.view-city .skyline .building-slot.empty:hover .empty-plus {
-    background: #f5e6cc;
-    border-color: #b47d2a;
-    color: #825315;
-}
-[data-city-theme="dark"] .view-city .skyline .building-slot.empty:hover {
-    border-color: var(--city-accent-line);
-    background:
-        radial-gradient(circle at 50% 42%, rgba(227, 185, 113, 0.16), transparent 72%),
-        var(--panel);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-}
-[data-city-theme="dark"] .view-city .skyline .building-slot.empty:hover .empty-plus {
-    background: var(--city-tint);
-    border-color: var(--city-accent-line);
-    color: var(--blue);
-}
-.view-city .skyline .building-slot.selected {
-    border-color: var(--city-accent-line);
-    background: var(--city-tint);
-    box-shadow: 0 4px 14px rgba(130, 83, 21, 0.12);
-}
-.view-city .skyline .empty-plus {
-    width: 34px;
-    height: 34px;
-    border-radius: 999px;
-    background: var(--city-soft);
-    border: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 20px;
-    line-height: 1;
-}
-.view-city .skyline .empty strong { margin-top: 4px; }
-.view-city .slot-profit { background: var(--panel); }
-.view-city .slot-toggle-hint { color: var(--blue); }
 .view-city .building-inline-drawer {
     border-color: var(--city-accent-line);
     border-radius: var(--city-radius);
@@ -517,6 +252,8 @@
     font-size: 11px;
 }
 .view-city .market-loan-summary > div {
+    padding: 0;
+    border: 0;
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -533,7 +270,12 @@
 .view-city .market-loan-shortage {
     display: grid;
     gap: 3px;
+    border-radius: 4px;
+    background: var(--city-soft);
+    color: var(--red);
 }
+.view-city .market-loan-shortage dt { color: inherit; }
+.view-city .market-loan-shortage > div { padding: 0; border: 0; }
 .view-city .market-loan-shortage > div {
     display: flex;
     justify-content: space-between;
@@ -630,6 +372,8 @@
     font-variant-numeric: tabular-nums;
 }
 .view-city .city-loan-stats { margin: 4px 0 10px; background: transparent; }
+.view-city .city-loan-stats > div { display: block; padding-block: 4px; }
+.view-city .city-loan-stats > div:first-child { padding-inline-start: 0; }
 .view-city .city-empty { margin: 0; padding: 8px 0 0; color: var(--muted); font-size: 13px; }
 .view-city .city-info-grid summary {
     min-height: 42px;
@@ -744,11 +488,9 @@
     --flow-amber: var(--city-warning);
 }
 [data-city-theme="dark"] .view-city :is(
-    .refresh-progress-card,
     .drawer-thumb-box, .drawer-metric-card, .drawer-records-list li, .drawer-records-empty,
     .secretary-visual, .secretary-empty, .ability-list li,
-    .property-management-profile, .property-management-summary > div,
-    .property-management-city-list, .beginner-guide-bar, .event-modal, .shop-confirm-modal,
+    .beginner-guide-bar, .event-modal, .shop-confirm-modal,
     .ability-modal, .secretary-modal, .image-modal, .beginner-guide-actions .beginner-guide-dismiss,
     .beginner-guide-steps li, .beginner-guide-steps li:not(.current, .done) .step-index
 ) {
@@ -774,6 +516,7 @@
 [data-city-theme="dark"] .view-city .property-management-city-list .badge.active {
     border-color: var(--green);
 }
+[data-city-theme="dark"] .view-city .loan-type-badge { background: var(--line); color: var(--ink); }
 [data-city-theme="dark"] .view-city .market-valuation-hint:not(.over) { color: var(--green); }
 [data-city-theme="dark"] .view-city .market-valuation-hint.over { color: var(--red); }
 [data-city-theme="dark"] .view-city :is(.badge:not(.good, .danger, .active, .suspended), .beginner-guide-badge) {
@@ -781,19 +524,16 @@
     color: var(--blue);
 }
 [data-city-theme="dark"] .view-city :is(.badge.good, .badge.danger, .property-management-city-list .badge.active, .property-management-city-list .badge.suspended) {
-    background: var(--panel);
+    background: var(--city-soft);
 }
 [data-city-theme="dark"] .view-city :is(.badge.good, .property-management-city-list .badge.active) { color: var(--green); }
 [data-city-theme="dark"] .view-city :is(.badge.danger, .property-management-city-list .badge.suspended) { color: var(--red); }
 [data-city-theme="dark"] .view-city :is(.beginner-guide-steps li.current, .beginner-guide-steps li.done) { background: var(--city-tint); }
 [data-city-theme="dark"] .view-city :is(.beginner-guide-steps li.current .step-index, .beginner-guide-steps li.done .step-index) { color: var(--bg); }
-[data-city-theme="dark"] .view-city :is(.buy-actions button:not(.secondary), .beginner-guide-primary, .secretary-panel-actions button:not(.secondary), .danger-button):not(:disabled) {
+[data-city-theme="dark"] .view-city :is(.buy-actions button:not(.secondary), .beginner-guide-primary, .secretary-panel-actions button:not(.secondary)):not(:disabled) {
     color: var(--bg);
 }
 [data-city-theme="dark"] .view-city .beginner-guide-dialog [data-guide-close] { color: var(--bg); }
-[data-city-theme="dark"] .view-city :is(.property-management-city-list article.current, .building-slot.selected) {
-    background: var(--city-tint);
-}
 [data-city-theme="dark"] .view-city .property-management-profile :is(strong, h3, h4, p, span) {
     color: var(--ink);
 }
@@ -808,64 +548,41 @@
 
 /* 도시 하단 운영 도크 (매물 시장 / 은행·기록 / 평판·상점 3탭 통합) */
 .view-city .city-ops-dock {
-    margin-top: 16px;
+    margin-top: 32px;
 }
 .view-city .city-ops-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 12px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--line);
 }
 .view-city .city-ops-tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--panel);
+    display: flex;
+    gap: 26px;
 }
 .view-city .city-ops-tab {
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 0 15px;
-    border: 1px solid transparent;
-    border-radius: 7px;
-    background: transparent;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 0;
+    background: none;
     color: var(--muted);
-    font-size: 13px;
-    font-weight: 800;
-    box-shadow: none;
-    cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    font-size: 17px;
+    font-weight: 550;
 }
 .view-city .city-ops-tab:hover:not(.active) {
-    background: var(--city-soft);
     color: var(--ink);
 }
 .view-city .city-ops-tab.active {
-    border-color: var(--city-accent-line);
-    background: var(--city-tint);
-    color: var(--blue);
+    color: var(--ink);
+    font-weight: 650;
+    box-shadow: inset 0 -2px var(--shell-gold);
 }
 .view-city .ops-tab-badge {
-    display: inline-flex;
-    align-items: center;
-    min-height: 18px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--city-soft);
     color: var(--muted);
-    font-size: 10px;
-    font-weight: 800;
-}
-.view-city .city-ops-tab.active .ops-tab-badge {
-    background: var(--panel);
-    color: var(--blue);
+    font-size: 13px;
+    font-weight: 450;
 }
 .view-city .city-ops-pane[hidden] {
     display: none;
@@ -922,42 +639,36 @@
     .view-city .city-info-grid .shop-split-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
-    .view-city .skyline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .view-city .city-info-grid .donation-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .view-city .city-shop-item { grid-template-columns: 44px minmax(0, 1fr) minmax(78px, auto); }
     .view-city .city-shop-action strong { overflow-wrap: anywhere; }
 }
 
+@media (max-width: 760px) {
+    .view-city .ops-tab-badge { display: none; }
+    .view-city .city-loan-stats { grid-template-columns: minmax(0, 1fr); }
+    .view-city .city-loan-stats > div { padding-inline: 0; }
+    .view-city .city-loan-stats > div + div { border: 0; }
+}
+
+/* 하단 운영 칸: 바깥 상자를 없애고 카드만 남긴다 */
+.view-city .city-ops-pane .panel { border: 0; box-shadow: none; }
+.view-city .city-ops-pane .market-panel { padding: 0; background: none; }
+.view-city .market-panel > .section-head { padding: 0 0 16px; }
+.view-city .market-panel > .section-head p { margin-top: 2px; font-size: 14px; }
+.view-city .market-panel .refresh-progress-card { min-width: 180px; padding: 0; border: 0; background: none; }
+.view-city .market-panel .refresh-progress { height: 3px; }
+.view-city .market-list { gap: 20px; }
+.view-city .market-card { padding: 12px 12px 16px; border-color: transparent; background: var(--panel); }
+.view-city .market-card > .badge { justify-self: start; min-height: 24px; border-radius: 4px; }
+.view-city .market-card h3 { font-size: 17px; font-weight: 650; }
+.view-city .market-card > :is(p, small) { font-size: 13px; }
+.view-city .market-card :is(.market-loan-summary, .market-purchase-preview dt) { font-size: 12px; }
+.view-city .market-card .market-purchase-preview dd { font-size: 13px; font-weight: 600; }
+.view-city .market-card .market-purchase-preview { padding: 6px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.view-city .market-card .market-purchase-note { font-size: 12px; }
+
 /* Phase 1: 폭등/폭락 히어로 배너 강조 + 급매(85%)/과열(115%) 카드 강조 */
-.city-hero-title-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-.city-hero-news-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 10px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 900;
-    letter-spacing: 0.02em;
-    color: #ffffff;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-}
-.city-hero-news-pill.rise {
-    background: linear-gradient(135deg, #ef4444, #b91c1c);
-}
-.city-hero-news-pill.fall {
-    background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-}
-.city-hero-header.hero-news-rise {
-    box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.72), 0 8px 24px rgba(239, 68, 68, 0.18);
-}
-.city-hero-header.hero-news-fall {
-    box-shadow: inset 0 0 0 2px rgba(59, 130, 246, 0.72), 0 8px 24px rgba(59, 130, 246, 0.18);
-}
 .market-card.bargain {
     border-color: #10b981 !important;
     box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35), 0 8px 22px rgba(16, 185, 129, 0.14);
@@ -1086,32 +797,9 @@
 }
 
 /* Phase 2: 건물 카드 퇴거예고/리모델링 배지 + 상세 드로어 운영 전략 패널 */
-.moveout-notice-badge {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 4;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #ef4444, #b91c1c);
-    color: #ffffff;
-    font-size: 10.5px;
-    font-weight: 900;
-    box-shadow: 0 2px 8px rgba(220, 38, 38, 0.45);
-}
-.remodel-level-badge {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 4;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #d8a64c, #a67120);
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 900;
-    box-shadow: 0 2px 6px rgba(166, 113, 32, 0.4);
-}
+.view-city .drawer-badge { border-radius: 4px; font-weight: 600; }
+[data-city-theme="dark"] .view-city .drawer-badge:is(.owned, .tenant, .protect, .locked) { background: #1d2940; color: #dfe3ea; }
+[data-city-theme="dark"] .view-city .drawer-badge:is(.tenant.vacant, .repair) { background: #3a2028; color: #ff9d94; }
 .drawer-badge.long-term { background: rgba(16, 185, 129, 0.16); color: #047857; }
 .drawer-badge.remodel { background: rgba(216, 166, 76, 0.2); color: #9a691c; }
 .drawer-badge.aging { background: rgba(245, 158, 11, 0.16); color: #b45309; }
@@ -1173,9 +861,9 @@
     border-color: #c28e3a;
 }
 .rent-pill-btn.active {
-    border-color: #b57e27;
-    background: linear-gradient(135deg, #d8a64c, #b57e27);
-    color: #ffffff;
+    border-color: var(--shell-gold);
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
     opacity: 1;
 }
 .drawer-ops-grid {
@@ -1236,15 +924,15 @@
     cursor: pointer;
 }
 .ops-toggle-btn.active {
-    border-color: #3b82f6;
-    background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-    color: #ffffff;
+    border-color: var(--shell-gold);
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
     opacity: 1;
 }
 .ops-remodel-btn:not(:disabled) {
-    border-color: #b57e27;
-    background: linear-gradient(135deg, #d8a64c, #b57e27);
-    color: #ffffff;
+    border-color: var(--shell-gold);
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
 }
 @media (max-width: 720px) {
     .rent-adjust-pills { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -1252,54 +940,10 @@
 }
 
 /* Phase 2 보완 패치: 월세 2단계 미리보기+적용 · 카드 월세 배지(정보 펼치기 우측) · 재건축 배지 · 노후도 게이지 */
-.slot-footer-row {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-.rent-adjust-card-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px 7px;
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 900;
-    line-height: 1.4;
-    color: #ffffff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-}
-.recon-card-badge {
-    position: absolute;
-    bottom: 92px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 4;
-    white-space: nowrap;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 900;
-    color: #ffffff;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-}
-.recon-card-badge.positive {
-    background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-}
-.recon-card-badge.negative {
-    background: linear-gradient(135deg, #64748b, #334155);
-}
 .drawer-badge.recon.positive { background: rgba(139, 92, 246, 0.18); color: #6d28d9; }
 .drawer-badge.recon.negative { background: rgba(239, 68, 68, 0.16); color: #b91c1c; }
 [data-city-theme="dark"] .drawer-badge.recon.positive { background: rgba(139, 92, 246, 0.26); color: #c4b5fd; }
 [data-city-theme="dark"] .drawer-badge.recon.negative { background: rgba(239, 68, 68, 0.24); color: #fca5a5; }
-.rent-adjust-card-badge.discount {
-    background: linear-gradient(135deg, #10b981, #059669);
-}
-.rent-adjust-card-badge.premium {
-    background: linear-gradient(135deg, #f59e0b, #d97706);
-}
 .ops-current-pill {
     display: inline-block;
     margin-left: 4px;
@@ -1351,10 +995,10 @@
     flex: 0 0 auto;
     min-height: 28px;
     padding: 0 14px;
-    border: 1px solid #b57e27;
+    border: 1px solid var(--shell-gold);
     border-radius: 7px;
-    background: linear-gradient(135deg, #d8a64c, #b57e27);
-    color: #ffffff;
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
     font-size: 11.5px;
     font-weight: 800;
     cursor: pointer;
@@ -1469,19 +1113,6 @@
     align-items: center;
     gap: 14px;
 }
-.annual-report-eyebrow {
-    display: block;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    color: #b57e27;
-    margin-bottom: 4px;
-}
-[data-city-theme="dark"] .annual-report-eyebrow,
-[data-stock-theme="dark"] .annual-report-eyebrow,
-[data-company-theme="dark"] .annual-report-eyebrow {
-    color: #eab308;
-}
 .annual-report-head h2 {
     margin: 0;
     font-size: 21px;
@@ -1539,7 +1170,7 @@
     background: rgba(239, 68, 68, 0.14);
     border-color: rgba(239, 68, 68, 0.42);
 }
-.annual-grade-badge.grade-c strong { color: #dc2626; }
+.annual-grade-badge.grade-c strong { color: #b91c1c; }
 [data-city-theme="dark"] .annual-grade-badge.grade-c strong,
 [data-stock-theme="dark"] .annual-grade-badge.grade-c strong,
 [data-company-theme="dark"] .annual-grade-badge.grade-c strong { color: #f87171; }
@@ -1611,7 +1242,7 @@
     font-weight: 800;
     padding: 3px 8px;
     border-radius: 999px;
-    background: #b57e27;
+    background: #8a5c12;
     color: #ffffff;
     white-space: nowrap;
 }
@@ -1624,7 +1255,7 @@
 }
 .annual-mvp-rent {
     font-weight: 800;
-    color: #b57e27;
+    color: #85560f;
     white-space: nowrap;
 }
 [data-city-theme="dark"] .annual-mvp-rent,
@@ -1642,8 +1273,8 @@
     min-height: 44px;
     border: none;
     border-radius: 11px;
-    background: linear-gradient(135deg, #d8a64c, #b57e27);
-    color: #1b1305;
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
     font-size: 14.5px;
     font-weight: 900;
     cursor: pointer;

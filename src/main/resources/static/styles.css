@@ -25,6 +25,21 @@
     --motion-snap: cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 
+@font-face {
+    font-family: "Pretendard Variable";
+    src: url("/assets/fonts/PretendardVariable.woff2") format("woff2");
+    /* 가장 굵은 글씨를 700으로 묶는다. 예전 규칙의 800·900은 이 글꼴에서 지나치게 두껍다. */
+    font-weight: 45 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Title Serif";
+    src: url("/assets/fonts/noto-serif-kr-title.woff2") format("woff2");
+    font-weight: 700;
+    font-display: swap;
+}
+
 * { box-sizing: border-box; }
 
 html.restore-scroll-pending body {
@@ -35,7 +50,7 @@ body {
     margin: 0;
     background: linear-gradient(180deg, #dff3ff 0%, var(--bg) 42%, #f7fbfd 100%);
     color: var(--ink);
-    font-family: Arial, "Malgun Gothic", sans-serif;
+    font-family: "Pretendard Variable", "Malgun Gothic", sans-serif;
 }
 
 button, input {
@@ -1487,145 +1502,6 @@ p, span, dt, li, small { color: var(--muted); }
 .city-index-sparkline.down polyline { stroke: #1d68d8; }
 .city-index-sparkline.flat polyline { stroke: var(--muted, #64748b); }
 
-.skyline {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(130px, 1fr));
-    gap: 14px;
-    min-height: 520px;
-    padding: 80px 18px 22px;
-    border-radius: 0 0 18px 18px;
-    background:
-        linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.28)),
-        linear-gradient(180deg, var(--sky), #dff7d6 82%, #8dd470 82%);
-    background-position: center bottom;
-    background-size: cover;
-    background-repeat: no-repeat;
-    overflow: visible;
-}
-
-.city-bg-cheongju {
-    background-image:
-        linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.22)),
-        url("/assets/cities/cheongju.svg");
-}
-
-.city-bg-sejong {
-    background-image:
-        linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.22)),
-        url("/assets/cities/sejong.svg");
-}
-
-.city-bg-daejeon {
-    background-image:
-        linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.22)),
-        url("/assets/cities/daejeon.svg");
-}
-
-.city-bg-busan {
-    background-image:
-        linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.2)),
-        url("/assets/cities/busan.svg");
-}
-
-.city-bg-incheon {
-    background-image:
-        linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.22)),
-        url("/assets/cities/incheon.svg");
-}
-
-.city-bg-seoul {
-    background-image:
-        linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.22)),
-        url("/assets/cities/seoul.svg");
-}
-
-.sun {
-    position: absolute;
-    top: 30px;
-    right: 70px;
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: #ffd166;
-    box-shadow: 0 0 34px rgba(255, 209, 102, 0.75);
-    z-index: 2;
-}
-
-.cloud {
-    position: absolute;
-    width: 110px;
-    height: 34px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.82);
-    z-index: 2;
-}
-
-.cloud::before, .cloud::after {
-    content: "";
-    position: absolute;
-    border-radius: 50%;
-    background: inherit;
-}
-
-.cloud::before { width: 44px; height: 44px; left: 18px; top: -20px; }
-.cloud::after { width: 54px; height: 54px; left: 48px; top: -28px; }
-.cloud-a { top: 42px; left: 90px; }
-.cloud-b { top: 88px; left: 360px; transform: scale(0.75); }
-
-.skyline .building-slot {
-    z-index: 3;
-}
-
-.building-slot {
-    position: relative;
-    display: grid;
-    align-content: end;
-    justify-items: center;
-    min-height: 190px;
-    border: 2px solid rgba(255, 255, 255, 0.8);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.5);
-    padding: 12px;
-    text-align: center;
-    color: var(--ink);
-    box-shadow: none;
-}
-
-article.building-slot {
-    cursor: pointer;
-}
-
-.building-slot.selected {
-    border-color: var(--blue);
-    background: rgba(255, 255, 255, 0.92);
-    box-shadow: 0 0 0 4px rgba(47, 128, 237, 0.15);
-}
-
-.building-slot strong { margin-top: 10px; }
-.slot-profit {
-    display: inline-block;
-    margin-top: 4px;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.85);
-    font-size: 11px;
-    font-weight: 800;
-}
-.slot-toggle-hint {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    margin-top: 6px;
-    font-size: 11px;
-    line-height: 16px;
-    font-weight: 700;
-    color: #5b7083;
-}
-.building-slot.selected .slot-toggle-hint {
-    color: var(--blue);
-}
-
 .building-inline-drawer {
     position: absolute;
     inset-inline: 18px;
@@ -1739,14 +1615,14 @@ article.building-slot {
     height: 32px;
     min-height: 32px;
     padding: 0;
-    border: 1px solid #d9e3ec;
+    border: 1px solid var(--line);
     border-radius: 8px;
-    background: #ffffff;
-    color: #475569;
+    background: var(--city-soft);
+    color: var(--ink);
     box-shadow: none;
 }
 .drawer-close:hover {
-    background: #f1f5f9;
+    background: var(--city-tint);
     color: var(--ink);
 }
 .drawer-metrics {
@@ -1790,7 +1666,7 @@ article.building-slot {
     gap: 20px;
     margin-top: 16px;
     padding-bottom: 14px;
-    border-bottom: 1px solid #e9eff5;
+    border-bottom: 1px solid var(--line);
 }
 .drawer-status-col h4,
 .drawer-records-col h4 {
@@ -2106,16 +1982,6 @@ article.building-slot {
     font-weight: 800;
 }
 
-.building-image {
-    display: block;
-    width: min(100%, 150px);
-    aspect-ratio: 16 / 9;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.76);
-    object-fit: contain;
-}
-
 .market-image {
     display: block;
     width: 100%;
@@ -2125,62 +1991,6 @@ article.building-slot {
     background: #fff;
     object-fit: contain;
     font-size: 14px;
-}
-
-.empty-plus {
-    display: grid;
-    place-items: center;
-    width: 78px;
-    height: 78px;
-    border-radius: 18px;
-    border: 2px dashed #8aa2b4;
-    color: #5e788b;
-    font-size: 44px;
-    background: rgba(255, 255, 255, 0.52);
-}
-
-.repair {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    min-height: 30px;
-    border-radius: 8px;
-    background: var(--red);
-    color: white;
-    padding: 7px 10px;
-    font-size: 12px;
-    font-weight: 800;
-}
-
-.protection {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    min-height: 30px;
-    border-radius: 8px;
-    background: #253858;
-    color: white;
-    padding: 7px 10px;
-    font-size: 12px;
-    font-weight: 800;
-}
-
-.sale-lock-badge {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    min-height: 30px;
-    border-radius: 8px;
-    background: #1f2937;
-    color: white;
-    padding: 7px 10px;
-    font-size: 12px;
-    font-weight: 800;
-}
-
-button.repair {
-    border: 0;
-    cursor: pointer;
 }
 
 .secretary-focus { display: grid; gap: 16px; min-height: 100%; min-width: 0; overflow: hidden; }
@@ -2792,7 +2602,7 @@ dl div, .loan-box div {
     display: flex;
     justify-content: space-between;
     gap: 10px;
-    border-bottom: 1px solid #eef3f7;
+    border-bottom: 1px solid var(--shell-line, #eef3f7);
     padding-bottom: 8px;
 }
 
@@ -4135,6 +3945,8 @@ td {
     gap: 14px;
 }
 
+.event-copy > .badge { justify-self: start; }
+
 .event-copy h2 {
     font-size: 28px;
 }
@@ -4221,6 +4033,7 @@ body.theme-dark .event-copy button:not(.secondary-button) {
     min-height: 78px;
     border-color: #6b46c1;
     background: linear-gradient(180deg, #8f62cf, #6b46a2);
+    color: #fff;
 }
 
 .auction-bid-grid button:disabled {
@@ -4420,6 +4233,7 @@ body.theme-dark .event-copy button:not(.secondary-button) {
     min-height: 52px;
     border-color: #6b46c1;
     background: linear-gradient(180deg, #8f62cf, #6b46a2);
+    color: #fff;
 }
 .auction-dialogue-actions > form button :is(span, strong) {
     color: inherit;
@@ -4567,11 +4381,11 @@ body.theme-dark .event-copy button:not(.secondary-button) {
     --flow-line: var(--line, #dadbde);
 }
 html[data-city-theme="dark"] .auction-history-dialog {
-    --flow-panel: #1b1b1d;
-    --flow-soft: #232325;
+    --flow-panel: #101828;
+    --flow-soft: #162033;
     --flow-ink: #eeedef;
     --flow-muted: #b5b4ba;
-    --flow-line: #38383d;
+    --flow-line: #2a354a;
 }
 .auction-history-dialog .asset-flow-body {
     max-height: min(68vh, 560px);
@@ -4599,13 +4413,6 @@ html[data-city-theme="dark"] .auction-history-dialog {
     background: linear-gradient(135deg, rgba(198, 168, 117, 0.26), rgba(198, 168, 117, 0.05));
     color: var(--city-accent-line, #a98446);
 }
-.auction-history-eyebrow {
-    display: block;
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.18em;
-    color: var(--city-accent-line, var(--flow-muted));
-}
 .auction-history-header h2 {
     margin: 2px 0 0;
     letter-spacing: -0.015em;
@@ -4618,9 +4425,6 @@ html[data-city-theme="dark"] .auction-history-dialog {
 html[data-city-theme="dark"] .auction-history-emblem {
     border-color: #7c613c;
     background: linear-gradient(135deg, rgba(227, 185, 113, 0.22), rgba(227, 185, 113, 0.04));
-    color: #e3b971;
-}
-html[data-city-theme="dark"] .auction-history-eyebrow {
     color: #e3b971;
 }
 .auction-history-price {
@@ -4793,7 +4597,7 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
 @media (max-width: 760px) {
     .app { padding: 12px; }
     .section-head, .quick-actions { flex-direction: column; align-items: stretch; }
-    .status-grid, .skyline, .market-list, .auth-grid, .story-grid, .secretary-list, .rule-grid, .secretary-card { grid-template-columns: 1fr; }
+    .status-grid, .market-list, .auth-grid, .story-grid, .secretary-list, .rule-grid, .secretary-card { grid-template-columns: 1fr; }
     .city-index-cell {
     display: inline-flex;
     align-items: center;
@@ -4807,8 +4611,6 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
 .city-index-sparkline.up polyline { stroke: #d93829; }
 .city-index-sparkline.down polyline { stroke: #1d68d8; }
 .city-index-sparkline.flat polyline { stroke: var(--muted, #64748b); }
-
-.skyline { padding-top: 120px; }
     .story-image, .event-image { min-height: 240px; }
     .loan-rule-grid { grid-template-columns: 1fr; }
     .info-rule-grid { grid-template-columns: 1fr; }
@@ -4928,7 +4730,6 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     }
 }
 
-
 /* ============================================================================
  * 패치 후 인게임 첫 진입 주요 변경사항 안내 모달
  * ============================================================================ */
@@ -4961,6 +4762,7 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     border-bottom: 1px solid var(--flow-line, rgba(255, 255, 255, 0.1));
     background: linear-gradient(135deg, rgba(216, 166, 76, 0.14), rgba(59, 130, 246, 0.06));
 }
+.patch-notes-kicker > span:not([class]) { color: inherit; }
 .patch-notes-kicker {
     display: inline-flex;
     align-items: center;
@@ -5089,7 +4891,6 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     filter: brightness(1.06);
 }
 
-
 /* ============================================================================
  * 비서 육성 준비도 · 실무 교육 · 총괄비서 사택 · 기업 비서 기여도
  * ============================================================================ */
@@ -5153,23 +4954,10 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     border-color: rgba(59, 130, 246, 0.45) !important;
     white-space: nowrap;
 }
-.chief-residence-badge {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 3;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, rgba(216, 166, 76, 0.95), rgba(180, 124, 34, 0.95));
-    color: #15120c;
-    font-size: 10.5px;
-    font-weight: 800;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-}
 .drawer-badge.chief-residence {
     background: rgba(216, 166, 76, 0.22);
     border: 1px solid rgba(216, 166, 76, 0.65);
-    color: #e5b860;
+    color: var(--shell-gold);
     font-weight: 800;
 }
 .company-secretary-strip {
@@ -5200,7 +4988,7 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     border-radius: 999px;
     background: rgba(216, 166, 76, 0.2);
     border: 1px solid rgba(216, 166, 76, 0.55);
-    color: #e5b860;
+    color: var(--shell-gold);
     font-size: 11px;
     font-weight: 800;
 }
@@ -5227,7 +5015,6 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
 }
 .company-sec-chip.is-unpaid em { color: #ef4444; }
 
-
 /* ============================================================================
  * 포커싱 / 점프 대상 스포트라이트 하이라이트 펄스
  * ============================================================================ */
@@ -5249,7 +5036,6 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     animation: focusPulseGlow 1.85s ease-out !important;
     border-radius: 10px;
 }
-
 
 /* ============================================================================
  * 보유 비서 목록 카드 시각적 개편 (1열 스펙 + 깔끔한 버튼 바)
@@ -5399,11 +5185,11 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
 html[data-city-theme="dark"] .title-dialog,
 html[data-stock-theme="dark"] .title-dialog,
 html[data-company-theme="dark"] .title-dialog {
-    --flow-panel: #1b1b1d;
-    --flow-soft: #232325;
+    --flow-panel: #101828;
+    --flow-soft: #162033;
     --flow-ink: #eeedef;
     --flow-muted: #b5b4ba;
-    --flow-line: #38383d;
+    --flow-line: #2a354a;
 }
 .title-dialog .asset-flow-body { max-height: 62vh; overflow-y: auto; }
 .title-current { padding: 12px 14px; border: 1px solid #c6a875; border-radius: 8px; background: var(--flow-soft); }
@@ -5560,39 +5346,6 @@ html[data-company-theme="dark"] .title-dialog {
     border: 1px solid rgba(251, 191, 36, 0.55);
     color: #fff8dc;
     white-space: nowrap;
-}
-
-.slot-meta-badges {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px;
-    margin: 2px 0 4px;
-    max-width: 100%;
-}
-
-.slot-mortgage-badge,
-.slot-specialized-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 6px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1.25;
-    white-space: nowrap;
-}
-
-.slot-mortgage-badge {
-    background: rgba(59, 130, 246, 0.16);
-    color: #1d4ed8;
-    border: 1px solid rgba(59, 130, 246, 0.35);
-}
-
-.slot-specialized-badge {
-    background: rgba(16, 185, 129, 0.16);
-    color: #047857;
-    border: 1px solid rgba(16, 185, 129, 0.38);
 }
 
 .drawer-badge.mortgage {
@@ -5796,6 +5549,7 @@ html[data-company-theme="dark"] .title-dialog {
 }
 
 .mortgage-custom-form button {
+    white-space: nowrap;
     min-height: 32px;
     padding: 0 10px;
     font-size: 12px;
@@ -5944,14 +5698,12 @@ html[data-company-theme="dark"] .title-dialog {
     justify-content: flex-end;
 }
 
-body.theme-dark .slot-mortgage-badge,
 body.theme-dark .drawer-badge.mortgage,
 body.theme-dark .loan-type-badge.mortgage {
     color: #93c5fd;
     background: rgba(59, 130, 246, 0.22);
 }
 
-body.theme-dark .slot-specialized-badge,
 body.theme-dark .drawer-badge.specialized,
 body.theme-dark .specialized-mult-pill {
     color: #6ee7b7;
@@ -6211,14 +5963,6 @@ body.theme-dark .story-comic-caption {
     flex-wrap: wrap;
 }
 
-.hq-kicker {
-    display: block;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--company-muted, #91a1b1);
-}
-
 .hq-summary-head h1 {
     margin: 2px 0 0;
     font-size: 17px;
@@ -6294,6 +6038,7 @@ body.theme-dark .story-comic-caption {
     top: 8px;
     right: 8px;
 }
+.hq-hero-media .hq-media-status.hq-status-pill { background: var(--company-surface); }
 
 .hq-world-panel {
     display: flex;
@@ -6328,7 +6073,7 @@ body.theme-dark .story-comic-caption {
 .hq-map-legend .is-hq { color: var(--company-blue, #3d9bff); }
 .hq-map-legend .is-operating { color: var(--company-green, #3ccb8e); }
 .hq-map-legend .is-progress { color: var(--company-amber, #f5b84b); }
-.hq-map-legend .is-rival { color: #f97316; }
+.hq-map-legend .is-rival { color: var(--company-orange); }
 
 .hq-world-map-wrap {
     position: relative;
@@ -7041,7 +6786,7 @@ body.theme-dark .story-comic-caption {
 
 .hq-primary-btn {
     background: var(--company-blue, #3d9bff);
-    color: #ffffff;
+    color: var(--company-bg, #0a0f1a);
     border: 1px solid var(--company-blue, #3d9bff);
 }
 

@@ -428,7 +428,6 @@
         <section class="annual-report-modal">
             <div class="annual-report-head">
                 <div>
-                    <span class="annual-report-eyebrow">ANNUAL PERFORMANCE REPORT</span>
                     <h2 th:text="${annualReport.year()} + '년차 연간 결산 리포트'">1년차 연간 결산 리포트</h2>
                 </div>
                 <div class="annual-grade-badge" th:classappend="'grade-' + ${#strings.toLowerCase(annualReport.grade())}">
@@ -502,7 +501,6 @@
     <dialog class="asset-flow-dialog title-dialog" id="title-dialog" data-title-dialog aria-labelledby="title-dialog-title">
         <header class="asset-flow-header">
             <div>
-                <span>TITLE COLLECTION</span>
                 <h2 id="title-dialog-title">칭호</h2>
             </div>
             <form method="dialog">
@@ -582,7 +580,6 @@
                     </svg>
                 </span>
                 <div>
-                    <span class="auction-history-eyebrow">AUCTION LEDGER</span>
                     <h2 id="auction-history-title">경매 기록</h2>
                     <p class="auction-history-summary"
                        th:if="${auctionHistorySummary != null}"

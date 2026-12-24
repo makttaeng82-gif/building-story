@@ -1,0 +1,321 @@
+/*
+ * 모든 게임 화면이 함께 쓰는 바탕: 상단 현황, 화면 탭, 속보 줄.
+ * 화면별 색은 city.css·stock.css·company.css의 변수에서 가져오고, 금색은 여기서만 정한다.
+ */
+:is(.view-city, .view-stocks, .view-company) {
+    --shell-bg: var(--company-bg, var(--stock-bg, var(--bg)));
+    --shell-ink: var(--company-text, var(--stock-text, var(--ink)));
+    --shell-muted: var(--company-muted, var(--stock-muted, var(--muted)));
+    --shell-line: var(--company-line, var(--stock-line, var(--line)));
+    --shell-raised: var(--company-surface-2, var(--stock-surface-2, var(--city-soft)));
+    --shell-gold: #e2b766;
+    --shell-gold-ink: #1a1305;
+    --shell-up: #ff8a80;
+    --shell-down: #86b8ff;
+    --shell-good: #7fd1a5;
+    --shell-serif: "Title Serif", "Batang", serif;
+    --gutter: 28px;
+    background: var(--shell-bg);
+}
+:is(:root[data-city-theme="light"] .view-city, :root[data-stock-theme="light"] .view-stocks, :root[data-company-theme="light"] .view-company) {
+    --shell-gold: #85560f;
+    --shell-gold-ink: #fffdf9;
+    --shell-up: #b23a31;
+    --shell-down: #1f5fae;
+    --shell-good: #1d6b48;
+}
+:is(.view-city, .view-stocks, .view-company) .app {
+    width: 100%;
+    max-width: none;
+    padding: 0 var(--gutter) 28px;
+}
+:is(.view-city, .view-stocks, .view-company) button { box-shadow: none; }
+/* 따로 색을 정하지 않은 기본 버튼: 바탕색을 글자색으로 써서 두 테마 모두 읽히게 한다 */
+:where(.view-city, .view-stocks, .view-company) button { color: var(--shell-bg); }
+
+/* 상단 현황 */
+.app > .topbar {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    min-height: 66px;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 8px var(--gutter);
+    background: var(--shell-bg);
+    backdrop-filter: none;
+}
+.app > .topbar .workspace-brand {
+    flex: none;
+    min-height: 0;
+    gap: 11px;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+.app > .topbar .workspace-brand-text { display: grid; }
+.app > .topbar .workspace-brand-text h1 {
+    color: var(--shell-ink);
+    font: 700 21px/1.2 var(--shell-serif);
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+}
+.app > .topbar .workspace-brand-text p {
+    margin: 0;
+    max-width: 150px;
+    overflow: hidden;
+    color: var(--shell-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.app > .topbar .status-grid {
+    display: flex;
+    flex: 1;
+    justify-content: flex-end;
+    gap: 0;
+    min-width: 0;
+}
+/* 이름과 덧붙임을 첫 줄에, 값을 둘째 줄에 둔다 */
+.app > .topbar .status-card {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    align-content: center;
+    align-items: baseline;
+    gap: 3px 9px;
+    min-width: 0;
+    padding: 0 22px;
+    border: 0;
+    border-inline-start: 1px solid var(--shell-line);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+.app > .topbar .status-card:first-child { border: 0; }
+.app > .topbar .status-card:last-child { padding-inline-end: 0; }
+.app > .topbar .status-card > span {
+    grid-row: 1;
+    grid-column: 1;
+    color: var(--shell-muted);
+    font-size: 13px;
+    white-space: nowrap;
+}
+.app > .topbar .status-card > :is(strong, .status-job-row) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--shell-ink);
+    font-size: 18px;
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.app > .topbar .status-job-row strong { margin: 0; color: inherit; font: inherit; }
+.app > .topbar .status-card > small {
+    grid-row: 1;
+    max-width: 190px;
+    margin: 0;
+    overflow: hidden;
+    color: var(--shell-muted);
+    font-size: 12px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.app > .topbar .status-subline b { color: var(--shell-ink); font-weight: 600; }
+.app > .topbar .status-subline.danger { color: var(--shell-up); }
+.app > .topbar .status-subline.good-text { color: var(--shell-good); }
+.app > .topbar .date-card { position: relative; min-width: 168px; }
+.app > .topbar .date-card > strong { color: var(--shell-gold); }
+.app > .topbar .tick-progress {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    height: 2px;
+    margin: 1px 0 0;
+    background: var(--shell-line);
+}
+.app > .topbar .tick-progress span { background: var(--shell-gold); }
+
+/* 화면 탭과 조작 */
+.app .workspace-nav.city-tabs {
+    --nav-ink: var(--shell-ink);
+    --nav-muted: var(--shell-muted);
+    --nav-line: var(--shell-line);
+    gap: 0 20px;
+    min-height: 46px;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter);
+    border-bottom: 1px solid var(--shell-line);
+    background: var(--shell-bg);
+}
+.app .workspace-nav :is(.workspace-destinations, .workspace-cities, .workspace-sections) { gap: 2px; }
+.app .workspace-nav .workspace-sections { margin-inline-start: 8px; padding-inline-start: 10px; }
+.app .workspace-nav .hq-nav-tab { display: inline-flex; align-items: center; gap: 4px; }
+.app .workspace-nav .workspace-reports { padding-inline-start: 0; border: 0; }
+.app .workspace-nav :is(.workspace-destinations, .workspace-reports) :is(button, .info-tab) {
+    min-width: 0;
+    min-height: 46px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--shell-muted);
+    font-size: 15px;
+    font-weight: 500;
+}
+.app .workspace-nav .workspace-destinations :is(button, .info-tab):is(.active, [aria-current="page"]) {
+    color: var(--shell-ink);
+    font-weight: 650;
+    box-shadow: inset 0 -2px var(--shell-gold);
+}
+.app .workspace-nav .workspace-destinations :is(button, .info-tab) > span:first-child:not(.repair-count-badge) { color: inherit; font-size: inherit; }
+.app .workspace-nav :is(.workspace-destinations, .workspace-reports) :is(button, a.info-tab):not(.locked):hover { color: var(--shell-ink); }
+.app .workspace-nav .workspace-destinations .locked { opacity: 0.72; }
+.app .workspace-nav .workspace-shortcut-key:not([hidden]) {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--shell-muted);
+    font-size: 11px;
+    font-weight: 500;
+}
+.app .workspace-nav .repair-count-badge {
+    position: static;
+    min-width: 18px;
+    height: 18px;
+    border: 0;
+    background: #c9443a;
+    color: #fff;
+    font-size: 11px;
+}
+.app .workspace-nav .city-news-badge {
+    position: static;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 11px;
+}
+.app .workspace-nav .city-news-badge.rise { color: var(--shell-up); }
+.app .workspace-nav .city-news-badge.fall { color: var(--shell-down); }
+.app .workspace-nav .city-lease-badge {
+    border-radius: 4px;
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
+    font-size: 11px;
+    animation: none;
+}
+.app .workspace-nav .workspace-controls { gap: 8px; }
+.app .workspace-nav .workspace-reports svg { color: var(--shell-gold); }
+.app .workspace-nav .tab-pause-button {
+    min-height: 34px;
+    border: 1px solid var(--shell-gold);
+    border-radius: 6px;
+    background: none;
+    color: var(--shell-gold);
+    font-size: 14px;
+    font-weight: 600;
+}
+.game-paused .app .workspace-nav .tab-pause-button {
+    background: var(--shell-gold);
+    color: var(--shell-gold-ink);
+}
+.app .workspace-nav .workspace-controls :is(.game-speed-switch, .workspace-theme-switch, .bgm-mini-control) {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+.app .workspace-nav .workspace-controls :is(.game-speed-switch, .workspace-theme-switch, .bgm-mini-control) > button {
+    width: auto;
+    min-width: 30px;
+    min-height: 34px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--shell-muted);
+    font-size: 14px;
+    font-weight: 550;
+    box-shadow: none;
+}
+.app .workspace-nav.city-tabs .workspace-controls :is(.game-speed-switch, .workspace-theme-switch) > button:is(.active, [aria-pressed="true"]):not(:disabled) {
+    border: 0;
+    background: none;
+    color: var(--shell-gold);
+}
+.app .workspace-nav .workspace-controls :is(.game-speed-switch, .workspace-theme-switch, .bgm-mini-control) > button:hover:not(.active) {
+    background: var(--shell-raised);
+    color: var(--shell-ink);
+}
+.app .workspace-nav .workspace-settings summary {
+    min-height: 34px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--shell-muted);
+    font-size: 14px;
+    font-weight: 500;
+}
+.app .workspace-nav .workspace-settings summary:hover { color: var(--shell-ink); }
+
+/* 속보 줄 */
+.app > .news-ticker-bar {
+    height: 34px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+.app > .news-ticker-bar .news-ticker-label {
+    padding: 0;
+    background: none;
+    color: var(--shell-gold);
+    font-size: 13px;
+    font-weight: 600;
+}
+.app > .news-ticker-bar :is(.news-ticker-item, .ticker-action) { font-size: 13px; font-weight: 500; }
+.app > .news-ticker-bar .news-ticker-tag { padding: 0; background: none; font-size: 13px; font-weight: 600; }
+
+/* 본문 앞에 붙는 안내 줄과 화면 본문 사이 간격 */
+.app > :is(.important-schedule, .beginner-guide-bar) { margin: 4px 0 14px; }
+
+@media (max-width: 1500px) {
+    .app > .topbar { gap: 20px; }
+    .app > .topbar .status-card { padding: 0 15px; }
+    .app > .topbar .status-card > small { max-width: 130px; }
+}
+@media (max-width: 1360px) and (min-width: 1181px) {
+    .app .workspace-nav.city-tabs { gap: 0 10px; }
+    .app .workspace-nav :is(.workspace-destinations, .workspace-reports) :is(button, .info-tab) { padding: 0 7px; }
+    .app .workspace-nav .workspace-shortcut-key:not([hidden]) { display: none; }
+}
+/* 좁은 화면: 현황은 두세 칸씩 나누고 위에 붙여 두지 않는다 */
+@media (max-width: 1180px) {
+    .app > .topbar { position: static; flex-wrap: wrap; gap: 10px 20px; padding-block: 12px; }
+    .app > .topbar .status-grid { display: grid; flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 18px; }
+    .app > .topbar .status-card { grid-template-columns: max-content minmax(0, 1fr); padding: 0; border: 0; }
+    .app > .topbar .date-card { min-width: 0; }
+    .app > .topbar .status-card > small { max-width: none; }
+    .app > .topbar .status-card > small + small { display: none; }
+    .app .workspace-nav.city-tabs { flex-wrap: wrap; }
+    .app .workspace-nav :is(.workspace-destinations, .workspace-cities, .workspace-sections) { flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+    :is(.view-city, .view-stocks, .view-company) { --gutter: 16px; }
+    .app > .topbar .status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .app > .topbar .status-card > :is(strong, .status-job-row) { font-size: 16px; }
+    .app > .topbar .status-card > small { font-size: 11.5px; }
+    .app > .topbar .workspace-brand { width: 100%; }
+    .app > .topbar .workspace-brand-text { display: flex; align-items: baseline; gap: 8px; }
+    .app .workspace-nav .workspace-cities { overflow: visible; padding-bottom: 0; }
+    .app .workspace-nav .workspace-sections { margin-inline-start: 0; padding-inline-start: 0; }
+    .app .workspace-nav :is(.workspace-destinations, .workspace-reports) :is(button, .info-tab) { min-height: 42px; padding: 0 9px; }
+    .app .workspace-nav .workspace-shortcut-key:not([hidden]) { display: none; }
+    .app .workspace-nav .workspace-controls { padding-block: 4px 8px; }
+}

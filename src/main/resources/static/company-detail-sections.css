@@ -276,10 +276,6 @@
 }
 
 /* 8. 명암비 4.5:1 이상: 상태 색(초록·주황·빨강)은 두고 모자란 곳만 고친다 */
-.view-company .company-detail-panel {
-    --blue: #2563eb;
-}
-
 html[data-company-theme="light"] .view-company .company-detail-view :is(.company-streak-badge, .company-money-in) {
     --company-green: #14603c;
 }

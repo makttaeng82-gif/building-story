@@ -1,0 +1,271 @@
+/* 도시 화면의 앞부분: 저녁 도시 그림, 운영 현황, 건물 사진첩. 도시 이외의 화면은 이 파일을 읽지 않는다. */
+.view-city .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 0;
+    align-items: start;
+}
+.view-city .city-panel { display: contents; }
+
+/* 도시 그림 */
+.view-city .city-hero-header {
+    position: relative;
+    grid-area: 1 / 1 / 2 / -1;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: clamp(260px, 32vh, 380px);
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 24px var(--gutter) 88px;
+    background: center 46% / cover no-repeat;
+    overflow: hidden;
+}
+.view-city .city-hero-seoul { background-image: url("/assets/title/city-seoul.jpg"); }
+.view-city .city-hero-busan { background-image: url("/assets/title/city-busan.jpg"); }
+.view-city .city-hero-incheon { background-image: url("/assets/title/city-incheon.jpg"); }
+.view-city .city-hero-daejeon { background-image: url("/assets/title/city-daejeon.jpg"); }
+.view-city .city-hero-sejong { background-image: url("/assets/title/city-sejong.jpg"); }
+.view-city .city-hero-cheongju { background-image: url("/assets/title/city-cheongju.jpg"); }
+/* 글자는 그림 위에 놓이므로 밝은 화면에서도 아래쪽은 늘 어둡게 둔다 */
+.view-city .city-hero-header::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(10, 15, 26, 0.1) 20%, rgba(10, 15, 26, 0.72) 68%, #0a0f1a);
+    pointer-events: none;
+}
+.view-city .city-season-canvas { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.view-city .city-hero-header > div { position: relative; z-index: 2; }
+.view-city .city-hero-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.view-city .city-hero-header h2 {
+    color: #f4ecdc;
+    font: 700 60px/1.1 var(--shell-serif);
+    letter-spacing: -0.05em;
+    text-shadow: 0 2px 24px rgba(10, 15, 26, 0.6);
+}
+.view-city .city-hero-header :is(.city-secondary-indicators, .city-secondary-indicators span) {
+    margin-top: 6px;
+    color: #dcdad3;
+    font-size: 14px;
+    font-weight: 450;
+    text-shadow: 0 1px 8px rgba(10, 15, 26, 0.8);
+}
+.view-city :is(.city-hero-news-pill, .city-hero-synergy-pill) {
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 4px;
+    background: rgba(10, 15, 26, 0.72);
+    color: #e2b766;
+    font-size: 13px;
+    font-weight: 600;
+}
+.view-city .city-hero-news-pill.rise { color: #ff8a80; }
+.view-city .city-hero-news-pill.fall { color: #86b8ff; }
+.view-city .city-hero-header .quick-actions { display: flex; flex: none; flex-direction: row; gap: 8px; }
+.view-city .city-hero-header .quick-actions button {
+    min-height: 40px;
+    border: 1px solid rgba(244, 236, 220, 0.34);
+    border-radius: 6px;
+    background: rgba(10, 15, 26, 0.62);
+    color: #f4ecdc;
+    font-size: 14px;
+    font-weight: 550;
+}
+.view-city .city-hero-header .quick-actions button:not(:disabled):hover { border-color: #e2b766; }
+.view-city .city-hero-header .quick-actions button:disabled { border-color: rgba(244, 236, 220, 0.2); background: rgba(10, 15, 26, 0.62); color: #b7bbc4; opacity: 1; }
+
+/* 운영 현황: 그림 아래쪽 어두운 자리에 겹쳐 놓는다 */
+.view-city .city-summary {
+    z-index: 2;
+    grid-area: 1 / 1 / 2 / -1;
+    align-self: end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 44px;
+    margin: 0 0 20px;
+    background: none;
+}
+.view-city .city-summary > div { display: block; padding: 0; }
+.view-city .city-summary > div + div { border: 0; }
+.view-city .city-summary dt { color: #bcc0c9; font-size: 13px; }
+.view-city .city-summary :is(dd, dd span) { margin: 1px 0 0; color: #f4ecdc; font-size: 20px; font-weight: 650; }
+.view-city .city-summary .city-index-cell { display: flex; align-items: center; gap: 10px; }
+.view-city .city-summary .city-needs-action { color: #ff8a80; }
+.view-city .city-summary .city-index-sparkline.up polyline { stroke: #ff8a80; }
+.view-city .city-summary .city-index-sparkline.down polyline { stroke: #86b8ff; }
+.view-city .city-summary .city-index-sparkline.flat polyline { stroke: #bcc0c9; }
+
+/* 건물 사진첩 */
+.view-city .skyline {
+    position: relative;
+    grid-column: 1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 28px 20px;
+    padding: 24px 0 8px;
+}
+/* 펼친 건물 정보가 아래 매물 카드보다 위에 오게 한다 */
+.view-city .skyline:has(.building-inline-drawer:not([hidden])) { z-index: 6; }
+.view-city .skyline .building-inline-drawer { inset-inline: 0; }
+.view-city .building-slot {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    align-items: baseline;
+    gap: 3px 10px;
+    min-width: 0;
+    padding: 0;
+    color: var(--ink);
+    text-align: start;
+}
+.view-city .building-slot.owned { cursor: pointer; }
+.view-city .building-slot:focus-visible { outline-offset: 5px; }
+.view-city .slot-photo {
+    position: relative;
+    grid-column: 1 / -1;
+    margin-bottom: 8px;
+    aspect-ratio: 16 / 9.6;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #131a29;
+}
+.view-city .slot-photo > img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale 0.5s var(--motion-ease);
+}
+.view-city .building-slot.owned:hover .slot-photo > img { scale: 1.035; }
+.view-city .building-slot.selected .slot-photo { box-shadow: 0 0 0 2px var(--shell-gold); }
+.view-city .building-slot.needs-repair .slot-photo { box-shadow: 0 0 0 2px #d9574c; }
+.view-city .building-slot.has-lease-offer:not(.needs-repair) .slot-photo { box-shadow: 0 0 0 2px var(--shell-gold); }
+.view-city .slot-badges { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+.view-city .slot-badges > span,
+.view-city .slot-toggle-hint {
+    padding: 3px 7px;
+    border-radius: 4px;
+    background: rgba(10, 15, 26, 0.8);
+    color: #f4ecdc;
+    font-size: 12px;
+    font-weight: 550;
+    line-height: 1.35;
+}
+.view-city .slot-badges > .is-gold { color: #e9c27a; }
+.view-city .slot-badges > .is-alert { color: #ff9d94; }
+.view-city .slot-actions { position: absolute; left: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.view-city .slot-actions form { margin: 0; }
+.view-city .slot-actions button {
+    min-height: 32px;
+    padding: 0 11px;
+    border-radius: 6px;
+    background: #e2b766;
+    color: #1a1305;
+    font-size: 13px;
+    font-weight: 650;
+}
+.view-city .slot-actions .is-alert { background: #c9443a; color: #fff; }
+.view-city .slot-actions .is-alert:disabled { background: rgba(10, 15, 26, 0.85); color: #ff9d94; }
+.view-city .slot-toggle-hint { position: absolute; right: 8px; bottom: 8px; opacity: 0; transition: opacity var(--motion-base) ease; }
+.view-city .building-slot:is(:hover, :focus-visible, .selected) .slot-toggle-hint { opacity: 1; }
+.view-city .slot-name {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.view-city .slot-lease { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; color: var(--muted); font-size: 14px; }
+.view-city .slot-lease b { color: inherit; font-weight: 500; }
+.view-city .slot-lease span { color: var(--ink); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.view-city .building-slot.is-vacant .slot-lease b { color: var(--red); font-weight: 600; }
+.view-city .building-slot.is-vacant .slot-lease span { color: var(--muted); font-weight: 450; }
+.view-city .slot-profit { color: var(--muted); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.view-city .slot-profit.money-in { color: var(--green); }
+.view-city .slot-profit.money-out { color: var(--red); }
+
+/* 빈 부지 */
+.view-city .building-slot.empty {
+    grid-template-columns: 1fr;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+    aspect-ratio: 16 / 9.6;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    background: none;
+    font-weight: 500;
+}
+.view-city .building-slot.empty strong { font-size: 15px; font-weight: 600; }
+.view-city .building-slot.empty span { font-size: 13px; }
+.view-city .building-slot.empty .empty-plus { color: var(--muted); font-size: 24px; font-weight: 300; line-height: 1; }
+.view-city .building-slot.empty:hover { border-color: var(--shell-gold); filter: none; }
+.view-city .building-slot.empty:hover .empty-plus { color: var(--shell-gold); }
+
+.view-city .secretary-panel { padding: 24px 0 0 28px; }
+.view-city .secretary-panel > .panel { border: 0; border-radius: 10px; box-shadow: none; }
+/* 부동산 관리본부: 겹친 상자 대신 선으로 나누고 작은 글씨를 키운다 */
+.view-city .property-management-headquarters { gap: 16px; }
+.view-city .property-management-headquarters h2 { margin: 0 0 4px; }
+.view-city .property-management-headquarters :is(header p, .property-management-profile p, .property-management-profile span, .property-management-summary dt, .property-management-city-list small, .property-management-hire p) {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 450;
+    word-break: keep-all;
+}
+.view-city .secretary-panel .property-management-headquarters > header .badge { flex: none; padding: 0; background: none; color: var(--shell-gold); font-size: 13px; font-weight: 600; }
+.view-city .secretary-panel .property-management-profile { grid-template-columns: 88px minmax(0, 1fr); padding: 0; border: 0; background: none; }
+.view-city .property-management-profile img { width: 88px; border-radius: 8px; }
+.view-city .property-management-profile strong { margin: 2px 0; color: var(--ink); }
+.view-city .property-management-summary { gap: 12px 16px; padding: 14px 0; border: 0; border-block: 1px solid var(--line); }
+.view-city .secretary-panel .property-management-summary > div { gap: 1px; padding: 0; border: 0; background: none; }
+.view-city .property-management-summary dd { font-size: 16px; font-weight: 650; }
+.view-city .secretary-panel .property-management-city-list { grid-template-columns: 1fr 1fr; gap: 14px 20px; max-height: none; border: 0; border-radius: 0; background: none; overflow: visible; }
+.view-city .property-management-city-list article { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0; min-height: 0; padding: 0; border: 0; }
+.view-city .secretary-panel .property-management-city-list article.current { background: none; }
+.view-city .property-management-city-list article > div { display: contents; }
+.view-city .property-management-city-list article > .badge { grid-area: 1 / 2; }
+.view-city .property-management-city-list small { grid-column: 1 / -1; }
+.view-city .property-management-city-list strong { font-size: 15px; font-weight: 600; }
+.view-city .property-management-city-list article.current strong { color: var(--shell-gold); }
+.view-city .secretary-panel .property-management-city-list .badge { min-height: 0; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 550; }
+
+@media (hover: none) {
+    .view-city .slot-toggle-hint { opacity: 1; }
+}
+/* 바로 누를 단추가 있는 사진: 배지는 두 줄까지만, 펼치기 안내는 숨겨 단추와 겹치지 않게 한다. 나머지 배지는 상세에 있다. */
+.view-city .slot-photo:has(.slot-actions) .slot-badges { max-height: 50px; overflow: hidden; }
+.view-city .slot-photo:has(.slot-actions) .slot-toggle-hint { display: none; }
+@media (max-width: 760px) {
+    .view-city .slot-photo:has(.slot-actions) .slot-badges { max-height: 23px; }
+    .view-city .slot-actions { right: 8px; flex-wrap: nowrap; gap: 4px; }
+    .view-city .slot-actions form { flex: none; }
+    .view-city .slot-actions button { min-width: 0; padding: 0 6px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 1936px) {
+    .view-city { --gutter: calc((100vw - 1880px) / 2); }
+}
+@media (max-width: 1180px) {
+    .view-city .layout { grid-template-columns: minmax(0, 1fr); }
+    .view-city .secretary-panel { padding: 20px 0 0; }
+}
+@media (max-width: 900px) {
+    .view-city .skyline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; }
+}
+@media (max-width: 760px) {
+    .view-city .city-hero-header { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 10px; min-height: 270px; padding-bottom: 76px; }
+    .view-city .city-hero-header h2 { font-size: 44px; }
+    .view-city .city-hero-header .quick-actions { flex-wrap: wrap; }
+    .view-city .city-summary { gap: 6px 24px; margin-bottom: 14px; }
+    .view-city .city-summary :is(dd, dd span) { font-size: 17px; }
+    .view-city .slot-name { font-size: 15px; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .view-city .slot-photo > img { transition: none; }
+}

@@ -1,7 +1,7 @@
 import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=12";
 
 /*
- * 도시 히어로 배너 + 화면 전체 좌우 여백 배경의 계절별 앰비언트 파티클(겨울 눈 · 봄 벚꽃 · 여름 빛망울 · 가을 낙엽)과
+ * 도시 그림 위의 계절별 앰비언트 파티클(겨울 눈 · 봄 벚꽃 · 여름 빛망울 · 가을 낙엽)과
  * 모바일 게임 감성의 현금 증감 카운트업 + 스프링 팝업 + 반짝임 버스트 연출을 담당한다.
  */
 
@@ -10,10 +10,6 @@ function seasonForMonth(month) {
     if (month >= 6 && month <= 8) return "summer";
     if (month >= 9 && month <= 11) return "autumn";
     return "winter";
-}
-
-function isDarkCityTheme() {
-    return document.documentElement.dataset.cityTheme === "dark";
 }
 
 const PREF_SEASON_BACKDROP = "buildingStory.pref.seasonBackdrop";
@@ -34,7 +30,7 @@ function isPrefEnabled(key) {
     }
 }
 
-function mountSeasonCanvas(canvas, month, mode) {
+function mountSeasonCanvas(canvas, month) {
     if (!canvas || !(canvas instanceof HTMLCanvasElement)) {
         return;
     }
@@ -47,90 +43,58 @@ function mountSeasonCanvas(canvas, month, mode) {
     }
 
     const season = seasonForMonth(month);
-    const isBackdrop = mode === "backdrop";
-    const count = isBackdrop
-        ? (season === "winter" ? 135 : (season === "summer" ? 115 : (season === "spring" ? 110 : 100)))
-        : (season === "winter" ? 32 : (season === "summer" ? 26 : 22));
+    const count = season === "winter" ? 64 : (season === "summer" ? 52 : 44);
 
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let leftMarginWidth = 0;
-    let rightMarginStart = 0;
 
     function resize() {
-        const rect = isBackdrop
-            ? { width: window.innerWidth, height: window.innerHeight }
-            : canvas.getBoundingClientRect();
+        const rect = canvas.getBoundingClientRect();
         width = Math.max(1, Math.floor(rect.width));
         height = Math.max(1, Math.floor(rect.height));
         dpr = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (isBackdrop) {
-            const appRect = document.querySelector(".app")?.getBoundingClientRect();
-            if (appRect && appRect.left > 24 && width - appRect.right > 24) {
-                leftMarginWidth = appRect.left;
-                rightMarginStart = appRect.right;
-            } else {
-                leftMarginWidth = 0;
-                rightMarginStart = width;
-            }
-        }
     }
 
     resize();
     window.addEventListener("resize", resize);
 
-    function pickSpawnX() {
-        if (isBackdrop && leftMarginWidth > 24 && Math.random() < 0.78) {
-            if (Math.random() < 0.5) {
-                return Math.random() * (leftMarginWidth + 18);
-            }
-            const rightWidth = Math.max(24, width - rightMarginStart);
-            return Math.max(0, rightMarginStart - 18) + Math.random() * (rightWidth + 18);
-        }
-        return Math.random() * width;
-    }
-
     function createParticle(randomY = false) {
         const depth = 0.5 + Math.random() * 0.75;
-        const sizeBoost = isBackdrop ? 1.55 : 1.05;
         if (season === "winter") {
             return {
-                x: pickSpawnX(),
+                x: Math.random() * width,
                 y: randomY ? Math.random() * height : -12,
-                r: (1.5 + Math.random() * 2.5) * depth * sizeBoost,
+                r: (1.5 + Math.random() * 2.5) * depth * 1.05,
                 vy: (0.38 + Math.random() * 0.54) * depth,
                 vx: (0.14 + Math.random() * 0.3) * depth,
                 phase: Math.random() * Math.PI * 2,
                 sway: 0.32 + Math.random() * 0.45,
-                crystal: Math.random() < 0.35,
                 alpha: 0.45 + Math.random() * 0.48
             };
         }
         if (season === "spring") {
-            const tones = ["#f49db9", "#e8789e", "#f7b8cc", "#dc628c"];
             return {
-                x: pickSpawnX(),
+                x: Math.random() * width,
                 y: randomY ? Math.random() * height : -12,
-                r: (3.2 + Math.random() * 2.8) * depth * sizeBoost,
+                r: (3.2 + Math.random() * 2.8) * depth * 1.05,
                 vy: (0.4 + Math.random() * 0.46) * depth,
                 vx: (0.36 + Math.random() * 0.48) * depth,
                 angle: Math.random() * Math.PI * 2,
                 spin: (Math.random() - 0.5) * 0.04,
                 phase: Math.random() * Math.PI * 2,
-                tone: tones[Math.floor(Math.random() * tones.length)],
                 alpha: 0.5 + Math.random() * 0.42
             };
         }
         if (season === "autumn") {
             const colors = ["#d88828", "#c85b28", "#b23c20", "#dfa83e", "#c9702c"];
             return {
-                x: pickSpawnX(),
+                x: Math.random() * width,
                 y: randomY ? Math.random() * height : -12,
-                r: (3.4 + Math.random() * 2.8) * depth * sizeBoost,
+                r: (3.4 + Math.random() * 2.8) * depth * 1.05,
                 vy: (0.42 + Math.random() * 0.46) * depth,
                 vx: (0.3 + Math.random() * 0.42) * depth,
                 angle: Math.random() * Math.PI * 2,
@@ -141,9 +105,9 @@ function mountSeasonCanvas(canvas, month, mode) {
             };
         }
         return {
-            x: pickSpawnX(),
+            x: Math.random() * width,
             y: randomY ? Math.random() * height : height + 12,
-            r: (2.0 + Math.random() * 3.0) * depth * sizeBoost,
+            r: (2.0 + Math.random() * 3.0) * depth * 1.05,
             vy: -(0.22 + Math.random() * 0.36) * depth,
             vx: (Math.random() - 0.5) * 0.22,
             phase: Math.random() * Math.PI * 2,
@@ -152,7 +116,7 @@ function mountSeasonCanvas(canvas, month, mode) {
         };
     }
 
-    const stateKey = `buildingStory.seasonParticles.${isBackdrop ? "backdrop" : "hero"}.${season}`;
+    const stateKey = `buildingStory.seasonParticles.hero.${season}`;
     let particles = null;
     try {
         const raw = window.sessionStorage.getItem(stateKey);
@@ -190,7 +154,6 @@ function mountSeasonCanvas(canvas, month, mode) {
             return;
         }
         const t = timeMs * 0.001;
-        const dark = !isBackdrop || isDarkCityTheme();
         ctx.clearRect(0, 0, width, height);
 
         for (let i = 0; i < particles.length; i++) {
@@ -203,32 +166,13 @@ function mountSeasonCanvas(canvas, month, mode) {
                     continue;
                 }
                 const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.3);
-                if (dark) {
-                    grad.addColorStop(0, `rgba(255, 253, 248, ${p.alpha})`);
-                    grad.addColorStop(0.5, `rgba(218, 234, 255, ${p.alpha * 0.5})`);
-                    grad.addColorStop(1, "rgba(218, 234, 255, 0)");
-                } else {
-                    grad.addColorStop(0, `rgba(88, 134, 194, ${Math.min(0.92, p.alpha * 0.92)})`);
-                    grad.addColorStop(0.52, `rgba(132, 174, 224, ${p.alpha * 0.45})`);
-                    grad.addColorStop(1, "rgba(132, 174, 224, 0)");
-                }
+                grad.addColorStop(0, `rgba(255, 253, 248, ${p.alpha})`);
+                grad.addColorStop(0.5, `rgba(218, 234, 255, ${p.alpha * 0.5})`);
+                grad.addColorStop(1, "rgba(218, 234, 255, 0)");
                 ctx.fillStyle = grad;
                 ctx.beginPath();
                 ctx.arc(p.x, p.y, p.r * 2.3, 0, Math.PI * 2);
                 ctx.fill();
-                if (p.crystal && isBackdrop) {
-                    ctx.strokeStyle = dark
-                        ? `rgba(255, 255, 255, ${p.alpha * 0.55})`
-                        : `rgba(82, 126, 186, ${p.alpha * 0.65})`;
-                    ctx.lineWidth = 0.9;
-                    const arm = p.r * 1.15;
-                    ctx.beginPath();
-                    ctx.moveTo(p.x - arm, p.y);
-                    ctx.lineTo(p.x + arm, p.y);
-                    ctx.moveTo(p.x, p.y - arm);
-                    ctx.lineTo(p.x, p.y + arm);
-                    ctx.stroke();
-                }
             } else if (season === "spring") {
                 p.y += p.vy;
                 p.x += p.vx + Math.sin(t * 1.3 + p.phase) * 0.46;
@@ -240,8 +184,8 @@ function mountSeasonCanvas(canvas, month, mode) {
                 ctx.save();
                 ctx.translate(p.x, p.y);
                 ctx.rotate(p.angle);
-                ctx.globalAlpha = dark ? p.alpha : Math.min(0.92, p.alpha * 0.92);
-                ctx.fillStyle = dark ? `rgba(255, 210, 226, 1)` : p.tone;
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = "rgb(255, 210, 226)";
                 ctx.beginPath();
                 ctx.ellipse(0, 0, p.r, p.r * 0.54, 0, 0, Math.PI * 2);
                 ctx.fill();
@@ -257,7 +201,7 @@ function mountSeasonCanvas(canvas, month, mode) {
                 ctx.save();
                 ctx.translate(p.x, p.y);
                 ctx.rotate(p.angle);
-                ctx.globalAlpha = dark ? p.alpha : Math.min(0.92, p.alpha * 0.92);
+                ctx.globalAlpha = p.alpha;
                 ctx.fillStyle = p.color;
                 ctx.beginPath();
                 ctx.moveTo(-p.r, 0);
@@ -275,27 +219,14 @@ function mountSeasonCanvas(canvas, month, mode) {
                 const pulse = 0.65 + 0.35 * Math.sin(t * 2.2 + p.phase);
                 const a = Math.min(0.95, p.alpha * pulse);
                 const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.6);
-                if (dark) {
-                    if (p.hue === "mint") {
-                        grad.addColorStop(0, `rgba(176, 242, 224, ${a})`);
-                        grad.addColorStop(0.45, `rgba(116, 214, 192, ${a * 0.42})`);
-                        grad.addColorStop(1, "rgba(116, 214, 192, 0)");
-                    } else {
-                        grad.addColorStop(0, `rgba(255, 228, 152, ${a})`);
-                        grad.addColorStop(0.45, `rgba(232, 186, 98, ${a * 0.44})`);
-                        grad.addColorStop(1, "rgba(232, 186, 98, 0)");
-                    }
+                if (p.hue === "mint") {
+                    grad.addColorStop(0, `rgba(176, 242, 224, ${a})`);
+                    grad.addColorStop(0.45, `rgba(116, 214, 192, ${a * 0.42})`);
+                    grad.addColorStop(1, "rgba(116, 214, 192, 0)");
                 } else {
-                    // 라이트 모드 밝은 여백에서도 또렷하고 고급스럽게 빛나는 앰버골드 · 에메랄드 빛망울
-                    if (p.hue === "mint") {
-                        grad.addColorStop(0, `rgba(42, 156, 134, ${Math.min(0.88, a * 0.85)})`);
-                        grad.addColorStop(0.45, `rgba(74, 184, 160, ${a * 0.38})`);
-                        grad.addColorStop(1, "rgba(74, 184, 160, 0)");
-                    } else {
-                        grad.addColorStop(0, `rgba(196, 132, 24, ${Math.min(0.92, a * 0.9)})`);
-                        grad.addColorStop(0.45, `rgba(218, 162, 54, ${a * 0.42})`);
-                        grad.addColorStop(1, "rgba(218, 162, 54, 0)");
-                    }
+                    grad.addColorStop(0, `rgba(255, 228, 152, ${a})`);
+                    grad.addColorStop(0.45, `rgba(232, 186, 98, ${a * 0.44})`);
+                    grad.addColorStop(1, "rgba(232, 186, 98, 0)");
                 }
                 ctx.fillStyle = grad;
                 ctx.beginPath();
@@ -421,13 +352,8 @@ export function setupSeasonAmbientCanvas() {
     setupRentAdjustPreviews();
     window.addEventListener("buildingStory:settingsChanged", syncNewsTickerVisibility);
     const heroCanvas = document.querySelector("[data-season-canvas]");
-    const backdropCanvas = document.querySelector("[data-season-backdrop]");
-    const month = Number(heroCanvas?.dataset.gameMonth || backdropCanvas?.dataset.gameMonth || 1);
     if (heroCanvas) {
-        mountSeasonCanvas(heroCanvas, month, "hero");
-    }
-    if (backdropCanvas) {
-        mountSeasonCanvas(backdropCanvas, month, "backdrop");
+        mountSeasonCanvas(heroCanvas, Number(heroCanvas.dataset.gameMonth || 1));
     }
 }
 

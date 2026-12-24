@@ -144,6 +144,12 @@
 .view-stocks .stock-company-insight > div { min-width: 0; padding: 0; border: 0; }
 .view-stocks .stock-company-finance-block { grid-column: 1 / -1; }
 .view-stocks .stock-company-overview-block { position: relative; }
+.view-stocks .stock-decision-block { grid-column: 1 / -1; }
+.view-stocks .stock-decision-block header span, .view-stocks .stock-decision-when, .view-stocks .stock-decision-block p { color: var(--stock-muted); font-size: 13px; font-weight: 400; }
+.view-stocks .stock-decision-block ul { margin: 0; padding: 0; list-style: none; }
+.view-stocks .stock-decision-block li { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: baseline; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--stock-line-soft); color: var(--stock-text); font-size: 13px; }
+.view-stocks .stock-decision-block li.current strong { color: var(--stock-accent); }
+.view-stocks .stock-decision-block p { margin: 3px 0 0; overflow-wrap: anywhere; }
 .view-stocks .company-activity-open { position: absolute; top: 0; right: 0; min-height: 0; padding: 2px 0; border: 0; background: none; box-shadow: none; color: var(--stock-accent); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .view-stocks .stock-company-insight header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .view-stocks .stock-quarter-heading { display: flex; flex: 1; align-items: baseline; justify-content: space-between; gap: 8px; }

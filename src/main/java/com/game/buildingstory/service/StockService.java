@@ -73,6 +73,7 @@ public class StockService {
     private final CompanyActivityService companyActivityService;
     private final CompanyEventChainService companyEventChainService;
     private final CompanySpecialEventService companySpecialEventService;
+    private final CompanyDecisionService companyDecisionService;
     private final CompanyMilestoneService companyMilestoneService;
     private final ProductLifecycleService productLifecycleService;
     private final StockLiquidityService stockLiquidityService;
@@ -105,6 +106,7 @@ public class StockService {
             CompanyActivityService companyActivityService,
             CompanyEventChainService companyEventChainService,
             CompanySpecialEventService companySpecialEventService,
+            CompanyDecisionService companyDecisionService,
             CompanyMilestoneService companyMilestoneService,
             ProductLifecycleService productLifecycleService,
             StockLiquidityService stockLiquidityService,
@@ -136,6 +138,7 @@ public class StockService {
         this.companyActivityService = companyActivityService;
         this.companyEventChainService = companyEventChainService;
         this.companySpecialEventService = companySpecialEventService;
+        this.companyDecisionService = companyDecisionService;
         this.companyMilestoneService = companyMilestoneService;
         this.productLifecycleService = productLifecycleService;
         this.stockLiquidityService = stockLiquidityService;
@@ -218,6 +221,7 @@ public class StockService {
         stockCompanyNewsService.publishDueNews(player);
         companyEventChainService.publishDueNews(player);
         companySpecialEventService.publishDueNews(player);
+        companyDecisionService.publishDueNews(player, lastMarketUpdateDay(player));
         long published = System.nanoTime();
         StockMarketRegimeService.MarketPulse marketPulse = stockMarketRegimeService.currentPulse(player);
         double marketNewsPercent = stockMarketNewsService.activePriceEffectPercent(player);
@@ -1208,7 +1212,8 @@ public class StockService {
                 forecastNetIncome == null ? "" : financialMoneyText(forecastNetIncome),
                 forecastNetIncome == null || !financial.hasReport() ? "" : financialChangeText(forecastNetIncome - financial.netIncome()),
                 playerCompany || company == null ? null : stockFinancialDataService.npcDividendHistory(
-                        company, stockUniverseService.npcListingDay(player, stock.key()), this::stockPriceText)
+                        company, stockUniverseService.npcListingDay(player, stock.key()), this::stockPriceText),
+                playerCompany || company == null ? null : companyDecisionService.view(player, company)
         );
     }
 

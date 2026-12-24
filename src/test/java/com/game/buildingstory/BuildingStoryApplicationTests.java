@@ -2678,7 +2678,10 @@ class BuildingStoryApplicationTests {
 		player.unlockStockContent();
 		stockService.ensureMarketInitialized(player);
 
-		companyActivityService.afterPriceUpdate(player);
+		// 활동은 두 번에 한 번꼴로만 나온다. 첫 활동이 나올 때까지 갱신한다.
+		for (int update = 0; update < 100 && companyActivityRepository.count() == 0; update++) {
+			companyActivityService.afterPriceUpdate(player);
+		}
 
 		var activities = companyActivityRepository.findAll();
 		assertThat(activities).hasSize(1);
@@ -2949,7 +2952,7 @@ class BuildingStoryApplicationTests {
 				.filter(article -> article.getCategory() == com.game.buildingstory.service.StockNewsCategory.COMPANY)
 				.count();
 		double perYear = companyArticles / 20.0;
-		assertThat(perYear).as("company articles per year").isBetween(6.0, 12.0);
+		assertThat(perYear).as("company articles per year").isBetween(3.4, 7.0);
 	}
 
 	@Test
@@ -3750,6 +3753,7 @@ class BuildingStoryApplicationTests {
 		assertThat(candle.getLowPrice()).isPositive();
 		int attribution = Math.abs(candle.getMarketImpactBasisPoints())
 				+ Math.abs(candle.getIndustryImpactBasisPoints())
+				+ Math.abs(candle.getCompanyImpactBasisPoints())
 				+ Math.abs(candle.getEarningsImpactBasisPoints())
 				+ Math.abs(candle.getValuationImpactBasisPoints())
 				+ Math.abs(candle.getNoiseImpactBasisPoints());
@@ -3759,6 +3763,7 @@ class BuildingStoryApplicationTests {
 		}
 		assertThat(candle.getMarketImpactBasisPoints()
 				+ candle.getIndustryImpactBasisPoints()
+				+ candle.getCompanyImpactBasisPoints()
 				+ candle.getValuationImpactBasisPoints()
 				+ candle.getNoiseImpactBasisPoints()).isEqualTo(candle.getPathImpactBasisPoints());
 	}

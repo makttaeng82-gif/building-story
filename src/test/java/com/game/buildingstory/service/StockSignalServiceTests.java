@@ -28,7 +28,8 @@ class StockSignalServiceTests {
         var reports = mock(ListedCompanyQuarterlyReportRepository.class);
         var news = List.of(article("fresh", 95, false), article("old", 85, false),
                 article("beat", 95, false), article("waiting", 85, true),
-                article("listed", 95, false));
+                article("detailOnly", 95, false), article("listed", 95, false));
+        when(news.get(4).isDetailOnly()).thenReturn(true);
         when(news.getLast().getCategory()).thenReturn(StockNewsCategory.IPO);
         var filed = List.of(report("beat", 1_200), report("waiting", -1_500), report("asExpected", 300));
         var chain = mock(CompanyEventChain.class);

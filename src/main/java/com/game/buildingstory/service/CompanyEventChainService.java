@@ -21,7 +21,7 @@ import java.util.Random;
 @Transactional
 public class CompanyEventChainService {
     private static final int MAX_ACTIVE_CHAINS = 2;
-    private static final int START_CHANCE_PERCENT = 8;
+    private static final int START_CHANCE_PERCENT = 5;
     private static final int RECENT_NEWS_DAYS = 30;
     private static final int FINAL_STAGE = 3;
 

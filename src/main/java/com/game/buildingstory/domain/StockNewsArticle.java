@@ -64,6 +64,8 @@ public class StockNewsArticle {
     private int priceImpactBasisPoints;
     // 일반 상한(4%)과 별도로 계산하는 초대형 이벤트 표시. 기존 행은 null이다.
     private Boolean specialEvent;
+    // 시장 뉴스에는 올리지 않고 종목 상세와 차트에만 보여주는 기사.
+    private Boolean detailOnly;
     private int financialImpactBasisPoints;
     private Integer appliedCompanyOperatingExpenseBasisPoints;
     private Integer appliedCompanyCashBasisPoints;
@@ -459,6 +461,8 @@ public class StockNewsArticle {
     public int getPriceImpactBasisPoints() { return priceImpactBasisPoints; }
     public boolean isSpecialEvent() { return Boolean.TRUE.equals(specialEvent); }
     public void markSpecial() { specialEvent = true; }
+    public boolean isDetailOnly() { return Boolean.TRUE.equals(detailOnly); }
+    public void keepOutOfFeed() { detailOnly = true; }
     public int getFinancialImpactBasisPoints() { return financialImpactBasisPoints; }
     public int getRemainingPriceRefreshes() { return remainingPriceRefreshes; }
     public Integer getResolutionElapsedDays() { return resolutionElapsedDays; }

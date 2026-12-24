@@ -330,7 +330,7 @@ public class NpcCompanyListingService {
         return (seed * 31 + stockKey.hashCode()) * 31 + day;
     }
 
-    private static String withJosa(String word, String withBatchim, String withoutBatchim) {
+    static String withJosa(String word, String withBatchim, String withoutBatchim) {
         if (word == null || word.isBlank()) {
             return "";
         }

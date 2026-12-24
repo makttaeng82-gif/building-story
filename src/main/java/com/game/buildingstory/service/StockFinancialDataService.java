@@ -140,7 +140,7 @@ public class StockFinancialDataService {
                 latestReport.map(ListedCompanyQuarterlyReport::getEarningsSurpriseBasisPoints).orElse(0),
                 latestReport.filter(report -> !report.isBaselineHistory())
                         .map(ListedCompanyQuarterlyReport::getDividendPerShare).orElse(0L),
-                company.getDividendPayoutBasisPoints(),
+                company.appliedDividendPayoutBasisPoints(),
                 company.getNextEarningsElapsedDay(),
                 valuation.map(value -> value.getFairValueLower()).orElse(0L),
                 valuation.map(value -> value.getFairValueBase()).orElse(0L),

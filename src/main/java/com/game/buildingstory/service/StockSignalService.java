@@ -36,12 +36,13 @@ public class StockSignalService {
         this.reportRepository = reportRepository;
     }
 
-    /** 뒤에 넣는 표시가 앞의 표시를 덮는다: 새 소식 → 실적 → 결과 대기. 상장 기사는 NEW 표시가 알리므로 뺀다. */
+    /** 뒤에 넣는 표시가 앞의 표시를 덮는다: 새 소식 → 실적 → 결과 대기. 상장 기사는 NEW 표시가 알리므로, 종목 상세에만 남는 기사는 뉴스에 없으므로 뺀다. */
     public Map<String, String> signals(Player player) {
         int today = player.getElapsedDays();
         var signals = new HashMap<String, String>();
         var articles = articleRepository.findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
-                player, today - LONGEST_RESOLUTION_DAYS).stream().filter(article -> article.getStockKey() != null && article.getCategory() != StockNewsCategory.IPO).toList();
+                player, today - LONGEST_RESOLUTION_DAYS).stream().filter(article -> article.getStockKey() != null && article.getCategory() != StockNewsCategory.IPO
+                        && !article.isDetailOnly()).toList();
         articles.stream().filter(article -> today - article.getPublishedElapsedDays() < NEW_NEWS_DAYS)
                 .forEach(article -> signals.put(article.getStockKey(), NEW_NEWS));
         reportRepository.findByListedCompany_PlayerAndPublishedElapsedDayGreaterThan(player, today - EARNINGS_DAYS).stream()

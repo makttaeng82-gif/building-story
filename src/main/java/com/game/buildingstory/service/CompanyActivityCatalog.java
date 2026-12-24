@@ -36,7 +36,6 @@ public class CompanyActivityCatalog {
                     new Template("물류", "물류센터 자동화", "주문 처리 자동화 설비를 도입했다."),
                     new Template("서비스", "멤버십 개편", "등급별 혜택을 정리한 새 멤버십을 선보였다."));
             case "제조" -> List.of(
-                    new Template("설비", "공장 증설 착공", "주력 제품 생산능력을 늘리기 위한 증설 공사를 시작했다."),
                     new Template("수상", "품질 인증 획득", "주요 납품 제품이 국제 품질 인증을 통과했다."),
                     new Template("협력", "부품 공급 계약", "완성차 업체와 부품 공급 계약을 맺었다."),
                     new Template("안전", "안전보건 점검", "전 생산라인의 안전보건 점검을 마쳤다."));

@@ -22,13 +22,14 @@ import java.util.regex.Pattern;
 /**
  * 가격에 영향이 없는 기업 활동을 만들고, 기업 상세의 활동·타임라인을 조립한다.
  *
- * <p>활동은 5일 가격 갱신마다 한 기업씩만 만든다. 같은 기업은 60일 동안 다시 나오지 않는다.
+ * <p>활동은 5일 가격 갱신 두 번에 한 번꼴로 한 기업씩만 만든다. 같은 기업은 60일 동안 다시 나오지 않는다.
  * 시장 피드나 가격 계산에는 쓰지 않고 기업 상세 화면에서만 보여 준다.</p>
  */
 @Service
 @Transactional
 public class CompanyActivityService {
     private static final int COOLDOWN_DAYS = 60;
+    private static final int ACTIVITY_CHANCE_PERCENT = 50;
     private static final int TIMELINE_LIMIT = 15;
     private static final Pattern WON = Pattern.compile("(?<![\\d,])-?\\d{1,3}(?:,\\d{3})+원");
     private static final Pattern EARNINGS = Pattern.compile(
@@ -64,6 +65,9 @@ public class CompanyActivityService {
     }
 
     public void afterPriceUpdate(Player player) {
+        if (random.nextInt(100) >= ACTIVITY_CHANCE_PERCENT) {
+            return;
+        }
         List<StockSpec> stocks = stockUniverseService.stocks(player);
         if (stocks.isEmpty()) {
             return;

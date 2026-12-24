@@ -97,6 +97,26 @@
                 <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
 
                 <section class="stock-company-insight" aria-label="기업 상세 정보">
+                    <div class="stock-decision-block" th:with="decisions=${quote.companyDetail().decisions()}"
+                         th:if="${quote.companyDetail().decisions() != null}">
+                        <header><h3>경영 결정</h3><span th:text="${decisions.stanceText()}">성장 우선</span></header>
+                        <ul>
+                            <li class="current" th:if="${decisions.current() != null}" th:with="now=${decisions.current()}">
+                                <span class="stock-decision-when">지금 하는 일</span>
+                                <div><strong th:text="${now.title()}">데이터센터 증설</strong> <span th:text="${now.detail()}">주가 부진 만회 · 2분기 남음</span>
+                                    <p th:text="'목표 ' + ${now.goal()}">목표</p>
+                                    <p th:unless="${now.changes().isEmpty()}" th:text="${now.changes()}">부채비율 35% → 58%</p></div>
+                            </li>
+                            <li th:if="${decisions.current() == null}">
+                                <span class="stock-decision-when">지금 하는 일</span><div>진행 중인 큰 결정 없음</div>
+                            </li>
+                            <li th:each="past : ${decisions.past()}">
+                                <span class="stock-decision-when" th:text="${past.dateText()}">2년 3월 4일</span>
+                                <div><strong th:text="${past.title()}">비용 절감</strong> <span th:text="${past.detail() + ' · ' + past.result()}">이익률 개선 · 목표 달성</span>
+                                    <p th:unless="${past.changes().isEmpty()}" th:text="${past.changes()}">영업비용률 40% → 38%</p></div>
+                            </li>
+                        </ul>
+                    </div>
                     <div class="stock-company-overview-block">
                         <button type="button" class="company-activity-open" data-company-activity-open>기업 정보</button>
                         <header><h3>기업 개요</h3></header>

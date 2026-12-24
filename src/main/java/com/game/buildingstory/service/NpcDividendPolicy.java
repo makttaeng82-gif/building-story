@@ -37,7 +37,7 @@ final class NpcDividendPolicy {
         long projectedCash = company.getCash() + expectedProfit
                 + scale(company.getNonCashAssets(), company.getAnnualDepreciationBasisPoints() / 4)
                 - scale(expectedRevenue, company.getCapitalExpenditureBasisPoints());
-        return payment(expectedProfit, company.getDividendPayoutBasisPoints(), projectedCash, reserve,
+        return payment(expectedProfit, company.appliedDividendPayoutBasisPoints(), projectedCash, reserve,
                 company.getIssuedShares()).perShare();
     }
 
@@ -72,6 +72,19 @@ final class NpcDividendPolicy {
             return Optional.of(new Decision(raised, "4분기 연속 흑자와 배당을 감당할 잉여현금"));
         }
         return Optional.empty();
+    }
+
+    /** 연말 검토와 별도로, 이사회가 주가를 올리려고 배당을 늘릴 여유가 있는지 본다. */
+    static Optional<Integer> affordableRaise(int base, int current, int uplift, List<ListedCompanyQuarterlyReport> year) {
+        if (year.size() != 4 || year.stream().anyMatch(report -> report.isBaselineHistory() || report.getNetIncome() <= 0)) {
+            return Optional.empty();
+        }
+        var latest = year.getFirst();
+        int raised = Math.min(current + POLICY_STEP, Math.min(MAX_POLICY, base + uplift));
+        long reserve = operatingReserve(latest.getCostOfRevenue(), latest.getOperatingExpenses(), latest.getInterestExpense());
+        return raised > current && latest.getNextDividendPayoutBasisPoints() == null
+                && latest.getEndingCash() >= reserve * 6 / 5
+                && latest.getEndingDebt() <= latest.getEndingNetAssets() * 7 / 10 ? Optional.of(raised) : Optional.empty();
     }
 
     private static Optional<Decision> decrease(int current, String reason) {

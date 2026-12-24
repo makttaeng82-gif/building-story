@@ -63,6 +63,8 @@ public class ListedCompany {
     private Integer momentumQuarters;
     // 최근 소식이 적정가를 옮긴 폭. 실적에 드러나기 전까지 주가가 옛 적정가로 끌려가지 않게 한다.
     private Double newsValueShiftPercent;
+    // 재건 중에는 투자를 줄이고 배당을 멈추며 자산을 팔아 빚을 갚는다.
+    private Boolean rebuilding;
 
     protected ListedCompany() {
     }
@@ -142,6 +144,8 @@ public class ListedCompany {
     public int getCapitalExpenditureBasisPoints() { return capitalExpenditureBasisPoints == null ? 0 : capitalExpenditureBasisPoints; }
     public int getAnnualDepreciationBasisPoints() { return annualDepreciationBasisPoints == null ? 0 : annualDepreciationBasisPoints; }
     public int getDividendPayoutBasisPoints() { return dividendPayoutBasisPoints == null ? 0 : dividendPayoutBasisPoints; }
+    /** 재건 중에는 배당을 멈춘다. */
+    public int appliedDividendPayoutBasisPoints() { return isRebuilding() ? 0 : getDividendPayoutBasisPoints(); }
     public void reviseDividendPayout(int basisPoints) {
         dividendPayoutBasisPoints = basisPoints;
     }
@@ -241,6 +245,45 @@ public class ListedCompany {
             debt = Math.addExact(getDebt(), loss - availableCash);
         }
         netAssets = Math.subtractExact(getNetAssets(), loss);
+    }
+
+    public boolean isRebuilding() { return Boolean.TRUE.equals(rebuilding); }
+    public void changeRebuilding(boolean value) { rebuilding = value; }
+
+    public int debtPercent() {
+        return debtPercent(getDebt(), getNetAssets());
+    }
+
+    /** 순자산이 바닥난 회사는 부채비율을 셀 수 없으므로 가장 나쁜 값으로 본다. */
+    public static int debtPercent(long debt, long netAssets) {
+        return netAssets <= 0 ? 999 : (int) Math.min(999, Math.round(debt * 100.0 / netAssets));
+    }
+
+    /** 설비에 돈을 쓴다. 빌린 돈만큼 부채가 늘고 나머지는 현금에서 나간다. */
+    public void invest(long cost, long borrowed) {
+        if (borrowed < 0 || borrowed > cost || cost - borrowed > getCash()) {
+            throw new IllegalArgumentException("투자 재원이 맞지 않습니다.");
+        }
+        cash = getCash() - (cost - borrowed);
+        nonCashAssets = Math.addExact(getNonCashAssets(), cost);
+        debt = Math.addExact(getDebt(), borrowed);
+    }
+
+    public void repayDebt(long amount) {
+        if (amount < 0 || amount > getCash() || amount > getDebt()) {
+            throw new IllegalArgumentException("갚을 수 없는 금액입니다.");
+        }
+        cash = getCash() - amount;
+        debt = getDebt() - amount;
+    }
+
+    public void changeAnnualGrowth(int basisPoints) { annualGrowthBasisPoints = basisPoints; }
+    public void changeOperatingExpense(int basisPoints) { operatingExpenseBasisPoints = Math.max(0, basisPoints); }
+
+    /** 결정으로 달라진 성장률과 비용률은 시간이 지나며 원래 체질로 조금씩 돌아간다. */
+    public void easeToward(int baseGrowth, int baseOperatingExpense) {
+        annualGrowthBasisPoints = baseGrowth + (getAnnualGrowthBasisPoints() - baseGrowth) * 90 / 100;
+        operatingExpenseBasisPoints = baseOperatingExpense + (getOperatingExpenseBasisPoints() - baseOperatingExpense) * 95 / 100;
     }
 
     /** 뉴스로 변경된 시장 기대치를 다음 실적 발표 전까지 보관한다. */

@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [주식 2단계: 회사의 경영 결정](stock-decisions-2.md)
 - [주식 1단계: 기사에서 답 지우기와 새 움직임](stock-liveliness-1.md)
 - [인사조직팀이 채용을 늦출 때 안내](hr-hiring-advice.md)
 - [v0.5.9 최종 밸런싱: 기업계약](contract-balance.md)

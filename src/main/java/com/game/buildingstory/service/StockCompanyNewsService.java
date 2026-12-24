@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class StockCompanyNewsService {
-    private static final int PUBLICATION_CHANCE_PERCENT = 7;
+    private static final int PUBLICATION_CHANCE_PERCENT = 4;
     private static final int EVENT_COOLDOWN_DAYS = 365;
     private static final int FAMILY_COOLDOWN_DAYS = 60;
     private static final int OWNER_RISK_FAMILY_COOLDOWN_DAYS = 120;
@@ -351,6 +351,7 @@ public class StockCompanyNewsService {
                 ).stream()
                 .filter(article -> article.getCategory() == StockNewsCategory.COMPANY)
                 .filter(article -> !NpcDividendPolicy.NEWS_FAMILY.equals(article.getEventFamily()))
+                .filter(article -> !CompanyDecisionService.NEWS_FAMILY.equals(article.getEventFamily()))
                 .filter(article -> !isPlayerCompanyArticle(article))
                 .toList();
     }

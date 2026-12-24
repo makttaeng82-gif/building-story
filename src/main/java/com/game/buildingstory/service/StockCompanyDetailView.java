@@ -29,6 +29,7 @@ public record StockCompanyDetailView(
         String netAssetsChangeText,
         String forecastNetIncomeText,
         String forecastComparisonText,
-        StockDividendHistoryView dividendHistory
+        StockDividendHistoryView dividendHistory,
+        CompanyDecisionView decisions
 ) {
 }

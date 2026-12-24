@@ -27,6 +27,9 @@ import java.util.Map;
 public class ListedCompanyFinancialService {
     static final int QUARTERLY_INTEREST_BASIS_POINTS = 100;
     private static final int CORPORATE_TAX_BASIS_POINTS = 2_200;
+    private static final int REBUILD_INVESTMENT_PERCENT = 30;
+    private static final int REBUILD_ASSET_SALE_BASIS_POINTS = 400;
+    private static final int REBUILD_REVENUE_LOSS_BASIS_POINTS = 500;
 
     private final ListedCompanyService listedCompanyService;
     private final ListedCompanyRepository listedCompanyRepository;
@@ -154,6 +157,18 @@ public class ListedCompanyFinancialService {
             long revenue = company.getExpectedRevenue();
             company.reviseExpectedResults(revenue, expectedNetIncome(revenue, company, company.getDebt(),
                     company.getPendingCompanyOperatingExpenseImpactBasisPoints(), costs));
+        }
+    }
+
+    /** 경영 결정으로 회사의 비용률·성장률·부채가 바뀐 뒤, 다음 실적 전망을 새 숫자로 맞춘다. */
+    void reforecast(Player player, ListedCompany company, int annualGrowthChange) {
+        String industry = stockCatalog.find(company.getStockKey()).orElseThrow().industry();
+        var costs = industryCosts(player, FiscalQuarter.currentPeriodIndex(player)).getOrDefault(industry, IndustryCosts.NONE);
+        long revenue = Math.max(1, scale(Math.max(1, company.getExpectedRevenue()), 10_000 + annualGrowthChange / 4));
+        company.reviseExpectedResults(revenue, expectedNetIncome(revenue, company, company.getDebt(),
+                company.getPendingCompanyOperatingExpenseImpactBasisPoints(), costs));
+        if (!company.hasBalancedFinancialPosition()) {
+            throw new IllegalStateException("경영 결정 반영 후 재무상태표가 일치하지 않습니다.");
         }
     }
 
@@ -325,7 +340,8 @@ public class ListedCompanyFinancialService {
 
         // 영업비용에 포함된 감가상각은 현금 유출이 아니므로 현금흐름에서 다시 더한다.
         long depreciation = scale(company.getNonCashAssets(), company.getAnnualDepreciationBasisPoints() / 4);
-        long capitalExpenditure = scale(revenue, company.getCapitalExpenditureBasisPoints());
+        long capitalExpenditure = scale(revenue, company.getCapitalExpenditureBasisPoints()
+                * (company.isRebuilding() ? REBUILD_INVESTMENT_PERCENT : 100) / 100);
         long endingCash = company.getCash() + netIncome + depreciation - capitalExpenditure;
         long additionalDebt = 0;
         if (endingCash < 0) {
@@ -336,17 +352,28 @@ public class ListedCompanyFinancialService {
         long endingDebt = company.getDebt() + additionalDebt;
         long endingOtherLiabilities = company.getOtherLiabilities();
         long endingNetAssets = company.getNetAssets() + netIncome;
-        int appliedPayout = company.getDividendPayoutBasisPoints();
+        int appliedPayout = company.appliedDividendPayoutBasisPoints();
         long reserve = NpcDividendPolicy.operatingReserve(costOfRevenue, operatingExpenses, interestExpense);
         var payout = NpcDividendPolicy.payment(netIncome, appliedPayout, endingCash, reserve, company.getIssuedShares());
         long dividendPerShare = payout.perShare();
         long totalDividend = Math.multiplyExact(dividendPerShare, company.getIssuedShares());
         endingCash -= totalDividend;
         endingNetAssets -= totalDividend;
+        if (company.isRebuilding()) {
+            long sold = scale(endingNonCashAssets, REBUILD_ASSET_SALE_BASIS_POINTS);
+            long repaid = Math.min(endingDebt, sold + Math.max(0, endingCash - reserve));
+            endingNonCashAssets -= sold;
+            endingCash += sold - repaid;
+            endingDebt -= repaid;
+        }
         long earningsPerShare = netIncome / company.getIssuedShares();
         int earningsSurpriseBasisPoints = ratioBasisPoints(netIncome - company.getExpectedNetIncome(), Math.abs(company.getExpectedNetIncome()));
 
-        long nextExpectedRevenue = scale(baseRevenue, 10_000 + annualGrowth / 4);
+        company.easeToward(profile.annualGrowthBasisPoints(), profile.operatingExpenseBasisPoints());
+        // 재건하며 판 자산에서 나오던 매출은 다음 분기부터 사라진다.
+        int keptRevenue = 10_000 - (company.isRebuilding() ? REBUILD_REVENUE_LOSS_BASIS_POINTS : 0);
+        long nextExpectedRevenue = scale(scale(baseRevenue, keptRevenue), 10_000 + (company.getAnnualGrowthBasisPoints()
+                + productGrowth + CompanyMomentumPolicy.annualGrowthBasisPoints(company.getMomentum())) / 4);
         long nextExpectedNetIncome = expectedNetIncome(nextExpectedRevenue, company, endingDebt, 0, nextCosts);
         int nextEarningsElapsedDay = FiscalQuarter.nextQuarterStartElapsedDay(player);
 
@@ -391,7 +418,7 @@ public class ListedCompanyFinancialService {
         long reportedExpectedNetIncome = company.getExpectedNetIncome();
         company.applyQuarterlySettlement(
                 fiscalPeriodIndex,
-                revenue,
+                scale(revenue, keptRevenue),
                 nextExpectedRevenue,
                 nextExpectedNetIncome,
                 endingCash,
@@ -407,7 +434,7 @@ public class ListedCompanyFinancialService {
         company.startMomentum(CompanyMomentumPolicy.afterEarnings(company.getMomentum(), company.getMomentumQuarters(),
                 earningsSurpriseBasisPoints, productGrowth, random));
         stockDividendService.payPersonalDividend(player, company, dividendPerShare);
-        if (listingDayForPolicyReview != null) {
+        if (listingDayForPolicyReview != null && !company.isRebuilding()) {
             reviewDividendPolicy(player, company, report, profile.dividendPayoutBasisPoints(), listingDayForPolicyReview);
         }
         recordEarningsActivity(player, company, fiscalPeriodIndex, revenue, operatingProfit, netIncome,
@@ -454,7 +481,7 @@ public class ListedCompanyFinancialService {
         int old = company.getDividendPayoutBasisPoints();
         NpcDividendPolicy.review(basePayout, old, year).ifPresent(decision -> {
             company.reviseDividendPayout(decision.basisPoints());
-            report.recordDividendPolicyChange(decision.basisPoints(), decision.reason());
+            report.recordDividendPolicyChange(decision.basisPoints(), decision.reason(), player.getElapsedDays());
             StockSpec stock = stockCatalog.find(company.getStockKey()).orElseThrow();
             boolean raised = decision.basisPoints() > old;
             String change = NpcDividendPolicy.rateText(old) + " → " + NpcDividendPolicy.rateText(decision.basisPoints());

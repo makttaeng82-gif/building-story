@@ -54,11 +54,16 @@ public record StockDividendHistoryView(
                     GameCalendar.dateText(current.getPublishedElapsedDay()), won.apply(current.getDividendPerShare()), change, note);
         }).toList();
         var policies = reports.stream().filter(report -> report.getNextDividendPayoutBasisPoints() != null)
-                .limit(5).map(report -> new PolicyChange(GameCalendar.dateText(report.getPublishedElapsedDay()),
+                .limit(5).map(report -> new PolicyChange(GameCalendar.dateText(report.getDividendPolicyElapsedDay()),
                         NpcDividendPolicy.rateText(report.getAppliedDividendPayoutBasisPoints()) + " → "
                                 + NpcDividendPolicy.rateText(report.getNextDividendPayoutBasisPoints()),
-                        report.getDividendPolicyReason(), (report.getFiscalYear() + 1) + "년 1분기부터")).toList();
+                        report.getDividendPolicyReason(), nextPeriodText(report) + "부터")).toList();
         return new StockDividendHistoryView(streak, List.copyOf(annualRows), quarterly, policies);
+    }
+
+    private static String nextPeriodText(ListedCompanyQuarterlyReport report) {
+        int next = report.getFiscalPeriodIndex() + 1;
+        return FiscalQuarter.fiscalYear(next) + "년 " + FiscalQuarter.quarter(next) + "분기";
     }
 
     private static Change change(long current, long prior, LongFunction<String> won) {

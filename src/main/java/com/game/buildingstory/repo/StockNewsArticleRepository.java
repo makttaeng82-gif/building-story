@@ -14,6 +14,7 @@ public interface StockNewsArticleRepository extends JpaRepository<StockNewsArtic
     List<StockNewsArticle> findTop20ByPlayerOrderByPublishedElapsedDaysDescIdDesc(Player player);
     @Query("""
             select article from StockNewsArticle article where article.player = :player
+            and article.detailOnly is not true
             order by coalesce(article.dividendUpdateElapsedDay, article.publishedElapsedDays) desc, article.id desc
             """)
     List<StockNewsArticle> latestFeed(@Param("player") Player player, org.springframework.data.domain.Pageable page);
@@ -35,6 +36,7 @@ public interface StockNewsArticleRepository extends JpaRepository<StockNewsArtic
     boolean existsByPlayerAndEventKey(Player player, String eventKey);
     @Query("""
             select count(article) > 0 from StockNewsArticle article where article.player = :player
+            and article.detailOnly is not true
             and (article.publishedElapsedDays = :day or article.dividendUpdateElapsedDay = :day)
             """)
     boolean hasFeedUpdate(@Param("player") Player player, @Param("day") int day);

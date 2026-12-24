@@ -55,6 +55,7 @@ public class ListedCompanyQuarterlyReport {
     private Boolean dividendCashLimited;
     private Integer nextDividendPayoutBasisPoints;
     private String dividendPolicyReason;
+    private Integer dividendPolicyElapsedDay;
 
     protected ListedCompanyQuarterlyReport() {
     }
@@ -149,15 +150,19 @@ public class ListedCompanyQuarterlyReport {
     public boolean isDividendCashLimited() { return Boolean.TRUE.equals(dividendCashLimited); }
     public Integer getNextDividendPayoutBasisPoints() { return nextDividendPayoutBasisPoints; }
     public String getDividendPolicyReason() { return dividendPolicyReason; }
+    public int getDividendPolicyElapsedDay() {
+        return dividendPolicyElapsedDay == null ? publishedElapsedDay : dividendPolicyElapsedDay;
+    }
 
     public void recordAppliedDividendPolicy(int basisPoints, boolean cashLimited) {
         appliedDividendPayoutBasisPoints = basisPoints;
         dividendCashLimited = cashLimited;
     }
 
-    public void recordDividendPolicyChange(int nextBasisPoints, String reason) {
+    public void recordDividendPolicyChange(int nextBasisPoints, String reason, int elapsedDay) {
         nextDividendPayoutBasisPoints = nextBasisPoints;
         dividendPolicyReason = reason;
+        dividendPolicyElapsedDay = elapsedDay;
     }
     public Long getIndustryCostArticleId() { return industryCostArticleId; }
     public long getIndustryCostAdjustment() { return industryCostAdjustment == null ? 0 : industryCostAdjustment; }

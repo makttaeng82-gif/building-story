@@ -37,6 +37,9 @@ test("결재서는 실제로 처리된 결정에만 나오고, 장면이 따로 
     const hire = decisionFromNotice("서비스운영팀 10명 채용 승인 (정원 26명 자동 조정) · 다음 월 정산 입사");
     assert.deepEqual([hire.subject, hire.lines.map(({ text }) => text)],
         ["서비스운영팀 10명 채용 승인", ["정원 26명 자동 조정", "다음 월 정산 입사"]]);
+    const deal = decisionFromNotice("프레시밀 일반계약 수주 · 제품 조건 합의 · 월 이용료 300,000,000원 · 구축비 750,000,000원 · 구축 예상 6개월");
+    assert.deepEqual([deal.seal, deal.contract, deal.subject, deal.lines.map(({ text }) => text)],
+        ["수주", true, "프레시밀 일반계약", ["제품 조건 합의", "월 이용료 3억원", "구축비 7억 5,000만원", "구축 예상 6개월"]]);
 });
 
 test("결재서의 증감은 플레이어에게 좋은 쪽으로 표시한다", () => {

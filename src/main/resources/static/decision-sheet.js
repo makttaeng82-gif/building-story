@@ -6,10 +6,15 @@ import { clamp, easeIn, easeInOut, easeOut, inkSeal, isSceneEnabled, mix, reduce
  *
  * 결재한 내용이 적힌 서류가 화면 위에 놓이고, 결재란에 인장이 찍힌 뒤 치워진다.
  * 누르는 것을 막지 않으며, 화면을 누르면 바로 치운다.
+ *
+ * 고객사 계약은 같은 종이를 계약서로 쓴다. 합의한 조건이 한 줄씩 적히고 고객이 서명한 다음 인장을 찍는다.
  */
 const TILT = 34;
 const HIT = 0.86;
 const LEAVE_TAKES = 0.34;
+// 계약서에서 조건을 적고 서명하는 시간. 인장은 그만큼 늦게 찍힌다.
+const DEAL_TAKES = 2.3;
+const DEAL_LINE_EVERY = 0.42;
 const FULL_END = 3.3;
 const QUICK_END = 2.0;
 const QUICK_RATE = 1.6;
@@ -19,6 +24,7 @@ const RED = "#b3211b";
 const DARK = "#2c3a55";
 
 const VERDICTS = [
+    [/계약 수주 ·/, "수주"],
     [/압도적 가결/, "가결"],
     [/부결/, "부결", "warn"],
     [/가결/, "가결"],
@@ -36,7 +42,8 @@ export function decisionFromNotice(notice) {
     return {
         seal: found[1],
         tone: found[2] || "good",
-        subject: subject.replace(/^\[(.*?)\]\s*/, "$1 "),
+        contract: found[1] === "수주",
+        subject: subject.replace(/^\[(.*?)\]\s*/, "$1 ").replace(/계약 수주$/, "계약"),
         lines: rest.slice(0, 6).map((text) => ({
             text,
             // 퇴사위험이나 기술부채는 줄어드는 것이 좋은 일이다.
@@ -63,6 +70,10 @@ export function buildDecision(decision) {
     root.className = `decision-scene is-${decision.tone}`;
     root.setAttribute("aria-hidden", "true");
     root.innerHTML = MARKUP;
+    if (decision.contract) {
+        root.querySelector(".decision-title").textContent = "계약서";
+        root.querySelector(".decision-box i").textContent = "고객";
+    }
     const paper = root.querySelector(".decision-paper");
     paper.insertAdjacentHTML("beforeend", inkSeal(decision.seal, decision.tone === "warn" ? DARK : RED));
     paper.querySelector(".decision-subject").textContent = decision.subject;
@@ -73,16 +84,26 @@ export function buildDecision(decision) {
         paper.querySelector("ul").append(row);
     });
     const parts = Object.fromEntries([...root.querySelectorAll("[data-decision]")].map((part) => [part.dataset.decision, part]));
-    return { root, seal: paper.querySelector(".deal-seal"), ...parts };
+    return {
+        root, seal: paper.querySelector(".deal-seal"), delay: decision.contract ? DEAL_TAKES : 0,
+        lines: [...paper.querySelectorAll("li")], sign: paper.querySelector(".decision-box svg"), ...parts
+    };
 }
 
 /** t초일 때의 모습을 그린다. leave는 0(놓여 있음)~1(치워짐). */
-export function drawDecision({ root, paper, paperShadow, stamp, stampShadow, seal }, t, leave) {
+export function drawDecision({ root, paper, paperShadow, stamp, stampShadow, seal, delay, lines, sign }, real, leave) {
+    // 종이가 놓인 뒤 delay초 동안은 조건과 서명만 채워진다. 인장의 시간은 그동안 멈춰 있어 아직 보이지 않는다.
+    const t = real < 0.42 ? real : Math.max(0.42, real - delay);
+    const pen = (line, from, takes) => { line.style.clipPath = `inset(-20% ${100 - 100 * span(real, from, from + takes)}% -20% 0)`; };
+    if (delay) {
+        lines.forEach((line, index) => pen(line, 0.62 + index * DEAL_LINE_EVERY, 0.34));
+        pen(sign, 0.72 + lines.length * DEAL_LINE_EVERY, 0.45);
+    }
     const k = Math.min(root.clientWidth / 430, root.clientHeight / 640, 1.25);
     root.style.setProperty("--deal-k", k);
     root.style.setProperty("--decision-dim", easeOut(span(t, 0, 0.3)) * (1 - leave));
 
-    const come = settle(span(t, 0.02, 0.56));
+    const come = settle(span(real, 0.02, 0.56));
     const hit = shake(t, HIT, 7, 58, 12);
     const x = mix(430, 0, come) - easeIn(leave) * 120;
     const y = mix(620, 0, come) - easeIn(leave) * 1050;
@@ -112,10 +133,13 @@ export function drawDecision({ root, paper, paperShadow, stamp, stampShadow, sea
 export function showDecision(notice, { playSfx, isBlocked }) {
     const decision = decisionFromNotice(notice);
     if (!decision) return;
-    const sounds = [[HIT, "stamp-seal", 0.9]];
+    const hitAt = HIT + (decision.contract ? DEAL_TAKES : 0);
+    const sounds = [[hitAt, "stamp-seal", 0.9]];
+    if (decision.contract) sounds.unshift([0.08, "deal-paper", 0.7]);
+    if (decision.contract) sounds.push([hitAt + 0.35, "deal-register", 0.5]);
     if (decision.tone === "warn") sounds.push([HIT + 0.35, "deal-loss", 0.45]);
     if (!isSceneEnabled() || isBlocked()) {
-        playSfx(...sounds[0].slice(1));
+        playSfx("stamp-seal", 0.9);
         return;
     }
 
@@ -127,18 +151,21 @@ export function showDecision(notice, { playSfx, isBlocked }) {
     const rate = quick ? QUICK_RATE : 1;
     const parts = buildDecision(decision);
     const still = reducedMotion();
-    let leaveAt = quick ? QUICK_END : FULL_END;
+    let leaveAt = (quick ? QUICK_END : FULL_END) + parts.delay / rate;
     let start = null;
     const clear = () => {
+        // 계약서를 적는 중이면 바로 인장으로 넘어간다.
+        const now = performance.now();
+        if (start !== null && (now - start) / 1000 * rate < parts.delay) start = now - parts.delay / rate * 1000;
         // 인장이 찍히기 전에 누르면 찍힌 모습까지는 보여 준다.
-        leaveAt = Math.min(leaveAt, Math.max((performance.now() - (start ?? performance.now())) / 1000, HIT / rate + 0.25));
+        leaveAt = Math.min(leaveAt, Math.max((performance.now() - (start ?? performance.now())) / 1000, hitAt / rate + 0.25));
     };
     const frame = (now) => {
         start ??= now;
         const real = (now - start) / 1000;
-        const t = still ? HIT + 1 : real * rate;
+        const t = still ? hitAt + 1 : real * rate;
         try {
-            while (sounds.length && (still ? HIT + real : t) >= sounds[0][0]) playSfx(...sounds.shift().slice(1));
+            while (sounds.length && (still ? hitAt + real : t) >= sounds[0][0]) playSfx(...sounds.shift().slice(1));
             const leave = span(real, leaveAt, leaveAt + (still ? 0.01 : LEAVE_TAKES));
             if (leave < 1) {
                 drawDecision(parts, t, leave);

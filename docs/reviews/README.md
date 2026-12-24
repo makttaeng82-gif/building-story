@@ -41,3 +41,4 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 - [첫 개발 중 선택](first-product-choices.md)
 - [부서 업무의 대가와 퇴사 위험 결함](department-action-tradeoffs.md)
 - [주주 명패와 주주총회 투표](shareholder-plaques.md)
+- [고객사 목록과 중견계약](company-clients.md)

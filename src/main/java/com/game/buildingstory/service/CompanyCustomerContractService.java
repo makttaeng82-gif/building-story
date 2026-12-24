@@ -29,30 +29,6 @@ import java.util.Optional;
 @Service
 public class CompanyCustomerContractService {
     private static final long MINIMUM_BASE_REVENUE = 4_800_000_000L;
-    private static final List<ContractCatalogItem> TRIAL_CATALOG = List.of(
-            new ContractCatalogItem("bytecore-knowledge", "바이트코어", "사내 지식검색 AI 구축"),
-            new ContractCatalogItem("marketway-support", "마켓웨이", "고객상담 AI 구축"),
-            new ContractCatalogItem("ironworks-quality", "아이언웍스", "품질검사 지원 AI 구축"),
-            new ContractCatalogItem("hanul-public", "한울리", "공공문서 분류 AI 구축")
-    );
-    private static final List<ContractCatalogItem> NORMAL_CATALOG = List.of(
-            new ContractCatalogItem("neonsoft-office", "네온소프트", "전사 업무자동화 AI 구축"),
-            new ContractCatalogItem("quickbox-logistics", "퀵박스", "물류 수요예측 AI 구축"),
-            new ContractCatalogItem("freshmeal-demand", "프레시밀", "생산·수요 최적화 AI 구축"),
-            new ContractCatalogItem("motorline-support", "모터라인", "정비 지식지원 AI 구축")
-    );
-    private static final List<ContractCatalogItem> LARGE_CATALOG = List.of(
-            new ContractCatalogItem("bytecore-global-knowledge", "바이트코어", "글로벌 사내 AI 플랫폼 구축"),
-            new ContractCatalogItem("ironworks-smart-factory", "아이언웍스", "전사 스마트팩토리 AI 구축"),
-            new ContractCatalogItem("marketway-commerce-ai", "마켓웨이", "통합 유통 의사결정 AI 구축"),
-            new ContractCatalogItem("hanul-national-ai", "한울리", "대규모 공공업무 AI 전환")
-    );
-    private static final List<ContractCatalogItem> STRATEGIC_CATALOG = List.of(
-            new ContractCatalogItem("bytecore-sovereign-ai", "바이트코어", "글로벌 독립형 AI 연산망 구축"),
-            new ContractCatalogItem("neonsoft-alliance", "네온소프트", "차세대 업무 AI 공동사업"),
-            new ContractCatalogItem("ironworks-industrial-ai", "아이언웍스", "글로벌 산업 AI 표준 플랫폼"),
-            new ContractCatalogItem("hanul-public-platform", "한울리", "국가 단위 공공 AI 플랫폼")
-    );
 
     private final PlayerRepository playerRepository;
     private final PlayerCompanyRepository companyRepository;
@@ -63,8 +39,9 @@ public class CompanyCustomerContractService {
     private final CompanyWorkforceService workforceService;
     private final CompanyGrowthService growthService;
     private final CompanyExternalEventService externalEventService;
-    private final CompanyListingBenefitService listingBenefitService;
     private final CompanyHeadquartersService headquartersService;
+    private final CompanyClientService clientService;
+    private final CompanyMajorWorkUsageService majorWorkUsageService;
 
     public CompanyCustomerContractService(
             PlayerRepository playerRepository,
@@ -76,8 +53,9 @@ public class CompanyCustomerContractService {
             CompanyWorkforceService workforceService,
             CompanyGrowthService growthService,
             CompanyExternalEventService externalEventService,
-            CompanyListingBenefitService listingBenefitService,
-            CompanyHeadquartersService headquartersService
+            CompanyHeadquartersService headquartersService,
+            CompanyClientService clientService,
+            CompanyMajorWorkUsageService majorWorkUsageService
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -88,8 +66,9 @@ public class CompanyCustomerContractService {
         this.workforceService = workforceService;
         this.growthService = growthService;
         this.externalEventService = externalEventService;
-        this.listingBenefitService = listingBenefitService;
         this.headquartersService = headquartersService;
+        this.clientService = clientService;
+        this.majorWorkUsageService = majorWorkUsageService;
     }
 
     @Transactional
@@ -104,44 +83,87 @@ public class CompanyCustomerContractService {
                 || contract.getStatus() != CompanyCustomerContractStatus.OFFERED) {
             return "수락 가능한 고객 계약이 아님";
         }
+        String blocker = blocker(company, contract);
+        return blocker.isEmpty() ? start(company, contract) : blocker;
+    }
+
+    /** 고른 고객사와 바로 계약하고 구축을 시작한다. */
+    @Transactional
+    public String negotiate(long playerId, String clientKey) {
+        var player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        PlayerCompany company = companyRepository.findByPlayer(player).orElseThrow();
+        CompanyClientService.ClientState state = clientService.clientStates(company).stream()
+                .filter(item -> item.client().key().equals(clientKey)).findFirst().orElse(null);
+        if (!company.getTutorialStage().isOperational() || state == null || !state.selectable()) {
+            return "지금은 계약할 수 없는 고객사입니다";
+        }
+        String blocker = negotiationBlocker(company, state);
+        if (!blocker.isEmpty()) {
+            return blocker;
+        }
+        return start(company, saveDeal(company, state));
+    }
+
+    /** 고객사와 지금 계약할 수 없는 이유. 바로 계약할 수 있으면 빈 문자열이다. */
+    @Transactional(readOnly = true)
+    public String negotiationBlocker(PlayerCompany company, CompanyClientService.ClientState state) {
+        return completedShortTermBusiness(company)
+                ? blocker(company, deal(company, state))
+                : "단기사업 1건을 끝내면 고객사와 계약할 수 있습니다.";
+    }
+
+    private String blocker(PlayerCompany company, CompanyCustomerContract contract) {
+        if (company.isOperationsSuspended()) {
+            return "회사 운영이 멈춘 동안에는 계약할 수 없습니다.";
+        }
         if (!meetsRequirements(company, contract)) {
-            return "제품 요구조건을 충족하지 못함";
+            return "제품이 고객사 조건에 아직 못 미칩니다.";
         }
-        int contractLimit = contractLimit(company);
-        if (activeContractCount(company) >= contractLimit) {
-            return "고객 계약 한도 " + contractLimit + "건에 도달";
+        if (activeContractCount(company) >= contractLimit(company)) {
+            return "계약 한도 " + contractLimit(company) + "건이 찼습니다. 진행 중인 계약이 끝나면 계약할 수 있습니다.";
         }
-        if (company.getActiveMajorWorkCount() + 2 > workforceService.companyMajorWorkSlotLimit(company)) {
-            return "회사 주요 업무 슬롯 2개가 필요함";
+        int freeSlots = workforceService.companyMajorWorkSlotLimit(company) - company.getActiveMajorWorkCount();
+        if (freeSlots < 2) {
+            return "회사 주요 업무 슬롯이 2개 필요한데 " + Math.max(0, freeSlots)
+                    + "개 남았습니다. 지금 쓰는 일: " + majorWorkUsageService.describe(company)
+                    + ". 슬롯이 2개 비면 계약할 수 있습니다.";
         }
-        if (workforceService.departmentLoad(company, CompanyDepartmentType.AI_DEVELOPMENT)
-                .availableSlots() <= 0
-                || workforceService.departmentLoad(company, CompanyDepartmentType.SERVICE_OPERATIONS)
-                .availableSlots() <= 0) {
-            return "AI개발팀과 서비스운영팀의 주요 업무 슬롯이 필요함";
+        for (var type : List.of(CompanyDepartmentType.AI_DEVELOPMENT, CompanyDepartmentType.SERVICE_OPERATIONS)) {
+            if (workforceService.departmentLoad(company, type).availableSlots() <= 0
+                    || monthlyWork(company, contract, type) <= 0) {
+                return type.displayName() + "에 구축을 맡을 여유가 없습니다. 인력을 늘리거나 진행 중인 일이 끝나길 기다리세요.";
+            }
         }
+        return "";
+    }
 
-        int developmentWork = availableMonthlyWork(
-                company, CompanyDepartmentType.AI_DEVELOPMENT,
-                requiredMonthlyAssignment(
-                        contract.getRemainingDevelopmentWork(), contract.getBuildDeadlineMonths(), 45));
-        int operationsWork = availableMonthlyWork(
-                company, CompanyDepartmentType.SERVICE_OPERATIONS,
-                requiredMonthlyAssignment(
-                        contract.getRemainingOperationsWork(), contract.getBuildDeadlineMonths(), 25));
-        if (developmentWork <= 0 || operationsWork <= 0) {
-            return "AI개발팀과 서비스운영팀의 업무 여유가 필요함";
-        }
-
+    private String start(PlayerCompany company, CompanyCustomerContract contract) {
+        int developmentWork = monthlyWork(company, contract, CompanyDepartmentType.AI_DEVELOPMENT);
+        int operationsWork = monthlyWork(company, contract, CompanyDepartmentType.SERVICE_OPERATIONS);
+        int expectedMonths = expectedBuildMonths(company, contract);
         workforceService.reserveMajorWork(company, CompanyDepartmentType.AI_DEVELOPMENT, developmentWork);
         workforceService.reserveMajorWork(company, CompanyDepartmentType.SERVICE_OPERATIONS, operationsWork);
         contract.accept(developmentWork, operationsWork);
-        int expectedMonths = Math.max(
-                (int) Math.ceil(contract.getRemainingDevelopmentWork() / (double) developmentWork),
-                (int) Math.ceil(contract.getRemainingOperationsWork() / (double) operationsWork)
-        );
-        return contract.getClientName() + " " + contract.getContractType().getDisplayName()
-                + " 수락 · 구축 예상 " + expectedMonths + "개월";
+        return String.format("%s %s 수주 · 제품 조건 합의 · 월 이용료 %,d원 · 구축비 %,d원 · 구축 예상 %d개월",
+                contract.getClientName(), contract.getContractType().getDisplayName(),
+                contract.getMonthlyFee(), contract.getConstructionFee(), expectedMonths);
+    }
+
+    private int monthlyWork(PlayerCompany company, CompanyCustomerContract contract, CompanyDepartmentType type) {
+        boolean development = type == CompanyDepartmentType.AI_DEVELOPMENT;
+        return availableMonthlyWork(company, type, requiredMonthlyAssignment(
+                development ? contract.getRemainingDevelopmentWork() : contract.getRemainingOperationsWork(),
+                contract.getBuildDeadlineMonths(), development ? 45 : 25));
+    }
+
+    /** 지금 두 부서의 여유로 구축을 끝내는 데 걸리는 달 수. blocker가 없을 때만 부른다. */
+    @Transactional(readOnly = true)
+    public int expectedBuildMonths(PlayerCompany company, CompanyCustomerContract contract) {
+        return Math.max(
+                (int) Math.ceil(contract.getRemainingDevelopmentWork()
+                        / (double) monthlyWork(company, contract, CompanyDepartmentType.AI_DEVELOPMENT)),
+                (int) Math.ceil(contract.getRemainingOperationsWork()
+                        / (double) monthlyWork(company, contract, CompanyDepartmentType.SERVICE_OPERATIONS)));
     }
 
     @Transactional
@@ -227,7 +249,8 @@ public class CompanyCustomerContractService {
                 case BUILDING -> {
                     int previousDelayMonths = contract.getDelayMonths();
                     boolean inspectionPassed = contract.getContractType() == CompanyCustomerContractType.TRIAL
-                            || meetsRequirements(company, contract);
+                            || (company.getPrototypeBenchmark() >= contract.getRequiredBenchmark()
+                                    && keepsQualityPromise(company, contract));
                     int developmentWork = workforceService.effectiveMajorWork(
                             company, CompanyDepartmentType.AI_DEVELOPMENT,
                             contract.getAssignedDevelopmentWork());
@@ -239,7 +262,7 @@ public class CompanyCustomerContractService {
                     if (completed) {
                         releaseBuildWork(company, contract);
                         double experience = switch (contract.getContractType()) {
-                            case TRIAL, NORMAL -> 3.0;
+                            case TRIAL, NORMAL, MIDSIZE -> 3.0;
                             case LARGE, STRATEGIC -> 6.0;
                         };
                         workforceService.grantDepartmentExperience(
@@ -367,96 +390,97 @@ public class CompanyCustomerContractService {
             CompanyDepartmentType type,
             int maximumAssignment
     ) {
-        CompanyDepartment department = departmentRepository.findByCompanyAndDepartmentType(company, type)
-                .orElseThrow();
-        var load = workforceService.departmentLoad(company, department);
+        var load = workforceService.departmentLoad(company, type);
         return Math.min(maximumAssignment,
                 Math.max(0, (int) Math.floor(load.capacity() * 1.30) - load.totalWorkload()));
     }
 
     @Transactional(readOnly = true)
     public boolean canAccept(PlayerCompany company, CompanyCustomerContract contract) {
-        return !company.isOperationsSuspended()
-                && meetsRequirements(company, contract)
-                && activeContractCount(company) < contractLimit(company)
-                && company.getActiveMajorWorkCount() + 2 <= workforceService.companyMajorWorkSlotLimit(company)
-                && workforceService.departmentLoad(company, CompanyDepartmentType.AI_DEVELOPMENT)
-                .availableSlots() > 0
-                && workforceService.departmentLoad(company, CompanyDepartmentType.SERVICE_OPERATIONS)
-                .availableSlots() > 0
-                && availableMonthlyWork(
-                        company, CompanyDepartmentType.AI_DEVELOPMENT,
-                        requiredMonthlyAssignment(
-                                contract.getRemainingDevelopmentWork(), contract.getBuildDeadlineMonths(), 45)) > 0
-                && availableMonthlyWork(
-                        company, CompanyDepartmentType.SERVICE_OPERATIONS,
-                        requiredMonthlyAssignment(
-                                contract.getRemainingOperationsWork(), contract.getBuildDeadlineMonths(), 25)) > 0;
+        return blocker(company, contract).isEmpty();
     }
 
     private boolean generateCandidateIfDue(PlayerCompany company) {
-        List<CompanyCustomerContract> history = contracts(company);
-        boolean unavailableState = history.stream().anyMatch(contract ->
-                contract.getStatus() == CompanyCustomerContractStatus.OFFERED
-                        || contract.getStatus() == CompanyCustomerContractStatus.BUILDING
-                        || contract.getStatus() == CompanyCustomerContractStatus.COMPLETION_PAYMENT
-                        || contract.getStatus() == CompanyCustomerContractStatus.CONTRACT_FAILURE_PAYMENT
-                        || contract.getStatus() == CompanyCustomerContractStatus.TERMINATION_PAYMENT);
-        if (unavailableState || activeContractCount(company) >= contractLimit(company)) {
+        List<CompanyClientService.ClientState> states = clientService.clientStates(company);
+        if (!canReceiveOffer(company)) {
             return false;
         }
-        boolean completedShortTermBusiness = shortTermProjectRepository.findByCompanyOrderByIdDesc(company).stream()
-                .anyMatch(project -> project.getStatus() == CompanyShortTermProjectStatus.COMPLETED);
-        if (!completedShortTermBusiness) {
-            return false;
-        }
-
-        boolean completedTrial = completedContractOfType(history, CompanyCustomerContractType.TRIAL);
-        CompanyCustomerContractType contractType = highestAvailableContractType(company, completedTrial);
-        if (completedTrial && contractType == CompanyCustomerContractType.TRIAL) {
-            return false;
-        }
-        boolean guaranteedFirstOffer = history.isEmpty()
-                || !completedContractOfType(history, contractType);
         int roll = Math.floorMod((int) (company.getId() * 19 + company.getMarketMonthsProcessed() * 23), 100);
         double marketingMultiplier = 0.75 + company.getMarketingEffect() / 200.0;
         int candidateChance = Math.min(100, (int) Math.round(
                 28
                         * externalEventService.contractCandidateChanceMultiplier(company)
                         * marketingMultiplier));
-        if (!guaranteedFirstOffer && roll >= candidateChance) {
+        if (roll >= candidateChance) {
             return false;
         }
+        List<CompanyClientService.ClientState> ready = clientService.automatic(states).stream()
+                .filter(state -> state.conditions().met()).toList();
+        if (ready.isEmpty()) {
+            return false;
+        }
+        CompanyCustomerContractType highest = ready.getLast().client().type();
+        List<CompanyClientService.ClientState> candidates = ready.stream()
+                .filter(state -> state.client().type() == highest).toList();
+        saveDeal(company, candidates.get(Math.floorMod(company.getMarketMonthsProcessed(), candidates.size())));
+        return true;
+    }
 
-        ContractCatalogItem item = nextAvailableCatalog(company, history, contractType);
-        if (item == null) {
-            return false;
-        }
-        long baseRevenue = baseSubscriptionRevenue(company);
-        int feeRange = contractType.getMaximumFeePercent() - contractType.getMinimumFeePercent() + 1;
-        int feePercent = contractType.getMinimumFeePercent()
-                + Math.floorMod(company.getMarketMonthsProcessed(), feeRange);
-        long monthlyFee = Math.max(1, Math.round(
-                baseRevenue * feePercent / 100.0
+    /** 고르지 않은 고객사가 먼저 제안을 보내는 것은 바쁘지 않을 때뿐이다. */
+    private boolean canReceiveOffer(PlayerCompany company) {
+        return completedShortTermBusiness(company)
+                && contracts(company).stream().noneMatch(contract -> switch (contract.getStatus()) {
+                    case OFFERED, BUILDING, COMPLETION_PAYMENT, CONTRACT_FAILURE_PAYMENT, TERMINATION_PAYMENT -> true;
+                    default -> false;
+                })
+                && activeContractCount(company) < contractLimit(company);
+    }
+
+    private boolean completedShortTermBusiness(PlayerCompany company) {
+        return CompanyReadCache.forCompany(company.getId(), "shortTermProjects",
+                        () -> shortTermProjectRepository.findByCompanyOrderByIdDesc(company)).stream()
+                .anyMatch(project -> project.getStatus() == CompanyShortTermProjectStatus.COMPLETED);
+    }
+
+    /** 지금 계약하면 받을 월 이용료. */
+    @Transactional(readOnly = true)
+    public long expectedMonthlyFee(PlayerCompany company, CompanyClientCatalog.Client client) {
+        double feeBase = CompanyReadCache.forCompany(company.getId(), "contractFeeBase",
+                () -> baseSubscriptionRevenue(company)
                         * externalEventService.contractFeeMultiplier(company)
-                        * headquartersService.b2bPriceMultiplier(company)));
+                        * headquartersService.b2bPriceMultiplier(company));
+        return Math.max(1, Math.round(feeBase * client.feePercent() / 100.0));
+    }
+
+    private CompanyCustomerContract saveDeal(PlayerCompany company, CompanyClientService.ClientState state) {
+        if (state.client().key().equals(company.getTargetClientKey())) {
+            company.chooseTargetClient(null);
+        }
+        return contractRepository.save(deal(company, state));
+    }
+
+    /** 지금 조건으로 맺을 계약의 내용. 저장하지 않는다. */
+    @Transactional(readOnly = true)
+    public CompanyCustomerContract deal(PlayerCompany company, CompanyClientService.ClientState state) {
+        CompanyClientCatalog.Client client = state.client();
+        CompanyCustomerContractType contractType = client.type();
+        long monthlyFee = expectedMonthlyFee(company, client);
         long constructionFee = Math.multiplyExact(
                 monthlyFee, contractType.getConstructionFeePercent()) / 100;
         long buildCost = constructionFee * 60 / 100;
         int totalWork = contractType.getTotalWork();
         int developmentWork = totalWork * 70 / 100;
         int operationsWork = totalWork - developmentWork;
-        ContractRequirements requirements = contractRequirements(company, contractType);
-        contractRepository.save(new CompanyCustomerContract(
+        return new CompanyCustomerContract(
                 company,
-                item.key(),
-                item.clientName(),
-                item.projectName(),
+                client.key(),
+                client.clientName(),
+                client.projectName(),
                 contractType,
                 company.getMarketMonthsProcessed(),
-                requirements.benchmark(),
-                requirements.stability(),
-                requirements.security(),
+                state.conditions().requiredBenchmark(),
+                state.conditions().requiredStability(),
+                state.conditions().requiredSecurity(),
                 developmentWork,
                 operationsWork,
                 constructionFee,
@@ -464,39 +488,21 @@ public class CompanyCustomerContractService {
                 monthlyFee,
                 contractType.getDurationMonths(),
                 contractType.getBuildDeadlineMonths()
-        ));
-        return true;
-    }
-
-    private ContractCatalogItem nextAvailableCatalog(
-            PlayerCompany company,
-            List<CompanyCustomerContract> history,
-            CompanyCustomerContractType contractType
-    ) {
-        List<ContractCatalogItem> catalog = switch (contractType) {
-            case TRIAL -> TRIAL_CATALOG;
-            case NORMAL -> NORMAL_CATALOG;
-            case LARGE -> LARGE_CATALOG;
-            case STRATEGIC -> STRATEGIC_CATALOG;
-        };
-        int start = Math.floorMod(company.getMarketMonthsProcessed(), catalog.size());
-        for (int offset = 0; offset < catalog.size(); offset++) {
-            ContractCatalogItem item = catalog.get((start + offset) % catalog.size());
-            boolean coolingDown = history.stream()
-                    .filter(contract -> contract.getCatalogKey().equals(item.key()))
-                    .anyMatch(contract -> company.getMarketMonthsProcessed()
-                            - contract.getOfferedMarketMonth() < 12);
-            if (!coolingDown) {
-                return item;
-            }
-        }
-        return null;
+        );
     }
 
     private boolean meetsRequirements(PlayerCompany company, CompanyCustomerContract contract) {
         return company.getPrototypeBenchmark() >= contract.getRequiredBenchmark()
                 && company.getProductStability() >= contract.getRequiredStability()
                 && company.getProductSecurity() >= contract.getRequiredSecurity();
+    }
+
+    /** 계약한 뒤에는 조건보다 조금 낮아져도 약속을 지킨 것으로 본다. */
+    private boolean keepsQualityPromise(PlayerCompany company, CompanyCustomerContract contract) {
+        return company.getProductStability()
+                >= contract.getRequiredStability() - CompanyClientCatalog.CONTRACT_TOLERANCE
+                && company.getProductSecurity()
+                >= contract.getRequiredSecurity() - CompanyClientCatalog.CONTRACT_TOLERANCE;
     }
 
     private int activeContractCount(PlayerCompany company) {
@@ -514,70 +520,11 @@ public class CompanyCustomerContractService {
                 + headquartersService.extraContractLimit(company);
     }
 
-    private CompanyCustomerContractType highestAvailableContractType(
-            PlayerCompany company,
-            boolean completedTrial
-    ) {
-        if (!completedTrial) {
-            return CompanyCustomerContractType.TRIAL;
-        }
-        return growthService.stage(company).getHighestContractType();
-    }
-
-    private boolean completedContractOfType(
-            List<CompanyCustomerContract> history,
-            CompanyCustomerContractType type
-    ) {
-        return history.stream().anyMatch(contract ->
-                contract.getContractType() == type
-                        && contract.getStatus() == CompanyCustomerContractStatus.COMPLETED);
-    }
-
     private int requiredMonthlyAssignment(int remainingWork, int deadlineMonths, int trialMaximum) {
         if (deadlineMonths == Integer.MAX_VALUE) {
             return trialMaximum;
         }
         return Math.max(1, (int) Math.ceil(remainingWork / (double) deadlineMonths));
-    }
-
-    private int requiredBenchmark(PlayerCompany company, CompanyCustomerContractType type) {
-        return switch (type) {
-            case TRIAL -> Math.max(150, company.getPrototypeBenchmark() - 15);
-            case NORMAL -> Math.max(220, company.getPrototypeBenchmark() - 5);
-            case LARGE -> Math.max(600, company.getPrototypeBenchmark() - 3);
-            case STRATEGIC -> Math.max(1_200, company.getPrototypeBenchmark() - 2);
-        };
-    }
-
-    private int requiredStability(PlayerCompany company, CompanyCustomerContractType type) {
-        return switch (type) {
-            case TRIAL -> Math.max(50, company.getProductStability() - 5);
-            case NORMAL -> Math.max(65, company.getProductStability() - 3);
-            case LARGE -> Math.max(75, company.getProductStability() - 2);
-            case STRATEGIC -> Math.max(85, company.getProductStability() - 1);
-        };
-    }
-
-    private int requiredSecurity(PlayerCompany company, CompanyCustomerContractType type) {
-        int base = switch (type) {
-            case TRIAL -> Math.max(45, company.getProductSecurity() - 5);
-            case NORMAL -> Math.max(60, company.getProductSecurity() - 3);
-            case LARGE -> Math.max(75, company.getProductSecurity() - 2);
-            case STRATEGIC -> Math.max(85, company.getProductSecurity() - 1);
-        };
-        return Math.min(100, base + externalEventService.contractSecurityRequirementBonus(company));
-    }
-
-    ContractRequirements contractRequirements(
-            PlayerCompany company,
-            CompanyCustomerContractType type
-    ) {
-        var reduction = listingBenefitService.contractRequirementReduction(company, type);
-        return new ContractRequirements(
-                Math.max(1, requiredBenchmark(company, type) - reduction.benchmark()),
-                Math.max(1, requiredStability(company, type) - reduction.stability()),
-                Math.max(1, requiredSecurity(company, type) - reduction.security())
-        );
     }
 
     private boolean slaViolation(
@@ -591,8 +538,7 @@ public class CompanyCustomerContractService {
                 .orElseThrow();
         return unresolvedServiceIncident
                 || infrastructureOverCapacity
-                || company.getProductStability() < contract.getRequiredStability()
-                || company.getProductSecurity() < contract.getRequiredSecurity()
+                || !keepsQualityPromise(company, contract)
                 || workforceService.departmentLoad(company, operations).utilizationPercent() > 115;
     }
 
@@ -614,7 +560,9 @@ public class CompanyCustomerContractService {
     }
 
     private long baseSubscriptionRevenue(PlayerCompany company) {
-        var settlements = settlementRepository.findTop3ByCompanyOrderByPeriodIndexDesc(company);
+        var settlements = CompanyReadCache.forCompany(company.getId(), "monthlySettlementsTop12",
+                        () -> settlementRepository.findTop12ByCompanyOrderByPeriodIndexDesc(company))
+                .stream().limit(3).toList();
         if (settlements.isEmpty()) {
             return Math.max(MINIMUM_BASE_REVENUE, company.getMonthlyRecurringRevenue());
         }
@@ -632,49 +580,53 @@ public class CompanyCustomerContractService {
         notice.append(value);
     }
 
-    private record ContractCatalogItem(String key, String clientName, String projectName) {
-    }
-
-    record ContractRequirements(int benchmark, int stability, int security) {
-    }
-
     public record MonthlyFinancials(long revenue, long cost) {
     }
 
     /** 지금 단계에서 열린 가장 큰 계약을 받으려면 무엇부터 해야 하는지 알려 준다. */
     @Transactional(readOnly = true)
     public ContractStep nextContractStep(PlayerCompany company) {
-        CompanyCustomerContractType type = growthService.stage(company).getHighestContractType();
-        String name = type.getDisplayName();
+        String name = growthService.stage(company).getHighestContractType().getDisplayName();
         List<CompanyCustomerContract> history = contracts(company);
-        if (history.stream().anyMatch(contract -> contract.getContractType() == type
-                && contract.getStatus() == CompanyCustomerContractStatus.OFFERED)) {
-            return new ContractStep(name + " 제안이 와 있습니다", "조건을 보고 수락할지 정하세요.", "제안 보기", "contracts");
+        Optional<CompanyCustomerContract> offer = history.stream()
+                .filter(contract -> contract.getContractType() != CompanyCustomerContractType.TRIAL
+                        && contract.getStatus() == CompanyCustomerContractStatus.OFFERED)
+                .findFirst();
+        if (offer.isPresent()) {
+            return new ContractStep(offer.get().getContractType().getDisplayName() + " 제안이 와 있습니다", "조건을 보고 수락할지 정하세요.", "제안 보기", "contracts");
         }
         if (activeContractCount(company) >= contractLimit(company)) {
             return new ContractStep("계약 한도가 찼습니다",
-                    "진행 중인 계약이 끝나 자리가 나면 새 제안이 옵니다.", "기업계약 보기", "contracts");
+                    "진행 중인 계약이 끝나 자리가 나면 새로 계약할 수 있습니다.", "기업계약 보기", "contracts");
         }
-        if (completedContractOfType(history, CompanyCustomerContractType.TRIAL)) {
-            return new ContractStep(name + " 제안을 기다리세요",
-                    "월 정산 때 제안이 옵니다. 먼저 온 제안이나 구축 중인 계약이 있으면 그 일이 끝난 뒤에 옵니다.",
-                    "기업계약 보기", "contracts");
+        if (!CompanyClientService.trialCompleted(history)) {
+            if (activeContractCount(company) > 0) {
+                return new ContractStep("진행 중인 시험계약을 마치세요",
+                        "계약 기간이 끝나면 " + name + "까지 맺을 수 있습니다.", "기업계약 보기", "contracts");
+            }
+            return history.isEmpty() && !completedShortTermBusiness(company)
+                    ? new ContractStep("단기사업 1건부터 끝내세요",
+                            "단기사업과 시험계약을 차례로 마치면 " + name + "까지 맺을 수 있습니다.", "단기사업 보기", "projects")
+                    : new ContractStep("시험계약부터 시작하세요",
+                            "시험계약 1건을 끝까지 마치면 " + name + "까지 맺을 수 있습니다.", "고객사 보기", "contracts");
         }
-        if (history.stream().anyMatch(contract -> contract.getStatus() == CompanyCustomerContractStatus.OFFERED)) {
-            return new ContractStep("시험계약부터 시작하세요",
-                    "시험계약 1건을 끝까지 마치면 " + name + " 제안이 옵니다.", "시험계약 제안 보기", "contracts");
-        }
-        if (activeContractCount(company) > 0) {
-            return new ContractStep("진행 중인 시험계약을 마치세요",
-                    "계약 기간이 끝나면 " + name + " 제안이 옵니다.", "기업계약 보기", "contracts");
-        }
-        boolean completedShortTermBusiness = shortTermProjectRepository.findByCompanyOrderByIdDesc(company).stream()
-                .anyMatch(project -> project.getStatus() == CompanyShortTermProjectStatus.COMPLETED);
-        return completedShortTermBusiness
-                ? new ContractStep("시험계약 제안을 기다리세요",
-                        "시험계약 1건을 끝까지 마치면 " + name + " 제안이 옵니다.", "기업계약 보기", "contracts")
-                : new ContractStep("단기사업 1건부터 끝내세요",
-                        "단기사업과 시험계약을 차례로 마치면 " + name + " 제안이 옵니다.", "단기사업 보기", "projects");
+        return clientService.target(company, clientService.clientStates(company))
+                .map(target -> target.state().conditions().met()
+                        ? new ContractStep(target.state().client().clientName() + ", 지금 계약할 수 있습니다",
+                                "조건을 모두 채웠습니다. 계약하면 바로 구축을 시작합니다.", "계약하러 가기", "contracts")
+                        : new ContractStep(target.state().client().clientName() + "의 조건을 채우세요",
+                                "성능·안정성·보안성을 모두 채우면 바로 계약할 수 있습니다.", "조건 보기", "contracts"))
+                .orElseGet(() -> new ContractStep("다음 고객사를 고르세요",
+                        "거래했던 고객사와도 다시 계약할 수 있습니다.", "고객사 보기", "contracts"));
+    }
+
+    /** 다음 고객과 지금 바로 계약할 수 있으면 그 고객사의 이름. */
+    @Transactional(readOnly = true)
+    public Optional<String> readyClientName(PlayerCompany company) {
+        return clientService.target(company, clientService.clientStates(company))
+                .map(CompanyClientService.Target::state)
+                .filter(state -> state.conditions().met() && negotiationBlocker(company, state).isEmpty())
+                .map(state -> state.client().clientName());
     }
 
     public record ContractStep(String title, String text, String buttonLabel, String target) {

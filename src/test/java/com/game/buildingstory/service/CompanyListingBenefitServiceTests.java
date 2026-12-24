@@ -47,6 +47,8 @@ class CompanyListingBenefitServiceTests {
 
         assertThat(service.contractRequirementReduction(company, CompanyCustomerContractType.NORMAL))
                 .isEqualTo(new CompanyListingBenefitService.ContractRequirementReduction(0, 0, 0));
+        assertThat(service.contractRequirementReduction(company, CompanyCustomerContractType.MIDSIZE))
+                .isEqualTo(new CompanyListingBenefitService.ContractRequirementReduction(0, 0, 0));
         assertThat(service.contractRequirementReduction(company, CompanyCustomerContractType.LARGE))
                 .isEqualTo(new CompanyListingBenefitService.ContractRequirementReduction(10, 2, 2));
         assertThat(service.contractRequirementReduction(company, CompanyCustomerContractType.STRATEGIC))

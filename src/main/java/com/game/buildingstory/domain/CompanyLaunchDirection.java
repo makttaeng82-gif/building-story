@@ -12,7 +12,7 @@ public enum CompanyLaunchDirection {
             "쓰기는 편한데, 답이 자주 틀려요.",
             new CompanyLaunchProduct(6, 0, 0, 0, 0, 0),
             new CompanyLaunchProduct(0, 4, 0, 0, 0, 0)),
-    ENTERPRISE_TRUST("엔터프라이즈 신뢰", "장애가 적고, 일반계약의 기본 보안·안정성 기준을 채웁니다.",
+    ENTERPRISE_TRUST("엔터프라이즈 신뢰", "장애가 적고, 첫 일반계약 고객이 바라는 안정성·보안성을 채웁니다.",
             new CompanyLaunchProduct(-10, 0, 5, 15, 0, 0),
             "믿음은 가는데, 똑똑하진 않아요.",
             new CompanyLaunchProduct(6, 0, 0, 0, 0, 0),

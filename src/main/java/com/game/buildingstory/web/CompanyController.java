@@ -10,9 +10,11 @@ import com.game.buildingstory.domain.CompanyDevelopmentDirection;
 import com.game.buildingstory.domain.CompanyMarketingBudgetPolicy;
 import com.game.buildingstory.domain.CompanyProductImprovementType;
 import com.game.buildingstory.domain.CompanyServiceIncidentResolution;
+import com.game.buildingstory.domain.PlayerCompany;
 import com.game.buildingstory.domain.CompanyShortTermProjectRiskResolution;
 import com.game.buildingstory.service.CompanyComputeConstructionService;
 import com.game.buildingstory.service.ActionResult;
+import com.game.buildingstory.service.CompanyClientService;
 import com.game.buildingstory.service.CompanyCustomerContractService;
 import com.game.buildingstory.service.CompanyDepartmentService;
 import com.game.buildingstory.service.CompanyFinanceService;
@@ -24,6 +26,7 @@ import com.game.buildingstory.service.CompanyIpoService;
 import com.game.buildingstory.service.CompanyNewsService;
 import com.game.buildingstory.service.CompanyOrganizationService;
 import com.game.buildingstory.service.CompanyProductProjectService;
+import com.game.buildingstory.service.CompanyReadCache;
 import com.game.buildingstory.service.CompanyReportingService;
 import com.game.buildingstory.service.CompanyServiceIncidentService;
 import com.game.buildingstory.service.CompanySettlementService;
@@ -33,11 +36,15 @@ import com.game.buildingstory.service.CompanyWorkforceService;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.PlayerCompanyService;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
@@ -56,6 +63,8 @@ public class CompanyController {
     private final CompanyComputeConstructionService companyComputeConstructionService;
     private final CompanyShortTermProjectService companyShortTermProjectService;
     private final CompanyCustomerContractService companyCustomerContractService;
+    private final CompanyClientService companyClientService;
+    private final CompanyClientBoardAssembler companyClientBoardAssembler;
     private final CompanyServiceIncidentService companyServiceIncidentService;
     private final CompanyNewsService companyNewsService;
     private final CompanyReportingService companyReportingService;
@@ -78,6 +87,8 @@ public class CompanyController {
             CompanyComputeConstructionService companyComputeConstructionService,
             CompanyShortTermProjectService companyShortTermProjectService,
             CompanyCustomerContractService companyCustomerContractService,
+            CompanyClientService companyClientService,
+            CompanyClientBoardAssembler companyClientBoardAssembler,
             CompanyServiceIncidentService companyServiceIncidentService,
             CompanyNewsService companyNewsService,
             CompanyReportingService companyReportingService,
@@ -99,6 +110,8 @@ public class CompanyController {
         this.companyComputeConstructionService = companyComputeConstructionService;
         this.companyShortTermProjectService = companyShortTermProjectService;
         this.companyCustomerContractService = companyCustomerContractService;
+        this.companyClientService = companyClientService;
+        this.companyClientBoardAssembler = companyClientBoardAssembler;
         this.companyServiceIncidentService = companyServiceIncidentService;
         this.companyNewsService = companyNewsService;
         this.companyReportingService = companyReportingService;
@@ -282,6 +295,65 @@ public class CompanyController {
         }
         redirectAttributes.addFlashAttribute("notice",
                 companyShortTermProjectService.resolveRisk(playerId, projectId, resolution));
+        return "redirect:/main?view=company";
+    }
+
+    @GetMapping("/companies/clients")
+    public String clients(HttpSession session, Model model) {
+        PlayerCompany company = operationalCompany(session);
+        try (var ignored = CompanyReadCache.openScope(company.getPlayer().getId(), company.getId())) {
+            model.addAttribute("board", companyClientBoardAssembler.board(company));
+        }
+        return "fragments/company-clients :: content";
+    }
+
+    @GetMapping("/companies/clients/deal")
+    public String clientDeal(@RequestParam String clientKey, HttpSession session, Model model) {
+        PlayerCompany company = operationalCompany(session);
+        try (var ignored = CompanyReadCache.openScope(company.getPlayer().getId(), company.getId())) {
+            model.addAttribute("deal", companyClientBoardAssembler.deal(
+                            company, clientKey, gameService.player(company.getPlayer().getId()).getElapsedDays())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        }
+        return "fragments/company-clients :: deal";
+    }
+
+    private PlayerCompany operationalCompany(HttpSession session) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        return playerCompanyService.company(gameService.player(playerId))
+                .filter(found -> found.getTutorialStage().isOperational())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    @PostMapping("/companies/clients/negotiate")
+    public String negotiateWithClient(
+            @RequestParam String clientKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice",
+                companyCustomerContractService.negotiate(playerId, clientKey));
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/clients/target")
+    public String chooseTargetClient(
+            @RequestParam String clientKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        redirectAttributes.addFlashAttribute("notice", companyClientService.chooseTarget(playerId, clientKey));
         return "redirect:/main?view=company";
     }
 

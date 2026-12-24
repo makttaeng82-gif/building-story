@@ -47,7 +47,7 @@ public class CompanyListingBenefitService {
             return ContractRequirementReduction.NONE;
         }
         return switch (type) {
-            case TRIAL, NORMAL -> ContractRequirementReduction.NONE;
+            case TRIAL, NORMAL, MIDSIZE -> ContractRequirementReduction.NONE;
             case LARGE -> new ContractRequirementReduction(10, 2, 2);
             case STRATEGIC -> new ContractRequirementReduction(20, 3, 3);
         };

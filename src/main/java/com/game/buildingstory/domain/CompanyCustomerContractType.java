@@ -4,6 +4,7 @@ package com.game.buildingstory.domain;
 public enum CompanyCustomerContractType {
     TRIAL("시험계약", 3, 5, 400, 6, 180, Integer.MAX_VALUE),
     NORMAL("일반계약", 6, 10, 300, 12, 400, 6),
+    MIDSIZE("중견계약", 8, 12, 275, 12, 600, 7),
     LARGE("대형계약", 12, 18, 250, 18, 900, 9),
     STRATEGIC("전략계약", 20, 30, 200, 24, 2_000, 12);
 

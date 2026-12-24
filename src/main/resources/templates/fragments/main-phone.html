@@ -187,20 +187,9 @@
                              th:each="thread, stat : ${gamePhone.chatThreads}"
                              th:attr="data-phone-thread-index=${stat.index},data-phone-thread-topic=${thread.topicTag}"
                              th:hidden="${stat.index != 0}">
+                            <!--/* 대화가 쌓이면 화면이 커지므로 반복되는 칸은 줄을 나누지 않는다. */-->
                             <article class="company-phone-msg" th:each="m : ${thread.messages}"
-                                     th:attr="data-msg-sec-key=${m.speakerKey},data-msg-name=${m.speakerName},data-msg-role=${m.speakerRole},data-msg-avatar=${m.avatarPath},data-msg-text=${m.text}">
-                                <img class="company-phone-msg-avatar" th:src="${m.avatarPath}" th:alt="${m.speakerName}">
-                                <div class="company-phone-msg-body">
-                                    <div class="company-phone-msg-meta">
-                                        <strong th:text="${m.speakerName}">비서</strong>
-                                        <span th:text="${m.speakerRole}">담당</span>
-                                    </div>
-                                    <div class="company-phone-bubble-row">
-                                        <p class="company-phone-bubble" th:text="${m.text}">대화 내용</p>
-                                        <time th:text="${m.timeText}">10:12</time>
-                                    </div>
-                                </div>
-                            </article>
+                                     th:attr="data-msg-sec-key=${m.speakerKey},data-msg-name=${m.speakerName},data-msg-role=${m.speakerRole},data-msg-avatar=${m.avatarPath},data-msg-text=${m.text}"><img class="company-phone-msg-avatar" th:src="${m.avatarPath}" th:alt="${m.speakerName}"><div class="company-phone-msg-body"><div class="company-phone-msg-meta"><strong th:text="${m.speakerName}">비서</strong><span th:text="${m.speakerRole}">담당</span></div><div class="company-phone-bubble-row"><p class="company-phone-bubble" th:text="${m.text}">대화 내용</p><time th:text="${m.timeText}">10:12</time></div></div></article>
                         </div>
                         <div class="company-phone-live-replies" data-phone-live-replies></div>
                         <div hidden data-phone-sec-roster>

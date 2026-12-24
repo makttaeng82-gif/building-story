@@ -97,6 +97,7 @@ public class CompanyPageModelAssembler {
     private final CompanyFoundationEligibilityService foundationEligibilityService;
     private final SecretaryDisplay secretaryDisplay;
     private final CompanyHeadquartersService companyHeadquartersService;
+    private final CompanyClientBoardAssembler companyClientBoardAssembler;
 
     public CompanyPageModelAssembler(
             GameService gameService,
@@ -129,7 +130,8 @@ public class CompanyPageModelAssembler {
             OwnedSecretaryRepository ownedSecretaryRepository,
             CompanyFoundationEligibilityService foundationEligibilityService,
             SecretaryDisplay secretaryDisplay,
-            CompanyHeadquartersService companyHeadquartersService
+            CompanyHeadquartersService companyHeadquartersService,
+            CompanyClientBoardAssembler companyClientBoardAssembler
     ) {
         this.gameService = gameService;
         this.playerCompanyService = playerCompanyService;
@@ -162,6 +164,7 @@ public class CompanyPageModelAssembler {
         this.foundationEligibilityService = foundationEligibilityService;
         this.secretaryDisplay = secretaryDisplay;
         this.companyHeadquartersService = companyHeadquartersService;
+        this.companyClientBoardAssembler = companyClientBoardAssembler;
     }
 
     public boolean hasEstablishedCompany(Player player) {
@@ -380,6 +383,7 @@ public class CompanyPageModelAssembler {
             model.addAttribute("companyProductProject", productProjectView(company));
             model.addAttribute("companyShortTermProject", shortTermProjectView(company));
             model.addAttribute("companyCustomerContract", customerContractView(company, infrastructure));
+            model.addAttribute("companyClientTarget", companyClientBoardAssembler.target(company));
             model.addAttribute("companyServiceIncident",
                     serviceIncidentView(company, infrastructure.utilizationPercent()));
             model.addAttribute("companyRecentProductResult", recentProductResult(company));
@@ -963,7 +967,7 @@ public class CompanyPageModelAssembler {
                         buildingCustomerContract.isPresent() ? "구축 중"
                                 : !renewalCustomerContracts.isEmpty() ? "갱신 결정"
                                 : offeredCustomerContracts > 0 ? "제안 도착"
-                                : !activeCustomerContracts.isEmpty() ? "계약 운영" : "제안 없음",
+                                : !activeCustomerContracts.isEmpty() ? "계약 운영" : "계약 없음",
                         buildingCustomerContract.isPresent() || offeredCustomerContracts > 0
                                 || !renewalCustomerContracts.isEmpty() ? "warn"
                                 : !activeCustomerContracts.isEmpty() ? "good" : "muted",
@@ -1762,7 +1766,7 @@ public class CompanyPageModelAssembler {
                     "이번 달 구축비용 " + moneyText.format(contract.currentCost()),
                     null,
                     "",
-                    List.of(),
+                    customerContractOffers(company, infrastructure),
                     contractItems
             );
         }
@@ -1780,7 +1784,7 @@ public class CompanyPageModelAssembler {
                     "완료금 " + moneyText.format(contract.currentRevenue()),
                     null,
                     "",
-                    List.of(),
+                    customerContractOffers(company, infrastructure),
                     contractItems
             );
         }
@@ -1799,7 +1803,7 @@ public class CompanyPageModelAssembler {
                     "지급 예정 " + moneyText.format(contract.currentCost()),
                     null,
                     "",
-                    List.of(),
+                    customerContractOffers(company, infrastructure),
                     contractItems
             );
         }
@@ -1933,11 +1937,6 @@ public class CompanyPageModelAssembler {
             PlayerCompany company,
             CompanyInfrastructureService.InfrastructureSnapshot infrastructure
     ) {
-        long freeCap = infrastructure == null ? Long.MAX_VALUE
-                : Math.max(0L, infrastructure.usableCapacity() - infrastructure.demand());
-        long avgArpu = company.getPaidUsers() > 0L
-                ? company.getMonthlyRecurringRevenue() / company.getPaidUsers()
-                : 0L;
         return companyCustomerContractService.offeredContracts(company).stream()
                 .map(contract -> {
                     boolean available = companyCustomerContractService.canAccept(company, contract);
@@ -1945,35 +1944,15 @@ public class CompanyPageModelAssembler {
                             : company.getActiveMajorWorkCount() + 2
                                     > companyWorkforceService.companyMajorWorkSlotLimit(company)
                             ? "회사 주요 업무 슬롯 2개 필요"
-                            : "제품 조건 또는 부서 업무 여유 부족";
-                    long contractDemand = contract.getMonthlyFee() / 20_000L;
-                    String capacityWarning = "";
-                    if (infrastructure != null && contractDemand > freeCap) {
-                        long shortfall = contractDemand - freeCap;
-                        if (company.getPaidUsers() > 0L) {
-                            long displaced = Math.min(company.getPaidUsers(), shortfall);
-                            long displacedMrr = Math.multiplyExact(displaced, avgArpu);
-                            long estMaint = contract.getMonthlyFee() * 15L / 100L;
-                            long netDelta = contract.getMonthlyFee() - estMaint - displacedMrr;
-                            String netSign = netDelta >= 0L ? "+" : "-";
-                            capacityWarning = String.format(
-                                    "연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d) · 기존 유료 약 %,d명(MRR -%s) 잠식 → 예상 월 순증익 %s%s",
-                                    contractDemand, freeCap, shortfall, displaced,
-                                    moneyText.format(displacedMrr), netSign, moneyText.format(Math.abs(netDelta)));
-                        } else {
-                            capacityWarning = String.format(
-                                    "연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d)",
-                                    contractDemand, freeCap, shortfall);
-                        }
-                    }
+                            : "제품 조건·계약 한도·부서 여유 중 부족";
                     return new CompanyCustomerContractView.Offer(
                             contract.getId(),
                             contract.getContractType().getDisplayName(),
                             contract.getClientName(),
                             contract.getProjectName(),
-                            "벤치마크 " + contract.getRequiredBenchmark()
+                            "성능 " + contract.getRequiredBenchmark()
                                     + " · 안정성 " + contract.getRequiredStability()
-                                    + " · 보안 " + contract.getRequiredSecurity(),
+                                    + " · 보안성 " + contract.getRequiredSecurity(),
                             moneyText.format(contract.getConstructionFee()),
                             moneyText.format(contract.getMonthlyFee()),
                             contract.getContractDurationMonths() + "개월",
@@ -1985,7 +1964,8 @@ public class CompanyPageModelAssembler {
                                     - company.getMarketMonthsProcessed()) + "개월 남음",
                             available,
                             reason,
-                            capacityWarning
+                            companyClientBoardAssembler.capacityWarning(
+                                    company, contract.getMonthlyFee(), infrastructure)
                     );
                 })
                 .toList();

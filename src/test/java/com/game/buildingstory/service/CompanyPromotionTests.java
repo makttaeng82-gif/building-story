@@ -132,7 +132,7 @@ class CompanyPromotionTests {
 
         ReflectionTestUtils.setField(trial, "status", CompanyCustomerContractStatus.COMPLETED);
         contractRepository.flush();
-        assertThat(contractService.nextContractStep(company).title()).isEqualTo("일반계약 제안을 기다리세요");
+        assertThat(contractService.nextContractStep(company).title()).isEqualTo("프레시밀의 조건을 채우세요");
 
         contract("normal", CompanyCustomerContractType.NORMAL);
         assertThat(contractService.nextContractStep(company).title()).isEqualTo("일반계약 제안이 와 있습니다");

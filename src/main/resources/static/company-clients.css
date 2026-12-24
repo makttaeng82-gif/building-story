@@ -1,0 +1,79 @@
+/* 기업계약: 다음 고객과 고객사 목록 */
+.view-company .company-client-target { container-type: inline-size; display: flex; flex-wrap: wrap; gap: 18px 32px; margin: 0 0 14px; padding: 18px 16px; border-top: 1px solid var(--company-blue); border-bottom: 1px solid var(--company-line); background: var(--company-surface-2); }
+.view-company .company-client-goal { flex: 1 1 240px; min-width: 0; }
+.view-company .company-client-checks { flex: 1.2 1 280px; min-width: 0; }
+.view-company .company-client-target p { margin: 0; color: var(--company-muted); }
+.view-company .company-detail-view > .company-product-project.company-product-project.company-product-project .company-client-target h3 { display: flex; gap: 12px; align-items: center; margin: 8px 0 10px; color: var(--company-text); font: 700 24px/1.25 var(--shell-serif, serif); }
+.view-company .company-detail-view > .company-product-project.company-product-project.company-product-project .company-client-target h3 span { min-width: 0; color: var(--company-text); font: 700 24px/1.25 var(--shell-serif, serif) !important; }
+.view-company .company-client-mark { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: color-mix(in srgb, var(--mark) 78%, #0a0f1a); color: #fff; font: 800 13px/1 sans-serif; }
+.view-company .company-client-target h3 .company-client-mark { width: 48px; height: 48px; border-radius: 10px; font-size: 17px; }
+.view-company .company-client-target .company-client-fee { margin-top: 8px; }
+.view-company .company-detail-view > .company-product-project.company-product-project.company-product-project .company-client-fee b { margin-left: 4px; color: var(--company-blue); font-size: 17px; }
+.view-company .company-client-target dl { display: block; margin: 0 0 10px; padding: 0; border: 0; background: none; }
+.view-company .company-client-target dl > div { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 0; border: 0; border-bottom: 1px solid var(--company-line); background: none; }
+.view-company .company-client-target dt { margin: 0; color: var(--company-muted); }
+.view-company .company-client-target dd { display: grid; grid-template-columns: minmax(40px, 1fr) minmax(112px, auto); gap: 12px; align-items: center; margin: 0; }
+.view-company .company-client-target dd i { height: 6px; overflow: hidden; border-radius: 3px; background: var(--company-surface-3); }
+.view-company .company-client-target dd i::before { display: block; width: var(--fill); height: 100%; background: var(--company-green); content: ""; }
+.view-company .company-client-target dd b { color: var(--company-green); font-variant-numeric: tabular-nums; text-align: right; }
+.view-company .company-client-target .is-short dd i::before { background: var(--company-orange); }
+.view-company .company-client-target .is-short dd b { color: var(--company-orange); }
+.view-company .company-client-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.view-company .company-client-buttons button { min-height: 38px; padding: 8px 16px; border: 1px solid var(--company-line); border-radius: 6px; background: none; box-shadow: none; color: var(--company-text); font-weight: 700; cursor: pointer; }
+.view-company .company-client-buttons button:hover { border-color: var(--company-blue); }
+.view-company .company-client-buttons button.is-primary { border-color: var(--company-blue); background: var(--company-blue); color: #1a1305; }
+html[data-company-theme="light"] .view-company .company-client-buttons button.is-primary { color: #fff; }
+.view-company .company-client-target .company-client-tip { margin-top: 10px; font-size: 12px; }
+
+.view-company .company-client-dialog { width: min(1280px, calc(100vw - 24px)); max-width: none; word-break: keep-all; }
+.view-company .company-client-dialog .asset-flow-header h2 { font-family: var(--shell-serif, serif); }
+.view-company .company-client-dialog .asset-flow-body { padding: 18px 26px 26px; }
+.view-company .company-client-board { display: block; margin: 0; }
+.view-company .company-client-board > p { margin: 0 0 16px; color: var(--company-muted); font-size: 13px; }
+.view-company .company-client-board > p b { margin-right: 6px; color: var(--company-text); }
+.view-company .company-client-board section { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 16px; margin: 0; padding: 14px 0; border: 0; border-top: 1px solid var(--company-line); background: none; }
+.view-company .company-client-board h3 { margin: 9px 0 0; color: var(--company-text); font-size: 15px; font-weight: 700; }
+.view-company .company-client-board h3 small { display: block; margin-top: 2px; color: var(--company-muted); font-size: 12px; font-weight: 400; }
+.view-company .company-client-board section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: 6px 8px; }
+.view-company .company-client-board button { display: flex; gap: 11px; align-items: flex-start; width: 100%; height: auto; min-height: 0; padding: 9px; border: 1px solid transparent; border-radius: 8px; background: none; box-shadow: none; color: var(--company-text); text-align: left; white-space: normal; cursor: pointer; }
+.view-company .company-client-board button:hover:not(:disabled) { border-color: var(--company-line); background: var(--company-surface-2); }
+.view-company .company-client-board button:focus-visible { outline: 2px solid var(--company-blue); outline-offset: 1px; }
+.view-company .company-client-board button:disabled { opacity: 1; cursor: default; }
+.view-company .company-client-board button > span { display: grid; flex: 1; min-width: 0; font-weight: 400; line-height: 1.5; }
+.view-company .company-client-board button b { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; justify-content: space-between; font-weight: 400; }
+.view-company .company-client-board button strong { color: var(--company-text); font-size: 15px; }
+.view-company .company-client-board button em { color: var(--company-orange); font-size: 13px; font-style: normal; font-weight: 700; }
+.view-company .company-client-board button small { color: var(--company-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.view-company .company-client-board button:is(.is-met, .is-live) em { color: var(--company-green); }
+.view-company .company-client-board button.is-target:is(*, :hover:not(:disabled)) { border-color: var(--company-blue); }
+.view-company .company-client-board button.is-target strong { color: var(--company-blue); }
+.view-company .company-client-board button.is-locked .company-client-mark { background: var(--company-surface-3); color: var(--company-muted); }
+.view-company .company-client-board button.is-locked :is(strong, em) { color: var(--company-muted); }
+.view-company .company-client-deal { display: grid; gap: 14px; }
+.view-company .company-client-deal > .company-client-back { justify-self: start; min-height: 32px; padding: 4px 0; border: 0; background: none; box-shadow: none; color: var(--company-muted); font-size: 13px; cursor: pointer; }
+.view-company .company-client-deal > .company-client-back:hover { color: var(--company-text); }
+.view-company .company-client-deal .company-client-target { margin: 0; padding: 20px; font-size: 14px; }
+.view-company .company-client-deal .company-client-target h3 { display: flex; gap: 12px; align-items: center; margin: 0 0 10px; color: var(--company-text); font: 700 26px/1.25 var(--shell-serif, serif); }
+.view-company .company-client-deal .company-client-target h3 span { color: var(--company-text); font: inherit; }
+.view-company .company-client-deal .company-client-target dl { margin: 12px 0 0; }
+.view-company .company-client-deal .company-client-terms { margin: 0 0 12px !important; }
+.view-company .company-client-deal .company-client-terms > div { grid-template-columns: 72px minmax(0, 1fr); }
+.view-company .company-client-deal .company-client-terms dd { display: block; color: var(--company-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.view-company .company-client-deal .company-client-terms .is-fee dd { color: var(--company-blue); font-size: 22px; }
+.view-company .company-client-deal .company-client-terms small { display: block; color: var(--company-muted); font-size: 12px; font-weight: 400; }
+.view-company .company-client-deal .company-client-target .is-warn { margin-top: 8px; color: var(--company-orange); }
+.view-company .company-client-deal form { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin: 0; padding: 0; border: 0; background: none; }
+.view-company .company-client-deal form p { flex: 1 1 320px; margin: 0; color: var(--company-muted); font-size: 14px; }
+.view-company .company-client-deal form p b { display: block; color: var(--company-text); font: 700 20px/1.4 var(--shell-serif, serif); }
+.view-company .company-client-deal .company-client-buttons { margin: 0; }
+.view-company .company-client-deal .company-client-buttons button { min-height: 44px; padding: 10px 22px; font-size: 15px; }
+@media (max-width: 720px) {
+    .view-company .company-client-target { padding: 16px 12px; }
+    .view-company .company-client-deal .company-client-target { padding: 16px 14px; }
+    .view-company .company-client-deal .company-client-buttons { flex: 1; }
+    .view-company .company-client-deal .company-client-buttons button { flex: 1 1 auto; }
+    .view-company .company-client-dialog .asset-flow-body { padding: 14px 14px 20px; }
+    .view-company .company-client-board section { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .view-company .company-client-board h3 { display: flex; gap: 8px; align-items: baseline; margin: 0; }
+    .view-company .company-client-board h3 small { margin: 0; }
+}

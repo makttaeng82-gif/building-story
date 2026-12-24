@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
  * 기존 저장파일의 H2 ENUM 컬럼을 확장 가능한 문자열 컬럼으로 전환한다.
  *
  * <p>Hibernate의 update 모드는 Java enum에 새 값을 추가해도 기존 H2 ENUM 허용값을 늘리지 않는다.
- * 부서, 튜토리얼, 성장단계와 업무 상태에 새 값이 추가된 기존 저장파일을 시작 시 호환 처리한다. 이미 VARCHAR인
+ * 부서, 튜토리얼, 성장단계, 계약 종류와 업무 상태에 새 값이 추가된 기존 저장파일을 시작 시 호환 처리한다. 이미 VARCHAR인
  * 데이터베이스에 같은 명령을 다시 실행해도 기존 값은 유지된다.</p>
  */
 @Component
@@ -41,6 +41,8 @@ public class CompanySchemaMigration implements ApplicationRunner {
                 "ALTER TABLE company_short_term_project ALTER COLUMN status VARCHAR(40)");
         jdbcTemplate.execute(
                 "ALTER TABLE company_customer_contract ALTER COLUMN status VARCHAR(40)");
+        jdbcTemplate.execute(
+                "ALTER TABLE company_customer_contract ALTER COLUMN contract_type VARCHAR(40)");
         jdbcTemplate.execute(
                 "ALTER TABLE company_service_incident ALTER COLUMN status VARCHAR(40)");
         jdbcTemplate.execute(

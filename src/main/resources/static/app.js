@@ -2775,6 +2775,8 @@ new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).for
                 date.hidden = false;
             }
             slot.replaceChildren(content);
+            content.querySelectorAll("[data-report-url]").forEach((link) => link.addEventListener("click", openReport));
+            content.querySelector("[data-report-focus]")?.focus({ preventScroll: true });
             setupSpecialLeaseSignature(content);
             if (id === "building-sale-dialog") {
                 const confirmBtn = content.querySelector("[data-sale-confirm-btn]:not(:disabled)");
@@ -3233,6 +3235,13 @@ function setupCompanyDashboard() {
             }
             navigateToCompanyTarget(button.dataset.companyNavTarget, button.textContent || "");
         });
+    });
+    // 고객사 창의 내용은 나중에 불러오므로 창에서 한꺼번에 받는다.
+    document.getElementById("company-client-dialog")?.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-company-nav-target]");
+        if (!button) return;
+        event.currentTarget.close();
+        navigateToCompanyTarget(button.dataset.companyNavTarget, button.textContent || "");
     });
 
     try {

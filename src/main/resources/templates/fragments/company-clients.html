@@ -1,0 +1,97 @@
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="target(target)" class="company-client-target" aria-label="다음 고객">
+    <div class="company-client-goal" th:if="${target != null}">
+        <p th:text="${target.chosen} ? '내가 고른 다음 고객' : '다음 고객'">다음 고객</p>
+        <h3><i class="company-client-mark" th:style="'--mark:' + ${target.color}" th:text="${target.monogram}" aria-hidden="true">NS</i><span th:text="${target.clientName}">네온소프트</span></h3>
+        <p><span th:text="${target.projectName}">구축 프로젝트</span> · <span th:text="${target.term}">일반계약 12개월</span></p>
+        <p class="company-client-fee">월 이용료 <b th:text="${target.monthlyFee}">0원</b></p>
+    </div>
+    <div class="company-client-checks">
+        <th:block th:if="${target != null}">
+            <dl th:insert="~{fragments/company-clients :: checks(${target.checks})}"></dl>
+            <p th:text="${target.guide}">안내</p>
+            <p class="company-client-tip" th:if="${target.stockTip != ''}" th:text="${target.stockTip}">주식 안내</p>
+        </th:block>
+        <div class="company-client-buttons">
+            <button type="button" class="is-primary" th:if="${target != null and target.actionTarget != ''}" th:data-company-nav-target="${target.actionTarget}"
+                    th:text="${target.actionLabel}">올리러 가기</button>
+            <button type="button" th:classappend="${target.ready} ? 'is-primary'" th:if="${target != null and target.met}" aria-haspopup="dialog" aria-controls="company-client-dialog"
+                    th:data-report-url="@{/companies/clients/deal(clientKey=${target.key})}" th:text="${target.ready} ? '계약하기' : '계약 내용 보기'">계약하기</button>
+            <button type="button" aria-haspopup="dialog" aria-controls="company-client-dialog" data-report-url="/companies/clients">고객사 고르기</button>
+        </div>
+    </div>
+</section>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="checks(checks)">
+    <div th:each="check : ${checks}" th:classappend="${check.met} ? '' : 'is-short'">
+        <dt th:text="${check.label}">성능</dt>
+        <dd><i th:style="'--fill:' + ${check.percent()} + '%'" aria-hidden="true"></i><b th:text="${check.text()}">0 / 0</b></dd>
+    </div>
+</th:block>
+
+<dialog xmlns:th="http://www.thymeleaf.org" th:fragment="report" class="asset-flow-dialog company-client-dialog"
+        id="company-client-dialog" data-main-report aria-labelledby="company-client-title">
+    <header class="asset-flow-header">
+        <h2 id="company-client-title">고객사</h2>
+        <form method="dialog">
+            <button type="submit" class="asset-flow-close" aria-label="닫기" autofocus>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18"></path>
+                </svg>
+            </button>
+        </form>
+    </header>
+    <div class="asset-flow-body" data-report-slot></div>
+</dialog>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content" data-report-content class="company-client-board">
+    <p><b th:text="${board.totalCount + '건 중 ' + board.servedCount + '건 계약해 봄'}">고객사 현황</b> 회사를 누르면 계약 내용을 보고 바로 계약할 수 있습니다. 이용료는 지금 구독 매출로 계산한 값입니다.</p>
+    <section th:each="group : ${board.groups}" th:classappend="${group.open} ? '' : 'is-locked'">
+        <h3><span th:text="${group.typeName}">일반계약</span><small th:text="${group.stageText}">성장기업부터</small></h3>
+        <div>
+            <button type="button" th:each="row : ${group.rows}" th:data-report-url="@{/companies/clients/deal(clientKey=${row.key})}"
+                    th:class="|${row.tone == '' ? '' : 'is-' + row.tone} ${row.target ? 'is-target' : ''}|"
+                    th:disabled="${!row.selectable}">
+                <i class="company-client-mark" th:style="'--mark:' + ${row.color}" th:text="${row.monogram}" aria-hidden="true">NS</i>
+                <span>
+                    <b><strong th:text="${row.clientName}">네온소프트</strong><small th:text="${row.monthlyFee}">월 이용료</small></b>
+                    <em th:if="${row.status != ''}" th:text="${row.status}">상태</em>
+                    <small th:text="${row.conditions}">조건</small>
+                </span>
+            </button>
+        </div>
+    </section>
+</div>
+
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="deal" data-report-content class="company-client-deal" th:with="client=${deal.client}">
+    <button type="button" class="company-client-back" data-report-url="/companies/clients">‹ 고객사 목록</button>
+    <div class="company-client-target">
+        <div class="company-client-goal">
+            <h3><i class="company-client-mark" th:style="'--mark:' + ${client.color}" th:text="${client.monogram}" aria-hidden="true">NS</i><span th:text="${client.clientName}">네온소프트</span></h3>
+            <p><span th:text="${client.projectName}">구축 프로젝트</span> · <span th:text="${client.term}">일반계약 12개월</span></p>
+            <dl th:insert="~{fragments/company-clients :: checks(${client.checks})}"></dl>
+            <p class="company-client-tip" th:if="${client.stockTip != ''}" th:text="${client.stockTip}">주식 안내</p>
+        </div>
+        <div class="company-client-checks">
+            <dl class="company-client-terms">
+                <div class="is-fee"><dt>월 이용료</dt><dd th:text="${client.monthlyFee}">0원</dd></div>
+                <div><dt>구축비</dt><dd><th:block th:text="${deal.constructionFee}">0원</th:block><small>첫 정산에 30%, 구축을 마치면 70%를 받습니다</small></dd></div>
+                <div><dt>구축 기간</dt><dd th:text="${deal.build}">6개월</dd></div>
+                <div><dt>맡을 부서</dt><dd>AI개발팀 · 서비스운영팀<small>회사 주요 업무 슬롯 2개를 씁니다</small></dd></div>
+            </dl>
+            <p th:text="${deal.risk}">위험</p>
+            <p class="is-warn" th:if="${deal.lateWarning != ''}" th:text="${deal.lateWarning}">기한 안내</p>
+            <p class="is-warn" th:if="${deal.capacityWarning != ''}" th:text="${deal.capacityWarning}">연산 여유 안내</p>
+        </div>
+    </div>
+    <form method="post" action="/companies/clients/negotiate" th:with="ready=${deal.blocker == ''}">
+        <input type="hidden" name="clientKey" th:value="${client.key}">
+        <p><b th:text="${ready ? '이 고객사와 계약할까요?' : '아직 계약할 수 없습니다'}">이 고객사와 계약할까요?</b>
+            <span th:text="${ready ? '계약하면 바로 구축에 들어갑니다.' : client.met ? deal.blocker : client.guide}">안내</span></p>
+        <div class="company-client-buttons">
+            <button type="submit" class="is-primary" th:if="${ready}" data-report-focus>계약하기</button>
+            <button type="button" class="is-primary" th:if="${client.actionTarget != ''}" th:data-company-nav-target="${client.actionTarget}" th:text="${client.actionLabel}">올리러 가기</button>
+            <button type="submit" formaction="/companies/clients/target" th:if="${!ready and !client.chosen}">다음 고객으로 정하기</button>
+        </div>
+    </form>
+</div>

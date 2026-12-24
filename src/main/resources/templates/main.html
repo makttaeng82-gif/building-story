@@ -53,6 +53,7 @@
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-detail-head.css?v=1">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-detail-sections.css?v=premium-v2">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-dept-action.css?v=1">
+    <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-clients.css?v=1">
     <link rel="stylesheet" href="/company-settlement.css?v=2">
     <link rel="stylesheet" th:if="${companyPromotion != null}" href="/company-promotion.css?v=1">
     <link rel="stylesheet" th:if="${companyFirstProduct != null or companyLaunchScene != null}" href="/company-first-product.css?v=1">
@@ -311,6 +312,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
     </dialog>
     <dialog th:replace="~{fragments/main-achievements :: report}"></dialog>
     <dialog th:if="${viewMode == 'stocks'}" th:insert="~{fragments/shareholder-plaques :: report}" th:remove="tag"></dialog>
+    <dialog th:if="${companyCustomerContract != null}" th:insert="~{fragments/company-clients :: report}" th:remove="tag"></dialog>
     <dialog th:replace="~{fragments/company-promotion :: modal}"></dialog>
     <dialog th:if="${companyLaunchScene != null}" th:insert="~{fragments/company-first-product :: scene}" th:remove="tag"></dialog>
     <dialog th:replace="~{fragments/main-beginner-guide :: dialog}"></dialog>

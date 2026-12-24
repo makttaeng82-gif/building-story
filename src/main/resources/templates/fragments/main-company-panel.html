@@ -1519,30 +1519,6 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                             <div><strong>기업 고객 계약</strong></div>
                             <small th:text="${companyCustomerContract.status}">상태</small>
                         </header>
-                        <div class="company-contract-list" th:if="${!companyCustomerContract.contracts.isEmpty()}">
-                            <article th:each="contract : ${companyCustomerContract.contracts}">
-                                <div class="company-contract-list-head">
-                                    <strong th:text="${contract.name}">고객 계약</strong>
-                                    <span th:text="${contract.status}">상태</span>
-                                </div>
-                                <p><span th:style="'width:' + ${contract.progressPercent} + '%'" aria-hidden="true"></span></p>
-                                <div class="company-contract-list-meta">
-                                    <small th:text="${contract.detail}">진행 상태</small>
-                                    <b class="company-money-in" th:text="${contract.amount}">이번 달 금액</b>
-                                </div>
-                                <div class="company-contract-actions" th:if="${contract.renewalAvailable}">
-                                    <small th:text="${contract.renewalTerms}">갱신 조건</small>
-                                    <form method="post" action="/companies/contracts/customer/renew">
-                                        <input type="hidden" name="contractId" th:value="${contract.id}">
-                                        <button type="submit" th:disabled="${playerCompany.operationsSuspended}">계약 갱신</button>
-                                    </form>
-                                    <form method="post" action="/companies/contracts/customer/decline-renewal">
-                                        <input type="hidden" name="contractId" th:value="${contract.id}">
-                                        <button class="secondary" type="submit">계약 종료</button>
-                                    </form>
-                                </div>
-                            </article>
-                        </div>
                         <div class="company-product-options" th:if="${!companyCustomerContract.offers.isEmpty()}">
                             <article th:each="offer : ${companyCustomerContract.offers}">
                                 <div>
@@ -1583,12 +1559,33 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                 </div>
                             </article>
                         </div>
+                        <th:block th:insert="~{fragments/company-clients :: target(${companyClientTarget})}"></th:block>
+                        <div class="company-contract-list" th:if="${!companyCustomerContract.contracts.isEmpty()}">
+                            <article th:each="contract : ${companyCustomerContract.contracts}">
+                                <div class="company-contract-list-head">
+                                    <strong th:text="${contract.name}">고객 계약</strong>
+                                    <span th:text="${contract.status}">상태</span>
+                                </div>
+                                <p><span th:style="'width:' + ${contract.progressPercent} + '%'" aria-hidden="true"></span></p>
+                                <div class="company-contract-list-meta">
+                                    <small th:text="${contract.detail}">진행 상태</small>
+                                    <b class="company-money-in" th:text="${contract.amount}">이번 달 금액</b>
+                                </div>
+                                <div class="company-contract-actions" th:if="${contract.renewalAvailable}">
+                                    <small th:text="${contract.renewalTerms}">갱신 조건</small>
+                                    <form method="post" action="/companies/contracts/customer/renew">
+                                        <input type="hidden" name="contractId" th:value="${contract.id}">
+                                        <button type="submit" th:disabled="${playerCompany.operationsSuspended}">계약 갱신</button>
+                                    </form>
+                                    <form method="post" action="/companies/contracts/customer/decline-renewal">
+                                        <input type="hidden" name="contractId" th:value="${contract.id}">
+                                        <button class="secondary" type="submit">계약 종료</button>
+                                    </form>
+                                </div>
+                            </article>
+                        </div>
                         <p class="company-product-project-note" th:if="${companyRecentContractResult != ''}"
                            th:text="'최근 결과 · ' + ${companyRecentContractResult}">최근 결과</p>
-                        <p class="company-project-note"
-                           th:if="${companyCustomerContract.contracts.isEmpty() and companyCustomerContract.offers.isEmpty()}">
-                            첫 단기 사업을 완료하면 저위험 시험계약 후보가 열립니다.
-                        </p>
                     </section>
                     <section class="company-market-detail" data-company-detail-section="시장" th:if="${item.key == 'core-product' and companyMarket != null}">
                         <header><div><strong>AI 시장 경쟁 현황</strong></div><small th:text="'업계 평균 ' + ${companyMarket.marketBenchmark}">업계 평균</small></header>

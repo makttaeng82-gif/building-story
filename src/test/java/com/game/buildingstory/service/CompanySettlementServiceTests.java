@@ -53,6 +53,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -745,14 +746,13 @@ class CompanySettlementServiceTests {
         assertThat(shortTermProjectService.accept(player.getId(), shortTermOffer.getId())).contains("수락");
 
         for (int month = 0; month < 10
-                && customerContractService.offeredContracts(company).isEmpty(); month++) {
+                && !customerContractService.nextContractStep(company).title().contains("시험계약부터"); month++) {
             advanceToNextMonth(player);
             settlementService.processMonthly(player);
         }
 
-        var contractOffer = customerContractService.offeredContracts(company).getFirst();
-        assertThat(customerContractService.accept(player.getId(), contractOffer.getId()))
-                .contains("시험계약 수락");
+        assertThat(customerContractService.negotiate(player.getId(), "hanul-public"))
+                .contains("시험계약 수주");
         assertThat(company.getActiveMajorWorkCount()).isEqualTo(2);
 
         for (int month = 0; month < 10
@@ -799,6 +799,9 @@ class CompanySettlementServiceTests {
                 company.getCorporateCash(), 100_000_000_000L, 2_000_000L));
         growthService.evaluateAndPromote(company);
 
+        ReflectionTestUtils.setField(company, "prototypeBenchmark", 260);
+        ReflectionTestUtils.setField(company, "productStability", 68);
+        ReflectionTestUtils.setField(company, "productSecurity", 55);
         var normalOfferResult = customerContractService.processSuccessfulMonth(company, false);
         assertThat(normalOfferResult.candidateGenerated()).isTrue();
         assertThat(customerContractService.offeredContracts(company).getFirst().getContractType())

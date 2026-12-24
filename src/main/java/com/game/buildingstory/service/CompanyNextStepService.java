@@ -36,6 +36,11 @@ public class CompanyNextStepService {
             return new ContractStep("기업계약 제안이 와 있습니다",
                     "급한 문제가 없습니다. 조건을 보고 수락할지 정하세요.", "제안 보기", "contracts");
         }
+        var readyClient = contractService.readyClientName(company);
+        if (readyClient.isPresent()) {
+            return new ContractStep(readyClient.get() + ", 지금 계약할 수 있습니다",
+                    "급한 문제가 없습니다. 조건을 모두 채웠으니 계약하면 바로 구축을 시작합니다.", "계약하러 가기", "contracts");
+        }
         if (!shortTermProjectService.offeredProjects(company).isEmpty()
                 && shortTermProjectService.canStartProject(company)) {
             return new ContractStep("단기사업 제안이 와 있습니다",

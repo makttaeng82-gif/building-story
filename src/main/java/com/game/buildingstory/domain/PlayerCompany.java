@@ -121,6 +121,9 @@ public class PlayerCompany {
     @Column(length = 40)
     private String lastMediationChoice;
     private Integer lastPressInterviewMonth;
+    /** 플레이어가 고른 다음 고객사. 제안이 오면 비운다. */
+    @Column(length = 40)
+    private String targetClientKey;
 
     protected PlayerCompany() {
     }
@@ -313,6 +316,8 @@ public class PlayerCompany {
         return true;
     }
 
+    public String getTargetClientKey() { return targetClientKey; }
+    public void chooseTargetClient(String clientKey) { targetClientKey = clientKey; }
     public CompanyGrowthStage getUnseenPromotionStage() { return unseenPromotionStage; }
 
     public void markPromotionSeen() { unseenPromotionStage = null; }

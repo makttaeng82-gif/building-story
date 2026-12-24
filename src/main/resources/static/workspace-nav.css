@@ -75,9 +75,9 @@
     padding: 0;
 }
 .app .workspace-nav.city-tabs .workspace-controls .workspace-theme-switch > button[aria-pressed="true"]:not(:disabled) {
-    border-color: var(--city-accent-line, var(--company-blue, var(--stock-blue)));
-    background: var(--city-tint, var(--company-blue-soft, var(--stock-blue-soft)));
-    color: var(--company-blue, var(--stock-blue, var(--blue)));
+    border-color: var(--city-accent-line, var(--company-blue, var(--stock-accent)));
+    background: var(--city-tint, var(--company-blue-soft, var(--stock-accent-soft)));
+    color: var(--company-blue, var(--stock-accent, var(--blue)));
 }
 .app .workspace-nav .workspace-destinations :is(form, .info-tab),
 .app .workspace-nav .workspace-controls form { flex: none; }
@@ -596,7 +596,7 @@ html[data-company-theme="dark"] .view-company .workspace-action-error {
     --brand-ink: var(--company-text, var(--stock-text, var(--ink)));
     --brand-soft: var(--company-surface, var(--stock-surface, #f4f9fe));
     --brand-line: var(--company-line, var(--stock-line, var(--line)));
-    --brand-accent: var(--company-blue, var(--stock-blue, #236dbe));
+    --brand-accent: var(--company-blue, var(--stock-accent, #236dbe));
     min-width: 0;
     min-height: 58px;
     gap: 10px;
@@ -849,13 +849,13 @@ html[data-company-theme="dark"] .view-company .workspace-action-error {
 }
 
 .app .workspace-nav .workspace-controls .game-speed-switch button.active {
-    border-color: var(--company-blue, var(--stock-blue, var(--blue)));
-    background: var(--company-blue-soft, var(--stock-blue-soft, var(--city-tint)));
+    border-color: var(--company-blue, var(--stock-accent, var(--blue)));
+    background: var(--company-blue-soft, var(--stock-accent-soft, var(--city-tint)));
     color: var(--speed-selected-ink, #184f99);
 }
 
 :is(:root[data-city-theme="dark"] .view-city, :root[data-stock-theme="dark"] .view-stocks, :root[data-company-theme="dark"] .view-company) .game-speed-switch {
-    --speed-selected-ink: var(--company-blue, var(--stock-blue, var(--blue)));
+    --speed-selected-ink: var(--company-blue, var(--stock-accent, var(--blue)));
 }
 
 /* Phase 1: 상단 직장 카드 인라인 퇴사 버튼 + 부동산·경제 속보 전광판 티커 */

@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [주식 화면 새 디자인](ingame-premium-stock.md)
 - [기업 화면 새 디자인](ingame-premium-company.md)
 - [게임 화면 공통 바탕과 도시 화면](ingame-premium-city.md)
 - [중견기업 단계와 연간 결산의 회사 성과](company-midsize-stage.md)

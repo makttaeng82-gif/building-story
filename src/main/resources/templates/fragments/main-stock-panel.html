@@ -55,9 +55,8 @@
                                 <span class="stock-brand-mark" th:style="'--brand:' + ${@companyBrandCatalog.color(stock.key())}"
                                       th:text="${@companyBrandCatalog.monogram(stock.key())}">BC</span>
                                 <strong th:text="${stock.name()}">회사</strong>
-                                <em class="stock-owner-company-badge">내 기업</em>
                             </span>
-                            <small th:text="${stock.industry()}">업종</small>
+                            <small th:text="${stock.industry()} + ' · 내 기업'">업종</small>
                         </span>
                         <b th:text="${quote.marketCapText()}">0원</b>
                         <em th:classappend="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</em>
@@ -70,10 +69,9 @@
                                 <span class="stock-brand-mark" th:style="'--brand:' + ${@companyBrandCatalog.color(stock.key())}"
                                       th:text="${@companyBrandCatalog.monogram(stock.key())}">BC</span>
                                 <strong th:text="${stock.name()}">회사</strong>
-                                <b class="stock-new-badge" th:if="${newListingKeys != null && newListingKeys.contains(stock.key())}">NEW</b>
                                 <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
                             </span>
-                            <small th:text="${stock.industry()}">업종</small>
+                            <small><span th:text="${stock.industry()}">업종</span><b class="stock-new-badge" th:if="${newListingKeys != null && newListingKeys.contains(stock.key())}">NEW</b></small>
                         </span>
                         <b th:text="${quote.marketCapText()}">0원</b>
                         <em th:classappend="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</em>
@@ -545,52 +543,6 @@
 </section>
 
 <aside th:fragment="stockSidePanel" class="stock-record-panel">
-    <section class="stock-holding-summary">
-        <div class="stock-panel-heading">
-            <div><h2>투자현황</h2></div>
-            <div class="stock-portfolio-actions">
-                <button class="stock-performance-open" type="button" data-stock-performance-open
-                        aria-haspopup="dialog" aria-controls="stock-performance-dialog">투자 성과</button>
-                <button class="stock-portfolio-toggle" type="button" data-stock-portfolio-toggle
-                        aria-expanded="false" aria-controls="stock-portfolio-drawer">포트폴리오</button>
-                <button class="stock-account-open" type="button" data-stock-account-open>입출금</button>
-            </div>
-        </div>
-        <dl class="stock-summary-primary">
-            <div><dt>예수금</dt><dd id="stockRailSecuritiesCash" th:text="${@moneyText.format(player.securitiesCash)}">0원</dd></div>
-            <div><dt>전체 평가금액</dt><dd data-price-field="holdings-value" th:text="${stockHoldingSummary.totalValuationText()}">0원</dd></div>
-            <div><dt>전체 보유 평가손익</dt><dd data-price-field="holdings-profit" th:class="${stockHoldingSummary.profitDirection()}" th:text="${stockHoldingSummary.totalProfitText()}">0원</dd></div>
-        </dl>
-        <div class="stock-portfolio-drawer" id="stock-portfolio-drawer" data-stock-portfolio-drawer hidden>
-            <div class="stock-portfolio-scopes" role="tablist" aria-label="포트폴리오 범위">
-                <button type="button" class="active" role="tab" aria-selected="true" data-stock-portfolio-scope="all">전체</button>
-                <button type="button" role="tab" aria-selected="false" data-stock-portfolio-scope="stock">이 주식</button>
-                <button type="button" role="tab" aria-selected="false" data-stock-portfolio-scope="industry">업종별</button>
-            </div>
-            <div class="stock-portfolio-pane" data-stock-portfolio-pane="all">
-                <dl>
-                    <div><dt>누적 실현손익</dt><dd th:class="${stockHoldingSummary.realizedProfitDirection()}" th:text="${stockHoldingSummary.totalRealizedProfitText()}">0원</dd></div>
-                    <div><dt>누적배당</dt><dd class="up" th:text="${stockHoldingSummary.totalDividendIncomeText()}">0원</dd></div>
-                    <div><dt>예상 분기배당</dt><dd class="up" data-stock-expected-dividend-total>0원</dd></div>
-                    <div><dt>누적수수료</dt><dd th:text="${stockHoldingSummary.totalFeesText()}">0원</dd></div>
-                </dl>
-                <div class="stock-sector-mix" data-stock-sector-mix hidden></div>
-            </div>
-            <div class="stock-portfolio-pane" data-stock-portfolio-pane="stock" hidden>
-                <label class="stock-portfolio-pick">종목
-                    <select data-stock-portfolio-stock-select></select>
-                </label>
-                <dl data-stock-portfolio-stock-dl></dl>
-            </div>
-            <div class="stock-portfolio-pane" data-stock-portfolio-pane="industry" hidden>
-                <label class="stock-portfolio-pick">업종
-                    <select data-stock-portfolio-industry-select></select>
-                </label>
-                <dl data-stock-portfolio-industry-dl></dl>
-            </div>
-        </div>
-    </section>
-
     <section class="stock-side-order-list">
         <article th:with="quote=${selectedStockQuote},stock=${quote.stock()},orderError=${session.stockActionError}" class="stock-side-detail active"
                  th:attr="data-stock-side-detail=${stock.key()},data-stock-order-context=${stock.key()},data-stock-price=${quote.currentPrice()},data-owned-quantity=${quote.quantity()},data-owned-avg-price=${quote.averagePrice()},data-owned-total-cost-basis=${quote.totalCostBasis()},data-market-buy-limit=${quote.maxAffordableBuyQuantity()},data-market-buy-available=${quote.availableBuyQuantity()},data-cash-buy-limit=${quote.cashAffordableBuyQuantity()},data-stock-one-share-buy-price=${quote.oneShareBuyPrice()},data-market-sell-limit=${quote.availableSellQuantity()},data-sell-reserved-qty=${stockSellReservedQuantityByKey[stock.key()] ?: 0}">
@@ -778,6 +730,52 @@
             </section>
         </article>
     </section>
+
+    <section class="stock-holding-summary">
+        <div class="stock-panel-heading">
+            <div><h2>투자현황</h2></div>
+            <div class="stock-portfolio-actions">
+                <button class="stock-performance-open" type="button" data-stock-performance-open
+                        aria-haspopup="dialog" aria-controls="stock-performance-dialog">투자 성과</button>
+                <button class="stock-portfolio-toggle" type="button" data-stock-portfolio-toggle
+                        aria-expanded="false" aria-controls="stock-portfolio-drawer">포트폴리오</button>
+                <button class="stock-account-open" type="button" data-stock-account-open>입출금</button>
+            </div>
+        </div>
+        <dl class="stock-summary-primary">
+            <div><dt>예수금</dt><dd id="stockRailSecuritiesCash" th:text="${@moneyText.format(player.securitiesCash)}">0원</dd></div>
+            <div><dt>전체 평가금액</dt><dd data-price-field="holdings-value" th:text="${stockHoldingSummary.totalValuationText()}">0원</dd></div>
+            <div><dt>전체 보유 평가손익</dt><dd data-price-field="holdings-profit" th:class="${stockHoldingSummary.profitDirection()}" th:text="${stockHoldingSummary.totalProfitText()}">0원</dd></div>
+        </dl>
+        <div class="stock-portfolio-drawer" id="stock-portfolio-drawer" data-stock-portfolio-drawer hidden>
+            <div class="stock-portfolio-scopes" role="tablist" aria-label="포트폴리오 범위">
+                <button type="button" class="active" role="tab" aria-selected="true" data-stock-portfolio-scope="all">전체</button>
+                <button type="button" role="tab" aria-selected="false" data-stock-portfolio-scope="stock">이 주식</button>
+                <button type="button" role="tab" aria-selected="false" data-stock-portfolio-scope="industry">업종별</button>
+            </div>
+            <div class="stock-portfolio-pane" data-stock-portfolio-pane="all">
+                <dl>
+                    <div><dt>누적 실현손익</dt><dd th:class="${stockHoldingSummary.realizedProfitDirection()}" th:text="${stockHoldingSummary.totalRealizedProfitText()}">0원</dd></div>
+                    <div><dt>누적배당</dt><dd class="up" th:text="${stockHoldingSummary.totalDividendIncomeText()}">0원</dd></div>
+                    <div><dt>예상 분기배당</dt><dd class="up" data-stock-expected-dividend-total>0원</dd></div>
+                    <div><dt>누적수수료</dt><dd th:text="${stockHoldingSummary.totalFeesText()}">0원</dd></div>
+                </dl>
+                <div class="stock-sector-mix" data-stock-sector-mix hidden></div>
+            </div>
+            <div class="stock-portfolio-pane" data-stock-portfolio-pane="stock" hidden>
+                <label class="stock-portfolio-pick">종목
+                    <select data-stock-portfolio-stock-select></select>
+                </label>
+                <dl data-stock-portfolio-stock-dl></dl>
+            </div>
+            <div class="stock-portfolio-pane" data-stock-portfolio-pane="industry" hidden>
+                <label class="stock-portfolio-pick">업종
+                    <select data-stock-portfolio-industry-select></select>
+                </label>
+                <dl data-stock-portfolio-industry-dl></dl>
+            </div>
+        </div>
+    </section>
     <dialog class="asset-flow-dialog company-activity-dialog" id="company-activity-dialog"
             data-company-activity-dialog aria-labelledby="company-activity-title">
         <header class="asset-flow-header">
@@ -910,7 +908,7 @@
             </p>
             <p>주문을 계속하면 현재가로 체결됩니다. 취소하면 주문하지 않습니다.</p>
             <div class="stock-price-confirm-actions">
-                <button type="button" data-price-cancel>취소</button>
+                <button type="button" class="secondary" data-price-cancel>취소</button>
                 <button type="button" data-price-ok>현재가로 체결</button>
             </div>
         </div>

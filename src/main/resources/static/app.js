@@ -1,4 +1,4 @@
-import { setupStockChart } from "./stock-chart.js?v=20";
+import { setupStockChart } from "./stock-chart.js?v=21";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { refreshStockPrices } from "./stock-price-refresh.js?v=2";
@@ -6,8 +6,8 @@ import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=14";
-import { setupHelpModal } from "./help-modal.js?v=midsize-v1";
-import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=v032";
+import { setupHelpModal } from "./help-modal.js?v=premium-v2";
+import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v2";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=15";
@@ -830,7 +830,7 @@ function setupStockPanel() {
     });
     const FOCUS_STOCK_CHART_KEY = "buildingStory.focusStockChart";
     function showStockDetail() {
-        document.querySelector("[data-stock-detail]")?.scrollIntoView({ block: "start" });
+        document.querySelector(".stock-detail-head")?.scrollIntoView({ block: "start" });
     }
     if (readStorage(window.sessionStorage, FOCUS_STOCK_CHART_KEY) === panel.dataset.selectedStockKey) {
         removeStorage(window.sessionStorage, FOCUS_STOCK_CHART_KEY);

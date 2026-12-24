@@ -22,7 +22,7 @@ function includeOverlays(min, max, overlays, fitAll) {
     return { min: min - down * factor, max: max + up * factor };
 }
 
-function overlayBoundaryMarkers(points, prices, min, max, left, right) {
+function overlayBoundaryMarkers(points, prices, min, max, left, right, bottom) {
     const commands = [];
     const crosses = (bound, y, direction, isOutside) => {
         prices.forEach((price, index) => {
@@ -34,7 +34,7 @@ function overlayBoundaryMarkers(points, prices, min, max, left, right) {
         });
     };
     crosses(max, 26, 1, price => price > max);
-    crosses(min, 242, -1, price => price < min);
+    crosses(min, bottom - 2, -1, price => price < min);
     return commands.join(" ");
 }
 
@@ -147,6 +147,9 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     let priceLabelYs = [];
     let visibleSpacing = 0;
     let chartWidth = 860;
+    let chartHeight = 300;
+    const plotTop = 24;
+    let plotBottom = 244;
     const plotLeft = 16;
     let plotRight = 700;
     let selectedCandle = null;
@@ -212,8 +215,8 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         return `${rounded > 0 ? "+" : ""}${rounded.toFixed(2)}%`;
     }
 
-    const chartY = (value, min, max) => 24 + (max - value) * 220 / Math.max(1, max - min);
-    const clippedChartY = (value, min, max) => Math.max(24, Math.min(244, chartY(value, min, max)));
+    const chartY = (value, min, max) => plotTop + (max - value) * (plotBottom - plotTop) / Math.max(1, max - min);
+    const clippedChartY = (value, min, max) => clamp(chartY(value, min, max), plotTop, plotBottom);
 
     function aggregateMonthly(source) {
         const grouped = [];
@@ -321,7 +324,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         setSvgHidden(line, samples.length === 0);
         overlayOverflow[key] = (samples.some(price => Number.isFinite(price) && price > max) ? "↑" : "")
             + (samples.some(price => Number.isFinite(price) && price < min) ? "↓" : "");
-        const path = overlayOverflow[key] ? overlayBoundaryMarkers(visiblePoints, samples, min, max, plotLeft, plotRight) : "";
+        const path = overlayOverflow[key] ? overlayBoundaryMarkers(visiblePoints, samples, min, max, plotLeft, plotRight, plotBottom) : "";
         marker.setAttribute("d", path);
         setSvgHidden(marker, !path);
         line.setAttribute("points", samples.map((price, index) => Number.isFinite(price)
@@ -554,17 +557,17 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const primaryCode = point.dividend || point.news.some(article => article.dividendUpdate === "true") ? "D"
                 : point.earnings ? "E" : "N";
             const eventCount = point.news.length + Number(point.earnings) + Number(point.dividend);
-            const markerY = Math.max(14, point.highY - 13);
+            const markerY = Math.max(14, point.highY - 16);
             const compact = primaryCode === "N" && lastBadge && point.x - lastBadge.x < 25 && Math.abs(markerY - lastBadge.y) < 15;
             if (!compact) lastBadge = { x: point.x, y: markerY };
             const marker = document.createElementNS(namespace, "g");
             marker.classList.add("chart-event-marker", `chart-event-${primaryCode.toLowerCase()}`);
             if (eventCount > 1 && !compact) marker.classList.add("chart-event-multiple");
-            marker.setAttribute("transform", `translate(${point.x},${compact ? Math.max(24, point.highY - 4) : markerY})`);
+            marker.setAttribute("transform", `translate(${point.x},${compact ? Math.max(plotTop, point.highY - 4) : markerY})`);
             const circle = document.createElementNS(namespace, "circle");
-            circle.setAttribute("r", compact ? "3" : eventCount > 1 ? "9" : "6");
+            circle.setAttribute("r", compact ? "3" : eventCount > 1 ? "11" : "8");
             const text = document.createElementNS(namespace, "text");
-            text.setAttribute("y", "3");
+            text.setAttribute("y", "3.5");
             text.textContent = primaryCode === "D" || eventCount === 1 ? primaryCode : `${primaryCode}·${Math.min(99, eventCount)}`;
             const title = document.createElementNS(namespace, "title");
             const descriptions = [];
@@ -625,7 +628,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const label = document.createElementNS(namespace, "text");
             label.classList.add("chart-date-label");
             label.setAttribute("x", dateLabelX(point.x));
-            label.setAttribute("y", "282");
+            label.setAttribute("y", plotBottom + 24);
             label.setAttribute("text-anchor", "middle");
             label.textContent = axisDate(point);
             dateAxisLayer.append(label);
@@ -633,8 +636,8 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             line.classList.add("chart-grid-line", "chart-grid-date");
             line.setAttribute("x1", point.x);
             line.setAttribute("x2", point.x);
-            line.setAttribute("y1", "24");
-            line.setAttribute("y2", "244");
+            line.setAttribute("y1", plotTop);
+            line.setAttribute("y2", plotBottom);
             gridLayer.append(line);
         });
     }
@@ -676,10 +679,10 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         const sameLow = close === lowest.low;
         const occupied = [];
         const place = (group, valueY, value, prefix, collisionDirection) => {
-            let labelY = Math.max(24, Math.min(244, valueY));
+            let labelY = clamp(valueY, plotTop, plotBottom);
             while (occupied.some((occupiedY) => Math.abs(labelY - occupiedY) < 17)) {
                 const nextY = labelY + collisionDirection * 18;
-                if (nextY < 24 || nextY > 244) collisionDirection *= -1;
+                if (nextY < plotTop || nextY > plotBottom) collisionDirection *= -1;
                 labelY += collisionDirection * 18;
             }
             const background = group.querySelector("rect");
@@ -715,7 +718,13 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     function layoutPlot() {
         chartWidth = chart.clientWidth || chartWidth;
         plotRight = chartWidth - (chartWidth < 500 ? 98 : 118);
-        chart.setAttribute("viewBox", `0 0 ${chartWidth} 300`);
+        chartHeight = chart.clientHeight || chartHeight;
+        plotBottom = chartHeight - 56;
+        chart.setAttribute("viewBox", `0 0 ${chartWidth} ${chartHeight}`);
+        [plotClip, hoverBand].forEach((rect) => rect?.setAttribute("height", plotBottom - plotTop));
+        crosshairY.setAttribute("y2", plotBottom);
+        crosshairDate.setAttribute("y", plotBottom + 24);
+        fairLowerIndicator.setAttribute("y", plotBottom - 6);
         [plotClip, fairBand].forEach((rect) => {
             rect.setAttribute("x", plotLeft);
             rect.setAttribute("width", plotRight - plotLeft);
@@ -796,13 +805,13 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
                 const avgY = chartY(avgBuyPrice, min, max);
                 avgPriceLine.setAttribute("y1", avgY.toFixed(1));
                 avgPriceLine.setAttribute("y2", avgY.toFixed(1));
-                const rectY = Math.max(24, Math.min(226, avgY - 19));
+                const rectY = clamp(avgY - 19, plotTop, plotBottom - 18);
                 tagRect.setAttribute("y", rectY.toFixed(1));
                 tagText.setAttribute("y", (rectY + 12).toFixed(1));
                 tagText.textContent = `내 평단 ${formatChartPrice(avgBuyPrice)}`;
             } else {
                 const isAbove = avgBuyPrice > max;
-                const rectY = isAbove ? 26 : 224;
+                const rectY = isAbove ? plotTop + 2 : plotBottom - 20;
                 tagRect.setAttribute("y", String(rectY));
                 tagText.setAttribute("y", String(rectY + 12));
                 tagText.textContent = `${isAbove ? "↑" : "↓"} 내 평단 ${formatChartPrice(avgBuyPrice)}`;
@@ -890,27 +899,25 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             group(orders).append(line);
             return { y, orders, text: orders.length === 1 ? orderText(orders[0]) : `예약 ${orders.length}건 · ${formatChartPrice(price)}` };
         });
-        if (above.length) labels.unshift({ y: 24, orders: above, text: `↑ 범위 밖 예약 ${above.length}건` });
-        if (below.length) labels.push({ y: 226, orders: below, text: `↓ 범위 밖 예약 ${below.length}건` });
+        if (above.length) labels.unshift({ y: plotTop, orders: above, text: `↑ 범위 밖 예약 ${above.length}건` });
+        if (below.length) labels.push({ y: plotBottom - 18, orders: below, text: `↓ 범위 밖 예약 ${below.length}건` });
         const labelGap = 18;
-        const maxLabels = Math.floor((226 - 24) / labelGap) + 1;
+        const maxLabels = Math.floor((plotBottom - 18 - plotTop) / labelGap) + 1;
         if (labels.length > maxLabels) {
             const end = below.length ? 1 : 0;
             const folded = labels.splice(maxLabels - 1 - end, labels.length - maxLabels + 1);
             const orders = folded.flatMap((label) => label.orders);
             labels.splice(maxLabels - 1 - end, 0, { y: folded[0].y, orders, text: `다른 예약 ${orders.length}건` });
         }
-        let nextY = 24;
+        let nextY = plotTop;
         labels.forEach((label, index) => {
-            const y = clamp(label.y - 17, nextY, 226 - (labels.length - index - 1) * labelGap);
+            const y = clamp(label.y - 17, nextY, plotBottom - 18 - (labels.length - index - 1) * labelGap);
             nextY = y + labelGap;
             const g = group(label.orders);
             const title = document.createElementNS(svgNs, "title");
             title.textContent = label.orders.map(orderText).join(" · ");
             const rect = document.createElementNS(svgNs, "rect");
-            rect.setAttribute("x", plotRight - Math.min(plotRight - plotLeft, 168));
             rect.setAttribute("y", y);
-            rect.setAttribute("width", Math.min(plotRight - plotLeft, 168) - 4);
             rect.setAttribute("height", "16");
             rect.setAttribute("rx", "4");
             const text = document.createElementNS(svgNs, "text");
@@ -919,6 +926,9 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             text.setAttribute("text-anchor", "end");
             text.textContent = label.text;
             g.append(title, rect, text);
+            const width = Math.min(plotRight - plotLeft, text.getComputedTextLength() + 16) - 4;
+            rect.setAttribute("x", plotRight - 4 - width);
+            rect.setAttribute("width", width);
         });
     }
 
@@ -964,25 +974,25 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const prev20 = ma(points.length - 2, 20);
             if (prev5 <= prev20 && cur5 > cur20) {
                 signals.push({
-                    label: "✨ 골든크로스",
+                    label: "골든크로스",
                     tone: "up",
                     title: "단기(5봉) 이평선이 장기(20봉) 이평선을 상향 돌파했습니다 · 상승 추세 전환 신호"
                 });
             } else if (prev5 >= prev20 && cur5 < cur20) {
                 signals.push({
-                    label: "⚠ 데드크로스",
+                    label: "데드크로스",
                     tone: "down",
                     title: "단기(5봉) 이평선이 장기(20봉) 이평선을 하향 이탈했습니다 · 하락 추세 전환 주의"
                 });
             } else if (cur5 > cur20) {
                 signals.push({
-                    label: "📈 상승 추세",
+                    label: "상승 추세",
                     tone: "up-soft",
                     title: "단기 이평선이 장기 이평선 위에 있는 정배열 상승 구간입니다"
                 });
             } else if (cur5 < cur20) {
                 signals.push({
-                    label: "📉 하락 추세",
+                    label: "하락 추세",
                     tone: "down-soft",
                     title: "단기 이평선이 장기 이평선 아래에 있는 역배열 하락 구간입니다"
                 });
@@ -1004,14 +1014,14 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         if (fairLow > 0 && lastClose < fairLow) {
             const pct = Math.round(((fairLow - lastClose) * 100) / fairLow);
             signals.push({
-                label: `💎 적정가 하단 (-${Math.max(1, pct)}%)`,
+                label: `적정가 하단 (-${Math.max(1, pct)}%)`,
                 tone: "buy",
                 title: "실적 기반 적정가보다 저평가 구간입니다 · 매 5일봉마다 적정가 회귀 상승 압력이 작용합니다"
             });
         } else if (fairHigh > 0 && lastClose > fairHigh) {
             const pct = Math.round(((lastClose - fairHigh) * 100) / fairHigh);
             signals.push({
-                label: `🎈 적정가 상단 (+${Math.max(1, pct)}%)`,
+                label: `적정가 상단 (+${Math.max(1, pct)}%)`,
                 tone: "hot",
                 title: "실적 기반 적정가보다 고평가 구간입니다 · 매 5일봉마다 적정가 회귀 하락 압력이 작용합니다"
             });
@@ -1024,7 +1034,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const periodLow = Math.min(...yearSlice.map((p) => p.low));
             if (last.high > Math.max(...yearSlice.slice(0, -1).map((p) => p.high))) {
                 signals.push({
-                    label: "🏆 1년 신고가",
+                    label: "1년 신고가",
                     tone: "up",
                     title: "최신 5일봉 고가가 최근 1년의 이전 고가를 넘어섰습니다"
                 });
@@ -1036,7 +1046,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
                 });
             } else if (periodHigh > periodLow * 1.08 && lastClose <= periodLow * 1.03) {
                 signals.push({
-                    label: "📍 1년 저점권",
+                    label: "1년 저점권",
                     tone: "buy",
                     title: "최근 1년 최저가 부근(하위 3% 이내)에 근접해 있습니다"
                 });
@@ -1136,7 +1146,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         const bounds = chart.getBoundingClientRect();
         return {
             x: (event.clientX - bounds.left) * chartWidth / Math.max(1, bounds.width),
-            y: (event.clientY - bounds.top) * 300 / Math.max(1, bounds.height)
+            y: (event.clientY - bounds.top) * chartHeight / Math.max(1, bounds.height)
         };
     }
     function nearestCandle(x) {
@@ -1145,7 +1155,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     }
 
     function insidePlot({ x, y }) {
-        return x >= plotLeft && x <= plotRight && y >= 12 && y <= 244;
+        return x >= plotLeft && x <= plotRight && y >= 12 && y <= plotBottom;
     }
 
     function setVisibleWindow(count, end, series) {
@@ -1251,11 +1261,11 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     chart.addEventListener("mousemove", (event) => {
         if (pinnedKey !== null || drag?.moved) return;
         const { x, y } = chartPointer(event);
-        if (x < plotLeft || x > plotRight || y < 12 || y > 244) {
+        if (x < plotLeft || x > plotRight || y < 12 || y > plotBottom) {
             if (selectedCandle) showPinnedCandle(null);
             return;
         }
-        const pointerY = Math.max(24, Math.min(244, y));
+        const pointerY = clamp(y, plotTop, plotBottom);
         const nearest = nearestCandle(x);
         selectCandle(nearest);
         updateInspector(nearest);
@@ -1268,7 +1278,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         crosshairX.setAttribute("y2", pointerY.toFixed(1));
         crosshairY.setAttribute("x1", nearest.x.toFixed(1));
         crosshairY.setAttribute("x2", nearest.x.toFixed(1));
-        const pointerPrice = currentScale.max - (pointerY - 24) * (currentScale.max - currentScale.min) / 220;
+        const pointerPrice = currentScale.max - (pointerY - plotTop) * (currentScale.max - currentScale.min) / (plotBottom - plotTop);
         const priceBadgeWidth = chartWidth - plotRight - 8;
         const priceBadgeX = priceLabelYs.some((labelY) => Math.abs(labelY - pointerY) < 17)
             ? plotRight - priceBadgeWidth - 6 : plotRight + 4;
@@ -1294,7 +1304,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     renderTechnicalSignals();
     animateNewCandle();
     const resizeObserver = new ResizeObserver(() => {
-        if (chart.clientWidth && chart.clientWidth !== chartWidth) render();
+        if (chart.clientWidth && (chart.clientWidth !== chartWidth || chart.clientHeight !== chartHeight)) render();
     });
     resizeObserver.observe(chart);
     return () => {

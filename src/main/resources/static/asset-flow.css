@@ -7,7 +7,7 @@
 }
 
 .asset-flow-open svg {
-    color: var(--company-blue, var(--stock-blue, var(--blue)));
+    color: var(--company-blue, var(--stock-accent, var(--blue)));
 }
 
 .asset-flow-dialog {

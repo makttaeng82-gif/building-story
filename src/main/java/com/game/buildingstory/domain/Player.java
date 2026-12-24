@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
 import java.util.List;
 
 @Entity
@@ -30,6 +31,8 @@ public class Player {
     private Long securitiesCash = 0L;
     // 스토리를 완료해야 메인 게임이 열린다. 완료 시 초기 현금과 첫 건물이 지급된다.
     private boolean storySeen;
+    // 첫 화면의 이어하기가 고를 저장이다. 이 값이 생기기 전의 저장은 비어 있다.
+    private Instant lastPlayedAt;
     private Boolean secretaryProfilesConfigured;
     // 첫 임차인 이벤트는 한 번만 발생해야 하므로 완료 여부를 플레이어 상태에 저장한다.
     private Boolean firstTenantEventDone = false;
@@ -425,6 +428,10 @@ public class Player {
 
     public int getReputation() {
         return reputation;
+    }
+
+    public Instant getLastPlayedAt() {
+        return lastPlayedAt;
     }
 
     public String getTitle() {

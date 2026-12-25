@@ -41,3 +41,4 @@
 - `static/assets/sfx/ipo-drum.mp3`: [Bass drum (bdrum_fff_1.wav)](https://freesound.org/s/375260/), 제작자 sgossner. 원본 페이지에서 CC0 확인. 앞 무음과 길이, 음색, 소리 크기를 다듬었다.
 - `static/assets/listing/{hall,stick}.webp`: 상장식장과 북채. Gemini 이미지 생성. 북채는 초록 배경을 지웠다.
 - `static/assets/title/lights/city-*.webp`: `scripts/building-lights.py`가 기존 도시 그림에서 계산한 창문 지도.
+- `static/assets/title/evening/city-*-{0..7}.webp`: 같은 스크립트가 기존 도시 그림과 창문 지도로 만든, 입주 건물 수별 밝기 그림. 8채일 때는 원본 그림을 쓴다.

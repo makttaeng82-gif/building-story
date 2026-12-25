@@ -6,10 +6,11 @@ import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v4";
-import { setupHelpModal } from "./help-modal.js?v=premium-v9";
-import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v3";
+import { setupHelpModal } from "./help-modal.js?v=premium-v10";
+import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v4";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
+import { showCityLights } from "./city-lights.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=17";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v4";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=12";
@@ -17,7 +18,7 @@ import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v4";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=3";
 import { setupCompanyFold } from "./company-fold.js?v=1";
-import { setupJobWork } from "./job-work.js?v=1";
+import { setupJobWork } from "./job-work.js?v=2";
 import { keepFirstProductChoice, setupLaunchScene } from "./company-launch-scene.js?v=1";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=3";
 
@@ -2401,13 +2402,14 @@ if (document.body.classList.contains("view-city")) setupCityOpsDock();
 setupSeasonAmbientCanvas();
 showOccupancyChanges();
 const buildingDealShown = playBuildingDeal();
+void showCityLights(buildingDealShown);
 buildingDealShown.then((shown) => setupCashDeltaFeedback({
     quiet: shown,
     borrowed: document.getElementById("toast")?.dataset.actionNoticeType === "loan-principal"
 }));
 setupBackgroundMusic();
 if (document.querySelector("[data-city-opening]")) {
-    buildingDealShown.then(() => import("./city-opening.js?v=1")).then(({ showCityOpening }) => showCityOpening({ playSfx, syncGamePauseState })).catch(() => {
+    buildingDealShown.then(() => import("./city-opening.js?v=2")).then(({ showCityOpening }) => showCityOpening({ playSfx, syncGamePauseState })).catch(() => {
         // 연출을 불러오지 못해도 고를 수 있게 멈춘 모습 그대로 연다.
         const dialog = document.querySelector("[data-city-opening]");
         dialog.addEventListener("close", () => dialog.showModal());

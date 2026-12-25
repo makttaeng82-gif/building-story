@@ -12,6 +12,8 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [내가 밝히는 도시](city-lights.md)
+- [가이드·튜토리얼 직장 업무 안내와 도움말 최신화](guide-refresh.md)
 - [빠진 장면 1단계: 도시 개방과 상장식](scenes-stage1.md)
 - [재직 중 직장 업무와 퇴직금 개편](job-tasks.md)
 - [v0.6 최종 밸런싱](final-balance-v0.6.md)

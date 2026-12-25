@@ -1,4 +1,4 @@
-import { createBuildingLights, loadImage } from "./deal-lights.js?v=3";
+import { createBuildingLights, loadImage } from "./deal-lights.js?v=4";
 import { easeInOut, easeOut, isSceneEnabled, mix, reducedMotion, settle, span } from "./scene-kit.js?v=1";
 
 /*
@@ -65,7 +65,7 @@ export async function showCityOpening({ playSfx, syncGamePauseState }) {
     let lights = null;
     try {
         const pictures = await Promise.race([
-            Promise.all([loadImage(photo.src), loadImage(`/assets/title/lights/city-${dialog.dataset.city}.webp`)]),
+            Promise.all([loadImage(photo.src), loadImage(`/assets/title/lights/city-${dialog.dataset.city}.webp?v=2`)]),
             new Promise((resolve) => window.setTimeout(resolve, 2500))
         ]);
         lights = pictures && createBuildingLights(view, ...pictures);

@@ -4,6 +4,8 @@
 사용: python scripts/building-lights.py   (numpy, opencv-python 필요)
 새 그림을 넣으면 OUTLINES(사옥은 HQ_OUTLINES)에 건물 윤곽을 사진 크기의 % 좌표로 대강 적고 다시 실행한다.
 지도 위 절반은 창문이 켜지는 순서(어두울수록 먼저), 아래 절반은 건물 윤곽이다.
+
+도시 전경은 입주한 건물 수에 따라 불이 덜 켜진 그림(assets/title/evening/city-*-0~7.webp)도 만든다. 8채면 원본 사진이다.
 """
 import zlib
 from pathlib import Path
@@ -70,6 +72,15 @@ CITIES = {
     "city-incheon": ((30, 60), [(94, 38), (69.3, 45.4), (73.9, 44), (95.7, 46.8)]),
     "city-seoul": ((36, 55), []),
 }
+
+# 도시 불빛이 아니라 노을이 비쳐 밝은 물. 불을 꺼도 그대로 둔다.
+SUNSET_WATER = {
+    "city-seoul": [(57, 45.5), (61, 45.5), (70, 47.8), (75.3, 50), (74.5, 52.3), (69.5, 56), (68, 60), (68.2, 63), (52, 63),
+                   (44.5, 62), (44.5, 56.5), (49, 53.2), (57, 50.8), (58.3, 50), (57.5, 47.8)],
+}
+
+# 입주 0~7채일 때 켜지는 정도. city-lights.js의 LEVELS와 같아야 한다.
+EVENINGS = [.05, .155, .26, .365, .47, .575, .68, .785]
 
 
 def polygon(points):
@@ -166,6 +177,8 @@ def city_order(photo, city, start, seed):
     large = (stats[:, cv2.CC_STAT_WIDTH] > 34) | (stats[:, cv2.CC_STAT_HEIGHT] > 34)
     noise = np.where(large, .5, np.random.default_rng(seed).random(count))
     order = np.where(large[parts], away, whole) * .68 + noise[parts] * .32
+    # 어느 도시든 같은 정도를 켜면 창문 넓이의 같은 비율이 켜지게 고르게 편다.
+    order = np.interp(order, np.quantile(order[parts > 0], np.linspace(0, 1, 65)), np.linspace(0, 1, 65))
     _, nearest = cv2.distanceTransformWithLabels((parts == 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
     lookup = np.zeros(nearest.max() + 1, np.float32)
     lookup[nearest[parts > 0]] = order[parts > 0]
@@ -192,13 +205,51 @@ def building_maps(outlines):
 def city_maps(name, photo, seed):
     start, sky_points = CITIES[name]
     city = city_outline(photo, sky_points)
+    if name in SUNSET_WATER:
+        water = cv2.resize(cv2.fillPoly(np.zeros((384, 688), np.uint8), [polygon(SUNSET_WATER[name])], 1), (1376, 768)).astype(np.float32)
+        city = city * (1 - cv2.GaussianBlur(water, (0, 0), 5))
     return city_order(photo, city, start, seed), city
+
+
+def smoothstep(start, end, value):
+    x = np.clip((value - start) / (end - start), 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def write_evenings(folder, names):
+    """deal-lights.js의 SCENE과 같은 계산으로 불이 일부만 켜진 도시를 그린다."""
+    (folder / "evening").mkdir(exist_ok=True)
+    for name in names:
+        photo = cv2.imread(str(folder / f"{name}.jpg"))
+        height, width = photo.shape[:2]
+        pixels = photo.astype(np.float32) / 255
+        halves = cv2.imread(str(folder / "lights" / f"{name}.webp"), 0).astype(np.float32) / 255
+        order, city = (cv2.resize(half, (width, height)) for half in np.vsplit(halves, 2))
+        order = order * .88
+        warm = pixels[..., 2] - pixels[..., 0]
+        light = pixels @ np.array([.11, .59, .3], np.float32)
+        windows = np.clip(np.clip((warm - .06) / .2, 0, 1) * np.clip((light - .28) / .3, 0, 1) * 1.25, 0, 1) * city
+        spread = lambda layer: cv2.GaussianBlur(layer, (0, 0), width * 6.26 / 344)
+        everywhere = spread(windows)
+        spill = np.clip(np.clip(everywhere * 1.6, 0, 1) * 1.1 + city * .35, 0, .92)
+        spill *= 1 - .9 * (1 - city) * (1 - smoothstep(.8, .92, np.arange(height) / height))[:, None]
+        dusk = pixels + (light[..., None] * np.array([.608, .464, .40]) - pixels) * spill[..., None]
+        glass = np.array([.12, .075, .055]) + light[..., None] * np.array([.18, .13, .10])
+        for stage, level in enumerate(EVENINGS):
+            lit = smoothstep(order, order + .05, level)
+            share = np.clip(spread(windows * lit) / np.maximum(everywhere, .004), 0, 1)[..., None]
+            wall = dusk + (pixels - dusk) * share
+            pane = glass + (pixels - glass) * lit[..., None]
+            picture = wall + (pane - wall) * windows[..., None]
+            cv2.imwrite(str(folder / "evening" / f"{name}-{stage}.webp"), (picture * 255).clip(0, 255).round().astype(np.uint8),
+                        [cv2.IMWRITE_WEBP_QUALITY, 82])
 
 
 def main():
     write_maps(ASSETS / "buildings", "jpg", OUTLINES, building_maps(OUTLINES))
     write_maps(ASSETS / "hq", "png", HQ_OUTLINES, building_maps(HQ_OUTLINES))
     write_maps(ASSETS / "title", "jpg", CITIES, city_maps)
+    write_evenings(ASSETS / "title", CITIES)
 
 
 if __name__ == "__main__":

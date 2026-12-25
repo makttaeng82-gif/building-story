@@ -7,7 +7,7 @@
 }
 .view-city .city-panel { display: contents; }
 
-/* 도시 그림 */
+/* 도시 그림. 배경 그림은 입주한 건물 수에 따라 main-city-panel.html이 고른다. */
 .view-city .city-hero-header {
     position: relative;
     grid-area: 1 / 1 / 2 / -1;
@@ -22,12 +22,6 @@
     background: center 46% / cover no-repeat;
     overflow: hidden;
 }
-.view-city .city-hero-seoul { background-image: url("/assets/title/city-seoul.jpg"); }
-.view-city .city-hero-busan { background-image: url("/assets/title/city-busan.jpg"); }
-.view-city .city-hero-incheon { background-image: url("/assets/title/city-incheon.jpg"); }
-.view-city .city-hero-daejeon { background-image: url("/assets/title/city-daejeon.jpg"); }
-.view-city .city-hero-sejong { background-image: url("/assets/title/city-sejong.jpg"); }
-.view-city .city-hero-cheongju { background-image: url("/assets/title/city-cheongju.jpg"); }
 /* 글자는 그림 위에 놓이므로 밝은 화면에서도 아래쪽은 늘 어둡게 둔다 */
 .view-city .city-hero-header::after {
     content: "";
@@ -36,6 +30,7 @@
     background: linear-gradient(180deg, rgba(10, 15, 26, 0.1) 20%, rgba(10, 15, 26, 0.72) 68%, #0a0f1a);
     pointer-events: none;
 }
+.view-city .city-lights-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .view-city .city-season-canvas { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
 .view-city .city-hero-header > div { position: relative; z-index: 2; }
 .view-city .city-hero-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }

@@ -18,7 +18,7 @@ const WINDOWS = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
 uniform sampler2D photo,map;
-uniform float lights;
+uniform float lights,rush;
 float order(vec2 v){ return texture(map,vec2(v.x,clamp(v.y,.004,.996)*.5)).r*.88; }
 float outline(vec2 v){ return texture(map,vec2(v.x,.5+clamp(v.y,.004,.996)*.5)).r; }
 float windowAt(vec3 c,float b){
@@ -26,7 +26,7 @@ float windowAt(vec3 c,float b){
   return clamp(clamp((c.r-c.b-.06)/.2,0.,1.)*clamp((l-.28)/.3,0.,1.)*1.25,0.,1.)*b;
 }
 float lit(float t){ return smoothstep(t,t+.05,lights); }
-float surge(float t){ return lit(t)*(1.-smoothstep(t+.05,t+.2,lights)); }
+float surge(float t){ return rush*lit(t)*(1.-smoothstep(t+.05,t+.2,lights)); }
 `;
 
 const GLOW = `${WINDOWS}
@@ -63,7 +63,7 @@ void main(){
   vec3 wall=mix(dusk,c,share);
   vec3 pane=mix(glass,c*(1.+.55*surge(t)),on);
   vec3 r=mix(wall,pane,m);
-  float busy=smoothstep(0.,.05,lights)*(1.-smoothstep(1.,1.25,lights));
+  float busy=rush*smoothstep(0.,.05,lights)*(1.-smoothstep(1.,1.25,lights));
   r+=g.rgb*.32*busy;
   // 공사 중 그림이 위에서부터 걷히고 완성된 건물이 드러난다
   o=vec4(mix(texture(before,uv).rgb,r,smoothstep(uv.y-.07,uv.y+.07,built*1.14-.07)),1.);
@@ -194,8 +194,8 @@ export function createBuildingLights(canvas, photo, map, before = photo) {
         });
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
-    const renderGlow = (out, lights, all) => {
-        run(passes.glow, out, { photo: photoTex, map: mapTex }, { lights, all });
+    const renderGlow = (out, lights, all, rush = 1) => {
+        run(passes.glow, out, { photo: photoTex, map: mapTex }, { lights, all, rush });
         run(passes.blur, swap, { src: out.tex }, { dir: [1 / GLOW_W, 0] });
         run(passes.blur, out, { src: swap.tex }, { dir: [0, 1 / GLOW_H] });
     };
@@ -206,15 +206,15 @@ export function createBuildingLights(canvas, photo, map, before = photo) {
 
     /**
      * lights 0(모두 꺼짐)~1.25(모두 켜짐), built 0(완성 전 그림)~1(완성된 건물), blur 초점 흐림(사진 픽셀), zoom 확대,
-     * aspect 화면 가로/세로, focus 1이면 건물 중심·0이면 사진 중심에 맞춘다. middle(0~1)을 주면 그 가로 위치에 맞춘다.
+     * rush 막 켜진 창이 더 밝게 타오르는 정도(0이면 멈춘 저녁 풍경), aspect 화면 가로/세로, focus 1이면 건물 중심·0이면 사진 중심에 맞춘다. middle(0~1)을 주면 그 가로 위치에 맞춘다.
      */
-    function draw({ lights, built = 1, blur = 0, zoom = 1, aspect, focus = 1, middle = null, lift = 0, shade = 0.5, seed = 0 }) {
-        if (drawn !== `${lights} ${built}`) {
-            renderGlow(glow, lights, 0);
-            run(passes.scene, scene, { photo: photoTex, map: mapTex, glow: glow.tex, glowAll: glowAll.tex, before: beforeTex }, { lights, base: bounds.y1, built });
+    function draw({ lights, rush = 1, built = 1, blur = 0, zoom = 1, aspect, focus = 1, middle = null, lift = 0, shade = 0.5, seed = 0 }) {
+        if (drawn !== `${lights} ${built} ${rush}`) {
+            renderGlow(glow, lights, 0, rush);
+            run(passes.scene, scene, { photo: photoTex, map: mapTex, glow: glow.tex, glowAll: glowAll.tex, before: beforeTex }, { lights, rush, base: bounds.y1, built });
             gl.bindTexture(gl.TEXTURE_2D, scene.tex);
             gl.generateMipmap(gl.TEXTURE_2D);
-            drawn = `${lights} ${built}`;
+            drawn = `${lights} ${built} ${rush}`;
         }
         const photoAspect = PHOTO_W / PHOTO_H;
         let sx = Math.min(1, aspect / photoAspect);

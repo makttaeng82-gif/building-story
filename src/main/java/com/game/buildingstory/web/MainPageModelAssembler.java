@@ -145,6 +145,9 @@ public class MainPageModelAssembler {
         model.addAttribute("offers", offers);
         model.addAttribute("purchaseCooldownsByKey", purchaseCooldownsByKey);
         model.addAttribute("buildings", buildings);
+        // 도시 그림의 불빛(0~8단계)도 이 수를 따른다.
+        model.addAttribute("occupiedBuildingCount", buildings.stream()
+                .filter(building -> building.isOccupied() || building.isSpecializedBusiness() || building.isSecretaryResident()).count());
         model.addAttribute("allOwnedBuildings", allOwnedBuildings);
         model.addAttribute("loanDebtByBuildingId", loanDebtByBuildingId);
         model.addAttribute("nextCityUnlockSummary", gameService.nextCityUnlockSummary(player));

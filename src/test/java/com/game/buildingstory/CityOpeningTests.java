@@ -57,9 +57,7 @@ class CityOpeningTests {
         assertThat(cityOpeningService.announceDue(player)).isFalse();
 
         player.addReputation(400);
-        gameService.tick(player.getId(), false);
-
-        GameEvent event = gameService.activeEvent(player).orElseThrow();
+        GameEvent event = nextOpening();
         assertThat(CityOpeningService.openedCity(event)).isEqualTo("세종");
         assertThat(player.isPaused()).isTrue();
         mockMvc.perform(get("/main").param("view", "city").session(session)).andExpect(content().string(allOf(
@@ -71,8 +69,7 @@ class CityOpeningTests {
     @Test
     void travelingFromTheOpeningPaysTheGrantOnceAndDoesNotAnnounceAgain() throws Exception {
         player.addReputation(400);
-        gameService.tick(player.getId(), false);
-        GameEvent event = gameService.activeEvent(player).orElseThrow();
+        GameEvent event = nextOpening();
         long cash = player.getCash();
 
         for (int press = 0; press < 2; press++) {
@@ -88,8 +85,7 @@ class CityOpeningTests {
     @Test
     void postponedOpeningStaysInTheCityAndIsNotRepeated() throws Exception {
         player.addReputation(400);
-        gameService.tick(player.getId(), false);
-        GameEvent event = gameService.activeEvent(player).orElseThrow();
+        GameEvent event = nextOpening();
 
         mockMvc.perform(post("/events/" + event.getId() + "/complete").session(session));
 
@@ -109,5 +105,32 @@ class CityOpeningTests {
         assertThat(cityOpeningService.announceDue(player)).isTrue();
         assertThat(CityOpeningService.openedCity(gameService.activeEvent(player).orElseThrow())).isEqualTo("부산");
         assertThat(cityOpeningService.announceDue(player)).isFalse();
+    }
+
+    @Test
+    void cityPictureFollowsTheNumberOfOccupiedBuildings() throws Exception {
+        var building = gameService.allOwnedBuildings(player).getFirst();
+        for (boolean occupied : new boolean[] {false, true}) {
+            ReflectionTestUtils.setField(building, "occupied", occupied);
+            mockMvc.perform(get("/main").param("view", "city").session(session)).andExpect(content().string(
+                    containsString("/assets/title/evening/city-cheongju-" + (occupied ? 1 : 0) + ".webp")));
+        }
+        for (String city : new String[] {"cheongju", "sejong", "daejeon", "busan", "incheon", "seoul"}) {
+            for (int stage = 0; stage < 8; stage++) {
+                assertThat(getClass().getResource("/static/assets/title/evening/city-" + city + "-" + stage + ".webp")).isNotNull();
+            }
+        }
+    }
+
+    /** 지역 뉴스가 같은 날 먼저 뜨면 도시 개방은 다음 날로 밀린다. 드물게 겹쳐도 개방 이벤트까지 진행한다. */
+    private GameEvent nextOpening() {
+        for (int day = 0; day < 10; day++) {
+            gameService.tick(player.getId(), false);
+            GameEvent event = gameService.activeEvent(player).orElseThrow();
+            if (CityOpeningService.openedCity(event) != null) return event;
+            gameService.completeEvent(player.getId(), event.getId());
+            player.resume();
+        }
+        throw new AssertionError("도시 개방 이벤트가 뜨지 않았습니다");
     }
 }

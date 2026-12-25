@@ -113,12 +113,23 @@ const TUTORIAL_STEPS = [
         ]
     },
     {
+        selector: ".status-card-job",
+        optional: true,
+        title: "재직 중 직장 업무와 퇴사",
+        desc: "시간이 흐르는 동안 「업무 하기」로 이번 달 기준에 맞춰 승인·반려를 고르면 월급이 올라갑니다. 틀려도 감점은 없고, 퇴사하면 업무가 끝나며 퇴직금을 받습니다.",
+        rows: [
+            ["월급 범위", "최소 75만원 · 건당 50만원 · 6건 300만원 · 최대 9건 450만원"],
+            ["매달 기준", "달마다 바뀌는 기준 1줄을 보고 승인(→) 또는 반려(←)"],
+            ["퇴사 · 퇴직금", "30일 뒤부터 퇴사 가능 · 퇴직금 = 근무일 × 30만원"]
+        ]
+    },
+    {
         selector: ".skyline",
         title: "보유 건물과 상세 오버레이",
         desc: "보유 건물 카드를 클릭하면 화면이 늘어나지 않고 카드 바로 아래에 상세 오버레이가 열립니다. 수리요청이 뜨면 1개월 안에 처리해 평판 +5를 챙기세요.",
         rows: [
             ["건물 상세 보기", "건물 카드 클릭"],
-            ["전체 비교", "건물 정보 보기"],
+            ["전체 비교", "보유 건물 비교"],
             ["1개월 내 수리", "평판 +5 · 퇴거 방지"]
         ]
     },
@@ -216,8 +227,15 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
     const currentSeenKey = featureSteps ? `${FEATURE_TIP_SEEN_PREFIX}${playerId}.${viewMode}` : seenKey;
     const modeLabel = root.querySelector("[data-spotlight-mode]");
     modeLabel.textContent = `${viewMode === "stocks" ? "주식" : viewMode === "company" ? "기업" : "부동산"} 튜토리얼`;
-    const activeSteps = featureSteps || TUTORIAL_STEPS;
+    const rawSteps = featureSteps || TUTORIAL_STEPS;
+    let activeSteps = rawSteps;
     let stepIndex = 0;
+
+    function resolveActiveSteps() {
+        const filtered = rawSteps.filter((step) => !step.optional || Boolean(step.selector && document.querySelector(step.selector)));
+        activeSteps = filtered.length > 0 ? filtered : rawSteps;
+    }
+    resolveActiveSteps();
 
     function isOpen() {
         return !root.hidden;
@@ -314,6 +332,9 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
     }
 
     function open(startIndex = 0) {
+        // 튜토리얼 창과 직장 업무 창이 겹치지 않도록 열린 업무 창을 먼저 닫는다.
+        document.querySelector("[data-job-work-dialog][open]")?.close();
+        resolveActiveSteps();
         stepIndex = Math.max(0, Math.min(activeSteps.length - 1, startIndex));
         root.hidden = false;
         writeLocal(currentSeenKey, "true");
@@ -408,7 +429,7 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
     const autoEligible = root.dataset.tutorialAutoEligible === "true";
     const autoEnabled = featureSteps ? readLocal(TUTORIAL_FEATURE_TIPS_KEY) !== "false"
         : autoEligible && readLocal(TUTORIAL_NO_AUTO_KEY) !== "true";
-    if (autoEnabled && readLocal(currentSeenKey) !== "true") {
+    if (autoEnabled && readLocal(currentSeenKey) !== "true" && !document.querySelector("[data-job-work-dialog][open]")) {
         window.requestAnimationFrame(() => open());
     }
 

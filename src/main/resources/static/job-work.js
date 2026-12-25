@@ -225,7 +225,7 @@ export function setupJobWork({ syncGamePauseState, playSfx, isBlocked } = {}) {
     }
 
     function openDialog() {
-        if (dialog.open) return;
+        if (dialog.open || document.querySelector("[data-spotlight-tutorial]:not([hidden])")) return;
         dialog.showModal();
         void loadState();
     }

@@ -7,7 +7,10 @@
     buildings는 OwnedBuilding 목록이며 입주, 수리, 매각 가능 상태는 엔티티 상태와 서비스 계산값으로 표시된다.
     -->
     <div class="section-head city-hero-header"
-         th:classappend="' city-hero-' + ${@gameService.cityBackgroundClass(player.currentCity)} + (${player.hasActiveMarketNewsForCity(player.currentCity)} ? (${player.activeMarketNewsTrend == 'RISE'} ? ' hero-news-rise' : ' hero-news-fall') : '')">
+         th:with="citySlug=${@gameService.cityBackgroundClass(player.currentCity)}"
+         th:attr="data-city=${citySlug},data-city-lights=${occupiedBuildingCount}"
+         th:style="|background-image: url('${occupiedBuildingCount >= 8 ? '/assets/title/city-' + citySlug + '.jpg' : '/assets/title/evening/city-' + citySlug + '-' + occupiedBuildingCount + '.webp'}')|"
+         th:classappend="(${player.hasActiveMarketNewsForCity(player.currentCity)} ? (${player.activeMarketNewsTrend == 'RISE'} ? ' hero-news-rise' : ' hero-news-fall') : '')">
         <canvas class="city-season-canvas" data-season-canvas th:attr="data-game-month=${player.month}" aria-hidden="true"></canvas>
         <div>
             <div class="city-hero-title-row">
@@ -44,6 +47,7 @@
     </div>
     <dl class="city-summary" aria-label="도시 운영 현황">
         <div><dt>보유 건물</dt><dd th:text="${buildings.size()} + ' / 8채'">0 / 8채</dd></div>
+        <div title="입주한 건물이 늘수록 도시의 불빛도 늘어납니다"><dt>입주</dt><dd th:text="${occupiedBuildingCount} + '채'">0채</dd></div>
         <div><dt>수리 대기</dt><dd th:classappend="${repairCountsByCity.getOrDefault(player.currentCity, 0) > 0} ? 'city-needs-action'"
                                 th:text="${repairCountsByCity.getOrDefault(player.currentCity, 0)} + '건'">0건</dd></div>
         <div>

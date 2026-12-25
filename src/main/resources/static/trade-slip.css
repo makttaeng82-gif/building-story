@@ -29,3 +29,124 @@
 .trade-slip .trade-slip-profit dd { font-size: 6.7cqw; line-height: 1.2; font-weight: 800; }
 .trade-slip.is-gain .trade-slip-profit dd { color: #b3211b; }
 .trade-slip.is-loss .trade-slip-profit dd { color: #1d4c9a; }
+
+/* 분기 배당 전표: 체결 전표 종이를 재사용하고 클릭 시 바로 닫힌다. */
+.trade-slip.is-dividend {
+    width: min(440px, calc(100vw - 24px));
+    aspect-ratio: auto;
+    pointer-events: auto;
+    cursor: pointer;
+}
+.trade-slip.is-dividend .dividend-slip-body {
+    position: relative;
+    inset: auto;
+    display: grid;
+    grid-template: auto auto auto / minmax(0, 1fr);
+    gap: 10px;
+    padding: 30px 30px 32px;
+}
+.dividend-slip-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed #9aa39c;
+}
+.trade-slip.is-dividend .trade-slip-title {
+    font-size: 16px;
+    color: #1b5e3c;
+    white-space: nowrap;
+}
+.dividend-slip-meta {
+    font-size: 12px;
+    color: #4d5754;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+.dividend-slip-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 7px;
+}
+.dividend-slip-list li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+}
+.dividend-slip-item-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    min-width: 0;
+}
+.dividend-slip-item-main strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: #222826;
+    word-break: keep-all;
+}
+.dividend-slip-item-main small {
+    font-size: 12px;
+    color: #56615e;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.dividend-slip-list li.is-summary strong {
+    color: #4d5754;
+    font-weight: 600;
+}
+.dividend-slip-item-amt {
+    flex: none;
+    font-size: 14px;
+    font-weight: 700;
+    color: #222826;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.dividend-slip-total {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 9px;
+    border-top: 1px dashed #9aa39c;
+}
+.dividend-slip-total > div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+.dividend-slip-total strong {
+    font-size: 13px;
+    font-weight: 700;
+    color: #2b3130;
+}
+.dividend-slip-total small {
+    font-size: 11px;
+    color: #56615e;
+}
+.dividend-slip-total-amt {
+    flex: none;
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #1b5e3c;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+@media (max-width: 440px) {
+    .trade-slip.is-dividend .dividend-slip-body {
+        padding: 28px 24px 30px;
+        gap: 8px;
+    }
+    .dividend-slip-total-amt {
+        font-size: 16px;
+    }
+}

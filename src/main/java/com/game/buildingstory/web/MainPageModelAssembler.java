@@ -5,6 +5,7 @@ import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.StockLimitOrder;
 import com.game.buildingstory.service.GameService;
+import com.game.buildingstory.service.StockDividendSlipView;
 import com.game.buildingstory.service.StockQuoteView;
 import com.game.buildingstory.service.TitleService;
 import org.springframework.stereotype.Component;
@@ -273,7 +274,10 @@ public class MainPageModelAssembler {
             model.addAttribute("stockFlatCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() == 0).count());
             model.addAttribute("stockMarketStatus", gameService.stockMarketStatus(player));
             model.addAttribute("stockChartMonth", GameCalendar.monthIndex(player.getElapsedDays()));
-            model.addAttribute("stockTradeHistories", gameService.stockTradeHistories(player));
+            var stockTradeHistories = gameService.stockTradeHistories(player);
+            model.addAttribute("stockTradeHistories", stockTradeHistories);
+            StockDividendSlipView.fromHistories(stockTradeHistories, player.getId())
+                    .ifPresent(slip -> model.addAttribute("stockDividendSlipJson", slip.toJson()));
             model.addAttribute("stockHoldingSummary", gameService.stockHoldingSummary(player, sharedStockQuotes));
             sharedLimitOrders = stockLimitOrderService.ordersForPlayer(player);
             model.addAttribute("stockLimitOrders", sharedLimitOrders);

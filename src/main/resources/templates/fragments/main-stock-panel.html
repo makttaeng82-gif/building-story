@@ -2,7 +2,7 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
 <section th:fragment="stockPanel" class="stock-panel"
-         th:attr="data-player-cash=${player.cash},data-securities-cash=${player.securitiesCash},data-selected-stock-key=${selectedStockKey}">
+         th:attr="data-player-cash=${player.cash},data-securities-cash=${player.securitiesCash},data-selected-stock-key=${selectedStockKey},data-dividend-slip=${stockDividendSlipJson}">
     <div class="stock-workspace">
         <aside class="stock-sidebar">
             <div class="stock-universe-head">

@@ -2438,7 +2438,7 @@ buildingDealShown.then(() => {
 setupScreenPet();
 setupStockEnhancements();
 if (document.body.classList.contains("view-stocks")) {
-    // 주주 등급이 올랐으면 명패를 먼저 달고, 이어서 체결 전표를 보여 준다.
+    // 주주 등급이 올랐으면 명패를 먼저 달고, 이어서 체결 전표와 분기 배당 전표를 순서대로 보여 준다.
     import("./shareholder-plaques.js?v=1")
         .then(({ setupShareholderPlaques, showShareholderPromotion }) => {
             setupShareholderPlaques();
@@ -2447,6 +2447,9 @@ if (document.body.classList.contains("view-stocks")) {
         .catch(() => {})
         .then(() => import("./trade-slip.js?v=1"))
         .then(({ showTradeSlip }) => showTradeSlip({ playSfx }))
+        .catch(() => {})
+        .then(() => import("./dividend-slip.js?v=1"))
+        .then(({ showDividendSlip }) => showDividendSlip({ playSfx, isBlocked: hasBlockingOverlay }))
         .catch(() => {});
 }
 setupLocalUpdateNotifier();

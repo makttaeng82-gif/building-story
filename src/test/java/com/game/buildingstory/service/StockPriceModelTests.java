@@ -11,15 +11,67 @@ class StockPriceModelTests {
 
     @Test
     void productionReversionUsesLongTermSimulationDecision() {
-        assertThat(StockPriceModel.PRODUCTION_PARAMETERS.valuationReversionFactor()).isEqualTo(0.035);
+        assertThat(StockPriceModel.PRODUCTION_PARAMETERS.valuationReversionFactor()).isEqualTo(0.016);
+        assertThat(StockPriceModel.PRODUCTION_PARAMETERS.valuationLimitPercent()).isEqualTo(1.0);
         assertThat(StockPriceModel.productionParameters(StockMarketRegime.EXPANSION).valuationReversionFactor())
-                .isEqualTo(0.020);
+                .isEqualTo(0.010);
         assertThat(StockPriceModel.productionParameters(StockMarketRegime.NEUTRAL).valuationReversionFactor())
-                .isEqualTo(0.035);
+                .isEqualTo(0.016);
         assertThat(StockPriceModel.productionParameters(StockMarketRegime.RECESSION).valuationReversionFactor())
-                .isEqualTo(0.045);
+                .isEqualTo(0.022);
         assertThat(StockPriceModel.productionParameters(StockMarketRegime.EXPANSION).pathLimitPercent())
                 .isEqualTo(StockPriceModel.PRODUCTION_PARAMETERS.pathLimitPercent());
+    }
+
+    @Test
+    void heavyTailedNoiseIsBoundedWithinThreePointSixSigma() {
+        Random random = new Random(12345L);
+        for (int i = 0; i < 10_000; i++) {
+            double sample = StockPriceModel.heavyTailed(random);
+            assertThat(sample).isBetween(-3.6, 3.6);
+        }
+    }
+
+    @Test
+    void valuationPullCapsAtOnePercentPerCandleEvenAtLargeDiscount() {
+        StockPriceModel.Result result = model.calculate(new StockPriceModel.Input(
+                100_000L, 400_000L, 0.0, 0.0, 0.0, 0.0, 0, 0.0, StockRiskType.NORMAL
+        ), new Random(31));
+
+        assertThat(result.valuationImpactBasisPoints()).isEqualTo(100);
+        assertThat(result.pathImpactBasisPoints()).isEqualTo(100);
+    }
+
+    @Test
+    void playerCompanyFollowsItsFairValueFasterThanTradableStocks() {
+        StockPriceModel.Input input = new StockPriceModel.Input(
+                100_000L, 130_000L, 0.0, 0.0, 0.0, 0.0, 0, 0.0, StockRiskType.NORMAL);
+        for (StockMarketRegime regime : StockMarketRegime.values()) {
+            int own = model.calculate(input, StockPriceModel.playerCompanyParameters(regime), new Random(31)).valuationImpactBasisPoints();
+            int others = model.calculate(input, StockPriceModel.productionParameters(regime), new Random(31)).valuationImpactBasisPoints();
+            assertThat(own).isGreaterThanOrEqualTo(others * 19 / 10);
+        }
+    }
+
+    @Test
+    void financialCatalogOrdersGrowthByRiskTierForInitialStocks() {
+        ListedCompanyFinancialCatalog financialCatalog = new ListedCompanyFinancialCatalog();
+        StockCatalog stockCatalog = new StockCatalog();
+        double safeAvg = stockCatalog.all().stream()
+                .filter(s -> s.riskType() == StockRiskType.SAFE)
+                .mapToInt(s -> financialCatalog.require(s.key()).annualGrowthBasisPoints())
+                .average().orElseThrow();
+        double normalAvg = stockCatalog.all().stream()
+                .filter(s -> s.riskType() == StockRiskType.NORMAL)
+                .mapToInt(s -> financialCatalog.require(s.key()).annualGrowthBasisPoints())
+                .average().orElseThrow();
+        double aggressiveAvg = stockCatalog.all().stream()
+                .filter(s -> s.riskType() == StockRiskType.AGGRESSIVE)
+                .mapToInt(s -> financialCatalog.require(s.key()).annualGrowthBasisPoints())
+                .average().orElseThrow();
+
+        assertThat(safeAvg).isLessThan(normalAvg);
+        assertThat(normalAvg).isLessThan(aggressiveAvg);
     }
 
     @Test

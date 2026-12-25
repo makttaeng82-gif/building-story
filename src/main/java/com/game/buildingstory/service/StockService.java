@@ -958,7 +958,9 @@ public class StockService {
                 signal.earningsImpactBasisPoints(),
                 CompanyMomentumPolicy.volatilityPercent(momentum, stock.riskType(), stock.idiosyncraticVolatilityPercent()),
                 stock.riskType()
-        ), StockPriceModel.productionParameters(pulse.regime()), random);
+        ), stockUniverseService.isPlayerCompany(stock.key())
+                ? StockPriceModel.playerCompanyParameters(pulse.regime())
+                : StockPriceModel.productionParameters(pulse.regime()), random);
         stockPriceHistoryRepository.save(new StockPriceHistory(
                 player, stock.key(), result.open(), result.high(), result.low(), result.close(),
                 randomVolume(stock, result.totalChangePercent()),

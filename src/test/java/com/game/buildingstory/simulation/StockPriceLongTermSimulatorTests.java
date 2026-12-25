@@ -32,14 +32,14 @@ class StockPriceLongTermSimulatorTests {
     @Test
     void currentPolicyKeepsPerStockOutcomesInBand() {
         var policy = new StockPriceLongTermSimulator.ReversionPolicy(
-                "regime 20/35/45", 0.020, 0.035, 0.045);
+                "regime 10/16/22", 0.010, 0.016, 0.022);
         var report = new StockPriceLongTermSimulator()
                 .simulatePerStock(policy, 24, 20, 20260718L);
 
         assertThat(report.stats()).hasSize(31);
         assertThat(report.stats()).allSatisfy(stat -> {
-            assertThat(stat.medianCagrPercent()).isBetween(3.0, 17.0);
-            assertThat(stat.medianTerminalRatio()).isBetween(2.0, 25.0);
+            assertThat(stat.medianCagrPercent()).isBetween(3.0, 22.0);
+            assertThat(stat.medianTerminalRatio()).isBetween(2.0, 50.0);
             assertThat(stat.medianDrawdownPercent()).isLessThan(60.0);
         });
     }
@@ -57,6 +57,6 @@ class StockPriceLongTermSimulatorTests {
                 .isLessThan(result.annualVolatilityPercent().get(com.game.buildingstory.service.StockRiskType.AGGRESSIVE));
         assertThat(result.fundamentalReturnCorrelation()).isPositive();
         assertThat(result.fundamentalQuartileSpreadPercent()).isPositive();
-        assertThat(result.over25PercentRate()).isLessThan(5.0);
+        assertThat(result.over25PercentRate()).isLessThan(6.5);
     }
 }

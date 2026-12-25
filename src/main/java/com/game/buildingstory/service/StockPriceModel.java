@@ -14,18 +14,32 @@ public class StockPriceModel {
      * 중립 국면 기준 파라미터. 실제 가격 갱신은 {@link #productionParameters(StockMarketRegime)}를 쓴다.
      * 확장기에는 회귀를 낮춰 추세를 허용하고, 침체기에는 높여 조정을 빠르게 한다.
      */
-    public static final Parameters PRODUCTION_PARAMETERS = new Parameters(0.035, 2.0, 15.0, 0.0015, 10.0);
+    public static final Parameters PRODUCTION_PARAMETERS = new Parameters(0.016, 1.0, 15.0, 0.0015, 10.0);
 
     public static Parameters productionParameters(StockMarketRegime regime) {
+        double reversion = switch (regime) {
+            case EXPANSION -> 0.010;
+            case NEUTRAL -> 0.016;
+            case RECESSION -> 0.022;
+        };
+        return parameters(reversion, PRODUCTION_PARAMETERS.valuationLimitPercent());
+    }
+
+    /** 내 회사 주식은 시장에서 사고팔 수 없으므로, 실적이 주가에 더 빨리 이어지게 한다. */
+    public static Parameters playerCompanyParameters(StockMarketRegime regime) {
         double reversion = switch (regime) {
             case EXPANSION -> 0.020;
             case NEUTRAL -> 0.035;
             case RECESSION -> 0.045;
         };
+        return parameters(reversion, 2.0);
+    }
+
+    private static Parameters parameters(double reversion, double valuationLimitPercent) {
         Parameters base = PRODUCTION_PARAMETERS;
         return new Parameters(
                 reversion,
-                base.valuationLimitPercent(),
+                valuationLimitPercent,
                 base.pathLimitPercent(),
                 base.earningsGapMultiplier(),
                 base.earningsGapLimitPercent()
@@ -102,7 +116,7 @@ public class StockPriceModel {
             chiSquare += gaussian * gaussian;
         }
         double value = random.nextGaussian() / Math.sqrt(chiSquare / 4) / Math.sqrt(2);
-        return Math.max(-5, Math.min(5, value));
+        return Math.max(-3.6, Math.min(3.6, value));
     }
 
     private Attribution attributePath(

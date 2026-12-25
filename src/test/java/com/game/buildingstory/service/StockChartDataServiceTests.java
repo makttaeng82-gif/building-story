@@ -102,7 +102,7 @@ class StockChartDataServiceTests {
                 new StockChartPoint.News(2L, "시장 뉴스", StockNewsCategory.MARKET, "2/15", ""),
                 new StockChartPoint.News(1L, "업종 뉴스", StockNewsCategory.INDUSTRY, "2/11", ""));
         assertThat(points.getLast().news()).containsExactly(
-                new StockChartPoint.News(4L, "가격 반영 뉴스", StockNewsCategory.MARKET, "2/15", "2/19"));
+                new StockChartPoint.News(4L, "가격 반영 뉴스", StockNewsCategory.MARKET, "2/15", "2/19", false, 85));
 
         verify(newsRepository)
                 .findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(player, -20);

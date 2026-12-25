@@ -3526,6 +3526,31 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
+	void decidingNoDividendDoesNotMarkADividendOnTheChart() {
+		Player player = playerRepository.save(new Player("stock-no-dividend", "hash"));
+		player.unlockStockContent();
+		var company = workspaceCompanyRepository.save(new com.game.buildingstory.domain.PlayerCompany(
+				player, "No Dividend", "AI Test", 100_000_000L, 100_000_000L, 10_000L, 0));
+		var listing = new com.game.buildingstory.domain.CompanyListing(company, "player-company", 25, 180, 1_000L);
+		listing.advancePreparationMonth(1);
+		listing.completeListing(100_000_000L, 10_000L, 2_500L, 25_000_000L, 210, 0, -1);
+		companyListingRepository.save(listing);
+		while (player.getElapsedDays() < 220) player.advanceDay();
+		stockPriceHistoryRepository.save(new StockPriceHistory(player, "player-company", 10_000, 10_000, 10_000, 10_000, 1));
+		var report = companyQuarterlyReportRepository.save(new com.game.buildingstory.domain.CompanyQuarterlyReport(
+				company, 1, 6, 80_000_000L, 60_000_000L, 20_000_000L, 0, 20_000_000L, company.getCorporateCash(), 0, 0));
+		companyNewsService.recordQuarterlyPerformance(company, report);
+		player.advanceDay();
+		companyFinanceService.decideDividend(player.getId(), 0, 0);
+
+		assertThat(companyQuarterlyReportRepository.findById(report.getId()).orElseThrow().isDividendDecided()).isTrue();
+		var spec = stockService.stocks(player).stream().filter(stock -> stock.key().equals("player-company")).findFirst().orElseThrow();
+		assertThat(stockChartDataService.points(player, spec, null)).allSatisfy(point ->
+				assertThat(point.news()).noneMatch(news -> news.dividendUpdate()));
+	}
+
+	@Test
+	@Transactional
 	void playerCompanyAgeUsesFoundingAnniversaryNotListingDate() {
 		Player player = playerRepository.save(new Player("stock-player-company-age", "hash"));
 		player.unlockStockContent();

@@ -104,15 +104,18 @@ public class StockChartDataService {
                     .map(article -> new StockChartPoint.News(article.getId(), article.getTitle(), article.getCategory(),
                             article.getPublishedMonth() + "/" + article.getPublishedDay(),
                             article.getPriceImpactBasisPoints() == 0 ? "" :
-                                    GameCalendar.month(price.getElapsedDays()) + "/" + GameCalendar.day(price.getElapsedDays())))
+                                    GameCalendar.month(price.getElapsedDays()) + "/" + GameCalendar.day(price.getElapsedDays()),
+                            false, article.getPriceImpactBasisPoints()))
                     .toList());
             int dividendEndDay = price == selectedHistory.getLast()
                     ? Math.max(player.getElapsedDays(), price.getElapsedDays()) : price.getElapsedDays();
             for (var article : dividendNews) {
                 int day = article.getDividendUpdateElapsedDay();
                 if (day <= startDay || day > dividendEndDay) continue;
+                // 무배당 결정은 배당 표시를 달지 않는다. 무배당인 것은 실적 줄에서 보여준다.
+                if (reports.stream().anyMatch(report -> report.dividendElapsedDay() == day && report.dividendPerShare() == 0)) continue;
                 candleNews.add(new StockChartPoint.News(article.getId(), article.getCompanyName() + " 배당 확정",
-                        article.getCategory(), GameCalendar.dateText(day), "", true));
+                        article.getCategory(), GameCalendar.dateText(day), "", true, 0));
             }
             List<StockFinancialSnapshot.Quarter> candleReports = reports.stream()
                     .filter(report -> report.publishedElapsedDay() > startDay

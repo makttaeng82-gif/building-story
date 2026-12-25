@@ -1,5 +1,6 @@
 package com.game.buildingstory.service;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.LongFunction;
@@ -88,11 +89,11 @@ public record StockQuarterFlow(
         return new News(news.id(), StockNewsFeedService.headline(news.title(), stockName), percentText(change), direction(change));
     }
 
-    /** 이 봉에서 주가에 반영된 회사 기사. 내 회사의 실적 공시는 실적 줄에 이미 나오므로 뺀다. */
+    /** 이 봉에서 주가를 가장 크게 움직인 회사 기사. 내 회사의 실적 공시는 실적 줄에 이미 나오므로 뺀다. */
     private static StockChartPoint.News companyNews(StockChartPoint point) {
         return companyImpact(point) < BIG_NEWS_BASIS_POINTS ? null : point.news().stream()
                 .filter(news -> news.category() == StockNewsCategory.COMPANY && !news.appliedDate().isEmpty() && !news.title().contains("실적 확정"))
-                .findFirst().orElse(null);
+                .max(Comparator.comparingInt(news -> Math.abs(news.impactBasisPoints()))).orElse(null);
     }
 
     private static int companyImpact(StockChartPoint point) {

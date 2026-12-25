@@ -12,9 +12,10 @@ public record StockChartPoint(
         StockFinancialSnapshot.Quarter earnings,
         StockFinancialSnapshot.Quarter dividend
 ) {
-    public record News(Long id, String title, StockNewsCategory category, String date, String appliedDate, boolean dividendUpdate) {
+    public record News(Long id, String title, StockNewsCategory category, String date, String appliedDate, boolean dividendUpdate,
+                       int impactBasisPoints) {
         public News(Long id, String title, StockNewsCategory category, String date, String appliedDate) {
-            this(id, title, category, date, appliedDate, false);
+            this(id, title, category, date, appliedDate, false, 0);
         }
     }
 }

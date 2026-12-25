@@ -69,6 +69,16 @@ class StockQuarterFlowTests {
     }
 
     @Test
+    void theLargestOfSeveralArticlesInOneCandleIsShown() {
+        List<StockChartPoint> points = List.of(new StockChartPoint(candle(25, 88, -1_100), 0, List.of(
+                new StockChartPoint.News(8L, "바이트코어, 새 광고 공개", StockNewsCategory.COMPANY, "1/4", "1/5", false, 100),
+                new StockChartPoint.News(7L, "바이트코어, 대형 설비 사고", StockNewsCategory.COMPANY, "1/3", "1/5", false, -1_200)),
+                null, null));
+
+        assertThat(StockQuarterFlow.sinceLastReport(points, "바이트코어").id()).isEqualTo(7L);
+    }
+
+    @Test
     void newsSharingACandleWithTheReportDoesNotClaimTheMove() {
         List<StockChartPoint> points = List.of(new StockChartPoint(
                 candle(25, 112, 200), 0, List.of(news(6, "바이트코어, AI 보안심사 강화")), second, null));

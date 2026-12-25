@@ -119,6 +119,28 @@ class CompanyRivalryTests {
         assertThat(mover(player, stocks).reason()).isEqualTo("대형 설비 사고");
     }
 
+    @Test
+    void biggestMoverStillNamesNewsThatExplainsOnlyPartOfTheMove() {
+        Player player = marketPlayer("mover-part");
+        for (int i = 0; i < 5; i++) player.advanceDay();
+        var stocks = universe.stocks(player);
+        StockNewsArticle news = articles.save(new StockNewsArticle(player, "mover-part-news", "시험", "제조", "ironworks", "아이언웍스",
+                StockNewsDirection.POSITIVE, "회사 공시", "아이언웍스, 신형 설비 가동", "", "", 200, 1));
+        news.consumePriceRefresh(player.getElapsedDays());
+
+        prices.save(candle(player, "ironworks", 110, 0, 200, 0));
+        assertThat(mover(player, stocks).reason()).isEqualTo("신형 설비 가동 외 여러 영향");
+
+        prices.save(candle(player, "neonsoft", 85, 0, 0, -200));
+        assertThat(mover(player, stocks).reason()).isEqualTo("실적 발표 외 여러 영향");
+
+        prices.save(candle(player, "cloudnine", 80, 0, 300, 0));
+        assertThat(mover(player, stocks).reason()).isEqualTo("좋은 소식에도 매도 우세");
+
+        prices.save(candle(player, "bytecore", 125, 0, -300, 0));
+        assertThat(mover(player, stocks).reason()).isEqualTo("나쁜 소식에도 매수 우세");
+    }
+
     private StockMoverView mover(Player player, List<StockSpec> stocks) {
         return feed.biggestMover(player, stocks, player.getElapsedDays());
     }

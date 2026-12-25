@@ -75,7 +75,7 @@ public class StockNewsFeedService {
                 .orElse("없음");
     }
 
-    /** 마지막 갱신일에 가장 크게 움직인 종목. 움직인 폭의 3분의 1도 설명하지 못하는 영향은 까닭으로 적지 않는다. */
+    /** 마지막 갱신일에 가장 크게 움직인 종목. 움직인 폭의 3분의 1도 설명하지 못하는 소식은 「외 여러 영향」을 붙인다. */
     StockMoverView biggestMover(Player player, List<StockSpec> stocks, int updateDay) {
         Map<String, StockSpec> stocksByKey = stocks.stream().collect(Collectors.toMap(StockSpec::key, stock -> stock));
         StockPriceHistory candle = priceHistoryRepository
@@ -99,17 +99,23 @@ public class StockNewsFeedService {
         int largest = Math.max(Math.max(company, earnings), Math.max(market, industry));
         if (candle.getListingImpactBasisPoints() != 0) return "상장 첫 거래";
         if (largest * 3 < Math.abs(change) * 100) {
-            return company == 0 && earnings == 0 ? "공시 없음" : "뚜렷한 까닭 없음";
+            if (company == 0 && earnings == 0) return "공시 없음";
+            if (Math.max(company, earnings) <= 0) return change > 0 ? "나쁜 소식에도 매수 우세" : "좋은 소식에도 매도 우세";
+            return (company >= earnings ? companyHeadline(player, stock, candle, sign) : "실적 발표") + " 외 여러 영향";
         }
-        if (largest == company) {
-            return articleRepository.findTop12ByPlayerAndStockKeyOrderByPublishedElapsedDaysDescIdDesc(player, stock.key()).stream()
-                    .filter(article -> Objects.equals(article.getFirstPriceAppliedElapsedDay(), candle.getElapsedDays()))
-                    .max(Comparator.comparingInt(article -> article.getPriceImpactBasisPoints() * sign))
-                    .map(article -> headline(article.getTitle(), stock.name()))
-                    .orElse("회사 소식");
-        }
+        if (largest == company) return companyHeadline(player, stock, candle, sign);
         if (largest == earnings) return "실적 발표";
         return largest == market ? "시장 전체 흐름" : stock.industry() + " 업종 흐름";
+    }
+
+    /** 이 캔들에 가장 크게 반영된 같은 방향의 회사 소식. */
+    private String companyHeadline(Player player, StockSpec stock, StockPriceHistory candle, int sign) {
+        return articleRepository.findTop12ByPlayerAndStockKeyOrderByPublishedElapsedDaysDescIdDesc(player, stock.key()).stream()
+                .filter(article -> Objects.equals(article.getFirstPriceAppliedElapsedDay(), candle.getElapsedDays())
+                        && article.getPriceImpactBasisPoints() * sign > 0)
+                .max(Comparator.comparingInt(article -> article.getPriceImpactBasisPoints() * sign))
+                .map(article -> headline(article.getTitle(), stock.name()))
+                .orElse("회사 소식");
     }
 
     /** 회사 이름이 이미 보이는 자리에 쓸 짧은 제목. */
@@ -300,6 +306,10 @@ public class StockNewsFeedService {
         if (EarningsDigestService.FAMILY.equals(article.getEventFamily())) return "";
         if (NewsDifferencePolicy.interestChange(article.getEventKey().replace(":confirmed", "")) != 0) {
             return article.getSummaryFacts() == null ? "" : "다음 결산부터 이자 비용에 반영";
+        }
+        if (article.getCertainty() == StockNewsCertainty.CONFIRMED
+                && NewsDifferencePolicy.industrySide(article.getEventKey().replace(":confirmed", ""), "IT") != 0) {
+            return "다음 분기 영업비용에 반영 · 수출 업종(IT·제조)과 내수 업종(식품·유통)이 서로 반대";
         }
         return EconomicIndicators.FAMILY.equals(article.getEventFamily()) || "경기국면".equals(article.getEventFamily())
                 ? "지난 분기 집계 · 이미 결산에 반영"

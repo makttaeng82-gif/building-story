@@ -35,6 +35,13 @@ import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_P
 const buildingSlots = document.querySelectorAll(".building-slot[data-building]");
 const buildingDetails = document.querySelectorAll(".building-detail[data-building-detail-id]");
 const gameToasts = setupGameToasts(document.getElementById("toast"), hasBlockingOverlay);
+// 휴대폰에서 도시 줄이 화면보다 길면 지금 보고 있는 도시까지 밀어 둔다
+const activeCityTab = document.querySelector(".workspace-cities .active");
+if (activeCityTab) {
+    const cityRow = activeCityTab.closest(".workspace-cities");
+    cityRow.scrollLeft += Math.max(0, activeCityTab.getBoundingClientRect().right - cityRow.getBoundingClientRect().right);
+}
+
 const workspaceSettings = document.querySelector(".workspace-settings");
 if (workspaceSettings) {
     document.addEventListener("click", (event) => {

@@ -310,16 +310,40 @@
     .app .workspace-nav.city-tabs { flex-wrap: wrap; }
     .app .workspace-nav :is(.workspace-destinations, .workspace-cities, .workspace-sections) { flex-wrap: wrap; }
 }
+/* 휴대폰: 이름과 날짜를 한 줄에, 도시·화면·조작을 한 줄씩 두어 본문을 일찍 보여 준다 */
 @media (max-width: 760px) {
     :is(.view-city, .view-stocks, .view-company) { --gutter: 16px; }
-    .app > .topbar .status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .app > .topbar { position: relative; gap: 8px; min-height: 0; padding-block: 8px; }
+    .app > .topbar .workspace-brand { width: calc(100% - 128px); min-height: 38px; }
+    .app > .topbar .workspace-brand-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .app > .topbar .workspace-brand-text h1 { font-size: 19px; }
+    .app > .topbar .date-card { position: absolute; top: 8px; right: var(--gutter); }
+    .app > .topbar .status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 18px; }
+    .app > .topbar .status-card { gap: 1px 9px; }
     .app > .topbar .status-card > :is(strong, .status-job-row) { font-size: 16px; }
     .app > .topbar .status-card > small { font-size: 11.5px; }
-    .app > .topbar .workspace-brand { width: 100%; }
-    .app > .topbar .workspace-brand-text { display: flex; align-items: baseline; gap: 8px; }
-    .app .workspace-nav .workspace-cities { overflow: visible; padding-bottom: 0; }
-    .app .workspace-nav .workspace-sections { margin-inline-start: 0; padding-inline-start: 0; }
-    .app .workspace-nav :is(.workspace-destinations, .workspace-reports) :is(button, .info-tab) { min-height: 42px; padding: 0 9px; }
+    :is(.view-city, .view-stocks) .app > .topbar .status-card-job { order: 1; grid-template-columns: max-content minmax(0, 1fr) max-content; align-items: center; }
+    :is(.view-city, .view-stocks) .app > .topbar .status-card-job .status-job-row { grid-row: 1; grid-column: 3; flex-wrap: nowrap; }
+    /* 기업 화면의 평판은 짝이 없으므로 한 줄로 눕힌다 */
+    .view-company .app > .topbar .status-card:nth-last-child(2) { grid-column: 1 / -1; grid-template-columns: repeat(2, max-content) minmax(0, 1fr); }
+    .view-company .app > .topbar .status-card:nth-last-child(2) > strong { grid-row: 1; grid-column: 2; }
+    .view-company .app > .topbar .status-card:nth-last-child(2) > small { grid-column: 3; }
+
+    .app .workspace-nav.city-tabs { gap: 0 4px; padding-block-end: 4px; }
+    .app .workspace-nav :is(.workspace-destinations, .workspace-controls) { display: contents; }
+    .app .workspace-nav :is(.workspace-destinations, .workspace-reports) :is(button, .info-tab) { min-height: 40px; padding: 0 6px; font-size: 14px; }
+    .app .workspace-nav .workspace-cities { flex: 1 1 100%; flex-wrap: nowrap; gap: 0; overflow-x: auto; padding-bottom: 0; scrollbar-width: none; }
+    .app .workspace-nav .workspace-cities > :is(form, .info-tab) { flex: 1 0 auto; }
+    .app .workspace-nav .workspace-cities form { display: grid; }
+    .app .workspace-nav .workspace-cities :is(button, .info-tab) { gap: 3px; padding: 0 4px; }
+    .app .workspace-nav .workspace-cities .repair-count-badge { min-width: 15px; height: 15px; padding: 0 3px; font-size: 10px; }
+    .app .workspace-nav .workspace-cities .hq-nav-tab { justify-content: center; }
+    .app .workspace-nav .workspace-sections { flex: none; flex-wrap: nowrap; gap: 0; margin-inline-start: 0; padding-inline-start: 0; }
+    .app .workspace-nav .workspace-reports { flex: 1 0 auto; justify-content: flex-end; gap: 0; }
     .app .workspace-nav .workspace-shortcut-key:not([hidden]) { display: none; }
-    .app .workspace-nav .workspace-controls { padding-block: 4px 8px; }
+}
+/* 글자 길이가 달라져도 조작 버튼이 윗줄로 올라가지 않게 줄을 나눈다 */
+@media (max-width: 520px) {
+    .app .workspace-nav.city-tabs::before { content: ""; flex: 0 0 100%; height: 5px; order: 1; }
+    .app .workspace-nav .workspace-controls > :not(.workspace-reports) { order: 2; }
 }

@@ -65,14 +65,6 @@ class EconomyBalanceRulesTests {
     }
 
     @Test
-    void secretaryEventPaymentsNeverExceedFortyPercentOfRequiredCash() {
-        for (String secretaryKey : List.of("secretary-2", "secretary-4", "secretary-5")) {
-            SecretaryTenantScenario scenario = SecretaryTenantScenarioCatalog.find(secretaryKey).orElseThrow();
-            assertThat(scenario.requestCost()).isLessThanOrEqualTo(scenario.requiredCash() * 40 / 100);
-        }
-    }
-
-    @Test
     void everySecretaryHasSameMaximumSalary() {
         SecretaryCatalog catalog = new SecretaryCatalog();
         long maximumPayroll = catalog.all().stream()

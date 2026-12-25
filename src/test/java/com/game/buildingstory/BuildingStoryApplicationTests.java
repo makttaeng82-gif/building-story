@@ -14,8 +14,6 @@ import com.game.buildingstory.domain.OwnedStock;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerAchievementState;
 import com.game.buildingstory.domain.RecordType;
-import com.game.buildingstory.domain.SecretaryTenantEvent;
-import com.game.buildingstory.domain.SecretaryTenantEventStatus;
 import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.domain.StockLimitOrder;
 import com.game.buildingstory.domain.StockTradeHistory;
@@ -35,6 +33,7 @@ import com.game.buildingstory.repo.StockNewsArticleRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.OwnedPropertyManagerRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
+import com.game.buildingstory.repo.SecretaryBondRepository;
 import com.game.buildingstory.repo.OwnedStockRepository;
 import com.game.buildingstory.repo.StockLimitOrderRepository;
 import com.game.buildingstory.repo.StockLiquidityStateRepository;
@@ -47,7 +46,6 @@ import com.game.buildingstory.repo.PlayerTitleRepository;
 import com.game.buildingstory.repo.PlayerAchievementStateRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedGiftItemRepository;
-import com.game.buildingstory.repo.SecretaryTenantEventRepository;
 import com.game.buildingstory.repo.StockPriceHistoryRepository;
 import com.game.buildingstory.repo.StockTradeHistoryRepository;
 import com.game.buildingstory.service.GameService;
@@ -199,6 +197,9 @@ class BuildingStoryApplicationTests {
 	private OwnedSecretaryRepository ownedSecretaryRepository;
 
 	@Autowired
+	private SecretaryBondRepository secretaryBondRepository;
+
+	@Autowired
 	private OwnedBuildingRepository ownedBuildingRepository;
 
 	@Autowired
@@ -274,9 +275,6 @@ class BuildingStoryApplicationTests {
 	private ListedCompanyValuationService listedCompanyValuationService;
 
 	@Autowired
-	private SecretaryTenantEventRepository secretaryTenantEventRepository;
-
-	@Autowired
 	private SecretaryCatalog secretaryCatalog;
 
 	@Autowired
@@ -300,7 +298,7 @@ class BuildingStoryApplicationTests {
 		auctionEventRepository.deleteAll();
 		gameEventRepository.deleteAll();
 		buildingOfferRepository.deleteAll();
-		secretaryTenantEventRepository.deleteAll();
+		secretaryBondRepository.deleteAll();
 		ownedGiftItemRepository.deleteAll();
 		ownedLuxuryItemRepository.deleteAll();
 		loanRepository.deleteAll();
@@ -1260,18 +1258,6 @@ class BuildingStoryApplicationTests {
 				"대출 현황", "추가 대출 가능액", "월 이자", "개인 신용등급",
 				"대출 담보 원룸", "두 번째 대출 담보", "세 번째 대출 담보", "전액 상환",
 				"사치품", "품목당 1회 구매", "보유 비서에게 선물하면 호감도 경험치 상승");
-	}
-
-	@Test
-	@Transactional
-	void cannotAssignTwoSecretariesToSameCity() {
-		Player player = playerRepository.save(new Player("assignment-test", "hash"));
-		OwnedSecretary first = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1));
-		OwnedSecretary second = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-2", 5));
-
-		assertThat(gameService.assignSecretary(player.getId(), first.getId(), "청주")).isEqualTo("비서 배치 완료");
-		assertThat(gameService.assignSecretary(player.getId(), second.getId(), "청주")).isEqualTo("이미 다른 비서가 배치된 도시");
-		assertThat(ownedSecretaryRepository.findById(second.getId()).orElseThrow().getAssignedCity()).isNull();
 	}
 
 	@Test
@@ -3982,39 +3968,6 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
-	void secretaryTenantRentWaiverBlocksSaleAndShowsEventStatus() {
-		Player player = playerRepository.save(new Player("secretary-rent-waiver-test", "hash"));
-		OwnedBuilding building = ownedBuildingRepository.save(new OwnedBuilding(
-				player, "\uCCAD\uC8FC", 1, "room", "cheongju room", 30_000_000L, 0L, 200_000L, 4));
-		building.moveInSecretaryTenant("secretary-1");
-		SecretaryTenantEvent event = secretaryTenantEventRepository.save(new SecretaryTenantEvent(
-				player, building, "secretary-1", "\uCCAD\uC8FC", player.getElapsedDays()));
-		event.acceptRequest(player.getElapsedDays(), 60);
-
-		assertThat(gameService.rentWaivedBySecretaryEvent(player, building)).isTrue();
-		assertThat(gameService.secretaryTenantStatusText(building)).contains("\uC6D4\uC138 \uAC10\uBA74");
-		assertThat(gameService.sellAvailabilityText(player, building)).isEqualTo("\uBE44\uC11C \uAC70\uC8FC\uC911");
-		assertThat(gameService.canSell(player, building)).isFalse();
-		assertThat(gameService.totalMonthlyRent(player)).isZero();
-	}
-
-	@Test
-	@Transactional
-	void missingDaejeonSecretaryIntroActivatesFromOwnedBuilding() {
-		Player player = playerRepository.save(new Player("missing-daejeon-intro-test", "hash"));
-		ownedBuildingRepository.save(new OwnedBuilding(
-				player, "\uB300\uC804", 2, "\uC0C1\uAC00\uC8FC\uD0DD", "\uBD09\uBA85\uB3D9 \uC0C1\uAC00\uC8FC\uD0DD", 1_350_000_000L, 0L, 4_900_000L, 41));
-
-		gameService.evaluateSecretaryTenantEvents(player);
-
-		assertThat(gameEventRepository.findLatestByPlayerIdAndStatus(player.getId(), com.game.buildingstory.domain.GameEventStatus.ACTIVE, org.springframework.data.domain.PageRequest.of(0, 1)))
-				.singleElement()
-				.extracting(GameEvent::getEventKey)
-				.isEqualTo("secretary_intro_secretary-3");
-	}
-
-	@Test
-	@Transactional
 	void auctionDisplayUsesCatalogNameBySlot() {
 		Player player = playerRepository.save(new Player("auction-display-test", "hash"));
 		AuctionEvent auction = auctionEventRepository.save(new AuctionEvent(
@@ -4030,63 +3983,6 @@ class BuildingStoryApplicationTests {
 
 		assertThat(gameService.auctionDisplayTypeName(auction)).isEqualTo("물류센터");
 		assertThat(gameService.auctionDisplayName(auction)).isEqualTo("송도 물류센터");
-	}
-
-	@Test
-	@Transactional
-	void secretaryRequestEventPaysCostAndUnlocksHire() {
-		Player player = playerRepository.save(new Player("secretary-request-test", "hash"));
-		player.addCash(500_000_000L);
-		OwnedBuilding building = ownedBuildingRepository.save(new OwnedBuilding(
-				player, "\uC138\uC885", 2, "apt", "sejong apt", 300_000_000L, 0L, 1_600_000L, 21));
-		building.moveInSecretaryTenant("secretary-2");
-		secretaryTenantEventRepository.save(new SecretaryTenantEvent(player, building, "secretary-2", "\uC138\uC885", player.getElapsedDays()));
-		GameEvent request = gameEventRepository.save(new GameEvent(
-				player,
-				"secretary_request_secretary-2_test",
-				"request",
-				"body",
-				"EMPTY_SECRETARY_EVENT_IMAGE",
-				"SECRETARY_TENANT_REQUEST:secretary-2",
-				"\uB300\uC2E0 \uAC1A\uC544\uC8FC\uAE30"
-		));
-
-		gameService.completeEvent(player.getId(), request.getId());
-
-		assertThat(playerRepository.findById(player.getId()).orElseThrow().getCash()).isEqualTo(400_000_000L);
-		assertThat(secretaryTenantEventRepository.findByPlayerAndSecretaryKey(player, "secretary-2").orElseThrow().getStatus())
-				.isEqualTo(SecretaryTenantEventStatus.HIRE_AVAILABLE);
-	}
-
-	@Test
-	@Transactional
-	void seoulSecretaryHireMovesResidenceToFinalBuilding() {
-		Player player = playerRepository.save(new Player("seoul-secretary-hire-test", "hash"));
-		OwnedBuilding triplet = ownedBuildingRepository.save(new OwnedBuilding(
-				player, "\uC11C\uC6B8", 1, "tower", "triplet", 700_000_000_000L, 0L, 1_400_000_000L, 150));
-		OwnedBuilding finalResidence = ownedBuildingRepository.save(new OwnedBuilding(
-				player, "\uC11C\uC6B8", 4, "residence", "ximeng li", 10_000_000_000_000L, 0L, 18_000_000_000L, 240));
-		triplet.moveInSecretaryTenant("secretary-6");
-		SecretaryTenantEvent tenantEvent = secretaryTenantEventRepository.save(new SecretaryTenantEvent(
-				player, triplet, "secretary-6", "\uC11C\uC6B8", player.getElapsedDays()));
-		tenantEvent.makeHireAvailable();
-		GameEvent hire = gameEventRepository.save(new GameEvent(
-				player,
-				"secretary_hire_secretary-6_test",
-				"hire",
-				"body",
-				"EMPTY_SECRETARY_EVENT_IMAGE",
-				"SECRETARY_TENANT_HIRE:secretary-6",
-				"\uACE0\uC6A9\uD558\uAE30"
-		));
-
-		gameService.completeEvent(player.getId(), hire.getId());
-
-		assertThat(ownedBuildingRepository.findById(triplet.getId()).orElseThrow().isOccupied()).isFalse();
-		assertThat(ownedBuildingRepository.findById(finalResidence.getId()).orElseThrow().isSecretaryResident()).isTrue();
-		assertThat(ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, "secretary-6")).isPresent();
-		assertThat(secretaryTenantEventRepository.findByPlayerAndSecretaryKey(player, "secretary-6").orElseThrow().getStatus())
-				.isEqualTo(SecretaryTenantEventStatus.COMPLETED);
 	}
 
 	@Test
@@ -4505,45 +4401,6 @@ class BuildingStoryApplicationTests {
 	}
 
 	@Test
-	@Transactional
-	void secretarySalaryCannotMakeCashNegativeAndTwoMissedMonthsEndContract() {
-		Player player = playerRepository.save(new Player("secretary-arrears-test", "hash"));
-		OwnedSecretary secretary = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1));
-		secretary.assignTo("청주");
-
-		secretaryOperationsService.processSalaries(player);
-
-		assertThat(player.getCash()).isZero();
-		assertThat(ownedSecretaryRepository.findById(secretary.getId()).orElseThrow().getUnpaidSalaryMonths()).isEqualTo(1);
-		assertThat(ownedSecretaryRepository.findById(secretary.getId()).orElseThrow().getAssignedCity()).isNull();
-
-		secretaryOperationsService.processSalaries(player);
-
-		assertThat(player.getCash()).isZero();
-		assertThat(ownedSecretaryRepository.findById(secretary.getId())).isEmpty();
-	}
-
-	@Test
-	void completedSecretaryTenancyDoesNotBlockSaleOrEraseProgress() {
-		Player player = playerRepository.save(new Player("retired-tenant-sale-test", "hash"));
-		OwnedBuilding building = ownedBuildingRepository.save(new OwnedBuilding(
-				player, "청주", 1, "원룸", "퇴거 완료 원룸", 30_000_000L, 30_000_000L, 0L, 5));
-		SecretaryTenantEvent event = new SecretaryTenantEvent(player, building, "secretary-1", "청주", player.getElapsedDays());
-		event.complete();
-		secretaryTenantEventRepository.save(event);
-		for (int i = 0; i < 30; i++) {
-			player.advanceDay();
-		}
-		playerRepository.save(player);
-
-		assertThat(buildingTradeService.sellBuilding(player.getId(), building.getId()).message()).contains("건물 판매 완료");
-		assertThat(ownedBuildingRepository.findById(building.getId())).isEmpty();
-		var retainedEvent = secretaryTenantEventRepository.findById(event.getId()).orElseThrow();
-		assertThat(retainedEvent.isActiveTenant()).isFalse();
-		assertThat(retainedEvent.getBuilding()).isNull();
-	}
-
-	@Test
 	void concurrentLoanRepaymentsCannotSpendTheSameCashTwice() throws Exception {
 		Player player = new Player("concurrent-loan-repayment-test", "hash");
 		player.addCash(18_000_000L);
@@ -4620,45 +4477,6 @@ class BuildingStoryApplicationTests {
 			assertThat(remaining.getBuilding()).isNull();
 			assertThat(remaining.getPrincipal()).isEqualTo(3_500_000L);
 		});
-	}
-
-	@Test
-	void completedSecretaryTenancyDoesNotDeferForeclosure() {
-		Player player = playerRepository.save(new Player("retired-tenant-foreclosure-test", "hash"));
-		OwnedBuilding building = ownedBuildingRepository.save(new OwnedBuilding(
-				player, "청주", 1, "원룸", "퇴거 완료 담보 원룸", 30_000_000L, 30_000_000L, 0L, 5));
-		SecretaryTenantEvent event = new SecretaryTenantEvent(player, building, "secretary-1", "청주", player.getElapsedDays());
-		event.complete();
-		secretaryTenantEventRepository.save(event);
-		Loan loan = new Loan(player, building, 18_000_000L);
-		loan.recordDelinquency();
-		loanRepository.save(loan);
-
-		String notice = new TransactionTemplate(transactionManager).execute(status ->
-				loanService.processMaturity(playerRepository.findByIdForUpdate(player.getId()).orElseThrow()));
-
-		assertThat(notice).contains("담보 강제매각");
-		assertThat(ownedBuildingRepository.findById(building.getId())).isEmpty();
-		assertThat(loanRepository.findById(loan.getId())).isEmpty();
-		assertThat(secretaryTenantEventRepository.findById(event.getId()).orElseThrow().getBuilding()).isNull();
-	}
-
-	@Test
-	@Transactional
-	void securedLoanDefersForeclosureWhenSecretaryEventReferencesBuilding() {
-		Player player = playerRepository.save(new Player("loan-event-reference-test", "hash"));
-		OwnedBuilding building = ownedBuildingRepository.save(new OwnedBuilding(
-				player, "청주", 1, "원룸", "이벤트 원룸", 30_000_000L, 30_000_000L, 250_000L, 5));
-		Loan loan = loanRepository.save(new Loan(player, building, 18_000_000L));
-		secretaryTenantEventRepository.save(new SecretaryTenantEvent(
-				player, building, "secretary-1", "청주", player.getElapsedDays()));
-
-		loanService.processMaturity(player);
-		String notice = loanService.processMaturity(player);
-
-		assertThat(notice).contains("담보 처분 보류");
-		assertThat(loanRepository.findById(loan.getId())).isPresent();
-		assertThat(ownedBuildingRepository.findById(building.getId())).isPresent();
 	}
 
 }

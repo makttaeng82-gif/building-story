@@ -16,7 +16,6 @@ import com.game.buildingstory.service.BuildingSpec;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.LoanService;
 import com.game.buildingstory.service.PersonalCreditService;
-import com.game.buildingstory.service.SecretaryTenantEventService;
 import com.game.buildingstory.service.SettlementService;
 import com.game.buildingstory.service.SpecializedBusinessService;
 import com.game.buildingstory.web.SessionKeys;
@@ -56,7 +55,6 @@ class RealEstateExpansionTests {
     @Autowired private PersonalCreditService personalCreditService;
     @Autowired private LoanService loanService;
     @Autowired private SpecializedBusinessService specializedBusinessService;
-    @Autowired private SecretaryTenantEventService secretaryTenantEventService;
     @Autowired private SettlementService settlementService;
     @Autowired private GameService gameService;
     @Autowired private MonthlyRecordRepository monthlyRecordRepository;
@@ -304,15 +302,6 @@ class RealEstateExpansionTests {
         assertThat(p.getPendingCreditGradeNotice()).isNotBlank();
         assertThat(personalCreditService.syncGradeUpgradeNotification(p, PersonalCreditGrade.AAA, "설아름")).isFalse();
         assertThat(p.getPendingCreditGradeNotice()).isNull();
-
-        // 5) P2-5: 특화 운영사업 건물에는 비서 세입자 입주(applyIntroEvent)가 차단됨
-        OwnedBuilding sjSpec = addBuilding(p, "세종", 2, "세종특화빌딩", 1_000_000_000L, 10_000_000L);
-        gameService.convertToSpecializedBusiness(p.getId(), sjSpec.getId(), SpecializedBusinessType.COMMERCIAL_DISTRICT);
-        secretaryTenantEventService.applyIntroEvent(p, "secretary-2");
-        OwnedBuilding reloadedSj = buildingRepository.findById(sjSpec.getId()).orElseThrow();
-        assertThat(reloadedSj.isSpecializedBusiness()).isTrue();
-        assertThat(reloadedSj.isOccupied()).isFalse();
-        assertThat(reloadedSj.isSecretaryResident()).isFalse();
     }
 
     @Test

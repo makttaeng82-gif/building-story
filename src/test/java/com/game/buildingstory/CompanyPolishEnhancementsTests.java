@@ -896,7 +896,7 @@ class CompanyPolishEnhancementsTests {
             assertThat(html).doesNotContain("새 메시지 도착");
         }
 
-        // 시점별 비서 단체방 검증: 1명 미배치 → '미배치 비서', 1명 청주 배치 → '청주 담당', 2명 청주·대전 배치 → 양 도시 대화
+        // 시점별 비서 단체방 검증: 관리직원에게 넘긴 뒤 → '기업 합류 대기', 1명 청주 배치 → '청주 담당', 2명 청주·대전 배치 → 양 도시 대화
         var phoneSvcCity = new com.game.buildingstory.service.CompanyPhoneService(moneyText);
         var secUnassigned = new com.game.buildingstory.domain.OwnedSecretary(fresh, "secretary-1", 1);
         var unassignedPhone = phoneSvcCity.buildUniversalPhoneView(new com.game.buildingstory.service.CompanyPhoneService.UniversalInput(
@@ -904,8 +904,8 @@ class CompanyPolishEnhancementsTests {
                 List.of(secUnassigned), List.of(), List.of(), null, 0,
                 java.util.Map.of("secretary-1", "/images/secretaries/secretary-1.png"),
                 java.util.Map.of("secretary-1", "설아름")));
-        assertThat(unassignedPhone.secretaryRoles().get("secretary-1")).isEqualTo("미배치 비서");
-        assertThat(unassignedPhone.chatThreads()).anyMatch(t -> t.topicTag().contains("배치 대기"));
+        assertThat(unassignedPhone.secretaryRoles().get("secretary-1")).isEqualTo("기업 합류 대기");
+        assertThat(unassignedPhone.chatThreads()).noneMatch(t -> t.topicTag().contains("배치 대기"));
 
         var secCheongju = new com.game.buildingstory.domain.OwnedSecretary(fresh, "secretary-1", 1);
         var secDaejeon = new com.game.buildingstory.domain.OwnedSecretary(fresh, "secretary-2", 1);

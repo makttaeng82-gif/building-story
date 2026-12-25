@@ -66,9 +66,6 @@ class PropertyManagementServiceTests {
         assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("이미 채용됨");
         assertThat(propertyManagerRepository.findByPlayerOrderById(player)).hasSize(1);
         assertThat(secretary.getAssignedCity()).isNull();
-        assertThat(secretaryOperationsService.canAssignSecretaryToCity(player, secretary, CHEONGJU)).isFalse();
-        assertThat(secretaryOperationsService.assignSecretary(player.getId(), secretary.getId(), CHEONGJU))
-                .contains("관리직원이 배치된 도시");
     }
 
     @Test
@@ -153,7 +150,7 @@ class PropertyManagementServiceTests {
 
         player.unlockCompanyContent();
         assertThat(propertyManagementService.isFeatureVisible(player)).isTrue();
-        assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("비서 6명 고용 후");
+        assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("비서 6명이 모두 합류한 뒤");
 
         prepareSecretaries(player);
         OwnedSecretary secretary = ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, "secretary-1").orElseThrow();

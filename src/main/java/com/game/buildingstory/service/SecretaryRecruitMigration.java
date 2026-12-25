@@ -36,6 +36,7 @@ public class SecretaryRecruitMigration implements ApplicationRunner {
     private final OwnedBuildingRepository ownedBuildingRepository;
     private final SecretaryTenantEventRepository tenantEventRepository;
     private final GameEventRepository gameEventRepository;
+    private final EventFlowService eventFlowService;
     private final SecretaryRecruitService recruitService;
 
     public SecretaryRecruitMigration(
@@ -44,6 +45,7 @@ public class SecretaryRecruitMigration implements ApplicationRunner {
             OwnedBuildingRepository ownedBuildingRepository,
             SecretaryTenantEventRepository tenantEventRepository,
             GameEventRepository gameEventRepository,
+            EventFlowService eventFlowService,
             SecretaryRecruitService recruitService
     ) {
         this.playerRepository = playerRepository;
@@ -51,6 +53,7 @@ public class SecretaryRecruitMigration implements ApplicationRunner {
         this.ownedBuildingRepository = ownedBuildingRepository;
         this.tenantEventRepository = tenantEventRepository;
         this.gameEventRepository = gameEventRepository;
+        this.eventFlowService = eventFlowService;
         this.recruitService = recruitService;
     }
 
@@ -78,7 +81,7 @@ public class SecretaryRecruitMigration implements ApplicationRunner {
         boolean chiefJoined = secretaries.stream().anyMatch(secretary -> CHIEF_KEY.equals(secretary.getSecretaryKey()));
         ownedBuildingRepository.findByPlayerOrderById(player).stream()
                 .filter(OwnedBuilding::isProtectedTenant)
-                .filter(building -> !(chiefJoined && CHIEF_KEY.equals(building.getResidentSecretaryKey())))
+                .filter(building -> !(chiefJoined && recruitService.isChiefResidence(building)))
                 .forEach(building -> {
                     // 비서가 나간 자리에는 일반 세입자가 바로 들어와 월세가 끊기지 않는다.
                     building.moveOut();
@@ -90,11 +93,14 @@ public class SecretaryRecruitMigration implements ApplicationRunner {
     }
 
     private void closeOldEventWindows(Player player) {
-        gameEventRepository.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE)
-                .filter(event -> event.getEffectKey().startsWith(OLD_EVENT_PREFIX))
-                .ifPresent(event -> {
-                    event.complete();
-                    player.resume();
-                });
+        for (GameEvent event : gameEventRepository.findByPlayerAndStatus(player, GameEventStatus.ACTIVE)) {
+            if (event.getEffectKey().startsWith(OLD_EVENT_PREFIX)) {
+                event.complete();
+                player.resume();
+            } else if (GameEventCatalog.EFFECT_FIRST_TENANT_MOVE_IN.equals(event.getEffectKey())) {
+                // 후배가 입주하던 옛 창은 닫고, 첫 세입자가 들어온 것으로 이어 간다.
+                eventFlowService.completeEvent(player.getId(), event.getId());
+            }
+        }
     }
 }

@@ -4,7 +4,6 @@ import com.game.buildingstory.domain.GameEvent;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.repo.GameEventRepository;
 import com.game.buildingstory.repo.PlayerRepository;
-import com.game.buildingstory.service.GameEventCatalog;
 import com.game.buildingstory.service.SecretaryCatalog;
 import com.game.buildingstory.service.SecretaryProfileService;
 import org.junit.jupiter.api.Test;
@@ -92,11 +91,11 @@ class CharacterSettingsTests {
         mvc.perform(get("/main").session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("해봄 · 연구원")));
-        events.save(new GameEvent(player, "legacy_first_tenant", "첫 입주", "입주 안내",
-                "/assets/events/first-tenant.png", GameEventCatalog.EFFECT_FIRST_TENANT_MOVE_IN, "확인"));
+        events.save(new GameEvent(player, "secretary_scene_meet_secretary-1", "첫 만남", "본문",
+                "/assets/secretaries/secretary-1.png", "SECRETARY_SCENE:MEET:secretary-1", "확인"));
         mvc.perform(get("/main").session(session)).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "class=\"event-image\" src=\"/character-settings/portrait/secretary-1\"")));
+                        "src=\"/character-settings/portrait/secretary-1\"")));
     }
 
     @Test

@@ -155,14 +155,17 @@ public class SecretaryRecruitService {
 
     /** 서울 4호는 신수아의 사택이다. 합류하기 전까지 비워 둔다. */
     public boolean reservedForSecretary(Player player, OwnedBuilding building) {
-        return isAt(building, SecretaryRecruitCatalog.homeCity(CHIEF_KEY), CHIEF_RESIDENCE_SLOT)
+        return isChiefResidence(building)
                 && ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, CHIEF_KEY).isEmpty();
     }
 
+    boolean isChiefResidence(OwnedBuilding building) {
+        return isAt(building, SecretaryRecruitCatalog.homeCity(CHIEF_KEY), CHIEF_RESIDENCE_SLOT);
+    }
+
     private void settleChiefResidence(Player player, List<OwnedBuilding> buildings) {
-        String city = SecretaryRecruitCatalog.homeCity(CHIEF_KEY);
         buildings.stream()
-                .filter(building -> isAt(building, city, CHIEF_RESIDENCE_SLOT))
+                .filter(this::isChiefResidence)
                 .filter(building -> !building.isOccupied() && !building.isSpecializedBusiness()
                         && !building.hasActiveSpecialLease() && !building.isReconstructionActive())
                 .filter(building -> ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, CHIEF_KEY).isPresent())

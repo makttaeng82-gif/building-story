@@ -24,6 +24,8 @@ public interface GameEventRepository extends JpaRepository<GameEvent, Long> {
 
     Optional<GameEvent> findFirstByPlayerAndStatus(Player player, GameEventStatus status);
 
+    List<GameEvent> findByPlayerAndStatus(Player player, GameEventStatus status);
+
     @Query("select event from GameEvent event where event.player.id = :playerId and event.status = :status order by event.id desc")
     List<GameEvent> findLatestByPlayerIdAndStatus(@Param("playerId") Long playerId, @Param("status") GameEventStatus status, Pageable pageable);
 

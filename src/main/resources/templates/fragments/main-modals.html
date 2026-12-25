@@ -435,7 +435,7 @@
             <div th:if="${!isComicEvent && !#strings.startsWith(eventImage, '/') && eventImage != 'EMPTY_SECRETARY_EVENT_IMAGE'}" class="event-image" th:text="${eventImage}">AI 이벤트 이미지</div>
             <div class="event-copy">
                 <span class="event-kicker" th:text="${isComicEvent ? '스토리 컷씬' : (eventProfile == null ? '이벤트' : eventProfile.label())}">이벤트</span>
-                <h2 th:text="${eventProfile != null && #strings.startsWith(activeEvent.effectKey, 'SECRETARY_TENANT_HIRE:') ? eventProfile.name() + ' 고용 가능' : activeEvent.title}">이벤트 제목</h2>
+                <h2 th:text="${activeEvent.title}">이벤트 제목</h2>
                 <p th:text="${activeEvent.body}">이벤트 내용</p>
                 <div class="event-button-row" th:classappend="${activeEvent.effectKey == 'RESIGN_CONFIRM' || activeEvent.effectKey == 'FOUNDATION_D90_RUMOR'} ? ' split'">
                     <form method="post" th:action="@{/events/{id}/complete(id=${activeEvent.id})}">

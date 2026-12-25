@@ -839,6 +839,7 @@ class BuildingStoryApplicationTests {
 	void specialLeaseOfferExpiresAndSignedLeasePaysExactlyItsTerm() throws Exception {
 		Player player = playerRepository.save(new Player("special-lease-test", "hash"));
 		gameService.completeStory(player.getId());
+		ownedBuildingRepository.findByPlayerOrderById(player).forEach(OwnedBuilding::moveIn);
 		player.addReputation(375);
 		var building = ownedBuildingRepository.save(new OwnedBuilding(player, "세종", 1, "오피스텔", "계약 테스트",
 				50_000_000L, 50_000_000L, 370_000L, 0));
@@ -987,6 +988,7 @@ class BuildingStoryApplicationTests {
 	void scheduledSpecialLeaseOfferIsNotRetriedWhenNoVacancyIsAvailable() {
 		Player player = playerRepository.save(new Player("no-lease-vacancy", "hash"));
 		gameService.completeStory(player.getId());
+		ownedBuildingRepository.findByPlayerOrderById(player).forEach(OwnedBuilding::moveIn);
 		player.addReputation(375);
 		var building = ownedBuildingRepository.save(new OwnedBuilding(player, "세종", 1, "오피스텔", "입주 중",
 				50_000_000L, 50_000_000L, 370_000L, 0));
@@ -1455,7 +1457,7 @@ class BuildingStoryApplicationTests {
 						"관리 가능 건물 8채",
 						"쿨타임 내 자동수리 최대 2건",
 						"자동수리 시 평판 +1 추가 증가",
-						"매월 1일 배치 평판 +1~+3"
+						"매월 1일 평판 +1~+3"
 				);
 	}
 

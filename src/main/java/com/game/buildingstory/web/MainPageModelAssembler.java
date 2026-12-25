@@ -212,7 +212,7 @@ public class MainPageModelAssembler {
             model.addAttribute("ownedGiftQuantities", java.util.Map.of());
         }
         model.addAttribute("secretarySpecs", gameService.secretarySpecs());
-        model.addAttribute("secretaryBonds", gameService.secretaryBonds(player));
+        model.addAttribute("secretaryBonds", cityView ? gameService.secretaryBonds(player) : java.util.Map.of());
         model.addAttribute("luxuryItems", gameService.luxuryItems());
         model.addAttribute("giftItems", gameService.giftItems());
         boolean stockUnlocked = gameService.stockContentUnlocked(player);

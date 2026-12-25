@@ -72,7 +72,6 @@ public class AuctionService {
     private final OwnedBuildingRepository ownedBuildingRepository;
     private final MonthlyRecordRepository monthlyRecordRepository;
     private final BuildingCatalog buildingCatalog;
-    private final SecretaryRecruitService secretaryRecruitService;
     private final ReputationCatalog reputationCatalog;
     private final CityMarketIndexService cityMarketIndexService;
     private final OwnedSecretaryRepository ownedSecretaryRepository;
@@ -86,7 +85,6 @@ public class AuctionService {
             OwnedBuildingRepository ownedBuildingRepository,
             MonthlyRecordRepository monthlyRecordRepository,
             BuildingCatalog buildingCatalog,
-            SecretaryRecruitService secretaryRecruitService,
             ReputationCatalog reputationCatalog,
             CityMarketIndexService cityMarketIndexService,
             OwnedSecretaryRepository ownedSecretaryRepository,
@@ -99,7 +97,6 @@ public class AuctionService {
         this.ownedBuildingRepository = ownedBuildingRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
         this.buildingCatalog = buildingCatalog;
-        this.secretaryRecruitService = secretaryRecruitService;
         this.reputationCatalog = reputationCatalog;
         this.cityMarketIndexService = cityMarketIndexService;
         this.ownedSecretaryRepository = ownedSecretaryRepository;
@@ -597,7 +594,6 @@ public class AuctionService {
             player.scheduleCompanyUnlock(player.getElapsedDays() + CompanyAccessService.PROPOSAL_DELAY_DAYS);
         }
         awardBuildingMilestone(player, purchasedBuilding);
-        secretaryRecruitService.evaluate(player, false);
         saveRecord(player, RecordType.BUILDING_BUY, "경매 낙찰", -totalPurchasePrice, 0, auction.getName(), "시장가 " + rate + "% 입찰 · 부대비용 " + purchaseFee + "원");
         return purchasedBuilding;
     }

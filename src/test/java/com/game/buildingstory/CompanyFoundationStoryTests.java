@@ -53,10 +53,16 @@ class CompanyFoundationStoryTests {
         p.changeCity("서울");
         playerRepository.save(p);
 
-        // 서울 2호 보유 -> 서울 화면 진입 시 4컷 컷씬 모달 발동 + 스마트폰 [회사] 앱 창업 준비 보드 표시
+        // 서울 2호 보유 -> 신수아를 먼저 만나고, 합류한 뒤 서울 화면 진입 시 4컷 컷씬 모달 발동 + 스마트폰 [회사] 앱 창업 준비 보드 표시
         buildingRepository.save(new OwnedBuilding(p, "서울", 2, "빌딩", "강남 업무빌딩", 40_000_000_000L, 40_000_000_000L, 353_333_300L, 0));
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(SessionKeys.PLAYER_ID, p.getId());
+
+        mockMvc.perform(get("/main").param("view", "city").session(session)).andExpect(status().isOk());
+        GameEvent meeting = eventFlowService.activeEvent(p).orElseThrow();
+        assertThat(meeting.getEffectKey()).isEqualTo("SECRETARY_SCENE:MEET:secretary-6");
+        eventFlowService.completeEvent(p.getId(), meeting.getId());
+        secretaryRepository.save(new OwnedSecretary(p, "secretary-6", 27));
 
         String htmlS2 = mockMvc.perform(get("/main").param("view", "city").session(session))
                 .andExpect(status().isOk())
@@ -87,7 +93,6 @@ class CompanyFoundationStoryTests {
 
         // 제2막: 서울 4호 보유 + D-90 구간 진입 시 여의도 루머 선택 모달 + 비서 준비 문자 확인
         buildingRepository.save(new OwnedBuilding(p, "서울", 4, "빌딩", "여의도 대형 오피스복합", 170_000_000_000L, 170_000_000_000L, 1_833_333_300L, 0));
-        secretaryRepository.save(new OwnedSecretary(p, "secretary-6", 0));
         afterGrant.scheduleCompanyUnlock(afterGrant.getElapsedDays() + 80); // D-80 (D-90~D-31 구간)
         playerRepository.save(afterGrant);
 

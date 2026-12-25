@@ -93,14 +93,20 @@ public class SecretaryRecruitMigration implements ApplicationRunner {
     }
 
     private void closeOldEventWindows(Player player) {
+        boolean closed = false;
         for (GameEvent event : gameEventRepository.findByPlayerAndStatus(player, GameEventStatus.ACTIVE)) {
             if (event.getEffectKey().startsWith(OLD_EVENT_PREFIX)) {
                 event.complete();
-                player.resume();
             } else if (GameEventCatalog.EFFECT_FIRST_TENANT_MOVE_IN.equals(event.getEffectKey())) {
                 // 후배가 입주하던 옛 창은 닫고, 첫 세입자가 들어온 것으로 이어 간다.
                 eventFlowService.completeEvent(player.getId(), event.getId());
+            } else {
+                continue;
             }
+            closed = true;
+        }
+        if (closed && gameEventRepository.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).isEmpty()) {
+            player.resume();
         }
     }
 }

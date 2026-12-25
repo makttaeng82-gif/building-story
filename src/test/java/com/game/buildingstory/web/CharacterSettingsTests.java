@@ -53,11 +53,11 @@ class CharacterSettingsTests {
             assertThat(profile.hasPortrait()).isFalse();
         });
         mvc.perform(post("/story/complete").session(session));
-        var event = events.save(new GameEvent(player, "legacy_secretary_intro", "입주", "입주 안내",
-                "/assets/events/secretary-6-intro.png", "SECRETARY_TENANT_INTRO:secretary-6", "확인"));
+        var event = events.save(new GameEvent(player, "secretary_scene_join_secretary-6", "합류", "합류 안내",
+                "/assets/secretaries/secretary-6.png", "SECRETARY_SCENE:JOIN:secretary-6", "확인"));
         mvc.perform(get("/main").session(session)).andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "class=\"event-image\" src=\"/assets/secretaries/secretary-6.png\"")));
+                .andExpect(content().string(org.hamcrest.Matchers.matchesPattern(
+                        "(?s).*secretary-scene-portrait\"\\s+src=\"/assets/secretaries/secretary-6\\.png\".*")));
         event.complete();
     }
 

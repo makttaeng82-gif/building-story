@@ -462,11 +462,6 @@ public class GameService {
         return buildingTradeService.auctionDisplayTypeName(auction);
     }
 
-    @Transactional(readOnly = true)
-    public String secretaryTenantStatusText(OwnedBuilding building) {
-        return building.isSecretaryResident() ? "비서 거주중" : "";
-    }
-
     /** 일반 세입자의 이름과 지금 하는 말. 일반 세입자가 없으면 null. */
     public TenantStory tenantStory(Player player, OwnedBuilding building) {
         return TenantStory.of(building, player.getElapsedDays()).orElse(null);

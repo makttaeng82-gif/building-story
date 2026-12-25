@@ -696,6 +696,7 @@ public class SettlementService {
             var candidates = allBuildings.stream()
                     .filter(b -> !b.hasReconstructionHistory())
                     .filter(b -> !b.isProtectedTenant() && !b.isSecretaryResident())
+                    .filter(b -> !secretaryRecruitService.reservedForSecretary(player, b))
                     .toList();
             if (!candidates.isEmpty()) {
                 OwnedBuilding target = candidates.get(random.nextInt(candidates.size()));

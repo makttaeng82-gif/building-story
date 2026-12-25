@@ -112,7 +112,7 @@
                 <span class="slot-toggle-hint" data-slot-toggle-hint>정보 펼치기 ∨</span>
             </div>
             <strong class="slot-name" th:text="${building.name} + ' #' + ${buildingStat.count}">건물명</strong>
-            <span class="slot-lease"><b th:text="${specialized ? building.specializedBusiness().displayName : (chiefResidence ? '총괄비서 사택' : (vacant ? '공실' : (tenant != null ? tenant.name() : '입주중')))}">입주중</b>
+            <span class="slot-lease"><b th:text="${specialized ? building.specializedBusiness().displayName : (chiefResidence ? '총괄비서 사택' : (vacant ? (@secretaryRecruitService.reservedForSecretary(player, building) ? '총괄비서 사택 예정' : '공실') : (tenant != null ? tenant.name() : '입주중')))}">입주중</b>
                 <span th:text="${specialized ? '월수익 ' + rent : '월 ' + rent}">월 0원</span></span>
             <small class="slot-profit"
                    th:with="profit=${@gameService.buildingValuationProfit(player, building)}, profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
@@ -130,8 +130,8 @@
                               protectedDays=${building.tenantProtectedDaysLeft(player.elapsedDays)},
                               tenant=${@gameService.tenantStory(player, building)},
                               chiefResidence=${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'},
-                              tenantShort=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName) : (chiefResidence ? '총괄비서 사택' : (building.occupied ? '입주중' : '공실'))},
-                              tenantFull=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중 (공실 없음 · 수익 ' + building.specializedBusiness().multiplierText() + ')') : (chiefResidence ? '총괄비서 전용 사택' : (building.occupied ? (protectedDays > 0 ? '입주중 · 퇴거보호 ' + player.ddayText(protectedDays) : '입주중') : '공실'))}">
+                              tenantShort=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName) : (chiefResidence ? '총괄비서 사택' : (building.occupied ? '입주중' : (@secretaryRecruitService.reservedForSecretary(player, building) ? '총괄비서 사택 예정' : '공실')))},
+                              tenantFull=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중 (공실 없음 · 수익 ' + building.specializedBusiness().multiplierText() + ')') : (chiefResidence ? '총괄비서 전용 사택' : (building.occupied ? (protectedDays > 0 ? '입주중 · 퇴거보호 ' + player.ddayText(protectedDays) : '입주중') : (@secretaryRecruitService.reservedForSecretary(player, building) ? '총괄비서 사택 예정 · 합류하면 입주' : '공실')))}">
                 <div class="drawer-header">
                     <div class="drawer-thumb-box">
                         <img class="drawer-thumb" th:src="${@gameService.buildingImagePath(building)}" th:alt="${building.name} + ' 이미지'">

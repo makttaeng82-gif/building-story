@@ -16,7 +16,7 @@
                                 <span class="overview-city-tag" th:text="${building.city}">청주</span>
                                 <strong th:text="${building.name}">건물명</strong>
                             </div>
-                            <small th:text="${(building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중') : (chiefResidence ? '총괄비서 사택' : (building.occupied ? '입주중' : '공실'))) + ' · 판매 ' + @gameService.sellAvailabilityText(player, building)}">상태</small>
+                            <small th:text="${(building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중') : (chiefResidence ? '총괄비서 사택' : (building.occupied ? '입주중' : (@secretaryRecruitService.reservedForSecretary(player, building) ? '총괄비서 사택 예정' : '공실')))) + ' · 판매 ' + @gameService.sellAvailabilityText(player, building)}">상태</small>
                             <small class="overview-action-note" th:if="${building.hasMoveOutNotice()}"
                                    th:text="${'퇴거 ' + player.ddayText(building.moveOutNoticeDaysLeft) + (building.heldDepositAmount > 0 ? ' · 보증금 반환 ' + @moneyText.format(building.heldDepositAmount) : '')}">퇴거 예정</small>
                             <small class="overview-action-note" th:if="${building.repairRequested}"

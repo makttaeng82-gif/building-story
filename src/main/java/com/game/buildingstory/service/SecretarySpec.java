@@ -19,8 +19,7 @@ public record SecretarySpec(
         String growthDetail,
         String specialEffect,
         String specialEffectValue,
-        String specialEffectDetail,
-        String unlockNote
+        String specialEffectDetail
 ) {
     private static final long MINIMUM_MONTHLY_SALARY = 1_500_000L;
     public int autoCheckDays(int proficiency) {

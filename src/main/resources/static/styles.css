@@ -2142,6 +2142,9 @@ img.event-image {
 .secretary-panel-actions button {
     width: 100%;
 }
+.secretary-panel-actions > :only-child {
+    grid-column: 1 / -1;
+}
 
 .property-manager-handoff {
     display: grid;
@@ -2848,37 +2851,6 @@ dd { margin: 0; font-weight: 800; }
     border-radius: 18px;
     background: white;
     padding: 20px;
-}
-.secretary-card.locked-secretary > :not(.secretary-lock-overlay) {
-    filter: brightness(0.58);
-}
-.secretary-lock-overlay {
-    position: absolute;
-    inset: 0;
-    z-index: 4;
-    display: grid;
-    place-items: center;
-    align-content: center;
-    gap: 8px;
-    background: rgba(0, 0, 0, 0.54);
-    color: white;
-    text-align: center;
-}
-.secretary-lock-overlay strong,
-.secretary-lock-overlay span {
-    color: white;
-}
-.secretary-lock-condition {
-    max-width: 88%;
-    padding: 5px 10px;
-    border: 1px solid rgba(251, 191, 36, 0.48);
-    border-radius: 8px;
-    background: rgba(15, 23, 42, 0.82);
-    color: #fde68a;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.45;
-    word-break: keep-all;
 }
 .secretary-assignment {
     display: grid;
@@ -4647,8 +4619,7 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
 .secretary-status.warn { color: var(--shell-gold); }
 .secretary-status.danger { color: var(--shell-up); font-weight: 700; }
 .secretary-modal img.secretary-thumb.is-unmet-thumb {
-    filter: brightness(0.16) contrast(1.15) grayscale(1) blur(1.4px);
-    opacity: 0.72;
+    filter: grayscale(1) brightness(0.34) contrast(0.9) blur(3px);
 }
 .secretary-image.is-contact-image { opacity: 0.88; }
 .secretary-image.is-on-leave-image { filter: grayscale(0.75); opacity: 0.72; }
@@ -4683,8 +4654,6 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
 .secretary-modal .secretary-spec-list dd span { color: inherit; }
 .secretary-modal .secretary-assignment { display: grid; gap: 8px; }
 .secretary-modal .secretary-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.secretary-modal .secretary-city-assign-form { display: inline-flex; flex: 1 1 150px; align-items: center; gap: 8px; }
-.secretary-modal .secretary-city-assign-form select { flex: 1 1 auto; min-width: 82px; border-color: var(--shell-line); background: var(--shell-raised); color: var(--shell-ink); }
 .secretary-modal .secretary-action-row > :is(form, button) { margin: 0; }
 .secretary-modal .secretary-card button { min-height: 36px; padding: 0 14px; font-size: 13px; }
 @media (max-width: 720px) {

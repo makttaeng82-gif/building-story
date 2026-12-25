@@ -30,6 +30,7 @@ class SecretaryRecruitServiceTests {
     @Autowired private SecretaryRecruitMigration migration;
     @Autowired private EventFlowService events;
     @Autowired private SecretaryOperationsService operations;
+    @Autowired private BuildingTradeService trades;
     @Autowired private CompanyFoundationStoryService foundationStory;
     @Autowired private PlayerRepository players;
     @Autowired private OwnedBuildingRepository buildings;
@@ -268,6 +269,33 @@ class SecretaryRecruitServiceTests {
         assertThat(window.getStatus()).isEqualTo(GameEventStatus.COMPLETED);
         assertThat(room.isOccupied()).isTrue();
         assertThat(room.isProtectedTenant()).isFalse();
+    }
+
+    @Test
+    void anotherOpenWindowKeepsTheGamePausedAfterMigration() {
+        gameEvents.save(new GameEvent(player, "secretary_request_secretary-1", "부탁", "본문",
+                "/x.png", "SECRETARY_TENANT_REQUEST:secretary-1", "확인"));
+        gameEvents.save(new GameEvent(player, "city_open_test", "세종", "본문", "/x.png", "CITY_OPEN:세종", "확인"));
+        player.pause();
+        migration.migrate(player);
+        assertThat(active()).isPresent();
+        assertThat(player.isPaused()).isTrue();
+    }
+
+    @Test
+    void chiefResidenceCannotChangeContractBeforeTheChiefJoins() {
+        OwnedBuilding home = own("서울", 4);
+        assertThat(trades.toggleBuildingDepositMode(player.getId(), home.getId(), true)).contains("사택");
+        assertThat(home.isDepositMode()).isFalse();
+    }
+
+    @Test
+    void secretaryWithOneUnpaidMonthIsNotReadyForTheCompany() {
+        OwnedSecretary secretary = secretaries.save(new OwnedSecretary(player, "secretary-1", 30));
+        secretary.startAffinityAt(30);
+        assertThat(operations.readySecretaryCount(player)).isEqualTo(1);
+        secretary.recordUnpaidSalary();
+        assertThat(operations.readySecretaryCount(player)).isZero();
     }
 
     private OwnedBuilding own(String city, int slot) {

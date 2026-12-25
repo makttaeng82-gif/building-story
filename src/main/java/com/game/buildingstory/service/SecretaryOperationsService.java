@@ -198,7 +198,7 @@ public class SecretaryOperationsService {
     @Transactional(readOnly = true)
     public int readySecretaryCount(Player player) {
         return (int) ownedSecretaryRepository.findByPlayerOrderById(player).stream()
-                .filter(s -> s.getProficiency() >= 30 && s.getAffinity() >= 30 && !s.isOnLeave())
+                .filter(s -> s.getProficiency() >= 30 && s.getAffinity() >= 30 && s.getUnpaidSalaryMonths() == 0)
                 .count();
     }
 
@@ -373,7 +373,7 @@ public class SecretaryOperationsService {
                 "쿨타임 내 자동수리 최대 " + maxAutoRepairsPerCooldown(secretary) + "건",
                 secretary.getProficiency() >= 16 ? "자동수리 시 평판 +1 추가 증가" : "",
                 moveOutDefenseChance(secretary) > 0 ? "입주자 퇴거방어 " + moveOutDefenseChance(secretary) + "%" : "",
-                secretary.getAssignedCity() == null ? "" : "매월 1일 배치 평판 +1~+3"
+                secretary.getAssignedCity() == null ? "" : "매월 1일 평판 +1~+3"
         ).stream()
                 .filter(summary -> summary != null && !summary.isBlank())
                 .toList();

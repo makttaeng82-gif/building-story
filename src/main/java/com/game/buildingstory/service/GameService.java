@@ -345,8 +345,8 @@ public class GameService {
     }
 
     @Transactional
-    public String remodelBuilding(long playerId, long buildingId) {
-        return buildingTradeService.remodelBuilding(playerId, buildingId);
+    public BuildingRemodel.Result remodelBuilding(long playerId, long buildingId) {
+        return buildingTradeService.remodelBuilding(playerId, buildingId, this::effectiveMonthlyRent);
     }
 
     @Transactional(readOnly = true)

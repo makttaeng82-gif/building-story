@@ -31,7 +31,7 @@ function glowSprite(core, edge) {
 }
 
 /** 뒤에서 준비 중인 화면(/play)이면 앞으로 나온 뒤의 첫 순간까지 기다린다. */
-function onScreen() {
+export function onScreen() {
     return new Promise((resolve) => {
         const check = () => (window.frameElement?.classList.contains("is-back") ? window.requestAnimationFrame(check) : resolve());
         window.requestAnimationFrame(check);

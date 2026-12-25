@@ -585,7 +585,9 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        redirectAttributes.addFlashAttribute("notice", gameService.remodelBuilding(playerId, buildingId));
+        var result = gameService.remodelBuilding(playerId, buildingId);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        redirectAttributes.addFlashAttribute("buildingRemodel", result.remodel());
         return "redirect:/main";
     }
 

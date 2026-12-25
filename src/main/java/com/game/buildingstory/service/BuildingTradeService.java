@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.function.ToLongBiFunction;
 
 @Service
 @Transactional
@@ -382,31 +383,35 @@ public class BuildingTradeService {
         return OwnedBuilding.roundRent(Math.round(marketValue * rate));
     }
 
-    public String remodelBuilding(long playerId, long buildingId) {
+    /** monthlyRent는 건물 카드에 보이는 월세를 구한다. 공사 전후를 견주는 데 쓴다. */
+    public BuildingRemodel.Result remodelBuilding(long playerId, long buildingId, ToLongBiFunction<Player, OwnedBuilding> monthlyRent) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         Optional<OwnedBuilding> buildingOptional = ownedBuildingRepository.findById(buildingId);
         if (buildingOptional.isEmpty() || !buildingOptional.get().getPlayer().getId().equals(player.getId())) {
-            return "잘못된 건물";
+            return BuildingRemodel.Result.rejected("잘못된 건물");
         }
         OwnedBuilding building = buildingOptional.get();
         int agingStage = building.agingStage(player.getElapsedDays());
         boolean isMaintenanceOnly = building.getRemodelLevel() >= 3;
         if (agingStage < 1) {
             int daysLeft = building.daysUntilNextAging(player.getElapsedDays());
-            return "신축 상태입니다 · 노후도 1단계(보통) 도달 후 가능 (D-" + daysLeft + ")";
+            return BuildingRemodel.Result.rejected("신축 상태입니다 · 노후도 1단계(보통) 도달 후 가능 (D-" + daysLeft + ")");
         }
         long cost = remodelCost(player, building);
         if (!player.spendCash(cost)) {
-            return (isMaintenanceOnly ? "유지보수 공사비 부족 · " : "리모델링 비용 부족 · ") + String.format("%,d원", cost);
+            return BuildingRemodel.Result.rejected((isMaintenanceOnly ? "유지보수 공사비 부족 · " : "리모델링 비용 부족 · ") + String.format("%,d원", cost));
         }
+        long rentBefore = monthlyRent.applyAsLong(player, building);
         boolean upgraded = building.applyRemodel(player.getElapsedDays());
+        BuildingRemodel remodel = new BuildingRemodel(building.getId(), upgraded ? building.getRemodelLevel() : 0,
+                rentBefore, monthlyRent.applyAsLong(player, building));
         if (upgraded) {
             saveRecord(player, RecordType.REPAIR_COMPLETE, "리모델링 Lv." + building.getRemodelLevel(), -cost, 0,
                     building.getName(), "시세·월세 +5% 영구 상승 · 노후도 초기화");
-            return building.getName() + " 리모델링 Lv." + building.getRemodelLevel() + " 완료! 시세·월세 +5% 상승";
+            return new BuildingRemodel.Result(building.getName() + " 리모델링 Lv." + building.getRemodelLevel() + " 완료! 시세·월세 +5% 상승", remodel);
         }
         saveRecord(player, RecordType.REPAIR_COMPLETE, "유지보수 공사", -cost, 0, building.getName(), "노후도 신축 컨디션 복원");
-        return building.getName() + " 유지보수 공사 완료 · 신축 컨디션 복원";
+        return new BuildingRemodel.Result(building.getName() + " 유지보수 공사 완료 · 신축 컨디션 복원", remodel);
     }
 
     public void ensureOffers(Player player) {

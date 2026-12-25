@@ -76,7 +76,9 @@
                  th:classappend="${(building.repairRequested ? ' needs-repair' : '') + (building.hasSpecialLeaseOffer(player.elapsedDays) ? ' has-lease-offer' : '') + (vacant ? ' is-vacant' : '')}"
                  tabindex="0" role="button" aria-expanded="false"
                  th:attr="data-building=${building.name}, data-building-id=${building.id}, data-dark-image=${darkImage},
-                          data-rent-paid=${building.rentPaidToday(player) > 0 ? building.rentPaidToday(player) : null}">
+                          data-rent-paid=${building.rentPaidToday(player) > 0 ? building.rentPaidToday(player) : null},
+                          data-remodel-look=${buildingRemodel?.buildingId() == building.id ? buildingRemodel.look() : null}"
+                 th:data-remodel-rent="${buildingRemodel?.buildingId() == building.id ? buildingRemodel.rentBefore() + ',' + buildingRemodel.rentAfter() : null}">
             <div class="slot-photo">
                 <img class="building-image" th:src="${image}" th:alt="${building.name} + ' 이미지'">
                 <img class="building-image-dark" th:if="${vacant}" th:src="${darkImage}" alt="">
@@ -85,7 +87,7 @@
                     <span th:if="${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'}" class="is-gold" title="총괄비서 전용 사택 · 수리 완전 면제 · 기업 총괄 효율 +5%">총괄비서 사택</span>
                     <span th:if="${building.secretaryResident && building.residentSecretaryKey != 'secretary-6'}">판매불가</span>
                     <span th:if="${!building.hasMoveOutNotice() && building.tenantProtectedDaysLeft(player.elapsedDays) > 0}" th:text="'보호 D-' + ${building.tenantProtectedDaysLeft(player.elapsedDays)}">보호</span>
-                    <span th:if="${building.remodelLevel > 0}" class="is-gold" title="리모델링 단계" th:text="'리모델링 Lv.' + ${building.remodelLevel}">리모델링 Lv.1</span>
+                    <span th:if="${building.remodelLevel > 0}" class="is-gold" data-remodel-badge title="리모델링 단계" th:text="'리모델링 Lv.' + ${building.remodelLevel}">리모델링 Lv.1</span>
                     <span th:if="${building.hasReconstructionHistory()}" th:classappend="${building.reconstructionValueBonusPercent >= 0} ? 'is-gold' : 'is-alert'"
                           th:text="${building.reconstructionBadgeLabel()}">재개발 추진위</span>
                     <span th:if="${loanDebtByBuildingId.containsKey(building.id)}"

@@ -6,10 +6,10 @@ import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v5";
-import { setupHelpModal } from "./help-modal.js?v=premium-v10";
+import { setupHelpModal } from "./help-modal.js?v=premium-v11";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v4";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=15";
-import { showRentDay } from "./rent-day.js?v=1";
+import { showRentDay } from "./rent-day.js?v=2";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
 import { showCityLights } from "./city-lights.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=18";
@@ -2411,6 +2411,10 @@ setupSeasonAmbientCanvas();
 showOccupancyChanges();
 const buildingDealShown = playBuildingDeal();
 void showCityLights(buildingDealShown);
+const remodeledSlot = document.querySelector("[data-remodel-look]");
+if (remodeledSlot && !hasBlockingOverlay()) {
+    void import("./remodel-shine.js?v=1").then(({ showRemodel }) => showRemodel(remodeledSlot, { playSfx })).catch(() => {});
+}
 buildingDealShown.then(async (shown) => setupCashDeltaFeedback({
     quiet: shown,
     counted: !shown && !hasBlockingOverlay() && await showRentDay().catch(() => false),

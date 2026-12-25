@@ -495,11 +495,17 @@ document.addEventListener("submit", (event) => {
     }
     // 일반 폼 제출 직전에 5초 자동 리로드(/tick)가 끼어들어 요청이 취소되는 경합을 막는다.
     navigating = true;
+    // 요청이 확정될 때까지 뒤에서 불러온 화면이 앞으로 나오지 않게 한다(bgm-host.js commitSwap).
+    document.body.dataset.formSubmitting = "";
     // 두 번 클릭으로 같은 요청이 두 번 나가는 것을 막는다. 확인 모달 등이 취소할 수 있으므로
     // 다른 리스너가 모두 끝난 뒤(다음 tick)에 잠근다.
     window.setTimeout(() => {
         if (event.defaultPrevented) {
+            delete document.body.dataset.formSubmitting;
             return;
+        }
+        if (window.top !== window) {
+            window.top.postMessage({ type: "buildingStory:formSubmitted" }, window.location.origin);
         }
         form.querySelectorAll("button[type='submit'], input[type='submit']").forEach((button) => {
             button.disabled = true;

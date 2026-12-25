@@ -221,10 +221,22 @@ function abortSwap() {
     activeFrame.contentWindow?.postMessage({ type: "buildingStory:softReloadFailed" }, window.location.origin);
 }
 
+/** 지금 화면이 요청을 보냈으면 그 전에 부른 뒤쪽 화면을 버린다. 옛 화면이 앞에 나와 요청 결과(매매 장면 등)를 지우지 않게 한다. */
+function cancelSwap() {
+    if (!swapInProgress) return;
+    swapInProgress = false;
+    window.clearTimeout(swapFallbackTimer);
+    backFrame.src = "about:blank";
+}
+
 function commitSwap() {
     if (!swapInProgress) return;
     try {
         if (!gameFrameIsComplete(backFrame.contentWindow, swapTarget)) return;
+        if (activeFrame.contentDocument?.body?.hasAttribute("data-form-submitting")) {
+            window.setTimeout(commitSwap, 50);
+            return;
+        }
         if (swapFromTick && activeFrame.contentDocument?.querySelector("dialog[data-main-report][open]")) {
             window.clearTimeout(swapFallbackTimer);
             return;
@@ -351,6 +363,9 @@ window.addEventListener("message", (event) => {
 
     if (data.type === "buildingStory:softReload" && event.source === activeFrame.contentWindow) {
         startSoftReload(data.url || "/main", data.fromTick === true);
+    } else if (data.type === "buildingStory:formSubmitted" && event.source === activeFrame.contentWindow) {
+        activeFrame.contentDocument?.body?.removeAttribute("data-form-submitting");
+        cancelSwap();
     } else if (data.type === "buildingStory:reportClosed" && event.source === activeFrame.contentWindow && swapFromTick) {
         commitSwap();
     } else if (data.type === "buildingStory:frameReady") {

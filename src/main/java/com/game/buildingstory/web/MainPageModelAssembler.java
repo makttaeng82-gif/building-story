@@ -149,6 +149,10 @@ public class MainPageModelAssembler {
         model.addAttribute("occupiedBuildingCount", buildings.stream()
                 .filter(building -> building.isOccupied() || building.isSpecializedBusiness() || building.isSecretaryResident()).count());
         model.addAttribute("allOwnedBuildings", allOwnedBuildings);
+        model.addAttribute("rentPaidCities", allOwnedBuildings.stream()
+                .filter(building -> building.rentPaidToday(player) > 0L)
+                .map(com.game.buildingstory.domain.OwnedBuilding::getCity)
+                .collect(java.util.stream.Collectors.toSet()));
         model.addAttribute("loanDebtByBuildingId", loanDebtByBuildingId);
         model.addAttribute("nextCityUnlockSummary", gameService.nextCityUnlockSummary(player));
         model.addAttribute("loans", loans);

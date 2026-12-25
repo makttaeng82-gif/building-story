@@ -181,7 +181,7 @@ function setupAuctionDialogue() {
             }
         };
         const startPenSound = () => {
-            const volume = readSfxVolume() * 0.8;
+            const volume = readSfxVolume() * 0.51;
             if (volume <= 0) {
                 return;
             }

@@ -58,8 +58,18 @@ public class OwnedBuilding {
     private Integer reconstructionNextEventDay;
     private String specializedBusinessType;
     private Integer specializedStartedDay;
+    private Long lastRentPaid;
 
     protected OwnedBuilding() {
+    }
+
+    /** 이번 달 1일에 운영비를 빼고 실제로 들어온 월세. 공실·감면·선지급이면 0. */
+    public void recordRentPaid(long amount) {
+        lastRentPaid = amount;
+    }
+
+    public long rentPaidToday(Player player) {
+        return player.getDay() == 1 && lastRentPaid != null ? lastRentPaid : 0L;
     }
 
     public OwnedBuilding(Player player, BuildingOffer offer) {

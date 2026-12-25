@@ -75,7 +75,8 @@
                           rent=${@moneyText.format(@gameService.effectiveMonthlyRent(player, building))}"
                  th:classappend="${(building.repairRequested ? ' needs-repair' : '') + (building.hasSpecialLeaseOffer(player.elapsedDays) ? ' has-lease-offer' : '') + (vacant ? ' is-vacant' : '')}"
                  tabindex="0" role="button" aria-expanded="false"
-                 th:attr="data-building=${building.name}, data-building-id=${building.id}, data-dark-image=${darkImage}">
+                 th:attr="data-building=${building.name}, data-building-id=${building.id}, data-dark-image=${darkImage},
+                          data-rent-paid=${building.rentPaidToday(player) > 0 ? building.rentPaidToday(player) : null}">
             <div class="slot-photo">
                 <img class="building-image" th:src="${image}" th:alt="${building.name} + ' 이미지'">
                 <img class="building-image-dark" th:if="${vacant}" th:src="${darkImage}" alt="">

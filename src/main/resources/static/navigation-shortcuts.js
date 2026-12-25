@@ -5,7 +5,7 @@ import {
     playUiClickSound,
     playPetHappySound,
     playAnnualFanfareSound
-} from "./game-audio.js?v=12";
+} from "./game-audio.js?v=13";
 import {
     BGM_CATALOG,
     PREF_BGM_PLAYLIST,
@@ -15,7 +15,7 @@ import {
     setBgmShuffle,
     getBgmPlaylist,
     saveBgmPlaylist
-} from "./bgm-tracks.js?v=3";
+} from "./bgm-tracks.js?v=4";
 
 const CODE_PATTERN = /^(Key[A-Z]|Digit[0-9])$/;
 const labelFor = (code) => code?.slice(-1) || "";

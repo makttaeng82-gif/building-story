@@ -1,4 +1,4 @@
-import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=12";
+import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=13";
 
 /*
  * 도시 그림 위의 계절별 앰비언트 파티클(겨울 눈 · 봄 벚꽃 · 여름 빛망울 · 가을 낙엽)과
@@ -371,6 +371,9 @@ function formatKoreanMoney(amount) {
     return `${sign}${abs.toLocaleString("ko-KR")}원`;
 }
 
+/** 상단 현금 칸의 표기(4152억8218만원)와 같게 쉼표 없이 적는다. */
+export const cashText = (amount) => formatKoreanMoney(amount).replaceAll(",", "");
+
 function animateCashRollup(el, fromValue, toValue, finalText) {
     const duration = 560;
     const start = performance.now();
@@ -378,7 +381,7 @@ function animateCashRollup(el, fromValue, toValue, finalText) {
         const progress = Math.min(1, (now - start) / duration);
         const eased = 1 - Math.pow(1 - progress, 3);
         const current = Math.round(fromValue + (toValue - fromValue) * eased);
-        el.textContent = progress >= 1 ? finalText : formatKoreanMoney(current);
+        el.textContent = progress >= 1 ? finalText : cashText(current);
         if (progress < 1) {
             window.requestAnimationFrame(frame);
         }
@@ -386,8 +389,19 @@ function animateCashRollup(el, fromValue, toValue, finalText) {
     window.requestAnimationFrame(frame);
 }
 
-/** quiet면 소리와 화면 가장자리 물들임 없이 숫자만 바꾼다(매매 장면이 이미 알린 거래). borrowed면 들어온 돈이 빚이므로 축하하지 않는다. */
-export function setupCashDeltaFeedback({ quiet = false, borrowed = false } = {}) {
+/** 지난번에 본 뒤로 현금이 얼마에서 얼마로 바뀌었는지. 아직 보여 주지 않은 변화가 없으면 null. */
+export function pendingCashChange() {
+    const el = document.getElementById("cashValue");
+    if (!el?.dataset.cashRaw || !isPrefEnabled(PREF_CASH_FX)) return null;
+    const player = document.body.dataset.achievementPlayer || "default";
+    let raw = null;
+    try { raw = window.sessionStorage.getItem(`buildingStory.lastCash.${player}`); } catch {}
+    const [previous, current] = [Number(raw), Number(el.dataset.cashRaw)];
+    return raw === null || !Number.isFinite(previous) || previous === current ? null : { el, previous, current };
+}
+
+/** counted면 숫자를 이미 다 올렸으므로(월세 받는 날) 다시 세지 않는다. quiet면 소리와 화면 가장자리 물들임 없이 숫자만 바꾼다(매매 장면이 이미 알린 거래). borrowed면 들어온 돈이 빚이므로 축하하지 않는다. */
+export function setupCashDeltaFeedback({ quiet = false, borrowed = false, counted = false } = {}) {
     const cashEl = document.getElementById("cashValue");
     if (!cashEl || !cashEl.dataset.cashRaw) {
         return;
@@ -418,7 +432,7 @@ export function setupCashDeltaFeedback({ quiet = false, borrowed = false } = {})
     const isGain = delta > 0;
     if (isGain && borrowed) quiet = true;
     if (!quiet) {
-        if (isGain) playCashGainSound();
+        if (isGain) playCashGainSound(delta);
         else playCashLossSound();
     }
     if (!quiet && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
@@ -434,7 +448,7 @@ export function setupCashDeltaFeedback({ quiet = false, borrowed = false } = {})
     }
 
     const finalText = cashEl.textContent;
-    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (!counted && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
         animateCashRollup(cashEl, previous, current, finalText);
     }
 
@@ -445,7 +459,7 @@ export function setupCashDeltaFeedback({ quiet = false, borrowed = false } = {})
     badge.setAttribute("aria-hidden", "true");
     card.appendChild(badge);
 
-    if (isGain && !borrowed) {
+    if (isGain && !borrowed && !counted) {
         // 모바일 게임 감성의 뾰롱뾰롱 샴페인 골드 스파클 6개 발산
         const angles = [-135, -105, -75, -45, -155, -25];
         angles.forEach((deg, idx) => {

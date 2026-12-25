@@ -54,7 +54,7 @@ export function setupSpecialLeaseSignature(content) {
     let penAudio = null;
 
     function startPenSound() {
-        const vol = readSfxVolume() * 0.8;
+        const vol = readSfxVolume() * 0.51;
         if (vol <= 0) return;
         if (!penAudio) {
             penAudio = new Audio("/assets/sfx/pen-sign.mp3");
@@ -186,7 +186,7 @@ export function setupSpecialLeaseSignature(content) {
             stamping = true;
             confirm.disabled = true;
             stampEl?.classList.add("is-stamped");
-            playLeaseSfx("/assets/sfx/stamp-seal.mp3", 1.0);
+            playLeaseSfx("/assets/sfx/stamp-seal.mp3", 0.95);
 
             try {
                 const body = new URLSearchParams({
@@ -201,7 +201,7 @@ export function setupSpecialLeaseSignature(content) {
                 const data = res.ok ? await res.json() : null;
                 window.setTimeout(() => {
                     if (data && data.ok) {
-                        playLeaseSfx("/assets/sfx/lease-fanfare.mp3", 0.9);
+                        playLeaseSfx("/assets/sfx/lease-fanfare.mp3", 0.77);
                         const rows = [
                             ["임차 기업", data.tenantName],
                             ["최종 월세", `${formatWon(data.monthlyRent)} (${data.rentRate}%)`],
@@ -257,7 +257,7 @@ export function setupSpecialLeaseSignature(content) {
                         content._appendLeaseChatBubble("is-tenant is-angry", repSender, data.message);
                         if (data.systemNote) content._appendLeaseChatBubble("is-system is-danger", "", data.systemNote);
                     }
-                    playLeaseSfx("/assets/sfx/lease-rip.mp3", 0.95);
+                    playLeaseSfx("/assets/sfx/lease-rip.mp3", 1.0);
                 } else {
                     window.location.reload();
                 }
@@ -520,7 +520,7 @@ function setupNegotiator(content) {
                 if (signatureForm) signatureForm.hidden = true;
                 if (walkoutFooter) walkoutFooter.hidden = false;
                 if (walkoutNote) walkoutNote.textContent = reply.systemNote || "협상이 결렬되었습니다.";
-                playLeaseSfx("/assets/sfx/lease-rip.mp3", 0.95);
+                playLeaseSfx("/assets/sfx/lease-rip.mp3", 1.0);
                 if (typeof content._showLeaseResultOverlay === "function") {
                     content._showLeaseResultOverlay({
                         tone: "fail",

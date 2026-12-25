@@ -3151,6 +3151,8 @@ class BuildingStoryApplicationTests {
 	@Transactional
 	void stockTickRefreshesOnlyNewsAndChartOnNewIpoNewsWithoutPriceUpdate() throws Exception {
 		Player player = playerRepository.save(new Player("tick-new-ipo-news", "hash"));
+		// 같은 날 우연히 입주·퇴거·수리가 생기면 화면 전체를 새로 그리므로 막아 둔다.
+		player.updateTestChances(0, 0, 0);
 		gameService.completeStory(player.getId());
 		player.unlockStockContent();
 		player.markStockUnlockNoticeShown();

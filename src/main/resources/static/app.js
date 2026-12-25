@@ -2,18 +2,19 @@ import { setupStockChart } from "./stock-chart.js?v=23";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { refreshStockPrices } from "./stock-price-refresh.js?v=5";
-import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-v1";
+import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-v2";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
-import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v4";
+import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v5";
 import { setupHelpModal } from "./help-modal.js?v=premium-v10";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v4";
-import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
+import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=15";
+import { showRentDay } from "./rent-day.js?v=1";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
 import { showCityLights } from "./city-lights.js?v=1";
-import { setupScreenPet } from "./screen-pet.js?v=17";
-import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v4";
-import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setupBackgroundMusic } from "./game-audio.js?v=12";
+import { setupScreenPet } from "./screen-pet.js?v=18";
+import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
+import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=13";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v4";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=3";
@@ -2129,6 +2130,13 @@ function hasPausingOverlay() {
         || !!document.querySelector("[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene]");
 }
 
+/** 배경음악과 현장 소리를 낮추는 전체 화면 연출 장면이 열려 있는지 판정한다. 일반 대화창·직장 업무는 포함하지 않는다. */
+function hasFullscreenScene() {
+    return !!document.querySelector(
+        "[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene], [data-city-opening], [data-company-listing-scene], [data-company-promotion-dialog][open]"
+    );
+}
+
 /** 방금 끝난 건물 매매나 사옥 착공, 아직 보지 않은 사옥 완공이 있으면 장면을 보여 준다. 장면이 실제로 나왔으면 true로 끝난다. */
 async function playBuildingDeal() {
     const data = document.querySelector("[data-building-deal]");
@@ -2403,11 +2411,13 @@ setupSeasonAmbientCanvas();
 showOccupancyChanges();
 const buildingDealShown = playBuildingDeal();
 void showCityLights(buildingDealShown);
-buildingDealShown.then((shown) => setupCashDeltaFeedback({
+buildingDealShown.then(async (shown) => setupCashDeltaFeedback({
     quiet: shown,
+    counted: !shown && !hasBlockingOverlay() && await showRentDay().catch(() => false),
     borrowed: document.getElementById("toast")?.dataset.actionNoticeType === "loan-principal"
 }));
 setupBackgroundMusic();
+syncGamePauseState();
 if (document.querySelector("[data-city-opening]")) {
     buildingDealShown.then(() => import("./city-opening.js?v=2")).then(({ showCityOpening }) => showCityOpening({ playSfx, syncGamePauseState })).catch(() => {
         // 연출을 불러오지 못해도 고를 수 있게 멈춘 모습 그대로 연다.
@@ -2758,6 +2768,7 @@ function syncGamePauseState() {
     } else {
         document.body.classList.remove("game-paused");
     }
+    setSceneAudioDuck(hasFullscreenScene());
     gameToasts.refresh();
 }
 
@@ -4168,7 +4179,9 @@ async function applySoftTick(result) {
     }
     let cashChanged = false;
     const cash = document.querySelector("#cashValue");
-    if (cash && result.cash) {
+    // 월세 받는 날에는 새 화면이 현금을 차례로 올려 보여 주므로 여기서 먼저 바꾸지 않는다.
+    const rentDay = document.body.classList.contains("view-city") && / 1일$/.test(result.dateText || "");
+    if (cash && result.cash && !rentDay) {
         cash.textContent = result.cash;
         if (result.cashRaw && cash.dataset.cashRaw !== result.cashRaw) {
             cash.dataset.cashRaw = result.cashRaw;

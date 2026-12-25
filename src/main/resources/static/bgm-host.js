@@ -3,14 +3,20 @@ import {
     PREF_BGM,
     PREF_BGM_VOL,
     PREF_BGM_PLAYLIST,
+    PREF_AMBIENT,
+    PREF_SOUND_VOL,
+    SCENE_DUCK_FACTOR,
+    getBgmTrackScale,
     isBgmEnabled,
     isBgmShuffle,
     getBgmVolume,
-    getBgmPlaylist
-} from "./bgm-tracks.js?v=3";
+    getBgmPlaylist,
+    resolveAmbientKey
+} from "./bgm-tracks.js?v=4";
+import { createAmbientPlayer } from "./ambient-player.js?v=1";
 
 /*
- * 무중단 배경음악(BGM) + 더블 버퍼링(깜빡임 없는) 프레임 스왑 호스트 (/play 외곽 쉘 전용).
+ * 무중단 배경음악(BGM)·현장 소리 + 더블 버퍼링(깜빡임 없는) 프레임 스왑 호스트 (/play 외곽 쉘 전용).
  * - 바깥 <audio>는 절대 끊기지 않는다.
  * - 날짜 진행(/tick) 시 숨겨진 백버퍼 iframe에 새 화면을 완전히 렌더·스크롤 복원한 뒤
  *   단일 프레임에 원자적으로 교체해 깜빡임(화면 리로드 플리커)을 없앤다.
@@ -29,9 +35,13 @@ let swapFromTick = false;
 
 const audio = new Audio();
 audio.preload = "auto";
+const ambient = createAmbientPlayer();
 
 let currentTrackId = null;
 let awaitingGesture = false;
+let sceneDucked = false;
+let currentDuckFactor = 1;
+let duckRaf = 0;
 
 function sanitizeTarget(raw) {
     if (!raw || typeof raw !== "string") return "/main";
@@ -40,8 +50,49 @@ function sanitizeTarget(raw) {
     return url.origin === window.location.origin ? url.pathname + url.search : "/main";
 }
 
+function targetBgmVolume() {
+    return Math.max(0, Math.min(1, getBgmVolume() * getBgmTrackScale(currentTrackId) * currentDuckFactor));
+}
+
 function applyVolume() {
-    audio.volume = Math.max(0, Math.min(1, getBgmVolume() * 0.72));
+    audio.volume = targetBgmVolume();
+}
+
+function setSceneDuck(ducked) {
+    const next = Boolean(ducked);
+    if (sceneDucked === next) return;
+    sceneDucked = next;
+    ambient.setDuck(next);
+    const from = currentDuckFactor;
+    const to = next ? SCENE_DUCK_FACTOR : 1;
+    if (duckRaf) window.cancelAnimationFrame(duckRaf);
+    const startAt = performance.now();
+    const duration = 350;
+    const step = (now) => {
+        const t = Math.min(1, (now - startAt) / duration);
+        currentDuckFactor = from + (to - from) * t;
+        applyVolume();
+        if (t < 1) {
+            duckRaf = window.requestAnimationFrame(step);
+        } else {
+            duckRaf = 0;
+        }
+    };
+    duckRaf = window.requestAnimationFrame(step);
+}
+
+/** 앞으로 나온 화면에 맞춘다. 이전 화면의 낮춤은 남지 않고, 새 화면이 장면으로 시작하면 낮춘 채 이어진다. */
+function syncSoundFromFrame(frame) {
+    try {
+        const page = frame?.contentDocument;
+        setSceneDuck(Boolean(page?.documentElement.hasAttribute("data-scene-duck")));
+        const body = page?.body;
+        if (!body) return;
+        const viewMode = body.dataset.viewMode || "";
+        const month = Number(body.dataset.gameMonth || 0);
+        if (!viewMode) return;
+        void ambient.setTrack(resolveAmbientKey(viewMode, month));
+    } catch {}
 }
 
 function tryPlay() {
@@ -71,6 +122,7 @@ function attachGestureUnlock() {
         if (isBgmEnabled() && audio.src) {
             audio.play().catch(() => {});
         }
+        ambient.unlock();
     };
     window.addEventListener("pointerdown", unlock, true);
     window.addEventListener("keydown", unlock, true);
@@ -198,6 +250,7 @@ function commitSwap() {
     backFrame = prev;
     reloadFailure.hidden = true;
     syncUrlFromFrame(activeFrame);
+    syncSoundFromFrame(activeFrame);
     try {
         activeFrame.focus();
         activeFrame.contentWindow?.focus();
@@ -235,6 +288,7 @@ reloadFailure.querySelector("[data-game-return-city]").addEventListener("click",
             const path = frame.contentWindow.location.pathname;
             if (path === "/login" || path === "/register") {
                 audio.pause();
+                ambient.stopImmediate();
                 window.location.replace(path + frame.contentWindow.location.search);
                 return;
             }
@@ -255,6 +309,7 @@ reloadFailure.querySelector("[data-game-return-city]").addEventListener("click",
             }
             reloadFailure.hidden = true;
             syncUrlFromFrame(frame);
+            syncSoundFromFrame(frame);
             broadcastBgmState();
             try {
                 activeFrame.focus();
@@ -319,7 +374,13 @@ window.addEventListener("message", (event) => {
             } else if (!playlist.includes(currentTrackId)) {
                 loadAndPlay(playlist[0], isBgmEnabled());
             }
+        } else if (key === PREF_AMBIENT || key === PREF_SOUND_VOL) {
+            ambient.syncSettings();
         }
+    } else if (data.type === "buildingStory:ambientContext" && event.source === activeFrame.contentWindow) {
+        void ambient.setTrack(resolveAmbientKey(data.viewMode, data.month));
+    } else if (data.type === "buildingStory:sceneDuck" && event.source === activeFrame.contentWindow) {
+        setSceneDuck(Boolean(data.ducked));
     } else if (data.type === "buildingStory:bgmPlayTrack" && data.trackId) {
         if (trackById.has(data.trackId)) {
             loadAndPlay(data.trackId, true);
@@ -332,6 +393,7 @@ window.addEventListener("message", (event) => {
         if (isBgmEnabled() && audio.paused && audio.src) {
             audio.play().catch(() => {});
         }
+        ambient.unlock();
     }
 });
 
@@ -371,6 +433,7 @@ function suspendForDuplicateTab() {
     if (tabSuperseded) return;
     tabSuperseded = true;
     audio.pause();
+    ambient.suspendAll(true);
     window.clearTimeout(swapFallbackTimer);
     swapInProgress = false;
     try { frameA.src = "about:blank"; } catch {}
@@ -398,6 +461,7 @@ duplicateResumeBtn?.addEventListener("click", () => {
     } catch {}
     const currentParams = new URLSearchParams(window.location.search);
     activeFrame.src = sanitizeTarget(currentParams.get("target"));
+    ambient.suspendAll(false);
     if (isBgmEnabled()) {
         tryPlay();
     }

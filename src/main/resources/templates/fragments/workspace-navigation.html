@@ -7,7 +7,8 @@
                         th:classappend="${cityUnlocks.get(city) != true ? 'locked' : (mode == 'city' && city == player.currentCity ? 'active' : '')}"
                         th:title="${cityUnlocks.get(city) != true ? @gameService.cityUnlockHint(player, city) : (player.hasActiveMarketNewsForCity(city) ? (player.activeMarketNewsTrend == 'RISE' ? city + ' 부동산 폭등 뉴스 적용 중' : city + ' 부동산 폭락 뉴스 적용 중') : '')}"
                         th:attr="data-shortcut-id=${'city-' + city},data-shortcut-label=${city},
-                                 data-shortcut-default=${'Digit' + loop.count},aria-current=${mode == 'city' && city == player.currentCity ? 'page' : null}">
+                                 data-shortcut-default=${'Digit' + loop.count},aria-current=${mode == 'city' && city == player.currentCity ? 'page' : null},
+                                 data-rent-city=${mode == 'city' && city != player.currentCity && rentPaidCities.contains(city) ? 'true' : null}">
                     <span th:text="${city}">도시</span>
                     <svg class="nav-lock-icon" th:if="${cityUnlocks.get(city) != true}" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
                     <span class="city-news-badge"
@@ -250,6 +251,18 @@
                            data-pref-range="buildingStory.pref.soundVolume" aria-label="효과음 볼륨">
                     <label class="settings-switch">
                         <input type="checkbox" data-pref-toggle="buildingStory.pref.soundFx" checked>
+                        <span class="settings-switch-slider" aria-hidden="true"></span>
+                    </label>
+                </div>
+            </div>
+            <div class="settings-option-row">
+                <span class="settings-option-copy">
+                    <strong>현장 소리</strong>
+                    <small>도시·겨울 바람·사무실 현장 소리를 잔잔하게 재생합니다. 효과음 볼륨을 따릅니다.</small>
+                </span>
+                <div class="settings-sound-controls">
+                    <label class="settings-switch">
+                        <input type="checkbox" data-pref-toggle="buildingStory.pref.ambient" checked>
                         <span class="settings-switch-slider" aria-hidden="true"></span>
                     </label>
                 </div>

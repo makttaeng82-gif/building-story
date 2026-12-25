@@ -3,43 +3,82 @@ import {
     PREF_BGM,
     PREF_BGM_VOL,
     PREF_BGM_PLAYLIST,
+    PREF_AMBIENT,
+    PREF_SOUND_VOL,
+    SCENE_DUCK_FACTOR,
+    getBgmTrackScale,
     isBgmEnabled,
     isBgmShuffle,
     getBgmVolume,
-    getBgmPlaylist
-} from "./bgm-tracks.js?v=3";
+    getBgmPlaylist,
+    resolveAmbientKey
+} from "./bgm-tracks.js?v=4";
+import { createAmbientPlayer } from "./ambient-player.js?v=1";
 
 /*
  * 건물주이야기 사운드 엔진.
- * 실제 녹음/생성 MP3 효과음(입금 · 경매 · 펫 3종 각 3바리에이션)을 우선 재생하며,
- * 입금 · 경매 · 펫 소리는 재생에 실패하면 Web Audio API 소프트 톤으로 폴백한다.
+ * 실제 녹음 효과음(입금 3단계 · 경매 · 도장 · 펫 3종 등)의 파일별 음량 보정과
+ * /play 외곽 쉘과의 BGM·현장 소리·장면 덕킹 브릿지를 담당한다.
  */
 const PREF_SOUND_FX = "buildingStory.pref.soundFx";
-const PREF_SOUND_VOL = "buildingStory.pref.soundVolume";
 
-const SFX_CASH_GAIN = "/assets/sfx/cash-gain.mp3?v=2";
 const SFX_AUCTION = "/assets/sfx/auction-gavel.mp3?v=2";
 const SFX_UI_CLICK = "/assets/sfx/ui-click.mp3?v=1";
+
+// 입금음 3단계: 1억원 미만 -> 작은 돈, 1억~100억 미만 -> 큰돈, 100억 이상 -> 아주 큰돈.
+export const CASH_TIER_MID = 100_000_000;
+export const CASH_TIER_BIG = 10_000_000_000;
+
+export function cashGainSpec(amount) {
+    const value = Number(amount);
+    if (Number.isFinite(value) && value >= CASH_TIER_BIG) {
+        return { url: "/assets/sfx/cash-big.mp3?v=1", volumeScale: 0.65, tier: "big" };
+    }
+    if (Number.isFinite(value) && value >= CASH_TIER_MID) {
+        return { url: "/assets/sfx/cash-mid.mp3?v=1", volumeScale: 1.0, tier: "mid" };
+    }
+    return { url: "/assets/sfx/cash-small.mp3?v=1", volumeScale: 0.62, tier: "small" };
+}
+
+// loudness-table.md 실측 기준 파일별 보정 계수 (장면별 CUES 상대 세기 차이는 유지한다).
+const SFX_CALIBRATION = {
+    achieve: 0.86,
+    "deal-door": 1.03,
+    "deal-keys-down": 0.75,
+    "deal-keys": 0.89,
+    "deal-loss": 0.56,
+    "deal-paper": 1.21,
+    "deal-profit": 0.69,
+    "deal-register": 0.96,
+    fanfare: 0.59,
+    "hq-applause": 0.85,
+    "hq-hammer": 1.55,
+    "ipo-drum": 0.63,
+    "stamp-seal": 1.06,
+    "trade-bell": 1.20
+};
+
 const SFX_PET_MAP = {
     ragdoll: [
-        "/assets/sfx/pet-ragdoll-1.mp3",
-        "/assets/sfx/pet-ragdoll-2.mp3",
-        "/assets/sfx/pet-ragdoll-3.mp3"
+        { url: "/assets/sfx/pet-ragdoll-1.mp3", volumeScale: 1.00 },
+        { url: "/assets/sfx/pet-ragdoll-2.mp3", volumeScale: 1.00 },
+        { url: "/assets/sfx/pet-ragdoll-3.mp3", volumeScale: 0.55 }
     ],
     pomeranian: [
-        "/assets/sfx/pet-pomeranian-1.mp3",
-        "/assets/sfx/pet-pomeranian-2.mp3",
-        "/assets/sfx/pet-pomeranian-3.mp3"
+        { url: "/assets/sfx/pet-pomeranian-1.mp3", volumeScale: 0.52 },
+        { url: "/assets/sfx/pet-pomeranian-2.mp3", volumeScale: 0.65 },
+        { url: "/assets/sfx/pet-pomeranian-3.mp3", volumeScale: 0.51 }
     ],
     piglet: [
-        "/assets/sfx/pet-piglet-1.mp3",
-        "/assets/sfx/pet-piglet-2.mp3",
-        "/assets/sfx/pet-piglet-3.mp3"
+        { url: "/assets/sfx/pet-piglet-1.mp3", volumeScale: 0.91 },
+        { url: "/assets/sfx/pet-piglet-2.mp3", volumeScale: 1.00 },
+        { url: "/assets/sfx/pet-piglet-3.mp3", volumeScale: 0.79 }
     ]
 };
 
 const lastPetIndexBySpecies = {};
 let audioCtx = null;
+let localDuckSetter = null;
 
 function ensureContext() {
     const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
@@ -63,8 +102,9 @@ export function isSoundEnabled() {
 
 export function getSoundVolume() {
     try {
-        // 저장값이 없으면 Number(null)이 0이 되어 무음이 되므로 기본 볼륨을 먼저 넣는다.
-        const raw = Number(window.localStorage.getItem(PREF_SOUND_VOL) || 65);
+        const saved = window.localStorage.getItem(PREF_SOUND_VOL);
+        if (saved === null || !String(saved).trim()) return 0.65;
+        const raw = Number(saved);
         if (Number.isFinite(raw) && raw >= 0) {
             const normalized = raw > 1 ? raw / 100 : raw;
             return Math.max(0, Math.min(1, normalized));
@@ -127,14 +167,6 @@ function playTone(ctx, { freq, startOffset = 0, duration = 0.24, gain = 0.14, ty
     }
 }
 
-function playCashGainFallback() {
-    const ctx = ensureContext();
-    if (!ctx) return;
-    playTone(ctx, { freq: 1046.5, overtoneFreq: 2093, startOffset: 0.0, duration: 0.22, gain: 0.13 });
-    playTone(ctx, { freq: 1318.5, overtoneFreq: 2637, startOffset: 0.065, duration: 0.24, gain: 0.13 });
-    playTone(ctx, { freq: 1568.0, overtoneFreq: 3136, startOffset: 0.13, duration: 0.34, gain: 0.15 });
-}
-
 function playPetFallback() {
     const ctx = ensureContext();
     if (!ctx) return;
@@ -149,25 +181,34 @@ function playAuctionFallback() {
     playTone(ctx, { freq: 523.25, overtoneFreq: 1046.5, startOffset: 0.14, duration: 0.18, gain: 0.18, type: "triangle" });
 }
 
-/** assets/sfx의 녹음 효과음 하나를 재생한다. name은 확장자를 뺀 파일 이름. */
+/** assets/sfx의 녹음 효과음 하나를 재생한다. 파일별 보정 계수를 함께 곱한다. */
 export function playSfx(name, volumeScale = 1) {
     if (!isSoundEnabled()) return;
-    playAudioFile(`/assets/sfx/${name}.mp3`, { volumeScale });
+    const calibrated = Math.max(0, Math.min(1, volumeScale * (SFX_CALIBRATION[name] ?? 1)));
+    playAudioFile(`/assets/sfx/${name}.mp3`, { volumeScale: calibrated });
 }
 
-export function playCashGainSound(force = false) {
-    if (!force && !isSoundEnabled()) return;
-    playAudioFile(SFX_CASH_GAIN, { volumeScale: 0.85, fallback: playCashGainFallback });
+/**
+ * 금액에 따른 3단계 입금음.
+ * - playCashGainSound(true): 설정 미리 듣기(작은 돈)
+ * - playCashGainSound(amount, force): 1억 미만 / 1억~100억 미만 / 100억 이상
+ */
+export function playCashGainSound(amountOrForce = 0, force = false) {
+    const isForce = typeof amountOrForce === "boolean" ? amountOrForce : Boolean(force);
+    const amount = typeof amountOrForce === "number" ? amountOrForce : 0;
+    if (!isForce && !isSoundEnabled()) return;
+    const spec = cashGainSpec(amount);
+    playAudioFile(spec.url, { volumeScale: spec.volumeScale });
 }
 
 export function playCashLossSound(force = false) {
     if (!force && !isSoundEnabled()) return;
-    playAudioFile("/assets/sfx/deal-register.mp3", { volumeScale: 0.45 });
+    playAudioFile("/assets/sfx/deal-register.mp3", { volumeScale: 0.43 });
 }
 
 export function playAuctionSound(force = false) {
     if (!force && !isSoundEnabled()) return;
-    playAudioFile(SFX_AUCTION, { volumeScale: 0.9, fallback: playAuctionFallback });
+    playAudioFile(SFX_AUCTION, { volumeScale: 1.0, fallback: playAuctionFallback });
 }
 
 let lastUiClickAt = 0;
@@ -178,7 +219,7 @@ export function playUiClickSound(force = false) {
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     if (now - lastUiClickAt < 45) return;
     lastUiClickAt = now;
-    playAudioFile(SFX_UI_CLICK, { volumeScale: 0.4 });
+    playAudioFile(SFX_UI_CLICK, { volumeScale: 0.45 });
 }
 
 export function playPetHappySound(speciesOrForce = "ragdoll", force = false) {
@@ -198,22 +239,44 @@ export function playPetHappySound(speciesOrForce = "ragdoll", force = false) {
         idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
     }
     lastPetIndexBySpecies[species] = idx;
-    playAudioFile(list[idx], { volumeScale: 0.85, fallback: playPetFallback });
+    const item = list[idx];
+    playAudioFile(item.url, { volumeScale: item.volumeScale, fallback: playPetFallback });
 }
 
 export function playAnnualFanfareSound(force = false) {
     if (!force && !isSoundEnabled()) return;
-    playAudioFile("/assets/sfx/fanfare.mp3", { volumeScale: 0.85 });
+    playAudioFile("/assets/sfx/fanfare.mp3", { volumeScale: 0.50 });
+}
+
+/** 전체 화면 장면이 열리거나 닫힐 때 배경음악·현장 소리 덕킹 상태를 알린다. */
+export function setSceneAudioDuck(ducked) {
+    const flag = Boolean(ducked);
+    // 화면이 열리면서 시작하는 장면은 바깥 쉘이 이 화면을 받아들인 뒤에 이 표시를 읽는다.
+    document.documentElement.toggleAttribute("data-scene-duck", flag);
+    if (window.top !== window) {
+        try {
+            window.top.postMessage({ type: "buildingStory:sceneDuck", ducked: flag }, window.location.origin);
+        } catch {}
+    } else if (typeof localDuckSetter === "function") {
+        localDuckSetter(flag);
+    }
 }
 
 /* ============================================================================
- * 배경음악 (BGM) 브릿지 — /play 외곽 쉘 내부에서는 window.top으로 메시지 전달(0ms 무중단),
+ * 배경음악 (BGM)·현장 소리 브릿지 — /play 외곽 쉘 내부에서는 window.top으로 메시지 전달(0ms 무중단),
  * 단독 페이지(?direct=1)에서는 로컬 폴백 재생을 수행한다.
  * ============================================================================ */
 export function setupBackgroundMusic() {
     const miniToggle = document.querySelector("[data-bgm-mini-toggle]");
     const miniNext = document.querySelector("[data-bgm-mini-next]");
     const miniNowPlaying = document.querySelector("[data-bgm-now-playing]");
+
+    function currentAmbientContext() {
+        return {
+            viewMode: document.body?.dataset?.viewMode || "",
+            month: Number(document.body?.dataset?.gameMonth || 0)
+        };
+    }
 
     function syncMiniUi(trackLabel = "") {
         const enabled = isBgmEnabled();
@@ -282,7 +345,7 @@ export function setupBackgroundMusic() {
 
         window.addEventListener("buildingStory:settingsChanged", (event) => {
             const key = event.detail?.key;
-            if (key === PREF_BGM || key === PREF_BGM_VOL || key === PREF_BGM_PLAYLIST) {
+            if (key === PREF_BGM || key === PREF_BGM_VOL || key === PREF_BGM_PLAYLIST || key === PREF_AMBIENT || key === PREF_SOUND_VOL) {
                 syncMiniUi();
                 postToHost({ type: "buildingStory:bgmSettings", key });
             }
@@ -292,6 +355,10 @@ export function setupBackgroundMusic() {
                 postToHost({ type: "buildingStory:bgmPlayTrack", trackId: event.detail.trackId });
             }
         });
+        window.addEventListener("pagehide", () => {
+            postToHost({ type: "buildingStory:sceneDuck", ducked: false });
+        });
+        postToHost({ type: "buildingStory:ambientContext", ...currentAmbientContext() });
         postToHost({ type: "buildingStory:bgmQueryState" });
         return;
     }
@@ -300,11 +367,19 @@ export function setupBackgroundMusic() {
     const trackById = new Map(BGM_CATALOG.map((t) => [t.id, t]));
     const audio = new Audio();
     audio.preload = "auto";
+    const localAmbient = createAmbientPlayer();
     let currentTrackId = getBgmPlaylist()[0] || BGM_CATALOG[0]?.id;
+    let localDuckFactor = 1;
 
     function applyVolume() {
-        audio.volume = Math.max(0, Math.min(1, getBgmVolume() * 0.72));
+        audio.volume = Math.max(0, Math.min(1, getBgmVolume() * getBgmTrackScale(currentTrackId) * localDuckFactor));
     }
+
+    localDuckSetter = (ducked) => {
+        localDuckFactor = ducked ? SCENE_DUCK_FACTOR : 1;
+        applyVolume();
+        localAmbient.setDuck(ducked);
+    };
 
     function pickNextLocalTrack() {
         const list = getBgmPlaylist();
@@ -359,6 +434,8 @@ export function setupBackgroundMusic() {
             syncMiniUi(trackById.get(currentTrackId)?.label || "");
         } else if (key === PREF_BGM_VOL) {
             applyVolume();
+        } else if (key === PREF_AMBIENT || key === PREF_SOUND_VOL) {
+            localAmbient.syncSettings();
         } else if (key === PREF_BGM_PLAYLIST) {
             const list = getBgmPlaylist();
             if (!list.includes(currentTrackId) && list.length > 0) {
@@ -369,6 +446,12 @@ export function setupBackgroundMusic() {
     window.addEventListener("buildingStory:bgmPlayTrack", (event) => {
         if (event.detail?.trackId) playTrack(event.detail.trackId);
     });
+
+    const unlockAmbient = () => localAmbient.unlock();
+    document.addEventListener("pointerdown", unlockAmbient, { capture: true, once: true });
+    document.addEventListener("keydown", unlockAmbient, { capture: true, once: true });
+    const { viewMode, month } = currentAmbientContext();
+    void localAmbient.setTrack(resolveAmbientKey(viewMode, month));
 }
 
 const COMPANY_SOUNDS = { tick: ["deal-paper", 0.45], warn: ["deal-loss", 0.45], stamp: ["stamp-seal", 0.85] };

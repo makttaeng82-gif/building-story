@@ -42,3 +42,16 @@
 - `static/assets/listing/{hall,stick}.webp`: 상장식장과 북채. Gemini 이미지 생성. 북채는 초록 배경을 지웠다.
 - `static/assets/title/lights/city-*.webp`: `scripts/building-lights.py`가 기존 도시 그림에서 계산한 창문 지도.
 - `static/assets/title/evening/city-*-{0..7}.webp`: 같은 스크립트가 기존 도시 그림과 창문 지도로 만든, 입주 건물 수별 밝기 그림. 8채일 때는 원본 그림을 쓴다.
+
+## 입금음 3단계와 현장 소리 (`static/assets/sfx/cash-*.mp3`, `static/assets/ambient/*.mp3`)
+
+모두 원본 페이지에서 CC0 1.0 라이선스를 직접 확인한 실제 녹음이다.
+
+| 파일 | 원본 | 제작자 | 조건 확인 | 가공 내용 |
+|---|---|---|---|---|
+| sfx/cash-small.mp3 | [Coin Dropped](https://freesound.org/people/kermite607/sounds/368203/) | kermite607 | 원본 페이지 CC0 1.0 확인 | 원본 그대로 배치 |
+| sfx/cash-mid.mp3 | [Money Bag](https://freesound.org/people/PhilSavlem/sounds/338260/) | PhilSavlem | 원본 페이지 CC0 1.0 확인 | 원본 그대로 배치 |
+| sfx/cash-big.mp3 | [Cash Register Purchase](https://freesound.org/people/Zott820/sounds/209578/) | Zott820 | 원본 페이지 CC0 1.0 확인 | 원본 그대로 배치 (재료 녹음 [184438](https://freesound.org/s/184438/) 포함 CC0 확인) |
+| ambient/city-evening.mp3 | [Ambience City Quiet Night Air Tone](https://freesound.org/people/leonelmail/sounds/427841/) | leonelmail | 원본 페이지 CC0 1.0 확인 | 40초 구간 추출 · 끝 3초 등전력 크로스페이드 루프 · -26 dB RMS 맞춤 · MP3 압축 |
+| ambient/office-quiet.mp3 | [Office_Ambience_Interior_quiet](https://freesound.org/people/joseegn/sounds/752611/) | joseegn | 원본 페이지 CC0 1.0 확인 | 40초 구간 추출 · 끝 3초 등전력 크로스페이드 루프 · -26.5 dB RMS 맞춤 · MP3 압축 |
+| ambient/winter-wind.mp3 | [wind medium gusty cold winter wind swirly blustery.flac](https://freesound.org/people/kyles/sounds/454365/) | kyles | 원본 페이지 CC0 1.0 확인 | 40초 구간 추출 · 끝 3초 등전력 크로스페이드 루프 · -26 dB RMS 맞춤 · MP3 압축 |

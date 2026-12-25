@@ -120,6 +120,7 @@ public class SettlementService {
             long[] monthlyRentSummary = {0L, 0L};
             var slotSummary = specializedBusinessService.summarize(portfolio);
             var cityBonuses = secretaryOperationsService.rentBonusesByCity(player);
+            portfolio.forEach(building -> building.recordRentPaid(0L));
             portfolio.stream()
                     .filter(b -> b.isOccupied() || b.isSpecializedBusiness())
                     .forEach(building -> {
@@ -143,6 +144,7 @@ public class SettlementService {
                                 player, building, cityBonuses.getOrDefault(building.getCity(), 0.0), hasSynergy);
                         long operatingCost = EconomyBalanceRules.rentOperatingCost(rent);
                         long netRent = rent - operatingCost;
+                        building.recordRentPaid(netRent);
                         player.addMonthlyRentIncome(netRent);
                         monthlyRentSummary[0] += netRent;
                         int reputationChange = random.nextInt(3) + 2;

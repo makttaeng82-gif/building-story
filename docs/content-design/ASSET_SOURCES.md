@@ -55,3 +55,4 @@
 | ambient/city-evening.mp3 | [Ambience City Quiet Night Air Tone](https://freesound.org/people/leonelmail/sounds/427841/) | leonelmail | 원본 페이지 CC0 1.0 확인 | 40초 구간 추출 · 끝 3초 등전력 크로스페이드 루프 · -26 dB RMS 맞춤 · MP3 압축 |
 | ambient/office-quiet.mp3 | [Office_Ambience_Interior_quiet](https://freesound.org/people/joseegn/sounds/752611/) | joseegn | 원본 페이지 CC0 1.0 확인 | 40초 구간 추출 · 끝 3초 등전력 크로스페이드 루프 · -26.5 dB RMS 맞춤 · MP3 압축 |
 | ambient/winter-wind.mp3 | [wind medium gusty cold winter wind swirly blustery.flac](https://freesound.org/people/kyles/sounds/454365/) | kyles | 원본 페이지 CC0 1.0 확인 | 40초 구간 추출 · 끝 3초 등전력 크로스페이드 루프 · -26 dB RMS 맞춤 · MP3 압축 |
+| ambient/city-rain.mp3 | [Heavy Rain](https://freesound.org/s/824124/) | derjuli | 원본 페이지 CC0 1.0 확인 | 37.5초 구간 추출 · 끝 2.5초 등전력 크로스페이드 루프 · -26 dB RMS 맞춤 · MP3 압축 |

@@ -1,16 +1,10 @@
-import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=13";
+import { playCashGainSound, playCashLossSound } from "./game-audio.js?v=14";
+import { createCityWeatherRenderer, seasonForMonth } from "./city-weather.js?v=1";
 
 /*
  * 도시 그림 위의 계절별 앰비언트 파티클(겨울 눈 · 봄 벚꽃 · 여름 빛망울 · 가을 낙엽)과
  * 모바일 게임 감성의 현금 증감 카운트업 + 스프링 팝업 + 반짝임 버스트 연출을 담당한다.
  */
-
-function seasonForMonth(month) {
-    if (month >= 3 && month <= 5) return "spring";
-    if (month >= 6 && month <= 8) return "summer";
-    if (month >= 9 && month <= 11) return "autumn";
-    return "winter";
-}
 
 const PREF_SEASON_BACKDROP = "buildingStory.pref.seasonBackdrop";
 const PREF_CASH_FX = "buildingStory.pref.cashFx";
@@ -43,7 +37,8 @@ function mountSeasonCanvas(canvas, month) {
     }
 
     const season = seasonForMonth(month);
-    const count = season === "winter" ? 64 : (season === "summer" ? 52 : 44);
+    const count = season === "winter" ? 28 : (season === "summer" ? 52 : 44);
+    const weather = createCityWeatherRenderer(canvas, canvas.closest(".city-hero-header"));
 
     let width = 0;
     let height = 0;
@@ -57,6 +52,7 @@ function mountSeasonCanvas(canvas, month) {
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        weather.resize(width, height);
     }
 
     resize();
@@ -68,12 +64,12 @@ function mountSeasonCanvas(canvas, month) {
             return {
                 x: Math.random() * width,
                 y: randomY ? Math.random() * height : -12,
-                r: (1.5 + Math.random() * 2.5) * depth * 1.05,
-                vy: (0.38 + Math.random() * 0.54) * depth,
-                vx: (0.14 + Math.random() * 0.3) * depth,
+                r: (1.2 + Math.random() * 1.9) * depth,
+                vy: (0.28 + Math.random() * 0.42) * depth,
+                vx: (0.10 + Math.random() * 0.24) * depth,
                 phase: Math.random() * Math.PI * 2,
-                sway: 0.32 + Math.random() * 0.45,
-                alpha: 0.45 + Math.random() * 0.48
+                sway: 0.26 + Math.random() * 0.36,
+                alpha: 0.34 + Math.random() * 0.38
             };
         }
         if (season === "spring") {
@@ -149,12 +145,18 @@ function mountSeasonCanvas(canvas, month) {
     function tick(timeMs) {
         const enabled = isPrefEnabled(PREF_SEASON_BACKDROP);
         canvas.hidden = !enabled;
-        if (!enabled || document.hidden) {
+        if (!enabled || document.hidden || window.frameElement?.classList.contains("is-back")) {
             rafId = window.requestAnimationFrame(tick);
             return;
         }
         const t = timeMs * 0.001;
         ctx.clearRect(0, 0, width, height);
+
+        const seasonScale = weather.step(ctx, timeMs);
+        if (seasonScale < 0.02) {
+            rafId = window.requestAnimationFrame(tick);
+            return;
+        }
 
         for (let i = 0; i < particles.length; i++) {
             const p = particles[i];
@@ -165,9 +167,10 @@ function mountSeasonCanvas(canvas, month) {
                     particles[i] = createParticle(false);
                     continue;
                 }
+                const a = p.alpha * seasonScale;
                 const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.3);
-                grad.addColorStop(0, `rgba(255, 253, 248, ${p.alpha})`);
-                grad.addColorStop(0.5, `rgba(218, 234, 255, ${p.alpha * 0.5})`);
+                grad.addColorStop(0, `rgba(255, 253, 248, ${a})`);
+                grad.addColorStop(0.5, `rgba(218, 234, 255, ${a * 0.5})`);
                 grad.addColorStop(1, "rgba(218, 234, 255, 0)");
                 ctx.fillStyle = grad;
                 ctx.beginPath();
@@ -184,7 +187,7 @@ function mountSeasonCanvas(canvas, month) {
                 ctx.save();
                 ctx.translate(p.x, p.y);
                 ctx.rotate(p.angle);
-                ctx.globalAlpha = p.alpha;
+                ctx.globalAlpha = p.alpha * seasonScale;
                 ctx.fillStyle = "rgb(255, 210, 226)";
                 ctx.beginPath();
                 ctx.ellipse(0, 0, p.r, p.r * 0.54, 0, 0, Math.PI * 2);
@@ -201,7 +204,7 @@ function mountSeasonCanvas(canvas, month) {
                 ctx.save();
                 ctx.translate(p.x, p.y);
                 ctx.rotate(p.angle);
-                ctx.globalAlpha = p.alpha;
+                ctx.globalAlpha = p.alpha * seasonScale;
                 ctx.fillStyle = p.color;
                 ctx.beginPath();
                 ctx.moveTo(-p.r, 0);
@@ -217,7 +220,7 @@ function mountSeasonCanvas(canvas, month) {
                     continue;
                 }
                 const pulse = 0.65 + 0.35 * Math.sin(t * 2.2 + p.phase);
-                const a = Math.min(0.95, p.alpha * pulse);
+                const a = Math.min(0.95, p.alpha * pulse) * seasonScale;
                 const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.6);
                 if (p.hue === "mint") {
                     grad.addColorStop(0, `rgba(176, 242, 224, ${a})`);

@@ -1,5 +1,5 @@
 import { loadImage } from "./deal-lights.js?v=4";
-import { onScreen } from "./rent-day.js?v=2";
+import { onScreen } from "./rent-day.js?v=3";
 import { clamp, easeIn, isSceneEnabled, mix, reducedMotion, sceneMoney, span } from "./scene-kit.js?v=1";
 
 /*

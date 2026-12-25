@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [도시 날씨: 비와 함박눈](city-weather.md)
 - [리모델링 반짝임](remodel-shine.md)
 - [소리 다듬기: 음량, 입금음 3단계, 현장 소리](sound-polish.md)
 - [월세 받는 날](rent-day.md)

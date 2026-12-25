@@ -1,3 +1,5 @@
+import { cityWeatherFor } from "./city-weather.js?v=1";
+
 /*
  * 건물주이야기 BGM 트랙 카탈로그와 현장 소리(Ambient) 공통 설정.
  * /play 외곽 쉘(bgm-host.js)과 단독 화면(game-audio.js)이 같은 배율 표를 함께 쓴다.
@@ -17,6 +19,7 @@ export const BGM_CATALOG = [
 
 export const AMBIENT_TRACKS = {
     "city-evening": "/assets/ambient/city-evening.mp3",
+    "city-rain": "/assets/ambient/city-rain.mp3",
     "winter-wind": "/assets/ambient/winter-wind.mp3",
     "office-quiet": "/assets/ambient/office-quiet.mp3"
 };
@@ -30,6 +33,7 @@ export const PREF_BGM_VOL = "buildingStory.pref.bgmVolume";
 export const PREF_BGM_PLAYLIST = "buildingStory.pref.bgmPlaylist";
 export const PREF_BGM_SHUFFLE = "buildingStory.pref.bgmShuffle";
 export const PREF_AMBIENT = "buildingStory.pref.ambient";
+export const PREF_SEASON_BACKDROP = "buildingStory.pref.seasonBackdrop";
 export const PREF_SOUND_VOL = "buildingStory.pref.soundVolume";
 const PREF_BGM_KNOWN_IDS = "buildingStory.pref.bgmKnownIds";
 
@@ -95,11 +99,30 @@ export function getSavedSoundVolume() {
     return 0.65;
 }
 
-/** 현재 화면과 월(1~12)에 맞는 현장 소리 키를 고른다. 주식 화면은 없다. */
-export function resolveAmbientKey(viewMode, month) {
+/** 그 화면의 현장 소리를 고를 값. 비가 그려지지 않는 설정이면 비 소리도 나지 않게 도시를 비운다. */
+export function ambientContext(page) {
+    const body = page?.body;
+    let raining = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    try { raining &&= window.localStorage.getItem(PREF_SEASON_BACKDROP) !== "off"; } catch {}
+    return {
+        viewMode: body?.dataset.viewMode || "",
+        month: Number(body?.dataset.gameMonth || 0),
+        elapsedDays: Number(body?.dataset.elapsedDays || 0),
+        city: raining ? page?.querySelector("[data-city-lights]")?.dataset.city || "" : ""
+    };
+}
+
+/** 현재 화면과 월(1~12), 도시·경과일에 맞는 현장 소리 키를 고른다. 주식 화면은 없다. */
+export function resolveAmbientKey(viewMode, month, { city = "", elapsedDays = 0 } = {}) {
     if (viewMode === "city") {
         const m = Number(month);
-        return (m === 12 || m === 1 || m === 2) ? "winter-wind" : "city-evening";
+        if (m === 12 || m === 1 || m === 2) {
+            return "winter-wind";
+        }
+        if (city && Number(elapsedDays) > 0 && cityWeatherFor(city, elapsedDays, m).kind === "rain") {
+            return "city-rain";
+        }
+        return "city-evening";
     }
     if (viewMode === "company" || viewMode === "headquarters") {
         return "office-quiet";

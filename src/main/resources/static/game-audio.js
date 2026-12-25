@@ -4,6 +4,7 @@ import {
     PREF_BGM_VOL,
     PREF_BGM_PLAYLIST,
     PREF_AMBIENT,
+    PREF_SEASON_BACKDROP,
     PREF_SOUND_VOL,
     SCENE_DUCK_FACTOR,
     getBgmTrackScale,
@@ -11,9 +12,10 @@ import {
     isBgmShuffle,
     getBgmVolume,
     getBgmPlaylist,
+    ambientContext,
     resolveAmbientKey
-} from "./bgm-tracks.js?v=4";
-import { createAmbientPlayer } from "./ambient-player.js?v=1";
+} from "./bgm-tracks.js?v=5";
+import { createAmbientPlayer } from "./ambient-player.js?v=2";
 
 /*
  * 건물주이야기 사운드 엔진.
@@ -271,13 +273,6 @@ export function setupBackgroundMusic() {
     const miniNext = document.querySelector("[data-bgm-mini-next]");
     const miniNowPlaying = document.querySelector("[data-bgm-now-playing]");
 
-    function currentAmbientContext() {
-        return {
-            viewMode: document.body?.dataset?.viewMode || "",
-            month: Number(document.body?.dataset?.gameMonth || 0)
-        };
-    }
-
     function syncMiniUi(trackLabel = "") {
         const enabled = isBgmEnabled();
         if (miniToggle) {
@@ -348,6 +343,8 @@ export function setupBackgroundMusic() {
             if (key === PREF_BGM || key === PREF_BGM_VOL || key === PREF_BGM_PLAYLIST || key === PREF_AMBIENT || key === PREF_SOUND_VOL) {
                 syncMiniUi();
                 postToHost({ type: "buildingStory:bgmSettings", key });
+            } else if (key === PREF_SEASON_BACKDROP) {
+                postToHost({ type: "buildingStory:ambientContext", ...ambientContext(document) });
             }
         });
         window.addEventListener("buildingStory:bgmPlayTrack", (event) => {
@@ -355,10 +352,13 @@ export function setupBackgroundMusic() {
                 postToHost({ type: "buildingStory:bgmPlayTrack", trackId: event.detail.trackId });
             }
         });
+        window.addEventListener("buildingStory:dayAdvanced", () => {
+            postToHost({ type: "buildingStory:ambientContext", ...ambientContext(document) });
+        });
         window.addEventListener("pagehide", () => {
             postToHost({ type: "buildingStory:sceneDuck", ducked: false });
         });
-        postToHost({ type: "buildingStory:ambientContext", ...currentAmbientContext() });
+        postToHost({ type: "buildingStory:ambientContext", ...ambientContext(document) });
         postToHost({ type: "buildingStory:bgmQueryState" });
         return;
     }
@@ -436,6 +436,8 @@ export function setupBackgroundMusic() {
             applyVolume();
         } else if (key === PREF_AMBIENT || key === PREF_SOUND_VOL) {
             localAmbient.syncSettings();
+        } else if (key === PREF_SEASON_BACKDROP) {
+            syncLocalAmbient();
         } else if (key === PREF_BGM_PLAYLIST) {
             const list = getBgmPlaylist();
             if (!list.includes(currentTrackId) && list.length > 0) {
@@ -450,8 +452,12 @@ export function setupBackgroundMusic() {
     const unlockAmbient = () => localAmbient.unlock();
     document.addEventListener("pointerdown", unlockAmbient, { capture: true, once: true });
     document.addEventListener("keydown", unlockAmbient, { capture: true, once: true });
-    const { viewMode, month } = currentAmbientContext();
-    void localAmbient.setTrack(resolveAmbientKey(viewMode, month));
+    const syncLocalAmbient = () => {
+        const context = ambientContext(document);
+        void localAmbient.setTrack(resolveAmbientKey(context.viewMode, context.month, context));
+    };
+    window.addEventListener("buildingStory:dayAdvanced", syncLocalAmbient);
+    syncLocalAmbient();
 }
 
 const COMPANY_SOUNDS = { tick: ["deal-paper", 0.45], warn: ["deal-loss", 0.45], stamp: ["stamp-seal", 0.85] };

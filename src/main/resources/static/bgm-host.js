@@ -11,9 +11,10 @@ import {
     isBgmShuffle,
     getBgmVolume,
     getBgmPlaylist,
+    ambientContext,
     resolveAmbientKey
-} from "./bgm-tracks.js?v=4";
-import { createAmbientPlayer } from "./ambient-player.js?v=1";
+} from "./bgm-tracks.js?v=5";
+import { createAmbientPlayer } from "./ambient-player.js?v=2";
 
 /*
  * 무중단 배경음악(BGM)·현장 소리 + 더블 버퍼링(깜빡임 없는) 프레임 스왑 호스트 (/play 외곽 쉘 전용).
@@ -86,12 +87,9 @@ function syncSoundFromFrame(frame) {
     try {
         const page = frame?.contentDocument;
         setSceneDuck(Boolean(page?.documentElement.hasAttribute("data-scene-duck")));
-        const body = page?.body;
-        if (!body) return;
-        const viewMode = body.dataset.viewMode || "";
-        const month = Number(body.dataset.gameMonth || 0);
-        if (!viewMode) return;
-        void ambient.setTrack(resolveAmbientKey(viewMode, month));
+        const context = ambientContext(page);
+        if (!context.viewMode) return;
+        void ambient.setTrack(resolveAmbientKey(context.viewMode, context.month, context));
     } catch {}
 }
 
@@ -378,7 +376,7 @@ window.addEventListener("message", (event) => {
             ambient.syncSettings();
         }
     } else if (data.type === "buildingStory:ambientContext" && event.source === activeFrame.contentWindow) {
-        void ambient.setTrack(resolveAmbientKey(data.viewMode, data.month));
+        void ambient.setTrack(resolveAmbientKey(data.viewMode, data.month, data));
     } else if (data.type === "buildingStory:sceneDuck" && event.source === activeFrame.contentWindow) {
         setSceneDuck(Boolean(data.ducked));
     } else if (data.type === "buildingStory:bgmPlayTrack" && data.trackId) {

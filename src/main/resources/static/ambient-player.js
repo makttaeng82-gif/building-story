@@ -4,7 +4,7 @@ import {
     SCENE_DUCK_FACTOR,
     isAmbientEnabled,
     getSavedSoundVolume
-} from "./bgm-tracks.js?v=4";
+} from "./bgm-tracks.js?v=5";
 
 /*
  * 무이음 현장 소리(Ambient) 재생기.

@@ -5,16 +5,16 @@ import { refreshStockPrices } from "./stock-price-refresh.js?v=5";
 import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-v2";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
-import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v5";
-import { setupHelpModal } from "./help-modal.js?v=premium-v11";
+import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v6";
+import { setupHelpModal } from "./help-modal.js?v=premium-v12";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v4";
-import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=15";
-import { showRentDay } from "./rent-day.js?v=2";
+import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=16";
+import { showRentDay } from "./rent-day.js?v=3";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
 import { showCityLights } from "./city-lights.js?v=1";
-import { setupScreenPet } from "./screen-pet.js?v=18";
+import { setupScreenPet } from "./screen-pet.js?v=19";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
-import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=13";
+import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v4";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=3";
@@ -4176,6 +4176,7 @@ async function applySoftTick(result) {
     // 날짜와 시세를 갱신해도 주문 폼은 교체하지 않는다.
     if (result.elapsedDays != null) {
         document.body.dataset.elapsedDays = String(result.elapsedDays);
+        window.dispatchEvent(new CustomEvent("buildingStory:dayAdvanced", { detail: { elapsedDays: result.elapsedDays } }));
     }
     const dateText = document.querySelector(".date-card strong");
     if (dateText && result.dateText) {

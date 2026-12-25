@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -24,13 +26,16 @@ public class StockMarketNewsService {
     private final Random random = new Random();
     private final StockMarketNewsCatalog catalog;
     private final StockNewsArticleRepository articleRepository;
+    private final ListedCompanyFinancialService financialService;
 
     public StockMarketNewsService(
             StockMarketNewsCatalog catalog,
-            StockNewsArticleRepository articleRepository
+            StockNewsArticleRepository articleRepository,
+            ListedCompanyFinancialService financialService
     ) {
         this.catalog = catalog;
         this.articleRepository = articleRepository;
+        this.financialService = financialService;
     }
 
     /** 이번 봉에 반영한 기사 효과를 비운다. */
@@ -75,12 +80,31 @@ public class StockMarketNewsService {
 
     private StockNewsArticle publish(Player player, StockMarketNewsDefinition definition, int variantIndex) {
         int resolutionDelay = 5 * random.nextInt(1, 4);
-        return articleRepository.save(new StockNewsArticle(
+        StockNewsArticle article = articleRepository.save(new StockNewsArticle(
                 player,
                 definition,
                 definition.variants().get(variantIndex),
                 player.getElapsedDays() + resolutionDelay
         ));
+        if (definition.certainty() == StockNewsCertainty.CONFIRMED) {
+            applyToCompanies(player, definition, article);
+        } else {
+            financialService.interestChangeText(player, definition.key())
+                    .ifPresent(change -> article.showFacts(StockNewsArticleView.Fact.line("결정되면", "분기 이자율 " + change)));
+        }
+        return article;
+    }
+
+    private void applyToCompanies(Player player, StockMarketNewsDefinition definition, StockNewsArticle article) {
+        financialService.applyMarketNews(player, definition.key())
+                .ifPresent(change -> article.showFacts(StockNewsArticleView.Fact.line("분기 이자율", change)));
+    }
+
+    /** 이번 봉의 시장 소식이 대형주나 고배당주를 더 크게 움직이는 소식이면 그 기준을 알려준다. */
+    @Transactional(readOnly = true)
+    public Optional<NewsDifferencePolicy.PriceBasis> unevenPriceBasis(Player player) {
+        return activeArticles(player).stream().map(article -> NewsDifferencePolicy.priceBasis(article.getEventKey()))
+                .filter(Objects::nonNull).findFirst();
     }
 
     private boolean allowed(
@@ -122,8 +146,11 @@ public class StockMarketNewsService {
                 continue;
             }
             boolean confirmed = random.nextInt(100) < definition.confirmationChancePercent();
-            articleRepository.save(StockNewsArticle.followUp(player, article, confirmed,
+            StockNewsArticle followUp = articleRepository.save(StockNewsArticle.followUp(player, article, confirmed,
                     definition.fullImpactBasisPoints()));
+            if (confirmed) {
+                applyToCompanies(player, definition, followUp);
+            }
             article.markResolved();
         }
     }
@@ -134,7 +161,8 @@ public class StockMarketNewsService {
                         player,
                         Math.max(0, player.getElapsedDays() - EVENT_COOLDOWN_DAYS)
                 ).stream()
-                .filter(article -> article.getCategory() == StockNewsCategory.MARKET)
+                .filter(article -> article.getCategory() == StockNewsCategory.MARKET
+                        && !EarningsDigestService.FAMILY.equals(article.getEventFamily()))
                 .toList();
     }
 

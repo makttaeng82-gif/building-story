@@ -84,6 +84,14 @@ public class StockNewsArticle {
     @Column(length = 32)
     private StockCompanyNewsOutcome companyOutcome;
     private Boolean readByPlayer = false;
+    // 기사 맨 위의 요약표. 한 줄에 항목 하나이고 이름과 값은 탭으로 나눈다.
+    @Column(length = 1000)
+    private String summaryFacts;
+    // 본문에 실은 근거. 결론 기사에서 어느 것이 맞았는지 알려줄 때 쓴다.
+    @Column(length = 1000)
+    private String evidencePoints;
+    // 기사를 낼 때 정해 둔 결과. 화면에는 내보내지 않는다.
+    private Boolean plannedToHappen;
 
     protected StockNewsArticle() {
     }
@@ -363,6 +371,33 @@ public class StockNewsArticle {
     }
 
     public StockCompanyNewsOutcome getCompanyOutcome() { return companyOutcome; }
+
+    /** 결론이 나지 않은 기사에 회사 입장, 엇갈리는 근거, 요약표와 숨겨 둔 결과를 붙인다. */
+    public void attachEvidence(String stance, String clueText, String facts, String points, boolean willHappen) {
+        firstParagraph = firstParagraph + " " + stance;
+        secondParagraph = clueText;
+        summaryFacts = facts;
+        evidencePoints = points;
+        plannedToHappen = willHappen;
+    }
+
+    /** 결론 기사의 제목과 첫 문장을 사건에 맞는 말로 바꾼다. */
+    public void retell(String newTitle, String newLead) {
+        title = newTitle;
+        firstParagraph = newLead;
+    }
+
+    public void showFacts(String facts) { summaryFacts = facts; }
+
+    public void addClosingLine(String text) {
+        secondParagraph = secondParagraph == null || secondParagraph.isBlank() ? text : secondParagraph + " " + text;
+    }
+
+    public void concludeOn(int elapsedDay) { resolutionElapsedDays = elapsedDay; }
+
+    public String getSummaryFacts() { return summaryFacts; }
+    public String getEvidencePoints() { return evidencePoints; }
+    public Boolean getPlannedToHappen() { return plannedToHappen; }
 
     public void recordAppliedCompanyEffect(com.game.buildingstory.service.ListedCompanyFinancialService.AppliedCompanyNews applied) {
         if (applied == null) return;

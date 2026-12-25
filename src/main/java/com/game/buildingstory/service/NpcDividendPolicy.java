@@ -31,7 +31,7 @@ final class NpcDividendPolicy {
     static long projectedPerShare(ListedCompany company) {
         long expectedRevenue = company.getExpectedRevenue();
         long expectedProfit = company.getExpectedNetIncome();
-        long interest = scale(company.getDebt(), ListedCompanyFinancialService.QUARTERLY_INTEREST_BASIS_POINTS);
+        long interest = scale(company.getDebt(), company.getInterestBasisPoints());
         long reserve = operatingReserve(expectedRevenue - scale(expectedRevenue, company.getGrossMarginBasisPoints()),
                 scale(expectedRevenue, company.getOperatingExpenseBasisPoints()), interest);
         long projectedCash = company.getCash() + expectedProfit

@@ -416,6 +416,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const summary = document.createElement("dl");
             summary.className = "stock-news-impact";
             [
+                ...(story.facts ?? []).map((fact) => [fact.label, fact.value]),
                 ["확인 상태", story.resultText],
                 ["결론 예정", story.pendingText],
                 ["주가 반영", story.priceWindowText],

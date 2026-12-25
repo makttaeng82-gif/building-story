@@ -29,14 +29,20 @@ public class StockNewsFeedService {
                 .toList();
     }
 
+    /** 가장 최근 분기의 "실적 한눈에". 첫 결산 전에는 비어 있다. */
+    public Optional<StockNewsArticleView> latestDigest(Player player) {
+        return articleRepository.findFirstByPlayerAndEventFamilyOrderByIdDesc(player, EarningsDigestService.FAMILY)
+                .map(article -> view(player, article));
+    }
+
     public Optional<StockNewsArticleView> article(Player player, long articleId) {
         return articleRepository.findByIdAndPlayer(articleId, player).map(article -> view(player, article));
     }
 
     /** 시장 요약에 보여줄 가장 최근의 시장·업종 소식. */
     public String latestIssue(Player player) {
-        return articleRepository.findFirstByPlayerAndCategoryInAndEventFamilyNotAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
-                        player, List.of(StockNewsCategory.MARKET, StockNewsCategory.INDUSTRY), EconomicIndicators.FAMILY,
+        return articleRepository.findFirstByPlayerAndCategoryInAndEventFamilyNotInAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
+                        player, List.of(StockNewsCategory.MARKET, StockNewsCategory.INDUSTRY), List.of(EconomicIndicators.FAMILY, EarningsDigestService.FAMILY),
                         player.getElapsedDays() - RECENT_NEWS_DAYS)
                 .map(StockNewsArticle::getTitle)
                 .orElse("없음");
@@ -90,7 +96,8 @@ public class StockNewsFeedService {
                 pendingText,
                 !pendingText.isEmpty() || age <= RECENT_NEWS_DAYS,
                 article.getStockKey(),
-                article.getIndustry()
+                article.getIndustry(),
+                StockNewsArticleView.Fact.parse(article.getSummaryFacts())
         );
     }
 
@@ -126,9 +133,13 @@ public class StockNewsFeedService {
     }
 
     private String marketFinancialText(StockNewsArticle article) {
+        if (EarningsDigestService.FAMILY.equals(article.getEventFamily())) return "";
+        if (NewsDifferencePolicy.interestChange(article.getEventKey().replace(":confirmed", "")) != 0) {
+            return article.getSummaryFacts() == null ? "" : "다음 결산부터 이자 비용에 반영";
+        }
         return EconomicIndicators.FAMILY.equals(article.getEventFamily()) || "경기국면".equals(article.getEventFamily())
                 ? "지난 분기 집계 · 이미 결산에 반영"
-                : "시장 심리 반영 · 세율·이자·분기 재무 직접 변경 없음";
+                : "시장 심리 반영";
     }
     private String financialEffectText(StockNewsArticle article) {
         if (article.getIndustryCostPeriod() != null) return industryCostText(article);

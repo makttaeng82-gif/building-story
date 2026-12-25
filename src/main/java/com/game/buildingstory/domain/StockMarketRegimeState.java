@@ -27,6 +27,8 @@ public class StockMarketRegimeState {
     private Integer quarterNeutralUpdates;
     private Integer quarterRecessionUpdates;
     private String indicatorText;
+    // 상장기업이 빚에 내는 분기 이자율. 금리 소식이 바꾼다.
+    private Integer interestBasisPoints;
 
     protected StockMarketRegimeState() {
     }
@@ -52,6 +54,8 @@ public class StockMarketRegimeState {
 
     public String getIndicatorText() { return indicatorText == null ? "다음 분기 발표" : indicatorText; }
     public void recordIndicators(String text) { indicatorText = text; }
+    public int getInterestBasisPoints() { return interestBasisPoints == null ? 100 : interestBasisPoints; }
+    public void changeInterest(int basisPoints) { interestBasisPoints = basisPoints; }
 
     /** 현재 가격 갱신에 실제 사용된 경기 국면을 분기 노출 횟수에 누적한다. */
     public void recordQuarterExposure() {

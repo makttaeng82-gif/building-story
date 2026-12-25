@@ -61,6 +61,19 @@ public class StockMarketRegimeService {
         ensureInitialized(player).recordIndicators(text);
     }
 
+    /** 상장기업의 분기 이자율(0.01% 단위). */
+    @Transactional(readOnly = true)
+    public int interestBasisPoints(Player player) {
+        return repository.findByPlayer(player).map(StockMarketRegimeState::getInterestBasisPoints)
+                .orElse(ListedCompanyFinancialService.QUARTERLY_INTEREST_BASIS_POINTS);
+    }
+
+    public int changeInterest(Player player, int change) {
+        StockMarketRegimeState state = ensureInitialized(player);
+        state.changeInterest(NewsDifferencePolicy.changedInterest(state.getInterestBasisPoints(), change));
+        return state.getInterestBasisPoints();
+    }
+
     @Transactional(readOnly = true)
     public String indicatorText(Player player) {
         return repository.findByPlayer(player).map(StockMarketRegimeState::getIndicatorText).orElse("다음 분기 발표");

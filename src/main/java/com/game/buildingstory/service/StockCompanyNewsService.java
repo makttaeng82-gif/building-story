@@ -14,6 +14,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
@@ -48,6 +49,7 @@ public class StockCompanyNewsService {
     private final StockUniverseService stockUniverseService;
     private final ListedCompanyRepository listedCompanyRepository;
     private final StockCompanyOverviewCatalog overviewCatalog;
+    private final CompanyStandingService standingService;
 
     @Autowired
     public StockCompanyNewsService(
@@ -56,10 +58,11 @@ public class StockCompanyNewsService {
             ListedCompanyFinancialService financialService,
             StockUniverseService stockUniverseService,
             ListedCompanyRepository listedCompanyRepository,
-            StockCompanyOverviewCatalog overviewCatalog
+            StockCompanyOverviewCatalog overviewCatalog,
+            CompanyStandingService standingService
     ) {
         this(catalog, articleRepository, financialService, stockUniverseService,
-                listedCompanyRepository, overviewCatalog, new Random());
+                listedCompanyRepository, overviewCatalog, standingService, new Random());
     }
 
     StockCompanyNewsService(
@@ -69,6 +72,7 @@ public class StockCompanyNewsService {
             StockUniverseService stockUniverseService,
             ListedCompanyRepository listedCompanyRepository,
             StockCompanyOverviewCatalog overviewCatalog,
+            CompanyStandingService standingService,
             Random random
     ) {
         this.catalog = catalog;
@@ -77,6 +81,7 @@ public class StockCompanyNewsService {
         this.stockUniverseService = stockUniverseService;
         this.listedCompanyRepository = listedCompanyRepository;
         this.overviewCatalog = overviewCatalog;
+        this.standingService = standingService;
         this.random = random;
     }
 
@@ -134,23 +139,42 @@ public class StockCompanyNewsService {
     public StockNewsArticle publishSpecial(Player player, StockCompanyNewsDefinition definition) {
         StockNewsArticle article = publish(player, definition, random.nextInt(definition.variants().size()));
         article.markSpecial();
-        // 큰 사건 뒤의 방향은 정해져 있지 않다. 사건 방향대로 이어지거나 반대로 꺾인다.
+        // 큰 사건 뒤의 방향은 사건이 아니라 회사 사정에 달려 있다.
+        int upturnPercent = CompanyStandingService.upturnPercent(standingService.standings(player), definition.stockKey());
         listedCompanyRepository.findByPlayerAndStockKey(player, definition.stockKey())
-                .ifPresent(company -> company.startMomentum(random.nextBoolean() ? 1 : -1));
+                .ifPresent(company -> company.startMomentum(random.nextInt(100) < upturnPercent ? 1 : -1));
         return article;
     }
 
     /** 이어지는 사건의 결론. 앞 기사가 이미 움직인 만큼은 뺀다. */
-    public void settleChain(Player player, StockCompanyNewsDefinition opening, StockNewsArticle conclusion) {
+    public void settleChain(Player player, StockCompanyNewsDefinition opening, StockNewsArticle conclusion, boolean happened) {
         articleRepository.findFirstByPlayerAndEventKeyOrderByIdDesc(player, opening.key()).ifPresent(original -> {
             conclusion.settleAgainst(original);
             original.markResolved();
+            reviewEvidence(original, conclusion, happened);
         });
+    }
+
+    /** 이어지는 사건의 첫 기사를 낼 때 정해 둔 결과. 이전 버전에서 낸 기사는 비어 있다. */
+    public Optional<Boolean> plannedConclusion(Player player, StockCompanyNewsDefinition opening) {
+        return articleRepository.findFirstByPlayerAndEventKeyOrderByIdDesc(player, opening.key())
+                .map(StockNewsArticle::getPlannedToHappen);
+    }
+
+    private void reviewEvidence(StockNewsArticle original, StockNewsArticle conclusion, boolean happened) {
+        if (original.getEvidencePoints() != null) {
+            conclusion.addClosingLine(CompanyNewsEvidence.review(original.getEvidencePoints(), happened));
+        }
     }
 
     /** 사건 체인 단계를 발행한다. 가격·재무 효과는 일반 기사와 같은 경로를 탄다. */
     public StockNewsArticle publishChainStage(Player player, StockCompanyNewsDefinition definition) {
         return publish(player, definition, random.nextInt(definition.variants().size()));
+    }
+
+    /** 이어지는 사건의 첫 기사. 화면의 결론 예정일이 다음 단계 날짜와 같아야 한다. */
+    public void openChain(Player player, StockCompanyNewsDefinition definition, int conclusionDay) {
+        publishChainStage(player, definition).concludeOn(conclusionDay);
     }
 
     public void resolveOwnerRiskChain(Player player, StockCompanyNewsDefinition opening, StockCompanyNewsDefinition confirmation) {
@@ -218,6 +242,10 @@ public class StockCompanyNewsService {
                 definition.variants().get(variantIndex),
                 player.getElapsedDays() + resolutionDelay
         ));
+        if (CompanyNewsEvidence.covers(definition)) {
+            var brief = CompanyNewsEvidence.prepare(definition, standingService.standings(player), random);
+            article.attachEvidence(brief.stance(), brief.clueText(), brief.facts(), brief.points(), brief.willHappen());
+        }
         if (definition.certainty().financialEffectImmediate()) {
             article.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), definition.financialEffect()));
         }
@@ -275,7 +303,7 @@ public class StockCompanyNewsService {
                 article.markResolved();
                 continue;
             }
-            int roll = random.nextInt(100);
+            int roll = conclusionRoll(article, definition.confirmationChancePercent());
             var outcome = StockCompanyNewsOutcome.resolve(definition.family(), roll, definition.confirmationChancePercent());
             boolean confirmed = roll < definition.confirmationChancePercent();
             if (outcome != null) {
@@ -283,6 +311,7 @@ public class StockCompanyNewsService {
                 var followUp = StockNewsArticle.companyOutcomeFollowUp(player, article, outcome,
                         definition.fullImpactBasisPoints() * outcome.fullImpactSharePercent() / 100
                                 - article.getPriceImpactBasisPoints());
+                reviewEvidence(article, followUp, confirmed);
                 if (!StockCompanyFinancialEffect.NONE.equals(outcome.financialEffect())) {
                     followUp.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), outcome.financialEffect()));
                 }
@@ -292,6 +321,9 @@ public class StockCompanyNewsService {
             } else {
                 var followUp = StockNewsArticle.followUp(player, article, confirmed,
                         definition.fullImpactBasisPoints());
+                CompanyNewsEvidence.closing(definition, confirmed)
+                        .ifPresent(closing -> followUp.retell(definition.companyName() + ", " + closing.title(), closing.lead()));
+                reviewEvidence(article, followUp, confirmed);
                 if (confirmed) {
                     followUp.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), definition.financialEffect()));
                 }
@@ -299,6 +331,12 @@ public class StockCompanyNewsService {
             }
             article.markResolved();
         }
+    }
+
+    /** 사실로 정해 둔 기사는 사실인 결과들 가운데서, 아니면 아닌 쪽에서 고른다. */
+    private int conclusionRoll(StockNewsArticle article, int confirmationChance) {
+        Boolean planned = article.getPlannedToHappen();
+        return planned == null ? random.nextInt(100) : planned ? random.nextInt(confirmationChance) : confirmationChance;
     }
 
     private void resolveConfirmedOwnerRisk(Player player, StockNewsArticle article, StockCompanyNewsDefinition definition) {
@@ -322,6 +360,7 @@ public class StockCompanyNewsService {
         }
         var followUp = StockNewsArticle.confirmedCompanyFollowUp(player, article, priceImpact,
                 effect.revenueImpactBasisPoints(), title, officialAnnouncement, "회사는 재발 방지 대책을 마련하겠다고 밝혔다.");
+        reviewEvidence(article, followUp, true);
         if (severe) followUp.markSpecial();
         followUp.recordAppliedCompanyEffect(financialService.applyCompanyNews(player, definition.stockKey(), effect));
         articleRepository.save(followUp);

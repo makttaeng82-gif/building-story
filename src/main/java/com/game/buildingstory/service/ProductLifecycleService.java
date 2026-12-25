@@ -6,8 +6,11 @@ import com.game.buildingstory.repo.PlayerProductStateRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.stream.Collectors;
 
 /**
  * NPC 기업 제품의 수명주기와 후속 제품 출시를 관리한다.
@@ -120,7 +123,31 @@ public class ProductLifecycleService {
 
     public int growthAdjustmentBasisPoints(Player player, String stockKey) {
         ensureInitialized(player, stockKey);
-        List<PlayerProductState> active = repository.findByPlayerAndStockKeyAndActiveTrueOrderById(player, stockKey);
+        return growthAdjustment(repository.findByPlayerAndStockKeyAndActiveTrueOrderById(player, stockKey));
+    }
+
+    /** 회사별 제품 성장세. 아직 제품 기록이 없는 회사는 빠진다. */
+    @Transactional(readOnly = true)
+    public Map<String, Integer> growthAdjustments(Player player) {
+        Map<String, Integer> adjustments = new HashMap<>();
+        activeByStock(player).forEach((key, active) -> adjustments.put(key, growthAdjustment(active)));
+        return adjustments;
+    }
+
+    /** 회사별로 매출이 가장 큰 제품의 비중(%). 기업 정보에 나오는 값과 같다. */
+    @Transactional(readOnly = true)
+    public Map<String, Double> mainProductSharePercents(Player player) {
+        Map<String, Double> shares = new HashMap<>();
+        activeByStock(player).forEach((key, active) -> shares.put(key,
+                (double) Math.round(active.stream().mapToInt(PlayerProductState::getShareBasisPoints).max().orElse(0) / 100f)));
+        return shares;
+    }
+
+    private Map<String, List<PlayerProductState>> activeByStock(Player player) {
+        return repository.findByPlayerAndActiveTrue(player).stream().collect(Collectors.groupingBy(PlayerProductState::getStockKey));
+    }
+
+    private static int growthAdjustment(List<PlayerProductState> active) {
         int totalShare = active.stream().mapToInt(PlayerProductState::getShareBasisPoints).sum();
         if (totalShare <= 0) {
             return 0;

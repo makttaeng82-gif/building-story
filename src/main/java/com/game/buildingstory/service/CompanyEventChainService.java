@@ -80,16 +80,18 @@ public class CompanyEventChainService {
             CompanyEventChainCatalog.ChainType type =
                     CompanyEventChainCatalog.ChainType.valueOf(chain.getChainType());
             int nextStage = chain.getStage() + 1;
-            if (nextStage == 2 && random.nextInt(100) >= type.confirmationChancePercent()) {
-                newsService.settleChain(player, catalog.definition(spec, type, 1, true),
-                        newsService.publishChainStage(player, catalog.cancelledDefinition(spec, type)));
+            var opening = catalog.definition(spec, type, 1, true);
+            if (nextStage == 2 && !newsService.plannedConclusion(player, opening)
+                    .orElseGet(() -> random.nextInt(100) < type.confirmationChancePercent())) {
+                newsService.settleChain(player, opening,
+                        newsService.publishChainStage(player, catalog.cancelledDefinition(spec, type)), false);
                 chain.close();
                 continue;
             }
             if (nextStage == 2 && type == CompanyEventChainCatalog.ChainType.OPERATIONS
                     && random.nextInt(100) < CompanyEventChainCatalog.DISASTER_AFTER_INSPECTION_CHANCE_PERCENT) {
-                newsService.settleChain(player, catalog.definition(spec, type, 1, true), newsService.publishSpecial(player,
-                        specialCatalog.definition(spec, CompanySpecialEventCatalog.SpecialType.DISASTER, random)));
+                newsService.settleChain(player, opening, newsService.publishSpecial(player,
+                        specialCatalog.definition(spec, CompanySpecialEventCatalog.SpecialType.DISASTER, random)), true);
                 chain.close();
                 continue;
             }
@@ -97,11 +99,11 @@ public class CompanyEventChainService {
             CompanyEventChainCatalog.Stage stage = catalog.stage(type, nextStage, positive);
             var definition = catalog.definition(spec, type, nextStage, positive);
             if (type == CompanyEventChainCatalog.ChainType.OWNER && nextStage == 2) {
-                newsService.resolveOwnerRiskChain(player, catalog.definition(spec, type, 1, true), definition);
+                newsService.resolveOwnerRiskChain(player, opening, definition);
             } else {
                 StockNewsArticle article = newsService.publishChainStage(player, definition);
                 if (nextStage == 2) {
-                    newsService.settleChain(player, catalog.definition(spec, type, 1, true), article);
+                    newsService.settleChain(player, opening, article, true);
                 }
             }
             chain.advance(nextStage, player.getElapsedDays() + stage.delayDays());
@@ -158,7 +160,7 @@ public class CompanyEventChainService {
 
     private CompanyEventChain create(Player player, StockSpec spec, CompanyEventChainCatalog.ChainType type) {
         CompanyEventChainCatalog.Stage first = catalog.stage(type, 1, true);
-        newsService.publishChainStage(player, catalog.definition(spec, type, 1, true));
+        newsService.openChain(player, catalog.definition(spec, type, 1, true), player.getElapsedDays() + first.delayDays());
         return chainRepository.save(new CompanyEventChain(
                 player, spec.key(), type.name(), player.getElapsedDays() + first.delayDays(), player.getElapsedDays()));
     }

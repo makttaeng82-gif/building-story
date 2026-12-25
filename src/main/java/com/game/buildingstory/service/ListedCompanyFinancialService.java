@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -44,6 +45,8 @@ public class ListedCompanyFinancialService {
     private final NpcCompanyListingRepository npcListingRepository;
     private final CompanyActivityService companyActivityService;
     private final ProductLifecycleService productLifecycleService;
+    private final CompanyStandingService standingService;
+    private final Random random = new Random();
     private boolean oneTimeEarningsShockEnabled = true;
 
     public ListedCompanyFinancialService(
@@ -59,7 +62,8 @@ public class ListedCompanyFinancialService {
             StockNewsArticleRepository newsRepository,
             NpcCompanyListingRepository npcListingRepository,
             CompanyActivityService companyActivityService,
-            ProductLifecycleService productLifecycleService
+            ProductLifecycleService productLifecycleService,
+            CompanyStandingService standingService
     ) {
         this.listedCompanyService = listedCompanyService;
         this.listedCompanyRepository = listedCompanyRepository;
@@ -74,6 +78,7 @@ public class ListedCompanyFinancialService {
         this.npcListingRepository = npcListingRepository;
         this.companyActivityService = companyActivityService;
         this.productLifecycleService = productLifecycleService;
+        this.standingService = standingService;
     }
 
     /**
@@ -146,6 +151,56 @@ public class ListedCompanyFinancialService {
                 company.getCash() - previousCash, company.getDebt() - previousDebt);
     }
 
+    /**
+     * 확정된 시장 소식을 회사 재무에 잇는다. 실적 전망은 고치지 않아서 차이는 다음 실적 발표에서 드러난다.
+     * 금리가 바뀌면 기사에 적을 이자율 변화를 돌려준다.
+     */
+    public Optional<String> applyMarketNews(Player player, String eventKey) {
+        List<ListedCompany> companies = listedCompanyRepository.findByPlayer(player);
+        for (ListedCompany company : companies) {
+            stockCatalog.find(company.getStockKey()).ifPresent(stock ->
+                    favor(company, NewsDifferencePolicy.industrySide(eventKey, stock.industry())));
+        }
+        Optional<String> change = interestChangeText(player, eventKey);
+        change.ifPresent(text -> {
+            int after = marketRegimeService.changeInterest(player, NewsDifferencePolicy.interestChange(eventKey));
+            companies.forEach(company -> company.changeInterest(after));
+        });
+        return change;
+    }
+
+    /** 이 소식이 확정되면 상장기업의 분기 이자율이 어떻게 바뀌는지 보여준다. 금리 소식이 아니면 비어 있다. */
+    @Transactional(readOnly = true)
+    public Optional<String> interestChangeText(Player player, String eventKey) {
+        int change = NewsDifferencePolicy.interestChange(eventKey);
+        if (change == 0) {
+            return Optional.empty();
+        }
+        int before = marketRegimeService.interestBasisPoints(player);
+        int after = NewsDifferencePolicy.changedInterest(before, change);
+        return Optional.of(before == after ? String.format(Locale.ROOT, "%.2f%% 유지", before / 100.0)
+                : String.format(Locale.ROOT, "%.2f%% → %.2f%%", before / 100.0, after / 100.0));
+    }
+
+    /** 확정된 업종 소식을 같은 업종 회사들이 얼마나 잘 견디는지 나눈다. */
+    public void applyIndustryDifference(Player player, StockIndustryNewsDefinition definition) {
+        List<ListedCompany> companies = listedCompanyRepository.findByPlayer(player).stream()
+                .filter(company -> stockCatalog.find(company.getStockKey())
+                        .filter(stock -> stock.industry().equals(definition.industry())).isPresent())
+                .toList();
+        CompanyStandings standings = standingService.standings(player)
+                .among(companies.stream().map(ListedCompany::getStockKey).toList());
+        CompanyMetric metric = NewsDifferencePolicy.industryMetric(definition);
+        companies.forEach(company -> favor(company,
+                NewsDifferencePolicy.industrySideSign(definition) * standings.side(metric, company.getStockKey())));
+    }
+
+    private void favor(ListedCompany company, int side) {
+        if (side != 0 && company.isFinancialInitialized()) {
+            company.registerCompanyOperatingImpact(0, -side * NewsDifferencePolicy.OPERATING_EXPENSE_BASIS_POINTS);
+        }
+    }
+
     public record AppliedCompanyNews(StockCompanyFinancialEffect effect, long cashChange, long debtChange) {}
 
     void refreshIndustryCostForecast(Player player, String industry) {
@@ -208,13 +263,17 @@ public class ListedCompanyFinancialService {
                     .forEach(listing -> listingDays.put(listing.getStockKey(), listing.getListedElapsedDay()));
         }
         int settledCount = 0;
+        CompanyStandings standings = standingService.standings(player);
+        int interest = marketRegimeService.interestBasisPoints(player);
         for (ListedCompany company : companiesToSettle) {
             String industry = stockCatalog.find(company.getStockKey()).orElseThrow().industry();
+            company.changeInterest(interest);
             StockMarketRegimeFinancialPolicy.FinancialImpact regimeImpact =
                     marketRegimeFinancialPolicy.impact(regimeExposure, industry);
             settleCompany(player, company, fiscalPeriodIndex, regimeImpact,
                     settledCosts.getOrDefault(industry, IndustryCosts.NONE), nextCosts.getOrDefault(industry, IndustryCosts.NONE),
-                    listingDays.get(company.getStockKey()));
+                    listingDays.get(company.getStockKey()),
+                    CompanyStandingService.upturnPercent(standings, company.getStockKey()));
             settledCount++;
         }
         return settledCount;
@@ -303,13 +362,13 @@ public class ListedCompanyFinancialService {
             StockMarketRegimeFinancialPolicy.FinancialImpact regimeImpact,
             IndustryCosts costs,
             IndustryCosts nextCosts,
-            Integer listingDayForPolicyReview
+            Integer listingDayForPolicyReview,
+            int upturnPercent
     ) {
         ListedCompanyFinancialProfile profile = financialCatalog.require(company.getStockKey());
         int productGrowth = productLifecycleService.growthAdjustmentBasisPoints(player, company.getStockKey());
         int annualGrowth = company.getAnnualGrowthBasisPoints() + productGrowth
                 + CompanyMomentumPolicy.annualGrowthBasisPoints(company.getMomentum());
-        Random random = new Random(financialSeed(player, company, fiscalPeriodIndex));
         int noise = random.nextInt(-profile.quarterlyNoiseBasisPoints(), profile.quarterlyNoiseBasisPoints() + 1);
         int industryImpact = company.consumeIndustryRevenueImpactBasisPoints();
         int companyRevenueImpact = company.consumeCompanyRevenueImpactBasisPoints();
@@ -333,7 +392,7 @@ public class ListedCompanyFinancialService {
         long operatingCostAdjustment = scale(revenue, Math.max(-operatingRate, costs.operatingCostBasisPoints()));
         long operatingExpenses = scale(revenue, operatingRate) + operatingCostAdjustment;
         long operatingProfit = grossProfit - operatingExpenses;
-        long interestExpense = scale(company.getDebt(), QUARTERLY_INTEREST_BASIS_POINTS);
+        long interestExpense = scale(company.getDebt(), company.getInterestBasisPoints());
         long pretaxIncome = operatingProfit - interestExpense;
         long taxExpense = pretaxIncome > 0 ? scale(pretaxIncome, CORPORATE_TAX_BASIS_POINTS) : 0;
         long netIncome = pretaxIncome - taxExpense;
@@ -432,7 +491,7 @@ public class ListedCompanyFinancialService {
         company.registerEarningsImpact(fiscalPeriodIndex, earningsSurpriseBasisPoints);
         company.passMomentumQuarter();
         company.startMomentum(CompanyMomentumPolicy.afterEarnings(company.getMomentum(), company.getMomentumQuarters(),
-                earningsSurpriseBasisPoints, productGrowth, random));
+                earningsSurpriseBasisPoints, productGrowth, upturnPercent, random));
         stockDividendService.payPersonalDividend(player, company, dividendPerShare);
         if (listingDayForPolicyReview != null && !company.isRebuilding()) {
             reviewDividendPolicy(player, company, report, profile.dividendPayoutBasisPoints(), listingDayForPolicyReview);
@@ -604,7 +663,7 @@ public class ListedCompanyFinancialService {
         long operatingExpenses = scale(revenue, operatingRate)
                 + scale(revenue, Math.max(-operatingRate, costs.operatingCostBasisPoints()));
         long operatingProfit = grossProfit - operatingExpenses;
-        long interestExpense = scale(debt, QUARTERLY_INTEREST_BASIS_POINTS);
+        long interestExpense = scale(debt, company.getInterestBasisPoints());
         long pretaxIncome = operatingProfit - interestExpense;
         long taxExpense = pretaxIncome > 0 ? scale(pretaxIncome, CORPORATE_TAX_BASIS_POINTS) : 0;
         return pretaxIncome - taxExpense;

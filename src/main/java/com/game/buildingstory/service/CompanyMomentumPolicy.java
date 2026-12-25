@@ -6,7 +6,8 @@ import java.util.random.RandomGenerator;
  * 회사의 기세(호황 1, 보통 0, 부진 -1)가 바뀌는 규칙과 그 효과를 정한다.
  *
  * <p>기세는 실적과 제품 같은 원인이 있을 때만 시작한다. 새 원인이 없으면 두 분기 이상, 길어도 네 분기 이어진다.
- * 원인의 방향이 기세의 방향을 정하지는 않는다. 좋은 소식 뒤에 늘 호황이 오면 소식만 보고 사는 것이 정답이 된다.</p>
+ * 원인의 방향이 기세의 방향을 정하지는 않는다. 좋은 소식 뒤에 늘 호황이 오면 소식만 보고 사는 것이 정답이 된다.
+ * 어느 쪽으로 갈지는 회사 사정(제품 성장세와 빚)이 조금 기울인다.</p>
  */
 final class CompanyMomentumPolicy {
     private static final int MIN_QUARTERS = 2;
@@ -18,14 +19,14 @@ final class CompanyMomentumPolicy {
     private CompanyMomentumPolicy() {
     }
 
-    /** 분기 실적이 나온 뒤의 기세. quarters는 지금 기세로 지낸 분기 수다. */
+    /** 분기 실적이 나온 뒤의 기세. quarters는 지금 기세로 지낸 분기 수, upturnPercent는 새 기세가 호황일 확률이다. */
     static int afterEarnings(int current, int quarters, int surpriseBasisPoints, int productGrowthBasisPoints,
-                             RandomGenerator random) {
+                             int upturnPercent, RandomGenerator random) {
         double cause = Math.max(-1.5, Math.min(1.5, surpriseBasisPoints / 700.0))
                 + productGrowthBasisPoints / 850.0 + random.nextGaussian() * 0.45;
         int next = current;
         if (Math.abs(cause) > 0.65) {
-            next = random.nextBoolean() ? 1 : -1;
+            next = random.nextInt(100) < upturnPercent ? 1 : -1;
         } else if (current != 0 && quarters >= MIN_QUARTERS && random.nextInt(100) >= KEEP_CHANCE_PERCENT) {
             next = 0;
         }

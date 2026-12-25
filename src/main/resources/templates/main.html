@@ -241,6 +241,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                 </div>
             </dl>
             <div class="stock-update-status">
+                <button th:replace="~{fragments/main-stock-panel :: digestButton}"></button>
                 <small th:text="'주가 갱신 ' + ${stockMarketStatus.nextUpdateDateText()} + ' · D-' + ${stockMarketStatus.daysUntilNextUpdate()} + ' · 실적 발표 D-' + ${stockMarketStatus.daysUntilEarnings()}">주가 갱신 D-5</small>
                 <i aria-hidden="true"><b th:style="'width:' + ${stockMarketStatus.progressPercent()} + '%'" style="width: 0"></b></i>
             </div>

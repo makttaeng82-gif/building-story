@@ -30,6 +30,7 @@ public record StockCompanyDetailView(
         String forecastNetIncomeText,
         String forecastComparisonText,
         StockDividendHistoryView dividendHistory,
-        CompanyDecisionView decisions
+        CompanyDecisionView decisions,
+        List<String> burdens
 ) {
 }

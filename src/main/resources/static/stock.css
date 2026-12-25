@@ -1291,7 +1291,7 @@ html[data-stock-theme="light"] .view-stocks {
 }
 
 .view-stocks .stock-news-detail .stock-news-impact div {
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: 96px minmax(0, 1fr);
     min-height: 32px;
     gap: 4px;
     padding: 6px 10px;

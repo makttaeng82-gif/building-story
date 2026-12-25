@@ -42,13 +42,9 @@ public class CompanySpecialEventCatalog {
     public StockCompanyNewsDefinition definition(StockSpec spec, SpecialType type, Random random) {
         Definition definition = definition(type);
         String fullTitle = spec.name() + ", " + definition.title();
-        List<StockCompanyNewsDefinition.StockNewsVariant> variants = List.of(
-                new StockCompanyNewsDefinition.StockNewsVariant(fullTitle, definition.lead(), definition.second()),
-                new StockCompanyNewsDefinition.StockNewsVariant("속보 · " + fullTitle, definition.lead(),
-                        definition.second() + " 회사는 추가 발표를 예고했다."),
-                new StockCompanyNewsDefinition.StockNewsVariant(fullTitle + " …", definition.lead(),
-                        definition.second() + " 후속 영향을 지켜봐야 한다는 의견도 나온다.")
-        );
+        var plain = new StockCompanyNewsDefinition.StockNewsVariant(fullTitle, definition.lead(), definition.second());
+        var breaking = new StockCompanyNewsDefinition.StockNewsVariant("속보 · " + fullTitle, definition.lead(), definition.second());
+        var variants = List.of(plain, breaking, plain);
         return new StockCompanyNewsDefinition(
                 spec.key() + "-special-" + type.name().toLowerCase(),
                 spec.key(), spec.name(), spec.industry(), "초대형",

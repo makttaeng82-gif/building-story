@@ -437,9 +437,27 @@ public class CompanyDecisionService {
                          String first, String second, int impactBasisPoints) {
         StockNewsArticle article = article(player, stock, "decision:" + decision.getId() + step, title, first, second,
                 impactBasisPoints);
+        if (":start".equals(step)) {
+            article.showFacts(decisionFacts(player, decision));
+        }
         if (!decision.isInFeed() && !isHeld(player, stock.key())) {
             article.keepOutOfFeed();
         }
+    }
+
+    /** 바뀐 숫자, 결과 예정일, 이 회사가 바로 앞에 내린 결정의 결과. */
+    private String decisionFacts(Player player, CompanyDecision decision) {
+        List<String> facts = new java.util.ArrayList<>();
+        if (!decision.getChanges().isEmpty()) {
+            facts.add(StockNewsArticleView.Fact.line("달라진 숫자", decision.getChanges()));
+        }
+        if (decision.isActive() && decision.getType() != CompanyDecisionType.REBUILD) {
+            facts.add(StockNewsArticleView.Fact.line("결과 예정", GameCalendar.dateText(decision.getDueDay()) + "쯤"));
+        }
+        decisionRepository.findTop4ByPlayerAndStockKeyOrderByAnnouncedDayDescIdDesc(player, decision.getStockKey()).stream()
+                .filter(past -> !past.isActive() && !past.getId().equals(decision.getId())).findFirst()
+                .ifPresent(past -> facts.add(StockNewsArticleView.Fact.line("지난 결정", past.getTitle() + " · " + past.getResult())));
+        return String.join("\n", facts);
     }
 
     private StockNewsArticle article(Player player, StockSpec stock, String eventKey, String title, String first,

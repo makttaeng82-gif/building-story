@@ -1,5 +1,6 @@
 package com.game.buildingstory.service.time;
 
+import com.game.buildingstory.service.EarningsDigestService;
 import com.game.buildingstory.service.ListedCompanyFinancialService;
 import com.game.buildingstory.service.StockService;
 import com.game.buildingstory.service.StockShareholderService;
@@ -12,12 +13,15 @@ public class DailyListedCompanyProcessor implements DailyGameProcessor {
     private final ListedCompanyFinancialService financialService;
     private final StockShareholderService shareholderService;
     private final StockService stockService;
+    private final EarningsDigestService earningsDigestService;
 
     public DailyListedCompanyProcessor(ListedCompanyFinancialService financialService,
-                                       StockShareholderService shareholderService, StockService stockService) {
+                                       StockShareholderService shareholderService, StockService stockService,
+                                       EarningsDigestService earningsDigestService) {
         this.financialService = financialService;
         this.shareholderService = shareholderService;
         this.stockService = stockService;
+        this.earningsDigestService = earningsDigestService;
     }
 
     @Override
@@ -31,6 +35,7 @@ public class DailyListedCompanyProcessor implements DailyGameProcessor {
                 || financialService.settlePreviousQuarterIfDue(context.player()) == 0) {
             return DailyProcessResult.continueWithoutNotice();
         }
+        earningsDigestService.publish(context.player());
         var meetings = shareholderService.openMeetingNames(context.player());
         if (meetings.isEmpty()) {
             return DailyProcessResult.continueWithoutNotice();

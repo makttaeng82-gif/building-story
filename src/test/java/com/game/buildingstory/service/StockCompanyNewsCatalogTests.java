@@ -23,7 +23,7 @@ class StockCompanyNewsCatalogTests {
         assertThat(original.getRemainingPriceRefreshes()).isEqualTo(1);
         var confirmed = StockNewsArticle.followUp(player, original, true, definition.fullImpactBasisPoints());
         var denied = StockNewsArticle.followUp(player, original, false, definition.fullImpactBasisPoints());
-        assertThat(original.getPriceImpactBasisPoints() + confirmed.getPriceImpactBasisPoints()).isEqualTo(-350);
+        assertThat(original.getPriceImpactBasisPoints() + confirmed.getPriceImpactBasisPoints()).isEqualTo(-600);
         assertThat(original.getPriceImpactBasisPoints() + denied.getPriceImpactBasisPoints()).isZero();
         assertThat(confirmed.getRemainingPriceRefreshes()).isEqualTo(1);
         assertThat(denied.getRemainingPriceRefreshes()).isEqualTo(1);

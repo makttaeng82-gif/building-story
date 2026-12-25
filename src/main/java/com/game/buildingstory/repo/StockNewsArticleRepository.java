@@ -29,8 +29,8 @@ public interface StockNewsArticleRepository extends JpaRepository<StockNewsArtic
 
     Optional<StockNewsArticle> findByIdAndPlayer(long id, Player player);
 
-    Optional<StockNewsArticle> findFirstByPlayerAndCategoryInAndEventFamilyNotAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
-            Player player, List<com.game.buildingstory.service.StockNewsCategory> categories, String excludedFamily,
+    Optional<StockNewsArticle> findFirstByPlayerAndCategoryInAndEventFamilyNotInAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(
+            Player player, List<com.game.buildingstory.service.StockNewsCategory> categories, List<String> excludedFamilies,
             int publishedElapsedDays);
 
     boolean existsByPlayerAndEventKey(Player player, String eventKey);
@@ -75,5 +75,7 @@ public interface StockNewsArticleRepository extends JpaRepository<StockNewsArtic
             """)
     void deleteExpired(@Param("player") Player player, @Param("ordinaryCutoff") int ordinaryCutoff,
                        @Param("costCutoff") int costCutoff);
+
+    Optional<StockNewsArticle> findFirstByPlayerAndEventFamilyOrderByIdDesc(Player player, String eventFamily);
 
 }

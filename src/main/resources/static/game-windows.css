@@ -372,9 +372,9 @@
 .view-stocks .stock-account-dialog .stock-exchange-panel { padding: 20px 26px 26px; border: 0; }
 .view-stocks .stock-account-dialog .stock-order-preview { padding: 0; border: 0; background: none; font-size: 13px; }
 .view-stocks :is(.stock-news-detail, .stock-chart-news-list) { padding-inline: 26px; }
-.view-stocks .stock-news-detail .stock-news-impact { background: none; }
-.view-stocks .stock-news-detail .stock-news-impact div { padding-inline: 0; }
-.view-stocks .stock-news-detail h3 { font: 700 22px/1.4 var(--shell-serif); letter-spacing: -0.035em; }
+.view-stocks .stock-news-detail .stock-news-impact { gap: 0; background: none; }
+.view-stocks .stock-news-detail .stock-news-impact div { padding-inline: 0; border-bottom: 0; }
+.view-stocks .stock-news-detail h3 { font: 700 22px/1.4 var(--shell-serif); letter-spacing: -0.035em; word-break: keep-all; }
 .view-stocks .stock-news-detail :is(p, dt, dd) { font-size: 14px; }
 
 /* 사건·경매·확인·비서 */

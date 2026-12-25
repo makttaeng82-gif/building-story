@@ -202,22 +202,22 @@ public class StockCompanyNewsCatalog {
     private List<StockCompanyNewsDefinition> events(CompanyProfile profile) {
         SupplementalProfile supplemental = supplemental(profile.stockKey());
         return List.of(
-                event(profile, "growth", CONTRACT_FAMILY, POSITIVE, OUTLOOK, "업계 관계자", 90, 2, 70,
+                event(profile, "growth", CONTRACT_FAMILY, POSITIVE, OUTLOOK, "업계 관계자", 300, 2, 70,
                         new StockCompanyFinancialEffect(450, 0, 0, 0), profile.growthTitle(), profile.growthLead(),
                         "계약이 확정되면 다음 분기 매출과 생산 가동률이 개선될 수 있다."),
                 event(profile, "efficiency", "생산성", POSITIVE, CONFIRMED, "회사 공시", 65, 3, 100,
                         new StockCompanyFinancialEffect(0, -80, 0, 0), profile.efficiencyTitle(), profile.efficiencyLead(),
                         "개선 효과는 다음 분기 영업비용률에 반영될 전망이다."),
-                event(profile, "setback", OPERATIONS_FAMILY, NEGATIVE, RUMOR, "미확인 제보", 100, 2, 55,
+                event(profile, "setback", OPERATIONS_FAMILY, NEGATIVE, RUMOR, "미확인 제보", 300, 2, 55,
                         new StockCompanyFinancialEffect(-350, 70, -80, 0), profile.setbackTitle(), profile.setbackLead(),
                         "사실로 확인되면 매출 지연과 추가 대응비용이 함께 발생할 수 있다."),
                 event(profile, "finance", FINANCING_FAMILY, NEGATIVE, OUTLOOK, "금융업계", 75, 2, 65,
                         new StockCompanyFinancialEffect(-100, 40, -50, 400), profile.financeTitle(), profile.financeLead(),
                         "실제 조달 규모에 따라 확보 현금과 이자 부담이 달라질 수 있다."),
-                event(profile, "product", "신사업", POSITIVE, OUTLOOK, "산업계", 80, 2, 65,
+                event(profile, "product", "신사업", POSITIVE, OUTLOOK, "산업계", 250, 2, 65,
                         new StockCompanyFinancialEffect(250, 30, 0, 0), supplemental.productTitle(), supplemental.productLead(),
                         "사업화가 예정대로 진행되면 다음 분기 매출이 늘지만 초기 출시비용도 함께 발생한다."),
-                event(profile, "compliance", "규제품질", NEGATIVE, RUMOR, "업계 제보", 85, 2, 60,
+                event(profile, "compliance", "규제품질", NEGATIVE, RUMOR, "업계 제보", 250, 2, 60,
                         new StockCompanyFinancialEffect(-200, 50, -40, 0), supplemental.complianceTitle(), supplemental.complianceLead(),
                         "사실로 확인되면 판매 차질과 점검·보상비용이 다음 분기 실적에 반영될 수 있다.")
         );
@@ -233,23 +233,23 @@ public class StockCompanyNewsCatalog {
                 "신규 투자 자금 조달 검토", "성장 설비와 연구개발 투자를 위한 차입 확대 가능성이 제기됐다."
         );
         return List.of(
-                event(profile, "growth", CONTRACT_FAMILY, POSITIVE, OUTLOOK, "업계 관계자", 90, 2, 70,
+                event(profile, "growth", CONTRACT_FAMILY, POSITIVE, OUTLOOK, "업계 관계자", 300, 2, 70,
                         new StockCompanyFinancialEffect(450, 0, 0, 0), profile.growthTitle(), profile.growthLead(),
                         "계약이 확정되면 다음 분기 매출과 생산 가동률 개선에 기여할 전망이다."),
                 event(profile, "efficiency", "생산성", POSITIVE, CONFIRMED, "회사 공시", 65, 3, 100,
                         new StockCompanyFinancialEffect(0, -80, 0, 0), profile.efficiencyTitle(), profile.efficiencyLead(),
                         "개선 효과는 다음 분기 영업비용률에 반영될 예정이다."),
-                event(profile, "setback", OPERATIONS_FAMILY, NEGATIVE, RUMOR, "미확인 제보", 100, 2, 55,
+                event(profile, "setback", OPERATIONS_FAMILY, NEGATIVE, RUMOR, "미확인 제보", 300, 2, 55,
                         new StockCompanyFinancialEffect(-350, 70, -80, 0), profile.setbackTitle(), profile.setbackLead(),
                         "사실로 확인되면 매출 지연과 추가 대응 비용이 함께 발생할 수 있다."),
                 event(profile, "finance", FINANCING_FAMILY, NEGATIVE, OUTLOOK, "금융업계", 75, 2, 65,
                         new StockCompanyFinancialEffect(-100, 40, -50, 400), profile.financeTitle(), profile.financeLead(),
                         "투자 여력은 커지지만 이자비용과 부채비율 상승 가능성도 함께 거론된다."),
-                event(profile, "product", "신사업", POSITIVE, OUTLOOK, "산업계", 80, 2, 65,
+                event(profile, "product", "신사업", POSITIVE, OUTLOOK, "산업계", 250, 2, 65,
                         new StockCompanyFinancialEffect(250, 30, 0, 0), "신규 제품군 출시 준비",
                         spec.description() + "의 기술을 활용한 신규 제품군을 시험하고 있다.",
                         "출시가 예정대로 진행되면 신규 매출원이 생기지만 초기 판촉비가 발생한다."),
-                event(profile, "compliance", "규제점검", NEGATIVE, RUMOR, "업계 제보", 85, 2, 60,
+                event(profile, "compliance", "규제점검", NEGATIVE, RUMOR, "업계 제보", 250, 2, 60,
                         new StockCompanyFinancialEffect(-200, 50, -40, 0), "규제기관 자료 제출설",
                         spec.name() + "이 최근 사업 관련 자료를 규제기관에 제출했다는 관측이 나왔다.",
                         "정식 조사로 확인되면 판매 지연과 대응 비용이 다음 분기 실적에 반영될 수 있다.")
@@ -322,7 +322,7 @@ public class StockCompanyNewsCatalog {
         String industry = stock.industry();
         return List.of(
                 event(key, name, industry, "owner-risk", OWNER_RISK_FAMILY, NEGATIVE, RUMOR,
-                        "시장 제보", 175, 2, 50,
+                        "시장 제보", 300, 2, 50,
                         new StockCompanyFinancialEffect(-180, 90, -120, 0),
                         "오너 일가 지분 블록딜·배임 수사설",
                         name + " 최대주주 측의 장내 대량 매도 및 내부거래 배임 의혹이 제기됐다는 소문이 확산됐다.",
@@ -340,7 +340,7 @@ public class StockCompanyNewsCatalog {
                         name + "이 기업가치 제고를 위해 대규모 자사주 매입 및 전량 소각 계획을 공식 발표했다.",
                         "유통주식 수 감소와 주당순이익(EPS) 개선 기대가 주가에 즉각 긍정적으로 작용하고 있다."),
                 event(key, name, industry, "political-audit", "정치규제", NEGATIVE, RUMOR,
-                        "국회·규제당국", 160, 2, 55,
+                        "국회·규제당국", 250, 2, 55,
                         new StockCompanyFinancialEffect(-150, 85, -90, 0),
                         "국회 국정감사 증인 채택·공정위 조사설",
                         "국회 상임위원회가 " + name + " 경영진을 국정감사 증인으로 검토 중이며 공정위 조사 가능성도 거론된다.",

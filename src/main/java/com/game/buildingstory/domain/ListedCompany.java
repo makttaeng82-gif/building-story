@@ -65,6 +65,8 @@ public class ListedCompany {
     private Double newsValueShiftPercent;
     // 재건 중에는 투자를 줄이고 배당을 멈추며 자산을 팔아 빚을 갚는다.
     private Boolean rebuilding;
+    // 빚에 내는 분기 이자율. 시장 금리를 따라간다.
+    private Integer interestBasisPoints;
 
     protected ListedCompany() {
     }
@@ -246,6 +248,10 @@ public class ListedCompany {
         }
         netAssets = Math.subtractExact(getNetAssets(), loss);
     }
+
+    public int getInterestBasisPoints() { return interestBasisPoints == null ? 100 : interestBasisPoints; }
+
+    public void changeInterest(int basisPoints) { interestBasisPoints = basisPoints; }
 
     public boolean isRebuilding() { return Boolean.TRUE.equals(rebuilding); }
     public void changeRebuilding(boolean value) { rebuilding = value; }

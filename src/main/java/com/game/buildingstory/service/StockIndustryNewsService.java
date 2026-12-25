@@ -137,10 +137,21 @@ public class StockIndustryNewsService {
                     FiscalQuarter.fiscalYear(period), FiscalQuarter.quarter(period), FiscalQuarter.quarter(period) * 3 - 2,
                     range.minimumBasisPoints() / 100.0, range.maximumBasisPoints() / 100.0, range.midpoint() / 100.0));
         }
+        if (range == null && definition.certainty() != StockNewsCertainty.CONFIRMED) {
+            article.showFacts(StockNewsArticleView.Fact.line("사실이면", effectText(definition)));
+        }
         if (definition.certainty().financialEffectImmediate()) {
             return saveConfirmedArticle(player, article, definition);
         }
         return articleRepository.save(article);
+    }
+
+    private static String effectText(StockIndustryNewsDefinition definition) {
+        var cost = definition.fixedCost();
+        return cost == null
+                ? String.format(Locale.ROOT, "업종 매출 %+.1f%% 안팎", definition.financialImpactBasisPoints() / 100.0)
+                : String.format(Locale.ROOT, "업종 %s %+.2f%%p", cost.line() == StockIndustryNewsDefinition.CostLine.OPERATING_EXPENSE
+                        ? "영업비용률" : "매출원가율", cost.basisPoints() / 100.0);
     }
 
     private boolean allowed(
@@ -213,6 +224,7 @@ public class StockIndustryNewsService {
         } else {
             financialService.applyIndustryNews(player, definition.industry(), article.getFinancialImpactBasisPoints());
         }
+        financialService.applyIndustryDifference(player, definition);
         return saved;
     }
 

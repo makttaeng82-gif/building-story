@@ -12,7 +12,7 @@ public enum StockCompanyNewsOutcome {
             "현장 점검 결과 제보된 운영 차질은 확인되지 않았다."),
     LIMITED_INCIDENT("제한 조치", 100, new StockCompanyFinancialEffect(-320, 63, -70, 0),
             "운영 차질이 일부 사업에 국한된 것으로 확인됐다. 영향을 받은 고객에 대한 조치를 시작했다."),
-    SEVERE_INCIDENT("피해 확대", 250, new StockCompanyFinancialEffect(-650, 140, -180, 0),
+    SEVERE_INCIDENT("피해 확대", 150, new StockCompanyFinancialEffect(-650, 140, -180, 0),
             "운영 차질의 피해 범위가 확대됐다. 회사는 복구와 고객 보상에 착수했다."),
     OPERATIONS_RECOVERED("운영 정상화", 0, StockCompanyFinancialEffect.NONE,
             "복구를 마쳐 운영을 재개했다. 이미 발생한 손실과 결산 영향은 그대로 남는다."),

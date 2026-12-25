@@ -2693,6 +2693,10 @@ class BuildingStoryApplicationTests {
 
 	/** 이어지는 사건은 중간에 무산될 수 있다. 확정되는 쪽만 확인할 때 쓴다. */
 	private void withConfirmedChains(Runnable action) {
+		var opened = stockNewsArticleRepository.findAll().stream()
+				.filter(article -> article.getPlannedToHappen() != null).toList();
+		opened.forEach(article -> org.springframework.test.util.ReflectionTestUtils.setField(article, "plannedToHappen", true));
+		stockNewsArticleRepository.saveAll(opened);
 		Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(companyEventChainService);
 		Object original = org.springframework.test.util.ReflectionTestUtils.getField(target, "random");
 		org.springframework.test.util.ReflectionTestUtils.setField(target, "random", new java.util.Random() {
@@ -3560,6 +3564,8 @@ class BuildingStoryApplicationTests {
 		assertThat(telecom.getExpectedRevenue()).isEqualTo(initialTelecomSales);
 		assertThat(telecom.getExpectedNetIncome()).isLessThan(initialTelecomProfit);
 		assertThat(telecom.getPendingIndustryRevenueImpactBasisPoints()).isZero();
+		int resilience = telecom.getPendingCompanyOperatingExpenseImpactBasisPoints();
+		assertThat(Math.abs(resilience)).isLessThanOrEqualTo(30);
 
 		while (player.getMonth() < 4) player.advanceDay();
 		listedCompanyFinancialService.settlePreviousQuarterIfDue(player);
@@ -3573,7 +3579,7 @@ class BuildingStoryApplicationTests {
 		long expenseIncrease = telecomReport.getRevenue() * 40 / 10_000;
 		assertThat(telecomReport.getIndustryOperatingCostAdjustment()).isEqualTo(expenseIncrease);
 		assertThat(telecomReport.getOperatingExpenses()).isEqualTo(telecomReport.getRevenue()
-				* telecom.getOperatingExpenseBasisPoints() / 10_000 + expenseIncrease);
+				* (telecom.getOperatingExpenseBasisPoints() + resilience) / 10_000 + expenseIncrease);
 		assertThat(telecom.hasBalancedFinancialPosition()).isTrue();
 
 		MockHttpSession session = new MockHttpSession();

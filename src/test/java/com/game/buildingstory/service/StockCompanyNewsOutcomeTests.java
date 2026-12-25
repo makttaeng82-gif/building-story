@@ -29,7 +29,8 @@ class StockCompanyNewsOutcomeTests {
     private final ListedCompanyFinancialService financial = mock(ListedCompanyFinancialService.class);
     private final Random random = mock(Random.class);
     private final StockCompanyNewsService service = new StockCompanyNewsService(catalog, news, financial,
-            mock(StockUniverseService.class), mock(ListedCompanyRepository.class), new StockCompanyOverviewCatalog(), random);
+            mock(StockUniverseService.class), mock(ListedCompanyRepository.class), new StockCompanyOverviewCatalog(),
+            mock(CompanyStandingService.class), random);
 
     @Test
     void retiredDefinitionsAreOnlyAvailableForSavedArticles() {
@@ -70,7 +71,7 @@ class StockCompanyNewsOutcomeTests {
         when(random.nextInt(100)).thenReturn(0, 99, 99);
         var severe = resolve(rumor);
         assertThat(severe.getCompanyOutcome()).isEqualTo(StockCompanyNewsOutcome.SEVERE_INCIDENT);
-        assertThat(rumor.getPriceImpactBasisPoints() + severe.getPriceImpactBasisPoints()).isEqualTo(full("bytecore-setback") * 250 / 100);
+        assertThat(rumor.getPriceImpactBasisPoints() + severe.getPriceImpactBasisPoints()).isEqualTo(full("bytecore-setback") * 150 / 100);
         assertThat(severe.getResolutionElapsedDays()).isEqualTo(player.getElapsedDays() + 15);
         assertThat(severe.isResolved()).isFalse();
         for (int day = 0; day < 15; day++) player.advanceDay();

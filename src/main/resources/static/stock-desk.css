@@ -20,7 +20,10 @@
 .view-stocks .stock-market-overview dd { margin: 0; color: var(--stock-text); font-size: 15px; font-weight: 600; }
 .view-stocks .stock-market-overview dd.up { color: var(--stock-red); }
 .view-stocks .stock-market-overview dd.down { color: var(--stock-down); }
-.view-stocks .stock-update-status { display: flex; align-items: center; gap: 10px; }
+.view-stocks .stock-update-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.view-stocks .stock-digest-open { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border: 1px solid var(--stock-accent); border-radius: 6px; background: none; box-shadow: none; color: var(--stock-accent); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.view-stocks .stock-digest-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.view-stocks .stock-digest-open:focus-visible { outline: 2px solid var(--stock-accent); outline-offset: 3px; }
 .view-stocks .stock-update-status small { color: var(--stock-muted); font-size: 13px; white-space: nowrap; }
 .view-stocks .stock-update-status i { display: block; width: 72px; height: 3px; overflow: hidden; border-radius: 2px; background: var(--stock-line); }
 .view-stocks .stock-update-status b { display: block; height: 100%; background: var(--stock-accent); }
@@ -149,6 +152,7 @@
 .view-stocks .stock-decision-block ul { margin: 0; padding: 0; list-style: none; }
 .view-stocks .stock-decision-block li { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: baseline; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--stock-line-soft); color: var(--stock-text); font-size: 13px; }
 .view-stocks .stock-decision-block li.current strong { color: var(--stock-accent); }
+.view-stocks .stock-burden-block li { display: block; }
 .view-stocks .stock-decision-block p { margin: 3px 0 0; overflow-wrap: anywhere; }
 .view-stocks .company-activity-open { position: absolute; top: 0; right: 0; min-height: 0; padding: 2px 0; border: 0; background: none; box-shadow: none; color: var(--stock-accent); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .view-stocks .stock-company-insight header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }

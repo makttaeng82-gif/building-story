@@ -49,6 +49,9 @@ function replaceNews(panel, detail, pendingUnread) {
     feed.replaceWith(nextFeed);
     nextFeed.querySelector(".stock-market-news-list").scrollTop = top;
     dialog.replaceWith(nextDialog);
+    document.querySelector("[data-stock-digest-open]")?.remove();
+    const digest = panel.querySelector("[data-stock-digest-open]");
+    if (digest) document.querySelector(".stock-update-status")?.prepend(digest);
     detail.querySelector(".stock-active-news-strip")?.remove();
     const strip = panel.querySelector(".stock-active-news-strip");
     if (strip) detail.querySelector("[data-stock-chart-region]").before(strip);

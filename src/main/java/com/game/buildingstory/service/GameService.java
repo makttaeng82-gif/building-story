@@ -758,6 +758,11 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<StockNewsArticleView> latestStockDigest(Player player) {
+        return stockService.latestDigest(player);
+    }
+
+    @Transactional(readOnly = true)
     public Optional<StockNewsArticleView> stockNewsArticle(Player player, long articleId) {
         return stockService.newsArticle(player, articleId);
     }

@@ -5,6 +5,7 @@
     <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${quote.stock()})}"></header>
     <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
     <th:block th:if="${includeNews}">
+        <button th:replace="~{fragments/main-stock-panel :: digestButton}"></button>
         <div th:replace="~{fragments/main-stock-panel :: activeNewsStrip}"></div>
         <article th:replace="~{fragments/main-stock-panel :: newsPanel}"></article>
         <dialog th:replace="~{fragments/main-stock-panel :: newsDialog}"></dialog>

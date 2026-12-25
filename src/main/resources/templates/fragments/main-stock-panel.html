@@ -97,6 +97,10 @@
                 <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
 
                 <section class="stock-company-insight" aria-label="기업 상세 정보">
+                    <div class="stock-decision-block stock-burden-block" th:unless="${quote.companyDetail().burdens().isEmpty()}">
+                        <header><h3>확인된 부담</h3></header>
+                        <ul><li th:each="burden : ${quote.companyDetail().burdens()}" th:text="${burden}">최근 두 분기 매출이 줄었다</li></ul>
+                    </div>
                     <div class="stock-decision-block" th:with="decisions=${quote.companyDetail().decisions()}"
                          th:if="${quote.companyDetail().decisions() != null}">
                         <header><h3>경영 결정</h3><span th:text="${decisions.stanceText()}">성장 우선</span></header>
@@ -419,7 +423,7 @@
         </div>
         <ul class="stock-news-detail stock-chart-news-list" data-stock-chart-news-list hidden></ul>
         <article class="stock-news-detail" data-stock-chart-loaded-detail hidden></article>
-        <article th:each="article : ${stockNewsArticles}" class="stock-news-detail"
+        <article th:each="article : ${stockNewsDetails}" class="stock-news-detail"
                  th:attr="data-stock-news-detail=${article.id()}" hidden>
             <div class="stock-news-detail-meta">
                 <span th:class="'stock-news-kind ' + ${article.category()}" th:text="${article.categoryText()}">업종</span>
@@ -429,6 +433,7 @@
             </div>
             <h3 th:text="${article.title()}">뉴스 제목</h3>
             <dl class="stock-news-impact">
+                <div th:each="fact : ${article.facts()}"><dt th:text="${fact.label()}">현금</dt><dd th:text="${fact.value()}">분기 매출의 48.0%</dd></div>
                 <div><dt>확인 상태</dt><dd th:text="${article.resultText()}">확정</dd></div>
                 <div><dt>주가 반영</dt><dd data-stock-news-price-window th:text="${article.priceWindowText()}">직접 반영 없음</dd></div>
                 <div th:if="${!article.financialEffectText().isEmpty()}"><dt>재무 반영</dt><dd th:text="${article.financialEffectText()}">재무 반영</dd></div>
@@ -930,5 +935,11 @@
             </div>
         </div>
     </dialog>
-</aside></body>
+</aside>
+
+<button th:fragment="digestButton" th:if="${stockDigest != null}" type="button" class="stock-digest-open" data-stock-digest-open
+        th:classappend="${stockDigest.unread()} ? ' unread'" aria-haspopup="dialog"
+        th:attr="data-stock-news-open=${stockDigest.id()},data-stock-news-read-url=@{/stocks/news/{id}/read(id=${stockDigest.id()})}"><span
+        class="stock-news-new" th:if="${stockDigest.unread()}">NEW</span><span th:text="${#strings.substringBefore(stockDigest.title(), ' · ')}">4년 2분기 실적 한눈에</span></button>
+</body>
 </html>

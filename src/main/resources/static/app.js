@@ -1,7 +1,7 @@
 import { setupStockChart } from "./stock-chart.js?v=21";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
-import { refreshStockPrices } from "./stock-price-refresh.js?v=2";
+import { refreshStockPrices } from "./stock-price-refresh.js?v=3";
 import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-v1";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
@@ -1261,7 +1261,7 @@ function setupStockNewsPanel() {
                 return;
             }
             const matchingFeedItem = Array.from(newsItems).find((feedItem) => feedItem.dataset.stockNewsOpen === detailKey);
-            if (matchingFeedItem?.classList.contains("unread") && item.dataset.stockNewsReadUrl) {
+            if ((matchingFeedItem ?? item).classList.contains("unread") && item.dataset.stockNewsReadUrl) {
                 markStockNewsRead(detailKey, item.dataset.stockNewsReadUrl);
             }
             returnToList = dialog.open && !linkedNewsList.hidden ? {

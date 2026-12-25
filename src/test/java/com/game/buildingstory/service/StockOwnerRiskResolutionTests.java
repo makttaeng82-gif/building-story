@@ -23,7 +23,7 @@ class StockOwnerRiskResolutionTests {
     @ParameterizedTest
     @CsvSource({
             "99, 99,    0,    0, false",
-            " 0, 15, -350, -180, false",
+            " 0, 15, -600, -180, false",
             " 0, 14, -900, -350, true"
     })
     void resolvesOwnerRiskWithoutChangingUnrelatedCompanies(
@@ -47,7 +47,7 @@ class StockOwnerRiskResolutionTests {
         when(listedCompanies.findByPlayerAndStockKey(player, "bytecore")).thenReturn(Optional.of(company));
         when(listedCompanies.findByPlayer(player)).thenReturn(List.of(company, other));
         var service = new StockCompanyNewsService(catalog, news, finances, mock(StockUniverseService.class),
-                listedCompanies, new StockCompanyOverviewCatalog(), random);
+                listedCompanies, new StockCompanyOverviewCatalog(), mock(CompanyStandingService.class), random);
 
         service.publishDueNews(player);
 

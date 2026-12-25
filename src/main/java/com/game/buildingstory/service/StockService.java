@@ -228,12 +228,14 @@ public class StockService {
         Map<String, ListedCompany> companies = listedCompanyService.companiesByStockKey(player);
         var industryEffects = stockIndustryNewsService.activePriceEffectsByIndustry(player);
         var companyEffects = stockCompanyNewsService.activePriceEffectsByStock(player);
+        var marketShares = stockMarketNewsService.unevenPriceBasis(player)
+                .map(basis -> marketNewsShares(player, basis, companies)).orElse(Map.of());
         Map<String, Double> industryMoves = new HashMap<>();
         stockUniverseService.stocks(player).forEach(stock -> {
             double industryMove = industryMoves.computeIfAbsent(stock.industry(),
                     industry -> StockPriceModel.heavyTailed(random) * INDUSTRY_MOVE_PERCENT);
             appendNextHistory(player, stock, companies.get(stock.key()), marketPulse, industryMove,
-                    new NewsMove(marketNewsPercent * stock.beta(),
+                    new NewsMove(marketNewsPercent * stock.beta() * marketShares.getOrDefault(stock.key(), 1.0),
                             industryEffects.getOrDefault(stock.industry(), 0.0) * stock.industryBeta(),
                             companyEffects.getOrDefault(stock.key(), 0.0)));
         });
@@ -417,6 +419,11 @@ public class StockService {
     @Transactional(readOnly = true)
     public List<StockNewsArticleView> newsArticles(Player player) {
         return stockNewsFeedService.latestArticles(player);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<StockNewsArticleView> latestDigest(Player player) {
+        return stockNewsFeedService.latestDigest(player);
     }
 
     public boolean hasNewsPublishedToday(Player player) {
@@ -894,6 +901,26 @@ public class StockService {
         return "순자산 30억원 · 평판 8,250 필요";
     }
 
+    /** 외국계 자금은 시가총액, 배당 세제는 배당성향이 높은 쪽을 더 크게 움직인다. 시장 전체의 평균은 그대로다. */
+    private Map<String, Double> marketNewsShares(Player player, NewsDifferencePolicy.PriceBasis basis,
+                                                 Map<String, ListedCompany> companies) {
+        Map<String, Double> values = new HashMap<>();
+        if (basis == NewsDifferencePolicy.PriceBasis.PAYOUT) {
+            companies.values().stream().filter(ListedCompany::isFinancialInitialized)
+                    .forEach(company -> values.put(company.getStockKey(), (double) company.appliedDividendPayoutBasisPoints()));
+        } else {
+            stockPriceHistoryRepository.findByPlayerAndElapsedDaysInOrderByElapsedDaysDescIdDesc(player, List.of(lastMarketUpdateDay(player)))
+                    .stream().filter(price -> companies.containsKey(price.getStockKey()))
+                    .forEach(price -> values.put(price.getStockKey(),
+                            (double) price.getClosePrice() * companies.get(price.getStockKey()).getIssuedShares()));
+        }
+        CompanyStandings standings = new CompanyStandings(Map.of(CompanyMetric.SIZE, values));
+        Map<String, Double> shares = new HashMap<>();
+        values.keySet().forEach(key -> shares.put(key,
+                1 + NewsDifferencePolicy.UNEVEN_PRICE_SHARE * standings.side(CompanyMetric.SIZE, key)));
+        return shares;
+    }
+
     private void appendNextHistory(Player player, StockSpec stock, ListedCompany company,
                                     StockMarketRegimeService.MarketPulse pulse, double industryMovePercent, NewsMove news) {
         StockPriceHistory latest = stockPriceHistoryRepository
@@ -1213,8 +1240,34 @@ public class StockService {
                 forecastNetIncome == null || !financial.hasReport() ? "" : financialChangeText(forecastNetIncome - financial.netIncome()),
                 playerCompany || company == null ? null : stockFinancialDataService.npcDividendHistory(
                         company, stockUniverseService.npcListingDay(player, stock.key()), this::stockPriceText),
-                playerCompany || company == null ? null : companyDecisionService.view(player, company)
+                playerCompany || company == null ? null : companyDecisionService.view(player, company),
+                playerCompany || company == null ? List.of() : confirmedBurdens(company, currentPrice, financial)
         );
+    }
+
+    /** 팔지 고민할 때 볼 확인된 사실. 예상이나 권유는 넣지 않는다. */
+    private List<String> confirmedBurdens(ListedCompany company, long currentPrice, StockFinancialSnapshot financial) {
+        List<String> burdens = new ArrayList<>();
+        var quarters = financial.recentQuarters();
+        if (quarters.size() >= 4) {
+            long recent = quarters.get(0).revenue() + quarters.get(1).revenue();
+            long before = quarters.get(2).revenue() + quarters.get(3).revenue();
+            if (before > 0 && recent < before - before / 100) {
+                burdens.add(String.format(Locale.ROOT, "최근 두 분기 매출이 그 앞 두 분기보다 %.1f%% 줄었다", (before - recent) * 100.0 / before));
+            }
+        }
+        if (company.isRebuilding()) {
+            burdens.add("재건 중이라 배당을 멈췄다");
+        } else if (quarters.size() >= 2 && quarters.get(1).dividendPerShare() > 0
+                && quarters.get(0).dividendPerShare() < quarters.get(1).dividendPerShare() * 4 / 5) {
+            burdens.add("최근 분기 주당배당이 " + stockPriceText(quarters.get(1).dividendPerShare()) + "에서 "
+                    + stockPriceText(quarters.get(0).dividendPerShare()) + "으로 줄었다");
+        }
+        long upper = financial.fairValueUpper();
+        if (upper > 0 && currentPrice > upper * 6 / 5) {
+            burdens.add(String.format(Locale.ROOT, "현재가가 적정가 범위의 위쪽 끝보다 %.0f%% 높다", (currentPrice - upper) * 100.0 / upper));
+        }
+        return burdens;
     }
 
     private StockCompanyOverview companyOverview(StockSpec stock, boolean playerCompany) {

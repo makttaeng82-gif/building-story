@@ -3,6 +3,7 @@ package com.game.buildingstory.repo;
 import com.game.buildingstory.domain.ListedCompany;
 import com.game.buildingstory.domain.ListedCompanyQuarterlyReport;
 import com.game.buildingstory.domain.Player;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -22,6 +23,9 @@ public interface ListedCompanyQuarterlyReportRepository extends JpaRepository<Li
             ListedCompany listedCompany, int publishedElapsedDay);
 
     Optional<ListedCompanyQuarterlyReport> findFirstByListedCompanyOrderByFiscalPeriodIndexDesc(ListedCompany listedCompany);
+
+    @EntityGraph(attributePaths = "listedCompany")
+    List<ListedCompanyQuarterlyReport> findByListedCompany_PlayerAndFiscalPeriodIndex(Player player, int fiscalPeriodIndex);
 
     List<ListedCompanyQuarterlyReport> findByListedCompany_PlayerAndPublishedElapsedDayGreaterThan(
             Player player, int publishedElapsedDay);

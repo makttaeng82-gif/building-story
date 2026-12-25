@@ -94,10 +94,13 @@ class StockCompanyNewsBalanceTests {
         var valuation = new ListedCompanyValuationService(reports, snapshots, new ListedCompanyValuationCatalog(), stocks);
         var regime = mock(StockMarketRegimeService.class);
         when(regime.consumeQuarterExposure(player)).thenReturn(new StockMarketRegimeService.RegimeExposure(0, 18, 0));
+        when(regime.interestBasisPoints(player)).thenReturn(ListedCompanyFinancialService.QUARTERLY_INTEREST_BASIS_POINTS);
+        var standings = mock(CompanyStandingService.class);
+        when(standings.standings(player)).thenReturn(new CompanyStandings(java.util.Map.of()));
         var financial = new ListedCompanyFinancialService(mock(ListedCompanyService.class), companies, reports,
                 profiles, valuation, stocks, regime, new StockMarketRegimeFinancialPolicy(), mock(StockDividendService.class),
                 mock(StockNewsArticleRepository.class), mock(NpcCompanyListingRepository.class),
-                mock(CompanyActivityService.class), mock(ProductLifecycleService.class));
+                mock(CompanyActivityService.class), mock(ProductLifecycleService.class), standings);
         financial.ensureBaselineHistory(player);
         long startingRevenue = company.getQuarterlyRevenue();
         long close = stock.basePrice();

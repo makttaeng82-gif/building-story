@@ -10,6 +10,10 @@ import java.util.Random;
 public class CompanyEventChainCatalog {
     static final String KEY_MARK = "-chain-";
     static final int FULL_IMPACT_REFRESHES = 3;
+    private static final int STAGE_BASIS_POINTS = 200;
+    private static final StockCompanyFinancialEffect CONTRACT_EFFECT = new StockCompanyFinancialEffect(450, 0, 0, 0);
+    private static final StockCompanyFinancialEffect HALT_EFFECT = new StockCompanyFinancialEffect(-180, 90, 0, 0);
+    private static final StockCompanyFinancialEffect OWNER_EFFECT = new StockCompanyFinancialEffect(-180, 90, -120, 0);
 
     public enum ChainType {
         CONTRACT("수주", 60),
@@ -49,7 +53,7 @@ public class CompanyEventChainCatalog {
     /** 점검설은 가동 중단뿐 아니라 대형 사고로 번질 가능성까지 담는다. 전체 폭 평균에 해당한다. */
     static final int DISASTER_AFTER_INSPECTION_CHANCE_PERCENT = 35;
     private static final int DISASTER_AWARE_BASIS_POINTS =
-            -(140 * FULL_IMPACT_REFRESHES * (100 - DISASTER_AFTER_INSPECTION_CHANCE_PERCENT)
+            -(STAGE_BASIS_POINTS * FULL_IMPACT_REFRESHES * (100 - DISASTER_AFTER_INSPECTION_CHANCE_PERCENT)
                     + CompanySpecialEventCatalog.SHOCK_BASIS_POINTS * DISASTER_AFTER_INSPECTION_CHANCE_PERCENT)
                     / 100 / FULL_IMPACT_REFRESHES;
     private static final StockCompanyFinancialEffect NONE = new StockCompanyFinancialEffect(0, 0, 0, 0);
@@ -64,11 +68,11 @@ public class CompanyEventChainCatalog {
             case CONTRACT -> switch (stage) {
                 case 1 -> new Stage("공급 계약 협의설", "대형 고객과 공급 계약을 협의 중이라는 소식이 나왔다.",
                         "확정 전이라 규모와 시점은 공개되지 않았다.",
-                        StockNewsDirection.POSITIVE, StockNewsCertainty.OUTLOOK, 140, 5, NONE);
+                        StockNewsDirection.POSITIVE, StockNewsCertainty.OUTLOOK, STAGE_BASIS_POINTS, 5, CONTRACT_EFFECT);
                 case 2 -> new Stage("공급 계약 확정", "공급 계약을 확정했다고 공시했다.",
                         "계약 규모는 다음 분기 매출에 반영될 예정이다.",
-                        StockNewsDirection.POSITIVE, StockNewsCertainty.CONFIRMED, 140, 10,
-                        new StockCompanyFinancialEffect(450, 0, 0, 0));
+                        StockNewsDirection.POSITIVE, StockNewsCertainty.CONFIRMED, STAGE_BASIS_POINTS, 10,
+                        CONTRACT_EFFECT);
                 default -> positive
                         ? new Stage("납품 일정 순항", "초기 납품이 예정대로 진행되고 있다고 밝혔다.",
                         "후속 물량 협의도 이어지고 있다.", StockNewsDirection.POSITIVE,
@@ -80,11 +84,11 @@ public class CompanyEventChainCatalog {
             case OPERATIONS -> switch (stage) {
                 case 1 -> new Stage("현장 점검설", "주요 생산시설 점검에 들어갔다는 제보가 나왔다.",
                         "회사는 정기 점검이며 가동에는 문제가 없다고 설명했다.",
-                        StockNewsDirection.NEGATIVE, StockNewsCertainty.OUTLOOK, DISASTER_AWARE_BASIS_POINTS, 5, NONE);
+                        StockNewsDirection.NEGATIVE, StockNewsCertainty.OUTLOOK, DISASTER_AWARE_BASIS_POINTS, 5, HALT_EFFECT);
                 case 2 -> new Stage("일부 라인 가동 중단", "일부 생산라인의 가동을 중단했다고 공시했다.",
                         "안전 점검과 설비 보수 때문이라고 밝혔다.",
-                        StockNewsDirection.NEGATIVE, StockNewsCertainty.CONFIRMED, -140, 10,
-                        new StockCompanyFinancialEffect(-180, 90, 0, 0));
+                        StockNewsDirection.NEGATIVE, StockNewsCertainty.CONFIRMED, -STAGE_BASIS_POINTS, 10,
+                        HALT_EFFECT);
                 default -> positive
                         ? new Stage("가동 정상화", "점검을 마치고 생산라인 가동을 재개했다.",
                         "공급 일정은 예정대로 유지된다고 밝혔다.", StockNewsDirection.POSITIVE,
@@ -96,11 +100,11 @@ public class CompanyEventChainCatalog {
             case OWNER -> switch (stage) {
                 case 1 -> new Stage("오너 관련 의혹", "오너와 관련된 의혹이 제기됐다.",
                         "회사는 확인 중이며 사실관계를 파악하고 있다고 밝혔다.",
-                        StockNewsDirection.NEGATIVE, StockNewsCertainty.OUTLOOK, -140, 5, NONE);
+                        StockNewsDirection.NEGATIVE, StockNewsCertainty.OUTLOOK, -STAGE_BASIS_POINTS, 5, OWNER_EFFECT);
                 case 2 -> new Stage("의혹 확인", "제기된 의혹이 확인됐다고 공시했다.",
                         "회사는 재발 방지 대책을 마련하겠다고 밝혔다.",
-                        StockNewsDirection.NEGATIVE, StockNewsCertainty.CONFIRMED, -140, 10,
-                        new StockCompanyFinancialEffect(-180, 90, -120, 0));
+                        StockNewsDirection.NEGATIVE, StockNewsCertainty.CONFIRMED, -STAGE_BASIS_POINTS, 10,
+                        OWNER_EFFECT);
                 default -> positive
                         ? new Stage("해명 자료 공개", "의혹과 관련한 해명 자료를 공개했다.",
                         "의혹을 제기한 쪽은 아직 답하지 않았다.", StockNewsDirection.POSITIVE,
@@ -141,16 +145,11 @@ public class CompanyEventChainCatalog {
         String suffix = type.name().toLowerCase() + suffixTail;
         String key = spec.key() + KEY_MARK + suffix;
         String fullTitle = spec.name() + ", " + stageDefinition.title();
-        List<StockCompanyNewsDefinition.StockNewsVariant> variants = List.of(
-                new StockCompanyNewsDefinition.StockNewsVariant(
-                        fullTitle, stageDefinition.lead(), stageDefinition.second()),
-                new StockCompanyNewsDefinition.StockNewsVariant(
-                        "속보 · " + fullTitle, stageDefinition.lead(),
-                        stageDefinition.second() + " 다음 발표 일정은 정해지지 않았다."),
-                new StockCompanyNewsDefinition.StockNewsVariant(
-                        fullTitle + " …", stageDefinition.lead() + " 관련 후속 확인이 이어지고 있다.",
-                        stageDefinition.second())
-        );
+        var plain = new StockCompanyNewsDefinition.StockNewsVariant(
+                fullTitle, stageDefinition.lead(), stageDefinition.second());
+        var breaking = new StockCompanyNewsDefinition.StockNewsVariant(
+                "속보 · " + fullTitle, stageDefinition.lead(), stageDefinition.second());
+        var variants = List.of(plain, breaking, plain);
         return new StockCompanyNewsDefinition(
                 key, spec.key(), spec.name(), spec.industry(), type.label(),
                 stageDefinition.direction(), stageDefinition.certainty(),

@@ -70,17 +70,22 @@ public class MainPageModelAssembler {
     void addStockNews(Player player, StockQuoteView quote, Model model) {
         var articles = gameService.stockNewsArticles(player);
         var activeNpcIpo = gameService.activeNpcIpoSubscription(player).orElse(null);
-        addStockNews(quote, articles, activeNpcIpo, model);
+        addStockNews(quote, articles, gameService.latestStockDigest(player).orElse(null), activeNpcIpo, model);
     }
 
     private void addStockNews(
             StockQuoteView quote,
             List<com.game.buildingstory.service.StockNewsArticleView> articles,
+            com.game.buildingstory.service.StockNewsArticleView digest,
             com.game.buildingstory.service.NpcIpoSubscriptionView activeNpcIpo,
             Model model
     ) {
         var stock = quote.stock();
         model.addAttribute("stockNewsArticles", articles);
+        model.addAttribute("stockDigest", digest);
+        // 목록에서 밀려난 뒤에도 상단 버튼으로 열 수 있어야 한다.
+        model.addAttribute("stockNewsDetails", digest == null || articles.stream().anyMatch(article -> article.id() == digest.id())
+                ? articles : java.util.stream.Stream.concat(articles.stream(), java.util.stream.Stream.of(digest)).toList());
         model.addAttribute("selectedStockActiveNews", articles.stream()
                 .filter(article -> article.recent() && ("market".equals(article.category())
                         || ("industry".equals(article.category()) && stock.industry().equals(article.industry()))
@@ -219,7 +224,7 @@ public class MainPageModelAssembler {
             var selectedStockQuote = gameService.selectedStockQuote(player, selectedStockKey);
             sharedStockNews = gameService.stockNewsArticles(player);
             sharedActiveNpcIpo = gameService.activeNpcIpoSubscription(player).orElse(null);
-            addStockNews(selectedStockQuote, sharedStockNews, sharedActiveNpcIpo, model);
+            addStockNews(selectedStockQuote, sharedStockNews, gameService.latestStockDigest(player).orElse(null), sharedActiveNpcIpo, model);
             Set<String> newListingKeys = gameService.newNpcListingKeys(player);
             model.addAttribute("stockSpecs", sharedStockQuotes.stream().map(com.game.buildingstory.service.StockListQuoteView::stock).toList());
             model.addAttribute("stockQuotes", sharedStockQuotes);

@@ -13,5 +13,7 @@ public interface PlayerProductStateRepository extends JpaRepository<PlayerProduc
 
     List<PlayerProductState> findByPlayerAndActiveTrueAndNextStageDayLessThanEqual(Player player, int day);
 
+    List<PlayerProductState> findByPlayerAndActiveTrue(Player player);
+
     boolean existsByPlayerAndStockKey(Player player, String stockKey);
 }

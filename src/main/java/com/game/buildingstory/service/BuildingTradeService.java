@@ -50,7 +50,7 @@ public class BuildingTradeService {
     private final PurchaseCooldownRepository purchaseCooldownRepository;
     private final BuildingCatalog buildingCatalog;
     private final ReputationCatalog reputationCatalog;
-    private final SecretaryTenantEventService secretaryTenantEventService;
+    private final SecretaryRecruitService secretaryRecruitService;
     private final LoanService loanService;
     private final CityMarketIndexService cityMarketIndexService;
     private final PersonalCreditService personalCreditService;
@@ -65,7 +65,7 @@ public class BuildingTradeService {
             PurchaseCooldownRepository purchaseCooldownRepository,
             BuildingCatalog buildingCatalog,
             ReputationCatalog reputationCatalog,
-            SecretaryTenantEventService secretaryTenantEventService,
+            SecretaryRecruitService secretaryRecruitService,
             LoanService loanService,
             CityMarketIndexService cityMarketIndexService,
             PersonalCreditService personalCreditService
@@ -79,7 +79,7 @@ public class BuildingTradeService {
         this.purchaseCooldownRepository = purchaseCooldownRepository;
         this.buildingCatalog = buildingCatalog;
         this.reputationCatalog = reputationCatalog;
-        this.secretaryTenantEventService = secretaryTenantEventService;
+        this.secretaryRecruitService = secretaryRecruitService;
         this.loanService = loanService;
         this.cityMarketIndexService = cityMarketIndexService;
         this.personalCreditService = personalCreditService;
@@ -157,7 +157,7 @@ public class BuildingTradeService {
                 "매수 부대비용 " + purchaseFee + "원"
         );
         startPurchaseCooldown(player, offer);
-        secretaryTenantEventService.tryActivateIntro(player, purchasedBuilding);
+        secretaryRecruitService.evaluate(player, false);
         return new BuildingDeal.Result(loanPurchase ? "대출구매 완료" : "현금구매 완료",
                 new BuildingDeal(BuildingDeal.Kind.BUY, purchasedBuilding.getId(), purchasedBuilding.getName(), purchasedBuilding.getCity(),
                         buildingImagePath(purchasedBuilding), purchasedBuilding.getPurchasePrice(), purchasedBuilding.getPurchasePrice(),
@@ -208,7 +208,6 @@ public class BuildingTradeService {
                 + (feeDiscountPct > 0 ? " · 장기보유 수수료 -" + feeDiscountPct + "%" : "");
         saveRecord(player, RecordType.BUILDING_SELL, "건물 판매", estimate.payout() - estimate.cashContribution(),
                 0, building.getName(), memo);
-        secretaryTenantEventService.releaseCompletedTenancies(building);
         ownedBuildingRepository.delete(building);
         BuildingDeal deal = new BuildingDeal(BuildingDeal.Kind.SELL, building.getId(), building.getName(), building.getCity(),
                 buildingImagePath(building), estimate.price(), building.getPurchasePrice(), 0L, 0L, estimate.payout(), 0L);
@@ -239,9 +238,8 @@ public class BuildingTradeService {
     }
 
     private String saleRestriction(Player player, OwnedBuilding building) {
-        if (building.isProtectedTenant() || secretaryTenantEventService.hasActiveTenancy(building)) {
-            return building.isSecretaryResident() ? "비서 거주 중에는 판매할 수 없습니다."
-                    : "거주 이벤트가 끝나기 전에는 판매할 수 없습니다.";
+        if (building.isProtectedTenant()) {
+            return "비서 거주 중에는 판매할 수 없습니다.";
         }
         int cooldown = daysUntilSellable(player, building);
         return cooldown > 0 ? "판매 쿨타임 D-" + cooldown : "";

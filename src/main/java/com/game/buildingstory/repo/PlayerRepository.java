@@ -33,4 +33,6 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
     @Modifying
     @Query("update Player player set player.lastPlayedAt = :playedAt where player.id = :playerId")
     int markPlayed(@Param("playerId") Long playerId, @Param("playedAt") Instant playedAt);
+
+    java.util.List<Player> findBySecretaryRecruitReadyIsNull();
 }

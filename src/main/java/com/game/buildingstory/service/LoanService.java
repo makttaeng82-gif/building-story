@@ -28,7 +28,6 @@ public class LoanService {
     private final LoanRepository loanRepository;
     private final MonthlyRecordRepository monthlyRecordRepository;
     private final OwnedBuildingRepository ownedBuildingRepository;
-    private final SecretaryTenantEventService secretaryTenantEventService;
     private final CityMarketIndexService cityMarketIndexService;
 
     public LoanService(
@@ -36,14 +35,12 @@ public class LoanService {
             LoanRepository loanRepository,
             MonthlyRecordRepository monthlyRecordRepository,
             OwnedBuildingRepository ownedBuildingRepository,
-            SecretaryTenantEventService secretaryTenantEventService,
             CityMarketIndexService cityMarketIndexService
     ) {
         this.playerRepository = playerRepository;
         this.loanRepository = loanRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
         this.ownedBuildingRepository = ownedBuildingRepository;
-        this.secretaryTenantEventService = secretaryTenantEventService;
         this.cityMarketIndexService = cityMarketIndexService;
     }
 
@@ -233,7 +230,7 @@ public class LoanService {
 
     private String foreclose(Player player, Loan loan) {
         OwnedBuilding building = loan.getBuilding();
-        if (building == null || building.isProtectedTenant() || secretaryTenantEventService.hasActiveTenancy(building)) {
+        if (building == null || building.isProtectedTenant()) {
             return "담보 처분 보류";
         }
         long forcedSalePrice = cityMarketIndexService.marketValue(player, building) * 90 / 100;
@@ -262,7 +259,6 @@ public class LoanService {
         } else {
             loanRepository.delete(loan);
         }
-        secretaryTenantEventService.releaseCompletedTenancies(building);
         ownedBuildingRepository.delete(building);
         saveRecord(player, RecordType.BUILDING_SELL, "담보 강제매각", payout, 0, building.getName(),
                 "감정가 90% · 대출원금 우선상환"

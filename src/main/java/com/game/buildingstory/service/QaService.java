@@ -4,17 +4,12 @@ import com.game.buildingstory.domain.GameEvent;
 import com.game.buildingstory.domain.GameEventStatus;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.OwnedBuilding;
-import com.game.buildingstory.domain.OwnedLuxuryItem;
 import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
-import com.game.buildingstory.domain.SecretaryTenantEvent;
 import com.game.buildingstory.repo.GameEventRepository;
-import com.game.buildingstory.repo.LoanRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
-import com.game.buildingstory.repo.OwnedLuxuryItemRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.PlayerRepository;
-import com.game.buildingstory.repo.SecretaryTenantEventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,44 +27,32 @@ public class QaService {
     private final PlayerRepository playerRepository;
     private final OwnedBuildingRepository ownedBuildingRepository;
     private final OwnedSecretaryRepository ownedSecretaryRepository;
-    private final OwnedLuxuryItemRepository ownedLuxuryItemRepository;
-    private final LoanRepository loanRepository;
-    private final SecretaryTenantEventRepository secretaryTenantEventRepository;
     private final GameEventRepository gameEventRepository;
     private final BuildingCatalog buildingCatalog;
     private final ReputationCatalog reputationCatalog;
     private final SecretaryCatalog secretaryCatalog;
-    private final LuxuryItemCatalog luxuryItemCatalog;
-    private final SecretaryTenantEventService secretaryTenantEventService;
+    private final SecretaryRecruitService secretaryRecruitService;
     private final SettlementService settlementService;
 
     public QaService(
             PlayerRepository playerRepository,
             OwnedBuildingRepository ownedBuildingRepository,
             OwnedSecretaryRepository ownedSecretaryRepository,
-            OwnedLuxuryItemRepository ownedLuxuryItemRepository,
-            LoanRepository loanRepository,
-            SecretaryTenantEventRepository secretaryTenantEventRepository,
             GameEventRepository gameEventRepository,
             BuildingCatalog buildingCatalog,
             ReputationCatalog reputationCatalog,
             SecretaryCatalog secretaryCatalog,
-            LuxuryItemCatalog luxuryItemCatalog,
-            SecretaryTenantEventService secretaryTenantEventService,
+            SecretaryRecruitService secretaryRecruitService,
             SettlementService settlementService
     ) {
         this.playerRepository = playerRepository;
         this.ownedBuildingRepository = ownedBuildingRepository;
         this.ownedSecretaryRepository = ownedSecretaryRepository;
-        this.ownedLuxuryItemRepository = ownedLuxuryItemRepository;
-        this.loanRepository = loanRepository;
-        this.secretaryTenantEventRepository = secretaryTenantEventRepository;
         this.gameEventRepository = gameEventRepository;
         this.buildingCatalog = buildingCatalog;
         this.reputationCatalog = reputationCatalog;
         this.secretaryCatalog = secretaryCatalog;
-        this.luxuryItemCatalog = luxuryItemCatalog;
-        this.secretaryTenantEventService = secretaryTenantEventService;
+        this.secretaryRecruitService = secretaryRecruitService;
         this.settlementService = settlementService;
     }
 
@@ -114,84 +97,18 @@ public class QaService {
         return settlementService.activateMarketNewsForTest(player, safeTrend);
     }
 
-    public String prepareSecretaryEventTestConditions(long playerId, String secretaryKey) {
+    /** 그 비서의 도시 2호 건물을 주고 첫 만남 창을 띄운다. */
+    public String meetSecretary(long playerId, String secretaryKey) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        SecretaryTenantScenario scenario = SecretaryTenantScenarioCatalog.find(secretaryKey).orElseThrow();
-        if (player.getCash() < scenario.requiredCash()) {
-            player.addCash(scenario.requiredCash() - player.getCash());
-        }
-        if (player.getReputation() < scenario.requiredReputation()) {
-            player.setReputationForTest(scenario.requiredReputation());
-            refreshTitle(player);
-        }
-        if (scenario.requiredLuxuryKey() != null) {
-            grantLuxuryItem(player, scenario.requiredLuxuryKey());
-        }
-        if (scenario.requiresAllLuxuryItems()) {
-            luxuryItemCatalog.all().forEach(item -> grantLuxuryItem(player, item.key()));
-        }
-        if (scenario.requiresNoLoan()) {
-            loanRepository.deleteAll(loanRepository.findByPlayer(player));
-        }
-        if ("secretary-6".equals(secretaryKey)) {
-            findOrCreateBuilding(player, "서울", 4);
-        }
-        return secretaryCatalog.find(secretaryKey).map(SecretarySpec::name).orElse("비서") + " 이벤트 조건 세팅 완료";
+        findOrCreateBuilding(player, SecretaryRecruitCatalog.homeCity(secretaryKey), 2);
+        secretaryRecruitService.evaluate(player, false);
+        return secretaryCatalog.find(secretaryKey).orElseThrow().name() + " 만남 준비 완료";
     }
 
-    public String grantSecretaryEventBuilding(long playerId, String secretaryKey) {
+    public String joinSecretary(long playerId, String secretaryKey) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        SecretaryTenantScenario scenario = SecretaryTenantScenarioCatalog.find(secretaryKey).orElseThrow();
-        OwnedBuilding building = findOrCreateBuilding(player, scenario.city(), scenario.buildingSlot());
-        if (secretaryTenantEventRepository.findByPlayerAndSecretaryKey(player, secretaryKey).isEmpty()) {
-            building.moveInSecretaryTenant(secretaryKey);
-            secretaryTenantEventService.createTenantEvent(player, building, scenario);
-        }
-        return secretaryCatalog.find(secretaryKey).map(SecretarySpec::name).orElse("비서") + " 입주 세팅 완료";
-    }
-
-    public String setSecretaryEventTestStage(long playerId, String secretaryKey, String stage) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
-        SecretaryTenantScenario scenario = SecretaryTenantScenarioCatalog.find(secretaryKey).orElseThrow();
-        OwnedBuilding building = findOrCreateBuilding(player, scenario.city(), scenario.buildingSlot());
-        SecretaryTenantEvent event = secretaryTenantEventRepository.findByPlayerAndSecretaryKey(player, secretaryKey)
-                .orElseGet(() -> {
-                    building.moveInSecretaryTenant(secretaryKey);
-                    return secretaryTenantEventRepository.save(new SecretaryTenantEvent(player, building, secretaryKey, scenario.city(), player.getElapsedDays()));
-                });
-        if (event.getBuilding() == null && !"COMPLETED".equals(stage)) {
-            building.moveInSecretaryTenant(secretaryKey);
-            event.restoreBuilding(building);
-        }
-        gameEventRepository.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).ifPresent(GameEvent::complete);
-        resetSecretaryQaGameEvents(player, secretaryKey);
-        player.resume();
-        switch (stage) {
-            case "TENANT" -> event.makeTenant();
-            case "REQUEST" -> event.makeRequestAvailable();
-            case "ACCEPTED" -> event.acceptRequest(player.getElapsedDays(), Math.max(1, scenario.durationDays()));
-            case "HIRE" -> {
-                if ("secretary-6".equals(secretaryKey)) {
-                    findOrCreateBuilding(player, "서울", 4);
-                }
-                event.makeHireAvailable();
-            }
-            case "COMPLETED" -> event.complete();
-            default -> throw new IllegalArgumentException("잘못된 비서 이벤트 단계");
-        }
-        secretaryTenantEventService.activateNextEvent(player);
-        return secretaryCatalog.find(secretaryKey).map(SecretarySpec::name).orElse("비서") + " 이벤트 단계 변경 완료";
-    }
-
-    private void resetSecretaryQaGameEvents(Player player, String secretaryKey) {
-        gameEventRepository.deleteByPlayerIdAndEventKey(player.getId(), "secretary_request_" + secretaryKey);
-        gameEventRepository.deleteByPlayerIdAndEventKey(player.getId(), "secretary_hire_" + secretaryKey);
-    }
-
-    private void grantLuxuryItem(Player player, String itemKey) {
-        if (ownedLuxuryItemRepository.findByPlayerAndItemKey(player, itemKey).isEmpty()) {
-            ownedLuxuryItemRepository.save(new OwnedLuxuryItem(player, itemKey));
-        }
+        secretaryRecruitService.join(player, secretaryKey);
+        return secretaryCatalog.find(secretaryKey).orElseThrow().name() + " 합류 완료";
     }
 
     private OwnedBuilding findOrCreateBuilding(Player player, String city, int slot) {

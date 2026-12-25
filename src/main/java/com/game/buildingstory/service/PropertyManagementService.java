@@ -103,11 +103,11 @@ public class PropertyManagementService {
     @Transactional(readOnly = true)
     public boolean isHandoffReady(Player player, String city) {
         if (!isFeatureVisible(player)
-                || ownedSecretaryRepository.findByPlayerOrderById(player).size() < 6) {
+                || workingSecretaryCount(player) < 6) {
             return false;
         }
         return ownedSecretaryRepository.findByPlayerAndAssignedCityOrderById(player, city).stream()
-                .anyMatch(secretary -> secretary.getProficiency() >= 30 && secretary.getAffinity() >= 30);
+                .anyMatch(secretary -> secretary.isAssignedTo(city) && secretary.getProficiency() >= 30 && secretary.getAffinity() >= 30);
     }
 
     @Transactional(readOnly = true)
@@ -118,14 +118,20 @@ public class PropertyManagementService {
         if (!companyAccessService.isUnlocked(player)) {
             return "기업 설립 제안을 수락한 뒤 부동산 관리를 인계할 수 있음";
         }
-        if (ownedSecretaryRepository.findByPlayerOrderById(player).size() < 6) {
-            return "비서 6명 고용 후 부동산 관리를 인계할 수 있음";
+        if (workingSecretaryCount(player) < 6) {
+            return "비서 6명이 모두 합류한 뒤 부동산 관리를 인계할 수 있음";
         }
         return ownedSecretaryRepository.findByPlayerAndAssignedCityOrderById(player, city).stream()
-                .filter(secretary -> secretary.getProficiency() >= 30 && secretary.getAffinity() >= 30)
+                .filter(secretary -> secretary.isAssignedTo(city) && secretary.getProficiency() >= 30 && secretary.getAffinity() >= 30)
                 .findFirst()
                 .map(secretary -> "관리직원 인계 준비 완료")
                 .orElse(city + " 담당 비서의 숙련도와 호감도가 모두 30이어야 함");
+    }
+
+    private long workingSecretaryCount(Player player) {
+        return ownedSecretaryRepository.findByPlayerOrderById(player).stream()
+                .filter(secretary -> !secretary.isOnLeave())
+                .count();
     }
 
     @Transactional(readOnly = true)

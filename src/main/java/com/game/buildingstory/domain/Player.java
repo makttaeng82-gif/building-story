@@ -58,6 +58,8 @@ public class Player {
     private Integer monthlyJobTasksCompleted;
     private Integer monthlyJobCardIndex;
     private Boolean firstSecretaryHired = false;
+    /** 비서 개편 전 저장파일은 null. {@code SecretaryRecruitMigration}이 옮기고 표시한다. */
+    private Boolean secretaryRecruitReady;
     // elapsedDays는 월/일과 별개로 흐른 총 일수다. 쿨다운과 5일 주가 갱신처럼 절대 시간이 필요한 기능에 쓴다.
     private Integer elapsedDays = 1;
     // 다음 부동산 매물 갱신일이다. tick에서 현재 elapsedDays가 이 값 이상이면 새 매물을 만든다.
@@ -92,7 +94,6 @@ public class Player {
     private Integer moveInChancePercent = 35;
     private Integer moveOutChancePercent = 18;
     private Integer repairRequestChancePercent = 10;
-    private String dismissedSecretaryOfferKeys = "";
     // 부동산 뉴스 이벤트 예약/활성 상태다. 예약은 "이번 달 며칠에 뉴스가 날지", active는 "현재 가격 효과가 남았는지"를 뜻한다.
     private Integer marketNewsScheduleMonth;
     private Integer marketNewsScheduleCycle;
@@ -153,6 +154,7 @@ public class Player {
         this.passwordHash = passwordHash;
         this.monthlyJobTasksCompleted = 0;
         this.monthlyJobCardIndex = 0;
+        this.secretaryRecruitReady = true;
     }
 
     public Long getId() {
@@ -503,6 +505,10 @@ public class Player {
         this.firstSecretaryHired = true;
     }
 
+    public void markSecretaryRecruitReady() {
+        this.secretaryRecruitReady = true;
+    }
+
     public int getElapsedDays() {
         return elapsedDays == null ? 1 : elapsedDays;
     }
@@ -709,19 +715,6 @@ public class Player {
             return "오늘";
         }
         return dateTextAfterDays(safeDays) + " · D-" + safeDays;
-    }
-
-    public boolean isSecretaryOfferDismissed(String key) {
-        return dismissedSecretaryOfferKeys != null && List.of(dismissedSecretaryOfferKeys.split(",")).contains(key);
-    }
-
-    public void dismissSecretaryOffer(String key) {
-        if (key == null || key.isBlank() || isSecretaryOfferDismissed(key)) {
-            return;
-        }
-        dismissedSecretaryOfferKeys = dismissedSecretaryOfferKeys == null || dismissedSecretaryOfferKeys.isBlank()
-                ? key
-                : dismissedSecretaryOfferKeys + "," + key;
     }
 
     public boolean hasEventScheduleForCurrentMonth() {

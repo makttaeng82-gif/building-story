@@ -2,9 +2,9 @@ package com.game.buildingstory.web;
 
 import com.game.buildingstory.domain.GameEvent;
 import com.game.buildingstory.domain.Player;
-import com.game.buildingstory.service.GameEventCatalog;
 import com.game.buildingstory.service.SecretaryProfileService;
 import com.game.buildingstory.service.SecretaryProfileService.Presentation;
+import com.game.buildingstory.service.SecretaryRecruitService;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.RequestScope;
 
@@ -36,13 +36,10 @@ public class SecretaryDisplay {
 
     public Presentation eventProfile(Player player, GameEvent event) {
         String effect = event.getEffectKey();
-        if (GameEventCatalog.EFFECT_FIRST_TENANT_MOVE_IN.equals(effect)) {
-            return profile(player, "secretary-1");
-        }
-        if (effect == null || !effect.startsWith("SECRETARY_TENANT_") || !effect.contains(":")) {
+        if (effect == null || !effect.startsWith(SecretaryRecruitService.SCENE_EFFECT_PREFIX)) {
             return null;
         }
-        String key = effect.substring(effect.indexOf(':') + 1);
+        String key = effect.substring(effect.lastIndexOf(':') + 1);
         return all(player).stream().filter(profile -> profile.key().equals(key)).findFirst().orElse(null);
     }
 }

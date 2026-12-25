@@ -45,7 +45,7 @@ public class SpecializedBusinessService {
     private final MonthlyRecordRepository monthlyRecordRepository;
     private final CityMarketIndexService cityMarketIndexService;
     private final ReputationCatalog reputationCatalog;
-    private final SecretaryTenantEventService secretaryTenantEventService;
+    private final SecretaryRecruitService secretaryRecruitService;
     private final LoanRepository loanRepository;
     private final Random random = new Random();
 
@@ -55,7 +55,7 @@ public class SpecializedBusinessService {
             MonthlyRecordRepository monthlyRecordRepository,
             CityMarketIndexService cityMarketIndexService,
             ReputationCatalog reputationCatalog,
-            SecretaryTenantEventService secretaryTenantEventService,
+            SecretaryRecruitService secretaryRecruitService,
             LoanRepository loanRepository
     ) {
         this.playerRepository = playerRepository;
@@ -63,7 +63,7 @@ public class SpecializedBusinessService {
         this.monthlyRecordRepository = monthlyRecordRepository;
         this.cityMarketIndexService = cityMarketIndexService;
         this.reputationCatalog = reputationCatalog;
-        this.secretaryTenantEventService = secretaryTenantEventService;
+        this.secretaryRecruitService = secretaryRecruitService;
         this.loanRepository = loanRepository;
     }
 
@@ -219,8 +219,8 @@ public class SpecializedBusinessService {
         if (building.isProtectedTenant()) {
             return "보호 임차인이 거주 중인 건물은 전환할 수 없습니다";
         }
-        if (building.isSecretaryResident() || secretaryTenantEventService.hasActiveTenancy(building)) {
-            return "비서 거주·임대 이벤트 진행 중인 건물은 전환할 수 없습니다";
+        if (building.isSecretaryResident() || secretaryRecruitService.reservedForSecretary(player, building)) {
+            return "비서 사택으로 쓰는 건물은 전환할 수 없습니다";
         }
         if (building.hasActiveSpecialLease() || building.hasSpecialLeaseOffer(player.getElapsedDays())) {
             return "특별임대 진행·제안 중인 건물은 전환할 수 없습니다";

@@ -33,6 +33,7 @@ public class OwnedSecretary {
     private Integer affinity = 1;
     private Integer affinityExperience = 0;
     private Integer unpaidSalaryMonths = 0;
+    private Boolean onLeave = false;
     private Integer nextAutoRepairDay = 1;
     private Integer autoRepairsUsedInCooldown = 0;
     private Integer companyCareerMonths = 0;
@@ -103,11 +104,20 @@ public class OwnedSecretary {
 
     public void recordSalaryPaid() {
         unpaidSalaryMonths = 0;
+        onLeave = false;
     }
 
     public void recordUnpaidSalary() {
         unpaidSalaryMonths = getUnpaidSalaryMonths() + 1;
-        assignedCity = null;
+    }
+
+    /** 월급이 두 달 밀리면 휴직한다. 담당 도시는 그대로 두고, 밀린 월급을 주면 돌아온다. */
+    public void takeLeave() {
+        onLeave = true;
+    }
+
+    public boolean isOnLeave() {
+        return Boolean.TRUE.equals(onLeave);
     }
 
     public int getRequiredAffinityExperience() {
@@ -239,13 +249,19 @@ public class OwnedSecretary {
         }
     }
 
+    /** 합류할 때의 호감도에서 시작한다. */
+    public void startAffinityAt(int affinity) {
+        this.affinity = affinity;
+    }
+
     public void setProficiencyForTest(int proficiency) {
         this.proficiency = Math.max(1, Math.min(30, proficiency));
         this.proficiencyExperience = 0;
     }
 
+    /** 그 도시에서 실제로 일하고 있는지. 월급이 밀린 동안에는 담당이어도 효과가 멈춘다. */
     public boolean isAssignedTo(String city) {
-        return city != null && city.equals(assignedCity);
+        return city != null && city.equals(assignedCity) && getUnpaidSalaryMonths() == 0;
     }
 
     public void assignTo(String city) {

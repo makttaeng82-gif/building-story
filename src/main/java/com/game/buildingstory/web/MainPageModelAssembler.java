@@ -117,7 +117,7 @@ public class MainPageModelAssembler {
         gameService.ensureStockUnlockSchedule(player);
         gameService.ensureCompanyUnlockSchedule(player);
         if (cityView) {
-            gameService.evaluateSecretaryTenantEvents(player);
+            gameService.evaluateSecretaryMeetings(player);
             if ("서울".equals(player.getCurrentCity())) {
                 gameService.evaluateFoundationStoryOnSeoulEntry(player);
             }
@@ -194,7 +194,6 @@ public class MainPageModelAssembler {
             model.addAttribute("propertyManagerFeatureVisible", gameService.propertyManagerFeatureVisible(player));
             model.addAttribute("propertyManagerHandoffReady", gameService.propertyManagerHandoffReady(player, player.getCurrentCity()));
             model.addAttribute("propertyManagerHandoffStatus", gameService.propertyManagerHandoffStatusText(player, player.getCurrentCity()));
-            model.addAttribute("secretaryTenantEvents", gameService.secretaryTenantEvents(player));
             model.addAttribute("ownedLuxuryKeys", gameService.ownedLuxuryItemKeys(player));
             model.addAttribute("ownedGiftQuantities", gameService.ownedGiftQuantitiesByKey(player));
         } else {
@@ -209,12 +208,11 @@ public class MainPageModelAssembler {
             model.addAttribute("propertyManagerFeatureVisible", false);
             model.addAttribute("propertyManagerHandoffReady", false);
             model.addAttribute("propertyManagerHandoffStatus", "");
-            model.addAttribute("secretaryTenantEvents", List.of());
             model.addAttribute("ownedLuxuryKeys", Set.of());
             model.addAttribute("ownedGiftQuantities", java.util.Map.of());
         }
         model.addAttribute("secretarySpecs", gameService.secretarySpecs());
-        model.addAttribute("secretaryOffer", null);
+        model.addAttribute("secretaryBonds", gameService.secretaryBonds(player));
         model.addAttribute("luxuryItems", gameService.luxuryItems());
         model.addAttribute("giftItems", gameService.giftItems());
         boolean stockUnlocked = gameService.stockContentUnlocked(player);

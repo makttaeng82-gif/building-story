@@ -8,6 +8,7 @@ import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.RecordType;
 import com.game.buildingstory.repo.GameEventRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
+import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -35,8 +36,9 @@ public class EventFlowService {
     private final PlayerRepository playerRepository;
     private final GameEventRepository gameEventRepository;
     private final MonthlyRecordRepository monthlyRecordRepository;
+    private final OwnedBuildingRepository ownedBuildingRepository;
     private final ReputationCatalog reputationCatalog;
-    private final SecretaryTenantEventService secretaryTenantEventService;
+    private final SecretaryRecruitService secretaryRecruitService;
     private final CompanyAccessService companyAccessService;
     private final CompanyFoundationStoryService companyFoundationStoryService;
 
@@ -44,16 +46,18 @@ public class EventFlowService {
             PlayerRepository playerRepository,
             GameEventRepository gameEventRepository,
             MonthlyRecordRepository monthlyRecordRepository,
+            OwnedBuildingRepository ownedBuildingRepository,
             ReputationCatalog reputationCatalog,
-            SecretaryTenantEventService secretaryTenantEventService,
+            SecretaryRecruitService secretaryRecruitService,
             CompanyAccessService companyAccessService,
             CompanyFoundationStoryService companyFoundationStoryService
     ) {
         this.playerRepository = playerRepository;
         this.gameEventRepository = gameEventRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
+        this.ownedBuildingRepository = ownedBuildingRepository;
         this.reputationCatalog = reputationCatalog;
-        this.secretaryTenantEventService = secretaryTenantEventService;
+        this.secretaryRecruitService = secretaryRecruitService;
         this.companyAccessService = companyAccessService;
         this.companyFoundationStoryService = companyFoundationStoryService;
     }
@@ -177,19 +181,11 @@ public class EventFlowService {
 
     private void applyEventEffect(Player player, GameEvent event) {
         if (GameEventCatalog.EFFECT_FIRST_TENANT_MOVE_IN.equals(event.getEffectKey())) {
-            secretaryTenantEventService.applyFirstTenantMoveIn(player);
+            moveInFirstTenant(player);
             return;
         }
-        if (event.getEffectKey().startsWith(SecretaryTenantEventService.INTRO_EFFECT_PREFIX)) {
-            secretaryTenantEventService.applyIntroEvent(player, event.getEffectKey().substring(SecretaryTenantEventService.INTRO_EFFECT_PREFIX.length()));
-            return;
-        }
-        if (event.getEffectKey().startsWith(SecretaryTenantEventService.REQUEST_EFFECT_PREFIX)) {
-            secretaryTenantEventService.applyRequestEvent(player, event.getEffectKey().substring(SecretaryTenantEventService.REQUEST_EFFECT_PREFIX.length()));
-            return;
-        }
-        if (event.getEffectKey().startsWith(SecretaryTenantEventService.HIRE_EFFECT_PREFIX)) {
-            secretaryTenantEventService.applyHireEvent(player, event.getEffectKey().substring(SecretaryTenantEventService.HIRE_EFFECT_PREFIX.length()));
+        if (event.getEffectKey().startsWith(SecretaryRecruitService.SCENE_EFFECT_PREFIX)) {
+            secretaryRecruitService.completeScene(player, event.getEffectKey());
             return;
         }
         if (CompanyAccessService.FOUNDATION_UNLOCK_EFFECT.equals(event.getEffectKey())) {
@@ -219,6 +215,14 @@ public class EventFlowService {
         if (RESIGN_PAYOUT_EFFECT.equals(event.getEffectKey())) {
             completeResignation(player, "퇴직금 수령");
         }
+    }
+
+    private void moveInFirstTenant(Player player) {
+        ownedBuildingRepository.findByPlayerAndCityOrderById(player, "청주").stream()
+                .filter(building -> !building.isOccupied() && !building.isSpecializedBusiness())
+                .findFirst()
+                .ifPresent(building -> building.moveIn(player.getElapsedDays()));
+        player.markFirstTenantEventDone();
     }
 
     private void activateResignPayoutEvent(Player player) {

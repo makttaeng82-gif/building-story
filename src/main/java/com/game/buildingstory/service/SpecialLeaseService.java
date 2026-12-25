@@ -31,7 +31,7 @@ public class SpecialLeaseService {
     private final PlayerRepository players;
     private final MonthlyRecordRepository records;
     private final ReputationCatalog reputation;
-    private final SecretaryTenantEventService secretaries;
+    private final SecretaryRecruitService secretaries;
     private final SecretaryOperationsService secretaryOperations;
     private final SecretaryCatalog secretaryCatalog;
     private final OwnedPropertyManagerRepository propertyManagers;
@@ -41,7 +41,7 @@ public class SpecialLeaseService {
             PlayerRepository players,
             MonthlyRecordRepository records,
             ReputationCatalog reputation,
-            SecretaryTenantEventService secretaries,
+            SecretaryRecruitService secretaries,
             SecretaryOperationsService secretaryOperations,
             SecretaryCatalog secretaryCatalog,
             OwnedPropertyManagerRepository propertyManagers
@@ -959,7 +959,7 @@ public class SpecialLeaseService {
         return !building.isOccupied() && !building.isSpecializedBusiness()
                 && !building.isDepositMode() && building.getHeldDepositAmount() == 0
                 && !building.isProtectedTenant() && !building.isSecretaryResident() && cityUnlocked(player, building.getCity())
-                && !secretaries.reservedForSecretary(player, building) && !secretaries.hasActiveTenancy(building);
+                && !secretaries.reservedForSecretary(player, building);
     }
 
     private boolean cityUnlocked(Player player, String city) {

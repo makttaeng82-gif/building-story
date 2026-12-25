@@ -1,0 +1,215 @@
+package com.game.buildingstory.service;
+
+import com.game.buildingstory.domain.GameEvent;
+import com.game.buildingstory.domain.GameEventStatus;
+import com.game.buildingstory.domain.MonthlyRecord;
+import com.game.buildingstory.domain.OwnedBuilding;
+import com.game.buildingstory.domain.OwnedSecretary;
+import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.RecordType;
+import com.game.buildingstory.domain.SecretaryBond;
+import com.game.buildingstory.repo.GameEventRepository;
+import com.game.buildingstory.repo.MonthlyRecordRepository;
+import com.game.buildingstory.repo.OwnedBuildingRepository;
+import com.game.buildingstory.repo.OwnedPropertyManagerRepository;
+import com.game.buildingstory.repo.OwnedSecretaryRepository;
+import com.game.buildingstory.repo.PlayerCompanyRepository;
+import com.game.buildingstory.repo.SecretaryBondRepository;
+import com.game.buildingstory.service.SecretaryRecruitCatalog.Stage;
+import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * 비서를 만나고 팀이 되기까지의 규칙이다.
+ *
+ * <p>각 도시 2호 건물을 사면 그 도시의 비서를 만나고, 합류하면 그 도시를 맡는다.
+ * 담당 도시는 바꿀 수 없다. 대사는 {@link SecretaryRecruitCatalog}에 있다.</p>
+ */
+@Service
+public class SecretaryRecruitService {
+    public static final String SCENE_EFFECT_PREFIX = "SECRETARY_SCENE:";
+
+    private static final String CHIEF_KEY = "secretary-6";
+    private static final int MEETING_SLOT = 2;
+    private static final int CHIEF_RESIDENCE_SLOT = 4;
+    private static final int RECORD_RETENTION_DAYS = 62;
+
+    private final SecretaryBondRepository bondRepository;
+    private final OwnedSecretaryRepository ownedSecretaryRepository;
+    private final OwnedBuildingRepository ownedBuildingRepository;
+    private final OwnedPropertyManagerRepository propertyManagerRepository;
+    private final PlayerCompanyRepository playerCompanyRepository;
+    private final GameEventRepository gameEventRepository;
+    private final MonthlyRecordRepository monthlyRecordRepository;
+    private final SecretaryCatalog secretaryCatalog;
+    private final ReputationCatalog reputationCatalog;
+    private final BuildingCatalog buildingCatalog;
+    private final SecretaryProfileService secretaryProfileService;
+
+    public SecretaryRecruitService(
+            SecretaryBondRepository bondRepository,
+            OwnedSecretaryRepository ownedSecretaryRepository,
+            OwnedBuildingRepository ownedBuildingRepository,
+            OwnedPropertyManagerRepository propertyManagerRepository,
+            PlayerCompanyRepository playerCompanyRepository,
+            GameEventRepository gameEventRepository,
+            MonthlyRecordRepository monthlyRecordRepository,
+            SecretaryCatalog secretaryCatalog,
+            ReputationCatalog reputationCatalog,
+            BuildingCatalog buildingCatalog,
+            SecretaryProfileService secretaryProfileService
+    ) {
+        this.bondRepository = bondRepository;
+        this.ownedSecretaryRepository = ownedSecretaryRepository;
+        this.ownedBuildingRepository = ownedBuildingRepository;
+        this.propertyManagerRepository = propertyManagerRepository;
+        this.playerCompanyRepository = playerCompanyRepository;
+        this.gameEventRepository = gameEventRepository;
+        this.monthlyRecordRepository = monthlyRecordRepository;
+        this.secretaryCatalog = secretaryCatalog;
+        this.reputationCatalog = reputationCatalog;
+        this.buildingCatalog = buildingCatalog;
+        this.secretaryProfileService = secretaryProfileService;
+    }
+
+    /** 만날 사람이 있으면 첫 만남 창을 띄운다. 하루에 한 명만 만난다. */
+    public void evaluate(Player player, boolean hasActiveAuction) {
+        List<OwnedBuilding> buildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        settleChiefResidence(player, buildings);
+        if (hasActiveAuction || gameEventRepository.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).isPresent()) {
+            return;
+        }
+        Map<String, SecretaryBond> bonds = bonds(player);
+        if (bonds.values().stream().anyMatch(bond -> Objects.equals(bond.getMetDay(), player.getElapsedDays()))) {
+            return;
+        }
+        for (SecretarySpec spec : secretaryCatalog.all()) {
+            String city = SecretaryRecruitCatalog.homeCity(spec.key());
+            if (!bonds.get(spec.key()).isMet()
+                    && buildings.stream().anyMatch(building -> isAt(building, city, MEETING_SLOT))) {
+                activateScene(player, Stage.MEET, spec.key());
+                return;
+            }
+        }
+    }
+
+    /** 이야기 창의 버튼을 눌렀을 때. */
+    public void completeScene(Player player, String effectKey) {
+        String[] parts = effectKey.split(":");
+        Stage stage = Stage.valueOf(parts[1]);
+        String key = parts[2];
+        if (stage == Stage.MEET) {
+            savedBond(player, key).meet(player.getElapsedDays());
+        } else if (stage == Stage.JOIN) {
+            join(player, key);
+        }
+    }
+
+    /** 팀에 합류한다. 담당 도시에 배치되고, 예전 고용 때 주던 평판을 준다. */
+    public OwnedSecretary join(Player player, String key) {
+        var existing = ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, key);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        savedBond(player, key).meet(player.getElapsedDays());
+        SecretarySpec spec = secretaryCatalog.find(key).orElseThrow();
+        OwnedSecretary secretary = new OwnedSecretary(player, key, spec.baseProficiency());
+        secretary.startAffinityAt(SecretaryBond.JOIN_AFFINITY);
+        assignHome(player, secretary);
+        ownedSecretaryRepository.save(secretary);
+        player.hireFirstSecretary();
+        int reputation = joinReputation(key);
+        player.addReputation(reputation);
+        player.updateTitle(reputationCatalog.currentTier(player.getReputation(), !player.isEmployed()).title());
+        monthlyRecordRepository.save(new MonthlyRecord(player, RecordType.BUILDING_BUY, "비서 합류", null, reputation, null,
+                spec.name() + " · " + SecretaryRecruitCatalog.homeCity(key) + " 담당"));
+        monthlyRecordRepository.deleteByPlayerAndElapsedDaysLessThan(
+                player, Math.max(1, player.getElapsedDays() - RECORD_RETENTION_DAYS + 1));
+        settleChiefResidence(player, ownedBuildingRepository.findByPlayerOrderById(player));
+        return secretary;
+    }
+
+    /** 담당 도시로 보낸다. 관리직원에게 넘긴 도시이거나 회사를 세운 뒤면 기업 합류를 기다린다. */
+    void assignHome(Player player, OwnedSecretary secretary) {
+        String city = SecretaryRecruitCatalog.homeCity(secretary.getSecretaryKey());
+        boolean handedOver = playerCompanyRepository.findByPlayer(player).isPresent()
+                || propertyManagerRepository.findByPlayerAndCity(player, city).isPresent();
+        secretary.assignTo(handedOver ? null : city);
+    }
+
+    /** 여섯 명 모두의 관계. 아직 저장되지 않은 비서는 처음 상태로 채운다. */
+    public Map<String, SecretaryBond> bonds(Player player) {
+        Map<String, SecretaryBond> bonds = new LinkedHashMap<>();
+        secretaryCatalog.all().forEach(spec -> bonds.put(spec.key(), new SecretaryBond(player, spec.key())));
+        bondRepository.findByPlayer(player).forEach(bond -> bonds.put(bond.getSecretaryKey(), bond));
+        return bonds;
+    }
+
+    SecretaryBond savedBond(Player player, String key) {
+        return bondRepository.save(bonds(player).get(key));
+    }
+
+    /** 서울 4호는 신수아의 사택이다. 합류하기 전까지 비워 둔다. */
+    public boolean reservedForSecretary(Player player, OwnedBuilding building) {
+        return isAt(building, SecretaryRecruitCatalog.homeCity(CHIEF_KEY), CHIEF_RESIDENCE_SLOT)
+                && ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, CHIEF_KEY).isEmpty();
+    }
+
+    private void settleChiefResidence(Player player, List<OwnedBuilding> buildings) {
+        String city = SecretaryRecruitCatalog.homeCity(CHIEF_KEY);
+        buildings.stream()
+                .filter(building -> isAt(building, city, CHIEF_RESIDENCE_SLOT))
+                .filter(building -> !building.isOccupied() && !building.isSpecializedBusiness()
+                        && !building.hasActiveSpecialLease() && !building.isReconstructionActive())
+                .filter(building -> ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, CHIEF_KEY).isPresent())
+                .forEach(building -> building.moveInSecretaryTenant(CHIEF_KEY));
+    }
+
+    private void activateScene(Player player, Stage stage, String key) {
+        String eventKey = "secretary_scene_" + stage.name().toLowerCase(java.util.Locale.ROOT) + "_" + key;
+        if (gameEventRepository.existsByPlayerIdAndEventKey(player.getId(), eventKey)) {
+            return;
+        }
+        var profile = secretaryProfileService.presentations(player.getId()).stream()
+                .filter(presentation -> presentation.key().equals(key))
+                .findFirst().orElseThrow();
+        var scene = SecretaryRecruitCatalog.scene(key, stage);
+        gameEventRepository.save(new GameEvent(player, eventKey, scene.title(),
+                SecretaryRecruitCatalog.fill(String.join("\n", scene.lines()), profile.name()),
+                secretaryCatalog.find(key).orElseThrow().imagePath(),
+                SCENE_EFFECT_PREFIX + stage.name() + ":" + key, scene.button()));
+        player.pause();
+    }
+
+    private boolean isAt(OwnedBuilding building, String city, int slot) {
+        return city.equals(building.getCity()) && slot(building) == slot;
+    }
+
+    private int slot(OwnedBuilding building) {
+        if (building.getBuildingSlot() != null) {
+            return building.getBuildingSlot();
+        }
+        return buildingCatalog.all().stream()
+                .filter(spec -> spec.city().equals(building.getCity()))
+                .filter(spec -> spec.name().equals(building.getName()) || spec.typeName().equals(building.getTypeName()))
+                .map(BuildingSpec::slot)
+                .findFirst()
+                .orElse(1);
+    }
+
+    private static int joinReputation(String key) {
+        return switch (key) {
+            case "secretary-1" -> 100;
+            case "secretary-2" -> 300;
+            case "secretary-3" -> 600;
+            case "secretary-4" -> 1_000;
+            case "secretary-5" -> 1_500;
+            case CHIEF_KEY -> 2_000;
+            default -> 0;
+        };
+    }
+}

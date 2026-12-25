@@ -69,58 +69,9 @@ public class SecretaryOperationsService {
         this.cashLedgerService = cashLedgerService;
     }
 
-    public String hireFirstSecretary(long playerId) {
-        // 첫 비서는 청주 보호 임차인 이벤트와 연결된다. 후배가 거주 중이어야 고용 가능하다.
-        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        if (player.isFirstSecretaryHired()) {
-            return "이미 고용한 비서";
-        }
-        if (player.getReputation() < 1000) {
-            return "평판 1000 이상 필요";
-        }
-        Optional<OwnedBuilding> tenantBuilding = ownedBuildingRepository.findByPlayerAndCityOrderById(player, "청주").stream()
-                .filter(OwnedBuilding::isProtectedTenant)
-                .findFirst();
-        if (tenantBuilding.isEmpty()) {
-            return "후배가 거주 중이어야 고용 가능";
-        }
-        tenantBuilding.get().moveOut();
-        player.hireFirstSecretary();
-        ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, "secretary-1")
-                .orElseGet(() -> ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1)));
-        SecretarySpec spec = secretaryCatalog.find("secretary-1").orElseThrow();
-        return "비서 고용 완료 · 월급 " + spec.monthlySalaryForProficiency(1) + "원";
-    }
-
-    @Transactional(readOnly = true)
-    public boolean canHireSecretary(Player player, SecretarySpec spec) {
-        if (player.getReputation() < spec.requiredReputation()) {
-            return false;
-        }
-        if ("secretary-1".equals(spec.key())) {
-            return ownedBuildingRepository.findByPlayerAndCityOrderById(player, "청주").stream()
-                    .anyMatch(OwnedBuilding::isProtectedTenant);
-        }
-        return true;
-    }
-
-    @Transactional(readOnly = true)
-    public boolean isSecretaryOwned(Player player, SecretarySpec spec) {
-        return ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, spec.key()).isPresent();
-    }
-
     @Transactional(readOnly = true)
     public Optional<OwnedSecretary> ownedSecretary(Player player, SecretarySpec spec) {
         return ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, spec.key());
-    }
-
-    @Transactional(readOnly = true)
-    public Optional<SecretarySpec> availableSecretaryOffer(Player player) {
-        return secretaryCatalog.all().stream()
-                .filter(spec -> !isSecretaryOwned(player, spec))
-                .filter(spec -> !player.isSecretaryOfferDismissed(spec.key()))
-                .filter(spec -> canHireSecretary(player, spec))
-                .findFirst();
     }
 
     @Transactional(readOnly = true)
@@ -141,72 +92,6 @@ public class SecretaryOperationsService {
                 && secretary != null
                 && secretary.getAssignedCity() == null
                 && playerCompanyRepository.findByPlayer(player).isPresent();
-    }
-
-    @Transactional(readOnly = true)
-    public boolean canAssignSecretaryToCity(Player player, OwnedSecretary targetSecretary, String city) {
-        if (player == null || targetSecretary == null || city == null) {
-            return false;
-        }
-        if (propertyManagerRepository.findByPlayerAndCity(player, city).isPresent()) {
-            return false;
-        }
-        return ownedSecretaryRepository.findByPlayerAndAssignedCityOrderById(player, city).stream()
-                .allMatch(secretary -> secretary.getId().equals(targetSecretary.getId()));
-    }
-
-    public String hireSecretary(long playerId, String secretaryKey) {
-        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        SecretarySpec spec = secretaryCatalog.find(secretaryKey).orElseThrow();
-        if (ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, secretaryKey).isPresent()) {
-            return "이미 보유중인 비서";
-        }
-        if (!canHireSecretary(player, spec)) {
-            return "고용 조건 미달";
-        }
-        if ("secretary-1".equals(secretaryKey)) {
-            ownedBuildingRepository.findByPlayerAndCityOrderById(player, "청주").stream()
-                    .filter(OwnedBuilding::isProtectedTenant)
-                    .findFirst()
-                    .ifPresent(OwnedBuilding::moveOut);
-            player.hireFirstSecretary();
-        }
-        ownedSecretaryRepository.save(new OwnedSecretary(player, secretaryKey, spec.baseProficiency()));
-        return spec.name() + " 고용 완료";
-    }
-
-    public String assignSecretary(long playerId, long ownedSecretaryId, String city) {
-        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        if (!buildingCatalog.cities().contains(city)) {
-            return "존재하지 않는 도시";
-        }
-        if (!reputationCatalog.isCityUnlocked(city, player.getReputation(), !player.isEmployed())) {
-            return "해금되지 않은 도시";
-        }
-        if (propertyManagerRepository.findByPlayerAndCity(player, city).isPresent()) {
-            return "부동산 관리직원이 배치된 도시에는 비서를 배치할 수 없음";
-        }
-        OwnedSecretary secretary = ownedSecretaryRepository.findById(ownedSecretaryId).orElse(null);
-        if (secretary == null || !secretary.getPlayer().getId().equals(player.getId())) {
-            return "잘못된 비서";
-        }
-        boolean occupiedByOtherSecretary = ownedSecretaryRepository.findByPlayerAndAssignedCityOrderById(player, city).stream()
-                .anyMatch(assigned -> !assigned.getId().equals(secretary.getId()));
-        if (occupiedByOtherSecretary) {
-            return "이미 다른 비서가 배치된 도시";
-        }
-        secretary.assignTo(city);
-        return "비서 배치 완료";
-    }
-
-    public String unassignSecretary(long playerId, long ownedSecretaryId) {
-        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
-        OwnedSecretary secretary = ownedSecretaryRepository.findById(ownedSecretaryId).orElse(null);
-        if (secretary == null || !secretary.getPlayer().getId().equals(player.getId())) {
-            return "잘못된 비서";
-        }
-        secretary.assignTo(null);
-        return "비서 배치 제외 완료";
     }
 
     public static final int TRAINING_COOLDOWN_DAYS = 15;
@@ -260,6 +145,9 @@ public class SecretaryOperationsService {
             return "잘못된 비서";
         }
         SecretarySpec spec = secretaryCatalog.find(secretary.getSecretaryKey()).orElseThrow();
+        if (secretary.isOnLeave()) {
+            return spec.name() + " 비서는 휴직 중입니다";
+        }
         if (secretary.getProficiency() >= 30) {
             return spec.name() + " 비서는 이미 최대 숙련도(30)입니다";
         }
@@ -280,6 +168,28 @@ public class SecretaryOperationsService {
         return spec.name() + " 비서 실무 교육 완료 · " + summary;
     }
 
+    /** 휴직한 비서가 돌아올 때 줄 밀린 월급. */
+    public long backPay(OwnedSecretary secretary) {
+        return secretaryCatalog.find(secretary.getSecretaryKey()).orElseThrow()
+                .monthlySalaryForProficiency(secretary.getProficiency()) * secretary.getUnpaidSalaryMonths();
+    }
+
+    public String returnFromLeave(long playerId, long ownedSecretaryId) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        OwnedSecretary secretary = ownedSecretaryRepository.findById(ownedSecretaryId).orElse(null);
+        if (secretary == null || !secretary.getPlayer().getId().equals(player.getId()) || !secretary.isOnLeave()) {
+            return "휴직 중인 비서가 아닙니다";
+        }
+        long pay = backPay(secretary);
+        if (!player.spendCash(pay)) {
+            return "밀린 월급을 줄 현금이 부족합니다";
+        }
+        secretary.recordSalaryPaid();
+        String name = secretaryCatalog.find(secretary.getSecretaryKey()).orElseThrow().name();
+        saveRecord(player, RecordType.SECRETARY_SALARY, "비서 복귀", -pay, 0, null, name + " · 밀린 월급 지급");
+        return name + " 비서가 돌아왔습니다";
+    }
+
     @Transactional(readOnly = true)
     public long totalMonthlySalary(Player player) {
         return totalMonthlySalary(ownedSecretaryRepository.findByPlayerOrderById(player));
@@ -288,7 +198,7 @@ public class SecretaryOperationsService {
     @Transactional(readOnly = true)
     public int readySecretaryCount(Player player) {
         return (int) ownedSecretaryRepository.findByPlayerOrderById(player).stream()
-                .filter(s -> s.getProficiency() >= 30 && s.getAffinity() >= 30)
+                .filter(s -> s.getProficiency() >= 30 && s.getAffinity() >= 30 && !s.isOnLeave())
                 .count();
     }
 
@@ -300,7 +210,7 @@ public class SecretaryOperationsService {
     public String processAutoRepairs(Player player, Set<String> managerAssignedCities) {
         String notice = "";
         for (OwnedSecretary secretary : ownedSecretaryRepository.findByPlayerOrderById(player)) {
-            if (secretary.getAssignedCity() == null || managerAssignedCities.contains(secretary.getAssignedCity())) {
+            if (!secretary.isAssignedTo(secretary.getAssignedCity()) || managerAssignedCities.contains(secretary.getAssignedCity())) {
                 continue;
             }
             SecretarySpec spec = secretaryCatalog.find(secretary.getSecretaryKey()).orElse(null);
@@ -322,7 +232,7 @@ public class SecretaryOperationsService {
     public String processMonthlyReputation(Player player) {
         String notice = "";
         for (OwnedSecretary secretary : ownedSecretaryRepository.findByPlayerOrderById(player)) {
-            if (secretary.getAssignedCity() == null) {
+            if (!secretary.isAssignedTo(secretary.getAssignedCity())) {
                 continue;
             }
             SecretarySpec spec = secretaryCatalog.find(secretary.getSecretaryKey()).orElse(null);
@@ -361,7 +271,7 @@ public class SecretaryOperationsService {
 
         for (OwnedSecretary secretary : secretaries) {
             SecretarySpec spec = secretaryCatalog.find(secretary.getSecretaryKey()).orElse(null);
-            if (spec == null) {
+            if (spec == null || secretary.isOnLeave()) {
                 continue;
             }
             long salary = spec.monthlySalaryForProficiency(secretary.getProficiency());
@@ -375,8 +285,8 @@ public class SecretaryOperationsService {
             secretary.recordUnpaidSalary();
             saveRecord(player, RecordType.SECRETARY_SALARY, "비서 월급 미지급", null, 0, null, spec.name() + " · 효과 정지 · 미지급 " + secretary.getUnpaidSalaryMonths() + "개월");
             if (company.isEmpty() && secretary.getUnpaidSalaryMonths() >= 2) {
-                ownedSecretaryRepository.delete(secretary);
-                saveRecord(player, RecordType.SECRETARY_SALARY, "비서 계약 종료", null, 0, null, spec.name() + " · 월급 2개월 미지급");
+                secretary.takeLeave();
+                saveRecord(player, RecordType.SECRETARY_SALARY, "비서 휴직", null, 0, null, spec.name() + " · 월급 2개월 미지급");
             }
         }
     }
@@ -420,6 +330,7 @@ public class SecretaryOperationsService {
 
     private long totalMonthlySalary(List<OwnedSecretary> secretaries) {
         return secretaries.stream()
+                .filter(secretary -> !secretary.isOnLeave())
                 .mapToLong(secretary -> secretaryCatalog.find(secretary.getSecretaryKey())
                         .map(spec -> spec.monthlySalaryForProficiency(secretary.getProficiency()))
                         .orElse(0L))

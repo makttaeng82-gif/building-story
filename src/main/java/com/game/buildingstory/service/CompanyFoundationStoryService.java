@@ -9,6 +9,7 @@ import com.game.buildingstory.domain.RecordType;
 import com.game.buildingstory.repo.GameEventRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
+import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,17 +39,20 @@ public class CompanyFoundationStoryService {
     private static final int RECORD_RETENTION_DAYS = 62;
 
     private final OwnedBuildingRepository ownedBuildingRepository;
+    private final OwnedSecretaryRepository ownedSecretaryRepository;
     private final PlayerCompanyRepository playerCompanyRepository;
     private final GameEventRepository gameEventRepository;
     private final MonthlyRecordRepository monthlyRecordRepository;
 
     public CompanyFoundationStoryService(
             OwnedBuildingRepository ownedBuildingRepository,
+            OwnedSecretaryRepository ownedSecretaryRepository,
             PlayerCompanyRepository playerCompanyRepository,
             GameEventRepository gameEventRepository,
             MonthlyRecordRepository monthlyRecordRepository
     ) {
         this.ownedBuildingRepository = ownedBuildingRepository;
+        this.ownedSecretaryRepository = ownedSecretaryRepository;
         this.playerCompanyRepository = playerCompanyRepository;
         this.gameEventRepository = gameEventRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
@@ -72,8 +76,9 @@ public class CompanyFoundationStoryService {
         boolean hasSeoul2 = seoulBuildings.stream().anyMatch(b -> Integer.valueOf(2).equals(b.getBuildingSlot()));
         boolean hasSeoul3 = seoulBuildings.stream().anyMatch(b -> Integer.valueOf(3).equals(b.getBuildingSlot()));
 
-        // 제1막-1: 서울 2호 보유 시 AI 기업 설립 결심 (4컷 컷씬 모달)
-        if (hasSeoul2 && !player.isSeoul2StorySeen()) {
+        // 제1막-1: AI 기업 설립 결심 (4컷 컷씬 모달). 서울 2호에서 만난 비서가 합류한 뒤, 또는 서울 3호를 먼저 산 때.
+        boolean chiefJoined = ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, "secretary-6").isPresent();
+        if (hasSeoul2 && (chiefJoined || hasSeoul3) && !player.isSeoul2StorySeen()) {
             String key = "foundation_seoul2_dream_" + player.getId();
             if (!gameEventRepository.existsByPlayerAndEventKey(player, key)) {
                 gameEventRepository.save(new GameEvent(

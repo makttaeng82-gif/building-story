@@ -85,33 +85,23 @@ public class QaController {
         return "redirect:/main";
     }
 
-    @PostMapping("/test/secretary-event/conditions")
-    public String prepareSecretaryEventConditions(@RequestParam String secretaryKey, HttpSession session, RedirectAttributes redirectAttributes) {
+    @PostMapping("/test/secretary/meet")
+    public String meetSecretary(@RequestParam String secretaryKey, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        redirectAttributes.addFlashAttribute("notice", qaService.prepareSecretaryEventTestConditions(playerId, secretaryKey));
+        redirectAttributes.addFlashAttribute("notice", qaService.meetSecretary(playerId, secretaryKey));
         return "redirect:/main";
     }
 
-    @PostMapping("/test/secretary-event/building")
-    public String grantSecretaryEventBuilding(@RequestParam String secretaryKey, HttpSession session, RedirectAttributes redirectAttributes) {
+    @PostMapping("/test/secretary/join")
+    public String joinSecretary(@RequestParam String secretaryKey, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        redirectAttributes.addFlashAttribute("notice", qaService.grantSecretaryEventBuilding(playerId, secretaryKey));
-        return "redirect:/main";
-    }
-
-    @PostMapping("/test/secretary-event/stage")
-    public String setSecretaryEventStage(@RequestParam String secretaryKey, @RequestParam String stage, HttpSession session, RedirectAttributes redirectAttributes) {
-        Long playerId = currentPlayerId(session);
-        if (playerId == null) {
-            return "redirect:/login";
-        }
-        redirectAttributes.addFlashAttribute("notice", qaService.setSecretaryEventTestStage(playerId, secretaryKey, stage));
+        redirectAttributes.addFlashAttribute("notice", qaService.joinSecretary(playerId, secretaryKey));
         return "redirect:/main";
     }
 

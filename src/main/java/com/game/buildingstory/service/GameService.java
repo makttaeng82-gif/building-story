@@ -11,14 +11,12 @@ import com.game.buildingstory.domain.OwnedPropertyManager;
 import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.RecordType;
-import com.game.buildingstory.domain.SecretaryTenantEvent;
-import com.game.buildingstory.domain.SecretaryTenantEventStatus;
+import com.game.buildingstory.domain.SecretaryBond;
 import com.game.buildingstory.domain.ShareholderTier;
 import com.game.buildingstory.domain.StockTradeHistory;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.PlayerRepository;
-import com.game.buildingstory.repo.SecretaryTenantEventRepository;
 import com.game.buildingstory.service.time.DailyGameOrchestrator;
 import com.game.buildingstory.service.time.DailyProcessResult;
 import com.game.buildingstory.web.MoneyText;
@@ -43,11 +41,10 @@ public class GameService {
     private final PlayerRepository playerRepository;
     private final OwnedBuildingRepository ownedBuildingRepository;
     private final MonthlyRecordRepository monthlyRecordRepository;
-    private final SecretaryTenantEventRepository secretaryTenantEventRepository;
     private final BuildingCatalog buildingCatalog;
     private final ReputationCatalog reputationCatalog;
     private final SecretaryCatalog secretaryCatalog;
-    private final SecretaryTenantEventService secretaryTenantEventService;
+    private final SecretaryRecruitService secretaryRecruitService;
     private final ShopService shopService;
     private final AuctionService auctionService;
     private final BuildingTradeService buildingTradeService;
@@ -71,11 +68,10 @@ public class GameService {
             PlayerRepository playerRepository,
             OwnedBuildingRepository ownedBuildingRepository,
             MonthlyRecordRepository monthlyRecordRepository,
-            SecretaryTenantEventRepository secretaryTenantEventRepository,
             BuildingCatalog buildingCatalog,
             ReputationCatalog reputationCatalog,
             SecretaryCatalog secretaryCatalog,
-            SecretaryTenantEventService secretaryTenantEventService,
+            SecretaryRecruitService secretaryRecruitService,
             ShopService shopService,
             AuctionService auctionService,
             BuildingTradeService buildingTradeService,
@@ -98,11 +94,10 @@ public class GameService {
         this.playerRepository = playerRepository;
         this.ownedBuildingRepository = ownedBuildingRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
-        this.secretaryTenantEventRepository = secretaryTenantEventRepository;
         this.buildingCatalog = buildingCatalog;
         this.reputationCatalog = reputationCatalog;
         this.secretaryCatalog = secretaryCatalog;
-        this.secretaryTenantEventService = secretaryTenantEventService;
+        this.secretaryRecruitService = secretaryRecruitService;
         this.shopService = shopService;
         this.auctionService = auctionService;
         this.buildingTradeService = buildingTradeService;
@@ -212,8 +207,8 @@ public class GameService {
     }
 
     @Transactional
-    public void evaluateSecretaryTenantEvents(Player player) {
-        secretaryTenantEventService.evaluate(player, activeAuction(player).isPresent());
+    public void evaluateSecretaryMeetings(Player player) {
+        secretaryRecruitService.evaluate(player, activeAuction(player).isPresent());
     }
 
     @Transactional
@@ -354,11 +349,6 @@ public class GameService {
         return buildingTradeService.remodelCost(player, building);
     }
 
-    @Transactional
-    public String hireFirstSecretary(long playerId) {
-        return secretaryOperationsService.hireFirstSecretary(playerId);
-    }
-
     @Transactional(readOnly = true)
     public List<BuildingOffer> offers(Player player) {
         return buildingTradeService.offers(player);
@@ -429,9 +419,6 @@ public class GameService {
 
     @Transactional(readOnly = true)
     public long effectiveMonthlyRent(Player player, OwnedBuilding building) {
-        if (secretaryTenantEventService.isRentWaived(player, building)) {
-            return 0;
-        }
         return settlementService.effectiveMonthlyRent(player, building);
     }
 
@@ -477,17 +464,12 @@ public class GameService {
 
     @Transactional(readOnly = true)
     public String secretaryTenantStatusText(OwnedBuilding building) {
-        return secretaryTenantEventService.statusText(building);
+        return building.isSecretaryResident() ? "비서 거주중" : "";
     }
 
     /** 일반 세입자의 이름과 지금 하는 말. 일반 세입자가 없으면 null. */
     public TenantStory tenantStory(Player player, OwnedBuilding building) {
         return TenantStory.of(building, player.getElapsedDays()).orElse(null);
-    }
-
-    @Transactional(readOnly = true)
-    public boolean rentWaivedBySecretaryEvent(Player player, OwnedBuilding building) {
-        return secretaryTenantEventService.isRentWaived(player, building);
     }
 
     @Transactional(readOnly = true)
@@ -672,14 +654,6 @@ public class GameService {
 
     public String reputationText(long amount) {
         return GameTextFormatter.reputationText(amount);
-    }
-
-    public String secretaryMoveInConditionText(SecretarySpec secretary) {
-        return SecretaryTenantScenarioCatalog.moveInConditionText(secretary.key());
-    }
-
-    public String secretaryHireConditionText(SecretarySpec secretary) {
-        return SecretaryTenantScenarioCatalog.hireConditionText(secretary, reputationText(secretary.requiredReputation()));
     }
 
     @Transactional(readOnly = true)
@@ -1025,23 +999,23 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
-    public boolean canHireSecretary(Player player, SecretarySpec spec) {
-        return secretaryOperationsService.canHireSecretary(player, spec);
-    }
-
-    @Transactional(readOnly = true)
-    public boolean isSecretaryOwned(Player player, SecretarySpec spec) {
-        return secretaryOperationsService.isSecretaryOwned(player, spec);
-    }
-
-    @Transactional(readOnly = true)
     public Optional<OwnedSecretary> ownedSecretary(Player player, SecretarySpec spec) {
         return secretaryOperationsService.ownedSecretary(player, spec);
     }
 
     @Transactional(readOnly = true)
-    public Optional<SecretarySpec> availableSecretaryOffer(Player player) {
-        return secretaryOperationsService.availableSecretaryOffer(player);
+    public Map<String, SecretaryBond> secretaryBonds(Player player) {
+        return secretaryRecruitService.bonds(player);
+    }
+
+    @Transactional(readOnly = true)
+    public long secretaryBackPay(OwnedSecretary secretary) {
+        return secretaryOperationsService.backPay(secretary);
+    }
+
+    @Transactional
+    public String returnSecretary(long playerId, long ownedSecretaryId) {
+        return secretaryOperationsService.returnFromLeave(playerId, ownedSecretaryId);
     }
 
     @Transactional(readOnly = true)
@@ -1113,11 +1087,6 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
-    public boolean canAssignSecretaryToCity(Player player, OwnedSecretary targetSecretary, String city) {
-        return secretaryOperationsService.canAssignSecretaryToCity(player, targetSecretary, city);
-    }
-
-    @Transactional(readOnly = true)
     public Map<String, Boolean> cityUnlocks(Player player) {
         return buildingCatalog.cities().stream()
                 .collect(Collectors.toMap(
@@ -1136,17 +1105,6 @@ public class GameService {
     @Transactional(readOnly = true)
     public Map<String, Long> recentPropertyManagerRepairCountsByCity(Player player) {
         return propertyManagementService.recentRepairCountsByCity(player);
-    }
-
-    @Transactional(readOnly = true)
-    public List<SecretaryTenantEvent> secretaryTenantEvents(Player player) {
-        return secretaryTenantEventRepository.findByPlayerAndStatusNot(player, SecretaryTenantEventStatus.COMPLETED);
-    }
-
-    @Transactional
-    public void dismissSecretaryOffer(long playerId, String secretaryKey) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
-        player.dismissSecretaryOffer(secretaryKey);
     }
 
     @Transactional(readOnly = true)
@@ -1192,18 +1150,8 @@ public class GameService {
     }
 
     @Transactional
-    public String hireSecretary(long playerId, String secretaryKey) {
-        return secretaryOperationsService.hireSecretary(playerId, secretaryKey);
-    }
-
-    @Transactional
     public String hirePropertyManager(long playerId, String city) {
         return propertyManagementService.hire(playerId, city);
-    }
-
-    @Transactional
-    public String assignSecretary(long playerId, long ownedSecretaryId, String city) {
-        return secretaryOperationsService.assignSecretary(playerId, ownedSecretaryId, city);
     }
 
     @Transactional
@@ -1353,11 +1301,6 @@ public class GameService {
         int synergyPct = willHaveCitySynergy ? com.game.buildingstory.domain.SpecializedBusinessType.CITY_SYNERGY_BONUS_PERCENT : 0;
         long gross = OwnedBuilding.roundRent(Math.round(specializedBase * (100.0 + cityBonus + synergyPct) / 100.0));
         return gross - com.game.buildingstory.domain.EconomyBalanceRules.rentOperatingCost(gross);
-    }
-
-    @Transactional
-    public String unassignSecretary(long playerId, long ownedSecretaryId) {
-        return secretaryOperationsService.unassignSecretary(playerId, ownedSecretaryId);
     }
 
     @Transactional(readOnly = true)

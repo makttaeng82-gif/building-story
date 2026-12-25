@@ -40,7 +40,7 @@ public class SettlementService {
     private final GameEventRepository gameEventRepository;
     private final BuildingCatalog buildingCatalog;
     private final ReputationCatalog reputationCatalog;
-    private final SecretaryTenantEventService secretaryTenantEventService;
+    private final SecretaryRecruitService secretaryRecruitService;
     private final SecretaryOperationsService secretaryOperationsService;
     private final PropertyManagementService propertyManagementService;
     private final LoanService loanService;
@@ -59,7 +59,7 @@ public class SettlementService {
             GameEventRepository gameEventRepository,
             BuildingCatalog buildingCatalog,
             ReputationCatalog reputationCatalog,
-            SecretaryTenantEventService secretaryTenantEventService,
+            SecretaryRecruitService secretaryRecruitService,
             SecretaryOperationsService secretaryOperationsService,
             PropertyManagementService propertyManagementService,
             LoanService loanService,
@@ -77,7 +77,7 @@ public class SettlementService {
         this.gameEventRepository = gameEventRepository;
         this.buildingCatalog = buildingCatalog;
         this.reputationCatalog = reputationCatalog;
-        this.secretaryTenantEventService = secretaryTenantEventService;
+        this.secretaryRecruitService = secretaryRecruitService;
         this.secretaryOperationsService = secretaryOperationsService;
         this.propertyManagementService = propertyManagementService;
         this.loanService = loanService;
@@ -124,12 +124,6 @@ public class SettlementService {
             portfolio.stream()
                     .filter(b -> b.isOccupied() || b.isSpecializedBusiness())
                     .forEach(building -> {
-                        if (!building.isSpecializedBusiness()
-                                && !building.hasActiveSpecialLease()
-                                && secretaryTenantEventService.isRentWaived(player, building)) {
-                            saveRecord(player, RecordType.RENT_INCOME, "월세 감면", 0L, 0, building.getName(), secretaryTenantEventService.statusText(building));
-                            return;
-                        }
                         boolean special = !building.isSpecializedBusiness() && building.hasActiveSpecialLease();
                         if (special && !building.getSpecialLease().recordPayment()) {
                             int reputationChange = random.nextInt(3) + 2;
@@ -289,13 +283,12 @@ public class SettlementService {
 
     @Transactional(readOnly = true)
     public MonthlyRentEstimate currentRentEstimate(Player player, List<OwnedBuilding> buildings) {
-        var waived = secretaryTenantEventService.rentWaivedBuildingIds(player);
         var bonuses = secretaryOperationsService.rentBonusesByCity(player);
         var slotSummaryForEstimate = specializedBusinessService.summarize(buildings);
         long gross = 0;
         long operatingCost = 0;
         for (var building : buildings) {
-            if (!building.canReceiveNextMonthlyRent() || (!building.isSpecializedBusiness() && waived.contains(building.getId()))) continue;
+            if (!building.canReceiveNextMonthlyRent()) continue;
             long rent = calculateBuildingMonthlyRent(player, building, bonuses.getOrDefault(building.getCity(), 0.0),
                     slotSummaryForEstimate.hasCitySynergy(building.getCity()));
             gross += rent;
@@ -312,9 +305,6 @@ public class SettlementService {
 
     @Transactional(readOnly = true)
     public long effectiveMonthlyRent(Player player, OwnedBuilding building) {
-        if (!building.isSpecializedBusiness() && secretaryTenantEventService.isRentWaived(player, building)) {
-            return 0;
-        }
         var portfolio = ownedBuildingRepository.findByPlayerOrderById(player);
         boolean hasSynergy = specializedBusinessService.summarize(portfolio).hasCitySynergy(building.getCity());
         return calculateBuildingMonthlyRent(player, building,
@@ -323,9 +313,6 @@ public class SettlementService {
 
     @Transactional(readOnly = true)
     public long effectiveNetMonthlyIncome(Player player, OwnedBuilding building, List<OwnedBuilding> allBuildings) {
-        if (!building.isSpecializedBusiness() && secretaryTenantEventService.isRentWaived(player, building)) {
-            return 0L;
-        }
         boolean hasSynergy = specializedBusinessService.summarize(allBuildings).hasCitySynergy(building.getCity());
         long gross = calculateBuildingMonthlyRent(player, building,
                 secretaryOperationsService.rentBonusPercent(player, building.getCity()), hasSynergy);
@@ -371,13 +358,11 @@ public class SettlementService {
                 + building.getReconstructionRentBonusPercent()
                 + synergyPct;
         int adjustment = building.getRentAdjustmentPercent();
-        boolean waived = !building.isSpecializedBusiness() && secretaryTenantEventService.isRentWaived(player, building);
         boolean depositDiscount = building.isDepositMode() && (building.getHeldDepositAmount() > 0L || !building.isOccupied());
         long base = building.getMonthlyRent();
         var byAdjustment = new java.util.LinkedHashMap<Integer, Long>();
         for (int percent = -20; percent <= 20; percent += 5) {
-            byAdjustment.put(percent, waived ? 0L
-                    : netRent(calculateBuildingRent(base, cityBonus, buildingBonus, percent, depositDiscount)));
+            byAdjustment.put(percent, netRent(calculateBuildingRent(base, cityBonus, buildingBonus, percent, depositDiscount)));
         }
         long standard = netRent(calculateBuildingRent(base, cityBonus, buildingBonus, adjustment, false));
         long deposit = netRent(calculateBuildingRent(base, cityBonus, buildingBonus, adjustment, true));
@@ -402,7 +387,7 @@ public class SettlementService {
             remodeled = current;
         } else {
             current = byAdjustment.get(adjustment);
-            remodeled = building.getRemodelLevel() >= 3 || waived ? current
+            remodeled = building.getRemodelLevel() >= 3 ? current
                     : netRent(calculateBuildingRent(building.remodeledMonthlyRent(), cityBonus, buildingBonus, adjustment, depositDiscount));
         }
         long increase = remodeled - current;
@@ -535,6 +520,7 @@ public class SettlementService {
         var movedInBuildings = ownedBuildingRepository.findByPlayerOrderById(player).stream()
                 .filter(building -> !building.isOccupied() && !building.isSpecializedBusiness())
                 .filter(building -> !building.hasSpecialLeaseOffer(player.getElapsedDays()))
+                .filter(building -> !secretaryRecruitService.reservedForSecretary(player, building))
                 .filter(building -> rollPercent(clampPercent(
                         moveInChancePercent(player, building.getCity()) + building.rentMoveInModifierPercent())))
                 .toList();

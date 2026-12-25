@@ -156,6 +156,7 @@ public class ShopService {
             throw new IllegalArgumentException("잘못된 비서");
         }
         GiftItemSpec gift = giftItemCatalog.find(giftKey).orElseThrow();
+        if (secretary.isOnLeave()) return "휴직 중인 비서에게는 선물할 수 없습니다";
         if (secretary.getAffinity() >= 30) return "최대 호감도에 도달했습니다";
         if (!gift.usableAt(secretary.getAffinity())) {
             return "호감도 구간에 맞지 않는 선물";

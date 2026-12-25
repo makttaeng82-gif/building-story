@@ -72,7 +72,7 @@ public class AuctionService {
     private final OwnedBuildingRepository ownedBuildingRepository;
     private final MonthlyRecordRepository monthlyRecordRepository;
     private final BuildingCatalog buildingCatalog;
-    private final SecretaryTenantEventService secretaryTenantEventService;
+    private final SecretaryRecruitService secretaryRecruitService;
     private final ReputationCatalog reputationCatalog;
     private final CityMarketIndexService cityMarketIndexService;
     private final OwnedSecretaryRepository ownedSecretaryRepository;
@@ -86,7 +86,7 @@ public class AuctionService {
             OwnedBuildingRepository ownedBuildingRepository,
             MonthlyRecordRepository monthlyRecordRepository,
             BuildingCatalog buildingCatalog,
-            SecretaryTenantEventService secretaryTenantEventService,
+            SecretaryRecruitService secretaryRecruitService,
             ReputationCatalog reputationCatalog,
             CityMarketIndexService cityMarketIndexService,
             OwnedSecretaryRepository ownedSecretaryRepository,
@@ -99,7 +99,7 @@ public class AuctionService {
         this.ownedBuildingRepository = ownedBuildingRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
         this.buildingCatalog = buildingCatalog;
-        this.secretaryTenantEventService = secretaryTenantEventService;
+        this.secretaryRecruitService = secretaryRecruitService;
         this.reputationCatalog = reputationCatalog;
         this.cityMarketIndexService = cityMarketIndexService;
         this.ownedSecretaryRepository = ownedSecretaryRepository;
@@ -597,7 +597,7 @@ public class AuctionService {
             player.scheduleCompanyUnlock(player.getElapsedDays() + CompanyAccessService.PROPOSAL_DELAY_DAYS);
         }
         awardBuildingMilestone(player, purchasedBuilding);
-        secretaryTenantEventService.tryActivateIntro(player, purchasedBuilding);
+        secretaryRecruitService.evaluate(player, false);
         saveRecord(player, RecordType.BUILDING_BUY, "경매 낙찰", -totalPurchasePrice, 0, auction.getName(), "시장가 " + rate + "% 입찰 · 부대비용 " + purchaseFee + "원");
         return purchasedBuilding;
     }
@@ -1340,7 +1340,9 @@ public class AuctionService {
     }
 
     private String secretaryRumor(Player player, AuctionEvent auction, List<AuctionBidder> bidders) {
-        List<OwnedSecretary> assigned = ownedSecretaryRepository.findByPlayerAndAssignedCityOrderById(player, auction.getCity());
+        List<OwnedSecretary> assigned = ownedSecretaryRepository.findByPlayerAndAssignedCityOrderById(player, auction.getCity()).stream()
+                .filter(secretary -> secretary.isAssignedTo(auction.getCity()))
+                .toList();
         if (assigned.isEmpty()) {
             return null;
         }

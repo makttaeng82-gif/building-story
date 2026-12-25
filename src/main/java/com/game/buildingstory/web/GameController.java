@@ -591,16 +591,6 @@ public class GameController {
         return "redirect:/main";
     }
 
-    @PostMapping("/secretary/first/hire")
-    public String hireFirstSecretary(HttpSession session, RedirectAttributes redirectAttributes) {
-        Long playerId = currentPlayerId(session);
-        if (playerId == null) {
-            return "redirect:/login";
-        }
-        redirectAttributes.addFlashAttribute("notice", gameService.hireFirstSecretary(playerId));
-        return "redirect:/main";
-    }
-
     @PostMapping("/pause/toggle")
     public String togglePause(
             @RequestParam(defaultValue = "city") String redirectView,
@@ -999,26 +989,6 @@ public class GameController {
         return "redirect:/main";
     }
 
-    @PostMapping("/secretaries/{secretaryKey}/hire")
-    public String hireSecretary(@PathVariable String secretaryKey, HttpSession session, RedirectAttributes redirectAttributes) {
-        Long playerId = currentPlayerId(session);
-        if (playerId == null) {
-            return "redirect:/login";
-        }
-        redirectAttributes.addFlashAttribute("notice", gameService.hireSecretary(playerId, secretaryKey));
-        return "redirect:/main";
-    }
-
-    @PostMapping("/secretaries/{secretaryKey}/dismiss")
-    public String dismissSecretaryOffer(@PathVariable String secretaryKey, HttpSession session) {
-        Long playerId = currentPlayerId(session);
-        if (playerId == null) {
-            return "redirect:/login";
-        }
-        gameService.dismissSecretaryOffer(playerId, secretaryKey);
-        return "redirect:/main";
-    }
-
     @PostMapping("/property-managers/hire")
     public String hirePropertyManager(
             @RequestParam String city,
@@ -1033,23 +1003,13 @@ public class GameController {
         return "redirect:/main";
     }
 
-    @PostMapping("/owned-secretaries/{ownedSecretaryId}/assign")
-    public String assignSecretary(@PathVariable long ownedSecretaryId, @RequestParam String city, HttpSession session, RedirectAttributes redirectAttributes) {
+    @PostMapping("/owned-secretaries/{ownedSecretaryId}/return")
+    public String returnSecretary(@PathVariable long ownedSecretaryId, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        redirectAttributes.addFlashAttribute("notice", gameService.assignSecretary(playerId, ownedSecretaryId, city));
-        return "redirect:/main";
-    }
-
-    @PostMapping("/owned-secretaries/{ownedSecretaryId}/unassign")
-    public String unassignSecretary(@PathVariable long ownedSecretaryId, HttpSession session, RedirectAttributes redirectAttributes) {
-        Long playerId = currentPlayerId(session);
-        if (playerId == null) {
-            return "redirect:/login";
-        }
-        redirectAttributes.addFlashAttribute("notice", gameService.unassignSecretary(playerId, ownedSecretaryId));
+        redirectAttributes.addFlashAttribute("notice", gameService.returnSecretary(playerId, ownedSecretaryId));
         return "redirect:/main";
     }
 

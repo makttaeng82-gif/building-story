@@ -952,7 +952,7 @@ public class CompanyPhoneService {
         for (OwnedSecretary sec : hired) {
             String key = sec.getSecretaryKey();
             String city = sec.getAssignedCity() == null ? "" : sec.getAssignedCity();
-            String role = roleBySecKey.getOrDefault(key, "미배치 비서");
+            String role = roleBySecKey.getOrDefault(key, "기업 합류 대기");
             String roleLine = roleLineFor(role, city);
             String talkStatus;
             if (company == null) {
@@ -979,7 +979,7 @@ public class CompanyPhoneService {
 
     private String roleLineFor(String role, String city) {
         if (city == null || city.isBlank() || role == null || role.contains(city)) {
-            return role == null || role.isBlank() ? "미배치 비서" : role;
+            return role == null || role.isBlank() ? "기업 합류 대기" : role;
         }
         return role + " · " + city;
     }
@@ -1797,7 +1797,7 @@ public class CompanyPhoneService {
         if (owned != null && owned.getAssignedCity() != null && !owned.getAssignedCity().isBlank()) {
             return owned.getAssignedCity() + " 담당";
         }
-        return "미배치 비서";
+        return "기업 합류 대기";
     }
 
     private String citySpotName(String city) {
@@ -1841,9 +1841,6 @@ public class CompanyPhoneService {
         List<OwnedSecretary> assigned = hired.stream()
                 .filter(os -> os.getAssignedCity() != null && !os.getAssignedCity().isBlank())
                 .toList();
-        List<OwnedSecretary> unassigned = hired.stream()
-                .filter(os -> os.getAssignedCity() == null || os.getAssignedCity().isBlank())
-                .toList();
 
         // 1) 배치된 도시별 실시간 건물 상태(공실/수리/특별임대) 보고 — 반드시 해당 도시 담당 비서가 보고
         for (OwnedSecretary sec : assigned) {
@@ -1880,22 +1877,6 @@ public class CompanyPhoneService {
                         "방금", av, nm));
                 pool.add(new ChatThread("✉️ " + city + " 특별 임대 제안 도착", ms));
             }
-        }
-
-        // 2) 미배치 비서가 있으면 배치 요청 안내 스레드
-        if (!unassigned.isEmpty()) {
-            OwnedSecretary u0 = unassigned.get(0);
-            List<ChatMessage> ms = new ArrayList<>();
-            ms.add(msg(u0.getSecretaryKey(), "미배치 비서",
-                    "사장님, 저 아직 도시 배치 대기 중이에요! 도시 화면에서 저를 원하시는 도시에 배치해 주시면 바로 현장 임장 나가겠습니다 🏃‍♀️",
-                    "09:10", av, nm));
-            if (!assigned.isEmpty()) {
-                OwnedSecretary a0 = assigned.get(0);
-                ms.add(msg(a0.getSecretaryKey(), a0.getAssignedCity() + " 담당",
-                        "어서 오세요! 저는 " + a0.getAssignedCity() + " 맡고 있는데, 다른 도시에 배치되시면 서로 시세 정보 공유해요 😊",
-                        "09:12", av, nm));
-            }
-            pool.add(new ChatThread("📌 비서 도시 배치 대기 중", ms));
         }
 
         // 3) 각 배치 도시별 전담 비서의 생생한 현장 리포트 (도시마다 2종씩 생성)

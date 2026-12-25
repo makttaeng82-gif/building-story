@@ -6,7 +6,7 @@ import com.game.buildingstory.service.AuctionService;
 import com.game.buildingstory.service.CityOpeningService;
 import com.game.buildingstory.service.EventFlowService;
 import com.game.buildingstory.service.GameEventCatalog;
-import com.game.buildingstory.service.SecretaryTenantEventService;
+import com.game.buildingstory.service.SecretaryRecruitService;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -18,19 +18,19 @@ public class DailyCityEventProcessor implements DailyGameProcessor {
     private final GameEventCatalog gameEventCatalog;
     private final GameEventRepository gameEventRepository;
     private final EventFlowService eventFlowService;
-    private final SecretaryTenantEventService secretaryTenantEventService;
+    private final SecretaryRecruitService secretaryRecruitService;
     private final AuctionService auctionService;
     private final CityOpeningService cityOpeningService;
 
     public DailyCityEventProcessor(GameEventCatalog gameEventCatalog, GameEventRepository gameEventRepository,
                                    EventFlowService eventFlowService,
-                                   SecretaryTenantEventService secretaryTenantEventService,
+                                   SecretaryRecruitService secretaryRecruitService,
                                    AuctionService auctionService,
                                    CityOpeningService cityOpeningService) {
         this.gameEventCatalog = gameEventCatalog;
         this.gameEventRepository = gameEventRepository;
         this.eventFlowService = eventFlowService;
-        this.secretaryTenantEventService = secretaryTenantEventService;
+        this.secretaryRecruitService = secretaryRecruitService;
         this.auctionService = auctionService;
         this.cityOpeningService = cityOpeningService;
     }
@@ -58,7 +58,7 @@ public class DailyCityEventProcessor implements DailyGameProcessor {
             return eventSignal(activeEventId(context).orElseThrow());
         }
 
-        secretaryTenantEventService.evaluate(context.player(), auctionService.activeAuction(context.player()).isPresent());
+        secretaryRecruitService.evaluate(context.player(), auctionService.activeAuction(context.player()).isPresent());
         activeEventId = activeEventId(context);
         if (activeEventId.isPresent()) {
             return eventSignal(activeEventId.get());

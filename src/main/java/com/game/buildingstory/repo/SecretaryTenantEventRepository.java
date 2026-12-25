@@ -28,4 +28,6 @@ public interface SecretaryTenantEventRepository extends JpaRepository<SecretaryT
     List<SecretaryTenantEvent> findByPlayerAndStatusNot(Player player, SecretaryTenantEventStatus status);
 
     List<SecretaryTenantEvent> findByPlayerAndStatus(Player player, SecretaryTenantEventStatus status);
+
+    List<SecretaryTenantEvent> findByPlayer(Player player);
 }

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { effectFigures, headquartersFromData } from "../../main/resources/static/deal-scene.js";
 import { decisionFromNotice } from "../../main/resources/static/decision-sheet.js";
+import { countedWorth } from "../../main/resources/static/annual-report-scene.js";
 import { slipFromTrade } from "../../main/resources/static/trade-slip.js";
 
 const HQ = new URL("../../main/resources/static/assets/hq/", import.meta.url);
@@ -68,4 +69,11 @@ test("모든 사옥 그림에 창문 지도와 공사 중 그림이 있다", () 
     for (const name of pictures) {
         for (const folder of ["lights", "build"]) assert.ok(fs.existsSync(new URL(`${folder}/${name.replace(".png", ".webp")}`, HQ)), `${folder}/${name}`);
     }
+});
+
+test("연간 결산 숫자는 작년 순자산에서 올해 순자산까지 움직이고, 줄어든 해도 맞게 센다", () => {
+    assert.deepEqual(countedWorth(12_584_300_000, 2_136_500_000, 0), { worth: "104억4780만원", growth: "0원" });
+    assert.deepEqual(countedWorth(12_584_300_000, 2_136_500_000, 1), { worth: "125억8430만원", growth: "+21억3650만원" });
+    assert.deepEqual(countedWorth(900_000_000, -100_000_000, 0.5), { worth: "9억5000만원", growth: "-5000만원" });
+    assert.deepEqual(countedWorth(-20_000_000, -50_000_000, 1), { worth: "-2000만원", growth: "-5000만원" });
 });

@@ -408,6 +408,7 @@
 :is(.view-city, .view-stocks, .view-company) :is(.auction-bid-grid, .auction-dialogue-actions > form) button:disabled { border-color: var(--shell-line); color: var(--shell-muted); }
 
 /* 연간 결산 */
+.annual-report-backdrop { overflow-x: hidden; }
 .annual-report-backdrop[hidden] { display: none; }
 .annual-report-modal {
     display: grid;
@@ -418,8 +419,12 @@
 }
 .annual-report-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .annual-report-head h2 { margin: 0; font: 700 26px/1.3 var(--shell-serif); letter-spacing: -0.04em; word-break: keep-all; }
-.annual-grade-badge { display: grid; flex: none; justify-items: center; gap: 2px; color: var(--shell-gold); }
+.annual-grade-badge { position: relative; display: grid; flex: none; justify-items: center; gap: 2px; color: var(--shell-gold); }
 .annual-grade-badge strong { color: inherit; font: 700 46px/1 var(--shell-serif); }
+.annual-grade-badge .deal-seal { position: static; display: block; mix-blend-mode: normal; width: 92px; height: 92px; transform: rotate(-7deg); }
+.annual-grade-badge .deal-seal text { stroke: currentColor; stroke-width: 3; }
+.annual-stamp { position: absolute; z-index: 1; left: 50%; bottom: calc(100% - 88px); width: 100px; margin-left: -50px; transform-origin: 50% 100%; pointer-events: none; }
+[data-annual-pending] :is(.annual-grade-badge, [data-annual-worth], [data-annual-growth]) { visibility: hidden; }
 .annual-grade-badge span { color: var(--shell-muted); font-size: 13px; }
 .annual-grade-badge.grade-c { color: var(--shell-up); }
 .annual-report-comment { margin: 0; color: var(--shell-muted); font-size: 14px; line-height: 1.65; }

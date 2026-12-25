@@ -17,7 +17,7 @@ import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v5";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
-import { setupCompanyPromotion } from "./company-promotion.js?v=3";
+import { setupCompanyPromotion } from "./company-promotion.js?v=4";
 import { setupCompanyFold } from "./company-fold.js?v=1";
 import { setupJobWork } from "./job-work.js?v=2";
 import { keepFirstProductChoice, setupLaunchScene } from "./company-launch-scene.js?v=1";
@@ -400,7 +400,24 @@ if (pauseForm) {
     });
 }
 
-// 도시 전환 및 콘텐츠 탭(주식·기업) 이동도 /play 외곽 쉘 내부에서는 무깜빡임 더블 버퍼링으로 전환한다.
+/** 게임 화면(/main)으로 옮긴다. /play 안에서는 다음 화면을 뒤에 다 그린 뒤 바꾼다. */
+function moveToView(href) {
+    const url = new URL(href, window.location.href);
+    if (window.top === window || url.pathname !== "/main") {
+        window.location.assign(url);
+        return;
+    }
+    if (softNavigating) return;
+    softNavigating = true;
+    navigating = true;
+    persistTickProgress(currentTickProgressMs(), true);
+    window.top.postMessage({
+        type: "buildingStory:softReload",
+        url: url.pathname + url.search + url.hash
+    }, window.location.origin);
+}
+
+// 도시 전환과 게임 화면으로 가는 링크는 어디에 있든 /play 외곽 쉘 내부에서는 무깜빡임 더블 버퍼링으로 전환한다.
 if (window.top !== window) {
     window.addEventListener("message", (event) => {
         if (event.source !== window.top || event.origin !== window.location.origin
@@ -410,56 +427,50 @@ if (window.top !== window) {
         const pauseButton = pauseForm?.querySelector("button[type='submit']");
         if (pauseButton) pauseButton.disabled = false;
     });
-    document.querySelectorAll('.workspace-cities form[action="/city"]').forEach((cityForm) => {
-        cityForm.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            if (softNavigating) return;
-            softNavigating = true;
-            navigating = true;
-            persistTickProgress(currentTickProgressMs(), true);
-            try {
-                const url = new URL(cityForm.action);
-                url.searchParams.set("background", "1");
-                const response = await fetch(url, {
-                    method: "POST",
-                    body: new FormData(cityForm)
-                });
-                if (response.status === 401) {
-                    window.location.assign("/login");
-                    return;
-                }
-                if (!response.ok) throw new Error(`City switch HTTP ${response.status}`);
-                const result = await response.json();
-                if (typeof result.notice !== "string") throw new Error("Invalid city switch response");
-                if (result.notice) gameToasts.push(result.notice, { defer: true });
-            } catch {
-                softNavigating = false;
-                navigating = false;
-                gameToasts.push("지역을 변경하지 못했습니다. 다시 시도해 주세요.", { type: "warnings" });
+    document.addEventListener("submit", async (event) => {
+        const cityForm = event.target;
+        if (event.defaultPrevented || cityForm.getAttribute("action") !== "/city") return;
+        event.preventDefault();
+        if (softNavigating) return;
+        softNavigating = true;
+        navigating = true;
+        persistTickProgress(currentTickProgressMs(), true);
+        try {
+            const url = new URL(cityForm.action);
+            url.searchParams.set("background", "1");
+            const response = await fetch(url, {
+                method: "POST",
+                body: new FormData(cityForm)
+            });
+            if (response.status === 401) {
+                window.location.assign("/login");
                 return;
             }
-            window.top.postMessage({
-                type: "buildingStory:softReload",
-                url: "/main?view=city"
-            }, window.location.origin);
-        });
+            if (!response.ok) throw new Error(`City switch HTTP ${response.status}`);
+            const result = await response.json();
+            if (typeof result.notice !== "string") throw new Error("Invalid city switch response");
+            if (result.notice) gameToasts.push(result.notice, { defer: true });
+        } catch {
+            softNavigating = false;
+            navigating = false;
+            gameToasts.push("지역을 변경하지 못했습니다. 다시 시도해 주세요.", { type: "warnings" });
+            return;
+        }
+        window.top.postMessage({
+            type: "buildingStory:softReload",
+            url: "/main?view=city"
+        }, window.location.origin);
     });
 
-    document.querySelectorAll('.workspace-sections a[href^="/main"]').forEach((tabLink) => {
-        tabLink.addEventListener("click", (event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-                return;
-            }
-            event.preventDefault();
-            if (softNavigating) return;
-            softNavigating = true;
-            navigating = true;
-            persistTickProgress(currentTickProgressMs(), true);
-            window.top.postMessage({
-                type: "buildingStory:softReload",
-                url: tabLink.getAttribute("href")
-            }, window.location.origin);
-        });
+    document.addEventListener("click", (event) => {
+        const link = event.target.closest?.('a[href^="/main"]');
+        if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+            return;
+        }
+        // 지금 보는 화면 안의 위치로 가는 링크는 브라우저가 옮긴다.
+        if (link.hash && link.pathname === window.location.pathname && link.search === window.location.search) return;
+        event.preventDefault();
+        moveToView(link.href);
     });
 }
 
@@ -1262,7 +1273,7 @@ function setupStockNewsPanel() {
         const stockKey = jump.dataset.stockJump;
         if (!stockKey) return;
         if (dialog.open) dialog.close();
-        window.location.assign(`/main?view=stocks&stockKey=${encodeURIComponent(stockKey)}`);
+        moveToView(`/main?view=stocks&stockKey=${encodeURIComponent(stockKey)}`);
     });
 
     document.querySelectorAll("[data-stock-news-open]").forEach((item) => {
@@ -2431,8 +2442,13 @@ if (document.querySelector("[data-city-opening]")) {
         syncGamePauseState();
     });
 }
+const openAnnualReport = (report) => import("./annual-report-scene.js?v=1")
+    .then(({ showAnnualReport }) => showAnnualReport(report, { playSfx, playFanfare: playAnnualFanfareSound }))
+    .catch(() => report.removeAttribute("data-annual-pending"));
+// 승급이 있는 날 가려 둔 결산은 승급 쪽에서 연다. 그쪽이 먼저 열어도 두 번 시작하지 않게 지금 정해 둔다.
+const annualReport = document.querySelector("[data-annual-report-modal]:not([hidden])");
 buildingDealShown.then(() => {
-    if (document.querySelector("[data-annual-report-modal]:not([hidden])")) playAnnualFanfareSound();
+    if (annualReport) void openAnnualReport(annualReport);
     if (document.querySelector(".auction-modal")) playAuctionSound();
 });
 setupScreenPet();
@@ -3187,7 +3203,10 @@ function setupCompanyDashboard() {
             if (openCompanyDeskModal(deskTab)) return;
         }
         if (rawTargetKey === "work-queue") {
-            const queue = dashboard.querySelector(".company-work-queue, .company-reporting-grid");
+            const queue = dashboard.querySelector(".company-records");
+            if (queue?.classList.contains("is-folded")) {
+                queue.querySelector("[data-fold-toggle]")?.click();
+            }
             queue?.scrollIntoView({ block: "nearest", behavior: "smooth" });
             pulseFocusElement(queue);
             return;
@@ -5679,11 +5698,11 @@ if (document.body.classList.contains("view-company")) {
         input.value = city;
         form.append(input);
         document.body.append(form);
-        form.submit();
+        form.requestSubmit();
     };
     const triggerCompanyNav = (target) => {
         if (!target) {
-            window.location.href = "/main?view=company";
+            moveToView("/main?view=company");
             return;
         }
         if (document.querySelector(".company-workspace")) {
@@ -5706,7 +5725,7 @@ if (document.body.classList.contains("view-company")) {
             }
         }
         try { window.sessionStorage.setItem("buildingStory.pendingCompanyNavTarget", target); } catch {}
-        window.location.href = "/main?view=company";
+        moveToView("/main?view=company");
     };
     const isSecretaryTalkReady = (key) => {
         if (!companyOp || !key) return false;
@@ -6078,7 +6097,7 @@ if (document.body.classList.contains("view-company")) {
                     if (act.kind === "app") switchPhoneApp(act.value, act.tab || "");
                     else if (act.kind === "city") submitPhoneCityJump(act.value);
                     else if (act.kind === "companyNav") triggerCompanyNav(act.value);
-                    else if (act.kind === "href" && isSafeDmHref(act.value)) window.location.href = act.value;
+                    else if (act.kind === "href" && isSafeDmHref(act.value)) moveToView(act.value);
                 });
                 actionBar.append(chip);
             });
@@ -6921,7 +6940,7 @@ if (document.body.classList.contains("view-company")) {
                             if (act.kind === "app") switchPhoneApp(act.value, act.tab || "");
                             else if (act.kind === "city") submitPhoneCityJump(act.value);
                             else if (act.kind === "companyNav") triggerCompanyNav(act.value);
-                            else if (act.kind === "href" && isSafeDmHref(act.value)) window.location.href = act.value;
+                            else if (act.kind === "href" && isSafeDmHref(act.value)) moveToView(act.value);
                         });
                         const actWrap = document.createElement("div");
                         actWrap.className = "phone-dm-actions";
@@ -7559,7 +7578,7 @@ if (document.body.classList.contains("view-company")) {
             input.value = city;
             form.append(input);
             document.body.append(form);
-            form.submit();
+            form.requestSubmit();
         });
     });
 
@@ -7599,7 +7618,8 @@ if (document.body.classList.contains("view-company")) {
             if (pending.buildingId) {
                 const slot = document.querySelector(`.building-slot.owned[data-building-id="${CSS.escape(String(pending.buildingId))}"]`);
                 if (slot) {
-                    slot.click();
+                    // 이미 펼쳐 둔 건물을 다시 누르면 접히므로 그대로 둔다.
+                    if (!slot.classList.contains("selected")) slot.click();
                     slot.scrollIntoView({ behavior: "smooth", block: "center" });
                 }
             }
@@ -7703,11 +7723,11 @@ if (!document.querySelector(".company-workspace")) {
             const target = btn.dataset.companyNavTarget || "";
             if (!target) return;
             try { window.sessionStorage.setItem("buildingStory.pendingCompanyNavTarget", target); } catch {}
-            window.location.href = "/main?view=company";
+            moveToView("/main?view=company");
         });
     });
 }
-const openCompanyPromotion = () => setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound: playAnnualFanfareSound, playSfx });
+const openCompanyPromotion = () => setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound: playAnnualFanfareSound, playSfx, onAnnualReport: openAnnualReport });
 // 사옥 완공 장면이 있으면 그 장면이 끝난 뒤 승급을 보여 준다.
 if (document.querySelector("[data-building-deal]")) buildingDealShown.then(openCompanyPromotion);
 else openCompanyPromotion();

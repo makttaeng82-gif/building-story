@@ -14,22 +14,23 @@ function prefersReducedMotion() {
 }
 
 // 승급과 연간 결산이 같은 날 나오면 결산 창은 승급을 다 본 뒤에 연다.
-function showWaitingAnnualReport() {
+function showWaitingAnnualReport(onAnnualReport) {
     const report = document.querySelector("[data-annual-report-modal][hidden]");
     if (!report) {
         return;
     }
     report.hidden = false;
     report.querySelector("button")?.focus();
+    onAnnualReport(report);
 }
 
-export async function setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound, playSfx }) {
+export async function setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseState, playFanfareSound, playSfx, onAnnualReport }) {
     const dialog = document.querySelector("[data-company-promotion-dialog]");
     if (!dialog) {
         return;
     }
     if (typeof hasBlockingOverlay === "function" && hasBlockingOverlay()) {
-        showWaitingAnnualReport();
+        showWaitingAnnualReport(onAnnualReport);
         return;
     }
 
@@ -88,7 +89,7 @@ export async function setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseS
     });
     dialog.addEventListener("close", () => {
         markRead();
-        showWaitingAnnualReport();
+        showWaitingAnnualReport(onAnnualReport);
         if (typeof syncGamePauseState === "function") {
             syncGamePauseState();
         }

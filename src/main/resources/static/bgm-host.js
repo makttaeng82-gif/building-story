@@ -48,7 +48,7 @@ function sanitizeTarget(raw) {
     if (!raw || typeof raw !== "string") return "/main";
     if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/play")) return "/main";
     const url = new URL(raw, window.location.origin);
-    return url.origin === window.location.origin ? url.pathname + url.search : "/main";
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/main";
 }
 
 function targetBgmVolume() {
@@ -273,6 +273,13 @@ function startSoftReload(targetUrl, fromTick = false) {
     reloadFailure.hidden = true;
     window.clearTimeout(swapFallbackTimer);
     swapFallbackTimer = window.setTimeout(abortSwap, 8000);
+    const loaded = backFrame.contentWindow.location;
+    if (safeUrl.includes("#") && loaded.pathname + loaded.search === safeUrl.split("#")[0]) {
+        // 이미 받아 둔 화면에 위치(#)만 다르면 브라우저가 새로 불러오지 않는다.
+        loaded.replace(safeUrl);
+        loaded.reload();
+        return;
+    }
     backFrame.src = safeUrl;
 }
 

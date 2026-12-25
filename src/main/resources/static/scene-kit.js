@@ -33,11 +33,12 @@ export function sceneMoney(amount) {
 }
 
 const SEAL_LAYOUT = {
+    1: { size: 68, at: [[60, 84]] },
     2: { size: 45, at: [[60, 55], [60, 98]] },
     4: { size: 35, at: [[42, 56], [78, 56], [42, 92], [78, 92]] }
 };
 
-/** 고르지 않게 묻은 인주로 찍힌 둥근 인장. 글자는 2자 또는 4자. */
+/** 고르지 않게 묻은 인주로 찍힌 둥근 인장. 글자는 1자, 2자 또는 4자. */
 export function inkSeal(text, color = "#b3211b") {
     const { size, at } = SEAL_LAYOUT[text.length];
     return `

@@ -424,7 +424,7 @@
     <div th:if="${annualReport != null && activeEvent == null && activeAuction == null}"
          class="event-modal-backdrop annual-report-backdrop"
          th:attr="hidden=${companyPromotion != null ? 'hidden' : null}"
-         data-annual-report-modal>
+         data-annual-report-modal data-annual-pending>
         <section class="annual-report-modal">
             <div class="annual-report-head">
                 <div>
@@ -441,11 +441,12 @@
             <div class="annual-kpi-grid">
                 <article class="annual-kpi-card">
                     <span>연말 순자산</span>
-                    <strong th:text="${annualReport.netWorthText()}">0원</strong>
+                    <strong th:attr="data-annual-worth=${annualReport.netWorth()}" th:text="${annualReport.netWorthText()}">0원</strong>
                 </article>
                 <article class="annual-kpi-card">
                     <span>연간 순자산 증감</span>
                     <strong th:classappend="${annualReport.growthPositive()} ? 'is-pos' : 'is-neg'"
+                            th:attr="data-annual-growth=${annualReport.growthAmount()}"
                             th:text="${annualReport.growthAmountText()} + ' (' + ${annualReport.growthPctText()} + ')'">+0원 (+0.0%)</strong>
                 </article>
                 <article class="annual-kpi-card">

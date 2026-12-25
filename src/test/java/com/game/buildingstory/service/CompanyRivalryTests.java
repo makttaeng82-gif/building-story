@@ -53,6 +53,23 @@ class CompanyRivalryTests {
     }
 
     @Test
+    void aCompanyWithItsOwnBigNewsOrAnEarlierReactionTodayDoesNotReactAgain() {
+        Player pair = marketPlayer("rival-pair");
+        specialEvents.trigger(pair, "bytecore", CompanySpecialEventCatalog.SpecialType.DISASTER);
+        specialEvents.trigger(pair, "neonsoft", CompanySpecialEventCatalog.SpecialType.DISASTER);
+        service.publishDueNews(pair);
+        assertThat(reactions(pair)).extracting(StockNewsArticle::getStockKey).doesNotContain("bytecore", "neonsoft");
+
+        Player shared = marketPlayer("rival-shared");
+        List<StockSpec> sameRival = universe.stocks(shared).stream()
+                .filter(stock -> universeRival(shared, stock.key()).equals("neonsoft")).toList();
+        assertThat(sameRival).hasSizeGreaterThan(1);
+        sameRival.forEach(stock -> specialEvents.trigger(shared, stock.key(), CompanySpecialEventCatalog.SpecialType.DISASTER));
+        service.publishDueNews(shared);
+        assertThat(reactions(shared)).extracting(StockNewsArticle::getStockKey).containsOnlyOnce("neonsoft");
+    }
+
+    @Test
     void bothArticlesLinkToEachOther() {
         Player player = marketPlayer("rival-links");
         specialEvents.trigger(player, "neonsoft", CompanySpecialEventCatalog.SpecialType.PRODUCT_BOOM);

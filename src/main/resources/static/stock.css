@@ -1944,6 +1944,23 @@ html[data-stock-theme="light"] .view-stocks .stock-account-pause-notice {
         border-bottom: 0;
     }
 
+    .view-stocks .stock-ipo-decision-data dl {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .view-stocks .stock-ipo-decision-data dl div {
+        border-right: 0;
+        border-bottom: 1px solid var(--stock-line-soft);
+    }
+
+    .view-stocks .stock-ipo-decision-data dl div:last-child {
+        border-bottom: 0;
+    }
+
+    .view-stocks .stock-ipo-decision-data dd {
+        overflow-wrap: anywhere;
+    }
+
     .view-stocks .stock-order-form {
         max-width: 100%;
         overflow-x: hidden;

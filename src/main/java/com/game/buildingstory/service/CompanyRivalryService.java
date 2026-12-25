@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 한 회사의 큰일이 같은 업종 경쟁사에게 번지게 한다.
@@ -44,13 +46,17 @@ public class CompanyRivalryService {
     private record Reaction(String title, String first, String second, int priceBasisPoints, StockCompanyFinancialEffect effect) {
     }
 
-    /** 오늘 나온 큰일마다 경쟁사 기사를 낸다. 봉을 계산하기 전에 불러야 같은 봉에서 함께 움직인다. */
+    /**
+     * 오늘 나온 큰일마다 경쟁사 기사를 낸다. 봉을 계산하기 전에 불러야 같은 봉에서 함께 움직인다.
+     * 오늘 자기 큰일이 있거나 이미 한 번 반응한 회사는 건너뛴다.
+     */
     public void publishDueNews(Player player) {
         List<StockNewsArticle> events = articleRepository
                 .findByPlayerAndPublishedElapsedDaysGreaterThanEqualOrderByPublishedElapsedDaysDescIdDesc(player, player.getElapsedDays())
                 .stream().filter(article -> trigger(article.getEventKey()) != null).toList();
+        Set<String> busy = events.stream().map(StockNewsArticle::getStockKey).collect(Collectors.toSet());
         for (StockNewsArticle event : events) {
-            rival(player, event.getStockKey()).ifPresent(rival -> react(player, event, rival));
+            rival(player, event.getStockKey()).filter(rival -> busy.add(rival.key())).ifPresent(rival -> react(player, event, rival));
         }
     }
 

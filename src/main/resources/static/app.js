@@ -2426,6 +2426,9 @@ const remodeledSlot = document.querySelector("[data-remodel-look]");
 if (remodeledSlot && !hasBlockingOverlay()) {
     void import("./remodel-shine.js?v=1").then(({ showRemodel }) => showRemodel(remodeledSlot, { playSfx })).catch(() => {});
 }
+if (document.querySelector("[data-luxury-scene]")) {
+    void import("./luxury-scene.js?v=1").then(({ setupLuxuryScene }) => setupLuxuryScene()).catch(() => {});
+}
 buildingDealShown.then(async (shown) => setupCashDeltaFeedback({
     quiet: shown,
     counted: !shown && !hasBlockingOverlay() && await showRentDay().catch(() => false),
@@ -4371,7 +4374,7 @@ async function applySoftTick(result) {
 
 /** 체결 전표나 결재서가 나와 있거나 업무 서류에 도장을 찍는 동안에는 화면을 새로 그리지 않아 도중에 끊기지 않게 한다. */
 function isPaperShowing() {
-    return !!document.querySelector(".trade-slip, .decision-scene, .plaque-scene, [data-job-work-dialog][open][data-busy]");
+    return !!document.querySelector(".trade-slip, .luxury-dark, .decision-scene, .plaque-scene, [data-job-work-dialog][open][data-busy]");
 }
 
 function finishDayNavigation(result) {

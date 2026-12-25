@@ -1,0 +1,34 @@
+/* 사치품 전시장. 빈 전시장 그림 위에 산 물건만 겹쳐 놓는다. 그림은 모두 같은 화면에서 잘라 내어 자리가 고정이다. */
+.luxury-scene { position: relative; overflow: hidden; margin: 0 0 12px; border-radius: 8px; background: #14110d; }
+.luxury-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.luxury-stage { position: relative; width: 100%; aspect-ratio: 2 / 1; }
+.luxury-stage img { position: absolute; display: block; max-width: none; }
+.luxury-room { inset: 0; width: 100%; height: 100%; }
+.luxury-item[data-key="yacht"] { z-index: 1; left: 49.81%; top: 51.38%; width: 15.50%; height: 19.88%; }
+.luxury-item[data-key="private-jet"] { z-index: 2; left: 79.00%; top: 49.75%; width: 21.00%; height: 30.50%; }
+.luxury-item[data-key="private-prop-plane"] { z-index: 3; left: 61.00%; top: 59.75%; width: 35.88%; height: 37.38%; }
+.luxury-item[data-key="bicycle"] { z-index: 4; left: 0.31%; top: 62.38%; width: 12.19%; height: 26.12%; }
+.luxury-item[data-key="grandeur"] { z-index: 5; left: 27.31%; top: 60.12%; width: 18.88%; height: 19.38%; }
+.luxury-item[data-key="k5-ilguner"] { z-index: 6; left: 11.56%; top: 61.12%; width: 19.38%; height: 39.00%; }
+.luxury-item[data-key="supercar"] { z-index: 7; left: 41.81%; top: 65.75%; width: 27.94%; height: 40.50%; }
+.luxury-item[data-key="montblanc-watch"] { z-index: 8; left: 27.12%; top: 75.10%; width: 13.69%; height: 23.65%; }
+
+/* 산 순간: 전시장이 어두워지고, 새 물건 위의 조명이 깜빡이며 켜진 뒤 전체 조명이 돌아온다. */
+.luxury-dark { position: absolute; inset: 0; z-index: 9; pointer-events: none; background: radial-gradient(ellipse var(--rx) var(--ry) at var(--x) var(--y), transparent 0 55%, rgb(6 5 4 / .86) 100%); animation: luxury-room 2.6s both; }
+.luxury-dark::after { content: ""; position: absolute; inset: 0; background: rgb(6 5 4 / .86); animation: luxury-lamp 2.6s both; }
+.luxury-item.is-new { animation: luxury-lit 2.6s both; }
+.luxury-plate { position: absolute; left: 14px; top: 12px; z-index: 10; display: grid; gap: 1px; margin: 0; padding: 8px 14px; border-left: 3px solid #d6a54a; background: rgb(14 11 8 / .82); color: #f6ead2; pointer-events: none; animation: luxury-plate 3.6s both; }
+.luxury-scene .luxury-plate small { font-size: 12px; color: #cdbb98; }
+.luxury-scene .luxury-plate b { font-size: 18px; line-height: 1.3; }
+.luxury-scene .luxury-plate span { color: #f6ead2; font-size: 14px; font-variant-numeric: tabular-nums; }
+@keyframes luxury-room { 0% { opacity: 0; animation-timing-function: ease-in; } 10%, 62% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes luxury-lamp { 0%, 18% { opacity: 1; } 19% { opacity: 0; } 21%, 25% { opacity: .92; } 26% { opacity: 0; } 28% { opacity: .5; } 30%, 100% { opacity: 0; } }
+@keyframes luxury-lit { 0%, 18% { opacity: 0; } 19% { opacity: 1; filter: brightness(1.35); } 30% { filter: brightness(1.3); } 48%, 100% { opacity: 1; filter: none; } }
+@keyframes luxury-plate { 0%, 24% { opacity: 0; transform: translateY(10px); } 32%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+
+.view-city .luxury-list .city-shop-item { grid-template-columns: 66px minmax(0, 1fr) minmax(78px, auto); }
+.view-city .luxury-list .city-shop-item .shop-image { width: 66px; height: 44px; object-fit: cover; }
+
+@media (max-width: 620px) {
+    .luxury-stage { width: 600px; }
+}

@@ -271,7 +271,16 @@
     <section class="shop-split-grid">
         <details class="panel reputation-shop-panel split-shop-panel collapsible-panel" data-collapsible-key="luxury" open>
             <summary>사치품</summary>
-            <p class="city-section-note">품목당 1회 구매 · 구매 즉시 평판 획득</p>
+            <p class="city-section-note" th:text="${'품목당 1회 구매 · 구매 즉시 평판 획득 · ' + ownedLuxuryKeys.size() + '/' + luxuryItems.size() + ' 보유'}">품목당 1회 구매 · 구매 즉시 평판 획득</p>
+            <div class="luxury-scene" data-luxury-scene>
+                <div class="luxury-scroll">
+                    <div class="luxury-stage">
+                        <img class="luxury-room" loading="lazy" src="/assets/luxury/room.webp" alt="사치품 전시장">
+                        <img class="luxury-item" loading="lazy" th:each="item : ${luxuryItems}" th:if="${ownedLuxuryKeys.contains(item.key())}"
+                             th:src="@{/assets/luxury/{key}.webp(key=${item.key()})}" th:alt="${item.name()}" th:attr="data-key=${item.key()},data-price=${item.price()}">
+                    </div>
+                </div>
+            </div>
             <div class="luxury-list">
                 <div class="city-shop-item" th:each="item : ${luxuryItems}" th:with="itemOwned=${ownedLuxuryKeys != null ? ownedLuxuryKeys.contains(item.key()) : @gameService.isLuxuryItemOwned(player, item)}">
                     <img class="shop-image" loading="lazy" th:src="${item.imagePath()}" alt="">
@@ -279,7 +288,7 @@
                         <strong th:text="${item.name()}">아이템</strong>
                         <small th:text="'평판 +' + ${@gameService.reputationText(item.reputationReward())}">평판</small>
                     </div>
-                    <form class="city-shop-action confirm-form" method="post" th:action="@{/luxury-items/{key}/buy(key=${item.key()})}" th:attr="data-confirm-title='구매하시겠습니까?', data-confirm-message=${item.name()} + ' · ' + ${@moneyText.format(item.price())}">
+                    <form class="city-shop-action confirm-form" method="post" th:action="@{/luxury-items/{key}/buy(key=${item.key()})}" th:attr="data-luxury-buy=${item.key()}, data-confirm-title='구매하시겠습니까?', data-confirm-message=${item.name()} + ' · ' + ${@moneyText.format(item.price())}">
                         <strong th:text="${@moneyText.format(item.price())}">가격</strong>
                         <button class="secondary" type="submit" th:disabled="${itemOwned || player.cash < item.price()}" th:text="${itemOwned ? '보유 중' : (player.cash < item.price() ? '현금 부족' : '구매')}">구매</button>
                     </form>

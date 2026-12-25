@@ -386,6 +386,77 @@
 :is(.view-city, .view-stocks, .view-company) .shop-confirm-modal { padding: 24px 26px 22px; }
 :is(.view-city, .view-stocks, .view-company) .shop-confirm-modal h2 { font-size: 22px; }
 :is(.view-city, .view-stocks, .view-company) .event-copy p { color: var(--shell-muted); font-size: 16px; }
+/* 비서 이야기 전용 창 (SECRETARY_SCENE:) */
+:is(.view-city, .view-stocks, .view-company) .event-modal.is-secretary-scene {
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: 24px;
+    max-width: 720px;
+    padding: 24px 26px;
+    align-items: start;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-scene-media {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+:is(.view-city, .view-stocks, .view-company) img.secretary-scene-portrait {
+    width: 100%;
+    max-width: 230px;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--shell-gold) 35%, var(--shell-line));
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-scene-copy {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-scene-kicker {
+    letter-spacing: 0.02em;
+    overflow-wrap: anywhere;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-scene-copy h2 {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.3;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-scene-body {
+    display: grid;
+    gap: 10px;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-scene-body p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.65;
+    word-break: keep-all;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-scene-narration {
+    color: var(--shell-muted);
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-scene-quote {
+    padding: 2px 0 2px 12px;
+    border-left: 2px solid color-mix(in srgb, var(--shell-gold) 70%, transparent);
+    color: var(--shell-ink);
+    font-weight: 500;
+}
+@media (max-width: 720px) {
+    :is(.view-city, .view-stocks, .view-company) .event-modal.is-secretary-scene {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        padding: 18px 18px 20px;
+    }
+    :is(.view-city, .view-stocks, .view-company) img.secretary-scene-portrait {
+        max-width: 148px;
+        margin: 0 auto;
+    }
+    :is(.view-city, .view-stocks, .view-company) .secretary-scene-copy h2 {
+        font-size: 20px;
+    }
+    :is(.view-city, .view-stocks, .view-company) .secretary-scene-body p {
+        font-size: 14px;
+    }
+}
 :is(.view-city, .view-stocks, .view-company) :is(.event-modal, .shop-confirm-modal) button:not(.secondary, .secondary-button, .danger-button) { border: 0; border-radius: 8px; background: var(--shell-gold); color: var(--shell-gold-ink); }
 :is(.view-city, .view-stocks, .view-company) .event-modal button.danger-button { border: 1px solid color-mix(in srgb, var(--shell-up) 55%, transparent); border-radius: 8px; background: none; color: var(--shell-up); }
 :is(.view-city, .view-stocks, .view-company) :is(.auction-dialogue-status, .auction-bidders li, .auction-chat-log, .auction-signature-field, .auction-timer) {

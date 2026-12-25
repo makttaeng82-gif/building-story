@@ -1,12 +1,12 @@
-import { setupStockChart } from "./stock-chart.js?v=22";
+import { setupStockChart } from "./stock-chart.js?v=23";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
-import { refreshStockPrices } from "./stock-price-refresh.js?v=4";
+import { refreshStockPrices } from "./stock-price-refresh.js?v=5";
 import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-v1";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v4";
-import { setupHelpModal } from "./help-modal.js?v=premium-v5";
+import { setupHelpModal } from "./help-modal.js?v=premium-v6";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v2";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
 import { showOccupancyChanges } from "./building-lights.js?v=1";

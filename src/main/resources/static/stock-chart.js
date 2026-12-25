@@ -69,8 +69,9 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             ...article.dataset,
             title: article.textContent
         })),
-        earnings: element.dataset.earnings === "true",
-        dividend: element.dataset.dividend === "true",
+        earnings: element.dataset.earnings,
+        earningsDirection: element.dataset.earningsDirection,
+        dividend: element.dataset.dividend,
         x: 0,
         closeY: 0,
         highY: 0
@@ -251,8 +252,9 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
                 changeDirection: change > 0 ? "up" : change < 0 ? "down" : "flat",
                 factorText: "",
                 news: [...group.points].reverse().flatMap((point) => point.news),
-                earnings: group.points.some((point) => point.earnings),
-                dividend: group.points.some((point) => point.dividend)
+                earnings: group.points.find((point) => point.earnings)?.earnings,
+                earningsDirection: group.points.find((point) => point.earnings)?.earningsDirection,
+                dividend: group.points.find((point) => point.dividend)?.dividend
             };
         });
     }
@@ -379,13 +381,13 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         const title = point.news.length === 1 ? point.news[0].title : "";
         const events = candleEventLabels(point);
         newsButton.hidden = point.news.length === 0 && !events.length;
-        newsButton.textContent = events.length ? "봉 사건 보기" : title || `연결 뉴스 ${point.news.length}건`;
+        newsButton.textContent = events.length ? events.map((event) => event.kind).concat(point.news.length ? `뉴스 ${point.news.length}건` : []).join(" · ") + " 보기" : title || `연결 뉴스 ${point.news.length}건`;
         newsButton.title = title;
         updateLegend(point);
     }
 
     function candleEventLabels(point) {
-        return [point.earnings ? "분기 실적 발표" : "", point.dividend ? "배당 지급" : ""].filter(Boolean);
+        return [{ kind: "실적", text: point.earnings }, { kind: "배당", text: point.dividend }].filter((event) => event.text);
     }
 
     function newsText(tag, value) {
@@ -495,14 +497,14 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         loadedNewsDetail.hidden = true;
         newsDialog.querySelectorAll("[data-stock-news-detail]").forEach((article) => { article.hidden = true; });
         newsDialog.querySelector("[data-stock-news-heading]").textContent = events.length
-            ? "봉 사건" : `연결 뉴스 ${point.news.length}건`;
-        const eventRows = events.map((label) => {
+            ? `${inspectorDate(point)} 발표와 소식` : `연결 뉴스 ${point.news.length}건`;
+        const eventRows = events.map((event) => {
             const row = document.createElement("li");
             const category = document.createElement("span");
             category.className = "stock-news-kind";
-            category.textContent = "사건";
+            category.textContent = event.kind;
             const summary = document.createElement("span");
-            summary.textContent = label;
+            summary.textContent = event.text;
             row.append(category, document.createElement("span"), summary);
             return row;
         });
@@ -536,9 +538,27 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
 
     detail.querySelectorAll("[data-stock-quarter-news]").forEach((button) => {
         button.addEventListener("click", () => openLinkedNews({ news: [{
-            id: button.dataset.stockQuarterNews, title: button.textContent, kind: "industry", category: "업종", date: ""
+            id: button.dataset.stockQuarterNews, title: (button.querySelector("span") ?? button).textContent.trim(), date: "",
+            ...(button.dataset.newsKind === "company" ? { kind: "company", category: "기업" } : { kind: "industry", category: "업종" })
         }] }), { signal: dialogListeners.signal });
     });
+
+    detail.querySelectorAll("[data-stock-chart-day]").forEach((button) => {
+        button.addEventListener("click", () => showCandleOfDay(Number(button.dataset.stockChartDay)), { signal: dialogListeners.signal });
+    });
+
+    /** 그 날의 봉을 화면 안으로 옮기고 고정한다. 월봉에서는 그 날이 든 달을 고른다. */
+    function showCandleOfDay(day) {
+        const series = activeSeries();
+        const next = series.findIndex((point) => candleKey(point) > day);
+        const index = next < 0 ? series.length - 1 : next - 1;
+        if (index < 0) return;
+        if (!visiblePoints.includes(series[index])) {
+            setVisibleWindow(visiblePoints.length, index + 1 + Math.floor(visiblePoints.length / 2), series);
+        }
+        setPinnedCandle(series[index]);
+        shell.scrollIntoView({ block: "nearest" });
+    }
 
     function selectCandle(point) {
         selectedCandle?.element.classList.remove("chart-candle-selected");
@@ -586,26 +606,28 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         let lastBadge;
         visiblePoints.forEach((point) => {
             if (!point.news.length && !point.earnings && !point.dividend) return;
-            const primaryCode = point.dividend || point.news.some(article => article.dividendUpdate === "true") ? "D"
-                : point.earnings ? "E" : "N";
-            const eventCount = point.news.length + Number(point.earnings) + Number(point.dividend);
+            // 실적과 배당은 대개 같은 날 나온다. 실적을 앞세우고 배당은 눌러서 함께 본다.
+            const primaryCode = point.earnings ? "E"
+                : point.dividend || point.news.some(article => article.dividendUpdate === "true") ? "D" : "N";
+            const eventCount = point.news.length + Number(Boolean(point.earnings || point.dividend));
             const markerY = Math.max(14, point.highY - 16);
             const compact = primaryCode === "N" && lastBadge && point.x - lastBadge.x < 25 && Math.abs(markerY - lastBadge.y) < 15;
             if (!compact) lastBadge = { x: point.x, y: markerY };
             const marker = document.createElementNS(namespace, "g");
             marker.classList.add("chart-event-marker", `chart-event-${primaryCode.toLowerCase()}`);
+            if (point.earnings) marker.classList.add(point.earningsDirection);
             if (eventCount > 1 && !compact) marker.classList.add("chart-event-multiple");
             marker.setAttribute("transform", `translate(${point.x},${compact ? Math.max(plotTop, point.highY - 4) : markerY})`);
             const circle = document.createElementNS(namespace, "circle");
             circle.setAttribute("r", compact ? "3" : eventCount > 1 ? "11" : "8");
             const text = document.createElementNS(namespace, "text");
             text.setAttribute("y", "3.5");
-            text.textContent = primaryCode === "D" || eventCount === 1 ? primaryCode : `${primaryCode}·${Math.min(99, eventCount)}`;
+            text.textContent = primaryCode !== "N" || eventCount === 1 ? primaryCode : `${primaryCode}·${Math.min(99, eventCount)}`;
             const title = document.createElementNS(namespace, "title");
             const descriptions = [];
             if (point.news.length > 0) descriptions.push(
                 point.news.length === 1 ? point.news[0].title : `연결 뉴스 ${point.news.length}건`);
-            descriptions.push(...candleEventLabels(point));
+            descriptions.push(...candleEventLabels(point).map((event) => event.text));
             title.textContent = descriptions.join(" · ");
             marker.append(title, circle);
             if (!compact) marker.append(text);

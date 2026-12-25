@@ -32,6 +32,7 @@ public record StockCompanyDetailView(
         StockDividendHistoryView dividendHistory,
         CompanyDecisionView decisions,
         List<String> burdens,
-        StockSpec rival
+        StockSpec rival,
+        StockQuarterFlow.News currentQuarterNews
 ) {
 }

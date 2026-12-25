@@ -2146,6 +2146,7 @@ class BuildingStoryApplicationTests {
 		assertThat(gameEventRepository.findFirstByPlayerAndStatus(player, com.game.buildingstory.domain.GameEventStatus.ACTIVE))
 				.isEmpty();
 
+		assertThat(stockIndustryNewsService.activePriceEffectPercent(player, "IT")).isPositive();
 		for (int i = 0; i < 5; i++) {
 			player.advanceDay();
 		}
@@ -2158,9 +2159,8 @@ class BuildingStoryApplicationTests {
 					assertThat(article.getRemainingPriceRefreshes()).isZero();
 					assertThat(article.getFirstPriceAppliedElapsedDay()).isEqualTo(player.getElapsedDays());
 				});
-		assertThat(stockPriceHistoryRepository
-				.findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, "bytecore").orElseThrow()
-				.getIndustryImpactBasisPoints()).isPositive();
+		// 봉의 업종 등락에는 소식과 무관한 업종 흐름도 섞이므로 부호가 아니라 효과가 소진됐는지를 본다.
+		assertThat(stockIndustryNewsService.activePriceEffectPercent(player, "IT")).isZero();
 	}
 
 	@Test

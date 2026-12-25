@@ -127,8 +127,8 @@ public class StockChartDataService {
                     price,
                     indexByDay.getOrDefault(price.getElapsedDays(), StockMarketIndexCalculator.BASE_INDEX_BASIS_POINTS),
                     candleNews,
-                    !candleReports.isEmpty(),
-                    !candleDividends.isEmpty()
+                    candleReports.isEmpty() ? null : candleReports.getLast(),
+                    candleDividends.isEmpty() ? null : candleDividends.getLast()
             ));
             previousDay = price.getElapsedDays();
         }

@@ -622,8 +622,12 @@ html[data-stock-theme="light"] .view-stocks {
     stroke-width: 1;
 }
 
-.view-stocks .chart-event-e circle {
+.view-stocks .chart-event-e.up circle {
     stroke: var(--stock-red);
+}
+
+.view-stocks .chart-event-e.down circle {
+    stroke: var(--stock-down);
 }
 
 .view-stocks .chart-event-d circle {

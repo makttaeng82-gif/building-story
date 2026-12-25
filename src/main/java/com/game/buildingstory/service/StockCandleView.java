@@ -34,8 +34,9 @@ public record StockCandleView(
         String factorText,
         long marketIndexBasisPoints,
         List<StockChartPoint.News> news,
-        boolean earningsEvent,
-        boolean dividendEvent
+        String earningsText,
+        String earningsDirection,
+        String dividendText
 ) {
     public int monthIndex() {
         return GameCalendar.monthIndex(elapsedDays);

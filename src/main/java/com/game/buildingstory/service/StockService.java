@@ -469,8 +469,8 @@ public class StockService {
                 totalRealizedProfit,
                 totalDividendIncome,
                 totalFees,
-                stockPriceText(totalCost),
-                stockPriceText(totalValuation),
+                summaryMoneyText(totalCost),
+                summaryMoneyText(totalValuation),
                 profitText(totalProfit, totalCost),
                 changeDirection(totalProfit),
                 signedPrice(totalRealizedProfit),
@@ -1069,7 +1069,7 @@ public class StockService {
                 history.size()
         );
         ChartScale scale = chartScale(defaultHistory, currentPrice);
-        StockCompanyDetailView companyDetail = companyDetail(player, stock, company, currentPrice, financial);
+        StockCompanyDetailView companyDetail = companyDetail(player, stock, company, currentPrice, financial, chartPoints);
         boolean playerCompanyStock = stockUniverseService.isPlayerCompany(stock.key());
         long availableBuyQuantity = company == null || playerCompanyStock ? 0 : Math.min(
                 listQuote.remainingMarketBuyQuantity(),
@@ -1159,7 +1159,7 @@ public class StockService {
                 changeDirection(displayedNetIncome),
                 earningsSurpriseDirection,
                 "실적 발표 D-" + earningsDday,
-                candleViews(chartPoints, scale),
+                candleViews(chartPoints, scale, stockUniverseService.isPlayerCompany(stock.key())),
                 stockPriceText(scale.minPrice()),
                 stockPriceText(scale.maxPrice()),
                 String.format(Locale.ROOT, "%.1f", priceY(currentPrice, scale)),
@@ -1177,7 +1177,8 @@ public class StockService {
             StockSpec stock,
             ListedCompany company,
             long currentPrice,
-            StockFinancialSnapshot financial
+            StockFinancialSnapshot financial,
+            List<StockChartPoint> chartPoints
     ) {
         boolean playerCompany = stockUniverseService.isPlayerCompany(stock.key());
         StockCompanyOverview overview = companyOverview(stock, playerCompany);
@@ -1200,9 +1201,14 @@ public class StockService {
                         quarter.industryCostArticleId(),
                         industryCostText("매출원가", quarter.industryCostAdjustment()),
                         quarter.industryOperatingCostArticleId(),
-                        industryCostText("영업비용", quarter.industryOperatingCostAdjustment())
+                        industryCostText("영업비용", quarter.industryOperatingCostAdjustment()),
+                        StockQuarterFlow.of(quarter, quarter == financial.recentQuarters().getFirst(), chartPoints, stock.name(), this::stockPriceText)
                 ))
                 .toList();
+
+        // 오늘 발표해 아직 봉이 없으면 지금까지의 소식은 발표한 분기의 줄에 나온다.
+        boolean waitingForReaction = !recentQuarters.isEmpty() && recentQuarters.getFirst().flow() != null
+                && recentQuarters.getFirst().flow().reactionDay() == 0;
 
         long cash = financial.cash();
         long debt = financial.debt();
@@ -1247,7 +1253,8 @@ public class StockService {
                         company, stockUniverseService.npcListingDay(player, stock.key()), this::stockPriceText),
                 playerCompany || company == null ? null : companyDecisionService.view(player, company),
                 playerCompany || company == null ? List.of() : confirmedBurdens(company, currentPrice, financial),
-                playerCompany ? null : companyRivalryService.rival(player, stock.key()).orElse(null)
+                playerCompany ? null : companyRivalryService.rival(player, stock.key()).orElse(null),
+                waitingForReaction ? null : StockQuarterFlow.sinceLastReport(chartPoints, stock.name())
         );
     }
 
@@ -1358,7 +1365,7 @@ public class StockService {
                 totalCostBasis,
                 valuationProfit,
                 profitText(valuationProfit, totalCostBasis),
-                stockPriceText(currentPrice * quantity),
+                summaryMoneyText(currentPrice * quantity),
                 marketCapText(currentPrice * issuedShares),
                 ownershipPercentText(quantity, issuedShares),
                 remainingMarketBuyQuantity(issuedShares, marketParticipantShares, quantity)
@@ -1619,7 +1626,7 @@ public class StockService {
         return Math.min(marketParticipantShares, Math.max(0, marketHoldingLimit - ownedQuantity));
     }
 
-    private List<StockCandleView> candleViews(List<StockChartPoint> points, ChartScale scale) {
+    private List<StockCandleView> candleViews(List<StockChartPoint> points, ChartScale scale, boolean playerCompany) {
         // 서버에서 SVG 좌표를 미리 계산한다. 브라우저는 좌표를 받아 그리기만 하므로 JS 차트 라이브러리가 필요 없다.
         if (points.isEmpty()) {
             return List.of();
@@ -1671,11 +1678,19 @@ public class StockService {
                     chartFactorText(row),
                     point.marketIndexBasisPoints(),
                     point.news(),
-                    point.earningsEvent(),
-                    point.dividendEvent()
+                    earningsText(point.earnings(), playerCompany),
+                    point.earnings() == null ? null : changeDirection(point.earnings().performanceBasisPoints()),
+                    point.dividend() == null ? null
+                            : StockQuarterFlow.dividendText(point.dividend().dividendPerShare(), this::stockPriceText)
             ));
         }
         return candles;
+    }
+
+    private String earningsText(StockFinancialSnapshot.Quarter quarter, boolean playerCompany) {
+        return quarter == null ? null : quarter.periodText().replace(" 확정", "") + " 실적 · "
+                + (playerCompany ? "전분기 대비 " : "예상 대비 ") + signedPercent(quarter.performanceBasisPoints() / 100.0)
+                + " · 순이익 " + financialMoneyText(quarter.netIncome());
     }
 
     private String chartFactorText(StockPriceHistory row) {
@@ -1738,10 +1753,13 @@ public class StockService {
     }
 
     private String profitText(long profit, long costBasis) {
-        if (costBasis <= 0) {
-            return signedPrice(profit);
-        }
-        return "(" + compactSignedPercent(profit * 100.0 / costBasis) + ") " + signedPrice(profit);
+        String amount = (profit > 0 ? "+" : profit < 0 ? "-" : "") + summaryMoneyText(Math.abs(profit));
+        return costBasis <= 0 ? amount : "(" + compactSignedPercent(profit * 100.0 / costBasis) + ") " + amount;
+    }
+
+    /** 평가금액처럼 규모만 보는 자리. 1조원이 넘으면 억원 아래를 버린다. 잔액과 안내 문구에는 쓰지 않는다. */
+    private String summaryMoneyText(long amount) {
+        return amount >= 1_000_000_000_000L ? financialMoneyText(amount) : stockPriceText(amount);
     }
 
     private String compactSignedPercent(double percent) {
@@ -1791,11 +1809,16 @@ public class StockService {
         if (amount == 0) {
             return "0원";
         }
+        long jo = amount / 1_000_000_000_000L;
+        amount %= 1_000_000_000_000L;
         long eok = amount / 100_000_000L;
         amount %= 100_000_000L;
         long man = amount / 10_000L;
         long won = amount % 10_000L;
         StringBuilder builder = new StringBuilder();
+        if (jo > 0) {
+            builder.append(jo).append("조");
+        }
         if (eok > 0) {
             builder.append(eok).append("억");
         }

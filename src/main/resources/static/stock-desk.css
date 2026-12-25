@@ -195,7 +195,17 @@
 .view-stocks .stock-quarter-row > span.down { color: var(--stock-down); }
 .view-stocks .stock-quarter-row.stock-quarter-header { min-height: 28px; }
 .view-stocks .stock-quarter-header > span { font-size: 12px; }
-.view-stocks .stock-quarter-row > .stock-quarter-cost-news { grid-column: 1 / -1; justify-self: start; min-height: 0; padding: 0 0 6px; border: 0; background: none; box-shadow: none; color: var(--stock-accent); font-size: 12px; text-align: left; text-decoration: underline; cursor: pointer; }
+/* 소식 → 발표 뒤 주가 → 배당을 분기 실적 아래에 한 줄로 잇는다. */
+.view-stocks .stock-quarter-row:has(.stock-quarter-flow) { padding-top: 8px; }
+.view-stocks .stock-quarter-flow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; padding: 4px 0 8px; color: var(--stock-muted); font-size: 12px; }
+.view-stocks .stock-quarter-row > .stock-quarter-flow { grid-column: 1 / -1; text-align: left; }
+.view-stocks .stock-quarter-flow > * + *::before { content: "→"; margin-right: 8px; color: var(--stock-subtle); }
+.view-stocks .stock-quarter-flow button { min-width: 0; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font-size: 12px; font-weight: 400; text-align: left; cursor: pointer; }
+.view-stocks .stock-quarter-flow button:disabled { opacity: 1; cursor: default; }
+.view-stocks .stock-quarter-flow button > span { color: var(--stock-accent); text-decoration: underline; text-underline-offset: 3px; }
+.view-stocks .stock-quarter-flow b { font-weight: 600; white-space: nowrap; }
+.view-stocks .stock-quarter-flow b.up { color: var(--stock-red); }
+.view-stocks .stock-quarter-flow b.down { color: var(--stock-down); }
 
 .view-stocks .stock-dividend-history { display: flex; align-items: baseline; gap: 12px; margin-top: 10px; border: 0; }
 .view-stocks .stock-dividend-history > button { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--stock-accent); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

@@ -171,7 +171,7 @@ public class NpcIpoSubscriptionService {
                 demandLabel(listing.getDemandBasisPoints()), competitionText(listing.getDemandBasisPoints()),
                 allocationPercent, maximumQuantity, quantityText(maximumQuantity) + "주",
                 SUBSCRIPTION_FEE, moneyText(SUBSCRIPTION_FEE),
-                moneyText(report.getRevenue()), moneyText(report.getOperatingProfit()), moneyText(report.getNetIncome()),
+                financialText(report.getRevenue()), financialText(report.getOperatingProfit()), financialText(report.getNetIncome()),
                 percentText(report.getRevenueGrowthBasisPoints()),
                 ratioText(report.getOperatingProfit(), report.getRevenue()),
                 ratioText(company.getDebt(), company.getCash() + company.getNonCashAssets()),
@@ -202,8 +202,8 @@ public class NpcIpoSubscriptionService {
     private NpcIpoQuarterView quarterView(ListedCompanyQuarterlyReport report) {
         return new NpcIpoQuarterView(
                 report.getFiscalYear() + "년 " + report.getFiscalQuarter() + "분기",
-                moneyText(report.getRevenue()), moneyText(report.getOperatingProfit()),
-                moneyText(report.getNetIncome()), percentText(report.getRevenueGrowthBasisPoints()),
+                financialText(report.getRevenue()), financialText(report.getOperatingProfit()),
+                financialText(report.getNetIncome()), percentText(report.getRevenueGrowthBasisPoints()),
                 report.getRevenueGrowthBasisPoints() > 0 ? "up"
                         : report.getRevenueGrowthBasisPoints() < 0 ? "down" : "flat"
         );
@@ -292,6 +292,14 @@ public class NpcIpoSubscriptionService {
     private String percentText(int basisPoints) {
         String sign = basisPoints > 0 ? "+" : "";
         return sign + String.format(Locale.ROOT, "%.1f%%", basisPoints / 100.0);
+    }
+
+    /** 회사 실적은 억원 아래를 버리고 1조 이상을 조로 묶어 좁은 표에서도 한눈에 읽히게 한다. */
+    private String financialText(long amount) {
+        long eok = Math.abs(amount) / 100_000_000L;
+        if (eok == 0) return moneyText(amount);
+        String jo = eok >= 10_000 ? eok / 10_000 + "조" : "";
+        return (amount < 0 ? "-" : "") + jo + (eok % 10_000 == 0 ? "" : eok % 10_000 + "억") + "원";
     }
 
     private String moneyText(long amount) {

@@ -105,11 +105,16 @@ public class StockNewsFeedService {
             return articleRepository.findTop12ByPlayerAndStockKeyOrderByPublishedElapsedDaysDescIdDesc(player, stock.key()).stream()
                     .filter(article -> Objects.equals(article.getFirstPriceAppliedElapsedDay(), candle.getElapsedDays()))
                     .max(Comparator.comparingInt(article -> article.getPriceImpactBasisPoints() * sign))
-                    .map(article -> article.getTitle().replace("속보 · ", "").replace(stock.name() + ", ", ""))
+                    .map(article -> headline(article.getTitle(), stock.name()))
                     .orElse("회사 소식");
         }
         if (largest == earnings) return "실적 발표";
         return largest == market ? "시장 전체 흐름" : stock.industry() + " 업종 흐름";
+    }
+
+    /** 회사 이름이 이미 보이는 자리에 쓸 짧은 제목. */
+    static String headline(String title, String stockName) {
+        return title.replace("속보 · ", "").replace(stockName + ", ", "");
     }
 
     private static double changePercent(StockPriceHistory candle) {

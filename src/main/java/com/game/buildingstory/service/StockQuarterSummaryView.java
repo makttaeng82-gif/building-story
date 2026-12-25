@@ -11,6 +11,7 @@ public record StockQuarterSummaryView(
         Long industryCostArticleId,
         String industryCostText,
         Long industryOperatingCostArticleId,
-        String industryOperatingCostText
+        String industryOperatingCostText,
+        StockQuarterFlow flow
 ) {
 }

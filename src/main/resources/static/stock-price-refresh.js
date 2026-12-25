@@ -112,6 +112,8 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
     const { scrollX, scrollY } = window;
     beforeChartReplace();
     for (const [current, next] of chartParts) current.replaceWith(next);
+    const [quarters, nextQuarters] = [detail, panel].map((root) => root.querySelector("[data-stock-quarter-history]"));
+    if (quarters && nextQuarters && quarters.innerHTML !== nextQuarters.innerHTML) quarters.replaceWith(nextQuarters);
     for (const target of document.querySelectorAll("[data-price-field]")) {
         const source = fields.querySelector(`[data-price-field="${target.dataset.priceField}"]`);
         if (source) setPriceText(target, source.textContent, source.className);

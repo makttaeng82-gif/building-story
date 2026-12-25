@@ -145,7 +145,7 @@
                         </dl>
                     </div>
 
-                    <div class="stock-quarter-history-block">
+                    <div th:fragment="quarterHistory(quote, stock)" class="stock-quarter-history-block" data-stock-quarter-history>
                         <header>
                             <div class="stock-quarter-heading">
                                 <h3>최근 4분기</h3>
@@ -163,21 +163,39 @@
                                 <span th:text="${quarter.operatingProfitText()}">0원</span>
                                 <span th:text="${quarter.netIncomeText()}">0원</span>
                                 <span th:class="${quarter.surpriseDirection()}" th:text="${quarter.surpriseText()}">0%</span>
-                                <button th:if="${quarter.industryCostArticleId() != null}" type="button"
-                                        class="stock-quarter-cost-news" th:attr="data-stock-quarter-news=${quarter.industryCostArticleId()}"
-                                        title="분기 합계 · 가장 최근 관련 기사 보기"
-                                        th:text="${quarter.industryCostText()}">원가 반영 기사</button>
-                                <button th:if="${quarter.industryOperatingCostArticleId() != null}" type="button"
-                                        class="stock-quarter-cost-news" th:attr="data-stock-quarter-news=${quarter.industryOperatingCostArticleId()}"
-                                        title="분기 합계 · 가장 최근 관련 기사 보기"
-                                        th:text="${quarter.industryOperatingCostText()}">영업비용 반영 기사</button>
+                                <p class="stock-quarter-flow" th:with="flow=${quarter.flow()}"
+                                   th:if="${quarter.flow() != null || quarter.industryCostArticleId() != null || quarter.industryOperatingCostArticleId() != null}">
+                                    <button th:if="${quarter.industryCostArticleId() != null}" type="button"
+                                            th:attr="data-stock-quarter-news=${quarter.industryCostArticleId()}" title="분기 합계 · 가장 최근 관련 기사 보기">
+                                        <span th:text="${quarter.industryCostText()}">원가 반영 기사</span></button>
+                                    <button th:if="${quarter.industryOperatingCostArticleId() != null}" type="button"
+                                            th:attr="data-stock-quarter-news=${quarter.industryOperatingCostArticleId()}" title="분기 합계 · 가장 최근 관련 기사 보기">
+                                        <span th:text="${quarter.industryOperatingCostText()}">영업비용 반영 기사</span></button>
+                                    <button th:if="${flow?.news() != null}" type="button" title="이 분기에 주가를 가장 크게 움직인 회사 소식"
+                                            th:attr="data-stock-quarter-news=${flow.news().id()},data-news-kind='company'">
+                                        <span th:text="${flow.news().title()}">대형 설비 사고</span>
+                                        <b th:class="${flow.news().direction()}" th:text="${flow.news().changeText()}">-7.8%</b></button>
+                                    <button th:if="${flow != null}" type="button" title="차트에서 발표한 봉 보기" th:disabled="${flow.reactionDay() == 0}"
+                                            th:attr="data-stock-chart-day=${flow.reactionDay()}">
+                                        발표 뒤 주가 <b th:class="${flow.reactionDirection()}" th:text="${flow.reactionText()}">+3.4%</b></button>
+                                    <span th:if="${flow != null}"><th:block th:text="${flow.dividendText()}">배당 176원</th:block>
+                                        <b th:unless="${flow.dividendChangeText().isEmpty()}" th:class="${flow.dividendDirection()}"
+                                           th:text="${flow.dividendChangeText()}">+2원</b></span>
+                                </p>
                             </div>
                         </div>
                         <p class="stock-company-detail-empty" th:if="${quote.companyDetail().recentQuarters().isEmpty()}">확정된 분기 실적 없음</p>
-                        <p class="stock-finance-basis" th:unless="${quote.companyDetail().recentQuarters().isEmpty()}">
+                        <p class="stock-finance-basis" th:unless="${quote.companyDetail().recentQuarters().isEmpty() || quote.companyDetail().recentQuarters().get(0).flow() != null}">
                             최근 주당배당 <strong th:text="${quote.dividendPerShareText()}">지급 전</strong>
                         </p>
                         <h4 class="stock-finance-outlook-heading" th:text="${stock.key() == 'player-company' ? '배당 참고' : '다음 분기 전망'}">다음 분기 전망</h4>
+                        <p class="stock-quarter-flow" th:if="${quote.companyDetail().currentQuarterNews() != null}" th:with="news=${quote.companyDetail().currentQuarterNews()}">
+                            <span>이번 분기 소식</span>
+                            <button type="button" title="마지막 실적 발표 뒤 주가를 가장 크게 움직인 회사 소식"
+                                    th:attr="data-stock-quarter-news=${news.id()},data-news-kind='company'">
+                                <span th:text="${news.title()}">공급 계약 확정</span>
+                                <b th:class="${news.direction()}" th:text="${news.changeText()}">+4.1%</b></button>
+                        </p>
                         <dl class="stock-finance-summary stock-finance-outlook">
                             <div th:if="${!quote.companyDetail().forecastNetIncomeText().isEmpty()}">
                                 <dt>예상 순이익</dt><dd th:text="${quote.companyDetail().forecastNetIncomeText()}">0원</dd>

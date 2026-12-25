@@ -4,6 +4,7 @@
                   data-stock-one-share-buy-price=${quote.oneShareBuyPrice()},data-market-sell-limit=${quote.availableSellQuantity()}">
     <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${quote.stock()})}"></header>
     <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
+    <div th:replace="~{fragments/main-stock-panel :: quarterHistory(${quote}, ${quote.stock()})}"></div>
     <th:block th:if="${includeNews}">
         <button th:replace="~{fragments/main-stock-panel :: digestButton}"></button>
         <div th:replace="~{fragments/main-stock-panel :: activeNewsStrip}"></div>

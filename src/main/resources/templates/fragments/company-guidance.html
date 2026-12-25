@@ -1,11 +1,12 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="card">
-<section id="companyGuidance" class="cg-card" th:if="${companyGuidance != null}" aria-label="지금 할 일">
+<section id="companyGuidance" class="cg-card" data-fold="guidance" data-fold-name="지금 할 일" th:if="${companyGuidance != null}" aria-label="지금 할 일">
 <div class="cg-main" th:if="${companyGuidance.primary != null}" th:with="p=${companyGuidance.primary}" th:classappend="' is-' + ${p.tone}">
 <div class="cg-head">
 <span class="cg-kicker">지금 할 일</span>
 <h2 th:text="${p.title}">할 일</h2>
 <p class="cg-reason" th:text="${p.reason}">이유</p>
 </div>
+<button type="button" class="company-fold-btn" data-fold-toggle aria-expanded="true">접기 ▴</button>
 <div class="cg-acts" th:if="${!p.actions.isEmpty()}">
 <th:block th:each="a : ${p.actions}">
 <form class="cg-act" th:if="${a.type.name() != 'NAVIGATE'}" method="post" th:action="${a.formAction}"
@@ -36,6 +37,7 @@
 <h2 th:text="${companyNextStep.title}">할 일</h2>
 <p class="cg-reason" th:text="${companyNextStep.text}">이유</p>
 </div>
+<button type="button" class="company-fold-btn" data-fold-toggle aria-expanded="true">접기 ▴</button>
 <div class="cg-acts"><div class="cg-act is-nav">
 <button type="button" class="cg-btn is-primary" th:attr="data-company-nav-target=${companyNextStep.target}" th:text="${companyNextStep.buttonLabel}">이동</button>
 </div></div>

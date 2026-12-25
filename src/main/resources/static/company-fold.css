@@ -1,0 +1,50 @@
+/* 기업 화면의 구역 접기. 접으면 제목 줄만 남기고, 기한이 있는 결정은 계속 보인다. */
+.company-fold-all, .company-fold-btn { min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--company-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.company-fold-all { justify-self: end; margin-block: -6px -10px; }
+.company-fold-all:hover, .company-fold-btn:hover { color: var(--shell-gold); }
+.company-fold-note { display: none; }
+.is-folded .company-fold-note { display: inline; }
+
+/* 지금 할 일 */
+.cg-main { position: relative; }
+.cg-main > .company-fold-btn { position: absolute; top: 16px; right: 26px; }
+.cg-main > .cg-head { padding-right: 76px; }
+.cg-card.is-folded .cg-main { padding-block: 14px 16px; }
+.cg-card.is-folded .cg-head h2 { font-size: 17px; }
+.cg-card.is-folded :is(.cg-reason, .cg-acts, .cg-note, .cg-flow, .cg-others) { display: none; }
+
+/* 업계 판도 */
+.cr-race .cr-news { margin-left: auto; }
+.cr-race .cr-head { align-items: center; }
+.cr-race.is-folded { gap: 12px; padding-block: 14px 16px; }
+.cr-race.is-folded :is(.cr-body, .cr-goal) { display: none; }
+.cr-race.is-folded .cr-call { padding-bottom: 0; border-bottom: 0; }
+
+/* 승급 조건: 제목이 한 줄을 다 쓰고 조건은 그 아래 놓인다. */
+.company-growth-progress { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(200px, 1fr); }
+.company-growth-progress > header { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+.company-growth-progress .company-fold-btn, .company-sec-strip-head .company-fold-btn { margin-left: auto; }
+.company-growth-progress.is-folded { padding-block: 12px; }
+.company-growth-progress.is-folded > div { display: none; }
+
+/* 비서 기여도 */
+.company-secretary-strip.is-folded .company-sec-contrib-grid { display: none; }
+
+/* 업무·뉴스·보고 */
+.company-records { display: grid; gap: 10px; min-width: 0; }
+.company-records-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+.company-records-head h2 { margin: 0; color: var(--company-text); font-size: 17px; font-weight: 650; }
+.company-records-head .company-fold-note { color: var(--company-muted); font-size: 13px; }
+.company-records-head .company-fold-btn { margin-left: auto; }
+.company-records.is-folded .company-bottom-grid { display: none; }
+
+@media (max-width: 1180px) {
+    .company-growth-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+    .company-fold-all, .company-fold-btn { min-height: 40px; }
+    .cg-main > .company-fold-btn { top: 8px; right: 16px; }
+    .cr-race .cr-news { order: 1; flex-basis: 100%; margin-left: 0; }
+    .company-growth-progress { grid-template-columns: minmax(0, 1fr); }
+    :is(.company-growth-progress > header small, .company-records-head .company-fold-note) { order: 1; flex-basis: 100%; }
+}

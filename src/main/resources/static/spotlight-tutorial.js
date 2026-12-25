@@ -80,7 +80,7 @@ const FEATURE_TIP_STEPS = {
             ]
         },
         {
-            selector: ".company-bottom-grid .company-panel-head, .company-preparation-hero",
+            selector: ".company-records-head, .company-preparation-hero",
             title: "업무 진행과 경영 실적 확인하기",
             desc: "제품을 출시하면 하단에서 진행 중인 업무, 기업 뉴스, 경영 보고를 확인할 수 있습니다. 월간 정산과 분기 보고에서 수입·지출을 비교하고 다음 투자나 채용을 결정하세요.",
             rows: [

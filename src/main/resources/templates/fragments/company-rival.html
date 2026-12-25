@@ -1,9 +1,10 @@
 <!-- 업계 판도: 최근 점유율 흐름과 순위, 경쟁사 대응 -->
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="race">
-<section id="companyRivalRace" class="cr-race" th:if="${companyRivalRace != null}" th:with="r=${companyRivalRace}" aria-label="업계 판도">
+<section id="companyRivalRace" class="cr-race" data-fold="rival" data-fold-name="업계 판도" th:if="${companyRivalRace != null}" th:with="r=${companyRivalRace}" aria-label="업계 판도">
 <header class="cr-head">
 <div><h2>업계 판도</h2><p class="cr-standing" th:text="${r.standing}">점유율 2위 · 기술 3위</p></div>
 <p class="cr-news" th:if="${!r.headline.isEmpty() and companyRivalCard == null}" th:text="${r.headline}">모두AI를 제치고 점유율 1위에 올랐습니다</p>
+<button type="button" class="company-fold-btn" data-fold-toggle aria-expanded="true">접기 ▴</button>
 </header>
 <div class="cr-call" th:if="${companyRivalCard != null}">
 <div><strong th:text="${companyRivalCard.title}">모두AI, 점유율 되찾으려 전국 할인 공세</strong><span th:text="${companyRivalCard.deadlineText}">2개월 내 결정</span></div>

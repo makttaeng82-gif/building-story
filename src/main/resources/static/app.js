@@ -7,7 +7,7 @@ import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v4";
 import { setupHelpModal } from "./help-modal.js?v=premium-v8";
-import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v2";
+import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v3";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=17";
@@ -16,6 +16,7 @@ import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompan
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v4";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=3";
+import { setupCompanyFold } from "./company-fold.js?v=1";
 import { keepFirstProductChoice, setupLaunchScene } from "./company-launch-scene.js?v=1";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=3";
 
@@ -520,6 +521,8 @@ function restoreScrollPosition() {
     });
 }
 
+// 접힌 높이로 맞춘 뒤 스크롤을 되돌린다.
+setupCompanyFold();
 restoreScrollPosition();
 
 const skyline = document.querySelector(".skyline");

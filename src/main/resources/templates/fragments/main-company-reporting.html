@@ -2,7 +2,13 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
 <th:block th:fragment="companyReporting">
-    <section class="company-bottom-grid">
+    <section class="company-records" data-fold="records" data-fold-name="업무·뉴스·보고">
+    <header class="company-records-head">
+        <h2>업무 · 뉴스 · 보고</h2>
+        <span class="company-fold-note" th:text="'업무 ' + ${companyDashboard.workQueue.size()} + '건 · 미확인 뉴스 ' + ${companyUnreadNewsCount} + '건 · 미확인 보고 ' + ${companyUnreadReportCount} + '건'">남은 업무와 소식</span>
+        <button type="button" class="company-fold-btn" data-fold-toggle aria-expanded="true">접기 ▴</button>
+    </header>
+    <div class="company-bottom-grid">
         <article class="company-panel company-list-panel">
             <header class="company-panel-head">
                 <div><h2>업무 현황</h2></div>
@@ -132,6 +138,7 @@
                 </div>
             </div>
         </article>
+    </div>
     </section>
 </th:block>
 

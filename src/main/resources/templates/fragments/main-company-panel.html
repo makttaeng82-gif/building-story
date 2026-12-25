@@ -263,6 +263,8 @@
         </dl>
     </section>
 
+    <button type="button" class="company-fold-all" data-fold-all hidden>모두 접기</button>
+
     <th:block th:replace="~{fragments/company-guidance :: card}"></th:block>
 
     <section class="company-dilemma-banner"
@@ -304,10 +306,12 @@
         </div>
     </section>
 
-    <section class="company-growth-progress" th:if="${companyGrowthProgress != null}" aria-label="기업 성장단계">
+    <section class="company-growth-progress" data-fold="growth" data-fold-name="성장단계" th:if="${companyGrowthProgress != null}" aria-label="기업 성장단계">
         <header>
             <strong th:text="${companyGrowthProgress.currentStage} + ' → ' + ${companyGrowthProgress.nextStage}">다음 성장단계</strong>
             <small th:text="${companyGrowthProgress.maximumStage ? companyGrowthProgress.basisText : companyGrowthProgress.basisText + ' · 조건 충족 ' + companyGrowthProgress.qualifiedQuarters + ' / 2'}">충족 분기</small>
+            <small class="company-fold-note" th:unless="${companyGrowthProgress.maximumStage}" th:text="'월 반복매출 ' + ${companyGrowthProgress.recurringRevenuePercent} + '% · 유료 이용자 ' + ${companyGrowthProgress.paidUsersPercent} + '%'">조건 진행률</small>
+            <button type="button" class="company-fold-btn" data-fold-toggle aria-expanded="true">접기 ▴</button>
         </header>
         <div th:unless="${companyGrowthProgress.maximumStage}">
             <span>승급 조건 1 · 월 반복매출</span>
@@ -331,7 +335,7 @@
         </div>
     </section>
 
-    <section class="company-secretary-strip"
+    <section class="company-secretary-strip" data-fold="secretary" data-fold-name="임원 비서 기여도"
              th:if="${companySecretaryOverview != null && !companySecretaryOverview.items.isEmpty()}"
              th:with="secOverview=${companySecretaryOverview}"
              th:classappend="${secOverview.unpaidCount > 0} ? ' has-unpaid'">
@@ -342,6 +346,7 @@
             <span class="company-sec-residence-pill" th:if="${secOverview.chiefResidenceActive && secOverview.chiefResidenceBonusPercent > 0}">
                 서울 사택 특전 적용 중 (총괄 효율 +5%)
             </span>
+            <button type="button" class="company-fold-btn" data-fold-toggle aria-expanded="true">접기 ▴</button>
         </div>
         <div class="company-sec-contrib-grid">
             <span class="company-sec-chip" th:each="item : ${secOverview.items}" th:classappend="${item.unpaid} ? ' is-unpaid'">

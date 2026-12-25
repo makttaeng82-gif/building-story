@@ -1,0 +1,115 @@
+package com.game.buildingstory.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/** 업계 순위 기록. 월 수는 1위인 동안 양수, 내준 동안 음수로 이어 센다. */
+@Embeddable
+public class CompanyRivalRecord {
+    private static final int HISTORY_MONTHS = 24;
+
+    @Column(name = "rival_share_streak")
+    private Integer shareStreak;
+    @Column(name = "rival_tech_streak")
+    private Integer techStreak;
+    @Column(name = "rival_both_streak")
+    private Integer bothStreak;
+    @Column(name = "rival_best_both_streak")
+    private Integer bestBothStreak;
+    @Column(name = "rival_first_share_month")
+    private Integer firstShareMonth;
+    @Column(name = "rival_first_tech_month")
+    private Integer firstTechMonth;
+    @Column(name = "rival_first_both_month")
+    private Integer firstBothMonth;
+    @Column(name = "rival_reclaimed_month")
+    private Integer reclaimedMonth;
+    /** 최근 점유율. 한 달이 "우리/경쟁사들"이고 오래된 달부터 쉼표로 잇는다. */
+    @Column(name = "rival_share_history", length = 1000)
+    private String shareHistory;
+    @Column(name = "rival_headline", length = 160)
+    private String headline;
+    @Column(name = "rival_headline_month")
+    private Integer headlineMonth;
+    /** 고른 대응. 다음 정산에서 결과와 함께 보여 준 뒤 비운다. */
+    @Column(name = "rival_response", length = 80)
+    private String response;
+
+    public int getShareStreak() { return shareStreak == null ? 0 : shareStreak; }
+    public int getTechStreak() { return techStreak == null ? 0 : techStreak; }
+    public int getBothStreak() { return bothStreak == null ? 0 : bothStreak; }
+    public int getBestBothStreak() { return bestBothStreak == null ? 0 : bestBothStreak; }
+    public Integer getFirstShareMonth() { return firstShareMonth; }
+    public Integer getFirstTechMonth() { return firstTechMonth; }
+    public Integer getFirstBothMonth() { return firstBothMonth; }
+    public Integer getReclaimedMonth() { return reclaimedMonth; }
+
+    /** 그 달 뒤로 지난 달이 months를 넘지 않은 소식만 보여준다. */
+    public String headlineWithin(int currentMonth, int months) {
+        return headline == null || headlineMonth == null || currentMonth - headlineMonth > months ? "" : headline;
+    }
+
+    public void announce(String text, int month) {
+        headline = text;
+        headlineMonth = month;
+    }
+
+    public void respond(String text) {
+        response = text;
+    }
+
+    public String takeResponse() {
+        String text = response;
+        response = null;
+        return text == null ? "" : text;
+    }
+
+    public void remember(double playerShare, List<Double> rivalShares) {
+        String month = Stream.concat(Stream.of(playerShare), rivalShares.stream())
+                .map(share -> String.format(Locale.ROOT, "%.1f", share)).collect(Collectors.joining("/"));
+        List<String> months = new ArrayList<>(shareHistory == null ? List.of() : List.of(shareHistory.split(",")));
+        months.add(month);
+        shareHistory = String.join(",", months.subList(Math.max(0, months.size() - HISTORY_MONTHS), months.size()));
+    }
+
+    /** 오래된 달부터, 달마다 [우리, 경쟁사들] 순서의 점유율. */
+    public List<List<Double>> shareHistory() {
+        return shareHistory == null ? List.of() : Stream.of(shareHistory.split(","))
+                .map(month -> Stream.of(month.split("/")).map(Double::valueOf).toList()).toList();
+    }
+
+    /** 이번 달 순위를 이어 센다. 기록이 처음이면 바뀐 것으로 치지 않는다. */
+    public Change record(boolean shareLead, boolean techLead, int month) {
+        int shareBefore = getShareStreak();
+        int techBefore = getTechStreak();
+        boolean lostBothBefore = firstBothMonth != null && getBothStreak() < 0;
+        shareStreak = next(shareBefore, shareLead);
+        techStreak = next(techBefore, techLead);
+        bothStreak = next(getBothStreak(), shareLead && techLead);
+        bestBothStreak = Math.max(getBestBothStreak(), bothStreak);
+        if (shareLead && firstShareMonth == null) firstShareMonth = month;
+        if (techLead && firstTechMonth == null) firstTechMonth = month;
+        if (bothStreak > 0 && firstBothMonth == null) firstBothMonth = month;
+        if (bothStreak > 0 && lostBothBefore && reclaimedMonth == null) reclaimedMonth = month;
+        return new Change(flipped(shareBefore, shareStreak), Math.abs(shareBefore),
+                flipped(techBefore, techStreak), Math.abs(techBefore));
+    }
+
+    private static int next(int streak, boolean leading) {
+        return leading ? Math.max(0, streak) + 1 : Math.min(0, streak) - 1;
+    }
+
+    private static boolean flipped(int before, int after) {
+        return before != 0 && (before > 0) != (after > 0);
+    }
+
+    /** previous는 뒤집히기 전 상태가 이어진 개월 수다. */
+    public record Change(boolean shareFlipped, int previousShareMonths, boolean techFlipped, int previousTechMonths) {
+    }
+}

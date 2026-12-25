@@ -53,6 +53,7 @@ public class CompanySettlementService {
     private final CompanyGrowthService companyGrowthService;
     private final CompanyIpoService companyIpoService;
     private final CompanyDilemmaService companyDilemmaService;
+    private final CompanyRivalDynamicsService rivalDynamicsService;
     private final CompanyDepartmentActionService companyDepartmentActionService;
     private final CompanyHeadquartersService companyHeadquartersService;
     private final CompanySettlementReportService reportService;
@@ -83,6 +84,7 @@ public class CompanySettlementService {
             CompanyGrowthService companyGrowthService,
             CompanyIpoService companyIpoService,
             CompanyDilemmaService companyDilemmaService,
+            CompanyRivalDynamicsService rivalDynamicsService,
             CompanyDepartmentActionService companyDepartmentActionService,
             CompanyHeadquartersService companyHeadquartersService,
             CompanySettlementReportService reportService,
@@ -112,6 +114,7 @@ public class CompanySettlementService {
         this.companyGrowthService = companyGrowthService;
         this.companyIpoService = companyIpoService;
         this.companyDilemmaService = companyDilemmaService;
+        this.rivalDynamicsService = rivalDynamicsService;
         this.companyDepartmentActionService = companyDepartmentActionService;
         this.companyHeadquartersService = companyHeadquartersService;
         this.reportService = reportService;
@@ -292,6 +295,7 @@ public class CompanySettlementService {
             changes.add(new CompanyMonthlySettlement.Change(
                     CompanyMonthlySettlement.ChangeState.APPLIED, "제품 개선 완료", projectResult.notice()));
         }
+        changes.addAll(rivalDynamicsService.settlementChanges(company));
         changes.addAll(reportService.ready(company, marketEffect, adaptingOperations,
                 constructionResult.completed(), organizationResult.upgraded()));
         settlement.recordChanges(changes);

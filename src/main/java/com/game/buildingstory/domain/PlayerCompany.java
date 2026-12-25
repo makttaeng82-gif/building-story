@@ -1,6 +1,7 @@
 package com.game.buildingstory.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -112,6 +113,8 @@ public class PlayerCompany {
     private String earningsGuidance;
     private Integer globalBranchCount;
     private String strategicPositioning;
+    @Embedded
+    private CompanyRivalRecord rivalRecord;
     private String agmSubmittedAgenda;
     private String activeAgmMandate;
     private Integer incidentFreeStreak;
@@ -1039,6 +1042,13 @@ public class PlayerCompany {
             case "ENTERPRISE_TRUST" -> "엔터프라이즈 보안·신뢰 (라이벌: 트러스트랩)";
             default -> "전략 노선 미지정 (자유 균형)";
         };
+    }
+
+    public CompanyRivalRecord getRivalRecord() {
+        if (rivalRecord == null) {
+            rivalRecord = new CompanyRivalRecord();
+        }
+        return rivalRecord;
     }
 
     public String getRivalCompetitorKey() {

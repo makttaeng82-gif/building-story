@@ -44,6 +44,7 @@ import com.game.buildingstory.service.CompanyReadCache;
 import com.game.buildingstory.service.CompanyCashLedgerService;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.service.CompanyDilemmaService;
+import com.game.buildingstory.service.CompanyRivalCardService;
 import com.game.buildingstory.service.CompanyIpoService;
 import com.game.buildingstory.service.CompanyFoundationEligibilityService;
 import com.game.buildingstory.service.CompanyHeadquartersService;
@@ -89,6 +90,7 @@ public class CompanyPageModelAssembler {
     private final CompanyFinanceService companyFinanceService;
     private final CompanyIpoService companyIpoService;
     private final CompanyDilemmaService companyDilemmaService;
+    private final CompanyRivalCardService companyRivalCardService;
     private final CompanyDepartmentActionService companyDepartmentActionService;
     private final CompanySecretaryAdvisorService companySecretaryAdvisorService;
     private final CompanyPhoneService companyPhoneService;
@@ -123,6 +125,7 @@ public class CompanyPageModelAssembler {
             CompanyFinanceService companyFinanceService,
             CompanyIpoService companyIpoService,
             CompanyDilemmaService companyDilemmaService,
+            CompanyRivalCardService companyRivalCardService,
             CompanyDepartmentActionService companyDepartmentActionService,
             CompanySecretaryAdvisorService companySecretaryAdvisorService,
             CompanyPhoneService companyPhoneService,
@@ -156,6 +159,7 @@ public class CompanyPageModelAssembler {
         this.companyFinanceService = companyFinanceService;
         this.companyIpoService = companyIpoService;
         this.companyDilemmaService = companyDilemmaService;
+        this.companyRivalCardService = companyRivalCardService;
         this.companyDepartmentActionService = companyDepartmentActionService;
         this.companySecretaryAdvisorService = companySecretaryAdvisorService;
         this.companyPhoneService = companyPhoneService;
@@ -354,6 +358,10 @@ public class CompanyPageModelAssembler {
                 ? companyDilemmaService.activeView(company, essentialMonthlyCost).orElse(null)
                 : null;
         model.addAttribute("companyDilemma", activeDilemma);
+        model.addAttribute("companyRivalCard",
+                operational ? companyRivalCardService.activeView(company, essentialMonthlyCost).orElse(null) : null);
+        model.addAttribute("companyRivalRace",
+                operational ? CompanyRivalRaceView.from(company, companyRivalCardService.rivals(company)) : null);
         var deptActionsByKey = operational
                 ? companyDepartmentActionService.viewsByDepartmentKey(
                         company, essentialMonthlyCost, ipoOverview != null && ipoOverview.isListed())

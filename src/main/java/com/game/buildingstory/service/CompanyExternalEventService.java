@@ -40,10 +40,14 @@ public class CompanyExternalEventService {
                     "기술선도사 차세대 모델 발표", "프론티어AI가 성능을 높인 차세대 모델을 공개했다."),
             targeted("competitor-marketing", CompanyExternalEventCategory.COMPETITOR, 3, "popular",
                     "대중화기업 대규모 홍보", "모두AI가 전 채널을 활용한 대규모 이용자 확보에 나섰다."),
-            targeted("competitor-security", CompanyExternalEventCategory.COMPETITOR, 1, "trust",
+            targeted("competitor-security", CompanyExternalEventCategory.COMPETITOR, 3, "trust",
                     "신뢰중심사 보안 인증 획득", "트러스트랩이 기업 고객 대상 보안 인증을 획득했다."),
             targeted("competitor-outage", CompanyExternalEventCategory.COMPETITOR, 2, "frontier",
                     "경쟁사 대규모 서비스 장애", "프론티어AI의 서비스 장애가 장시간 이어지고 있다."),
+            targeted("competitor-privacy-leak", CompanyExternalEventCategory.COMPETITOR, 2, "popular",
+                    "대중화기업 개인정보 유출", "모두AI에서 이용자 개인정보가 유출돼 탈퇴가 이어지고 있다."),
+            targeted("competitor-bid-lost", CompanyExternalEventCategory.COMPETITOR, 2, "trust",
+                    "신뢰중심사 공공사업 탈락", "트러스트랩이 공들여 온 대형 공공사업 수주에 실패했다."),
 
             spec("infra-cloud-price-up", CompanyExternalEventCategory.INFRASTRUCTURE, 3,
                     "클라우드 사업자 요금 인상", "AI 연산 수요 증가로 외부 클라우드 이용료가 인상됐다."),
@@ -200,6 +204,18 @@ public class CompanyExternalEventService {
                 && active(company, marketMonth, "competitor-outage")) {
             modifier -= 12;
         }
+        if ("popular".equals(competitorKey)
+                && active(company, marketMonth, "competitor-privacy-leak")) {
+            modifier -= 12;
+        }
+        if ("trust".equals(competitorKey)) {
+            if (active(company, marketMonth, "competitor-security")) {
+                modifier += 8;
+            }
+            if (active(company, marketMonth, "competitor-bid-lost")) {
+                modifier -= 10;
+            }
+        }
         return modifier;
     }
 
@@ -214,7 +230,7 @@ public class CompanyExternalEventService {
                     if ("competitor-next-model".equals(spec.key())) {
                         competitor.improveBenchmarkCapped(0.08, 2_600);
                     } else if ("competitor-security".equals(spec.key())) {
-                        competitor.improveSecurity(10);
+                        competitor.improveSecurity(4);
                     }
                 });
     }
@@ -275,6 +291,7 @@ public class CompanyExternalEventService {
     private boolean positiveImpact(String key) {
         return switch (key) {
             case "market-adoption", "market-paid-conversion", "competitor-outage",
+                    "competitor-privacy-leak", "competitor-bid-lost",
                     "infra-cloud-discount", "infra-accelerator-supply",
                     "regulation-copyright-guide", "regulation-public-support",
                     "demand-manufacturing", "demand-finance" -> true;
@@ -298,8 +315,10 @@ public class CompanyExternalEventService {
             case "market-premium-slowdown" -> "프로·맥스 요금제 전환속도 25% 감소.";
             case "competitor-next-model" -> "프론티어AI 벤치마크 8% 상승.";
             case "competitor-marketing" -> "모두AI 경쟁점수에 마케팅 15점 반영.";
-            case "competitor-security" -> "트러스트랩 보안점수 10점 상승.";
+            case "competitor-security" -> "트러스트랩 경쟁점수 8점 증가, 보안점수 4점 상승.";
             case "competitor-outage" -> "프론티어AI 경쟁점수 12점 감소.";
+            case "competitor-privacy-leak" -> "모두AI 경쟁점수 12점 감소.";
+            case "competitor-bid-lost" -> "트러스트랩 경쟁점수 10점 감소.";
             case "infra-cloud-price-up" -> "외부 클라우드 이용료 12% 증가.";
             case "infra-cloud-discount" -> "외부 클라우드 이용료 10% 감소.";
             case "infra-accelerator-shortage" -> "신규 연산망 비용 15%, 공사기간 10% 증가.";

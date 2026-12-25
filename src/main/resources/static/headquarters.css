@@ -148,6 +148,8 @@
 .hq-rival-vs.is-warn { color: var(--company-amber); }
 .hq-rival-vs.is-danger { color: var(--company-red); }
 .hq-rival-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.hq-rival-move { color: var(--company-orange); font-size: 13px; }
+.hq-rival-move.is-weak { color: var(--company-green); }
 .hq-rival-sub :is(span, small) { color: var(--shell-muted); font-size: 13px; }
 
 /* 해외 지사 */

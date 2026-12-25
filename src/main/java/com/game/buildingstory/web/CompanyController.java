@@ -22,6 +22,7 @@ import com.game.buildingstory.service.CompanyGrowthService;
 import com.game.buildingstory.service.CompanyInfrastructureService;
 import com.game.buildingstory.service.CompanyDepartmentActionService;
 import com.game.buildingstory.service.CompanyDilemmaService;
+import com.game.buildingstory.service.CompanyRivalCardService;
 import com.game.buildingstory.service.CompanyIpoService;
 import com.game.buildingstory.service.CompanyNewsService;
 import com.game.buildingstory.service.CompanyOrganizationService;
@@ -74,6 +75,7 @@ public class CompanyController {
     private final CompanyFinanceService companyFinanceService;
     private final CompanyIpoService companyIpoService;
     private final CompanyDilemmaService companyDilemmaService;
+    private final CompanyRivalCardService companyRivalCardService;
     private final CompanyDepartmentActionService companyDepartmentActionService;
 
     public CompanyController(
@@ -98,6 +100,7 @@ public class CompanyController {
             CompanyFinanceService companyFinanceService,
             CompanyIpoService companyIpoService,
             CompanyDilemmaService companyDilemmaService,
+            CompanyRivalCardService companyRivalCardService,
             CompanyDepartmentActionService companyDepartmentActionService
     ) {
         this.gameService = gameService;
@@ -121,6 +124,7 @@ public class CompanyController {
         this.companyFinanceService = companyFinanceService;
         this.companyIpoService = companyIpoService;
         this.companyDilemmaService = companyDilemmaService;
+        this.companyRivalCardService = companyRivalCardService;
         this.companyDepartmentActionService = companyDepartmentActionService;
     }
 
@@ -1302,6 +1306,29 @@ public class CompanyController {
                 .map(company -> companySettlementService.essentialMonthlyCost(company, player))
                 .orElse(0L);
         var result = companyDilemmaService.choose(playerId, dilemmaId, optionKey, essentialMonthlyCost);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
+    @PostMapping("/companies/rivals/{rivalId}/respond")
+    public String respondToRival(
+            @PathVariable long rivalId,
+            @RequestParam String optionKey,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "rival:" + rivalId + ":" + optionKey, redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var player = gameService.player(playerId);
+        long essentialMonthlyCost = playerCompanyService.company(player)
+                .map(company -> companySettlementService.essentialMonthlyCost(company, player))
+                .orElse(0L);
+        var result = companyRivalCardService.choose(playerId, rivalId, optionKey, essentialMonthlyCost);
         redirectAttributes.addFlashAttribute("notice", result.message());
         return "redirect:/main?view=company";
     }

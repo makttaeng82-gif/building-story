@@ -223,6 +223,7 @@
                         <span th:text="'벤치 ' + ${rv.benchmark} + ' · 점유 ' + ${rv.shareText}">벤치 180</span>
                         <small class="hq-rival-cities" th:text="${rv.branchesText}">본사 단독</small>
                     </div>
+                    <small class="hq-rival-move" th:classappend="${rv.weakened} ? ' is-weak'" th:if="${!rv.moveText.isEmpty()}" th:text="${rv.moveText}">전국 할인 공세 중</small>
                 </div>
             </div>
     </section>

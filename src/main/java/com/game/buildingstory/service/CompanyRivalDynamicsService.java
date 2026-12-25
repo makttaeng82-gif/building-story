@@ -2,6 +2,8 @@ package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.CompanyCompetitor;
 import com.game.buildingstory.domain.CompanyHeadquarters;
+import com.game.buildingstory.domain.CompanyMonthlySettlement.Change;
+import com.game.buildingstory.domain.CompanyMonthlySettlement.ChangeState;
 import com.game.buildingstory.domain.CompanyNewsCategory;
 import com.game.buildingstory.domain.CompanyOverseasRegion;
 import com.game.buildingstory.domain.PlayerCompany;
@@ -11,11 +13,15 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 
 /**
- * Step C: 살아있는 경쟁사(프론티어AI · 모두AI · 트러스트랩) 사옥 증축 · 해외 거점 선점 레이스 · 플레이어 맞대응 서비스.
- * - 분기별 1회 쿨다운과 소폭 건전 부스트로 불공정한 억까 없이 '진짜 경쟁하는 느낌'을 제공한다.
+ * 경쟁사(프론티어AI · 모두AI · 트러스트랩)가 스스로 움직이는 부분.
+ * 분기마다 성패가 갈리고, 세대가 바뀌면 흐름이 달라지며, 우리가 앞서면 공세를 편다.
  */
 @Service
 public class CompanyRivalDynamicsService {
@@ -23,6 +29,7 @@ public class CompanyRivalDynamicsService {
     private final CompanyCompetitorRepository competitorRepository;
     private final CompanyHeadquartersRepository hqRepository;
     private final CompanyNewsService newsService;
+    private final Random random = new Random();
 
     public CompanyRivalDynamicsService(
             CompanyCompetitorRepository competitorRepository,
@@ -42,7 +49,9 @@ public class CompanyRivalDynamicsService {
             int benchmark,
             String shareText,
             String statusLabel,
-            String statusTone
+            String statusTone,
+            String moveText,
+            boolean weakened
     ) {}
 
     /** 사옥 세계지도 하단 경쟁사 3사 실시간 사옥·거점·우열 현황 (CompanyReadCache 재사용, 추가 SQL 0). */
@@ -85,7 +94,9 @@ public class CompanyRivalDynamicsService {
                     c.getBenchmark(),
                     String.format("%.1f%%", c.getMarketShare()),
                     statusLabel,
-                    statusTone
+                    statusTone,
+                    c.moveLabelAt(company.getMarketMonthsProcessed() + 1),
+                    c.boostAt(company.getMarketMonthsProcessed() + 1) <= 0
             );
         }).toList();
     }
@@ -139,7 +150,7 @@ public class CompanyRivalDynamicsService {
                             "rival-hq-" + rival.getCompetitorKey() + "-lv" + targetHqLv,
                             CompanyNewsCategory.MARKET,
                             "[경쟁사 동향] " + rival.getName() + ", 본사 사옥 Lv." + targetHqLv + " 확장 이전",
-                            rival.getName() + "가 글로벌 AI 경쟁력 강화를 위해 본사 사옥을 Lv." + targetHqLv + " 규모로 확장했습니다.",
+                            CompanyRivalPolicy.josa(rival.getName(), "이", "가") + " 글로벌 AI 경쟁력 강화를 위해 본사 사옥을 Lv." + targetHqLv + " 규모로 확장했습니다.",
                             "경쟁사 사옥",
                             StockNewsDirection.NEUTRAL,
                             0
@@ -147,7 +158,7 @@ public class CompanyRivalDynamicsService {
                 }
                 CompanyOverseasRegion dueRegion = nextScheduledRegionForRival(rival.getCompetitorKey(), months);
                 if (dueRegion != null && rival.openRegion(dueRegion)) {
-                    String alert = "대표님, " + rival.getName() + "가 " + dueRegion.getCityName()
+                    String alert = "대표님, " + CompanyRivalPolicy.josa(rival.getName(), "이", "가") + " " + dueRegion.getCityName()
                             + " 거점을 공식 개설했습니다! 사옥 탭에서 글로벌 진출 현황을 확인해 보세요.";
                     latestAlert = alert;
                     newsService.recordCustomCompanyNews(
@@ -155,7 +166,7 @@ public class CompanyRivalDynamicsService {
                             "rival-branch-" + rival.getCompetitorKey() + "-" + dueRegion.name(),
                             CompanyNewsCategory.MARKET,
                             "[글로벌 경쟁] " + rival.getName() + ", " + dueRegion.getCityName() + " 거점 공식 개소",
-                            rival.getName() + "가 " + dueRegion.getCityName() + "(" + dueRegion.getRegionLabel()
+                            CompanyRivalPolicy.josa(rival.getName(), "이", "가") + " " + dueRegion.getCityName() + "(" + dueRegion.getRegionLabel()
                                     + ")에 해외 사옥을 열며 글로벌 선점 경쟁이 본격화됐습니다.",
                             "경쟁사 진출",
                             StockNewsDirection.NEUTRAL,
@@ -165,103 +176,30 @@ public class CompanyRivalDynamicsService {
             }
         }
 
-        // 2) 플레이어 추월에 반응하는 경쟁사 맞대응 (연 1회=4분기 쿨다운 + 상한 캡으로 무한 복리 억까 방지)
-        for (CompanyCompetitor rival : rivals) {
-            if (currentQuarter < rival.getLastReactionQuarter() + 4) {
-                continue;
+        // 분기 실패가 새 상태로 덮어쓰기 전에 이번 달 끝난 승부를 읽어 둔다.
+        List<String> finished = finishedMoves(company, rivals, months);
+
+        // 2) 분기 성패와 세대 교체. 정산이 끝난 뒤 오르내려 다음 달 점유율부터 작용한다.
+        if (months % 3 == 0) {
+            double topShare = Math.max(company.getMarketShare(),
+                    rivals.stream().mapToDouble(CompanyCompetitor::getMarketShare).max().orElse(0));
+            for (CompanyCompetitor rival : rivals) {
+                advanceQuarter(company, rival, rival.getMarketShare() >= topShare, months);
             }
-            boolean triggered = false;
-            switch (rival.getCompetitorKey()) {
-                case "frontier" -> {
-                    boolean overtaken = company.getPrototypeBenchmark() > rival.getBenchmark();
-                    if (overtaken && months >= 12 && rival.getBenchmark() < 2_600) {
-                        rival.improveBenchmarkCapped(0.015, 2_600);
-                        rival.markReactedInQuarter(currentQuarter);
-                        latestAlert = "대표님! 우리 회사의 기술 선도에 맞서 프론티어AI가 차세대 모델 업데이트로 반격했습니다.";
-                        newsService.recordCustomCompanyNews(
-                                company,
-                                "rival-react-frontier-q" + currentQuarter,
-                                CompanyNewsCategory.MARKET,
-                                "[경쟁 속보] 프론티어AI, 차세대 모델 긴급 발표로 기술 맞대응",
-                                company.getCompanyName() + "의 빠른 기술 선도에 대응해 프론티어AI가 벤치마크 성능을 끌어올렸습니다.",
-                                "라이벌 맞대응",
-                                StockNewsDirection.NEUTRAL,
-                                0
-                        );
-                        triggered = true;
-                    }
-                }
-                case "popular" -> {
-                    boolean overtaken = company.getMarketShare() > rival.getMarketShare();
-                    if (overtaken && months >= 12 && rival.getMarketing() < 95.0) {
-                        rival.boostMarketingCapped(2.5, 95.0);
-                        rival.markReactedInQuarter(currentQuarter);
-                        latestAlert = "대표님! 모두AI가 점유율 방어를 위해 아시아 대규모 마케팅 프로모션을 시작했습니다.";
-                        newsService.recordCustomCompanyNews(
-                                company,
-                                "rival-react-popular-q" + currentQuarter,
-                                CompanyNewsCategory.MARKET,
-                                "[경쟁 속보] 모두AI, 대규모 마케팅 공세로 점유율 방어 착수",
-                                company.getCompanyName() + "의 시장 선도에 맞서 모두AI가 공격적인 프로모션을 전개하고 있습니다.",
-                                "라이벌 맞대응",
-                                StockNewsDirection.NEUTRAL,
-                                0
-                        );
-                        triggered = true;
-                    }
-                }
-                default -> {
-                    boolean overtaken = company.getMarketShare() > rival.getMarketShare();
-                    if (overtaken && months >= 12 && rival.getSecurity() < 95) {
-                        rival.improveSecurityCapped(2, 95);
-                        rival.markReactedInQuarter(currentQuarter);
-                        latestAlert = "대표님! 트러스트랩이 유럽·기업 고객 방어를 위해 보안 표준 강화 캠페인을 발표했습니다.";
-                        newsService.recordCustomCompanyNews(
-                                company,
-                                "rival-react-trust-q" + currentQuarter,
-                                CompanyNewsCategory.MARKET,
-                                "[경쟁 속보] 트러스트랩, 엔터프라이즈 보안 표준 강화 발표",
-                                company.getCompanyName() + "의 성장에 대응해 트러스트랩이 신뢰·보안 역량을 끌어올렸습니다.",
-                                "라이벌 맞대응",
-                                StockNewsDirection.NEUTRAL,
-                                0
-                        );
-                        triggered = true;
-                    }
-                }
-            }
-            if (triggered) {
-                break; // 한 달에 최대 1개 라이벌 맞대응만 발생 (피로도 방지)
+            if (months % CompanyRivalPolicy.GENERATION_MONTHS == 0) {
+                openGeneration(company, rivals, months);
             }
         }
 
-        // 3) 분기별 업계 1위(점유율·벤치마크) 달성/수성 헤드라인 속보 (순수 몰입 연출, 밸런스 수치 불변)
-        if (months >= 6 && months % 3 == 0) {
-            boolean shareFirst = rivals.stream().allMatch(r -> company.getMarketShare() > r.getMarketShare());
-            boolean benchFirst = rivals.stream().allMatch(r -> company.getPrototypeBenchmark() > r.getBenchmark());
-            if (shareFirst && benchFirst) {
-                newsService.recordCustomCompanyNews(
-                        company,
-                        "rival-rank-crown-q" + currentQuarter,
-                        CompanyNewsCategory.MARKET,
-                        "[업계 1위] " + company.getCompanyName() + ", 점유율·AI 벤치마크 동시 1위 석권!",
-                        company.getCompanyName() + "가 프론티어AI·모두AI·트러스트랩 3사를 모두 제치고 글로벌 AI 시장 선두를 굳히고 있습니다.",
-                        "업계 순위",
-                        StockNewsDirection.POSITIVE,
-                        0
-                );
-            } else if (shareFirst) {
-                newsService.recordCustomCompanyNews(
-                        company,
-                        "rival-rank-share-q" + currentQuarter,
-                        CompanyNewsCategory.MARKET,
-                        "[점유율 1위] " + company.getCompanyName() + ", 글로벌 AI 시장 점유율 선두!",
-                        company.getCompanyName() + "가 경쟁 3사를 앞서며 시장 점유율 1위를 기록 중입니다.",
-                        "업계 순위",
-                        StockNewsDirection.POSITIVE,
-                        0
-                );
-            }
+        // 3) 끝난 공세의 결과, 새 공세, 순위 변화. 뒤에 적은 소식일수록 중요해 화면 한 줄을 차지한다.
+        finished.forEach(text -> company.getRivalRecord().announce(text, months));
+        String attack = attackLeader(company, rivals, months, currentQuarter);
+        if (attack != null) {
+            latestAlert = attack;
+        }
+        String rank = recordRank(company, rivals, months);
+        if (rank != null) {
+            latestAlert = rank;
         }
 
         competitorRepository.saveAll(rivals);
@@ -269,6 +207,182 @@ public class CompanyRivalDynamicsService {
             hq.recordRivalAlert(latestAlert, months);
             hqRepository.save(hq);
         }
+    }
+
+    /** 이번 정산 카드에 적을 경쟁사 소식. 지난달에 고른 대응은 그 뒤의 점유율과 함께 한 번만 적는다. */
+    @Transactional
+    public List<Change> settlementChanges(PlayerCompany company) {
+        List<Change> changes = new ArrayList<>();
+        var record = company.getRivalRecord();
+        String response = record.takeResponse();
+        var history = record.shareHistory();
+        if (!response.isEmpty() && history.size() >= 2) {
+            changes.add(new Change(ChangeState.APPLIED, response, String.format("우리 점유율 %.1f%% → %.1f%%",
+                    history.get(history.size() - 2).getFirst(), history.getLast().getFirst())));
+        }
+        String headline = record.headlineWithin(company.getMarketMonthsProcessed(), 0);
+        if (!headline.isEmpty()) {
+            changes.add(new Change(ChangeState.AUTO, "업계 판도", headline));
+        }
+        return changes;
+    }
+
+    private void advanceQuarter(PlayerCompany company, CompanyCompetitor rival, boolean leading, int months) {
+        String key = rival.getCompetitorKey();
+        var quarter = CompanyRivalPolicy.quarter(key, CompanyRivalPolicy.leaderPenalty(leading, rival.getMarketShare()), random.nextInt(100));
+        rival.advanceQuarter(CompanyRivalPolicy.growth(key, quarter));
+        String title = switch (quarter) {
+            case BREAKTHROUGH -> switch (key) {
+                case "frontier" -> "프론티어AI, 추론 성능 크게 끌어올린 새 모델 공개";
+                case "popular" -> "모두AI, 이용자가 몰린 새 기능으로 돌풍";
+                default -> "트러스트랩, 대기업이 줄 서는 보안 특화 모델 출시";
+            };
+            case SETBACK -> setbackTitle(key);
+            default -> null;
+        };
+        if (title == null) {
+            return;
+        }
+        boolean setback = quarter == CompanyRivalPolicy.Quarter.SETBACK;
+        boolean weakened = setback && rival.boostAt(months + 1) == 0;
+        if (weakened) {
+            rival.startMove("개발 차질 수습 중", CompanyRivalPolicy.SETBACK_SCORE,
+                    months + CompanyRivalPolicy.SETBACK_MONTHS, company.getMarketShare());
+            offerCard(company, rival, CompanyRivalCardService.OPENING, months);
+        }
+        company.getRivalRecord().announce(title, months);
+        newsService.recordCustomCompanyNews(company, "rival-quarter-" + key + "-m" + months,
+                CompanyNewsCategory.COMPETITOR, title,
+                setback ? rival.getName() + "의 기술 점수가 내려갔습니다." + (weakened ? " 몇 달 동안 경쟁력도 약해집니다." : "")
+                        : rival.getName() + "의 기술 점수가 예상보다 크게 올랐습니다.",
+                "경쟁사 동향", StockNewsDirection.NEUTRAL, 0);
+    }
+
+    static String setbackTitle(String key) {
+        return switch (key) {
+            case "frontier" -> "프론티어AI, 차세대 모델 출시 연기";
+            case "popular" -> "모두AI, 새 기능 오류로 개편 철회";
+            default -> "트러스트랩, 인증 재심사로 신제품 출시 중단";
+        };
+    }
+
+    /** 새 기술 세대마다 앞서가는 회사와 뒤처지는 회사가 갈린다. */
+    private void openGeneration(PlayerCompany company, List<CompanyCompetitor> rivals, int months) {
+        List<Integer> trends = new ArrayList<>(CompanyRivalPolicy.GENERATION_TRENDS);
+        Collections.shuffle(trends, random);
+        String leader = "";
+        String laggard = "";
+        for (int i = 0; i < rivals.size(); i++) {
+            int trend = trends.get(i % trends.size());
+            rivals.get(i).changeGenerationTrend(trend);
+            if (trend > 0) leader = rivals.get(i).getName();
+            if (trend < 0) laggard = rivals.get(i).getName();
+        }
+        String title = "AI 기술 세대 교체 · " + leader + " 앞서고 " + laggard + " 뒤처져";
+        company.getRivalRecord().announce(title, months);
+        newsService.recordCustomCompanyNews(company, "rival-generation-m" + months, CompanyNewsCategory.AI_MARKET, title,
+                "새로운 모델 구조가 자리 잡으면서 " + leader + "의 개발이 빨라지고 " + CompanyRivalPolicy.josa(laggard, "은", "는") + " 기존 구조를 바꾸느라 느려졌습니다. "
+                        + "이 흐름은 다음 세대 교체까지 이어집니다.", "AI산업동향", StockNewsDirection.NEUTRAL, 0);
+    }
+
+    private List<String> finishedMoves(PlayerCompany company, List<CompanyCompetitor> rivals, int months) {
+        return rivals.stream()
+                .filter(rival -> Integer.valueOf(months).equals(rival.getBoostUntilMonth()) && rival.getMoveShareBefore() != null)
+                .map(rival -> String.format("%s의 승부 마무리 · 그동안 우리 점유율 %.1f%% → %.1f%%",
+                        CompanyRivalPolicy.josa(rival.getName(), "과", "와"), rival.getMoveShareBefore(), company.getMarketShare()))
+                .toList();
+    }
+
+    /** 앞서가는 우리를 끌어내리려는 공세. 회사마다 1년에 한 번, 한 달에 한 곳만 움직인다. */
+    private String attackLeader(PlayerCompany company, List<CompanyCompetitor> rivals, int months, int currentQuarter) {
+        if (months < 12) {
+            return null;
+        }
+        CompanyCompetitor rival = rivals.stream()
+                .filter(item -> currentQuarter >= item.getLastReactionQuarter() + 4)
+                .filter(item -> item.boostAt(months + 1) == 0)
+                .filter(item -> CompanyRivalPolicy.provoked(company, item))
+                .max(Comparator.comparingDouble(CompanyCompetitor::getMarketShare)).orElse(null);
+        if (rival == null) {
+            return null;
+        }
+        String key = rival.getCompetitorKey();
+        rival.markReactedInQuarter(currentQuarter);
+        rival.startMove(attackLabel(key), CompanyRivalPolicy.ATTACK_SCORE,
+                months + CompanyRivalPolicy.ATTACK_MONTHS, company.getMarketShare());
+        boolean asked = offerCard(company, rival, CompanyRivalCardService.ATTACK, months);
+        String title = attackTitle(key);
+        company.getRivalRecord().announce(title, months);
+        newsService.recordCustomCompanyNews(company, "rival-react-" + key + "-q" + currentQuarter,
+                CompanyNewsCategory.COMPETITOR, title,
+                CompanyRivalPolicy.josa(company.getCompanyName(), "을", "를") + " 따라잡으려는 움직임입니다. 앞으로 " + CompanyRivalPolicy.ATTACK_MONTHS
+                        + "개월 동안 " + rival.getName() + "의 경쟁력이 오릅니다.", "경쟁사 동향", StockNewsDirection.NEUTRAL, 0);
+        return "대표님! " + title + " 소식입니다. "
+                + (asked ? "기업 화면에서 어떻게 맞설지 정해 주세요." : "점유율을 지켜봐 주세요.");
+    }
+
+    static String attackTitle(String key) {
+        return switch (key) {
+            case "frontier" -> "프론티어AI, 우리를 겨냥해 차세대 모델 조기 공개";
+            case "popular" -> "모두AI, 점유율 되찾으려 전국 할인 공세";
+            default -> "트러스트랩, 기업 고객에게 보안 진단 무료 제공";
+        };
+    }
+
+    private static String attackLabel(String key) {
+        return switch (key) {
+            case "frontier" -> "차세대 모델 공세 중";
+            case "popular" -> "전국 할인 공세 중";
+            default -> "보안 무료 진단 공세 중";
+        };
+    }
+
+    private boolean offerCard(PlayerCompany company, CompanyCompetitor rival, String kind, int months) {
+        List<CompanyCompetitor> rivals = competitorRepository.findByCompanyOrderById(company);
+        long recent = rivals.stream()
+                .filter(item -> item.getCardOfferedMonth() != null && months - item.getCardOfferedMonth() < 12).count();
+        if (recent >= CompanyRivalPolicy.CARDS_PER_YEAR || rivals.stream().anyMatch(item -> item.hasOpenCard(months))) {
+            return false;
+        }
+        rival.offerCard(kind, months, months + CompanyRivalPolicy.CARD_MONTHS);
+        return true;
+    }
+
+    /** 순위가 뒤집힌 달에만 알린다. 석 달도 못 간 뒤집힘은 한 줄로만 남기고 뉴스와 전화는 아낀다. */
+    private String recordRank(PlayerCompany company, List<CompanyCompetitor> rivals, int months) {
+        CompanyCompetitor shareRival = rivals.stream().max(Comparator.comparingDouble(CompanyCompetitor::getMarketShare)).orElseThrow();
+        CompanyCompetitor techRival = rivals.stream().max(Comparator.comparingInt(CompanyCompetitor::getBenchmark)).orElseThrow();
+        boolean shareLead = company.getMarketShare() > shareRival.getMarketShare();
+        boolean techLead = company.getPrototypeBenchmark() > techRival.getBenchmark();
+        var record = company.getRivalRecord();
+        record.remember(company.getMarketShare(), rivals.stream().map(CompanyCompetitor::getMarketShare).toList());
+        var change = record.record(shareLead, techLead, months);
+        String notice = null;
+        if (change.techFlipped()) {
+            notice = announceRank(company, techLead, "기술", techRival.getName(), change.previousTechMonths(), months);
+        }
+        if (change.shareFlipped()) {
+            String share = announceRank(company, shareLead, "점유율", shareRival.getName(), change.previousShareMonths(), months);
+            notice = share == null ? notice : share;
+        }
+        return notice;
+    }
+
+    private String announceRank(PlayerCompany company, boolean gained, String field, String rival, int previousMonths, int months) {
+        String title = gained ? CompanyRivalPolicy.josa(rival, "을", "를") + " 제치고 " + field + " 1위에 올랐습니다"
+                : rival + "에 " + field + " 1위를 내줬습니다";
+        company.getRivalRecord().announce(title, months);
+        if (previousMonths < 3) {
+            return null;
+        }
+        newsService.recordCustomCompanyNews(company, "rival-rank-" + ("기술".equals(field) ? "tech" : "share") + "-m" + months,
+                CompanyNewsCategory.MARKET,
+                gained ? company.getCompanyName() + ", " + rival + " 제치고 " + field + " 1위"
+                        : rival + ", " + company.getCompanyName() + " 제치고 " + field + " 1위",
+                gained ? CompanyRivalPolicy.josa(company.getCompanyName(), "이", "가") + " 업계 " + field + " 선두에 올랐습니다."
+                        : CompanyRivalPolicy.josa(company.getCompanyName(), "이", "가") + " " + previousMonths + "개월 동안 지켜 온 " + field + " 선두를 내줬습니다.",
+                "업계 순위", gained ? StockNewsDirection.POSITIVE : StockNewsDirection.NEGATIVE, 0);
+        return "대표님! " + title + ".";
     }
 
     private CompanyOverseasRegion nextScheduledRegionForRival(String competitorKey, int months) {

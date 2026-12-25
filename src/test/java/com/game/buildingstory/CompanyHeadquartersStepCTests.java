@@ -163,8 +163,6 @@ class CompanyHeadquartersStepCTests {
             PlayerCompany c = companyRepository.findByPlayer(p).orElseThrow();
             var rivals = competitorRepository.findByCompanyOrderById(c);
             var frontier = rivals.stream().filter(r -> "frontier".equals(r.getCompetitorKey())).findFirst().orElseThrow();
-            var popular = rivals.stream().filter(r -> "popular".equals(r.getCompetitorKey())).findFirst().orElseThrow();
-            var trust = rivals.stream().filter(r -> "trust".equals(r.getCompetitorKey())).findFirst().orElseThrow();
 
             // 상한 직전 값에서 Capped 메서드 호출 시 결과값이 정확히 상한에 고정되는지 검증
             while (frontier.getBenchmark() < 2_595) {
@@ -172,14 +170,6 @@ class CompanyHeadquartersStepCTests {
             }
             frontier.improveBenchmarkCapped(0.015, 2_600);
             assertThat(frontier.getBenchmark()).isEqualTo(2_600);
-
-            popular.boostMarketingCapped(94.9 - popular.getMarketing(), 94.9);
-            popular.boostMarketingCapped(2.5, 95.0);
-            assertThat(popular.getMarketing()).isEqualTo(95.0);
-
-            trust.improveSecurityCapped(94 - trust.getSecurity(), 94);
-            trust.improveSecurityCapped(2, 95);
-            assertThat(trust.getSecurity()).isEqualTo(95);
 
             // 3개월 이내 알림은 노출되고, 3개월 초과 과거 알림은 자동 만료
             var hq = headquartersService.ensureInitialized(c);

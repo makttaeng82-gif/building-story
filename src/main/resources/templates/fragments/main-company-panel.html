@@ -276,6 +276,8 @@
         <button type="button" class="company-dilemma-open-btn" data-company-dilemma-open>결재 안건 열기</button>
     </section>
 
+    <th:block th:replace="~{fragments/company-rival :: race}"></th:block>
+
     <section class="company-desk-quickbar" th:if="${companyDeskCounts != null}">
         <div class="company-desk-quickbar-title">
             <strong>오늘의 결재 데스크</strong>
@@ -528,7 +530,7 @@
                     <section class="company-rival-board"
                              th:if="${companyRivalComparison != null}">
                         <header>
-                            <div><span>STRATEGIC POSITIONING &amp; RIVAL</span><strong>전략 노선 · 1:1 라이벌 대결</strong></div>
+                            <div><strong>전략 노선 · 1:1 라이벌 대결</strong></div>
                             <small th:text="${companyRivalComparison.positioningLabel}">전략 노선</small>
                         </header>
                         <form method="post" action="/companies/strategic-positioning" class="company-pricing-buttons">
@@ -542,12 +544,13 @@
                         <div class="company-rival-compare" th:if="${companyRivalComparison.selected}">
                             <span class="company-rival-badge"
                                   th:classappend="${companyRivalComparison.leading} ? ' is-lead' : ''"
-                                  th:text="${companyRivalComparison.leading ? '라이벌 우세' : '추격 중'}">추격 중</span>
+                                  th:text="${companyRivalComparison.leading ? '우리 우세' : '추격 중'}">추격 중</span>
                             <strong th:text="${companyRivalComparison.summaryText}">비교 요약</strong>
                             <small th:text="${'자사 ' + companyRivalComparison.playerBenchmark + '점 (' + companyRivalComparison.playerShareText + ') vs ' + companyRivalComparison.rivalName + ' ' + companyRivalComparison.rivalBenchmark + '점 (' + companyRivalComparison.rivalShareText + ')'}">점수 비교</small>
                         </div>
                         <p class="company-control-note" th:unless="${companyRivalComparison.selected}"
                            th:text="${companyRivalComparison.summaryText}">전략 노선을 선택하세요.</p>
+                        <th:block th:replace="~{fragments/company-rival :: goals}"></th:block>
                     </section>
                     <section class="company-global-branches"
                              th:if="${companyGlobalExpansion != null}">
@@ -2052,6 +2055,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
     <th:block th:replace="~{fragments/main-company-reporting :: companyReporting}"></th:block>
     <th:block th:replace="~{fragments/main-company-reporting :: companyDialogs}"></th:block>
 
+    <th:block th:replace="~{fragments/company-rival :: card}"></th:block>
     <dialog class="company-dilemma-modal"
             data-company-dilemma-modal
             th:if="${companyDilemma != null}"

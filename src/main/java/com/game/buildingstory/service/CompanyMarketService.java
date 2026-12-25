@@ -103,9 +103,6 @@ public class CompanyMarketService {
         company.updateMarketResult(totalMarketUsers, newPlayerShare,
                 accepted.normal(), accepted.pro(), accepted.max(), revenue);
 
-        if (company.getMarketMonthsProcessed() % 3 == 0) {
-            competitors.forEach(CompanyCompetitor::advanceQuarter);
-        }
         return snapshot(company);
     }
 
@@ -207,11 +204,13 @@ public class CompanyMarketService {
             double marketBenchmark,
             int processingMarketMonth
     ) {
-        return relativeTechnologyScore(company.getBenchmark(), marketBenchmark) * 0.35
-                + company.getCompleteness() * 0.25
-                + company.getStability() * 0.15
-                + company.getBrand() * 0.15
+        return relativeTechnologyScore(company.getBenchmark(), marketBenchmark) * 0.33
+                + company.getCompleteness() * 0.22
+                + company.getStability() * 0.14
+                + company.getSecurity() * 0.09
+                + company.getBrand() * 0.12
                 + company.getMarketing() * 0.10
+                + company.boostAt(processingMarketMonth)
                 + externalEventService.competitorScoreModifier(
                         company.getCompany(), company.getCompetitorKey(), processingMarketMonth);
     }

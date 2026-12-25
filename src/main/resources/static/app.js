@@ -6,7 +6,7 @@ import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v4";
-import { setupHelpModal } from "./help-modal.js?v=premium-v7";
+import { setupHelpModal } from "./help-modal.js?v=premium-v8";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v2";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
@@ -2098,6 +2098,7 @@ function hasBlockingOverlay() {
         || !!document.querySelector("[data-company-report-dialog][open]")
         || !!document.querySelector("[data-company-command-dialog][open]")
         || !!document.querySelector("[data-company-dilemma-modal][open]")
+        || !!document.querySelector("[data-company-rival-modal][open]")
         || !!document.querySelector("[data-company-agm-modal][open]")
         || !!document.querySelector("[data-company-agm-result-modal][open]")
         || !!document.querySelector("[data-company-desk-modal][open]")
@@ -4583,27 +4584,30 @@ if (titleDialog) {
         }
     });
 }
-// CEO 경영 딜레마 결재 모달 (열려 있는 동안 자동 일시정지 동기화)
-const companyDilemmaModal = document.querySelector("[data-company-dilemma-modal]");
-if (companyDilemmaModal) {
-    document.querySelectorAll("[data-company-dilemma-open]").forEach((button) => {
+// CEO 경영 안건과 경쟁사 대응 결재 모달 (열려 있는 동안 자동 일시정지 동기화)
+["dilemma", "rival"].forEach((kind) => {
+    const modal = document.querySelector(`[data-company-${kind}-modal]`);
+    if (!modal) {
+        return;
+    }
+    document.querySelectorAll(`[data-company-${kind}-open]`).forEach((button) => {
         button.addEventListener("click", () => {
-            if (!companyDilemmaModal.open) {
-                companyDilemmaModal.showModal();
+            if (!modal.open) {
+                modal.showModal();
                 syncGamePauseState();
             }
         });
     });
-    companyDilemmaModal.querySelectorAll("[data-company-dilemma-close]").forEach((button) => {
-        button.addEventListener("click", () => companyDilemmaModal.close());
+    modal.querySelectorAll(`[data-company-${kind}-close]`).forEach((button) => {
+        button.addEventListener("click", () => modal.close());
     });
-    companyDilemmaModal.addEventListener("close", syncGamePauseState);
-    companyDilemmaModal.addEventListener("click", (event) => {
-        if (event.target === companyDilemmaModal) {
-            companyDilemmaModal.close();
+    modal.addEventListener("close", syncGamePauseState);
+    modal.addEventListener("click", (event) => {
+        if (event.target === modal) {
+            modal.close();
         }
     });
-}
+});
 // 일반인력 원클릭 채용 프리셋 & 예상 비용 실시간 프리뷰
 document.querySelectorAll("[data-company-workforce-card]").forEach((card) => {
     const feeRaw = Number(card.dataset.feeRaw || 0);

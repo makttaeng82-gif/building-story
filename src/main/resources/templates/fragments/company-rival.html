@@ -1,0 +1,62 @@
+<!-- 업계 판도: 최근 점유율 흐름과 순위, 경쟁사 대응 -->
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="race">
+<section id="companyRivalRace" class="cr-race" th:if="${companyRivalRace != null}" th:with="r=${companyRivalRace}" aria-label="업계 판도">
+<header class="cr-head">
+<div><h2>업계 판도</h2><p class="cr-standing" th:text="${r.standing}">점유율 2위 · 기술 3위</p></div>
+<p class="cr-news" th:if="${!r.headline.isEmpty() and companyRivalCard == null}" th:text="${r.headline}">모두AI를 제치고 점유율 1위에 올랐습니다</p>
+</header>
+<div class="cr-call" th:if="${companyRivalCard != null}">
+<div><strong th:text="${companyRivalCard.title}">모두AI, 점유율 되찾으려 전국 할인 공세</strong><span th:text="${companyRivalCard.deadlineText}">2개월 내 결정</span></div>
+<button type="button" class="cg-btn is-primary" data-company-rival-open>대응 정하기</button>
+</div>
+<div class="cr-body" th:classappend="${r.lines.isEmpty()} ? ' is-new'">
+<figure class="cr-chart" th:unless="${r.lines.isEmpty()}">
+<div class="cr-plot">
+<span class="cr-scale is-top" th:text="${r.scaleTop}">40%</span><span class="cr-scale is-bottom" th:text="${r.scaleBottom}">15%</span>
+<svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" th:attr="aria-label=${'최근 ' + r.historyMonths + '개월 점유율 흐름. 숫자는 옆 순위표에 있습니다.'}">
+<polyline th:each="l : ${r.lines}" th:class="${'cr-line is-' + l.key}" th:attr="points=${l.points}" vector-effect="non-scaling-stroke"/>
+</svg>
+</div>
+<figcaption><span th:text="${(r.historyMonths - 1) + '개월 전'}">23개월 전</span><span>점유율</span><span>지금</span></figcaption>
+</figure>
+<ol class="cr-rank">
+<li th:each="row : ${r.rows}" th:classappend="${row.mine} ? ' is-mine'">
+<b class="cr-no" th:text="${row.rank}">1</b>
+<svg class="cr-key" viewBox="0 0 24 4" aria-hidden="true"><line x1="0" y1="2" x2="24" y2="2" th:class="${'cr-line is-' + row.line}"/></svg>
+<span class="cr-name"><strong th:text="${row.name}">우리 회사</strong><small th:if="${!row.move.isEmpty()}" th:classappend="${row.weakened} ? 'is-weak'" th:text="${row.move}">전국 할인 공세 중</small></span>
+<span class="cr-share"><strong th:text="${row.share}">26.2%</strong><small th:if="${!row.change.isEmpty()}" th:class="${row.changeTone}" title="석 달 전보다" th:text="${row.change}">+0.8%p</small></span>
+<span class="cr-tech">기술 <strong th:text="${#numbers.formatInteger(row.benchmark, 0, 'COMMA')}">812</strong></span>
+</li>
+</ol>
+</div>
+<p class="cr-goal" th:if="${!r.nextGoal.isEmpty()}">다음 목표 <strong th:text="${r.nextGoal}">기술 1위</strong></p>
+</section>
+</th:block>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="goals">
+<ul class="cr-goals" th:if="${companyRivalRace != null}" aria-label="업계 1위 기록">
+<li th:each="g : ${companyRivalRace.goals}" th:classappend="${g.done} ? ' is-done'"><span th:text="${g.label}">점유율 1위</span><b th:text="${!g.detail.isEmpty()} ? ${g.detail} : '아직'">출시 27개월째</b></li>
+</ul>
+</th:block>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="card">
+<dialog class="company-dilemma-modal" data-company-rival-modal th:if="${companyRivalCard != null}" th:with="card=${companyRivalCard}">
+<div class="company-dilemma-modal-box">
+<header class="company-dilemma-modal-head">
+<div><span class="company-dilemma-chip" th:text="${card.category}">경쟁사의 공세</span><h3 th:text="${card.title}">제목</h3></div>
+<div class="company-dilemma-modal-meta"><button type="button" class="company-dilemma-close-btn" data-company-rival-close aria-label="닫기">×</button></div>
+</header>
+<p class="company-dilemma-desc" th:text="${card.description}">설명</p>
+<div class="company-dilemma-options">
+<form method="post" class="company-dilemma-option" th:each="opt : ${card.options}" th:action="@{'/companies/rivals/' + ${card.id} + '/respond'}">
+<input type="hidden" name="optionKey" th:value="${opt.key}">
+<div class="company-dilemma-option-head"><strong th:text="${opt.label}">맞불</strong><span class="company-dilemma-cash" th:classappend="${opt.cashTone}" th:text="${opt.cashText}">비용</span></div>
+<p th:text="${opt.description}">설명</p>
+<div class="company-dilemma-badges"><span th:each="badge : ${opt.badges}" class="company-dilemma-badge" th:classappend="${badge.tone}" th:text="${badge.text}">효과</span></div>
+<button type="submit" th:disabled="${!opt.available}" th:text="${opt.available ? '이렇게 대응' : opt.unavailableReason}">대응</button>
+</form>
+</div>
+<p class="company-dilemma-desc" th:text="${card.deadlineText}">기한</p>
+</div>
+</dialog>
+</th:block>

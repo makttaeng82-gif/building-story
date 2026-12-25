@@ -338,13 +338,14 @@ public class BuildingTradeService {
         if (building.isOccupied() && delta > 0 && effectiveRise >= 10) {
             int moveOutChance = effectiveRise >= 20 ? 65 : (effectiveRise >= 15 ? 45 : 25);
             if (random.nextInt(100) < moveOutChance) {
+                String tenant = TenantStory.of(building, player.getElapsedDays()).map(story -> story.name() + " · ").orElse("");
                 if (building.getHeldDepositAmount() > 0L) {
                     building.startMoveOutNotice(15);
-                    saveRecord(player, RecordType.MOVE_OUT, "월세 급인상 퇴거 예고", null, 0, building.getName(), "D-15 보증금 반환 예정");
+                    saveRecord(player, RecordType.MOVE_OUT, "월세 급인상 퇴거 예고", null, 0, building.getName(), tenant + "D-15 보증금 반환 예정");
                     return building.getName() + " 월세 " + label + " 조정 · 인상 반발로 세입자 퇴거 예고(D-15)!";
                 }
                 building.moveOut();
-                saveRecord(player, RecordType.MOVE_OUT, "월세 급인상 즉시 퇴거", null, 0, building.getName(), "누적 인상 +" + effectiveRise + "%p");
+                saveRecord(player, RecordType.MOVE_OUT, "월세 급인상 즉시 퇴거", null, 0, building.getName(), tenant + "누적 인상 +" + effectiveRise + "%p");
                 return building.getName() + " 월세 " + label + " 조정 · 인상 반발로 세입자가 즉시 퇴거했습니다!";
             }
         }

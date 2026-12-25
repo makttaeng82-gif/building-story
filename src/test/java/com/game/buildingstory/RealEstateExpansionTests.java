@@ -7,6 +7,7 @@ import com.game.buildingstory.domain.PersonalCreditGrade;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.SpecializedBusinessType;
 import com.game.buildingstory.repo.LoanRepository;
+import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.PlayerRepository;
@@ -58,6 +59,7 @@ class RealEstateExpansionTests {
     @Autowired private SecretaryTenantEventService secretaryTenantEventService;
     @Autowired private SettlementService settlementService;
     @Autowired private GameService gameService;
+    @Autowired private MonthlyRecordRepository monthlyRecordRepository;
 
     private Player newPlayer(String username, long cash, int reputation) {
         Player p = playerRepository.save(new Player(username, "pw-hash"));
@@ -422,5 +424,24 @@ class RealEstateExpansionTests {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertThat(htmlWithOffer).doesNotContain("proactive-synergy|청주|" + cj3.getId());
+    }
+
+    @Test
+    void tenantLeavingAfterNoticeIsNamedInTheRecord() {
+        for (long deposit : new long[]{0L, 10_000_000L}) {
+            Player p = newPlayer("tenant_leave_" + deposit, 100_000_000L, 0);
+            OwnedBuilding b = buildingRepository.save(new OwnedBuilding(p, "청주", 1, "원룸", "사창동 원룸", 30_000_000L, 30_000_000L, 375_000L, 0));
+            b.moveIn(p.getElapsedDays());
+            b.holdDeposit(deposit);
+            b.startMoveOutNotice(1);
+            var tenant = gameService.tenantStory(p, b);
+
+            settlementService.runDailySettlement(p);
+
+            assertThat(monthlyRecordRepository.findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(p, 0))
+                    .filteredOn(r -> r.getTitle().contains("퇴거"))
+                    .singleElement()
+                    .satisfies(r -> assertThat(r.getMemo()).isEqualTo(tenant.name() + " · " + tenant.leaveReason() + (deposit > 0L ? " · 현금 반환 완료" : "")));
+        }
     }
 }

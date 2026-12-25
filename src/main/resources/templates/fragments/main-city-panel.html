@@ -72,6 +72,7 @@
                           vacant=${!specialized && secretaryStatus.isBlank() && !building.occupied},
                           image=${@gameService.buildingImagePath(building)},
                           darkImage=${image.replace('/buildings/', '/buildings/dark/').replace('.jpg', '.webp')},
+                          tenant=${@gameService.tenantStory(player, building)},
                           rent=${@moneyText.format(@gameService.effectiveMonthlyRent(player, building))}"
                  th:classappend="${(building.repairRequested ? ' needs-repair' : '') + (building.hasSpecialLeaseOffer(player.elapsedDays) ? ' has-lease-offer' : '') + (vacant ? ' is-vacant' : '')}"
                  tabindex="0" role="button" aria-expanded="false"
@@ -112,7 +113,7 @@
                 <span class="slot-toggle-hint" data-slot-toggle-hint>정보 펼치기 ∨</span>
             </div>
             <strong class="slot-name" th:text="${building.name} + ' #' + ${buildingStat.count}">건물명</strong>
-            <span class="slot-lease"><b th:text="${specialized ? building.specializedBusiness().displayName : (!secretaryStatus.isBlank() ? secretaryStatus : (vacant ? '공실' : (building.protectedTenant ? '후배 거주중' : '입주중')))}">입주중</b>
+            <span class="slot-lease"><b th:text="${specialized ? building.specializedBusiness().displayName : (!secretaryStatus.isBlank() ? secretaryStatus : (vacant ? '공실' : (building.protectedTenant ? '후배 거주중' : (tenant != null ? tenant.name() : '입주중'))))}">입주중</b>
                 <span th:text="${specialized ? '월수익 ' + rent : (@gameService.rentWaivedBySecretaryEvent(player, building) ? '월세 감면' : '월 ' + rent)}">월 0원</span></span>
             <small class="slot-profit"
                    th:with="profit=${@gameService.buildingValuationProfit(player, building)}, profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
@@ -128,6 +129,7 @@
                      th:with="currentVal=${@gameService.currentBuildingValue(player, building)},
                               profit=${@gameService.buildingValuationProfit(player, building)},
                               protectedDays=${building.tenantProtectedDaysLeft(player.elapsedDays)},
+                              tenant=${@gameService.tenantStory(player, building)},
                               secretaryStatus=${@gameService.secretaryTenantStatusText(building)},
                               tenantShort=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName) : (secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : '입주중') : '공실') : secretaryStatus)},
                               tenantFull=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중 (공실 없음 · 수익 ' + building.specializedBusiness().multiplierText() + ')') : (secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : (protectedDays > 0 ? '입주중 · 퇴거보호 ' + player.ddayText(protectedDays) : '입주중')) : '공실') : secretaryStatus)}">
@@ -171,6 +173,11 @@
                         </svg>
                     </button>
                 </div>
+
+                <p class="drawer-tenant" th:if="${tenant != null}">
+                    <span><b th:text="${tenant.name()}">세입자</b> <small th:text="${tenant.role() + (building.tenantMoveInDayCount == null ? '' : (tenant.role().isBlank() ? '' : ' · ') + '입주 ' + (player.elapsedDays - building.tenantMoveInDayCount + 1) + '일째')}">직업</small></span>
+                    <q th:text="${tenant.line()}">하는 말</q>
+                </p>
 
                 <dl class="drawer-metrics">
                     <div class="drawer-metric-card">

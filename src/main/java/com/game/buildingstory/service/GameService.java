@@ -480,6 +480,11 @@ public class GameService {
         return secretaryTenantEventService.statusText(building);
     }
 
+    /** 일반 세입자의 이름과 지금 하는 말. 일반 세입자가 없으면 null. */
+    public TenantStory tenantStory(Player player, OwnedBuilding building) {
+        return TenantStory.of(building, player.getElapsedDays()).orElse(null);
+    }
+
     @Transactional(readOnly = true)
     public boolean rentWaivedBySecretaryEvent(Player player, OwnedBuilding building) {
         return secretaryTenantEventService.isRentWaived(player, building);

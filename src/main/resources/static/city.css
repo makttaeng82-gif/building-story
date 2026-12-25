@@ -337,6 +337,11 @@
     background: var(--panel);
 }
 
+.view-city .drawer-tenant { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: var(--city-soft); color: var(--ink); font-size: 14px; }
+.view-city .drawer-tenant b { color: var(--ink); }
+.view-city .drawer-tenant small { color: var(--muted); font-size: 12px; }
+.view-city .drawer-tenant q { word-break: keep-all; }
+
 .view-city .city-info-grid,
 .view-city .city-info-grid .shop-split-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .view-city .city-info-grid > .panel:not(.docked),

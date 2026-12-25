@@ -244,6 +244,11 @@ public class OwnedBuilding {
         this.lastRentAdjustDayCount = null;
     }
 
+    /** 지금 세입자가 들어온 날. 기록이 없는 예전 세입자는 null. */
+    public Integer getTenantMoveInDayCount() {
+        return tenantMoveInDayCount;
+    }
+
     public boolean canTenantMoveOut(int currentDayCount) {
         if (!occupied || isProtectedTenant() || hasActiveSpecialLease()) {
             return false;

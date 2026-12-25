@@ -176,7 +176,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.view-city .slot-lease { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; color: var(--muted); font-size: 14px; }
+.view-city .slot-lease { display: flex; flex-direction: column; min-width: 0; color: var(--muted); font-size: 14px; }
 .view-city .slot-lease b { color: inherit; font-weight: 500; }
 .view-city .slot-lease span { color: var(--ink); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .view-city .building-slot.is-vacant .slot-lease b { color: var(--red); font-weight: 600; }

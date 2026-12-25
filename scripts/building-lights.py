@@ -1,4 +1,5 @@
-"""건물 사진(assets/buildings/*.jpg)과 사옥 그림(assets/hq/*.png)마다 창문 지도(같은 폴더의 lights/*.webp)를 만든다.
+"""건물 사진(assets/buildings/*.jpg), 사옥 그림(assets/hq/*.png), 도시 전경(assets/title/city-*.jpg)마다
+창문 지도(같은 폴더의 lights/*.webp)를 만든다.
 
 사용: python scripts/building-lights.py   (numpy, opencv-python 필요)
 새 그림을 넣으면 OUTLINES(사옥은 HQ_OUTLINES)에 건물 윤곽을 사진 크기의 % 좌표로 대강 적고 다시 실행한다.
@@ -58,6 +59,16 @@ CROWNS = {
     "branch-singapore": [[(46.4, 10.6), (51.8, 5.2), (55.4, 11.7), (55.4, 20), (46.4, 20)],
                          [(41.6, 15.1), (44.7, 13), (46.4, 14.4), (46.4, 22), (41.6, 22)],
                          [(55.4, 15.4), (58.8, 18.8), (58.8, 26), (55.4, 26)]],
+}
+
+# 도시 전경: 불이 처음 켜지는 곳, 그리고 건물에 가려 위쪽 하늘과 이어지지 않는 하늘의 한 점들(% 좌표).
+CITIES = {
+    "city-cheongju": ((66, 50), []),
+    "city-sejong": ((70, 52), []),
+    "city-daejeon": ((70, 55), [(49.7, 39.8), (56.6, 39), (60, 40.1), (65.8, 41.9), (70.6, 41.9), (76.9, 41.9), (85.5, 44), (91.5, 41), (95.5, 44.3)]),
+    "city-busan": ((84, 62), []),
+    "city-incheon": ((30, 60), [(94, 38), (69.3, 45.4), (73.9, 44), (95.7, 46.8)]),
+    "city-seoul": ((36, 55), []),
 }
 
 
@@ -122,20 +133,72 @@ def lighting_order(photo, building, seed):
     return lookup[nearest]
 
 
-def write_maps(folder, extension, outlines):
+def city_outline(photo, sky_points):
+    """매끈하게 이어지는 하늘을 빼고 남은 땅, 물, 건물."""
+    edges = cv2.morphologyEx(cv2.GaussianBlur(photo, (0, 0), 1), cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)).max(2)
+    smooth = (edges <= 16).astype(np.uint8)
+    smooth[480:] = 0
+    _, parts = cv2.connectedComponents(cv2.erode(smooth, np.ones((3, 3), np.uint8)))
+    seeds = set(parts[0])
+    for x, y in sky_points:
+        row, column = int(y * 7.68), int(x * 13.76)
+        seeds |= set(parts[row - 9:row + 10, column - 9:column + 10].ravel())
+    sky = cv2.dilate(np.isin(parts, list(seeds - {0})).astype(np.uint8), np.ones((5, 5), np.uint8))
+    # 건물에 붙은 납작한 구름 조각을 떼어 낸다.
+    sky = 1 - cv2.morphologyEx(1 - sky, cv2.MORPH_OPEN, np.ones((45, 5), np.uint8))
+    _, ground = cv2.connectedComponents(1 - sky, connectivity=4)
+    return cv2.GaussianBlur((ground == ground[-1, 0]).astype(np.float32), (0, 0), 1)
+
+
+def city_order(photo, city, start, seed):
+    """창문마다 0(먼저)~1(나중). 도심에서 시작해 바깥으로 번진다."""
+    image = photo.astype(np.float32) / 255
+    warm = image[..., 2] - image[..., 0]
+    light = image @ np.array([.11, .59, .3], np.float32)
+    windows = ((warm > .1) & (light > .3) & (city > .5)).astype(np.uint8)
+    count, parts, stats, _ = cv2.connectedComponentsWithStats(windows, connectivity=4)
+    yy, xx = np.mgrid[0:768, 0:1376]
+    away = np.hypot(xx - start[0] * 13.76, (yy - start[1] * 7.68) * .8)
+    away = np.clip(away / np.percentile(away[windows > 0], 98), 0, 1)
+    # 창문 하나는 한꺼번에 켜지고, 노을이 비친 유리벽이나 길처럼 큰 덩어리는 빛이 훑고 지나간다.
+    sizes = np.bincount(parts.ravel())
+    whole = (np.bincount(parts.ravel(), away.ravel()) / sizes)[parts]
+    large = (stats[:, cv2.CC_STAT_WIDTH] > 34) | (stats[:, cv2.CC_STAT_HEIGHT] > 34)
+    noise = np.where(large, .5, np.random.default_rng(seed).random(count))
+    order = np.where(large[parts], away, whole) * .68 + noise[parts] * .32
+    _, nearest = cv2.distanceTransformWithLabels((parts == 0).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    lookup = np.zeros(nearest.max() + 1, np.float32)
+    lookup[nearest[parts > 0]] = order[parts > 0]
+    return lookup[nearest]
+
+
+def write_maps(folder, extension, names, maps):
     (folder / "lights").mkdir(exist_ok=True)
-    for name, points in outlines.items():
+    for name in names:
         photo = cv2.resize(cv2.imread(str(folder / f"{name}.{extension}")), (1376, 768), interpolation=cv2.INTER_AREA)
-        building = outline(photo, points, CROWNS.get(name, ()))
-        order = lighting_order(photo, building, zlib.crc32(name.encode()))
+        order, building = maps(name, photo, zlib.crc32(name.encode()))
         halves = [cv2.resize(half, (1032, 576), interpolation=cv2.INTER_AREA) for half in (order, building)]
         pixels = np.dstack([np.vstack(halves) * 255] * 3).clip(0, 255).astype(np.uint8)
         cv2.imwrite(str(folder / "lights" / f"{name}.webp"), pixels, [cv2.IMWRITE_WEBP_QUALITY, 70])
 
 
+def building_maps(outlines):
+    def maps(name, photo, seed):
+        building = outline(photo, outlines[name], CROWNS.get(name, ()))
+        return lighting_order(photo, building, seed), building
+    return maps
+
+
+def city_maps(name, photo, seed):
+    start, sky_points = CITIES[name]
+    city = city_outline(photo, sky_points)
+    return city_order(photo, city, start, seed), city
+
+
 def main():
-    write_maps(ASSETS / "buildings", "jpg", OUTLINES)
-    write_maps(ASSETS / "hq", "png", HQ_OUTLINES)
+    write_maps(ASSETS / "buildings", "jpg", OUTLINES, building_maps(OUTLINES))
+    write_maps(ASSETS / "hq", "png", HQ_OUTLINES, building_maps(HQ_OUTLINES))
+    write_maps(ASSETS / "title", "jpg", CITIES, city_maps)
 
 
 if __name__ == "__main__":

@@ -35,7 +35,9 @@ public class MainPageModelAssembler {
     private final com.game.buildingstory.service.CompanyPhoneService companyPhoneService;
     private final com.game.buildingstory.service.CompanySettlementService companySettlementService;
     private final com.game.buildingstory.service.StockSignalService stockSignalService;
+    private final com.game.buildingstory.service.JobWorkService jobWorkService;
     private final SecretaryDisplay secretaryDisplay;
+    private final com.game.buildingstory.service.BuildingCatalog buildingCatalog;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
                                   ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide,
@@ -49,7 +51,9 @@ public class MainPageModelAssembler {
                                   com.game.buildingstory.service.CompanyPhoneService companyPhoneService,
                                   com.game.buildingstory.service.CompanySettlementService companySettlementService,
                                   com.game.buildingstory.service.StockSignalService stockSignalService,
-                                  SecretaryDisplay secretaryDisplay) {
+                                  com.game.buildingstory.service.JobWorkService jobWorkService,
+                                  SecretaryDisplay secretaryDisplay,
+                                  com.game.buildingstory.service.BuildingCatalog buildingCatalog) {
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
         this.importantSchedule = importantSchedule;
@@ -64,7 +68,9 @@ public class MainPageModelAssembler {
         this.companyPhoneService = companyPhoneService;
         this.companySettlementService = companySettlementService;
         this.stockSignalService = stockSignalService;
+        this.jobWorkService = jobWorkService;
         this.secretaryDisplay = secretaryDisplay;
+        this.buildingCatalog = buildingCatalog;
     }
 
     void addStockNews(Player player, StockQuoteView quote, Model model) {
@@ -134,6 +140,7 @@ public class MainPageModelAssembler {
         var purchaseCooldownsByKey = gameService.purchaseCooldownDaysLeftByKey(player);
         // 아래 attribute 이름은 Thymeleaf 템플릿에서 ${player}, ${offers}처럼 직접 참조된다.
         model.addAttribute("player", player);
+        model.addAttribute("jobWorkSummary", jobWorkService.summary(player));
         model.addAttribute("titleView", titleService.sync(player));
         model.addAttribute("offers", offers);
         model.addAttribute("purchaseCooldownsByKey", purchaseCooldownsByKey);
@@ -364,6 +371,7 @@ public class MainPageModelAssembler {
                         .orElse(null)
                     : null);
         model.addAttribute("activeEvent", resolvedActiveEvent);
+        model.addAttribute("cityOpening", CityOpeningView.of(resolvedActiveEvent, buildingCatalog));
         // 주식·기업 화면에서는 도시 이벤트처럼 경매 모달도 미룬다.
         var activeAuction = cityView ? gameService.activeAuction(player).orElse(null) : null;
         model.addAttribute("activeAuction", activeAuction);

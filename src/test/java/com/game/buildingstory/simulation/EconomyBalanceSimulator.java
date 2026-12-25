@@ -74,7 +74,13 @@ public final class EconomyBalanceSimulator {
 
         for (int month = 1; month <= MAX_MONTHS; month++) {
             state.month = month;
+            boolean wasEmployed = state.employed;
             state.employed = month <= 12;
+            if (wasEmployed && !state.employed) {
+                long severance = 365L * com.game.buildingstory.service.JobWorkService.SEVERANCE_PER_DAY;
+                state.cash += severance;
+                state.salaryIncome += severance;
+            }
             state.cashShortageThisMonth = false;
             updateMarketIndexes(state, random);
             updateTenants(state, random);
@@ -135,8 +141,10 @@ public final class EconomyBalanceSimulator {
 
     private void collectMonthlyIncome(State state, Random random) {
         if (state.employed) {
-            state.cash += 3_000_000L;
-            state.salaryIncome += 3_000_000L;
+            long monthlySalary = com.game.buildingstory.service.JobWorkService.salaryForCompletedTasks(
+                    com.game.buildingstory.service.JobWorkService.QUOTA_TASKS);
+            state.cash += monthlySalary;
+            state.salaryIncome += monthlySalary;
         }
         for (SimBuilding building : state.buildings) {
             if (!building.occupied) {

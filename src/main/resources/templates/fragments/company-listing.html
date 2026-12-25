@@ -1,0 +1,29 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<body>
+<!-- 상장한 직후 한 번 뜨는 상장식. 움직임은 company-listing-scene.js가 그리고, 움직임이 꺼져 있으면 이 모습 그대로 보인다. -->
+<dialog th:fragment="scene" class="listing-scene" data-company-listing-scene
+        th:attr="data-price=${companyListingScene.offerPrice()}" aria-labelledby="listing-scene-name">
+    <div class="listing-set" data-listing="set">
+        <img src="/assets/listing/hall.webp" alt="" data-listing="photo">
+        <canvas data-listing="view" hidden></canvas>
+        <div class="listing-board" data-listing="board">
+            <div><small>신규 상장</small><h2 id="listing-scene-name" data-listing="name" th:text="${companyListingScene.companyName()}">회사명</h2></div>
+            <div><small>공모가</small><strong><b data-listing="price" th:text="${#numbers.formatInteger(companyListingScene.offerPrice(), 0, 'COMMA')}">37,600</b>원</strong></div>
+        </div>
+        <button class="listing-drum" type="button" data-listing="drum" aria-label="북 치기" hidden></button>
+        <img class="listing-stick" src="/assets/listing/stick.webp" alt="" data-listing="stick" hidden>
+    </div>
+    <canvas class="listing-paper" data-listing="paper" hidden></canvas>
+    <p class="listing-hint" data-listing="hint" hidden>북을 쳐서 상장을 알리세요</p>
+    <div class="listing-facts" data-listing="facts">
+        <dl>
+            <div><dt>법인에 들어온 공모 자금</dt><dd th:text="${@moneyText.format(companyListingScene.proceeds())}">1,200억원</dd></div>
+            <div><dt>시가총액</dt><dd th:text="${@moneyText.format(companyListingScene.marketValue())}">6,000억원</dd></div>
+            <div><dt>내 지분</dt><dd><span th:text="${#numbers.formatDecimal(companyListingScene.ownershipBefore(), 1, 1)} + '% → '">68.0% → </span><span th:text="${#numbers.formatDecimal(companyListingScene.ownershipAfter(), 1, 1)} + '%'">54.4%</span></dd></div>
+        </dl>
+        <button type="button" data-listing="close">확인</button>
+    </div>
+</dialog>
+</body>
+</html>

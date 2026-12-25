@@ -1657,6 +1657,12 @@ class CompanySettlementServiceTests {
                 .getResponse()
                 .getContentAsString();
 
+        String listedHtml = mockMvc.perform(get("/main").param("view", "company").session(session)
+                        .flashAttr("companyListed", true))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(listedHtml).contains("data-company-listing-scene", String.format("%,d", listing.getOfferPrice()));
+        assertThat(companyHtml).doesNotContain("data-company-listing-scene");
+
         assertThat(companyHtml).contains(
                 "회사·주식 현황", "현재 주가", "시가총액", "발행주식", "창업자 보유",
                 "플레이어 지분", "상장일", "공모가", "주식시장에서 상세 보기");

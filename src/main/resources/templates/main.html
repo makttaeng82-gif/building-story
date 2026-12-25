@@ -69,6 +69,8 @@
     <link rel="stylesheet" th:if="${buildingDeal != null or companyOpening != null or viewMode == 'company' or viewMode == 'headquarters'}" href="/deal-scene.css?v=2">
     <link rel="stylesheet" th:if="${viewMode == 'company' or viewMode == 'headquarters'}" href="/decision-sheet.css?v=1">
     <link rel="stylesheet" th:if="${companyPromotion != null or viewMode == 'stocks'}" href="/plaque-scene.css?v=1">
+    <link rel="stylesheet" th:if="${cityOpening != null}" href="/city-opening.css?v=1">
+    <link rel="stylesheet" th:if="${companyListingScene != null}" href="/company-listing-scene.css?v=1">
     <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/shareholder-plaques.css?v=1">
     <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/trade-slip.css?v=1">
     <th:block th:if="${buildingDeal != null}">
@@ -86,6 +88,7 @@
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-fold.css?v=1">
     <link rel="stylesheet" th:if="${viewMode == 'headquarters'}" href="/headquarters.css?v=2">
     <link rel="stylesheet" href="/game-windows.css?v=1">
+    <link rel="stylesheet" th:if="${viewMode != 'company' && viewMode != 'headquarters' && player.employed}" href="/job-work.css?v=4">
     <link rel="stylesheet" href="/phone.css?v=premium-v4">
 </head>
 <body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' || viewMode == 'headquarters' ? 'view-company' : 'view-city'))}"
@@ -127,15 +130,20 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
             </div>
             <div class="status-card status-card-job" th:if="${viewMode != 'company' && viewMode != 'headquarters' && player.employed}">
                 <span>직장</span>
+                <small class="status-subline" data-job-summary
+                       th:text="${jobWorkSummary != null ? jobWorkSummary.statusLine() : '0/6건 · 예상 월급 75만원'}">0/6건 · 예상 월급 75만원</small>
                 <div class="status-job-row">
-                    <strong>재직중</strong>
+                    <button type="button" class="job-work-open-btn" data-job-work-open
+                            th:classappend="${jobWorkSummary != null && jobWorkSummary.firstMonthHint()} ? ' is-hint'"
+                            th:disabled="${jobWorkSummary != null && jobWorkSummary.done()}"
+                            th:text="${jobWorkSummary != null && jobWorkSummary.done() ? '이번 달 업무 끝' : '업무 하기'}">업무 하기</button>
                     <form th:if="${player.canResign()}" method="post" action="/resign" class="inline-resign-form">
                         <button type="submit" class="inline-resign-btn" title="원할 때 퇴사하고 퇴직금을 수령합니다">퇴사</button>
                     </form>
+                    <span class="job-resign-dday" th:if="${!player.canResign()}"
+                          th:attr="data-resign-countdown-prefix='퇴사 ',data-resign-target-day=${player.getElapsedDays() + player.daysUntilResignAvailable()}"
+                          th:text="'퇴사 D-' + ${player.daysUntilResignAvailable()}">퇴사 D-180</span>
                 </div>
-                <small class="status-subline" th:if="${!player.canResign()}"
-                       th:attr="data-resign-countdown-prefix='퇴사 가능 ',data-resign-target-day=${player.getElapsedDays() + player.daysUntilResignAvailable()}"
-                       th:text="'퇴사 가능 D-' + ${player.daysUntilResignAvailable()}">퇴사 가능 D-30</small>
             </div>
             <div class="status-card" th:if="${viewMode == 'company' || viewMode == 'headquarters'}">
                 <span th:text="${companyTopMetrics[2].label}">기업 지표</span>
@@ -288,6 +296,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
         try { document.querySelector("[data-building-deal]").hidden = window.localStorage.getItem("buildingStory.pref.dealFx") === "off"; } catch (error) {}
     </script>
     <div th:replace="~{fragments/main-modals :: modals}"></div>
+    <dialog th:if="${cityOpening != null}" th:insert="~{fragments/city-opening :: scene}" th:remove="tag"></dialog>
     <dialog th:replace="~{fragments/main-asset-flow :: report}"></dialog>
     <dialog th:replace="~{fragments/special-lease :: dialog}"></dialog>
     <dialog th:if="${pendingNpcIpoResult != null}" class="asset-flow-dialog stock-ipo-dialog stock-ipo-result-dialog"
@@ -322,6 +331,8 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
     <dialog th:if="${companyCustomerContract != null}" th:insert="~{fragments/company-clients :: report}" th:remove="tag"></dialog>
     <dialog th:replace="~{fragments/company-promotion :: modal}"></dialog>
     <dialog th:if="${companyLaunchScene != null}" th:insert="~{fragments/company-first-product :: scene}" th:remove="tag"></dialog>
+    <dialog th:if="${companyListingScene != null}" th:insert="~{fragments/company-listing :: scene}" th:remove="tag"></dialog>
+    <dialog th:if="${viewMode != 'company' && viewMode != 'headquarters' && player.employed}" th:replace="~{fragments/job-work-modal :: modal}"></dialog>
     <dialog th:replace="~{fragments/main-beginner-guide :: dialog}"></dialog>
     <dialog th:replace="~{fragments/main-help-modal :: helpModal}"></dialog>
     <div th:replace="~{fragments/main-spotlight-tutorial :: spotlightTutorial}"></div>
@@ -332,6 +343,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=premium-v10"></script>
+<script type="module" src="/app.js?v=premium-v11"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@ package com.game.buildingstory.service.time;
 import com.game.buildingstory.domain.GameEventDefinition;
 import com.game.buildingstory.repo.GameEventRepository;
 import com.game.buildingstory.service.AuctionService;
+import com.game.buildingstory.service.CityOpeningService;
 import com.game.buildingstory.service.EventFlowService;
 import com.game.buildingstory.service.GameEventCatalog;
 import com.game.buildingstory.service.SecretaryTenantEventService;
@@ -19,16 +20,19 @@ public class DailyCityEventProcessor implements DailyGameProcessor {
     private final EventFlowService eventFlowService;
     private final SecretaryTenantEventService secretaryTenantEventService;
     private final AuctionService auctionService;
+    private final CityOpeningService cityOpeningService;
 
     public DailyCityEventProcessor(GameEventCatalog gameEventCatalog, GameEventRepository gameEventRepository,
                                    EventFlowService eventFlowService,
                                    SecretaryTenantEventService secretaryTenantEventService,
-                                   AuctionService auctionService) {
+                                   AuctionService auctionService,
+                                   CityOpeningService cityOpeningService) {
         this.gameEventCatalog = gameEventCatalog;
         this.gameEventRepository = gameEventRepository;
         this.eventFlowService = eventFlowService;
         this.secretaryTenantEventService = secretaryTenantEventService;
         this.auctionService = auctionService;
+        this.cityOpeningService = cityOpeningService;
     }
 
     @Override
@@ -47,6 +51,11 @@ public class DailyCityEventProcessor implements DailyGameProcessor {
         Optional<Long> activeEventId = activeEventId(context);
         if (activeEventId.isPresent()) {
             return eventSignal(activeEventId.get());
+        }
+
+        if (cityOpeningService.announceDue(context.player())) {
+            context.player().pause();
+            return eventSignal(activeEventId(context).orElseThrow());
         }
 
         secretaryTenantEventService.evaluate(context.player(), auctionService.activeAuction(context.player()).isPresent());

@@ -174,8 +174,10 @@ public class CompanyController {
         if (rejectDuplicateCompanyCommand(session, "ipo:confirm", redirectAttributes)) {
             return "redirect:/main?view=company";
         }
-        redirectAttributes.addFlashAttribute("notice", companyIpoService.confirmListing(playerId));
+        String notice = companyIpoService.confirmListing(playerId);
+        redirectAttributes.addFlashAttribute("notice", notice);
         redirectAttributes.addFlashAttribute("noticeType", "stock-ipo");
+        redirectAttributes.addFlashAttribute("companyListed", notice.startsWith(CompanyIpoService.LISTED_NOTICE));
         return "redirect:/main?view=company";
     }
 

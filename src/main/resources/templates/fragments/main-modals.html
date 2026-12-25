@@ -332,7 +332,7 @@
         </section>
     </div>
 
-    <div th:if="${activeEvent != null}" class="event-modal-backdrop"
+    <div th:if="${activeEvent != null && cityOpening == null}" class="event-modal-backdrop"
          th:with="eventProfile=${@secretaryDisplay.eventProfile(player, activeEvent)},
                   eventImage=${eventProfile != null ? eventProfile.imagePath() : activeEvent.imageLabel},
                   isSeoul2Comic=${eventImage == 'COMIC:SEOUL2_DREAM'},

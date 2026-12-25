@@ -1308,12 +1308,13 @@ public class CompanyPhoneService {
         String firstDayTitle = companyOp
                 ? (p.isEmployed() ? "월급(입금) · 월세 · 기업 월말 정산" : "월세 · 기업 월말 정산")
                 : (p.isEmployed() ? "직장 월급(입금) · 월세 정산" : "다음 월세 정산일");
+        String expectedJobSalaryText = moneyText.format(JobWorkService.expectedMonthlySalary(p));
         String firstDayDetail = companyOp
                 ? (p.isEmployed()
-                        ? "매월 1일 직장 월급(+300만원)·임대 수익 입금과 법인 월말 결산이 진행됩니다."
+                        ? "매월 1일 직장 월급(+" + expectedJobSalaryText + ")·임대 수익 입금과 법인 월말 결산이 진행됩니다."
                         : "매월 1일 임대 수익 입금과 법인 월말 결산이 진행됩니다.")
                 : (p.isEmployed()
-                        ? "매월 1일 직장 월급(+300만원)과 보유 건물 월세가 입금됩니다."
+                        ? "매월 1일 직장 월급(+" + expectedJobSalaryText + ")과 보유 건물 월세가 입금됩니다."
                         : "매월 1일 보유 건물 월세가 입금됩니다.");
         events.add(new CalendarEventItem(
                 companyOp ? "정산" : "부동산",

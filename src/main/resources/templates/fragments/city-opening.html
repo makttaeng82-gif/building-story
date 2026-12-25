@@ -1,0 +1,39 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<body>
+<!-- 새 도시가 열렸을 때 한 번 뜨는 장면. 움직임은 city-opening.js가 그리고, 움직임이 꺼져 있으면 이 모습 그대로 보인다. -->
+<dialog th:fragment="scene" class="city-opening" data-city-opening
+        th:attr="data-event=${cityOpening.eventId()},data-city=${cityOpening.cityKey()}" aria-labelledby="city-opening-name">
+    <img class="city-opening-photo" data-opening="photo" th:src="'/assets/title/city-' + ${cityOpening.cityKey()} + '.jpg'" alt="">
+    <canvas class="city-opening-view" data-opening="view" hidden></canvas>
+    <div class="city-opening-veil"></div>
+    <div class="city-opening-copy">
+        <div class="city-opening-title">
+            <h2 id="city-opening-name" data-opening="name" th:text="${cityOpening.city()}">세종</h2>
+            <p data-opening="line">새 도시가 열렸습니다</p>
+        </div>
+        <div class="city-opening-facts" data-opening="facts">
+            <dl>
+                <div>
+                    <dt>정부 정착지원금</dt>
+                    <dd><b th:text="${@moneyText.format(cityOpening.grant())}">1억 5,000만원</b><small>처음 들어갈 때 한 번 받습니다</small></dd>
+                </div>
+                <div>
+                    <dt>살 수 있는 첫 건물</dt>
+                    <dd><b th:text="${cityOpening.firstBuilding().name()}">나성동 1층 상가</b><small th:text="${@moneyText.format(cityOpening.firstBuilding().marketPrice())} + ' 안팎'">2억 8,000만원 안팎</small></dd>
+                </div>
+            </dl>
+            <div class="city-opening-actions">
+                <form method="post" th:action="@{/events/{id}/complete(id=${cityOpening.eventId()})}">
+                    <input type="hidden" name="travel" value="true">
+                    <button class="is-primary" type="submit" data-opening="go" th:text="${cityOpening.city()} + (${cityOpening.cityKey() == 'seoul'} ? '로' : '으로') + ' 가기'">세종으로 가기</button>
+                </form>
+                <form method="post" th:action="@{/events/{id}/complete(id=${cityOpening.eventId()})}">
+                    <button type="submit">나중에 가기</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</dialog>
+</body>
+</html>

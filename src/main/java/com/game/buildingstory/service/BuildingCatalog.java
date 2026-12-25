@@ -53,6 +53,19 @@ public class BuildingCatalog {
         return List.of("청주", "세종", "대전", "부산", "인천", "서울");
     }
 
+    /** 그림 파일 이름에 쓰는 도시 이름. */
+    public static String citySlug(String city) {
+        return switch (city) {
+            case "청주" -> "cheongju";
+            case "세종" -> "sejong";
+            case "대전" -> "daejeon";
+            case "부산" -> "busan";
+            case "인천" -> "incheon";
+            case "서울" -> "seoul";
+            default -> "cheongju";
+        };
+    }
+
     public List<BuildingSpec> byCity(String city) {
         return specs.stream()
                 .filter(spec -> spec.city().equals(city))

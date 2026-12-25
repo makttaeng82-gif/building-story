@@ -23,6 +23,8 @@ import java.util.List;
 /** IPO 신청, 준비 진행과 취소의 상태 변경을 한 트랜잭션 경계에서 처리한다. */
 @Service
 public class CompanyIpoService {
+    /** 상장이 확정됐을 때의 안내 문구는 이 말로 시작한다. */
+    public static final String LISTED_NOTICE = "상장 완료";
     private final PlayerRepository playerRepository;
     private final PlayerCompanyRepository companyRepository;
     private final CompanyListingRepository listingRepository;
@@ -473,6 +475,6 @@ public class CompanyIpoService {
                 CompanyDepartmentType.STRATEGY_FINANCE,
                 CompanyIpoPolicy.STRATEGY_FINANCE_WORKLOAD
         );
-        return "상장 완료 · 공모가 " + offerPrice + "원 · 법인 조달금 " + proceeds + "원";
+        return LISTED_NOTICE + " · 공모가 " + offerPrice + "원 · 법인 조달금 " + proceeds + "원";
     }
 }

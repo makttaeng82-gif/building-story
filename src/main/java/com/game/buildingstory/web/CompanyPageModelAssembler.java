@@ -303,6 +303,8 @@ public class CompanyPageModelAssembler {
         model.addAttribute("companyResumeShortfall", resumeShortfall);
         model.addAttribute("companyResumePrefill", resumePrefill);
         var ipoOverview = operational ? companyIpoService.overview(company) : null;
+        model.addAttribute("companyListingScene", ipoOverview != null && Boolean.TRUE.equals(model.getAttribute("companyListed"))
+                ? CompanyListingSceneView.of(company, ipoOverview) : null);
         var agmSchedule = operational && ipoOverview != null && ipoOverview.isListed()
                 ? companyDepartmentActionService.agmSchedule(company, player.getElapsedDays(), true)
                 : null;

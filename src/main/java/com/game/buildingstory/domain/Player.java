@@ -54,6 +54,9 @@ public class Player {
     private Integer economyVersion = 7;
     // 퇴사 전에는 월급을 받지만, 일부 평판 조건에는 고용 상태가 반대로 작동한다.
     private Boolean employed = true;
+    // 재직 중 이번 달 직장 업무(O/X 서류 판정) 완료 건수와 다음 카드 번호. 옛 저장본은 null이다.
+    private Integer monthlyJobTasksCompleted;
+    private Integer monthlyJobCardIndex;
     private Boolean firstSecretaryHired = false;
     // elapsedDays는 월/일과 별개로 흐른 총 일수다. 쿨다운과 5일 주가 갱신처럼 절대 시간이 필요한 기능에 쓴다.
     private Integer elapsedDays = 1;
@@ -148,6 +151,8 @@ public class Player {
     public Player(String username, String passwordHash) {
         this.username = username;
         this.passwordHash = passwordHash;
+        this.monthlyJobTasksCompleted = 0;
+        this.monthlyJobCardIndex = 0;
     }
 
     public Long getId() {
@@ -464,6 +469,30 @@ public class Player {
 
     public void leaveJob() {
         employed = false;
+    }
+
+    public Integer getMonthlyJobTasksCompletedRaw() {
+        return monthlyJobTasksCompleted;
+    }
+
+    public int getMonthlyJobTasksCompleted() {
+        return monthlyJobTasksCompleted == null ? 0 : Math.max(0, monthlyJobTasksCompleted);
+    }
+
+    public int getMonthlyJobCardIndex() {
+        return monthlyJobCardIndex == null ? 0 : Math.max(0, monthlyJobCardIndex);
+    }
+
+    public void advanceMonthlyJobCard(boolean correct, int maxTasks) {
+        int completed = getMonthlyJobTasksCompleted();
+        int nextIndex = getMonthlyJobCardIndex() + 1;
+        this.monthlyJobTasksCompleted = correct ? Math.min(maxTasks, completed + 1) : completed;
+        this.monthlyJobCardIndex = nextIndex;
+    }
+
+    public void resetMonthlyJobWork() {
+        this.monthlyJobTasksCompleted = 0;
+        this.monthlyJobCardIndex = 0;
     }
 
     public boolean isFirstSecretaryHired() {

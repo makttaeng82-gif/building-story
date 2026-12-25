@@ -29,7 +29,6 @@ public class SettlementService {
      * 월초 월세/월급/대출 상환, 수리 방치 패널티, 부동산 뉴스 예약처럼
      * "시간이 지나면 자동으로 일어나는 일"이 이곳에 모여 있다.
      */
-    private static final long MONTHLY_JOB_SALARY = 3_000_000L;
     private static final int RECORD_RETENTION_DAYS = 62;
     private static final int MARKET_NEWS_CHANCE_PERCENT = 15;
     public static final String MARKET_NEWS_RISE = "RISE";
@@ -110,9 +109,12 @@ public class SettlementService {
             notice = appendNotice(notice, processRepairNeglect(player));
             notice = appendNotice(notice, companyTutorialService.processMonthly(player));
             notice = appendNotice(notice, companySettlementService.processMonthly(player));
+            long paidJobSalary = 0L;
             if (player.isEmployed()) {
-                player.addSalaryIncome(MONTHLY_JOB_SALARY);
-                saveRecord(player, RecordType.SALARY_INCOME, "직장 월급", MONTHLY_JOB_SALARY, 0, null, null);
+                paidJobSalary = JobWorkService.expectedMonthlySalary(player);
+                player.addSalaryIncome(paidJobSalary);
+                saveRecord(player, RecordType.SALARY_INCOME, "직장 월급", paidJobSalary, 0, null, null);
+                player.resetMonthlyJobWork();
             }
             int oldReputation = player.getReputation();
             long[] monthlyRentSummary = {0L, 0L};
@@ -179,8 +181,8 @@ public class SettlementService {
                 if (monthlyRentSummary[0] > 0L) {
                     summary.append(" · 월세 +").append(compactKoreanMoney(monthlyRentSummary[0]));
                 }
-                if (player.isEmployed()) {
-                    summary.append(" · 월급 +300만원");
+                if (paidJobSalary > 0L) {
+                    summary.append(" · 월급 +").append(compactKoreanMoney(paidJobSalary));
                 }
                 if (monthlyRentSummary[1] > 0L) {
                     summary.append(" · 평판 +").append(monthlyRentSummary[1]);
@@ -190,6 +192,8 @@ public class SettlementService {
             String secretaryReputationNotice = secretaryOperationsService.processMonthlyReputation(player);
             notice = appendNotice(notice, secretaryReputationNotice);
             reputationCatalog.newlyUnlocked(oldReputation, player.getReputation(), !player.isEmployed()).stream()
+                    // 도시의 첫 건물은 CityOpeningService가 도시 개방으로 알린다.
+                    .filter(tier -> tier.unlockBuildingSlot() > 1)
                     .findFirst()
                     .ifPresent(tier -> activateUnlockEvent(player, tier));
             var snapshot = netWorthService.snapshot(player, portfolio);
@@ -734,9 +738,10 @@ public class SettlementService {
         if (activeEvent(player).isPresent()) {
             return;
         }
-        if ("서울".equals(tier.unlockCity()) && tier.unlockBuildingSlot() >= 1) {
+        if ("서울".equals(tier.unlockCity())) {
             player.scheduleStockUnlock(player.getElapsedDays() + 2);
         }
+        BuildingSpec building = buildingCatalog.byCity(tier.unlockCity()).get(tier.unlockBuildingSlot() - 1);
         gameEventRepository.save(new GameEvent(
                 player,
                 new GameEventDefinition(
@@ -744,8 +749,8 @@ public class SettlementService {
                         player.getMonth(),
                         player.getDay(),
                         "새 건물이 해금되었습니다",
-                        tier.unlockLabel() + " 매물을 거래할 수 있습니다.",
-                        "AI 해금 이미지",
+                        tier.unlockLabel() + " · " + building.name() + " 매물을 거래할 수 있습니다.",
+                        "/assets/buildings/" + BuildingCatalog.citySlug(tier.unlockCity()) + "-" + building.slot() + ".jpg",
                         "NONE"
                 )
         ));
@@ -784,19 +789,7 @@ public class SettlementService {
     }
 
     private String marketNewsImagePath(String city, String trend) {
-        return "/assets/news/" + citySlug(city) + "-" + (MARKET_NEWS_RISE.equals(trend) ? "rise" : "fall") + ".jpg";
-    }
-
-    private String citySlug(String city) {
-        return switch (city) {
-            case "\uCCAD\uC8FC" -> "cheongju";
-            case "\uC138\uC885" -> "sejong";
-            case "\uB300\uC804" -> "daejeon";
-            case "\uBD80\uC0B0" -> "busan";
-            case "\uC778\uCC9C" -> "incheon";
-            case "\uC11C\uC6B8" -> "seoul";
-            default -> "cheongju";
-        };
+        return "/assets/news/" + BuildingCatalog.citySlug(city) + "-" + (MARKET_NEWS_RISE.equals(trend) ? "rise" : "fall") + ".jpg";
     }
 
     private String appendNotice(String base, String addition) {

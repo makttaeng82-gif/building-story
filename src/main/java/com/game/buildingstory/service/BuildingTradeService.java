@@ -627,7 +627,7 @@ public class BuildingTradeService {
     }
 
     private String buildingImagePath(String city, int slot) {
-        return "/assets/buildings/" + citySlug(city) + "-" + Math.max(1, Math.min(4, slot)) + ".jpg";
+        return "/assets/buildings/" + BuildingCatalog.citySlug(city) + "-" + Math.max(1, Math.min(4, slot)) + ".jpg";
     }
 
     private int catalogSlot(String city, String typeName, String name) {
@@ -637,18 +637,6 @@ public class BuildingTradeService {
                 .map(BuildingSpec::slot)
                 .findFirst()
                 .orElse(1);
-    }
-
-    private String citySlug(String city) {
-        return switch (city) {
-            case "청주" -> "cheongju";
-            case "세종" -> "sejong";
-            case "대전" -> "daejeon";
-            case "부산" -> "busan";
-            case "인천" -> "incheon";
-            case "서울" -> "seoul";
-            default -> "cheongju";
-        };
     }
 
     private void refreshTitle(Player player) {

@@ -299,7 +299,7 @@ public class GameController {
         }
         Player player = gameService.player(playerId);
         var rent = gameService.currentRentEstimate(player);
-        long expectedJobSalary = player.isEmployed() ? 3_000_000L : 0L;
+        long expectedJobSalary = com.game.buildingstory.service.JobWorkService.expectedMonthlySalary(player);
         long expectedLoanInterest = -gameService.loans(player).stream()
                 .mapToLong(Loan::getMonthlyPayment)
                 .sum();
@@ -1335,13 +1335,20 @@ public class GameController {
     }
 
     @PostMapping("/events/{eventId}/complete")
-    public String completeEvent(@PathVariable long eventId, HttpSession session) {
+    public String completeEvent(@PathVariable long eventId, @RequestParam(defaultValue = "false") boolean travel,
+                                HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
         boolean returnToCompany = isCompanyScreenEvent(playerId, eventId);
+        String openedCity = travel ? gameService.activeEvent(playerId)
+                .filter(event -> event.getId() == eventId)
+                .map(com.game.buildingstory.service.CityOpeningService::openedCity).orElse(null) : null;
         gameService.completeEvent(playerId, eventId);
+        if (openedCity != null) {
+            return changeCity(openedCity, session, redirectAttributes);
+        }
         return returnToCompany ? "redirect:/main?view=company" : "redirect:/main";
     }
 

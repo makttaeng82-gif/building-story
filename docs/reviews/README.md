@@ -12,6 +12,8 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [빠진 장면 1단계: 도시 개방과 상장식](scenes-stage1.md)
+- [재직 중 직장 업무와 퇴직금 개편](job-tasks.md)
 - [v0.6 최종 밸런싱](final-balance-v0.6.md)
 - [기업 화면 접기와 가장 크게 움직인 종목의 까닭](company-fold.md)
 - [경쟁기업 보완: 엎치락뒤치락하는 순위 다툼](rival-contest.md)

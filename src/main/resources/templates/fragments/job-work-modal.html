@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<dialog th:fragment="modal"
+        th:if="${player.employed}"
+        class="job-work-dialog"
+        data-job-work-dialog
+        aria-labelledby="job-work-title">
+    <header class="job-work-head">
+        <div>
+            <h2 id="job-work-title">직장 업무</h2>
+            <p class="job-work-progress" data-job-work-progress
+               th:text="${jobWorkSummary != null ? jobWorkSummary.statusLine() : '0/6건 · 예상 월급 75만원'}">0/6건 · 예상 월급 75만원</p>
+        </div>
+        <div class="job-work-head-right">
+            <span class="job-work-date" data-job-work-date th:text="${player.currentDateText}">1년 1월 1일</span>
+            <button type="button" class="job-work-close" data-job-work-close aria-label="닫기">×</button>
+        </div>
+    </header>
+
+    <div class="job-work-body">
+        <div class="job-work-rule" role="note">
+            <span class="job-work-rule-label" data-job-work-rule-title>이번 달 기준</span>
+            <strong class="job-work-rule-text" data-job-work-rule-text>기준을 불러오는 중입니다.</strong>
+        </div>
+
+        <article class="job-work-paper" data-job-work-paper aria-live="polite">
+            <div class="job-work-paper-top">
+                <span class="job-work-doc-type" data-job-work-doc-type>결재 서류</span>
+                <span class="job-work-doc-no" data-job-work-doc-no>1번</span>
+            </div>
+            <h3 class="job-work-doc-title" data-job-work-doc-title>서류를 불러오는 중입니다</h3>
+            <dl class="job-work-details" data-job-work-details></dl>
+            <div class="job-work-stamp" data-job-work-stamp hidden aria-hidden="true">승인</div>
+        </article>
+
+        <div class="job-work-done" data-job-work-done hidden>
+            <h3>이번 달 업무를 모두 마쳤습니다</h3>
+            <p data-job-work-done-text>9건을 모두 처리해 다음 달 1일에 450만원(150%)이 지급됩니다.</p>
+        </div>
+
+        <p class="job-work-feedback" data-job-work-feedback role="status" aria-live="polite"></p>
+    </div>
+
+    <footer class="job-work-actions" data-job-work-actions>
+        <button type="button" class="job-work-btn is-reject" data-job-work-decide="false">
+            <span>반려</span>
+            <kbd aria-hidden="true">←</kbd>
+        </button>
+        <button type="button" class="job-work-btn is-approve" data-job-work-decide="true">
+            <span>승인</span>
+            <kbd aria-hidden="true">→</kbd>
+        </button>
+    </footer>
+    <footer class="job-work-footer-done" data-job-work-footer-done hidden>
+        <button type="button" class="job-work-btn is-close" data-job-work-close>닫기</button>
+    </footer>
+</dialog>
+</body>
+</html>

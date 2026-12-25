@@ -6,7 +6,7 @@ import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v4";
-import { setupHelpModal } from "./help-modal.js?v=premium-v8";
+import { setupHelpModal } from "./help-modal.js?v=premium-v9";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v3";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
@@ -17,6 +17,7 @@ import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v4";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=3";
 import { setupCompanyFold } from "./company-fold.js?v=1";
+import { setupJobWork } from "./job-work.js?v=1";
 import { keepFirstProductChoice, setupLaunchScene } from "./company-launch-scene.js?v=1";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=3";
 
@@ -2082,12 +2083,19 @@ function setupStockExchangeForms() {
 
 if (document.body.classList.contains("view-stocks")) setupStockExchangeForms();
 
+/** 다른 창이나 단축키가 끼어들면 안 되는 상태. 직장 업무는 시간이 흐르는 채로 하므로 여기에만 든다. */
 function hasBlockingOverlay() {
+    return hasPausingOverlay() || !!document.querySelector("[data-job-work-dialog][open]");
+}
+
+function hasPausingOverlay() {
     return !!document.querySelector(".event-modal-backdrop:not([hidden])")
         || !!document.querySelector("#secretaryModal:not([hidden])")
         || !!document.querySelector("#confirmModal:not([hidden])")
         || !!document.querySelector(".ability-modal-backdrop:not([hidden])")
         || !!document.querySelector(".gift-select-popover:not([hidden])")
+        || !!document.querySelector("[data-city-opening]")
+        || !!document.querySelector("[data-company-listing-scene]")
         || !!document.querySelector("[data-main-report][open]")
         || !!document.querySelector("[data-shortcut-dialog][open]")
         || !!document.querySelector("[data-stock-account-dialog][open]")
@@ -2398,6 +2406,15 @@ buildingDealShown.then((shown) => setupCashDeltaFeedback({
     borrowed: document.getElementById("toast")?.dataset.actionNoticeType === "loan-principal"
 }));
 setupBackgroundMusic();
+if (document.querySelector("[data-city-opening]")) {
+    buildingDealShown.then(() => import("./city-opening.js?v=1")).then(({ showCityOpening }) => showCityOpening({ playSfx, syncGamePauseState })).catch(() => {
+        // 연출을 불러오지 못해도 고를 수 있게 멈춘 모습 그대로 연다.
+        const dialog = document.querySelector("[data-city-opening]");
+        dialog.addEventListener("close", () => dialog.showModal());
+        if (!dialog.open) dialog.showModal();
+        syncGamePauseState();
+    });
+}
 buildingDealShown.then(() => {
     if (document.querySelector("[data-annual-report-modal]:not([hidden])")) playAnnualFanfareSound();
     if (document.querySelector(".auction-modal")) playAuctionSound();
@@ -2734,7 +2751,7 @@ if (stockPriceConfirmDialog) {
 }
 
 function syncGamePauseState() {
-    if (document.body.dataset.playerPaused === "true" || hasBlockingOverlay()) {
+    if (document.body.dataset.playerPaused === "true" || hasPausingOverlay()) {
         document.body.classList.add("game-paused");
     } else {
         document.body.classList.remove("game-paused");
@@ -4310,9 +4327,9 @@ async function applySoftTick(result) {
     gameToasts.refresh();
 }
 
-/** 체결 전표나 결재서가 나와 있는 동안에는 화면을 새로 그리지 않아 도중에 끊기지 않게 한다. */
+/** 체결 전표나 결재서가 나와 있거나 업무 서류에 도장을 찍는 동안에는 화면을 새로 그리지 않아 도중에 끊기지 않게 한다. */
 function isPaperShowing() {
-    return !!document.querySelector(".trade-slip, .decision-scene, .plaque-scene");
+    return !!document.querySelector(".trade-slip, .decision-scene, .plaque-scene, [data-job-work-dialog][open][data-busy]");
 }
 
 function finishDayNavigation(result) {
@@ -4962,7 +4979,7 @@ document.querySelectorAll("[data-secretary-bubble-deck]").forEach((deck) => {
 // 기업 결정이 처리되면 결재서에 인장이 찍힌다. 주주총회는 결과 창이 따로 있으므로 뺀다.
 if (document.body.classList.contains("view-company")) {
     const decided = document.getElementById("toast")?.dataset.actionNotice || "";
-    if (decided && !document.querySelector("[data-company-agm-result-modal]")) {
+    if (decided && !document.querySelector("[data-company-agm-result-modal], [data-company-listing-scene]")) {
         import("./decision-sheet.js?v=1").then(({ showDecision }) => showDecision(decided, { playSfx, isBlocked: hasBlockingOverlay })).catch(() => {});
     }
 
@@ -7673,4 +7690,11 @@ if (document.querySelector("[data-building-deal]")) buildingDealShown.then(openC
 else openCompanyPromotion();
 keepFirstProductChoice();
 void setupLaunchScene({ playSfx, syncGamePauseState });
+if (document.querySelector("[data-company-listing-scene]")) {
+    buildingDealShown.then(() => import("./company-listing-scene.js?v=1")).then(({ setupListingScene }) => setupListingScene({ playSfx, syncGamePauseState })).catch(() => {
+        document.querySelector("[data-company-listing-scene]")?.remove();
+        syncGamePauseState();
+    });
+}
 setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound });
+setupJobWork({ syncGamePauseState, playSfx, isBlocked: hasPausingOverlay });

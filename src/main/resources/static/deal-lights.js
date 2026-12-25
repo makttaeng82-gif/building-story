@@ -206,9 +206,9 @@ export function createBuildingLights(canvas, photo, map, before = photo) {
 
     /**
      * lights 0(모두 꺼짐)~1.25(모두 켜짐), built 0(완성 전 그림)~1(완성된 건물), blur 초점 흐림(사진 픽셀), zoom 확대,
-     * aspect 화면 가로/세로, focus 1이면 건물 중심·0이면 사진 중심에 맞춘다.
+     * aspect 화면 가로/세로, focus 1이면 건물 중심·0이면 사진 중심에 맞춘다. middle(0~1)을 주면 그 가로 위치에 맞춘다.
      */
-    function draw({ lights, built = 1, blur = 0, zoom = 1, aspect, focus = 1, lift = 0, shade = 0.5, seed = 0 }) {
+    function draw({ lights, built = 1, blur = 0, zoom = 1, aspect, focus = 1, middle = null, lift = 0, shade = 0.5, seed = 0 }) {
         if (drawn !== `${lights} ${built}`) {
             renderGlow(glow, lights, 0);
             run(passes.scene, scene, { photo: photoTex, map: mapTex, glow: glow.tex, glowAll: glowAll.tex, before: beforeTex }, { lights, base: bounds.y1, built });
@@ -222,8 +222,8 @@ export function createBuildingLights(canvas, photo, map, before = photo) {
         const need = 1 + (Math.max(1, (bounds.x1 - bounds.x0) / 0.88 / sx) - 1) * focus;
         sx = sx * need / zoom;
         sy = sy * need / zoom;
-        const middle = 0.5 + ((bounds.x0 + bounds.x1) / 2 - 0.5) * focus;
-        const cx = sx < 1 ? Math.max(sx / 2, Math.min(1 - sx / 2, middle)) : 0.5;
+        const wanted = middle ?? 0.5 + ((bounds.x0 + bounds.x1) / 2 - 0.5) * focus;
+        const cx = sx < 1 ? Math.max(sx / 2, Math.min(1 - sx / 2, wanted)) : 0.5;
         const cy = sy < 1 ? Math.max(sy / 2, Math.min(1 - sy / 2, 0.5 + lift)) : 0.5 + lift;
         run(passes.view, null, { scene: scene.tex }, { center: [cx, cy], span: [sx, sy], blur, shade, seed });
     }

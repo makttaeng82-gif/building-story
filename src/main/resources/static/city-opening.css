@@ -1,0 +1,37 @@
+/* 도시 개방 장면. 늘 해질녘 그림 위에 뜨므로 화면 테마와 관계없이 같은 색을 쓴다. */
+.city-opening { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: clip; background: #05070c; color: #f6ecd8; outline: none; }
+html:has(.city-opening[open]) { overflow: hidden; }
+.city-opening-photo, .city-opening-view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--opening-focus, 50%) 50%; display: block; }
+.city-opening-view[hidden] { display: none; }
+.city-opening-veil { position: absolute; inset: 0; background: linear-gradient(to top, rgb(4 7 13 / .94) 0, rgb(4 7 13 / .74) 24%, transparent 58%); }
+.city-opening-copy { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px 64px; max-width: 1480px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 80px) clamp(24px, 6vh, 64px); }
+.city-opening .city-opening-title h2 { margin: 0; color: #fff4dc; font: 700 clamp(72px, 11vw, 168px)/1 var(--shell-serif); letter-spacing: 0; white-space: nowrap; text-shadow: 0 4px 40px rgb(0 0 0 / .55); }
+.city-opening .city-opening-title h2 span { display: inline-block; color: inherit; font: inherit; letter-spacing: inherit; will-change: transform; }
+.city-opening .city-opening-title p { margin: 14px 0 0; color: #f0dfb9; font-size: clamp(18px, 1.7vw, 26px); }
+.city-opening-facts { flex: 0 1 460px; min-width: 0; }
+.city-opening .city-opening-facts dl { display: block; margin: 0; }
+.city-opening .city-opening-facts dl > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: baseline; margin: 0; padding: 13px 0; border: 0; border-top: 1px solid rgb(246 236 216 / .22); }
+.city-opening .city-opening-facts dt { color: #cfc4ae; font-size: 14px; }
+.city-opening .city-opening-facts dd { margin: 0; }
+.city-opening .city-opening-facts b { display: block; color: #fff4dc; font-size: 20px; line-height: 1.35; word-break: keep-all; }
+.city-opening .city-opening-facts small { display: block; margin-top: 2px; color: #cfc4ae; font-size: 13px; }
+.city-opening-actions { display: flex; gap: 10px; margin-top: 12px; }
+.city-opening-actions form { margin: 0; }
+.city-opening-actions form:first-child { flex: 1; }
+.city-opening .city-opening-actions button { width: 100%; min-height: 50px; padding: 0 24px; border: 1px solid rgb(246 236 216 / .4); border-radius: 4px; background: rgb(5 8 14 / .4); color: #f6ecd8; font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.city-opening .city-opening-actions .is-primary { border-color: #e2bd6d; background: #e2bd6d; color: #221806; }
+.city-opening .city-opening-actions button:hover { filter: brightness(1.12); }
+.city-opening .city-opening-actions button:focus-visible { outline: 2px solid #fff4dc; outline-offset: 3px; }
+@media (max-width: 860px) {
+    .city-opening-copy { flex-direction: column; align-items: stretch; gap: 22px; }
+    .city-opening-facts { flex: none; }
+    .city-opening-veil { background: linear-gradient(to top, rgb(4 7 13 / .96) 0, rgb(4 7 13 / .82) 40%, transparent 72%); }
+}
+@media (max-width: 480px) {
+    .city-opening .city-opening-facts dl > div { grid-template-columns: 112px minmax(0, 1fr); }
+    .city-opening .city-opening-actions button { padding: 0 16px; }
+}
+@media (max-height: 520px) {
+    .city-opening .city-opening-title h2 { font-size: clamp(48px, 20vh, 96px); }
+    .city-opening .city-opening-facts dl > div { padding: 7px 0; }
+}

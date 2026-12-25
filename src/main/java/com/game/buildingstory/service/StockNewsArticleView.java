@@ -55,6 +55,10 @@ public record StockNewsArticleView(
             if ("내 회사".equals(label)) {
                 return List.of(new Link(value, CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY));
             }
+            if (CompanyRivalryService.FACT_LABEL.equals(label)) {
+                String key = stockKeysByName.get(value);
+                return key == null ? List.of() : List.of(new Link(value, key));
+            }
             if (!"예상 웃돈 곳".equals(label) && !"예상 밑돈 곳".equals(label) && !"내 보유 종목".equals(label)) {
                 return List.of();
             }

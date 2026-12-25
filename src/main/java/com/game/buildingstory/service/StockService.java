@@ -74,6 +74,7 @@ public class StockService {
     private final CompanyEventChainService companyEventChainService;
     private final CompanySpecialEventService companySpecialEventService;
     private final CompanyDecisionService companyDecisionService;
+    private final CompanyRivalryService companyRivalryService;
     private final CompanyMilestoneService companyMilestoneService;
     private final ProductLifecycleService productLifecycleService;
     private final StockLiquidityService stockLiquidityService;
@@ -107,6 +108,7 @@ public class StockService {
             CompanyEventChainService companyEventChainService,
             CompanySpecialEventService companySpecialEventService,
             CompanyDecisionService companyDecisionService,
+            CompanyRivalryService companyRivalryService,
             CompanyMilestoneService companyMilestoneService,
             ProductLifecycleService productLifecycleService,
             StockLiquidityService stockLiquidityService,
@@ -139,6 +141,7 @@ public class StockService {
         this.companyEventChainService = companyEventChainService;
         this.companySpecialEventService = companySpecialEventService;
         this.companyDecisionService = companyDecisionService;
+        this.companyRivalryService = companyRivalryService;
         this.companyMilestoneService = companyMilestoneService;
         this.productLifecycleService = productLifecycleService;
         this.stockLiquidityService = stockLiquidityService;
@@ -221,6 +224,7 @@ public class StockService {
         stockCompanyNewsService.publishDueNews(player);
         companyEventChainService.publishDueNews(player);
         companySpecialEventService.publishDueNews(player);
+        companyRivalryService.publishDueNews(player);
         companyDecisionService.publishDueNews(player, lastMarketUpdateDay(player));
         long published = System.nanoTime();
         StockMarketRegimeService.MarketPulse marketPulse = stockMarketRegimeService.currentPulse(player);
@@ -282,7 +286,8 @@ public class StockService {
                 indexValueText(index.indexBasisPoints()),
                 signedPercent(index.changeBasisPoints() / 100.0),
                 changeDirection(index.changeBasisPoints()),
-                index.constituentCount()
+                index.constituentCount(),
+                stockNewsFeedService.biggestMover(player, stockUniverseService.stocks(player), lastUpdateDay)
         );
     }
 
@@ -1241,7 +1246,8 @@ public class StockService {
                 playerCompany || company == null ? null : stockFinancialDataService.npcDividendHistory(
                         company, stockUniverseService.npcListingDay(player, stock.key()), this::stockPriceText),
                 playerCompany || company == null ? null : companyDecisionService.view(player, company),
-                playerCompany || company == null ? List.of() : confirmedBurdens(company, currentPrice, financial)
+                playerCompany || company == null ? List.of() : confirmedBurdens(company, currentPrice, financial),
+                playerCompany ? null : companyRivalryService.rival(player, stock.key()).orElse(null)
         );
     }
 

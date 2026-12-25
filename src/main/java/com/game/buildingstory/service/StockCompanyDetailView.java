@@ -31,6 +31,7 @@ public record StockCompanyDetailView(
         String forecastComparisonText,
         StockDividendHistoryView dividendHistory,
         CompanyDecisionView decisions,
-        List<String> burdens
+        List<String> burdens,
+        StockSpec rival
 ) {
 }

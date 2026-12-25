@@ -130,6 +130,7 @@
                             <div th:if="${quote.listingDateText() != '-'}"><dt>상장일</dt><dd th:text="${quote.listingDateText()}">상장일</dd></div>
                             <div><dt>본사</dt><dd th:text="${quote.companyDetail().headquarters()}">도시</dd></div>
                             <div class="wide"><dt>주요 사업</dt><dd th:text="${quote.companyDetail().mainBusiness()}">주요 사업</dd></div>
+                            <div class="wide" th:if="${quote.companyDetail().rival() != null}"><dt>경쟁사</dt><dd><a class="stock-news-stock-link" th:href="@{/main(view='stocks',stockKey=${quote.companyDetail().rival().key()})}" th:text="${quote.companyDetail().rival().name()}">네온소프트</a></dd></div>
                         </dl>
                         <dl class="stock-investment-core">
                             <div><dt>주요 수익원</dt><dd th:text="${quote.companyDetail().mainRevenueSource()}">수익원</dd></div>

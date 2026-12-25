@@ -16,6 +16,7 @@ public record StockMarketStatusView(
         String indexValueText,
         String indexChangeText,
         String indexDirection,
-        int indexConstituentCount
+        int indexConstituentCount,
+        StockMoverView mover
 ) {
 }

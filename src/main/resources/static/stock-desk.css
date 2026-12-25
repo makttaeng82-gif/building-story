@@ -14,12 +14,18 @@
     padding: 4px 0 14px;
     border-bottom: 1px solid var(--stock-line-soft);
 }
-.view-stocks .stock-market-overview dl { display: flex; flex-wrap: wrap; gap: 6px 32px; min-width: 0; margin: 0; }
+.view-stocks .stock-market-overview dl { display: flex; flex-wrap: wrap; gap: 6px 32px; flex: 1 1 720px; min-width: 0; margin: 0; }
 .view-stocks .stock-market-overview dl div { padding: 0; border: 0; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .view-stocks .stock-market-overview dt { color: var(--stock-muted); font-size: 13px; }
 .view-stocks .stock-market-overview dd { margin: 0; color: var(--stock-text); font-size: 15px; font-weight: 600; }
 .view-stocks .stock-market-overview dd.up { color: var(--stock-red); }
 .view-stocks .stock-market-overview dd.down { color: var(--stock-down); }
+.view-stocks .stock-market-overview .stock-market-mover[hidden] { display: none; }
+.view-stocks .stock-market-mover a { color: inherit; text-decoration: underline; text-decoration-color: var(--stock-line); text-underline-offset: 4px; }
+.view-stocks .stock-market-mover a:hover { color: var(--stock-accent); text-decoration-color: currentColor; }
+.view-stocks .stock-market-mover b.up { color: var(--stock-red); }
+.view-stocks .stock-market-mover b.down { color: var(--stock-down); }
+.view-stocks .stock-market-mover span { font-weight: 400; }
 .view-stocks .stock-update-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .view-stocks .stock-digest-open { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border: 1px solid var(--stock-accent); border-radius: 6px; background: none; box-shadow: none; color: var(--stock-accent); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .view-stocks .stock-digest-open:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -338,8 +344,9 @@
     .view-stocks .stock-news-panel { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
-    .view-stocks .stock-market-overview dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .view-stocks .stock-market-overview dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex-basis: 100%; }
     .view-stocks .stock-market-overview dl div { display: grid; gap: 0; }
+    .view-stocks .stock-market-overview .stock-market-mover { grid-column: 1 / -1; }
     .view-stocks .stock-layout { display: flex; flex-direction: column; align-items: stretch; }
     .view-stocks .stock-sidebar { height: 330px; min-height: 0; margin-bottom: 6px; }
     .view-stocks .stock-record-panel { order: 1; }

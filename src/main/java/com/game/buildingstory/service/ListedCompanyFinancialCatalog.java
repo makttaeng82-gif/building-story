@@ -2,7 +2,10 @@ package com.game.buildingstory.service;
 
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 초기 15개와 신규상장 후보 16개의 재무 체질을 정의한다.
@@ -56,6 +59,17 @@ public class ListedCompanyFinancialCatalog {
     /** NPC 재무 시뮬레이션이 직접 관리하는 고정 종목인지 확인한다. */
     public boolean supports(String stockKey) {
         return profiles.stream().anyMatch(profile -> profile.stockKey().equals(stockKey));
+    }
+
+    /** 같은 업종에서 원래 매출 규모가 가장 비슷한 상장기업. */
+    Optional<StockSpec> closestRival(StockSpec stock, Collection<StockSpec> stocks) {
+        if (!supports(stock.key())) return Optional.empty();
+        double revenue = require(stock.key()).quarterlyRevenue();
+        return stocks.stream()
+                .filter(other -> !other.key().equals(stock.key()) && other.industry().equals(stock.industry()) && supports(other.key()))
+                .min(Comparator.comparingDouble((StockSpec other) ->
+                                Math.abs(Math.log(require(other.key()).quarterlyRevenue() / revenue)))
+                        .thenComparing(StockSpec::key));
     }
 
     private ListedCompanyFinancialProfile profile(

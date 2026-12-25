@@ -16,6 +16,14 @@ function updateMarketOverview(status, quotes) {
     text("[data-stock-index-value]", `${status.indexValueText} · ${status.indexChangeText}`, status.indexDirection);
     text("[data-stock-indicator]", status.indicatorText);
     text("[data-stock-issue]", status.issueText);
+    const mover = overview.querySelector("[data-stock-mover]");
+    mover.hidden = !status.mover;
+    if (status.mover) {
+        mover.querySelector("a").href = `/main?view=stocks&stockKey=${encodeURIComponent(status.mover.stockKey)}`;
+        text("[data-stock-mover] a", status.mover.name);
+        text("[data-stock-mover] b", status.mover.changeText, status.mover.direction);
+        text("[data-stock-mover] span", status.mover.reason);
+    }
     for (const tone of tones) {
         text(".stock-market-breadth ." + tone, quotes.filter((quote) => quote.direction === tone).length);
     }

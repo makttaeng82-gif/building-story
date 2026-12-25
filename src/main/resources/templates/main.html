@@ -46,7 +46,7 @@
     <link rel="stylesheet" href="/workspace-nav.css?v=premium-v4">
     <link rel="stylesheet" href="/screen-pet.css?v=premium-v4">
     <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock.css?v=premium-v5">
-    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock-desk.css?v=premium-v4">
+    <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/stock-desk.css?v=premium-v5">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-reporting.css?v=premium-v4">
     <link rel="stylesheet" th:if="${viewMode == 'company' || viewMode == 'headquarters'}" href="/company.css?v=premium-v4">
     <link rel="stylesheet" th:if="${viewMode == 'company'}" href="/company-guidance.css?v=3">
@@ -239,6 +239,11 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                     <dt>최근 시장 소식</dt>
                     <dd data-stock-issue th:text="${stockMarketStatus.issueText()}">없음</dd>
                 </div>
+                <div class="stock-market-mover" data-stock-mover th:with="mover=${stockMarketStatus.mover()}" th:hidden="${mover == null}">
+                    <dt>가장 크게 움직인 종목</dt>
+                    <dd><a th:href="${mover == null} ? '#' : @{/main(view='stocks',stockKey=${mover.stockKey()})}"
+                           th:text="${mover?.name()}">넥스켐</a> <b th:class="${mover?.direction()}" th:text="${mover?.changeText()}">+14.20%</b> <span th:text="${mover?.reason()}">신제품 대호황</span></dd>
+                </div>
             </dl>
             <div class="stock-update-status">
                 <button th:replace="~{fragments/main-stock-panel :: digestButton}"></button>
@@ -325,6 +330,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=premium-v5"></script>
+<script type="module" src="/app.js?v=premium-v6"></script>
 </body>
 </html>

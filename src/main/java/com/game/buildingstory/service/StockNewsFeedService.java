@@ -13,10 +13,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -73,6 +75,47 @@ public class StockNewsFeedService {
                 .orElse("없음");
     }
 
+    /** 마지막 갱신일에 가장 크게 움직인 종목. 움직인 폭의 3분의 1도 설명하지 못하는 영향은 까닭으로 적지 않는다. */
+    StockMoverView biggestMover(Player player, List<StockSpec> stocks, int updateDay) {
+        Map<String, StockSpec> stocksByKey = stocks.stream().collect(Collectors.toMap(StockSpec::key, stock -> stock));
+        StockPriceHistory candle = priceHistoryRepository
+                .findByPlayerAndElapsedDaysInOrderByElapsedDaysDescIdDesc(player, List.of(updateDay)).stream()
+                .filter(row -> stocksByKey.containsKey(row.getStockKey()) && row.getOpenPrice() > 0
+                        && row.getClosePrice() != row.getOpenPrice())
+                .max(Comparator.comparingDouble(row -> Math.abs(changePercent(row)))).orElse(null);
+        if (candle == null) return null;
+        StockSpec stock = stocksByKey.get(candle.getStockKey());
+        double change = changePercent(candle);
+        return new StockMoverView(stock.key(), stock.name(), String.format(Locale.ROOT, "%+.2f%%", change),
+                change > 0 ? "up" : "down", moveReason(player, stock, candle, change));
+    }
+
+    private String moveReason(Player player, StockSpec stock, StockPriceHistory candle, double change) {
+        int sign = change > 0 ? 1 : -1;
+        int company = candle.getCompanyImpactBasisPoints() * sign;
+        int earnings = candle.getEarningsImpactBasisPoints() * sign;
+        int market = candle.getMarketImpactBasisPoints() * sign;
+        int industry = candle.getIndustryImpactBasisPoints() * sign;
+        int largest = Math.max(Math.max(company, earnings), Math.max(market, industry));
+        if (candle.getListingImpactBasisPoints() != 0) return "상장 첫 거래";
+        if (largest * 3 < Math.abs(change) * 100) {
+            return company == 0 && earnings == 0 ? "공시 없음" : "뚜렷한 까닭 없음";
+        }
+        if (largest == company) {
+            return articleRepository.findTop12ByPlayerAndStockKeyOrderByPublishedElapsedDaysDescIdDesc(player, stock.key()).stream()
+                    .filter(article -> Objects.equals(article.getFirstPriceAppliedElapsedDay(), candle.getElapsedDays()))
+                    .max(Comparator.comparingInt(article -> article.getPriceImpactBasisPoints() * sign))
+                    .map(article -> article.getTitle().replace("속보 · ", "").replace(stock.name() + ", ", ""))
+                    .orElse("회사 소식");
+        }
+        if (largest == earnings) return "실적 발표";
+        return largest == market ? "시장 전체 흐름" : stock.industry() + " 업종 흐름";
+    }
+
+    private static double changePercent(StockPriceHistory candle) {
+        return (candle.getClosePrice() - candle.getOpenPrice()) * 100.0 / candle.getOpenPrice();
+    }
+
     public boolean hasNewsPublishedToday(Player player) {
         return articleRepository.hasFeedUpdate(player, player.getElapsedDays());
     }
@@ -100,8 +143,9 @@ public class StockNewsFeedService {
         var outcome = article.getCompanyOutcome();
         String resultText = outcome == null ? article.getCertainty().label() : outcome.label();
         String pendingText = pendingText(player, article);
-        Map<String, String> digestStockKeys = EarningsDigestService.FAMILY.equals(article.getEventFamily())
-                ? stockKeysByName() : Map.of();
+        String facts = article.getSummaryFacts();
+        Map<String, String> linkedStockKeys = EarningsDigestService.FAMILY.equals(article.getEventFamily())
+                || facts != null && facts.startsWith(CompanyRivalryService.FACT_LABEL) ? stockKeysByName() : Map.of();
 
         return new StockNewsArticleView(
                 article.getId(),
@@ -124,7 +168,7 @@ public class StockNewsFeedService {
                 !pendingText.isEmpty() || age <= RECENT_NEWS_DAYS,
                 article.getStockKey(),
                 article.getIndustry(),
-                StockNewsArticleView.Fact.parse(article.getSummaryFacts(), digestStockKeys)
+                StockNewsArticleView.Fact.parse(facts, linkedStockKeys)
         );
     }
 

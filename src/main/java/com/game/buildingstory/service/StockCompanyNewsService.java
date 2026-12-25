@@ -391,6 +391,7 @@ public class StockCompanyNewsService {
                 .filter(article -> article.getCategory() == StockNewsCategory.COMPANY)
                 .filter(article -> !NpcDividendPolicy.NEWS_FAMILY.equals(article.getEventFamily()))
                 .filter(article -> !CompanyDecisionService.NEWS_FAMILY.equals(article.getEventFamily()))
+                .filter(article -> !CompanyRivalryService.NEWS_FAMILY.equals(article.getEventFamily()))
                 .filter(article -> !isPlayerCompanyArticle(article))
                 .toList();
     }

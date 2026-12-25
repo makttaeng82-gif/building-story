@@ -127,7 +127,7 @@ public class CompanyDecisionService {
             if (recent.stream().anyMatch(decision -> decision.getStockKey().equals(stock.key()))) {
                 continue;
             }
-            StockSpec rival = rival(stock, stocks.values());
+            StockSpec rival = financialCatalog.closestRival(stock, stocks.values()).orElse(null);
             Situation situation = situation(player, stock, company, reports, yearlyReturns, stocks,
                     rival == null ? null : companies.get(rival.key()));
             if (CompanyDecisionPolicy.decidesNow(situation, random)) {
@@ -188,17 +188,6 @@ public class CompanyDecisionService {
             return null;
         }
         return latest.isEmpty() || latest.getFirst().isSuccess() ? null : latest.getFirst().getTitle() + " 실패와 빚 부담";
-    }
-
-    /** 같은 업종에서 원래 매출 규모가 가장 비슷한 상장기업. */
-    private StockSpec rival(StockSpec stock, java.util.Collection<StockSpec> stocks) {
-        double revenue = financialCatalog.require(stock.key()).quarterlyRevenue();
-        return stocks.stream()
-                .filter(other -> !other.key().equals(stock.key()) && other.industry().equals(stock.industry()))
-                .min(Comparator.comparingDouble((StockSpec other) ->
-                                Math.abs(Math.log(financialCatalog.require(other.key()).quarterlyRevenue() / revenue)))
-                        .thenComparing(StockSpec::key))
-                .orElse(null);
     }
 
     private Situation situation(Player player, StockSpec stock, ListedCompany company,
@@ -540,7 +529,7 @@ public class CompanyDecisionService {
         return baseMargin(stock) / 10;
     }
 
-    private int scaled(StockSpec stock, int basisPoints) {
+    static int scaled(StockSpec stock, int basisPoints) {
         return basisPoints * switch (stock.riskType()) {
             case SAFE -> 80;
             case NORMAL -> 100;

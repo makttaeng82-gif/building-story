@@ -148,11 +148,11 @@ public class AchievementBook {
         int companyCareer = roster.stream().mapToInt(OwnedSecretary::getCompanyCareerMonths).max().orElse(0);
         int completedYears = player.getYear() - 1;
         return new Category("people", "인물·여정", List.of(
-                new Entry("secretary-first", "첫 동료", "비서를 처음 영입", player.isFirstSecretaryHired() || hired > 0),
-                new Entry("secretary-2", "두 사람의 사무실", "비서 2명을 영입", hired, 2),
-                new Entry("secretary-3", "한 팀이 되다", "비서 3명을 영입", hired, 3),
-                new Entry("secretary-4", "늘어난 책상", "비서 4명을 영입", hired, 4),
-                new Entry("secretary-all", "모두 모인 사무실", "비서 전원 영입", hired, secretaryCatalog.all().size()),
+                new Entry("secretary-first", "첫 동료", "비서 1명이 처음 합류", player.isFirstSecretaryHired() || hired > 0),
+                new Entry("secretary-2", "두 사람의 사무실", "비서 2명이 합류", hired, 2),
+                new Entry("secretary-3", "한 팀이 되다", "비서 3명이 합류", hired, 3),
+                new Entry("secretary-4", "늘어난 책상", "비서 4명이 합류", hired, 4),
+                new Entry("secretary-all", "모두 모인 사무실", "비서 전원 합류", hired, secretaryCatalog.all().size()),
                 new Entry("proficiency-5", "손에 익기 시작한 일", "비서 1명의 부동산 숙련도 5 도달", proficiency, 5),
                 new Entry("proficiency-15", "익숙한 손길", "비서 1명의 부동산 숙련도 15 도달", proficiency, 15),
                 new Entry("proficiency-30", "일의 달인", "비서 1명의 부동산 숙련도 30 도달", proficiency, 30),

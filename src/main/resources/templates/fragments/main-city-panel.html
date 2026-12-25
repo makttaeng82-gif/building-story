@@ -68,8 +68,8 @@
     <div class="skyline">
         <article th:each="building : ${buildings}" class="building-slot owned"
                  th:with="specialized=${building.isSpecializedBusiness()},
-                          secretaryStatus=${@gameService.secretaryTenantStatusText(building)},
-                          vacant=${!specialized && secretaryStatus.isBlank() && !building.occupied},
+                          chiefResidence=${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'},
+                          vacant=${!specialized && !chiefResidence && !building.occupied},
                           image=${@gameService.buildingImagePath(building)},
                           darkImage=${image.replace('/buildings/', '/buildings/dark/').replace('.jpg', '.webp')},
                           tenant=${@gameService.tenantStory(player, building)},
@@ -86,7 +86,6 @@
                 <div class="slot-badges">
                     <span th:if="${building.hasMoveOutNotice()}" class="is-alert" th:text="'퇴거예고 D-' + ${building.moveOutNoticeDaysLeft}">퇴거예고 D-15</span>
                     <span th:if="${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'}" class="is-gold" title="총괄비서 전용 사택 · 수리 완전 면제 · 기업 총괄 효율 +5%">총괄비서 사택</span>
-                    <span th:if="${building.secretaryResident && building.residentSecretaryKey != 'secretary-6'}">판매불가</span>
                     <span th:if="${!building.hasMoveOutNotice() && building.tenantProtectedDaysLeft(player.elapsedDays) > 0}" th:text="'보호 D-' + ${building.tenantProtectedDaysLeft(player.elapsedDays)}">보호</span>
                     <span th:if="${building.remodelLevel > 0}" class="is-gold" data-remodel-badge title="리모델링 단계" th:text="'리모델링 Lv.' + ${building.remodelLevel}">리모델링 Lv.1</span>
                     <span th:if="${building.hasReconstructionHistory()}" th:classappend="${building.reconstructionValueBonusPercent >= 0} ? 'is-gold' : 'is-alert'"
@@ -113,8 +112,8 @@
                 <span class="slot-toggle-hint" data-slot-toggle-hint>정보 펼치기 ∨</span>
             </div>
             <strong class="slot-name" th:text="${building.name} + ' #' + ${buildingStat.count}">건물명</strong>
-            <span class="slot-lease"><b th:text="${specialized ? building.specializedBusiness().displayName : (!secretaryStatus.isBlank() ? secretaryStatus : (vacant ? '공실' : (building.protectedTenant ? '후배 거주중' : (tenant != null ? tenant.name() : '입주중'))))}">입주중</b>
-                <span th:text="${specialized ? '월수익 ' + rent : (@gameService.rentWaivedBySecretaryEvent(player, building) ? '월세 감면' : '월 ' + rent)}">월 0원</span></span>
+            <span class="slot-lease"><b th:text="${specialized ? building.specializedBusiness().displayName : (chiefResidence ? '총괄비서 사택' : (vacant ? '공실' : (tenant != null ? tenant.name() : '입주중')))}">입주중</b>
+                <span th:text="${specialized ? '월수익 ' + rent : '월 ' + rent}">월 0원</span></span>
             <small class="slot-profit"
                    th:with="profit=${@gameService.buildingValuationProfit(player, building)}, profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
                    th:classappend="${profit > 0 ? ' money-in' : (profit < 0 ? ' money-out' : '')}"
@@ -130,9 +129,9 @@
                               profit=${@gameService.buildingValuationProfit(player, building)},
                               protectedDays=${building.tenantProtectedDaysLeft(player.elapsedDays)},
                               tenant=${@gameService.tenantStory(player, building)},
-                              secretaryStatus=${@gameService.secretaryTenantStatusText(building)},
-                              tenantShort=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName) : (secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : '입주중') : '공실') : secretaryStatus)},
-                              tenantFull=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중 (공실 없음 · 수익 ' + building.specializedBusiness().multiplierText() + ')') : (secretaryStatus.isBlank() ? (building.occupied ? (building.protectedTenant ? '후배 거주중' : (protectedDays > 0 ? '입주중 · 퇴거보호 ' + player.ddayText(protectedDays) : '입주중')) : '공실') : secretaryStatus)}">
+                              chiefResidence=${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'},
+                              tenantShort=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName) : (chiefResidence ? '총괄비서 사택' : (building.occupied ? '입주중' : '공실'))},
+                              tenantFull=${building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중 (공실 없음 · 수익 ' + building.specializedBusiness().multiplierText() + ')') : (chiefResidence ? '총괄비서 전용 사택' : (building.occupied ? (protectedDays > 0 ? '입주중 · 퇴거보호 ' + player.ddayText(protectedDays) : '입주중') : '공실'))}">
                 <div class="drawer-header">
                     <div class="drawer-thumb-box">
                         <img class="drawer-thumb" th:src="${@gameService.buildingImagePath(building)}" th:alt="${building.name} + ' 이미지'">
@@ -150,7 +149,6 @@
                                   th:text="'퇴거예고 D-' + ${building.moveOutNoticeDaysLeft} + ${building.heldDepositAmount > 0 ? ' · 보증금 반환 예정' : ''}">퇴거예고 D-15</span>
                             <span class="drawer-badge repair" th:if="${building.repairRequested}">수리 요청중</span>
                             <span class="drawer-badge chief-residence" th:if="${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'}">총괄비서 전용 사택 · 수리 면제 · 기업 총괄 효율 +5%</span>
-                            <span class="drawer-badge locked" th:if="${building.secretaryResident && building.residentSecretaryKey != 'secretary-6'}">비서 이벤트 거주중 · 판매불가</span>
                             <span class="drawer-badge long-term"
                                   th:if="${!building.longTermBadgeLabel(player.elapsedDays).isBlank()}"
                                   th:title="${building.longTermBenefitSummary(player.elapsedDays)}"
@@ -196,7 +194,7 @@
                     </div>
                     <div class="drawer-metric-card">
                         <dt>월세</dt>
-                        <dd th:text="${@gameService.rentWaivedBySecretaryEvent(player, building) ? '월세 감면' : @moneyText.format(@gameService.effectiveMonthlyRent(player, building))}">0원</dd>
+                        <dd th:text="${@moneyText.format(@gameService.effectiveMonthlyRent(player, building))}">0원</dd>
                     </div>
                 </dl>
                 <p class="drawer-valuation-note">시세 변화는 현재 시세에서 구매가를 뺀 금액입니다. 판매 후 입금액과는 다릅니다.</p>

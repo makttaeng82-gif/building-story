@@ -1,4 +1,4 @@
-import { setupStockChart } from "./stock-chart.js?v=21";
+import { setupStockChart } from "./stock-chart.js?v=22";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { refreshStockPrices } from "./stock-price-refresh.js?v=3";
@@ -6,7 +6,7 @@ import { setupUiInteractions, refreshGiftPurchases } from "./app-ui.js?v=scenes-
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v4";
-import { setupHelpModal } from "./help-modal.js?v=premium-v2";
+import { setupHelpModal } from "./help-modal.js?v=premium-v3";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v2";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=14";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
@@ -824,6 +824,11 @@ function setupStockPanel() {
         const hasVisibleStock = Array.from(rows).some((row) => !row.hidden);
         if (emptyMessage) {
             emptyMessage.hidden = hasVisibleStock;
+            if (!hasVisibleStock) {
+                emptyMessage.textContent = currentFilter === "signal" && !keyword && selectedIndustry === "all"
+                    ? "최근 10일 새 소식 · 최근 실적 급변 · 결과 대기 중인 종목이 없습니다."
+                    : "조건에 맞는 종목 없음";
+            }
         }
     }
 
@@ -1245,6 +1250,14 @@ function setupStockNewsPanel() {
         button.addEventListener("click", () => applyNewsFilter(button.dataset.stockNewsFilter));
     });
     const savedNewsFilter = readStorage(window.sessionStorage, NEWS_FILTER_KEY);
+    dialog.addEventListener("click", (event) => {
+        const jump = event.target.closest("[data-stock-jump]");
+        if (!jump) return;
+        const stockKey = jump.dataset.stockJump;
+        if (!stockKey) return;
+        if (dialog.open) dialog.close();
+        window.location.assign(`/main?view=stocks&stockKey=${encodeURIComponent(stockKey)}`);
+    });
 
     document.querySelectorAll("[data-stock-news-open]").forEach((item) => {
         item.addEventListener("click", () => {

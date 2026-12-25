@@ -2,15 +2,23 @@ package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.GameCalendar;
+import com.game.buildingstory.domain.StockMarketIndexHistory;
 import com.game.buildingstory.domain.StockNewsArticle;
+import com.game.buildingstory.domain.StockPriceHistory;
+import com.game.buildingstory.repo.StockMarketIndexHistoryRepository;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
+import com.game.buildingstory.repo.StockPriceHistoryRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /** 업종·기업 등 서로 다른 뉴스 원인을 하나의 최신 기사 피드로 변환한다. */
 @Service
@@ -18,25 +26,42 @@ import java.util.Optional;
 public class StockNewsFeedService {
     static final int RECENT_NEWS_DAYS = 15;
     private final StockNewsArticleRepository articleRepository;
+    private final StockPriceHistoryRepository priceHistoryRepository;
+    private final StockMarketIndexHistoryRepository marketIndexHistoryRepository;
+    private final StockCatalog stockCatalog;
 
-    public StockNewsFeedService(StockNewsArticleRepository articleRepository) {
+    @Autowired
+    public StockNewsFeedService(
+            StockNewsArticleRepository articleRepository,
+            StockPriceHistoryRepository priceHistoryRepository,
+            StockMarketIndexHistoryRepository marketIndexHistoryRepository,
+            StockCatalog stockCatalog
+    ) {
         this.articleRepository = articleRepository;
+        this.priceHistoryRepository = priceHistoryRepository;
+        this.marketIndexHistoryRepository = marketIndexHistoryRepository;
+        this.stockCatalog = stockCatalog;
+    }
+
+    StockNewsFeedService(StockNewsArticleRepository articleRepository) {
+        this(articleRepository, null, null, null);
     }
 
     public List<StockNewsArticleView> latestArticles(Player player) {
-        return articleRepository.latestFeed(player, PageRequest.of(0, 20)).stream()
-                .map(article -> view(player, article))
-                .toList();
+        List<StockNewsArticle> articles = articleRepository.latestFeed(player, PageRequest.of(0, 20));
+        RealizedMoves moves = loadRealizedMoves(player, articles);
+        return articles.stream().map(article -> view(player, article, moves)).toList();
     }
 
     /** 가장 최근 분기의 "실적 한눈에". 첫 결산 전에는 비어 있다. */
     public Optional<StockNewsArticleView> latestDigest(Player player) {
         return articleRepository.findFirstByPlayerAndEventFamilyOrderByIdDesc(player, EarningsDigestService.FAMILY)
-                .map(article -> view(player, article));
+                .map(article -> view(player, article, RealizedMoves.EMPTY));
     }
 
     public Optional<StockNewsArticleView> article(Player player, long articleId) {
-        return articleRepository.findByIdAndPlayer(articleId, player).map(article -> view(player, article));
+        return articleRepository.findByIdAndPlayer(articleId, player)
+                .map(article -> view(player, article, loadRealizedMoves(player, List.of(article))));
     }
 
     /** 시장 요약에 보여줄 가장 최근의 시장·업종 소식. */
@@ -62,7 +87,7 @@ public class StockNewsFeedService {
                 .orElse(false);
     }
 
-    private StockNewsArticleView view(Player player, StockNewsArticle article) {
+    private StockNewsArticleView view(Player player, StockNewsArticle article, RealizedMoves moves) {
         Integer dividendDay = article.getDividendUpdateElapsedDay();
         int age = Math.max(0, player.getElapsedDays() - (dividendDay == null ? article.getPublishedElapsedDays() : dividendDay));
         String dateText = age == 0 ? "오늘" : age == 1 ? "어제" : age + "일 전";
@@ -75,6 +100,8 @@ public class StockNewsFeedService {
         var outcome = article.getCompanyOutcome();
         String resultText = outcome == null ? article.getCertainty().label() : outcome.label();
         String pendingText = pendingText(player, article);
+        Map<String, String> digestStockKeys = EarningsDigestService.FAMILY.equals(article.getEventFamily())
+                ? stockKeysByName() : Map.of();
 
         return new StockNewsArticleView(
                 article.getId(),
@@ -90,15 +117,20 @@ public class StockNewsFeedService {
                 article.getSecondParagraph(),
                 article.getCertainty().label(),
                 resultText,
-                priceWindowText(article),
+                priceWindowText(article, moves),
                 financialEffectText(article),
                 !article.isRead(),
                 pendingText,
                 !pendingText.isEmpty() || age <= RECENT_NEWS_DAYS,
                 article.getStockKey(),
                 article.getIndustry(),
-                StockNewsArticleView.Fact.parse(article.getSummaryFacts())
+                StockNewsArticleView.Fact.parse(article.getSummaryFacts(), digestStockKeys)
         );
+    }
+
+    private Map<String, String> stockKeysByName() {
+        if (stockCatalog == null) return Map.of();
+        return stockCatalog.all().stream().collect(Collectors.toMap(StockSpec::name, StockSpec::key, (a, b) -> a));
     }
 
     /** 결론이 남은 기사에만 예정일을 보여준다. */
@@ -109,16 +141,98 @@ public class StockNewsFeedService {
         return day > player.getElapsedDays() ? dateText.substring(dateText.indexOf(' ') + 1) + " 결론" : "결과 대기";
     }
 
-    private String priceWindowText(StockNewsArticle article) {
+    private String priceWindowText(StockNewsArticle article, RealizedMoves moves) {
         if (article.getDividendUpdateElapsedDay() != null) {
             long adjustment = article.getDividendPriceAdjustment();
             return adjustment > 0 ? String.format(Locale.ROOT, "배당락 · 기준 주가 %,d원 하향 조정", adjustment)
                     : "배당락 없음 · 기준 주가 조정 없음";
         }
         Integer applied = article.getFirstPriceAppliedElapsedDay();
-        if (applied != null) return GameCalendar.dateText(applied) + " 봉에 반영";
+        if (applied != null) {
+            String move = article.getCertainty() == StockNewsCertainty.CONFIRMED ? moves.suffix(article, applied) : "";
+            return GameCalendar.dateText(applied) + " 봉에 반영" + move;
+        }
         return article.getRemainingPriceRefreshes() > 0 && article.getPriceImpactBasisPoints() != 0
                 ? "다음 봉에 반영" : "직접 반영 없음";
+    }
+
+    /** 확정 기사에 반영된 봉의 실제 변동 폭을 한 번의 조회로 모은다. 관측·미확인 기사는 제외한다. */
+    private RealizedMoves loadRealizedMoves(Player player, List<StockNewsArticle> articles) {
+        List<StockNewsArticle> confirmed = articles.stream()
+                .filter(article -> article.getCertainty() == StockNewsCertainty.CONFIRMED
+                        && article.getDividendUpdateElapsedDay() == null
+                        && article.getFirstPriceAppliedElapsedDay() != null)
+                .toList();
+        if (confirmed.isEmpty()) return RealizedMoves.EMPTY;
+
+        Map<String, Double> stockMoves = new HashMap<>();
+        Map<String, Double> industryMoves = new HashMap<>();
+        List<Integer> priceDays = confirmed.stream()
+                .filter(article -> article.getCategory() != StockNewsCategory.MARKET)
+                .map(StockNewsArticle::getFirstPriceAppliedElapsedDay)
+                .distinct().toList();
+        if (priceHistoryRepository != null && !priceDays.isEmpty()) {
+            Map<String, String> industryByStock = stockCatalog == null ? Map.of()
+                    : stockCatalog.all().stream().collect(Collectors.toMap(StockSpec::key, StockSpec::industry, (a, b) -> a));
+            Map<String, double[]> industrySumCount = new HashMap<>();
+            for (StockPriceHistory candle : priceHistoryRepository
+                    .findByPlayerAndElapsedDaysInOrderByElapsedDaysDescIdDesc(player, priceDays)) {
+                if (candle.getOpenPrice() <= 0) continue;
+                double pct = (candle.getClosePrice() - candle.getOpenPrice()) * 100.0 / candle.getOpenPrice();
+                String key = candle.getStockKey() + ":" + candle.getElapsedDays();
+                if (stockMoves.putIfAbsent(key, pct) == null) {
+                    String industry = industryByStock.get(candle.getStockKey());
+                    if (industry != null) {
+                        double[] acc = industrySumCount.computeIfAbsent(industry + ":" + candle.getElapsedDays(),
+                                unused -> new double[2]);
+                        acc[0] += pct;
+                        acc[1] += 1;
+                    }
+                }
+            }
+            industrySumCount.forEach((k, acc) -> {
+                if (acc[1] > 0) industryMoves.put(k, acc[0] / acc[1]);
+            });
+        }
+
+        Map<Integer, Double> marketMoves = new HashMap<>();
+        List<Integer> marketDays = confirmed.stream()
+                .filter(article -> article.getCategory() == StockNewsCategory.MARKET)
+                .map(StockNewsArticle::getFirstPriceAppliedElapsedDay)
+                .distinct().toList();
+        if (marketIndexHistoryRepository != null && !marketDays.isEmpty()) {
+            int minDay = marketDays.stream().mapToInt(Integer::intValue).min().orElse(0);
+            int maxDay = marketDays.stream().mapToInt(Integer::intValue).max().orElse(0);
+            for (StockMarketIndexHistory index : marketIndexHistoryRepository
+                    .findByPlayerAndElapsedDaysBetweenOrderByElapsedDaysAscIdAsc(player, minDay, maxDay)) {
+                marketMoves.put(index.getElapsedDays(), index.getChangeBasisPoints() / 100.0);
+            }
+        }
+        return new RealizedMoves(stockMoves, industryMoves, marketMoves);
+    }
+
+    private record RealizedMoves(Map<String, Double> stockMoves, Map<String, Double> industryMoves,
+                                 Map<Integer, Double> marketMoves) {
+        private static final RealizedMoves EMPTY = new RealizedMoves(Map.of(), Map.of(), Map.of());
+
+        private String suffix(StockNewsArticle article, int appliedDay) {
+            return switch (article.getCategory()) {
+                case MARKET -> {
+                    Double move = marketMoves.get(appliedDay);
+                    yield move == null ? "" : String.format(Locale.ROOT, " · 종합지수 %+.1f%%", move);
+                }
+                case INDUSTRY -> {
+                    Double move = article.getIndustry() == null ? null
+                            : industryMoves.get(article.getIndustry() + ":" + appliedDay);
+                    yield move == null ? "" : String.format(Locale.ROOT, " · 업종 평균 %+.1f%%", move);
+                }
+                case COMPANY, IPO -> {
+                    Double move = article.getStockKey() == null ? null
+                            : stockMoves.get(article.getStockKey() + ":" + appliedDay);
+                    yield move == null ? "" : String.format(Locale.ROOT, " · 실제 %+.1f%%", move);
+                }
+            };
+        }
     }
 
     private String industryCostText(StockNewsArticle article) {
@@ -127,9 +241,10 @@ public class StockNewsFeedService {
         if (cost == null) {
             return article.getParentArticleId() == null ? "검토 단계 · 실제 매출원가 반영 없음" : "시행하지 않음 · 매출원가 변동 없음";
         }
-        return String.format(Locale.ROOT, "%d년 %d분기 NPC 상장기업 %s %+.2f%%p · 해당 분기만 적용",
-                FiscalQuarter.fiscalYear(period), FiscalQuarter.quarter(period),
-                article.isIndustryOperatingCost() ? "영업비용률" : "매출원가율", cost / 100.0);
+        String label = article.isIndustryOperatingCost() ? "영업비용률" : "매출원가율";
+        String effect = cost > 0 ? "비용 증가" : "비용 감소";
+        return String.format(Locale.ROOT, "%d년 %d분기 상장기업 %s %+.2f%%p(%s) · 해당 분기만 적용",
+                FiscalQuarter.fiscalYear(period), FiscalQuarter.quarter(period), label, cost / 100.0, effect);
     }
 
     private String marketFinancialText(StockNewsArticle article) {
@@ -150,7 +265,7 @@ public class StockNewsFeedService {
         if (effect == null && outcome != null) effect = outcome.financialEffect();
         if (effect == null) {
             if (article.getCertainty() != StockNewsCertainty.CONFIRMED || article.getFinancialImpactBasisPoints() == 0) return "";
-            String scope = article.getCategory() == StockNewsCategory.INDUSTRY ? "해당 업종 NPC 기업 " : "";
+            String scope = article.getCategory() == StockNewsCategory.INDUSTRY ? "해당 업종 상장사 " : "";
             return String.format(Locale.ROOT, "%s기본 효과: 다음 결산 매출 성장률 %+.2f%%p",
                     scope, article.getFinancialImpactBasisPoints() / 100.0);
         }
@@ -172,7 +287,8 @@ public class StockNewsFeedService {
                     effect.revenueImpactBasisPoints() / 100.0));
         }
         if (effect.operatingExpenseImpactBasisPoints() != 0) {
-            text.add(String.format(Locale.ROOT, "영업비용률 %+.2f%%p", effect.operatingExpenseImpactBasisPoints() / 100.0));
+            int op = effect.operatingExpenseImpactBasisPoints();
+            text.add(String.format(Locale.ROOT, "영업비용률 %+.2f%%p(%s)", op / 100.0, op > 0 ? "비용 증가" : "비용 감소"));
         }
         var cash = article.getAppliedCompanyCashChange();
         if (cash == null) return "기본 효과: " + String.join(" · ", text);

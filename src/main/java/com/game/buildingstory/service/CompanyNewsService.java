@@ -22,6 +22,8 @@ import java.util.Optional;
 /** 실제 월간 운영 결과를 공개 기업뉴스로 변환하고 읽음 상태를 관리한다. */
 @Service
 public class CompanyNewsService {
+    private static final String GUIDANCE_PREFIX = " · 목표";
+
     private final PlayerRepository playerRepository;
     private final PlayerCompanyRepository companyRepository;
     private final CompanyNewsArticleRepository newsRepository;
@@ -130,7 +132,8 @@ public class CompanyNewsService {
                     company,
                     "incident-" + incident.getId(),
                     CompanyNewsCategory.INCIDENT,
-                    incident.getSeverity().getDisplayName() + " " + incidentTitle(incident) + " 발생",
+                    company.getCompanyName() + ", " + incident.getSeverity().getDisplayName() + " "
+                            + incidentTitle(incident) + " 발생",
                     "회사 운영 과정에서 " + incidentTitle(incident) + "가 확인됐다. "
                             + "대응이 끝날 때까지 고객 계약과 서비스 처리능력에 영향을 줄 수 있다.",
                     "기업 운영실",
@@ -141,10 +144,7 @@ public class CompanyNewsService {
                     true
             ));
         }
-        quarterlyReport.ifPresent(report -> {
-            recordQuarterlyPerformance(company, report);
-            recordEarningsGuidanceResult(company, report);
-        });
+        quarterlyReport.ifPresent(report -> recordQuarterlyPerformance(company, report));
         recordRandomFieldEvent(company);
     }
 
@@ -184,59 +184,48 @@ public class CompanyNewsService {
         );
     }
 
-    /** 상장 기업 분기 결산 시 어닝콜 가이던스 대비 실적(서프라이즈/부합/쇼크)을 판정·공시한다. */
-    @Transactional
-    public void recordEarningsGuidanceResult(PlayerCompany company, CompanyQuarterlyReport report) {
+    /** 상장 기업이 어닝콜에서 내건 영업이익 목표를 지켰는지 판정한다. 비교할 분기가 없거나 비상장이면 없다. */
+    private Optional<GuidanceResult> guidanceResult(PlayerCompany company, CompanyQuarterlyReport report) {
         boolean listed = listingRepository != null && listingRepository.findByCompany(company)
                 .map(listing -> listing.getStatus() == CompanyListingStatus.LISTED)
                 .orElse(false);
-        if (!listed) {
-            return;
-        }
-        String eventKey = "earnings-call-q" + report.getQuarterSequence();
-        if (newsRepository.findByCompanyAndEventKey(company, eventKey).isPresent()) {
-            return;
+        if (!listed || company.isOperationsSuspended()) {
+            return Optional.empty();
         }
         List<CompanyQuarterlyReport> reports = quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company);
         if (reports.size() < 2) {
-            return;
+            return Optional.empty();
         }
         CompanyQuarterlyReport previous = reports.get(1);
-        long prevProfit = Math.max(1L, Math.abs(previous.getOperatingProfit()));
+        long previousProfit = Math.max(1L, Math.abs(previous.getOperatingProfit()));
         String guidance = company.getEarningsGuidance();
-        double targetRate = switch (guidance) {
-            case "CONSERVATIVE" -> 0.0;
-            case "AGGRESSIVE" -> 0.15;
-            default -> 0.05;
+        int targetPercent = switch (guidance) {
+            case "CONSERVATIVE" -> 0;
+            case "AGGRESSIVE" -> 15;
+            default -> 5;
         };
-        long targetProfit = previous.getOperatingProfit() + Math.round(prevProfit * targetRate);
+        long target = previous.getOperatingProfit() + previousProfit * targetPercent / 100;
         long actual = report.getOperatingProfit();
-        int month = company.getMarketMonthsProcessed();
-        if (actual >= targetProfit && actual > 0) {
+        String goal = " 회사가 내건 목표는 영업이익 " + (targetPercent == 0 ? "유지" : targetPercent + "% 증가") + "였다.";
+        if (actual >= target && actual > 0) {
             boolean aggressive = "AGGRESSIVE".equals(guidance);
             double brandGain = aggressive ? 5.0 : 3.5;
-            int bp = aggressive ? 280 : 180;
             company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, brandGain, 4.0);
-            create(company, eventKey, CompanyNewsCategory.PERFORMANCE,
-                    "[어닝 서프라이즈] " + company.getCompanyName() + " Q" + report.getQuarterSequence() + " 가이던스 상회",
-                    "발표한 어닝콜 가이던스를 웃도는 영업이익을 달성해 시장 신뢰가 크게 높아졌습니다. (브랜드 +" + brandGain + " · 마케팅 +4.0)",
-                    "IR 어닝콜", month, StockNewsDirection.POSITIVE, bp, 2, true);
-        } else if (actual < targetProfit - Math.round(prevProfit * 0.15)) {
-            company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, -2.5, -3.0);
-            create(company, eventKey, CompanyNewsCategory.PERFORMANCE,
-                    "[어닝 쇼크] " + company.getCompanyName() + " Q" + report.getQuarterSequence() + " 가이던스 하회",
-                    "분기 영업이익이 제시한 가이던스에 크게 못 미치며 투자 심리가 위축됐습니다. (브랜드 -2.5 · 마케팅 -3.0)",
-                    "IR 어닝콜", month, StockNewsDirection.NEGATIVE, -220, 2, true);
-        } else {
-            company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, 1.0, 0.0);
-            create(company, eventKey, CompanyNewsCategory.PERFORMANCE,
-                    "[어닝 부합] " + company.getCompanyName() + " Q" + report.getQuarterSequence() + " 시장 전망 부합",
-                    "분기 실적이 회사가 제시한 가이던스 범위 내에 안정적으로 안착했습니다. (브랜드 +1.0)",
-                    "IR 어닝콜", month, StockNewsDirection.POSITIVE, 40, 1, true);
+            return Optional.of(new GuidanceResult(GUIDANCE_PREFIX + " 달성",
+                    goal + " (브랜드 +" + brandGain + " · 마케팅 +4.0)", aggressive ? 280 : 180));
         }
+        if (actual < target - previousProfit * 15 / 100) {
+            company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, -2.5, -3.0);
+            return Optional.of(new GuidanceResult(GUIDANCE_PREFIX + " 크게 미달", goal + " (브랜드 -2.5 · 마케팅 -3.0)", -220));
+        }
+        company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, 1.0, 0.0);
+        return Optional.of(new GuidanceResult(GUIDANCE_PREFIX + "에 근접", goal + " (브랜드 +1.0)", 40));
     }
 
-    /** 외부 투자 유치·경쟁사 스위칭 등 일반 기업 이벤트 공시. */
+    private record GuidanceResult(String titleSuffix, String text, int priceBasisPoints) {
+    }
+
+    /** 주가 영향이 0인 소식은 회사 화면에만 남긴다. */
     @Transactional
     public void recordCustomCompanyNews(
             PlayerCompany company,
@@ -249,7 +238,7 @@ public class CompanyNewsService {
             int priceBasisPoints
     ) {
         create(company, eventKey, category, headline, body, source,
-                Math.max(1, company.getMarketMonthsProcessed()), direction, priceBasisPoints, 1, true);
+                Math.max(1, company.getMarketMonthsProcessed()), direction, priceBasisPoints, 1, priceBasisPoints != 0);
     }
 
     private FieldEventSpec selectStrategyAwareFieldEvent(PlayerCompany company, int month) {
@@ -511,21 +500,29 @@ public class CompanyNewsService {
             int month,
             boolean publishToStockMarket
     ) {
+        String eventKey = "performance-" + report.getQuarterSequence();
+        if (newsRepository.findByCompanyAndEventKey(company, eventKey).isPresent()) {
+            return;
+        }
+        Optional<GuidanceResult> guidance = publishToStockMarket ? guidanceResult(company, report) : Optional.empty();
+        int priceBasisPoints = guidance.map(GuidanceResult::priceBasisPoints).orElse(0);
         create(
                 company,
-                "performance-" + report.getQuarterSequence(),
+                eventKey,
                 CompanyNewsCategory.PERFORMANCE,
                 company.getCompanyName() + " "
-                        + FiscalQuarter.periodText(report, company.getPlayer()) + " 실적 확정",
+                        + FiscalQuarter.periodText(report, company.getPlayer()) + " 실적 확정"
+                        + guidance.map(GuidanceResult::titleSuffix).orElse(""),
                 "분기 매출 " + moneyText.format(report.getRevenue()) + ", 영업이익 "
                         + moneyText.format(report.getOperatingProfit()) + ", 순이익 "
                         + moneyText.format(report.getNetIncome())
-                        + "으로 집계됐다. 수치는 실제 월 정산 3건을 합산한 확정 실적이다.",
+                        + "으로 집계됐다." + guidance.map(GuidanceResult::text).orElse(""),
                 "회사 공시",
                 month,
-                StockNewsDirection.NEUTRAL,
-                0,
-                0,
+                priceBasisPoints > 0 ? StockNewsDirection.POSITIVE
+                        : priceBasisPoints < 0 ? StockNewsDirection.NEGATIVE : StockNewsDirection.NEUTRAL,
+                priceBasisPoints,
+                priceBasisPoints == 0 ? 0 : 1,
                 publishToStockMarket
         );
     }
@@ -545,9 +542,11 @@ public class CompanyNewsService {
             return;
         }
         CompanyNewsArticle article = performance.get();
+        int suffix = article.getTitle() == null ? -1 : article.getTitle().indexOf(GUIDANCE_PREFIX);
         article.revisePublication(
                 company.getCompanyName() + " "
-                        + FiscalQuarter.periodText(report, company.getPlayer()) + " 실적 확정",
+                        + FiscalQuarter.periodText(report, company.getPlayer()) + " 실적 확정"
+                        + (suffix < 0 ? "" : article.getTitle().substring(suffix)),
                 article.getBody(),
                 report.getQuarterSequence() * 3,
                 performanceElapsedDay(company, report)

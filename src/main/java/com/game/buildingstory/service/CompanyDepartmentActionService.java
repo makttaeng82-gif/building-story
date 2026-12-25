@@ -1213,7 +1213,7 @@ public class CompanyDepartmentActionService {
             newsService.recordCustomCompanyNews(
                     company, "agm-y" + fiscalYear, CompanyNewsCategory.FINANCE,
                     "[주주총회 부결] " + company.getCompanyName() + " 제" + fiscalYear + "기 안건 찬성률 " + finalApproval + "% 미달",
-                    "주주 설득에 실패해 정기 주주총회 안건이 부결됐습니다. (브랜드 -3.0 · 주가 약세)",
+                    "주주 설득에 실패해 정기 주주총회 안건이 부결됐습니다. (브랜드 -3.0)",
                     "주주총회 공시", StockNewsDirection.NEGATIVE, -140
             );
             companyRepository.save(company);
@@ -1256,7 +1256,7 @@ public class CompanyDepartmentActionService {
                 company, "agm-y" + fiscalYear, CompanyNewsCategory.FINANCE,
                 "[주주총회 " + verdict + "] " + company.getCompanyName() + " 제" + fiscalYear + "기 '" + mandateTitle + "' 채택",
                 "대표이사의 3라운드 질의응답 끝에 찬성률 " + finalApproval + "%로 '" + mandateTitle + "' 운영 방향성이 공식 채택됐습니다."
-                        + (landslide ? " 압도적 지지로 추가 브랜드 +2.5 · 주가 호재가 반영됩니다." : ""),
+                        + (landslide ? " 압도적 지지를 받았습니다. (브랜드 +2.5)" : ""),
                 "주주총회 공시", StockNewsDirection.POSITIVE, bp
         );
         companyRepository.save(company);
@@ -1723,8 +1723,8 @@ public class CompanyDepartmentActionService {
                 company.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, brdGain, mktGain);
                 headline = "[CEO 인터뷰] " + company.getCompanyName() + " 대표 \"시장의 기준은 우리가 만든다\" 정면 반박";
                 summary = prBoost
-                        ? "정면 반박 · 85+ 화제성 집중 공시 (+" + bps + "bp)"
-                        : String.format("정면 반박 · 마케팅 +%.1f · 브랜드 +%.1f · +%dbp", mktGain, brdGain, bps);
+                        ? "정면 반박 · 화제성 집중"
+                        : String.format("정면 반박 · 마케팅 +%.1f · 브랜드 +%.1f", mktGain, brdGain);
                 body = "공격적인 자신감 표명으로 업계 화제성이 상승했습니다. (" + summary + ")";
                 dir = StockNewsDirection.POSITIVE;
             }
@@ -1736,8 +1736,8 @@ public class CompanyDepartmentActionService {
                 company.applyDilemmaOutcome(0, stabGain, 0, 0, 0, 0, brdGain, 0.0);
                 headline = "[CEO 인터뷰] " + company.getCompanyName() + " \"과열 경쟁 대신 품질과 신뢰로 답하겠다\"";
                 summary = prBoost
-                        ? "품격 있는 응수 · 85+ 신뢰 공시 강화 (+" + bps + "bp)"
-                        : String.format("품격 있는 응수 · 브랜드 +%.1f · 안정성 +%d · +%dbp", brdGain, stabGain, bps);
+                        ? "품격 있는 응수 · 신뢰 강화"
+                        : String.format("품격 있는 응수 · 브랜드 +%.1f · 안정성 +%d", brdGain, stabGain);
                 body = "차분하고 품격 있는 대응이 고객사와 투자자들의 호평을 얻었습니다. (" + summary + ")";
                 dir = StockNewsDirection.POSITIVE;
             }
@@ -1746,7 +1746,7 @@ public class CompanyDepartmentActionService {
                 bps = 60;
                 company.applyDilemmaOutcome(2, 0, 0, 0, 0, 0, 0.0, mktGain);
                 headline = "[CEO 인터뷰] " + company.getCompanyName() + " 차세대 핵심 기술 로드맵 깜짝 공개";
-                summary = String.format("차세대 로드맵 공개 · 벤치마크 +2 · 마케팅 +%.1f · +%dbp", mktGain, bps);
+                summary = String.format("차세대 로드맵 공개 · 벤치마크 +2 · 마케팅 +%.1f", mktGain);
                 body = "신기술 예고에 개발 커뮤니티와 시장의 기대감이 높아졌습니다. (" + summary + ")";
                 dir = StockNewsDirection.POSITIVE;
             }

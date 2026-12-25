@@ -31,6 +31,7 @@ import java.util.function.LongFunction;
 public class StockFinancialDataService {
     private static final int PLAYER_COMPANY_FAIR_VALUE_BAND_BASIS_POINTS = 2_200;
     private static final int MAX_QUARTER_IMPACT_BASIS_POINTS = 1_500;
+    private static final double VALUE_CHANGE_ON_REPORT = 0.5;
 
     private final ListedCompanyFinancialService npcFinancialService;
     private final ListedCompanyValuationService npcValuationService;
@@ -83,14 +84,19 @@ public class StockFinancialDataService {
         CompanyListing listing = listingRepository.findByCompany(company).orElseThrow();
         List<CompanyQuarterlyReport> reports = quarterlyReportRepository
                 .findByCompanyOrderByQuarterSequenceDesc(company);
-        int impact = 0;
-        if (!reports.isEmpty() && listing.markQuarterPriced(reports.get(0).getQuarterSequence())) {
-            impact = playerEarningsSurpriseBasisPoints(reports);
-        }
         CompanyValuationSnapshot valuation = valuationRepository
                 .findFirstByCompanyOrderByQuarterSequenceDesc(company).orElse(null);
         long fairValue = playerCompanyValue(valuation, listing)
                 / Math.max(1, company.getIssuedShares());
+        int impact = 0;
+        boolean newQuarter = !reports.isEmpty() && listing.markQuarterPriced(reports.get(0).getQuarterSequence());
+        if (newQuarter) {
+            impact = playerEarningsSurpriseBasisPoints(reports)
+                    + valueChangeImpact(listing.getLastPricedFairValue(), fairValue);
+        }
+        if (newQuarter || listing.getLastPricedFairValue() == 0) {
+            listing.recordPricedFairValue(fairValue);
+        }
         return new PriceSignal(fairValue, impact);
     }
 
@@ -225,7 +231,7 @@ public class StockFinancialDataService {
     ) {
         int index = reports.indexOf(report);
         int change = index >= 0 && index + 1 < reports.size()
-                ? relativeChangeBasisPoints(report.getOperatingProfit(), reports.get(index + 1).getOperatingProfit())
+                ? changeBasisPoints(report.getOperatingProfit(), reports.get(index + 1).getOperatingProfit())
                 : 0;
         return new StockFinancialSnapshot.Quarter(
                 playerPeriodText(report, reports, player), report.getRevenue(), report.getOperatingProfit(), report.getNetIncome(),
@@ -254,6 +260,16 @@ public class StockFinancialDataService {
                 quarter.performanceBasisPoints(), publishedDay, dividendDay, quarter.dividendPerShare(), null, 0, null, 0);
     }
 
+    /** 새 분기에 주당 기업가치가 바뀐 폭의 절반은 발표한 봉에 바로 움직인다. 나머지는 적정가로 다가가며 따라간다. */
+    private static int valueChangeImpact(long previousFairValue, long fairValue) {
+        if (previousFairValue <= 0 || fairValue <= 0) {
+            return 0;
+        }
+        double changePercent = Math.log(fairValue / (double) previousFairValue) * 100;
+        return (int) Math.round(changePercent * VALUE_CHANGE_ON_REPORT
+                / StockPriceModel.PRODUCTION_PARAMETERS.earningsGapMultiplier());
+    }
+
     private int playerEarningsSurpriseBasisPoints(List<CompanyQuarterlyReport> reports) {
         if (reports.size() < 2) {
             return 0;
@@ -277,16 +293,19 @@ public class StockFinancialDataService {
         ));
     }
 
+    /** 주가에 반영할 때만 한 분기의 변화 폭을 제한한다. 화면에는 실제 변화를 보여준다. */
     private int relativeChangeBasisPoints(long current, long previous) {
+        return Math.clamp(changeBasisPoints(current, previous), -MAX_QUARTER_IMPACT_BASIS_POINTS, MAX_QUARTER_IMPACT_BASIS_POINTS);
+    }
+
+    private int changeBasisPoints(long current, long previous) {
         if (previous == 0) {
             return current > 0 ? 1_000 : current < 0 ? -1_000 : 0;
         }
-        long basisPoints = BigInteger.valueOf(current - previous)
+        return Math.clamp(BigInteger.valueOf(current - previous)
                 .multiply(BigInteger.valueOf(10_000))
                 .divide(BigInteger.valueOf(Math.abs(previous)))
-                .longValue();
-        return (int) Math.max(-MAX_QUARTER_IMPACT_BASIS_POINTS,
-                Math.min(MAX_QUARTER_IMPACT_BASIS_POINTS, basisPoints));
+                .longValue(), -Integer.MAX_VALUE, Integer.MAX_VALUE);
     }
 
     private String npcPeriodText(ListedCompanyQuarterlyReport report) {
@@ -303,7 +322,7 @@ public class StockFinancialDataService {
         int currentMonthIndex = (player.getYear() - 1) * 12 + player.getMonth() - 1;
         CompanyQuarterlyReport latest = reports.getFirst();
         if (latest.getEndingPeriodIndex() <= currentMonthIndex) {
-            return GameCalendar.quarterTextFromMonthIndex(report.getEndingPeriodIndex()) + " 확정";
+            return GameCalendar.quarterTextFromMonthIndex(report.getEndingPeriodIndex() - 1) + " 확정";
         }
 
         // 초기 테스트 데이터처럼 미래 월 인덱스를 가진 보고서는 최신 발행 분기를 기준으로 역산한다.
@@ -312,7 +331,7 @@ public class StockFinancialDataService {
                         + GameCalendar.month(latest.getPublishedElapsedDay()) - 1
                 : currentMonthIndex;
         int quarterGap = Math.max(0, latest.getQuarterSequence() - report.getQuarterSequence());
-        return GameCalendar.quarterTextFromMonthIndex(latestMonthIndex - quarterGap * 3) + " 확정";
+        return GameCalendar.quarterTextFromMonthIndex(latestMonthIndex - 1 - quarterGap * 3) + " 확정";
     }
 
     private long outstandingDebt(PlayerCompany company) {

@@ -213,11 +213,11 @@ public class AchievementBook {
                 new Entry("stock-dividend-100m", "배당의 결실", "증권계좌 주식 배당 누적 1억원 수령",
                         totalDividends >= 100_000_000L),
                 new Entry("stock-dividend-1b", "배당으로 쌓은 자산", "증권계좌 주식 배당 누적 10억원 수령", totalDividends >= 1_000_000_000L),
-                new Entry("stock-ipo-first", "첫 공모주", "NPC 기업 공모주 첫 배정", subscriptions != null),
-                new Entry("stock-ipo-3", "세 번의 상장 첫날", "서로 다른 NPC 기업 3곳의 공모주 배정", allottedStocks, 3),
-                new Entry("stock-ipo-5", "새 얼굴을 알아보다", "서로 다른 NPC 기업 5곳의 공모주 배정",
+                new Entry("stock-ipo-first", "첫 공모주", "상장사 공모주 첫 배정", subscriptions != null),
+                new Entry("stock-ipo-3", "세 번의 상장 첫날", "서로 다른 상장사 3곳의 공모주 배정", allottedStocks, 3),
+                new Entry("stock-ipo-5", "새 얼굴을 알아보다", "서로 다른 상장사 5곳의 공모주 배정",
                         allottedStocks, 5),
-                new Entry("stock-ipo-10", "공모주 기록장", "서로 다른 NPC 기업 10곳의 공모주 배정", allottedStocks, 10)));
+                new Entry("stock-ipo-10", "공모주 기록장", "서로 다른 상장사 10곳의 공모주 배정", allottedStocks, 10)));
     }
 
     private AchievementTradeStats trade(List<AchievementTradeStats> stats, String kind) {

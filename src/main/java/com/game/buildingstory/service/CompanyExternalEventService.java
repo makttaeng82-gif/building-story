@@ -22,6 +22,7 @@ import java.util.List;
  */
 @Service
 public class CompanyExternalEventService {
+    static final String IMPACT_LABEL = " 경영 영향: ";
     private static final int MONTHLY_EVENT_CHANCE = 65;
     private static final int MAXIMUM_ACTIVE_EVENTS = 2;
 
@@ -236,7 +237,7 @@ public class CompanyExternalEventService {
                 newsCategory(spec.category()),
                 titleVariant(spec.title(), variant),
                 leads[variant] + spec.body() + outlooks[variant]
-                        + " 경영 영향: " + analyzedImpactText(company, spec.key()),
+                        + IMPACT_LABEL + analyzedImpactText(company, spec.key()),
                 source(spec.category()),
                 event.getStartMarketMonth()
         ));

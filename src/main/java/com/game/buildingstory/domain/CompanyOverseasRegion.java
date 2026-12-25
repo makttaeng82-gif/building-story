@@ -203,7 +203,7 @@ public enum CompanyOverseasRegion {
     /** 거점별 누적 최종 효과 요약 (Lv.2 / Lv.3). */
     public String levelEffectSummary(int level) {
         if (level <= 1) {
-            return "경쟁력 +" + compBonusPct + "% · 성장률 +" + growthBonusPct + "% (영구) · 상장 공시 +120bp";
+            return "경쟁력 +" + compBonusPct + "% · 성장률 +" + growthBonusPct + "% (영구) · 상장 뒤 주가 +1.2%";
         }
         return switch (this) {
             case TOKYO -> level == 2
@@ -217,7 +217,7 @@ public enum CompanyOverseasRegion {
                     : "Lv.1 효과 + 신규 채권 금리 -0.8%p · 분기 법인세율 -2%p";
             case SINGAPORE -> level == 2
                     ? "Lv.1 효과 + 클라우드 -1.5% · 전략재무 해외부담 -25%"
-                    : "Lv.1 효과 + 클라우드 -3.0% (합산 상한 11%) · 해외부담 -50% · B2B 계약 +1";
+                    : "Lv.1 효과 + 클라우드 -3.0%, 합산 상한 11% · 해외부담 -50% · B2B 계약 +1";
         };
     }
 }

@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [주식 개편 점검 결과 수정](stock-audit-fixes.md)
 - [주식 3단계: 자세한 기사와 단서](stock-clues-3.md)
 - [주식 2단계: 회사의 경영 결정](stock-decisions-2.md)
 - [주식 1단계: 기사에서 답 지우기와 새 움직임](stock-liveliness-1.md)

@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Random;
 
-/** 수주·운영위험·오너리스크 사건을 3단계 기사로 만든다. */
+/** 수주·운영위험은 3단계, 오너리스크는 2단계 기사로 만든다. */
 @Component
 public class CompanyEventChainCatalog {
     static final String KEY_MARK = "-chain-";
@@ -16,21 +16,27 @@ public class CompanyEventChainCatalog {
     private static final StockCompanyFinancialEffect OWNER_EFFECT = new StockCompanyFinancialEffect(-180, 90, -120, 0);
 
     public enum ChainType {
-        CONTRACT("수주", 60),
-        OPERATIONS("운영위험", 55),
-        OWNER("오너리스크", 60);
+        CONTRACT("수주", 60, 3),
+        OPERATIONS("운영위험", 55, 3),
+        OWNER("오너리스크", 60, 2);
 
         private final String label;
         private final int confirmationChancePercent;
+        private final int finalStage;
 
-        ChainType(String label, int confirmationChancePercent) {
+        ChainType(String label, int confirmationChancePercent, int finalStage) {
             this.label = label;
             this.confirmationChancePercent = confirmationChancePercent;
+            this.finalStage = finalStage;
         }
 
         /** 첫 보도가 사실로 확인될 확률. */
         public int confirmationChancePercent() {
             return confirmationChancePercent;
+        }
+
+        public int finalStage() {
+            return finalStage;
         }
 
         public String label() {
@@ -101,17 +107,10 @@ public class CompanyEventChainCatalog {
                 case 1 -> new Stage("오너 관련 의혹", "오너와 관련된 의혹이 제기됐다.",
                         "회사는 확인 중이며 사실관계를 파악하고 있다고 밝혔다.",
                         StockNewsDirection.NEGATIVE, StockNewsCertainty.OUTLOOK, -STAGE_BASIS_POINTS, 5, OWNER_EFFECT);
-                case 2 -> new Stage("의혹 확인", "제기된 의혹이 확인됐다고 공시했다.",
+                default -> new Stage("의혹 확인", "제기된 의혹이 확인됐다고 공시했다.",
                         "회사는 재발 방지 대책을 마련하겠다고 밝혔다.",
-                        StockNewsDirection.NEGATIVE, StockNewsCertainty.CONFIRMED, -STAGE_BASIS_POINTS, 10,
+                        StockNewsDirection.NEGATIVE, StockNewsCertainty.CONFIRMED, -STAGE_BASIS_POINTS, 0,
                         OWNER_EFFECT);
-                default -> positive
-                        ? new Stage("해명 자료 공개", "의혹과 관련한 해명 자료를 공개했다.",
-                        "의혹을 제기한 쪽은 아직 답하지 않았다.", StockNewsDirection.POSITIVE,
-                        StockNewsCertainty.CONFIRMED, 80, 5, NONE)
-                        : new Stage("소송 확대", "관련 소송이 확대되고 있다는 보도가 나왔다.",
-                        "회사는 법적 대응을 준비하고 있다고 밝혔다.", StockNewsDirection.NEGATIVE,
-                        StockNewsCertainty.CONFIRMED, -80, 5, NONE);
             };
         };
     }

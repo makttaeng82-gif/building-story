@@ -3,7 +3,7 @@
 <body>
 <header class="stock-detail-head" th:fragment="quoteHead(quote, stock)">
     <div class="stock-company-identity">
-        <span th:text="${stock.industry()} + ' · 현재 변동성 ' + ${stock.currentVolatilityLabel()} + ' · β ' + ${stock.betaText()}">업종 · 현재 변동성 보통 · β 1.00</span>
+        <span th:text="${stock.industry()} + ' · 현재 변동성 ' + ${stock.currentVolatilityLabel()} + ' · 시장 민감도 ' + ${#numbers.formatDecimal(stock.beta(), 1, 1)} + '배'">업종 · 현재 변동성 보통 · 시장 민감도 1.0배</span>
         <span class="stock-volatility-reason" th:if="${!stock.volatilityReason().isEmpty()}"
               th:text="' · ' + ${stock.volatilityReason()}">반영 요인</span>
         <div class="stock-detail-company-title">
@@ -37,7 +37,7 @@
                 <button type="button" data-chart-toggle="fair" aria-pressed="false">적정가치</button>
                 <button type="button" data-chart-toggle="index" aria-pressed="false">시장 비교</button>
                 <button type="button" data-chart-toggle="average" aria-pressed="false">이동평균</button>
-                <button type="button" class="stock-chart-overlay-fit" data-chart-overlay-fit aria-pressed="false"
+                <button type="button" class="stock-chart-overlay-fit" data-chart-overlay-fit aria-pressed="false" hidden
                         title="시장 비교선과 이동평균선 전체에 가격축 맞추기">보조선 전체</button>
             </div>
             <div class="stock-period-tabs" aria-label="차트 기간">
@@ -143,7 +143,8 @@
                 <div><dt>저가</dt><dd data-chart-low>0원</dd></div>
                 <div><dt>종가</dt><dd data-chart-close>0원</dd></div>
             </dl>
-            <p data-chart-factors>시장 0% · 업종 0% · 실적 0% · 가치 0% · 기타 0%</p>
+            <button type="button" class="chart-factors-toggle" data-chart-factors aria-expanded="false">시장 0% · 업종 0% · 실적 0% · 적정가 회귀 0% · 고유 변동 0%</button>
+            <p class="chart-factors-note" data-chart-factors-note hidden>적정가 회귀는 실적 기준 적정가로 끌리는 힘, 고유 변동은 회사 기세와 일시적 흔들림입니다.</p>
             <button type="button" data-chart-news-open hidden>대표 기사 보기</button>
         </div>
     </div>

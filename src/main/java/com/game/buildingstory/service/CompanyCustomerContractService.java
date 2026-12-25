@@ -44,6 +44,7 @@ public class CompanyCustomerContractService {
     private final CompanyHeadquartersService headquartersService;
     private final CompanyClientService clientService;
     private final CompanyMajorWorkUsageService majorWorkUsageService;
+    private final CompanyDisclosureService disclosureService;
 
     public CompanyCustomerContractService(
             PlayerRepository playerRepository,
@@ -57,7 +58,8 @@ public class CompanyCustomerContractService {
             CompanyExternalEventService externalEventService,
             CompanyHeadquartersService headquartersService,
             CompanyClientService clientService,
-            CompanyMajorWorkUsageService majorWorkUsageService
+            CompanyMajorWorkUsageService majorWorkUsageService,
+            CompanyDisclosureService disclosureService
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -71,6 +73,7 @@ public class CompanyCustomerContractService {
         this.headquartersService = headquartersService;
         this.clientService = clientService;
         this.majorWorkUsageService = majorWorkUsageService;
+        this.disclosureService = disclosureService;
     }
 
     @Transactional
@@ -146,6 +149,7 @@ public class CompanyCustomerContractService {
         workforceService.reserveMajorWork(company, CompanyDepartmentType.AI_DEVELOPMENT, developmentWork);
         workforceService.reserveMajorWork(company, CompanyDepartmentType.SERVICE_OPERATIONS, operationsWork);
         contract.accept(developmentWork, operationsWork);
+        disclosureService.contractWon(company, contract);
         return String.format("%s %s 수주 · 제품 조건 합의 · 월 이용료 %,d원 · 구축비 %,d원 · 구축 예상 %d개월",
                 contract.getClientName(), contract.getContractType().getDisplayName(),
                 contract.getMonthlyFee(), contract.getConstructionFee(), expectedMonths);
@@ -192,6 +196,7 @@ public class CompanyCustomerContractService {
             return "갱신 대기 계약이 아님";
         }
         contract.declineRenewal();
+        disclosureService.contractLost(company, contract, "회사가 갱신하지 않기로 했다.");
         return contract.getClientName() + " 계약 갱신 거절 · 계약 종료";
     }
 
@@ -276,6 +281,7 @@ public class CompanyCustomerContractService {
                             == CompanyCustomerContractStatus.CONTRACT_FAILURE_PAYMENT) {
                         releaseBuildWork(company, contract);
                         appendNotice(notice, contract.getClientName() + " 구축 실패 · 반환금·위약금 정산 예정");
+                        disclosureService.contractLost(company, contract, "약속한 기한 안에 구축을 끝내지 못했다.");
                     } else if (contract.getDelayMonths() > previousDelayMonths) {
                         appendNotice(notice, contract.getClientName() + " 납기 지연 "
                                 + contract.getDelayMonths() + "개월");
@@ -301,6 +307,7 @@ public class CompanyCustomerContractService {
                     contract.advanceActiveMonth(slaViolation);
                     if (contract.getStatus() == CompanyCustomerContractStatus.TERMINATION_PAYMENT) {
                         appendNotice(notice, contract.getClientName() + " SLA 2회 위반 · 중도 종료");
+                        disclosureService.contractLost(company, contract, "약속한 서비스 품질을 두 번 지키지 못했다.");
                     } else if (contract.getStatus() == CompanyCustomerContractStatus.RENEWAL_OFFERED) {
                         appendNotice(notice, contract.getClientName() + " 계약 갱신 결정 필요");
                     } else if (contract.getStatus() == CompanyCustomerContractStatus.COMPLETED) {

@@ -1293,7 +1293,7 @@ class CompanyPolishEnhancementsTests {
             return null;
         });
 
-        // 3-b) 기자 인터뷰 분기 1회(3개월 쿨다운) + 85+ 구간 스탯 미증가 및 +90bp 공시 전환 검증
+        // 3-b) 기자 인터뷰 분기 1회(3개월 쿨다운) + 85+ 구간 스탯 미증가 및 공시 전환 검증
         new TransactionTemplate(transactionManager).execute(status -> {
             PlayerCompany c = playerCompanyRepository.findByPlayer(player).orElseThrow();
             c.applyDilemmaOutcome(0, 0, 0, 0, 0, 0, 90.0 - c.getBrandScore(), 90.0 - c.getMarketingEffect());
@@ -1302,7 +1302,7 @@ class CompanyPolishEnhancementsTests {
         });
         var iv85 = companyDepartmentActionService.answerPressInterview(player.getId(), "BOLD_CHALLENGE");
         assertThat(iv85.succeeded()).isTrue();
-        assertThat(iv85.message()).contains("+90bp");
+        assertThat(iv85.message()).contains("화제성 집중").doesNotContain("bp");
         PlayerCompany afterIv85 = playerCompanyRepository.findByPlayer(player).orElseThrow();
         assertThat(afterIv85.getMarketingEffect()).isCloseTo(90.0, org.assertj.core.data.Offset.offset(0.01));
         assertThat(afterIv85.getBrandScore()).isCloseTo(90.0, org.assertj.core.data.Offset.offset(0.01));

@@ -27,7 +27,7 @@ record EconomicIndicators(int exports, int consumption, int investment) {
         var article = new StockMarketNewsDefinition.StockNewsVariant(
                 quarter + " 경기 지표 · " + summary(),
                 "전분기와 비교해 수출은 " + label(exports) + ", 소비는 " + label(consumption)
-                        + ", 설비투자는 " + label(investment) + "로 집계됐다.",
+                        + ", 설비투자는 " + NpcCompanyListingService.withJosa(label(investment), "으로", "로") + " 집계됐다.",
                 "지난 석 달을 집계한 결과다. 지금의 경기는 다음 분기 지표에서 확인된다.");
         return new StockMarketNewsDefinition("market-indicators-" + fiscalPeriodIndex, FAMILY, StockNewsDirection.NEUTRAL,
                 StockNewsCertainty.CONFIRMED, "통계당국", 0, 0, 100, List.of(article, article, article));

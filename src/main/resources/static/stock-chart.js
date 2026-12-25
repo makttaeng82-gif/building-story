@@ -9,6 +9,8 @@ const STOCK_CHART_FIT_OVERLAYS_KEY = "buildingStory.stockChartFitOverlays";
 const MIN_ZOOM_BARS = 8;
 const MAX_OVERLAY_SCALE_EXTENSION = 0.18;
 const MAX_AUTO_FIT_OVERLAY_EXTENSION = 0.40;
+let openSignalState = null;
+let factorsNoteStock = null;
 
 function includeOverlays(min, max, overlays, fitAll) {
     const values = overlays.flatMap(({ samples }) => samples.filter(Number.isFinite));
@@ -347,8 +349,8 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         fairLegend.textContent = `적정가 ${formatChartPrice(fairLow)} - ${formatChartPrice(fairHigh)}`;
         const overflowLabel = key => overlayOverflow[key] ? ` · 축 밖 ${overlayOverflow[key]}` : "";
         indexLegend.textContent = `시장 환산 ${formatPercent((marketRatio(point) - 1) * 100)} · ${marketReference.date} 기준${overflowLabel("index")}`;
-        shortLegend.textContent = `MA5${monthly ? "월" : ""} ${formatChartPrice(point.average5 || 0)}${overflowLabel("short")}`;
-        longLegend.textContent = `MA20${monthly ? "월" : ""} ${formatChartPrice(point.average20 || 0)}${overflowLabel("long")}`;
+        shortLegend.textContent = `${monthly ? "5개월" : "5봉"} 평균 ${formatChartPrice(point.average5 || 0)}${overflowLabel("short")}`;
+        longLegend.textContent = `${monthly ? "20개월" : "20봉"} 평균 ${formatChartPrice(point.average20 || 0)}${overflowLabel("long")}`;
         legend.toggleAttribute("hidden", !enabled.has("fair") && !enabled.has("index") && !showShort && !showLong);
     }
 
@@ -364,8 +366,16 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         inspector.querySelector("[data-chart-low]").textContent = point.lowText;
         inspector.querySelector("[data-chart-close]").textContent = point.closeText;
         const factors = inspector.querySelector("[data-chart-factors]");
-        factors.textContent = point.factorText;
-        factors.hidden = !point.factorText;
+        const factorsNote = inspector.querySelector("[data-chart-factors-note]");
+        const readableFactors = point.factorText
+            ? point.factorText.replace("가치 ", "적정가 회귀 ").replace("기타 ", "고유 변동 ")
+            : "";
+        factors.textContent = readableFactors;
+        factors.hidden = !readableFactors;
+        if (factorsNote && !readableFactors) {
+            factorsNote.hidden = true;
+            factors.setAttribute("aria-expanded", "false");
+        }
         const title = point.news.length === 1 ? point.news[0].title : "";
         const events = candleEventLabels(point);
         newsButton.hidden = point.news.length === 0 && !events.length;
@@ -415,8 +425,29 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             meta.className = "stock-news-detail-meta";
             const summary = document.createElement("dl");
             summary.className = "stock-news-impact";
+            for (const fact of story.facts ?? []) {
+                if (!fact.value) continue;
+                const row = document.createElement("div");
+                const dd = document.createElement("dd");
+                if (fact.links && fact.links.length) {
+                    fact.links.forEach((link) => {
+                        if (link.stockKey) {
+                            const btn = newsText("button", link.text);
+                            btn.type = "button";
+                            btn.className = "stock-news-stock-link";
+                            btn.dataset.stockJump = link.stockKey;
+                            dd.append(btn);
+                        } else {
+                            dd.append(newsText("span", link.text));
+                        }
+                    });
+                } else {
+                    dd.textContent = fact.value;
+                }
+                row.append(newsText("dt", fact.label), dd);
+                summary.append(row);
+            }
             [
-                ...(story.facts ?? []).map((fact) => [fact.label, fact.value]),
                 ["확인 상태", story.resultText],
                 ["결론 예정", story.pendingText],
                 ["주가 반영", story.priceWindowText],
@@ -855,6 +886,8 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
 
         overlays.forEach(overlay => drawOverlay(overlay, min, max));
         if (overlayFitButton) {
+            const hasOverlay = enabled.has("index") || enabled.has("average");
+            overlayFitButton.hidden = !hasOverlay;
             overlayFitButton.classList.toggle("active", fitOverlays);
             overlayFitButton.setAttribute("aria-pressed", String(fitOverlays));
             overlayFitButton.title = fitOverlays ? "캔들 중심 가격축으로 돌아가기" : "시장 비교선과 이동평균선 전체에 가격축 맞추기";
@@ -975,27 +1008,31 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const prev20 = ma(points.length - 2, 20);
             if (prev5 <= prev20 && cur5 > cur20) {
                 signals.push({
+                    key: "trend",
                     label: "골든크로스",
                     tone: "up",
-                    title: "단기(5봉) 이평선이 장기(20봉) 이평선을 상향 돌파했습니다 · 상승 추세 전환 신호"
+                    title: "최근 5봉 평균이 20봉 평균을 넘어섰습니다. 오름세가 시작될 때 나오지만 곧 뒤집히기도 합니다."
                 });
             } else if (prev5 >= prev20 && cur5 < cur20) {
                 signals.push({
+                    key: "trend",
                     label: "데드크로스",
                     tone: "down",
-                    title: "단기(5봉) 이평선이 장기(20봉) 이평선을 하향 이탈했습니다 · 하락 추세 전환 주의"
+                    title: "최근 5봉 평균이 20봉 평균 아래로 내려왔습니다. 내림세가 시작될 때 나오지만 곧 뒤집히기도 합니다."
                 });
             } else if (cur5 > cur20) {
                 signals.push({
+                    key: "trend",
                     label: "상승 추세",
                     tone: "up-soft",
-                    title: "단기 이평선이 장기 이평선 위에 있는 정배열 상승 구간입니다"
+                    title: "최근 5봉 평균이 20봉 평균보다 높습니다."
                 });
             } else if (cur5 < cur20) {
                 signals.push({
+                    key: "trend",
                     label: "하락 추세",
                     tone: "down-soft",
-                    title: "단기 이평선이 장기 이평선 아래에 있는 역배열 하락 구간입니다"
+                    title: "최근 5봉 평균이 20봉 평균보다 낮습니다."
                 });
             }
         }
@@ -1005,9 +1042,10 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         if (rsi !== null) {
             const zone = rsi <= 30 ? "과매도" : rsi >= 70 ? "과매수" : "";
             signals.push({
+                key: "rsi",
                 label: `RSI(14) ${rsi}${zone ? ` · ${zone}` : ""}`,
                 tone: zone ? "hot" : "neutral",
-                title: "와일더 방식으로 상승·하락의 강도를 계산합니다. 과매수·과매도는 추세 반전을 뜻하지 않습니다."
+                title: "최근 14봉에서 오른 힘의 비중입니다. 70 이상은 많이 오른 상태, 30 이하는 많이 내린 상태이며 반전 신호는 아닙니다."
             });
         }
 
@@ -1015,6 +1053,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         if (fairLow > 0 && lastClose < fairLow) {
             const pct = Math.round(((fairLow - lastClose) * 100) / fairLow);
             signals.push({
+                key: "fair",
                 label: `적정가 하단 (-${Math.max(1, pct)}%)`,
                 tone: "buy",
                 title: "최근 4분기 실적으로 계산한 적정가 범위보다 낮습니다. 최근 소식은 아직 담기지 않았을 수 있습니다."
@@ -1022,6 +1061,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         } else if (fairHigh > 0 && lastClose > fairHigh) {
             const pct = Math.round(((lastClose - fairHigh) * 100) / fairHigh);
             signals.push({
+                key: "fair",
                 label: `적정가 상단 (+${Math.max(1, pct)}%)`,
                 tone: "hot",
                 title: "최근 4분기 실적으로 계산한 적정가 범위보다 높습니다. 최근 소식은 아직 담기지 않았을 수 있습니다."
@@ -1035,35 +1075,58 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const periodLow = Math.min(...yearSlice.map((p) => p.low));
             if (last.high > Math.max(...yearSlice.slice(0, -1).map((p) => p.high))) {
                 signals.push({
+                    key: "year",
                     label: "1년 신고가",
                     tone: "up",
-                    title: "최신 5일봉 고가가 최근 1년의 이전 고가를 넘어섰습니다"
+                    title: "최신 5일봉 고가가 최근 1년의 이전 고가를 넘어섰습니다."
                 });
             } else if (lastClose >= periodHigh * 0.995) {
                 signals.push({
+                    key: "year",
                     label: "1년 고점권",
                     tone: "up-soft",
-                    title: "현재가가 최근 1년 최고가의 0.5% 이내에 있습니다"
+                    title: "현재가가 최근 1년 최고가의 0.5% 이내에 있습니다."
                 });
             } else if (periodHigh > periodLow * 1.08 && lastClose <= periodLow * 1.03) {
                 signals.push({
+                    key: "year",
                     label: "1년 저점권",
                     tone: "buy",
-                    title: "최근 1년 최저가 부근(하위 3% 이내)에 근접해 있습니다"
+                    title: "최근 1년 최저가 부근(하위 3% 이내)에 있습니다."
                 });
             }
         }
 
+        const stockKey = detail.dataset.stockDetail || "";
         const heading = document.createElement("span");
         heading.className = "chart-signals-heading";
         heading.textContent = "최신 5일봉 신호";
-        signalsContainer.replaceChildren(...(signals.length ? [heading] : []), ...signals.map((sig) => {
-            const chip = document.createElement("span");
+        const note = document.createElement("p");
+        note.className = "chart-signal-note";
+        note.hidden = true;
+        const chips = signals.map((sig) => {
+            const chip = document.createElement("button");
+            chip.type = "button";
             chip.className = `chart-signal-chip tone-${sig.tone}`;
             chip.textContent = sig.label;
             chip.title = `5일봉 기준 · ${sig.title}`;
+            const isOpen = openSignalState?.stock === stockKey && openSignalState.key === sig.key;
+            chip.setAttribute("aria-expanded", String(isOpen));
+            if (isOpen) {
+                note.textContent = `${sig.label}: ${sig.title}`;
+                note.hidden = false;
+            }
+            chip.addEventListener("click", () => {
+                const opening = chip.getAttribute("aria-expanded") !== "true";
+                chips.forEach((other) => other.setAttribute("aria-expanded", "false"));
+                chip.setAttribute("aria-expanded", String(opening));
+                note.textContent = opening ? `${sig.label}: ${sig.title}` : "";
+                note.hidden = !opening;
+                openSignalState = opening ? { stock: stockKey, key: sig.key } : null;
+            });
             return chip;
-        }));
+        });
+        signalsContainer.replaceChildren(...(signals.length ? [heading, ...chips, note] : []));
     }
 
     function saveChartSettings() {
@@ -1121,6 +1184,20 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             saveChartSettings();
             render();
         });
+    });
+    const factorsToggle = inspector.querySelector("[data-chart-factors]");
+    const factorsNote = inspector.querySelector("[data-chart-factors-note]");
+    const currentStockKey = detail.dataset.stockDetail || "";
+    if (factorsToggle && factorsNote && factorsNoteStock === currentStockKey) {
+        factorsNote.hidden = false;
+        factorsToggle.setAttribute("aria-expanded", "true");
+    }
+    factorsToggle?.addEventListener("click", () => {
+        if (!factorsNote) return;
+        const opening = factorsNote.hidden;
+        factorsNote.hidden = !opening;
+        factorsToggle.setAttribute("aria-expanded", String(opening));
+        factorsNoteStock = opening ? currentStockKey : null;
     });
     overlayFitButton?.addEventListener("click", () => {
         fitOverlays = !fitOverlays;

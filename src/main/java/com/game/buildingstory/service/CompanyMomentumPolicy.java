@@ -41,17 +41,17 @@ final class CompanyMomentumPolicy {
     /** 5일봉 하나를 미는 힘(%). */
     static double driftPercent(int momentum, StockRiskType riskType) {
         return momentum * switch (riskType) {
-            case SAFE -> 0.64;
-            case NORMAL -> 0.72;
-            case AGGRESSIVE -> 0.85;
+            case SAFE -> 0.40;
+            case NORMAL -> 0.50;
+            case AGGRESSIVE -> 0.65;
         };
     }
 
     /** 호황이나 부진일 때는 평소보다 더 출렁인다. */
     static double volatilityPercent(int momentum, StockRiskType riskType, double baseVolatilityPercent) {
         double scale = switch (riskType) {
-            case SAFE -> 1.0;
-            case NORMAL -> 0.85;
+            case SAFE -> 1.3;
+            case NORMAL -> 0.95;
             case AGGRESSIVE -> 0.72;
         };
         return baseVolatilityPercent * scale * (momentum == 0 ? 0.92 : 1.12);

@@ -34,6 +34,7 @@ public class CompanyIpoService {
     private final StockPriceHistoryRepository priceHistoryRepository;
     private final CompanyQuarterlyReportRepository quarterlyReportRepository;
     private final CompanyNewsService companyNewsService;
+    private final CompanyDisclosureService disclosureService;
 
     public CompanyIpoService(
             PlayerRepository playerRepository,
@@ -46,7 +47,8 @@ public class CompanyIpoService {
             ListedCompanyRepository listedCompanyRepository,
             StockPriceHistoryRepository priceHistoryRepository,
             CompanyQuarterlyReportRepository quarterlyReportRepository,
-            CompanyNewsService companyNewsService
+            CompanyNewsService companyNewsService,
+            CompanyDisclosureService disclosureService
     ) {
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
@@ -59,6 +61,7 @@ public class CompanyIpoService {
         this.priceHistoryRepository = priceHistoryRepository;
         this.quarterlyReportRepository = quarterlyReportRepository;
         this.companyNewsService = companyNewsService;
+        this.disclosureService = disclosureService;
     }
 
     /**
@@ -199,6 +202,7 @@ public class CompanyIpoService {
             throw new IllegalStateException("상장사 시장 유통 주식 소각 실패");
         }
         company.cancelMarketShares(shares);
+        disclosureService.sharesCancelled(company, shares, cost);
         return String.format("자사주 %,d주 매입·소각 완료 · 창업자 지분 %.1f%%", shares, company.getPlayerOwnershipPercent());
     }
 
@@ -236,6 +240,7 @@ public class CompanyIpoService {
         }
         company.sellPlayerShares(shares);
         player.addCash(proceeds);
+        disclosureService.ownerSharesSold(company, shares, percent, dealPrice);
         return String.format("구주 블록딜 %,d주 매각 완료 · 개인 현금 +%,d원 · 남은 지분 %.1f%%",
                 shares, proceeds, company.getPlayerOwnershipPercent());
     }

@@ -1,4 +1,4 @@
-import { setupStockChart } from "./stock-chart.js?v=21";
+import { setupStockChart } from "./stock-chart.js?v=22";
 
 function activeGameWindow(host) {
     return host.document.querySelector(".game-frame.is-active")?.contentWindow || host;

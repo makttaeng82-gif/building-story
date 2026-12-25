@@ -43,6 +43,7 @@ public class CompanySettlementService {
     private final CompanyCustomerContractService customerContractService;
     private final CompanyServiceIncidentService incidentService;
     private final CompanyNewsService newsService;
+    private final CompanyDisclosureService disclosureService;
     private final CompanyCashLedgerService cashLedgerService;
     private final CompanyCashTransactionRepository cashTransactionRepository;
     private final CompanyExternalEventService externalEventService;
@@ -72,6 +73,7 @@ public class CompanySettlementService {
             CompanyCustomerContractService customerContractService,
             CompanyServiceIncidentService incidentService,
             CompanyNewsService newsService,
+            CompanyDisclosureService disclosureService,
             CompanyCashLedgerService cashLedgerService,
             CompanyCashTransactionRepository cashTransactionRepository,
             CompanyExternalEventService externalEventService,
@@ -100,6 +102,7 @@ public class CompanySettlementService {
         this.customerContractService = customerContractService;
         this.incidentService = incidentService;
         this.newsService = newsService;
+        this.disclosureService = disclosureService;
         this.cashLedgerService = cashLedgerService;
         this.cashTransactionRepository = cashTransactionRepository;
         this.externalEventService = externalEventService;
@@ -257,9 +260,13 @@ public class CompanySettlementService {
                 createQuarterlyReportIfDue(company, settlement);
         String promotionNotice = company.getGrowthStage() == stageBefore ? ""
                 : " · " + company.getGrowthStage().getDisplayName() + " 승급";
+        if (!promotionNotice.isEmpty()) {
+            disclosureService.promoted(company, quarterlyReport.orElseThrow().getRecurringRevenueAtEnd());
+        }
 
         if (company.isOperationsSuspended()) {
             quarterlyReport.ifPresent(report -> newsService.recordQuarterlyPerformance(company, report));
+            disclosureService.suspended(company);
             player.pause();
             return "법인현금 고갈 · 기업 운영중단 · 미지급 " + moneyText.format(unpaidAmount);
         }
@@ -373,6 +380,7 @@ public class CompanySettlementService {
                     CompanyCashFlowType.FINANCING, "미지급 회사채 이자 변제", unpaidBondInterest);
             recordResumedPayment(company, player.getElapsedDays(), "bond-principal",
                     CompanyCashFlowType.FINANCING, "만기 회사채 원금 변제", unpaidBondPrincipal);
+            disclosureService.resumed(company, amount);
             return "유상증자 완료 · 기업 운영 재개";
         }
         return "유상증자 완료 · 재가동 필요금액 미달";

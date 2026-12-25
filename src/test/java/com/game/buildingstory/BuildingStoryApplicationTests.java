@@ -2740,10 +2740,11 @@ class BuildingStoryApplicationTests {
 		for (var type : com.game.buildingstory.service.CompanyEventChainCatalog.ChainType.values()) {
 			int stage1 = companyEventChainCatalog.stage(type, 1, true).priceBasisPoints();
 			int stage2 = companyEventChainCatalog.stage(type, 2, true).priceBasisPoints();
-			int up = companyEventChainCatalog.stage(type, 3, true).priceBasisPoints();
-			int down = companyEventChainCatalog.stage(type, 3, false).priceBasisPoints();
-			int worst = Math.abs(stage1) + Math.abs(stage2)
-					+ Math.max(Math.abs(up), Math.abs(down));
+			int stage3 = type.finalStage() >= 3
+					? Math.max(Math.abs(companyEventChainCatalog.stage(type, 3, true).priceBasisPoints()),
+							Math.abs(companyEventChainCatalog.stage(type, 3, false).priceBasisPoints()))
+					: 0;
+			int worst = Math.abs(stage1) + Math.abs(stage2) + stage3;
 			assertThat(worst).isLessThanOrEqualTo(800);
 		}
 	}
@@ -2770,7 +2771,7 @@ class BuildingStoryApplicationTests {
 		assertThat(view.financialEffectText()).contains("현금 -", "매출 성장률 -4.00%p", "영업비용률 +2.00%p");
 		disaster.consumePriceRefresh(player.getElapsedDays());
 		assertThat(gameService.stockNewsArticle(player, disaster.getId()).orElseThrow().priceWindowText())
-				.isEqualTo(com.game.buildingstory.domain.GameCalendar.dateText(player.getElapsedDays()) + " 봉에 반영");
+				.startsWith(com.game.buildingstory.domain.GameCalendar.dateText(player.getElapsedDays()) + " 봉에 반영");
 		assertThat(companySpecialEventService.trigger(player, "bytecore",
 				com.game.buildingstory.service.CompanySpecialEventCatalog.SpecialType.DISASTER)).isFalse();
 	}

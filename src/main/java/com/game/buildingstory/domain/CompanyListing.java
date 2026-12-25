@@ -48,6 +48,8 @@ public class CompanyListing {
     private Long proceeds;
     private Integer listedElapsedDay;
     private Integer lastPricedQuarterSequence;
+    /** 마지막 분기를 주가에 반영할 때의 주당 기업가치. */
+    private Long lastPricedFairValue;
     private Integer quarterSequenceAtListing;
     private Integer lastDividendQuarterSequenceAtListing;
 
@@ -191,6 +193,14 @@ public class CompanyListing {
         }
         lastPricedQuarterSequence = quarterSequence;
         return true;
+    }
+
+    public long getLastPricedFairValue() {
+        return lastPricedFairValue == null ? 0 : lastPricedFairValue;
+    }
+
+    public void recordPricedFairValue(long fairValue) {
+        lastPricedFairValue = fairValue;
     }
 
     private static void validateApplication(int offerPercent, long cost) {

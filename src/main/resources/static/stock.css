@@ -885,10 +885,77 @@ html[data-stock-theme="light"] .view-stocks {
     font-weight: 400;
 }
 .view-stocks .chart-signal-chip {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
     color: var(--stock-text);
     font-size: 13px;
     font-weight: 600;
-    cursor: help;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+}
+.view-stocks .chart-signal-chip[aria-expanded="true"] {
+    text-decoration-style: solid;
+}
+.view-stocks .chart-signal-note {
+    flex: 1 0 100%;
+    margin: 4px 0 0;
+    color: var(--stock-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.view-stocks .chart-signal-note[hidden],
+.view-stocks .stock-chart-inspector .chart-factors-toggle[hidden],
+.view-stocks .stock-chart-inspector .chart-factors-note[hidden],
+.view-stocks .stock-chart-toggles .stock-chart-overlay-fit[hidden] {
+    display: none;
+}
+.view-stocks .stock-chart-inspector .chart-factors-toggle {
+    white-space: normal;
+    display: block;
+    flex: 1 0 100%;
+    width: 100%;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    text-align: left;
+    color: var(--stock-muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.45;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+}
+.view-stocks .stock-chart-inspector .chart-factors-note {
+    flex: 1 0 100%;
+    margin: 4px 0 0;
+    color: var(--stock-muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+.view-stocks .stock-news-stock-link {
+    white-space: normal;
+    text-align: left;
+    display: inline;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--stock-accent);
+    font-size: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 .view-stocks .chart-signal-chip.tone-up,
 .view-stocks .chart-signal-chip.tone-up-soft {

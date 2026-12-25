@@ -9,11 +9,13 @@ import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.repo.NpcCompanyListingRepository;
 import com.game.buildingstory.repo.StockNewsArticleRepository;
 import com.game.buildingstory.repo.StockPriceHistoryRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigInteger;
 import java.util.Random;
+import java.util.random.RandomGenerator;
 
 /** 16개 고정 NPC 후보의 공개, 심사, 공모가 확정과 거래소 상장을 진행한다. */
 @Service
@@ -38,7 +40,9 @@ public class NpcCompanyListingService {
     private final NpcIpoFirstCandleModel firstCandleModel;
     private final StockLiquidityService liquidityService;
     private final NpcIpoSubscriptionService subscriptionService;
+    private final RandomGenerator random;
 
+    @Autowired
     public NpcCompanyListingService(
             NpcIpoCandidateCatalog candidateCatalog,
             StockCatalog stockCatalog,
@@ -55,6 +59,28 @@ public class NpcCompanyListingService {
             StockLiquidityService liquidityService,
             NpcIpoSubscriptionService subscriptionService
     ) {
+        this(candidateCatalog, stockCatalog, listingRepository, listedCompanyService, financialService,
+                valuationService, priceRepository, newsRepository, marketRegimeService, marketNewsService,
+                industryNewsService, firstCandleModel, liquidityService, subscriptionService, new Random());
+    }
+
+    NpcCompanyListingService(
+            NpcIpoCandidateCatalog candidateCatalog,
+            StockCatalog stockCatalog,
+            NpcCompanyListingRepository listingRepository,
+            ListedCompanyService listedCompanyService,
+            ListedCompanyFinancialService financialService,
+            ListedCompanyValuationService valuationService,
+            StockPriceHistoryRepository priceRepository,
+            StockNewsArticleRepository newsRepository,
+            StockMarketRegimeService marketRegimeService,
+            StockMarketNewsService marketNewsService,
+            StockIndustryNewsService industryNewsService,
+            NpcIpoFirstCandleModel firstCandleModel,
+            StockLiquidityService liquidityService,
+            NpcIpoSubscriptionService subscriptionService,
+            RandomGenerator random
+    ) {
         this.candidateCatalog = candidateCatalog;
         this.stockCatalog = stockCatalog;
         this.listingRepository = listingRepository;
@@ -69,6 +95,7 @@ public class NpcCompanyListingService {
         this.firstCandleModel = firstCandleModel;
         this.liquidityService = liquidityService;
         this.subscriptionService = subscriptionService;
+        this.random = random;
     }
 
     public void process(Player player) {
@@ -154,7 +181,7 @@ public class NpcCompanyListingService {
     }
 
     private void review(Player player, NpcCompanyListing listing) {
-        int delayDays = reviewDelayDays(player, listing);
+        int delayDays = reviewDelayDays(listing);
         if (delayDays > 0) {
             int originalTarget = listing.getTargetElapsedDay();
             listing.postpone(delayDays);
@@ -204,7 +231,6 @@ public class NpcCompanyListingService {
                 + marketNewsService.activePriceEffectPercent(player);
         double industry = industryNewsService.activePriceEffectPercent(player, stock.industry())
                 * stock.industryBeta();
-        Random random = new Random(seed(player, stock.key(), listing.getTargetElapsedDay()));
         NpcIpoFirstCandleModel.Result candle = firstCandleModel.calculate(
                 new NpcIpoFirstCandleModel.Input(
                         listing.getOfferPrice(), fairValue, listing.getDemandBasisPoints(),
@@ -229,12 +255,11 @@ public class NpcCompanyListingService {
         liquidityService.ensureInitialized(player);
     }
 
-    private int reviewDelayDays(Player player, NpcCompanyListing listing) {
+    private int reviewDelayDays(NpcCompanyListing listing) {
         if (listing.getPostponementCount() > 0) {
             return 0;
         }
-        int roll = Math.floorMod(Long.hashCode(seed(
-                player, listing.getStockKey(), listing.getTargetElapsedDay())), 100);
+        int roll = random.nextInt(100);
         if (roll < 5) {
             return 180;
         }
@@ -323,11 +348,6 @@ public class NpcCompanyListingService {
 
     private int clamp(int value, int minimum, int maximum) {
         return Math.max(minimum, Math.min(maximum, value));
-    }
-
-    private long seed(Player player, String stockKey, int day) {
-        long seed = player.getId() == null ? 0 : player.getId();
-        return (seed * 31 + stockKey.hashCode()) * 31 + day;
     }
 
     static String withJosa(String word, String withBatchim, String withoutBatchim) {

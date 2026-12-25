@@ -255,7 +255,7 @@ public class CompanyDecisionService {
                 goal = "연간 매출 성장률 " + rate(SUCCESS_GROWTH_BASIS_POINTS) + "p 올리기";
                 fact = moneyText.format(cost) + "을 투자한다." + (borrowed == 0 ? " 모두 보유 현금으로 낸다."
                         : borrowed == cost ? " 모두 새로 빌린다." : " 이 가운데 " + moneyText.format(borrowed) + "은 새로 빌린다.");
-                changes = debtChange(debtBefore, company) + cashChange(cashBefore, company);
+                changes = balanceChanges(debtBefore, cashBefore, company);
             }
             case COST_CUT -> {
                 int debtBefore = company.debtPercent();
@@ -266,7 +266,7 @@ public class CompanyDecisionService {
                 title = "비용 절감";
                 goal = "영업비용률 " + rate(costCutBasisPoints(stock)) + "p 낮추기";
                 fact = "겹치는 조직과 사업을 정리한다. 정리 비용으로 " + moneyText.format(cost) + "을 쓴다.";
-                changes = debtChange(debtBefore, company) + cashChange(cashBefore, company);
+                changes = balanceChanges(debtBefore, cashBefore, company);
             }
             case PRICE_WAR -> {
                 int hit = baseMargin(stock) * 15 / 100;
@@ -275,7 +275,7 @@ public class CompanyDecisionService {
                 title = "가격 인하 경쟁";
                 goal = rival.name() + " 고객 가져오기";
                 fact = "주력 제품의 가격을 내린다. " + rival.name() + (matched ? "도 같은 날 가격을 내렸다." : "의 가격은 그대로다.");
-                changes = "발표 분기 영업비용률 " + signedRate(hit) + "p · 매출 +1.5%";
+                changes = "발표 분기 영업비용률 " + signedRate(hit) + "p(비용 증가) · 매출 +1.5%";
                 respond(player, rival, stock, matched, inFeed);
             }
             case REPAY_DEBT -> {
@@ -288,7 +288,7 @@ public class CompanyDecisionService {
                 title = "차입금 상환";
                 goal = "이자 부담 줄이기";
                 fact = "보유 현금으로 차입금 " + moneyText.format(amount) + "을 갚았다.";
-                changes = debtChange(debtBefore, company) + cashChange(cashBefore, company);
+                changes = balanceChanges(debtBefore, cashBefore, company);
             }
             case RAISE_DIVIDEND -> {
                 quarters = 0;
@@ -552,13 +552,13 @@ public class CompanyDecisionService {
         return amount / ROUND_UNIT * ROUND_UNIT;
     }
 
-    private String debtChange(int before, ListedCompany company) {
-        return "부채비율 " + before + "% → " + company.debtPercent() + "%";
-    }
-
-    private String cashChange(long before, ListedCompany company) {
-        return before == company.getCash() ? ""
-                : " · 현금 " + moneyText.format(before) + " → " + moneyText.format(company.getCash());
+    private String balanceChanges(int debtBefore, long cashBefore, ListedCompany company) {
+        String debt = debtBefore == company.debtPercent() ? ""
+                : "부채비율 " + debtBefore + "% → " + company.debtPercent() + "%";
+        String cash = cashBefore == company.getCash() ? ""
+                : "현금 " + moneyText.format(cashBefore) + " → " + moneyText.format(company.getCash());
+        if (debt.isEmpty()) return cash;
+        return cash.isEmpty() ? debt : debt + " · " + cash;
     }
 
     private String is(String text) {

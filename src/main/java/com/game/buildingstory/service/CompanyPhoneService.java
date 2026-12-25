@@ -2293,13 +2293,13 @@ public class CompanyPhoneService {
         List<InterviewChoice> choices = List.of(
                 new InterviewChoice("BOLD_CHALLENGE", "정면 도발 맞받아치기",
                         "“말이 아니라 다음 벤치마크와 제품으로 짓밟아 드리겠습니다.”",
-                        "마케팅 +2.5 · 브랜드 +0.8 (85 상한) · 주가 화제성 (+70~90bp · 분기 1회)"),
+                        "마케팅 +2.5 · 브랜드 +0.8 (85 상한) · 상장 뒤 주가 +0.7~0.9% (분기 1회)"),
                 new InterviewChoice("CALM_CONFIDENCE", "여유로운 자신감 응수",
                         "“경쟁사의 관심에 감사드립니다. 결국 고객과 안정성이 답할 것입니다.”",
-                        "브랜드 +1.2 · 안정성 +1 (85 상한) · 신뢰 공시 (+50~70bp · 분기 1회)"),
+                        "브랜드 +1.2 · 안정성 +1 (85 상한) · 상장 뒤 주가 +0.5~0.7% (분기 1회)"),
                 new InterviewChoice("TECH_TEASER", "차세대 신기술 티저 깜짝 공개",
                         "“곧 공개할 차세대 모델 아키텍처가 업계의 판도를 바꿀 것입니다.”",
-                        "벤치마크 +2 · 마케팅 +1.5 (85 상한) · 기술주 호재 (+60bp · 분기 1회)")
+                        "벤치마크 +2 · 마케팅 +1.5 (85 상한) · 상장 뒤 주가 +0.6% (분기 1회)")
         );
         return new PressInterviewView(available, true, c.isOperationsSuspended(), rival, headline, question, choices);
     }

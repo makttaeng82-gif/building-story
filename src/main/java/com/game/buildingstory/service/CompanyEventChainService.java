@@ -23,7 +23,6 @@ public class CompanyEventChainService {
     private static final int MAX_ACTIVE_CHAINS = 2;
     private static final int START_CHANCE_PERCENT = 5;
     private static final int RECENT_NEWS_DAYS = 30;
-    private static final int FINAL_STAGE = 3;
 
     private final CompanyEventChainRepository chainRepository;
     private final StockNewsArticleRepository articleRepository;
@@ -58,11 +57,13 @@ public class CompanyEventChainService {
     public void advanceDue(Player player) {
         List<StockSpec> stocks = stockUniverseService.stocks(player);
         for (CompanyEventChain chain : chainRepository.findByPlayerAndActiveTrueOrderById(player)) {
-            if (chain.getNextStageDay() > player.getElapsedDays()) {
+            CompanyEventChainCatalog.ChainType type =
+                    CompanyEventChainCatalog.ChainType.valueOf(chain.getChainType());
+            if (chain.getStage() >= type.finalStage()) {
+                chain.close();
                 continue;
             }
-            if (chain.getStage() >= FINAL_STAGE) {
-                chain.close();
+            if (chain.getNextStageDay() > player.getElapsedDays()) {
                 continue;
             }
             if (stockUniverseService.isPlayerCompany(chain.getStockKey())) {
@@ -77,8 +78,6 @@ public class CompanyEventChainService {
                 chain.close();
                 continue;
             }
-            CompanyEventChainCatalog.ChainType type =
-                    CompanyEventChainCatalog.ChainType.valueOf(chain.getChainType());
             int nextStage = chain.getStage() + 1;
             var opening = catalog.definition(spec, type, 1, true);
             if (nextStage == 2 && !newsService.plannedConclusion(player, opening)
@@ -107,7 +106,7 @@ public class CompanyEventChainService {
                 }
             }
             chain.advance(nextStage, player.getElapsedDays() + stage.delayDays());
-            if (nextStage == FINAL_STAGE) {
+            if (nextStage >= type.finalStage()) {
                 chain.close();
             }
         }
@@ -131,6 +130,7 @@ public class CompanyEventChainService {
     @Transactional(readOnly = true)
     public String stageText(Player player, String stockKey) {
         return chainRepository.findByPlayerAndStockKeyAndActiveTrue(player, stockKey)
+                .filter(chain -> chain.getStage() < CompanyEventChainCatalog.ChainType.valueOf(chain.getChainType()).finalStage())
                 .map(chain -> CompanyEventChainCatalog.ChainType.valueOf(chain.getChainType()).label() + " 결론 대기")
                 .orElse(null);
     }

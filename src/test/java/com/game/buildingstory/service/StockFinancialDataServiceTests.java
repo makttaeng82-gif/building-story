@@ -99,6 +99,8 @@ class StockFinancialDataServiceTests {
         assertThat(snapshot.recentQuarters())
                 .extracting(StockFinancialSnapshot.Quarter::periodText)
                 .containsExactly("2년 2분기 확정", "2년 1분기 확정");
+        // 1억5천만 → 1억8천만. 주가에 쓰는 상한(±15%)에 걸리지 않고 실제 변화를 보여준다.
+        assertThat(snapshot.recentQuarters().getFirst().performanceBasisPoints()).isEqualTo(2_000);
     }
 
     @Test
@@ -221,5 +223,32 @@ class StockFinancialDataServiceTests {
                 recurringRevenueAtEnd,
                 100_000L
         );
+    }
+
+    @Test
+    void reportDayFollowsHalfOfTheCompanyValueChange() {
+        when(company.getPlayer()).thenReturn(player);
+        CompanyQuarterlyReport latest = report(8, 800_000_000L, 160_000_000L);
+        CompanyQuarterlyReport previous = report(7, 800_000_000L, 160_000_000L);
+        CompanyListing listing = mock(CompanyListing.class);
+        CompanyValuationSnapshot valuation = mock(CompanyValuationSnapshot.class);
+        when(listingRepository.findByCompany(company)).thenReturn(Optional.of(listing));
+        when(reportRepository.findByCompanyOrderByQuarterSequenceDesc(company)).thenReturn(List.of(latest, previous));
+        when(valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company)).thenReturn(Optional.of(valuation));
+        when(valuation.getEnterpriseValue()).thenReturn(1_100_000_000_000L);
+        when(valuation.getQuarterSequence()).thenReturn(8);
+        when(company.getIssuedShares()).thenReturn(10_000_000L);
+        when(listing.getQuarterSequenceAtListing()).thenReturn(7);
+        when(listing.getLastPricedFairValue()).thenReturn(100_000L);
+        when(listing.markQuarterPriced(8)).thenReturn(true, false);
+
+        int impact = service.consumePriceSignal(player, stock, listedCompany).earningsImpactBasisPoints();
+        int nextCandle = service.consumePriceSignal(player, stock, listedCompany).earningsImpactBasisPoints();
+
+        // 기업가치가 10% 오르면 발표한 봉에서 약 4.8% 움직인다.
+        assertThat(impact * StockPriceModel.PRODUCTION_PARAMETERS.earningsGapMultiplier())
+                .isCloseTo(4.77, org.assertj.core.api.Assertions.within(0.05));
+        assertThat(nextCandle).isZero();
+        org.mockito.Mockito.verify(listing, org.mockito.Mockito.times(1)).recordPricedFairValue(110_000L);
     }
 }

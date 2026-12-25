@@ -49,6 +49,19 @@ class PlayerCompanyStockNewsBridgeServiceTests {
         );
     }
 
+    /** 괄호가 겹치면 능력치 증감이 주식 기사에 그대로 남는다. */
+    @Test
+    void branchAndHeadquartersEffectsHaveNoInnerParentheses() {
+        for (var region : com.game.buildingstory.domain.CompanyOverseasRegion.values()) {
+            for (int level = 2; level <= 3; level++) {
+                assertThat(region.levelEffectSummary(level)).doesNotContain("(");
+            }
+        }
+        for (var tier : com.game.buildingstory.domain.CompanyHeadquartersTier.values()) {
+            assertThat(tier.getSummary()).doesNotContain("(");
+        }
+    }
+
     @Test
     void unlistedCompanyNewsIsNotPublishedToStockMarket() {
         when(listingRepository.findByCompany(company)).thenReturn(Optional.empty());
@@ -109,5 +122,24 @@ class PlayerCompanyStockNewsBridgeServiceTests {
         service.publish(source, StockNewsDirection.POSITIVE, 80, 1);
 
         verify(stockNewsRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void stockArticleDropsGameStatsAndImpactVerdict() {
+        when(listingRepository.findByCompany(company)).thenReturn(Optional.of(listing));
+        when(listing.getStatus()).thenReturn(CompanyListingStatus.LISTED);
+        when(company.getCompanyName()).thenReturn("플레이어 AI");
+        var stats = new CompanyNewsArticle(company, "a", CompanyNewsCategory.PRODUCT, "제목",
+                "개발자 호평이 이어졌다. (브랜드 +1.5 · 마케팅 +4.0)", "회사 공시", 12);
+        var external = new CompanyNewsArticle(company, "b", CompanyNewsCategory.INFRASTRUCTURE, "제목",
+                "이용료를 올렸다. 경영 영향: 부정적 영향 예상.", "회사 공시", 12);
+
+        service.publish(stats, StockNewsDirection.POSITIVE, 40, 1);
+        service.publish(external, StockNewsDirection.NEGATIVE, 60, 1);
+
+        ArgumentCaptor<StockNewsArticle> captor = ArgumentCaptor.forClass(StockNewsArticle.class);
+        verify(stockNewsRepository, org.mockito.Mockito.times(2)).save(captor.capture());
+        assertThat(captor.getAllValues()).extracting(StockNewsArticle::getFirstParagraph)
+                .containsExactly("개발자 호평이 이어졌다.", "이용료를 올렸다.");
     }
 }

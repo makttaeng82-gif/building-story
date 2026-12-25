@@ -289,11 +289,11 @@ public class CompanyReportingService {
     private int gameYear(PlayerCompany company, CompanyQuarterlyReport report) {
         if (report.getPublishedElapsedDay() > 0) {
             return com.game.buildingstory.domain.GameCalendar.year(
-                    Math.min(report.getPublishedElapsedDay(), company.getPlayer().getElapsedDays()));
+                    Math.max(1, Math.min(report.getPublishedElapsedDay(), company.getPlayer().getElapsedDays()) - 1));
         }
         int currentMonthIndex = (company.getPlayer().getYear() - 1) * 12
                 + company.getPlayer().getMonth() - 1;
-        return Math.min(report.getEndingPeriodIndex(), currentMonthIndex) / 12 + 1;
+        return Math.max(0, Math.min(report.getEndingPeriodIndex(), currentMonthIndex) - 1) / 12 + 1;
     }
 
     private String primaryCause(

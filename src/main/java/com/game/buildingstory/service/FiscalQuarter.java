@@ -28,14 +28,15 @@ public final class FiscalQuarter {
         return GameCalendar.quarterTextFromMonthIndex(monthIndex);
     }
 
+    /** 결산은 매달 1일에 지난달까지를 묶는다. 다른 상장사처럼 발표일이 아니라 끝난 달의 분기로 부른다. */
     public static String periodText(CompanyQuarterlyReport report, Player player) {
         if (report.getPublishedElapsedDay() > 0) {
             return GameCalendar.quarterTextFromElapsedDay(
-                    Math.min(report.getPublishedElapsedDay(), player.getElapsedDays()));
+                    Math.max(1, Math.min(report.getPublishedElapsedDay(), player.getElapsedDays()) - 1));
         }
         int currentMonthIndex = (player.getYear() - 1) * 12 + player.getMonth() - 1;
         return GameCalendar.quarterTextFromMonthIndex(
-                Math.min(report.getEndingPeriodIndex(), currentMonthIndex));
+                Math.min(report.getEndingPeriodIndex(), currentMonthIndex) - 1);
     }
 
     public static int quarter(int periodIndex) {

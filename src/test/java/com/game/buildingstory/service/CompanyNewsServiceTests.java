@@ -6,6 +6,7 @@ import com.game.buildingstory.domain.CompanyNewsCategory;
 import com.game.buildingstory.domain.CompanyQuarterlyReport;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.repo.CompanyListingRepository;
 import com.game.buildingstory.repo.CompanyNewsArticleRepository;
 import com.game.buildingstory.repo.CompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
@@ -182,5 +183,50 @@ class CompanyNewsServiceTests {
                 -1
         );
         return listing;
+    }
+
+    @Test
+    void quarterResultAndGuidanceArriveAsOneArticle() {
+        assertGuidance("BALANCED", 200, 180, StockNewsDirection.POSITIVE, "목표 달성");
+        assertGuidance("AGGRESSIVE", 200, 280, StockNewsDirection.POSITIVE, "목표 달성");
+        assertGuidance("BALANCED", 100, 40, StockNewsDirection.POSITIVE, "목표에 근접");
+        assertGuidance("BALANCED", 50, -220, StockNewsDirection.NEGATIVE, "목표 크게 미달");
+    }
+
+    private void assertGuidance(String guidance, long profit, int basisPoints, StockNewsDirection direction, String title) {
+        org.mockito.Mockito.reset(newsRepository, stockNewsBridgeService);
+        CompanyListingRepository listings = mock(CompanyListingRepository.class);
+        CompanyListing listing = listedListing();
+        when(listings.findByCompany(company)).thenReturn(Optional.of(listing));
+        when(company.getEarningsGuidance()).thenReturn(guidance);
+        when(company.getCompanyName()).thenReturn("플레이어 AI");
+        when(company.getPlayer()).thenReturn(player);
+        CompanyQuarterlyReport latest = mock(CompanyQuarterlyReport.class);
+        CompanyQuarterlyReport previous = mock(CompanyQuarterlyReport.class);
+        when(latest.getQuarterSequence()).thenReturn(9);
+        when(latest.getOperatingProfit()).thenReturn(profit);
+        when(previous.getOperatingProfit()).thenReturn(100L);
+        when(quarterlyRepository.findByCompanyOrderByQuarterSequenceDesc(company)).thenReturn(List.of(latest, previous));
+        when(newsRepository.findByCompanyAndEventKey(company, "performance-9")).thenReturn(Optional.empty());
+        when(newsRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        new CompanyNewsService(playerRepository, companyRepository, newsRepository, incidentService, quarterlyRepository,
+                listings, moneyText, stockNewsBridgeService).recordQuarterlyPerformance(company, latest);
+
+        ArgumentCaptor<CompanyNewsArticle> captor = ArgumentCaptor.forClass(CompanyNewsArticle.class);
+        verify(newsRepository).save(captor.capture());
+        assertThat(captor.getValue().getTitle()).contains("실적 확정", title);
+        verify(stockNewsBridgeService).publish(captor.getValue(), direction, basisPoints, 1);
+    }
+
+    @Test
+    void newsWithoutPriceImpactStaysInTheCompanyFeed() {
+        when(company.getPlayer()).thenReturn(player);
+        when(newsRepository.findByCompanyAndEventKey(company, "rival")).thenReturn(Optional.empty());
+        when(newsRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        service.recordCustomCompanyNews(company, "rival", CompanyNewsCategory.MARKET, "경쟁사 동향", "본문", "출처",
+                StockNewsDirection.NEUTRAL, 0);
+        verify(newsRepository).save(any());
+        verify(stockNewsBridgeService, never()).publish(any(), any(), any(Integer.class), any(Integer.class));
     }
 }

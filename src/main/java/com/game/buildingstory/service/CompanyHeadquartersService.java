@@ -888,7 +888,7 @@ public class CompanyHeadquartersService {
                                 "hq-upgrade-lv" + doneTier.getLevel(),
                                 CompanyNewsCategory.MARKET,
                                 company.getCompanyName() + ", '" + doneTier.getDisplayName() + "' 완공 및 이전",
-                                "본사 사옥이 " + doneTier.getDisplayName() + "(Lv." + doneTier.getLevel() + ")으로 업그레이드되었습니다. " + doneTier.getSummary(),
+                                "본사 사옥이 " + doneTier.getDisplayName() + "(Lv." + doneTier.getLevel() + ")으로 업그레이드되었습니다. (" + doneTier.getSummary() + ")",
                                 "사옥 완공",
                                 StockNewsDirection.POSITIVE,
                                 doneTier.getIpoDisclosureBps() > 0 ? doneTier.getIpoDisclosureBps() : 60
@@ -954,8 +954,8 @@ public class CompanyHeadquartersService {
                                         "branch-upgrade-" + branch.getRegion().name() + "-lv" + branch.getBranchLevel(),
                                         CompanyNewsCategory.MARKET,
                                         branch.getRegion().getCityName() + " Lv." + branch.getBranchLevel() + " 증축 완공",
-                                        branch.getRegion().getCityName() + "가 Lv." + branch.getBranchLevel() + "로 증축되었습니다. "
-                                                + branch.getRegion().levelEffectSummary(branch.getBranchLevel()),
+                                        branch.getRegion().getCityName() + "가 Lv." + branch.getBranchLevel() + "로 증축되었습니다. ("
+                                                + branch.getRegion().levelEffectSummary(branch.getBranchLevel()) + ")",
                                         "해외 증축",
                                         StockNewsDirection.POSITIVE,
                                         80
@@ -1033,9 +1033,9 @@ public class CompanyHeadquartersService {
         String title = firstMover
                 ? "[선발 주자] " + company.getCompanyName() + ", 경쟁사보다 앞서 " + r.getCityName() + " 최초 개소!"
                 : company.getCompanyName() + ", " + r.getCityName() + "(" + r.getRegionLabel() + ") 사옥 완공·개소";
-        String body = r.getCityName() + " 사옥이 완공되어 정식 가동에 들어갔습니다. 시장 경쟁력 +" + r.getCompBonusPct()
-                + "% · 시장 성장률 +" + r.getGrowthBonusPct() + "%가 영구 반영됩니다."
-                + (firstMover ? " 경쟁사보다 먼저 거점을 선점해 선발 주자 브랜드 +3 보너스를 획득했습니다!" : "");
+        String body = r.getCityName() + " 사옥이 완공되어 정식 가동에 들어갔습니다. (시장 경쟁력 +" + r.getCompBonusPct()
+                + "% · 시장 성장률 +" + r.getGrowthBonusPct() + "% 영구 반영)"
+                + (firstMover ? " 경쟁사보다 먼저 거점을 선점했습니다. (선발 주자 브랜드 +3)" : "");
         newsService.recordCustomCompanyNews(
                 company,
                 "global-branch-" + r.name(),

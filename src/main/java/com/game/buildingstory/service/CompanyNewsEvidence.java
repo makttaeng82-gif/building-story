@@ -236,7 +236,8 @@ final class CompanyNewsEvidence {
             parts.add(String.format(Locale.ROOT, "다음 분기 매출 %+.1f%% 안팎", effect.revenueImpactBasisPoints() / 100.0));
         }
         if (effect.operatingExpenseImpactBasisPoints() != 0) {
-            parts.add(String.format(Locale.ROOT, "영업비용률 %+.1f%%p", effect.operatingExpenseImpactBasisPoints() / 100.0));
+            int op = effect.operatingExpenseImpactBasisPoints();
+            parts.add(String.format(Locale.ROOT, "영업비용률 %+.1f%%p(%s)", op / 100.0, op > 0 ? "비용 증가" : "비용 감소"));
         }
         if (effect.immediateCashImpactBasisPoints() < 0) {
             parts.add(String.format(Locale.ROOT, "바로 나가는 돈 분기 매출의 %.1f%%", -effect.immediateCashImpactBasisPoints() / 100.0));

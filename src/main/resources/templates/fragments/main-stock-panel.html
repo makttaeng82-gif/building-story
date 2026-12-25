@@ -433,8 +433,9 @@
             </div>
             <h3 th:text="${article.title()}">뉴스 제목</h3>
             <dl class="stock-news-impact">
-                <div th:each="fact : ${article.facts()}"><dt th:text="${fact.label()}">현금</dt><dd th:text="${fact.value()}">분기 매출의 48.0%</dd></div>
+                <div th:each="fact : ${article.facts()}"><dt th:text="${fact.label()}">현금</dt><dd><th:block th:if="${fact.links().isEmpty()}" th:text="${fact.value()}">분기 매출의 48.0%</th:block><th:block th:unless="${fact.links().isEmpty()}"><th:block th:each="link : ${fact.links()}"><button th:if="${link.stockKey() != null}" type="button" class="stock-news-stock-link" th:attr="data-stock-jump=${link.stockKey()}" th:text="${link.text()}">종목 +10%</button><span th:if="${link.stockKey() == null}" th:text="${link.text()}"> 외 10곳</span></th:block></th:block></dd></div>
                 <div><dt>확인 상태</dt><dd th:text="${article.resultText()}">확정</dd></div>
+                <div th:if="${!article.pendingText().isEmpty()}"><dt>결론 예정</dt><dd data-stock-news-pending th:text="${article.pendingText()}">7월 5일 결론</dd></div>
                 <div><dt>주가 반영</dt><dd data-stock-news-price-window th:text="${article.priceWindowText()}">직접 반영 없음</dd></div>
                 <div th:if="${!article.financialEffectText().isEmpty()}"><dt>재무 반영</dt><dd th:text="${article.financialEffectText()}">재무 반영</dd></div>
             </dl>

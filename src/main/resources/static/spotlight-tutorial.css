@@ -76,6 +76,11 @@
 .spotlight-next-btn { min-width: 96px; border-color: var(--shell-gold); background: var(--shell-gold); color: var(--shell-gold-ink); font-weight: 650; }
 .spotlight-next-btn:hover { background: var(--shell-gold); filter: brightness(1.07); }
 
+/* 휴대폰에서는 설정을 첫 단계에만 두어 강조한 곳이 카드에 가리지 않게 한다 */
+@media (max-width: 760px) {
+    .spotlight-tutorial-root:not(.is-first-step) .spotlight-options { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .spotlight-highlight-box { transition: none; }
 }

@@ -135,6 +135,7 @@ const TUTORIAL_STEPS = [
     },
     {
         selector: ".market-panel",
+        opsTab: "market",
         title: "매물 구매와 7단계 시세 평가",
         desc: "매물은 5일마다 갱신되며 현재 시세의 85%(급매)부터 115%(과열)까지 5% 단위 7단계로 등장합니다. 할인·할증은 매입가에만 적용되며, 보유 후에는 현재 시세와 리모델링·재개발을 반영해 평가됩니다.",
         rows: [
@@ -155,6 +156,7 @@ const TUTORIAL_STEPS = [
     },
     {
         selector: ".info-grid",
+        opsTab: "bank",
         title: "최근 기록과 대출 현황",
         desc: "최근 기록에서 월세·수리·뉴스 내역을 확인하고, 대출 현황에서 가용 한도와 월 이자를 관리합니다. 이자를 2개월 연속 연체하면 담보 건물이 강제매각되니 주의하세요.",
         rows: [
@@ -230,6 +232,7 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
     const rawSteps = featureSteps || TUTORIAL_STEPS;
     let activeSteps = rawSteps;
     let stepIndex = 0;
+    let opsTabBefore = null;
 
     function resolveActiveSteps() {
         const filtered = rawSteps.filter((step) => !step.optional || Boolean(step.selector && document.querySelector(step.selector)));
@@ -241,6 +244,21 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
         return !root.hidden;
     }
 
+    function selectOpsTab(name) {
+        document.querySelector(`[data-ops-tab="${name}"]:not(.active)`)?.click();
+    }
+
+    /** 카드를 옆에 둘 자리가 없으면 대상을 위로 올려 카드가 그 아래에 놓이게 한다. */
+    function scrollToTarget(target) {
+        const rect = target.getBoundingClientRect();
+        const beside = card.getBoundingClientRect().width + 32;
+        const fitsBeside = rect.right + beside <= window.innerWidth || rect.left >= beside;
+        if (fitsBeside && rect.top >= 16 && rect.bottom <= window.innerHeight - 16) return;
+        const topbar = document.querySelector(".app > .topbar");
+        const covered = topbar && !topbar.contains(target) && getComputedStyle(topbar).position === "sticky" ? topbar.offsetHeight : 0;
+        window.scrollBy({ top: rect.top - covered - 16, behavior: "instant" });
+    }
+
     function positionSpotlight(target) {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
@@ -249,7 +267,7 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
         const cardH = cardRect.height || 380;
         const margin = 14;
 
-        if (!target) {
+        if (!target?.getClientRects().length) {
             highlightBox.hidden = true;
             shield.classList.add("full-dim");
             card.style.left = `${Math.max(12, Math.round((vw - cardW) / 2))}px`;
@@ -271,7 +289,7 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
         highlightBox.style.height = `${Math.round(boxH)}px`;
         highlightBox.hidden = false;
 
-        // Place card next to target: prefer right -> left -> bottom -> top -> centered fallback
+        // Place card next to target: prefer right -> left -> bottom -> top -> 대상의 윗부분(아래쪽에 있으면 아랫부분)이 보이는 쪽
         let left;
         let top;
         if (boxLeft + boxW + margin + cardW <= vw - 12) {
@@ -287,8 +305,8 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
             left = Math.min(Math.max(12, boxLeft), vw - cardW - 12);
             top = boxTop - margin - cardH;
         } else {
-            left = Math.max(12, Math.round((vw - cardW) / 2));
-            top = Math.max(12, Math.round((vh - cardH) / 2));
+            left = Math.max(12, vw - cardW - 12);
+            top = boxTop + boxH / 2 > vh / 2 && boxTop > 100 ? 12 : vh - cardH - 12;
         }
 
         card.style.left = `${Math.max(12, Math.round(left))}px`;
@@ -320,14 +338,11 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
             featureTipsCheckbox.checked = readLocal(TUTORIAL_FEATURE_TIPS_KEY) !== "false";
         }
 
+        root.classList.toggle("is-first-step", stepIndex === 0);
+        if (step.opsTab) selectOpsTab(step.opsTab);
+
         const target = step.selector ? document.querySelector(step.selector) : null;
-        if (target && shouldScroll) {
-            const rect = target.getBoundingClientRect();
-            const outOfView = rect.top < 16 || rect.bottom > window.innerHeight - 16;
-            if (outOfView) {
-                target.scrollIntoView({ behavior: "auto", block: "center" });
-            }
-        }
+        if (target?.getClientRects().length && shouldScroll) scrollToTarget(target);
         window.requestAnimationFrame(() => positionSpotlight(target));
     }
 
@@ -336,6 +351,7 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
         document.querySelector("[data-job-work-dialog][open]")?.close();
         resolveActiveSteps();
         stepIndex = Math.max(0, Math.min(activeSteps.length - 1, startIndex));
+        opsTabBefore = document.querySelector("[data-ops-tab].active")?.dataset.opsTab;
         root.hidden = false;
         writeLocal(currentSeenKey, "true");
         syncGamePauseState();
@@ -349,6 +365,7 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
         }
         root.hidden = true;
         highlightBox.hidden = true;
+        selectOpsTab(opsTabBefore);
         syncGamePauseState();
     }
 

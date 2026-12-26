@@ -145,6 +145,23 @@ class BuildingUnlockAndRedevelopmentTests {
         assertThat(RedevelopmentAnnouncement.of(gameService.activeEvent(player).orElseThrow())).isNotNull();
     }
 
+    @Test
+    void resultOnADayWithAnotherEventShowsBothOneAfterAnother() {
+        player.addReputation(100);
+        assertThat(buildingUnlockService.announceDue(player)).isTrue();
+        long unlockId = gameService.activeEvent(player).orElseThrow().getId();
+        decide("BUILDER_WON", false);
+
+        GameEvent first = gameService.activeEvent(player).orElseThrow();
+        assertThat(RedevelopmentAnnouncement.of(first)).isNotNull();
+        gameService.completeEvent(player.getId(), first.getId());
+        assertThat(gameService.activeEvent(player).orElseThrow().getId()).isEqualTo(unlockId);
+        assertThat(player.isPaused()).isTrue();
+        gameService.completeEvent(player.getId(), unlockId);
+        assertThat(gameService.activeEvent(player)).isEmpty();
+        assertThat(player.isPaused()).isFalse();
+    }
+
     private OwnedBuilding decide(String stage, boolean anotherScreen) {
         OwnedBuilding building = gameService.allOwnedBuildings(player).getFirst();
         ReflectionTestUtils.setField(building, "reconstructionValueBonusPercent", 0);

@@ -5,6 +5,7 @@ import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.SecretaryBond;
 import com.game.buildingstory.service.BuildingCatalog;
 import com.game.buildingstory.service.CompanyFoundationEligibilityService;
+import com.game.buildingstory.service.PlayerCompanyService;
 import com.game.buildingstory.service.ReputationCatalog;
 import com.game.buildingstory.service.ReputationTier;
 import com.game.buildingstory.service.SecretaryRecruitCatalog;
@@ -56,10 +57,14 @@ public class NextGoal {
             return buildingGoal(player, "서울", 4, "사고 180일이 지나면 기업 설립 제안이 옵니다");
         }
         var status = eligibility.status(player);
-        boolean ready = status.secretariesReady() && status.propertyHandoverReady();
-        String progress = "숙련도·호감도 30 비서 " + status.readySecretaryCount() + "/6명 · 관리직원 " + status.readyPropertyManagerCount() + "/6명";
+        boolean funded = player.getCash() >= PlayerCompanyService.MINIMUM_INVESTMENT;
+        boolean ready = status.secretariesReady() && status.propertyHandoverReady() && funded;
+        String secretaries = "숙련도·호감도 30 비서 " + status.readySecretaryCount() + "/6명";
+        // 관리직원은 설립 제안을 받은 뒤에야 뽑을 수 있다.
+        String progress = secretaries + " · 관리직원 " + status.readyPropertyManagerCount() + "/6명"
+                + (funded ? "" : " · 설립 자금 1,500억원 필요");
         if (!player.isCompanyContentUnlocked()) {
-            return new Goal("기업 설립 준비하기", progress,
+            return new Goal("기업 설립 준비하기", secretaries + (funded ? "" : " · 설립 자금 1,500억원 필요"),
                     player.companyUnlockDaysLeft() > 0 ? player.getElapsedDays() + player.companyUnlockDaysLeft() : null, null, null, null);
         }
         return ready

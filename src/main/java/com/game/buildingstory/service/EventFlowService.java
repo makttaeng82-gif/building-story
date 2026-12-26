@@ -28,8 +28,8 @@ public class EventFlowService {
     private static final int AUTO_RESIGN_DAY = 181;
     private static final int RECORD_RETENTION_DAYS = 62;
     private static final long SEVERANCE_PER_DAY = JobWorkService.SEVERANCE_PER_DAY;
-    private static final String RESIGN_CONFIRM_EFFECT = "RESIGN_CONFIRM";
-    private static final String RESIGN_PAYOUT_EFFECT = "RESIGN_PAYOUT";
+    public static final String RESIGN_CONFIRM_EFFECT = "RESIGN_CONFIRM";
+    public static final String RESIGN_PAYOUT_EFFECT = "RESIGN_PAYOUT";
     private static final String RESIGN_THINK_IMAGE = "/assets/events/resign-think.jpg";
     private static final String RESIGN_SUBMIT_IMAGE = "/assets/events/resign-submit.jpg";
 

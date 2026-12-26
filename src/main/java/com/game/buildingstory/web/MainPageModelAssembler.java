@@ -395,6 +395,7 @@ public class MainPageModelAssembler {
         model.addAttribute("redevelopmentScene", RedevelopmentSceneView.of(resolvedActiveEvent, allOwnedBuildings));
         model.addAttribute("chiefResidenceScene", ChiefResidenceSceneView.of(resolvedActiveEvent, player, secretaryDisplay));
         model.addAttribute("foundingStoryScene", FoundingStorySceneView.of(resolvedActiveEvent));
+        model.addAttribute("resignScene", ResignSceneView.of(resolvedActiveEvent, player));
         // 주식·기업 화면에서는 도시 이벤트처럼 경매 모달도 미룬다.
         var activeAuction = cityView ? gameService.activeAuction(player).orElse(null) : null;
         model.addAttribute("activeAuction", activeAuction);

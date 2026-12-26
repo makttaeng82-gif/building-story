@@ -3,7 +3,9 @@ package com.game.buildingstory;
 import com.game.buildingstory.domain.OwnedBuilding;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.SecretaryBond;
+import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.PlayerRepository;
+import com.game.buildingstory.repo.SecretaryBondRepository;
 import com.game.buildingstory.service.CompanyFoundationEligibilityService;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.SecretaryRecruitCatalog;
@@ -43,6 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class NextGoalTests {
     @Autowired private MockMvc mockMvc;
     @Autowired private PlayerRepository playerRepository;
+    @Autowired private SecretaryBondRepository bondRepository;
+    @Autowired private OwnedBuildingRepository ownedBuildingRepository;
     @Autowired private GameService gameService;
     @Autowired private NextGoal nextGoal;
     @MockitoSpyBean private CompanyFoundationEligibilityService eligibility;
@@ -113,12 +117,15 @@ class NextGoalTests {
         player.scheduleCompanyUnlock(player.getElapsedDays() + 180);
         ready(4, 2);
         assertThat(goal().title()).isEqualTo("기업 설립 준비하기");
-        assertThat(goal().detail()).isEqualTo("숙련도·호감도 30 비서 4/6명 · 관리직원 2/6명");
+        assertThat(goal().detail()).isEqualTo("숙련도·호감도 30 비서 4/6명 · 설립 자금 1,500억원 필요");
         assertThat(goal().targetDay()).isEqualTo(player.getElapsedDays() + 180);
 
         player.unlockCompanyContent();
         assertThat(goal().title()).isEqualTo("기업 설립 조건 채우기");
+        assertThat(goal().detail()).isEqualTo("숙련도·호감도 30 비서 4/6명 · 관리직원 2/6명 · 설립 자금 1,500억원 필요");
         ready(6, 6);
+        assertThat(goal().title()).isEqualTo("기업 설립 조건 채우기");
+        player.addCash(150_000_000_000L);
         assertThat(goal().title()).isEqualTo("AI 기업 설립하기");
         assertThat(goal().action()).isEqualTo("company");
     }
@@ -137,6 +144,28 @@ class NextGoalTests {
         player.unlockStockContent();
         mockMvc.perform(get("/main").param("view", "stocks").session(session))
                 .andExpect(content().string(not(containsString("class=\"next-goal\""))));
+    }
+
+    /** 화면을 열 때 설립 일정을 먼저 잡으므로, 서울 4호를 산 그날부터 남은 날이 보인다. */
+    @Test
+    void theDaySeoulFourIsBoughtAlreadyShowsTheCountdown() throws Exception {
+        ReflectionTestUtils.setField(player, "employed", false);
+        player.setReputationForTest(31_500);
+        player.markSeoul3GrantClaimed();
+        List.of("세종", "대전", "부산", "인천", "서울").forEach(player::claimGovernmentCityGrant);
+        SecretaryRecruitCatalog.SECRETARY_KEYS.forEach(key -> {
+            bonds.get(key).meet(1);
+            bondRepository.save(bonds.get(key));
+        });
+        own("서울", 4);
+        ownedBuildingRepository.saveAll(owned);
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+        assertThat(player.hasCompanyUnlockSchedule()).isFalse();
+        mockMvc.perform(get("/main").session(session))
+                .andExpect(content().string(containsString("기업 설립 준비하기")))
+                .andExpect(content().string(containsString("D-180")));
     }
 
     private NextGoal.Goal goal() {

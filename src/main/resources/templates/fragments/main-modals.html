@@ -334,7 +334,7 @@
         </section>
     </div>
 
-    <div th:if="${activeEvent != null && activeAuction == null && cityOpening == null && stockOpening == null && chiefResidenceScene == null && redevelopmentScene == null && foundingStoryScene == null}" class="event-modal-backdrop"
+    <div th:if="${activeEvent != null && activeAuction == null && cityOpening == null && stockOpening == null && chiefResidenceScene == null && redevelopmentScene == null && foundingStoryScene == null && resignScene == null}" class="event-modal-backdrop"
          th:with="eventProfile=${@secretaryDisplay.eventProfile(player, activeEvent)},
                   eventImage=${eventProfile != null ? eventProfile.imagePath() : activeEvent.imageLabel},
                   isSecretaryScene=${#strings.startsWith(activeEvent.effectKey, 'SECRETARY_SCENE:')},
@@ -477,12 +477,9 @@
                 <span class="event-kicker" th:text="${isComicEvent ? '스토리 컷씬' : (eventProfile == null ? '이벤트' : eventProfile.label())}">이벤트</span>
                 <h2 th:text="${activeEvent.title}">이벤트 제목</h2>
                 <p th:text="${activeEvent.body}">이벤트 내용</p>
-                <div class="event-button-row" th:classappend="${activeEvent.effectKey == 'RESIGN_CONFIRM' || activeEvent.effectKey == 'FOUNDATION_D90_RUMOR'} ? ' split'">
+                <div class="event-button-row" th:classappend="${activeEvent.effectKey == 'FOUNDATION_D90_RUMOR'} ? ' split'">
                     <form method="post" th:action="@{/events/{id}/complete(id=${activeEvent.id})}">
-                        <button type="submit" class="enter-key-btn"><span th:text="${activeEvent.actionLabel}">계속 진행하기</span><kbd class="enter-key-cap" th:if="${activeEvent.effectKey != 'RESIGN_CONFIRM' && activeEvent.effectKey != 'FOUNDATION_D90_RUMOR'}" aria-hidden="true">Enter ↵</kbd></button>
-                    </form>
-                    <form method="post" th:if="${activeEvent.effectKey == 'RESIGN_CONFIRM'}" th:action="@{/events/{id}/cancel(id=${activeEvent.id})}">
-                        <button type="submit" class="secondary-button">직장 계속 다니기</button>
+                        <button type="submit" class="enter-key-btn"><span th:text="${activeEvent.actionLabel}">계속 진행하기</span><kbd class="enter-key-cap" th:if="${activeEvent.effectKey != 'FOUNDATION_D90_RUMOR'}" aria-hidden="true">Enter ↵</kbd></button>
                     </form>
                     <form method="post" th:if="${activeEvent.effectKey == 'FOUNDATION_D90_RUMOR'}" th:action="@{/events/{id}/cancel(id=${activeEvent.id})}">
                         <button type="submit" class="secondary-button">비밀 유지 후 깜짝 발표</button>

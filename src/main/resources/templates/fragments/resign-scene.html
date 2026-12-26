@@ -1,0 +1,63 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<body>
+<!-- 퇴사 고민(CONFIRM)과 사직서 제출·퇴직금 수령(PAYOUT) 장면. 움직임이 꺼져 있으면 이 모습 그대로 보인다. -->
+<dialog th:fragment="scene" class="resign-scene" data-resign-scene
+        th:classappend="${resignScene.stage() == 'PAYOUT'} ? ' is-payout' : ' is-confirm'"
+        th:attr="data-event=${resignScene.eventId()},data-stage=${resignScene.stage()},data-severance=${resignScene.severanceAmount()}"
+        aria-labelledby="resign-scene-title">
+    <div class="resign-scene-backdrop" aria-hidden="true"></div>
+    <div class="resign-scene-stage">
+        <figure class="resign-scene-frame" data-resign="frame">
+            <img class="resign-scene-art"
+                 th:src="${resignScene.imagePath()}"
+                 th:alt="${resignScene.stage() == 'PAYOUT' ? '김 부장에게 사직서를 건네는 장면' : '책상 위 사직서를 보며 고민하는 장면'}">
+        </figure>
+        <div class="resign-scene-panel">
+            <span class="resign-scene-kicker" data-resign="kicker" th:text="${resignScene.kicker()}">퇴사 결정</span>
+            <h2 id="resign-scene-title" data-resign="title" th:text="${resignScene.title()}">사직서를 내시겠습니까</h2>
+            <p class="resign-scene-body" data-resign="body" th:text="${resignScene.body()}">설명</p>
+
+            <div class="resign-scene-severance" data-resign="severanceBox">
+                <span class="resign-scene-severance-label"
+                      th:text="${resignScene.stage() == 'PAYOUT' ? '수령 퇴직금' : '예상 퇴직금'}">예상 퇴직금</span>
+                <strong class="resign-scene-amount" data-resign="amount"
+                        th:text="${@moneyText.format(resignScene.severanceAmount())}">0원</strong>
+                <small th:text="'근무 ' + ${resignScene.workedDays()} + '일 × 일 30만원 · 개인 현금으로 입금'">근무일 계산</small>
+            </div>
+
+            <dl class="resign-scene-changes" data-resign="changes" th:if="${resignScene.stage() == 'CONFIRM'}">
+                <div>
+                    <dt>직장 종료</dt>
+                    <dd>월급과 매달 직장 업무가 끝나며 되돌릴 수 없습니다</dd>
+                </div>
+                <div>
+                    <dt>전업 전환</dt>
+                    <dd>세종 2호부터 건물을 매입할 수 있습니다</dd>
+                </div>
+            </dl>
+            <dl class="resign-scene-changes" data-resign="changes" th:if="${resignScene.stage() == 'PAYOUT'}">
+                <div>
+                    <dt>전업 건물주</dt>
+                    <dd>직장 월급·업무가 끝나고 세종 2호부터 매입할 수 있습니다</dd>
+                </div>
+            </dl>
+
+            <div class="resign-scene-actions" data-resign="actions"
+                 th:classappend="${resignScene.cancelLabel() != null} ? ' is-split'">
+                <form method="post" th:action="@{/events/{id}/complete(id=${resignScene.eventId()})}">
+                    <button class="is-primary" type="submit" data-resign="primary"
+                            th:attr="autofocus=${resignScene.stage() == 'PAYOUT' ? 'autofocus' : null}"
+                            th:text="${resignScene.primaryLabel()}">퇴사하고 전업 건물주 되기</button>
+                </form>
+                <form method="post" th:if="${resignScene.cancelLabel() != null}"
+                      th:action="@{/events/{id}/cancel(id=${resignScene.eventId()})}">
+                    <button class="is-secondary" type="submit" data-resign="cancel" autofocus
+                            th:text="${resignScene.cancelLabel()}">직장 계속 다니기</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</dialog>
+</body>
+</html>

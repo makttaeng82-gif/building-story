@@ -113,7 +113,7 @@ public class SecretaryOperationsService {
     }
 
     public static final int TRAINING_COOLDOWN_DAYS = 15;
-    public static final int TRAINING_XP_GAIN = 2;
+    public static final int TRAINING_XP_GAIN = 5;
 
     @Transactional(readOnly = true)
     public long trainingCost(OwnedSecretary secretary) {

@@ -23,7 +23,7 @@
                         <span class="secretary-readiness-pct" th:text="${readyCount * 100 / 6} + '%'">0%</span>
                     </div>
                     <div class="skill-meter"><span th:style="'width:' + ${readyCount * 100 / 6} + '%'"></span></div>
-                    <small>비서 6명 전원 <b>숙련도 30 · 호감도 30</b> 달성 시 기업 설립 가능 · 담당 도시 매월 1일 +1 및 15일마다 실무 교육으로 숙련도 성장</small>
+                    <small>비서 6명 전원 <b>숙련도 30 · 호감도 30</b> 달성 시 기업 설립 가능 · 담당 도시 매월 1일 경험치 +1 및 15일마다 실무 교육으로 숙련도 성장</small>
                 </div>
                 <div class="secretary-salary-summary">
                     <span>월 총 비서 급여</span>
@@ -338,6 +338,7 @@
          th:with="eventProfile=${@secretaryDisplay.eventProfile(player, activeEvent)},
                   eventImage=${eventProfile != null ? eventProfile.imagePath() : activeEvent.imageLabel},
                   isSecretaryScene=${#strings.startsWith(activeEvent.effectKey, 'SECRETARY_SCENE:')},
+                  isUpdateNotice=${activeEvent.effectKey == 'SECRETARY_UPDATE'},
                   sceneParts=${isSecretaryScene ? #strings.arraySplit(activeEvent.effectKey, ':') : null},
                   sceneStage=${sceneParts != null && sceneParts.length > 1 ? sceneParts[1] : 'MEET'},
                   sceneSecKey=${sceneParts != null && sceneParts.length > 2 ? sceneParts[2] : ''},
@@ -386,7 +387,29 @@
                 </div>
             </div>
         </section>
-        <section class="event-modal" th:unless="${isSecretaryScene}" th:classappend="${isComicEvent} ? ' is-comic-modal'">
+        <section class="event-modal is-update-notice" th:if="${isUpdateNotice}">
+            <div class="event-copy secretary-scene-copy">
+                <span class="event-kicker">업데이트 안내</span>
+                <h2 th:text="${activeEvent.title}">비서실이 이렇게 바뀌었습니다</h2>
+                <div class="secretary-scene-body">
+                    <th:block th:each="line : ${#strings.arraySplit(activeEvent.body, T(java.lang.Character).toString(10))}">
+                        <div class="update-notice-row" th:if="${#strings.contains(line, '|')}"
+                             th:with="secretary=${@secretaryDisplay.profile(player, #strings.substringBefore(line, '|'))}">
+                            <img th:src="${secretary.imagePath()}" alt="">
+                            <strong th:text="${secretary.name()}">비서</strong>
+                            <span th:text="${#strings.substringAfter(line, '|')}">대전 → 부산</span>
+                        </div>
+                        <p th:unless="${#strings.contains(line, '|')}" th:text="${line}">본문</p>
+                    </th:block>
+                </div>
+                <div class="event-button-row">
+                    <form method="post" th:action="@{/events/{id}/complete(id=${activeEvent.id})}">
+                        <button type="submit" class="enter-key-btn"><span th:text="${activeEvent.actionLabel}">확인</span><kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd></button>
+                    </form>
+                </div>
+            </div>
+        </section>
+        <section class="event-modal" th:unless="${isSecretaryScene || isUpdateNotice}" th:classappend="${isComicEvent} ? ' is-comic-modal'">
             <div class="story-comic-grid" th:if="${isSeoul2Comic}">
                 <figure class="story-comic-cut">
                     <div class="story-comic-art">

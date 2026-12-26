@@ -515,6 +515,32 @@
     color: var(--shell-gold);
     font-weight: 700;
 }
+/* 업데이트 안내 창 (SECRETARY_UPDATE) */
+:is(.view-city, .view-stocks, .view-company) .event-modal.is-update-notice {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 520px;
+    max-height: calc(100dvh - 24px);
+    padding: 24px 26px;
+    overflow-y: auto;
+}
+:is(.view-city, .view-stocks, .view-company) .update-notice-row {
+    display: grid;
+    grid-template-columns: 40px auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--shell-line);
+    font-size: 15px;
+}
+:is(.view-city, .view-stocks, .view-company) .update-notice-row img {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center top;
+}
+:is(.view-city, .view-stocks, .view-company) .update-notice-row strong { color: var(--shell-ink); }
+:is(.view-city, .view-stocks, .view-company) .update-notice-row span { color: var(--shell-muted); text-align: right; word-break: keep-all; }
 @media (max-width: 720px) {
     :is(.view-city, .view-stocks, .view-company) .event-modal.is-secretary-scene {
         grid-template-columns: 1fr;

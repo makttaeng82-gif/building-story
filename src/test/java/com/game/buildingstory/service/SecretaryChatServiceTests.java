@@ -305,10 +305,10 @@ class SecretaryChatServiceTests {
         long cash = player.getCash();
         oldGifts.save(new OwnedGiftItem(player, "coffee-beans", 3));
         oldGifts.save(new OwnedGiftItem(player, "incentive", 1));
-        migration.refundOldGifts();
+        migration.refundOldGifts(player);
         assertThat(player.getCash() - cash).isEqualTo(50_450_000L);
         assertThat(oldGifts.findAll()).isEmpty();
-        migration.refundOldGifts();
+        migration.refundOldGifts(player);
         assertThat(player.getCash() - cash).isEqualTo(50_450_000L);
     }
 

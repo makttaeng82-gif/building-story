@@ -4169,12 +4169,12 @@ class BuildingStoryApplicationTests {
 		Player player = playerRepository.save(new Player("training-progress-test", "hash"));
 		gameService.completeStory(player.getId());
 		player.addCash(50_000_000L);
-		OwnedSecretary beginner = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 1));
+		OwnedSecretary beginner = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 10));
 		beginner.assignTo("청주");
-		OwnedSecretary nearLevelUp = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-2", 1));
-		nearLevelUp.addProficiencyExperience(1);
-		OwnedSecretary nearTwoThirds = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-4", 1));
-		nearTwoThirds.addProficiencyExperience(2);
+		OwnedSecretary nearLevelUp = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-2", 5));
+		nearLevelUp.addProficiencyExperience(2);
+		OwnedSecretary justPastLevelUp = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-4", 5));
+		justPastLevelUp.addProficiencyExperience(3);
 		OwnedSecretary nearMaximum = ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-3", 29));
 		nearMaximum.addProficiencyExperience(30);
 		MockHttpSession session = new MockHttpSession();
@@ -4182,30 +4182,30 @@ class BuildingStoryApplicationTests {
 
 		String before = mockMvc.perform(get("/main").session(session)).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-		assertThat(before).contains("숙련도 경험치 0 / 3", "다음 단계까지 3",
-				"교육 예상 · 숙련도 경험치 +2 · 숙련도 1 유지 · 경험치 2 / 3",
-				"교육 예상 · 숙련도 경험치 +2 · 숙련도 1 → 2 · 경험치 0 / 4",
-				"교육 예상 · 숙련도 경험치 +2 · 숙련도 1 → 2 · 경험치 1 / 4",
+		assertThat(before).contains("숙련도 경험치 0 / 12", "다음 단계까지 12",
+				"교육 예상 · 숙련도 경험치 +5 · 숙련도 10 유지 · 경험치 5 / 12",
+				"교육 예상 · 숙련도 경험치 +5 · 숙련도 5 → 6 · 경험치 0 / 8",
+				"교육 예상 · 숙련도 경험치 +5 · 숙련도 5 → 6 · 경험치 1 / 8",
 				"교육 예상 · 숙련도 경험치 +1 · 숙련도 29 → 30 · 최대 숙련도 달성",
 				"data-secretary-panel-training-feedback", "data-secretary-training-form",
-				"title=\"교육 예상 · 숙련도 경험치 +2 · 숙련도 1 유지 · 경험치 2 / 3\"");
+				"title=\"교육 예상 · 숙련도 경험치 +5 · 숙련도 10 유지 · 경험치 5 / 12\"");
 
 		var training = mockMvc.perform(post("/owned-secretaries/{id}/train", beginner.getId()).session(session))
 				.andExpect(status().is3xxRedirection()).andReturn().getFlashMap();
 		assertThat(training.get("noticeType")).isEqualTo("secretary-training");
-		assertThat(training.get("notice").toString()).contains("숙련도 경험치 +2 · 숙련도 1 유지 · 경험치 2 / 3");
+		assertThat(training.get("notice").toString()).contains("숙련도 경험치 +5 · 숙련도 10 유지 · 경험치 5 / 12");
 		assertThat(gameService.trainSecretary(player.getId(), nearLevelUp.getId()))
-				.contains("숙련도 경험치 +2 · 숙련도 1 → 2 · 경험치 0 / 4");
-		assertThat(gameService.trainSecretary(player.getId(), nearTwoThirds.getId()))
-				.contains("숙련도 경험치 +2 · 숙련도 1 → 2 · 경험치 1 / 4");
+				.contains("숙련도 경험치 +5 · 숙련도 5 → 6 · 경험치 0 / 8");
+		assertThat(gameService.trainSecretary(player.getId(), justPastLevelUp.getId()))
+				.contains("숙련도 경험치 +5 · 숙련도 5 → 6 · 경험치 1 / 8");
 		assertThat(gameService.trainSecretary(player.getId(), nearMaximum.getId()))
 				.contains("숙련도 경험치 +1 · 숙련도 29 → 30 · 최대 숙련도 달성");
 		assertThat(gameService.trainSecretary(player.getId(), beginner.getId())).contains("교육 대기 중 (D-15)");
 
 		String after = mockMvc.perform(get("/main").session(session).flashAttrs(training)).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-		assertThat(after).contains("data-action-notice-type=\"secretary-training\"", "숙련도 경험치 2 / 3",
-				"숙련도 경험치 0 / 4", "다음 교육까지 15일", "최대 숙련도 달성",
+		assertThat(after).contains("data-action-notice-type=\"secretary-training\"", "숙련도 경험치 5 / 12",
+				"숙련도 경험치 0 / 8", "다음 교육까지 15일", "최대 숙련도 달성",
 				"data-secretary-panel-training-feedback role=\"status\"", training.get("notice").toString());
 	}
 

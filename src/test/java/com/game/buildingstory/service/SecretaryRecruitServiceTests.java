@@ -3,6 +3,7 @@ package com.game.buildingstory.service;
 import com.game.buildingstory.domain.GameEvent;
 import com.game.buildingstory.domain.GameEventStatus;
 import com.game.buildingstory.domain.OwnedBuilding;
+import com.game.buildingstory.domain.OwnedGiftItem;
 import com.game.buildingstory.domain.OwnedPropertyManager;
 import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
@@ -10,6 +11,7 @@ import com.game.buildingstory.domain.SecretaryTenantEvent;
 import com.game.buildingstory.repo.GameEventRepository;
 import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
+import com.game.buildingstory.repo.OwnedGiftItemRepository;
 import com.game.buildingstory.repo.OwnedPropertyManagerRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.PlayerRepository;
@@ -41,6 +43,7 @@ class SecretaryRecruitServiceTests {
     @Autowired private OwnedPropertyManagerRepository managers;
     @Autowired private SecretaryTenantEventRepository oldEvents;
     @Autowired private GameEventRepository gameEvents;
+    @Autowired private OwnedGiftItemRepository oldGifts;
     @Autowired private CompanyPhoneService phone;
     @Autowired private SecretaryProfileService profiles;
     @Autowired private MonthlyRecordRepository records;
@@ -245,6 +248,37 @@ class SecretaryRecruitServiceTests {
         assertThat(secretaries.findByPlayerAndSecretaryKey(player, "secretary-2").orElseThrow().getAssignedCity())
                 .isEqualTo("세종");
         assertThat(apartment.isSecretaryResident()).isFalse();
+    }
+
+    @Test
+    void oldSaveIsToldOnceWhatTheUpdateChanged() {
+        secretaries.save(new OwnedSecretary(player, "secretary-1", 30)).assignTo("청주");
+        secretaries.save(new OwnedSecretary(player, "secretary-3", 12)).assignTo("부산");
+        own("부산", 1).moveInSecretaryTenant("secretary-4");
+        oldGifts.save(new OwnedGiftItem(player, "coffee-beans", 2));
+
+        migration.upgrade(player);
+
+        GameEvent notice = active().orElseThrow();
+        assertThat(notice.getEffectKey()).isEqualTo("SECRETARY_UPDATE");
+        assertThat(notice.getBody().split("\n")).containsExactly(
+                "이제 비서마다 맡은 도시가 정해져 있습니다.",
+                "secretary-3|부산 → 대전",
+                "secretary-4|세입자에서 나감 · 부산 2호 건물에서 다시 만남",
+                "상점에서 사 둔 선물은 현금 300,000원으로 돌려드렸습니다.",
+                "선물은 이제 휴대폰 1:1 문자에서 바로 전합니다.");
+        assertThat(player.isPaused()).isTrue();
+        events.completeEvent(player.getId(), notice.getId());
+        assertThat(player.isPaused()).isFalse();
+        assertThat(active()).isEmpty();
+    }
+
+    @Test
+    void oldSaveWithNothingChangedGetsNoNotice() {
+        secretaries.save(new OwnedSecretary(player, "secretary-1", 30)).assignTo("청주");
+        migration.upgrade(player);
+        assertThat(active()).isEmpty();
+        assertThat(player.isPaused()).isFalse();
     }
 
     @Test

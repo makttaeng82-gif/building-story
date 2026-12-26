@@ -44,7 +44,6 @@ const GROUPS = [
         ["reports", "기타 정산 · 보고", /^월간 정산$|연간 보고|^순수익/]
     ]],
     ["비서 · 직장", [
-        ["secretary-gift", "선물 · 호감도", /선물|호감도/],
         ["secretary-training", "교육 · 숙련도", /실무\s*교육|숙련도/],
         ["secretary-management", "비서 · 관리직원 배치와 고용", /비서|관리직원/],
         ["employment", "취업 · 퇴사 · 승급", /취업|퇴사|퇴직|사직|승급/]

@@ -51,7 +51,7 @@ class SecretaryRecruitCatalogTests {
             groupCount += 3;
 
             List<String> preGifts = SecretaryRecruitCatalog.preJoinGiftReactions(key);
-            assertThat(preGifts).hasSize(2);
+            assertThat(preGifts).hasSize(3);
             preGifts.forEach(line -> assertThat(line).isNotBlank());
             giftCount += preGifts.size();
 
@@ -86,7 +86,7 @@ class SecretaryRecruitCatalogTests {
         assertThat(preJoinCount).isEqualTo(35);
         assertThat(greetings).hasSize(3);
         assertThat(groupCount).isEqualTo(18);
-        assertThat(giftCount).isEqualTo(102);
+        assertThat(giftCount).isEqualTo(108);
         assertThat(repeatCount).isEqualTo(30);
         assertThat(celebrationCount).isEqualTo(30);
     }

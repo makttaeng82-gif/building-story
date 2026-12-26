@@ -102,7 +102,7 @@
 
             <div class="hq-world-map-wrap">
                 <svg class="hq-world-svg" viewBox="0 8 960 296" role="img" aria-label="서울 본사와 도쿄·실리콘밸리·런던·싱가포르 거점 연결 세계지도">
-                    <!-- 은은한 위도·경도 그리드 -->
+                    <!--/* 은은한 위도·경도 그리드 */-->
                     <g class="hq-map-grid">
                         <line x1="0" y1="90" x2="960" y2="90"/>
                         <line x1="0" y1="180" x2="960" y2="180"/>
@@ -114,12 +114,12 @@
                         <line x1="800" y1="0" x2="800" y2="360"/>
                     </g>
 
-                    <!-- Natural Earth 110m 태평양 중심 실제 세계 해안선 (hq-world-map.js 주입) -->
+                    <!--/* Natural Earth 110m 태평양 중심 실제 세계 해안선 (hq-world-map.js 주입) */-->
                     <g class="hq-map-land">
                         <path id="hq-world-land-path"/>
                     </g>
 
-                    <!-- 서울 본사(418.6,122.8) -> 글로벌 4대 거점 연결선 + 운영 거점 데이터 펄스 -->
+                    <!--/* 서울 본사(418.6,122.8) -> 글로벌 4대 거점 연결선 + 운영 거점 데이터 펄스 */-->
                     <g class="hq-map-arcs">
                         <path d="M418.6,122.8 Q249.1,35.6 79.7,89.6"
                               th:class="'hq-map-arc ' + (${bLondon.operating} ? 'is-operating' : (${bLondon.inProgress || bLondon.landReady} ? 'is-progress' : 'is-idle'))"/>
@@ -135,8 +135,8 @@
                         <path d="M418.6,122.8 Q566.5,64.8 714.4,123.2" class="hq-map-arc-pulse" th:if="${bSv.operating}"/>
                     </g>
 
-                    <!-- 거점 마커 5개 (실제 위·경도 좌표 + 마우스 오버 미니 툴팁) -->
-                    <!-- 1) 서울 본사 (37.57N, 126.98E) -->
+                    <!--/* 거점 마커 5개 (실제 위·경도 좌표 + 마우스 오버 미니 툴팁) */-->
+                    <!--/* 1) 서울 본사 (37.57N, 126.98E) */-->
                     <g class="hq-map-node is-hq" data-hq-target="HQ" transform="translate(418.6, 122.8)"
                        th:attr="data-map-title='서울 본사 · ' + ${hq.displayName},data-map-status='본사 Lv.' + ${hq.level} + (${hq.underConstruction} ? ' (증축 중)' : ' · 운영 중'),data-map-effect=${hq.summary},data-map-meta='월 유지비 ' + ${hq.monthlyMaintenanceText} + ' · 절감 ' + ${hq.lastMonthSavingsText},data-map-rival='글로벌 본사 허브'">
                         <circle class="hq-node-pulse" r="14"/>
@@ -144,7 +144,7 @@
                         <text class="hq-node-label" x="-4" y="-14" text-anchor="middle" th:text="'서울 본사 Lv.' + ${hq.level}">서울 본사 Lv.1</text>
                     </g>
 
-                    <!-- 2) 런던 지사 (51.51N, 0.13W) -->
+                    <!--/* 2) 런던 지사 (51.51N, 0.13W) */-->
                     <g th:class="'hq-map-node ' + (${bLondon.operating} ? 'is-operating' : (${bLondon.inProgress || bLondon.landReady} ? 'is-progress' : 'is-idle'))"
                        data-hq-target="LONDON"
                        transform="translate(79.7, 89.6)"
@@ -156,7 +156,7 @@
                               th:text="${bLondon.operating} ? ('런던 Lv.' + ${bLondon.branchLevel}) : (${bLondon.inProgress || bLondon.landReady} ? '런던 (' + ${bLondon.statusLabel} + ')' : '런던')">런던</text>
                     </g>
 
-                    <!-- 3) 싱가포르 허브 (1.35N, 103.82E) -->
+                    <!--/* 3) 싱가포르 허브 (1.35N, 103.82E) */-->
                     <g th:class="'hq-map-node ' + (${bSg.operating} ? 'is-operating' : (${bSg.inProgress || bSg.landReady} ? 'is-progress' : 'is-idle'))"
                        data-hq-target="SINGAPORE"
                        transform="translate(356.9, 208.9)"
@@ -168,7 +168,7 @@
                               th:text="${bSg.operating} ? ('싱가포르 Lv.' + ${bSg.branchLevel}) : (${bSg.inProgress || bSg.landReady} ? '싱가포르 (' + ${bSg.statusLabel} + ')' : '싱가포르')">싱가포르</text>
                     </g>
 
-                    <!-- 4) 도쿄 지사 (35.69N, 139.69E) -->
+                    <!--/* 4) 도쿄 지사 (35.69N, 139.69E) */-->
                     <g th:class="'hq-map-node ' + (${bTokyo.operating} ? 'is-operating' : (${bTokyo.inProgress || bTokyo.landReady} ? 'is-progress' : 'is-idle'))"
                        data-hq-target="TOKYO"
                        transform="translate(452.5, 127.2)"
@@ -180,7 +180,7 @@
                               th:text="${bTokyo.operating} ? ('도쿄 Lv.' + ${bTokyo.branchLevel}) : (${bTokyo.inProgress || bTokyo.landReady} ? '도쿄 (' + ${bTokyo.statusLabel} + ')' : '도쿄')">도쿄</text>
                     </g>
 
-                    <!-- 5) 실리콘밸리 지사 (37.39N, 122.08W) -->
+                    <!--/* 5) 실리콘밸리 지사 (37.39N, 122.08W) */-->
                     <g th:class="'hq-map-node ' + (${bSv.operating} ? 'is-operating' : (${bSv.inProgress || bSv.landReady} ? 'is-progress' : 'is-idle'))"
                        data-hq-target="SILICON_VALLEY"
                        transform="translate(714.4, 123.2)"
@@ -267,14 +267,14 @@
                         <i><em th:style="'width:' + ${b.progressPercent} + '%'"></em></i>
                     </div>
 
-                    <!-- 운영 중 증축 진행률 -->
+                    <!--/* 운영 중 증축 진행률 */-->
                     <div class="hq-progress" th:if="${b.upgrading}">
                         <span th:text="${b.upgradeProgressDetail}">증축 진행 중</span>
                         <b th:text="${b.upgradeProgressPercent + '%'}">0%</b>
                         <i><em th:style="'width:' + ${b.upgradeProgressPercent} + '%'"></em></i>
                     </div>
 
-                    <!-- 운영 중: 표준 -> 대형 부지 차액 확장 -->
+                    <!--/* 운영 중: 표준 -> 대형 부지 차액 확장 */-->
                     <form method="post" th:if="${b.operating && !b.largePlot}"
                           th:action="@{/company/hq/branches/{region}/expand-plot(region=${b.regionCode})}">
                         <button type="submit" class="hq-secondary-btn"
@@ -282,7 +282,7 @@
                                 th:text="${b.canExpandPlot ? '대형 복합 부지 확장 (Lv.3 가능) · ' + b.plotExpansionCostText : '부지 확장 불가 · ' + b.plotExpandBlockReason}">대형 부지 확장</button>
                     </form>
 
-                    <!-- 운영 중: Lv.2 / Lv.3 단일 버튼 증축 -->
+                    <!--/* 운영 중: Lv.2 / Lv.3 단일 버튼 증축 */-->
                     <details class="hq-drawer-details" th:if="${b.hasNextBranchLevel && !b.upgrading}">
                         <summary>
                             <span th:text="'Lv.' + ${b.nextBranchLevel} + ' 증축 (' + ${b.nextBranchCostText} + ')'">증축</span>
@@ -300,7 +300,7 @@
                         </div>
                     </details>
 
-                    <!-- 1단계: 미진출 -> 현지 정부 협상 3안 -->
+                    <!--/* 1단계: 미진출 -> 현지 정부 협상 3안 */-->
                     <details class="hq-drawer-details" th:if="${b.statusCode == 'NOT_STARTED'}">
                         <summary>
                             <span>1단계 · 현지 정부 협상 시작</span>
@@ -329,7 +329,7 @@
                         </div>
                     </details>
 
-                    <!-- 2~3단계: 협상 완료 -> 토지 매입 및 사옥 착공 -->
+                    <!--/* 2~3단계: 협상 완료 -> 토지 매입 및 사옥 착공 */-->
                     <details class="hq-drawer-details" th:if="${b.landReady}" open>
                         <summary>
                             <span>2~3단계 · 토지 매입과 착공</span>

@@ -2,7 +2,7 @@
  * app-ui.js는 메인 화면 여러 곳에서 재사용하는 UI 상호작용을 모은 모듈이다.
  *
  * app.js가 게임 시간, 주식, 건물 선택처럼 화면별 기능을 담당한다면,
- * 이 파일은 확인 모달, 도움말 팝오버, 선물 수량 입력처럼
+ * 이 파일은 확인 모달, 도움말 팝오버처럼
  * 여러 화면 요소가 공통으로 쓰는 동작을 초기화한다.
  */
 export function setupUiInteractions({ syncGamePauseState }) {
@@ -12,7 +12,6 @@ export function setupUiInteractions({ syncGamePauseState }) {
     const confirmModal = document.querySelector("#confirmModal");
     const confirmTitle = document.querySelector("#confirmTitle");
     const confirmMessage = document.querySelector("#confirmMessage");
-    const confirmDetail = document.querySelector("#confirmDetail");
     const confirmCancel = document.querySelector("#confirmCancel");
     const confirmSubmit = document.querySelector("#confirmSubmit");
     let pendingConfirmForm = null;
@@ -41,17 +40,11 @@ export function setupUiInteractions({ syncGamePauseState }) {
         event.preventDefault();
         pendingConfirmForm = form;
         confirmTrigger = event.submitter;
-        const quantityInput = form.querySelector('input[name="quantity"]');
-        const quantityText = quantityInput ? ` · ${quantityInput.value || 1}개` : "";
         if (confirmTitle) {
             confirmTitle.textContent = form.dataset.confirmTitle || "확인";
         }
         if (confirmMessage) {
-            confirmMessage.textContent = `${form.dataset.confirmMessage || "진행?"}${quantityText}`;
-        }
-        if (confirmDetail) {
-            confirmDetail.hidden = true;
-            confirmDetail.textContent = "";
+            confirmMessage.textContent = form.dataset.confirmMessage || "진행?";
         }
         if (confirmSubmit) {
             const label = confirmSubmit.querySelector("[data-confirm-label]");
@@ -109,7 +102,6 @@ export function setupUiInteractions({ syncGamePauseState }) {
         secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState, setupConfirmForms
     });
     setupAbilityModals(syncGamePauseState);
-    setupQuantityInputs();
     setupEscapeClose({ closeConfirmModal, confirmModal, syncGamePauseState });
     setupDecisionEnterKeys();
     setupAuctionDialogue();
@@ -419,7 +411,6 @@ function setupSecretaryModal({
                         curList.replaceWith(freshList);
                         freshList.scrollTop = prevScroll;
                         setupConfirmForms(freshList);
-                        setupQuantityInputs(freshList);
                         modalDirty = true;
                         const updatedCard = freshList.querySelector(`[data-secretary-card-id="${CSS.escape(cardId)}"]`);
                         if (updatedCard) {
@@ -536,25 +527,6 @@ export function markSecretaryTrainingFormPending(form) {
     const submit = form.querySelector('[type="submit"]');
     if (submit) submit.disabled = true;
     return true;
-}
-
-function setupQuantityInputs(root = document) {
-    root.querySelectorAll(".quantity-input").forEach((input) => {
-        input.addEventListener("input", () => {
-            const min = Number(input.min) || 1;
-            const max = Number(input.max) || 99;
-            const value = Number(input.value);
-            if (!Number.isFinite(value)) {
-                return;
-            }
-            if (value > max) {
-                input.value = String(max);
-            }
-            if (value < min) {
-                input.value = String(min);
-            }
-        });
-    });
 }
 
 function setupDecisionEnterKeys() {

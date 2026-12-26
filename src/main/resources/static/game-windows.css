@@ -105,7 +105,7 @@
 /* 닫기 */
 :is(.view-city, .view-stocks, .view-company) :is(
     .asset-flow-dialog .asset-flow-close, .company-detail-dialog > header button, .stock-dialog-close,
-    .patch-notes-close, .help-modal-close, .company-dilemma-close-btn[aria-label="닫기"], .secretary-modal > .section-head > button, .gift-modal-close
+    .patch-notes-close, .help-modal-close, .company-dilemma-close-btn[aria-label="닫기"], .secretary-modal > .section-head > button
 ) {
     display: grid;
     flex: none;
@@ -125,7 +125,7 @@
 }
 :is(.view-city, .view-stocks, .view-company) :is(
     .asset-flow-dialog .asset-flow-close, .company-detail-dialog > header button, .stock-dialog-close,
-    .patch-notes-close, .help-modal-close, .company-dilemma-close-btn[aria-label="닫기"], .secretary-modal > .section-head > button, .gift-modal-close
+    .patch-notes-close, .help-modal-close, .company-dilemma-close-btn[aria-label="닫기"], .secretary-modal > .section-head > button
 ):is(:hover, :focus-visible) {
     background: var(--shell-raised);
     color: var(--shell-ink);
@@ -141,7 +141,7 @@
     border-top: 1px solid var(--shell-line);
     background: none;
 }
-:is(.view-city, .view-stocks, .view-company) :is(dialog, .event-modal, .shop-confirm-modal, .annual-report-modal, .secretary-modal, .ability-modal, .gift-select-popover) :is(button.secondary, button.secondary-button, a.secondary),
+:is(.view-city, .view-stocks, .view-company) :is(dialog, .event-modal, .shop-confirm-modal, .annual-report-modal, .secretary-modal, .ability-modal) :is(button.secondary, button.secondary-button, a.secondary),
 :is(.view-city, .view-stocks, .view-company) :is(.stock-news-dialog-footer button, .stock-ipo-dialog-footer button, .settings-display-footer button, .company-detail-dialog:not(.company-command-dialog) > footer button) {
     border: 1px solid var(--shell-line);
     border-radius: 8px;
@@ -149,7 +149,7 @@
     box-shadow: none;
     color: var(--shell-ink);
 }
-:is(.view-city, .view-stocks, .view-company) :is(dialog, .event-modal, .shop-confirm-modal, .annual-report-modal, .secretary-modal, .ability-modal, .gift-select-popover) :is(button.secondary, button.secondary-button, a.secondary):hover:not(:disabled),
+:is(.view-city, .view-stocks, .view-company) :is(dialog, .event-modal, .shop-confirm-modal, .annual-report-modal, .secretary-modal, .ability-modal) :is(button.secondary, button.secondary-button, a.secondary):hover:not(:disabled),
 :is(.view-city, .view-stocks, .view-company) :is(.stock-news-dialog-footer button, .stock-ipo-dialog-footer button, .settings-display-footer button, .company-detail-dialog:not(.company-command-dialog) > footer button):hover {
     background: var(--shell-raised);
 }

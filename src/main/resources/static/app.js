@@ -5317,9 +5317,11 @@ if (document.body.classList.contains("view-company")) {
         window.setTimeout(() => { phoneShell.hidden = true; }, 180);
     };
 
-    // 날짜 갱신 리로드 후에도 열려 있던 스마트폰과 현재 앱을 그대로 복원
+    // 날짜 갱신 리로드 후에도 열려 있던 스마트폰과 현재 앱을 그대로 복원.
+    // 합류·이벤트 창이 떠 있으면 창을 가리지 않게 접어 두고, 창을 닫은 다음 화면에서 다시 연다.
     try {
-        if (window.sessionStorage.getItem(SESSION_PHONE_OPEN) === "1") {
+        if (window.sessionStorage.getItem(SESSION_PHONE_OPEN) === "1"
+                && !document.querySelector(".event-modal-backdrop:not([hidden])")) {
             const savedApp = window.sessionStorage.getItem(SESSION_PHONE_APP) || "home";
             openPhone(savedApp, "", true);
         }
@@ -6341,9 +6343,9 @@ if (document.body.classList.contains("view-company")) {
             return;
         }
         const target = chat.joined ? 30 : 5;
-        const pct = chat.required > 0
-            ? Math.min(100, Math.round((chat.experience * 100) / chat.required))
-            : (chat.affinity >= target ? 100 : 0);
+        const pct = chat.affinity >= target || chat.required <= 0
+            ? 100
+            : Math.min(100, Math.round((chat.experience * 100) / chat.required));
         dmAffinity.hidden = false;
         dmAffinityText.textContent = `호감도 ${chat.affinity}/${target}`;
         dmAffinityFill.style.width = `${pct}%`;
@@ -6637,6 +6639,11 @@ if (document.body.classList.contains("view-company")) {
                 return;
             }
             const result = await res.json();
+            // 답장을 기다리다 다른 화면으로 넘어가도 합류 창은 떠야 하므로, 말풍선 타이머와 따로 예약한다.
+            // 합류 창은 도시 화면에서만 뜬다.
+            if (result.scene) {
+                window.setTimeout(() => moveToView("/main?view=city"), 2000);
+            }
             if (result.chat) {
                 dmChatCache[key] = result.chat;
                 updateContactPreviewFromChat(key, result.chat);
@@ -6646,6 +6653,11 @@ if (document.body.classList.contains("view-company")) {
                 renderDmHead(key, result.chat || dmChatCache[key]);
                 renderDmQuick(key, result.chat || dmChatCache[key]);
                 setDmStreaming(false);
+                return;
+            }
+            // 보내는 사이 대화방을 나갔거나 다른 사람을 열었으면, 말풍선은 다음에 열 때 그려진다.
+            if (dmState.key !== key || !dmStreaming) {
+                renderChatInbox();
                 return;
             }
             const added = Array.isArray(result.added) ? result.added : [];
@@ -6670,11 +6682,6 @@ if (document.body.classList.contains("view-company")) {
                 renderChatInbox();
                 setDmStreaming(false);
                 safeTick();
-                if (result.scene) {
-                    scheduleReply(() => {
-                        moveToView(window.location.pathname + window.location.search);
-                    }, 480);
-                }
             };
             if (herMsgs.length === 0) {
                 finishAction();

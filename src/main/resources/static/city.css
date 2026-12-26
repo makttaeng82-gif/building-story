@@ -429,50 +429,6 @@
     font-size: 13px;
 }
 .view-city .city-shop-action button { min-width: 62px; padding-inline: 8px; }
-.view-city .city-gift-item { grid-template-columns: 44px minmax(0, 1fr); }
-.view-city .city-gift-item .city-shop-action {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 48px 44px 62px;
-    grid-column: 1 / -1;
-    align-items: center;
-    justify-content: initial;
-}
-.view-city .city-gift-item .city-shop-action strong {
-    grid-column: 1 / -1;
-    margin: 0;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-.view-city .city-gift-item [data-buy-max] { min-width: 44px; }
-.view-city .gift-purchase-summary {
-    grid-column: 1 / -1;
-    display: grid;
-    gap: 3px;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    text-align: left;
-    overflow-wrap: normal;
-    word-break: keep-all;
-}
-.view-city .gift-summary-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content;
-    align-items: baseline;
-    gap: 8px;
-}
-.view-city .gift-summary-row strong {
-    white-space: nowrap;
-    text-align: right;
-}
-.view-city .city-shop-action .quantity-input {
-    width: 48px;
-    min-height: 34px;
-    padding-inline: 4px;
-    font: inherit;
-    color: var(--ink);
-    border-color: var(--line);
-    background: var(--city-soft);
-}
 
 .view-city .asset-flow-dialog {
     --flow-soft: var(--city-soft);

@@ -889,7 +889,7 @@ class CompanyPolishEnhancementsTests {
             assertThat(html).contains("phone-cal-grid");
             assertThat(html).contains("phone-cal-dow");
             assertThat(html).contains("매물 시장 갱신");
-            assertThat(html).contains("아직 초대된 비서가 없습니다");
+            assertThat(html).contains("아직 합류한 비서가 없습니다");
             assertThat(html).contains("company-phone-header-emoji");
             assertThat(html).doesNotContain("data-phone-ceo-reply");
             assertThat(html).doesNotContain("비서실 안내");

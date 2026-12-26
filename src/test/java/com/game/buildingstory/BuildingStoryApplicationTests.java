@@ -438,7 +438,7 @@ class BuildingStoryApplicationTests {
 		assertThat(cityHtml).contains(
 				"data-city-theme-option=\"light\"", "data-city-theme-option=\"dark\"",
 				"추가 대출 가능액", "남은 원금", "월 이자", "data-loan-help-open",
-				"호감도 경험치 +", "name=\"multiplier\" value=\"1000\"",
+				"name=\"multiplier\" value=\"1000\"",
 				"보호 D-45 (입주 보호)", "도움말 → 초보자 가이드").doesNotContain("보호 D-60", "입주 보호 60일");
 		String stockHtml = mockMvc.perform(get("/main").param("view", "stocks").session(session))
 				.andExpect(status().isOk())

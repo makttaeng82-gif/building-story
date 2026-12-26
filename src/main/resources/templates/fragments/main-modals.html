@@ -2,10 +2,10 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="modals">
-    <!--
+    <!--/*
     메인 화면에서 재사용하는 모달 묶음이다.
-    서버 이벤트, 비서 상세, 선물 선택, 확인 대화상자처럼 화면 위에 떠야 하는 UI를 한 fragment로 관리한다.
-    -->
+    서버 이벤트, 비서 상세, 확인 대화상자처럼 화면 위에 떠야 하는 UI를 한 fragment로 관리한다.
+    */-->
     <div id="secretaryModal" class="image-modal-backdrop" hidden>
         <section class="secretary-modal">
             <div class="section-head">
@@ -165,7 +165,6 @@
         <section class="shop-confirm-modal">
             <h2 id="confirmTitle">확인</h2>
             <p id="confirmMessage">진행?</p>
-            <p id="confirmDetail" class="gift-confirm-detail" hidden></p>
             <div class="confirm-actions">
                 <button class="secondary" id="confirmCancel" type="button">취소</button>
                 <button id="confirmSubmit" class="enter-key-btn" type="button"><span data-confirm-label>확인</span><kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd></button>
@@ -334,7 +333,7 @@
         </section>
     </div>
 
-    <div th:if="${activeEvent != null && cityOpening == null}" class="event-modal-backdrop"
+    <div th:if="${activeEvent != null && activeAuction == null && cityOpening == null}" class="event-modal-backdrop"
          th:with="eventProfile=${@secretaryDisplay.eventProfile(player, activeEvent)},
                   eventImage=${eventProfile != null ? eventProfile.imagePath() : activeEvent.imageLabel},
                   isSecretaryScene=${#strings.startsWith(activeEvent.effectKey, 'SECRETARY_SCENE:')},

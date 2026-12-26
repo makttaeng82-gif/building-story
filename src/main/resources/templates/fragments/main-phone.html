@@ -67,7 +67,7 @@
                 <button type="button" class="company-phone-back" data-phone-go-home aria-label="홈 화면으로">‹</button>
                 <div class="company-phone-title">
                     <img class="company-phone-header-avatar"
-                         th:if="${gamePhone.headerAvatarPath != null and !gamePhone.headerAvatarPath.isBlank()}"
+                         th:hidden="${gamePhone.headerAvatarPath == null or gamePhone.headerAvatarPath.isBlank()}"
                          th:src="${gamePhone.headerAvatarPath}"
                          alt="비서실">
                     <span class="company-phone-header-emoji"

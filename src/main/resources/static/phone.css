@@ -1376,8 +1376,8 @@ html[data-company-theme="light"] body.view-company .company-phone-shell select {
     text-align: center;
 }
 .phone-gift-bubble-sub {
-    font-size: 11px;
-    opacity: 0.78;
+    color: inherit;
+    font-size: 12px;
     line-height: 1.2;
 }
 
@@ -1454,7 +1454,7 @@ html[data-company-theme="light"] body.view-company .company-phone-shell select {
     background: color-mix(in srgb, var(--phone-accent) 18%, var(--phone-surface-2));
 }
 .phone-gift-option:disabled {
-    opacity: 0.48;
+    opacity: 0.66;
     cursor: not-allowed;
 }
 .phone-gift-option img {
@@ -1479,6 +1479,7 @@ html[data-company-theme="light"] body.view-company .company-phone-shell select {
     gap: 6px;
 }
 .phone-gift-option-top strong {
+    color: var(--phone-text);
     font-size: 13px;
     font-weight: 700;
     overflow: hidden;

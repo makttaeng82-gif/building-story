@@ -1,7 +1,7 @@
 import { loadImage } from "./deal-lights.js?v=2";
-import { onScreen } from "./rent-day.js?v=3";
+import { onScreen } from "./rent-day.js?v=4";
 import { isSceneEnabled, reducedMotion } from "./scene-kit.js?v=1";
-import { drawSlip } from "./trade-slip.js?v=1";
+import { drawSlip } from "./trade-slip.js?v=2";
 
 /*
  * 분기 배당 전표.

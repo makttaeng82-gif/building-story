@@ -404,11 +404,17 @@ export function pendingCashChange() {
 }
 
 /** counted면 숫자를 이미 다 올렸으므로(월세 받는 날) 다시 세지 않는다. quiet면 소리와 화면 가장자리 물들임 없이 숫자만 바꾼다(매매 장면이 이미 알린 거래). borrowed면 들어온 돈이 빚이므로 축하하지 않는다. */
-export function setupCashDeltaFeedback({ quiet = false, borrowed = false, counted = false } = {}) {
+export async function setupCashDeltaFeedback({ quiet = false, borrowed = false, counted = false, isBlocked, waitReady } = {}) {
     const cashEl = document.getElementById("cashValue");
     if (!cashEl || !cashEl.dataset.cashRaw) {
         return;
     }
+    if (typeof isBlocked === "function" && isBlocked()) {
+        if (typeof waitReady !== "function") return;
+        const ok = await waitReady();
+        if (!ok || isBlocked()) return;
+    }
+    if (!cashEl.isConnected) return;
     const playerId = document.body.dataset.achievementPlayer || "default";
     const key = `buildingStory.lastCash.${playerId}`;
     const current = Number(cashEl.dataset.cashRaw);

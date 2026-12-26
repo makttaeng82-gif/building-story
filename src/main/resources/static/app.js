@@ -8,14 +8,15 @@ import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
 import { setupHelpModal } from "./help-modal.js?v=premium-v23";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v7";
-import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=16";
-import { showRentDay } from "./rent-day.js?v=3";
-import { showOccupancyChanges } from "./building-lights.js?v=1";
-import { showCityLights } from "./city-lights.js?v=1";
+import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
+import { showRentDay } from "./rent-day.js?v=4";
+import { showOccupancyChanges } from "./building-lights.js?v=2";
+import { showCityLights } from "./city-lights.js?v=2";
+import { takePendingTitlePromotion, waitForUnblocked } from "./effect-gate.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=20";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v8";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v9";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=4";
 import { setupCompanyFold } from "./company-fold.js?v=1";
@@ -1789,7 +1790,7 @@ async function processStockOrder(form, body) {
         }
         if (data.status === "SUCCESS") {
             // 전표가 체결 내용을 보여 주므로 알림에는 예약 취소처럼 전표에 없는 내용만 남긴다.
-            const { keepTradeSlip } = await import("./trade-slip.js?v=1");
+            const { keepTradeSlip } = await import("./trade-slip.js?v=2");
             const { keepShareholderPromotion, promotionCaption } = await import("./shareholder-plaques.js?v=1");
             const messages = keepTradeSlip(data.trade) ? data.message.split(" · ").slice(1) : [data.message];
             if (data.promotion && !keepShareholderPromotion(data.promotion)) {
@@ -2112,6 +2113,21 @@ if (document.body.classList.contains("view-stocks")) setupStockExchangeForms();
 /** 다른 창이나 단축키가 끼어들면 안 되는 상태. 직장 업무는 시간이 흐르는 채로 하므로 여기에만 든다. */
 function hasBlockingOverlay() {
     return hasPausingOverlay() || !!document.querySelector("[data-job-work-dialog][open]");
+}
+
+/** 배경 연출(도시·입주 불빛, 현금 증감, 칭호 배너, 전표)이 뒤에서 지나가면 안 되는 창이 열려 있거나 곧 열리는지 판정한다. */
+function isEffectBlocked() {
+    return hasBlockingOverlay()
+        || document.body.dataset.patchNotesPending === "1"
+        || !!document.querySelector("#patch-notes-dialog[open]")
+        || !!document.querySelector('dialog[data-auto-open-modal="1"]:not(#specialized-conversion-dialog)');
+}
+
+function waitForClearStage() {
+    return waitForUnblocked({
+        isBlocked: isEffectBlocked,
+        isAborted: () => navigating
+    });
 }
 
 function hasPausingOverlay() {
@@ -2438,9 +2454,9 @@ function setupCityOpsDock() {
 
 if (document.body.classList.contains("view-city")) setupCityOpsDock();
 setupSeasonAmbientCanvas();
-showOccupancyChanges();
 const buildingDealShown = playBuildingDeal();
-void showCityLights(buildingDealShown);
+void showOccupancyChanges({ ready: buildingDealShown, isBlocked: isEffectBlocked, waitReady: waitForClearStage });
+void showCityLights(buildingDealShown, { isBlocked: isEffectBlocked, waitReady: waitForClearStage });
 const remodeledSlot = document.querySelector("[data-remodel-look]");
 if (remodeledSlot && !hasBlockingOverlay()) {
     void import("./remodel-shine.js?v=1").then(({ showRemodel }) => showRemodel(remodeledSlot, { playSfx })).catch(() => {});
@@ -2449,11 +2465,18 @@ if (document.querySelector("[data-luxury-scene]")) {
     const covered = hasBlockingOverlay();
     void import("./luxury-scene.js?v=2").then(({ setupLuxuryScene }) => setupLuxuryScene({ covered })).catch(() => {});
 }
-buildingDealShown.then(async (shown) => setupCashDeltaFeedback({
-    quiet: shown,
-    counted: !shown && !hasBlockingOverlay() && await showRentDay().catch(() => false),
-    borrowed: document.getElementById("toast")?.dataset.actionNoticeType === "loan-principal"
-}));
+buildingDealShown.then(async (shown) => {
+    const clear = await waitForClearStage();
+    if (!clear) return;
+    const counted = !shown && !isEffectBlocked() && await showRentDay().catch(() => false);
+    void setupCashDeltaFeedback({
+        quiet: shown,
+        counted,
+        borrowed: document.getElementById("toast")?.dataset.actionNoticeType === "loan-principal",
+        isBlocked: isEffectBlocked,
+        waitReady: waitForClearStage
+    });
+});
 setupBackgroundMusic();
 syncGamePauseState();
 if (document.querySelector("[data-city-opening]")) {
@@ -2525,13 +2548,17 @@ if (document.body.classList.contains("view-stocks")) {
             return showShareholderPromotion({ playSfx, syncGamePauseState });
         })
         .catch(() => {})
-        .then(() => import("./trade-slip.js?v=1"))
-        .then(({ showTradeSlip }) => showTradeSlip({ playSfx }))
+        .then(() => import("./trade-slip.js?v=2"))
+        .then(({ showTradeSlip }) => showTradeSlip({
+            playSfx,
+            isBlocked: isEffectBlocked,
+            waitReady: waitForClearStage
+        }))
         .catch(() => {})
-        .then(() => import("./dividend-slip.js?v=1"))
+        .then(() => import("./dividend-slip.js?v=2"))
         .then(({ showDividendSlip }) => showDividendSlip({
             playSfx,
-            isBlocked: () => hasBlockingOverlay() || !!document.querySelector("#patch-notes-dialog[open]")
+            isBlocked: isEffectBlocked
         }))
         .catch(() => {});
 }
@@ -8586,11 +8613,30 @@ if (document.body.classList.contains("view-company")) {
     });
 })();
 const titlePromotion = document.querySelector("[data-title-promotion]");
-if (titlePromotion) buildingDealShown.then(() => {
-    titlePromotion.hidden = false;
-    window.requestAnimationFrame(() => titlePromotion.classList.add("show"));
-    window.setTimeout(() => titlePromotion.classList.remove("show"), 2600);
-    window.setTimeout(() => { titlePromotion.hidden = true; }, 3100);
+const titlePromotionPlayer = document.body.dataset.achievementPlayer || "default";
+const titlePromotionText = titlePromotion ? titlePromotion.textContent.trim() : "";
+void buildingDealShown.then(async () => {
+    if (isEffectBlocked()) {
+        // 리로드로 창이 닫혀 서버 flash 문구가 사라져도 다음 화면에서 이어서 보여 준다.
+        takePendingTitlePromotion(window.sessionStorage, titlePromotionPlayer, titlePromotionText, true);
+        const clear = await waitForClearStage();
+        if (!clear) return;
+    }
+    const text = takePendingTitlePromotion(window.sessionStorage, titlePromotionPlayer, titlePromotionText, false);
+    if (!text) return;
+    let banner = titlePromotion;
+    if (!banner) {
+        banner = document.createElement("div");
+        banner.className = "title-promotion";
+        banner.setAttribute("data-title-promotion", "");
+        banner.hidden = true;
+        document.body.append(banner);
+    }
+    banner.textContent = text;
+    banner.hidden = false;
+    window.requestAnimationFrame(() => banner.classList.add("show"));
+    window.setTimeout(() => banner.classList.remove("show"), 2600);
+    window.setTimeout(() => { banner.hidden = true; }, 3100);
 });
 document.querySelectorAll('dialog[data-auto-open-modal="1"]').forEach(async (dlg) => {
     // 개업 장면이 같은 내용을 보여 주므로, 장면이 꺼져 있거나 나오지 못했을 때만 표로 알린다.
@@ -8598,7 +8644,10 @@ document.querySelectorAll('dialog[data-auto-open-modal="1"]').forEach(async (dlg
     if (!dlg.open && typeof dlg.showModal === "function") {
         try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
     }
-    dlg.addEventListener("close", syncGamePauseState);
+    dlg.addEventListener("close", () => {
+        dlg.removeAttribute("data-auto-open-modal");
+        syncGamePauseState();
+    });
     syncGamePauseState();
 });
 (() => {

@@ -18,11 +18,19 @@ export function cityPicture(city, stage) {
 }
 
 /** ready는 건물 매매처럼 앞을 가리는 장면이 끝나면 풀리는 약속이다. */
-export async function showCityLights(ready) {
+export async function showCityLights(ready, { isBlocked, waitReady } = {}) {
     const hero = document.querySelector("[data-city-lights]");
     if (!hero) return;
     const { city } = hero.dataset;
     const stage = Number(hero.dataset.cityLights);
+    await ready;
+    if (typeof isBlocked === "function" && isBlocked()) {
+        if (typeof waitReady !== "function") return;
+        const ok = await waitReady();
+        if (!ok || isBlocked()) return;
+    }
+    if (!hero.isConnected) return;
+
     let seen = {};
     try { seen = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY)) || {}; } catch {}
     const before = seen[city];
@@ -37,7 +45,7 @@ export async function showCityLights(ready) {
     let lights = null;
     try {
         const pictures = await Promise.all([loadImage(cityPicture(city, 8)), loadImage(`/assets/title/lights/city-${city}.webp?v=2`),
-            loadImage(cityPicture(city, stage)), ready]);
+            loadImage(cityPicture(city, stage))]);
         lights = createBuildingLights(canvas, pictures[0], pictures[1]);
     } catch (error) { console.debug("[ignored]", error); }
     if (!lights) {

@@ -326,11 +326,11 @@
                                 <strong th:text="${building.remodelLevel < 3 ? '리모델링 (Lv.' + building.remodelLevel + '/3)' : '유지보수 공사 (Lv.3 완료)'}">리모델링</strong>
                                 <small th:text="${building.agingLabel(player.elapsedDays) + ' (' + agingStage + '/3단계)' + (daysToAge > 0 ? ' · 다음 노후 D-' + daysToAge : ' · 최대 노후')}">상태</small>
                             </div>
-                            <div class="aging-meter-wrap" th:title="'노후도 진행률 ' + ${agingProgress} + '% (1년마다 단계 상승 · 단계당 수리확률 +3%p, 수리비 +10%)'">
+                            <div class="aging-meter-wrap" th:title="'노후도 진행률 ' + ${agingProgress} + '% (1년마다 단계 상승 · 단계당 수리확률 +3%p, 직접 수리비 +10%)'">
                                 <div class="aging-meter-bar">
                                     <span class="aging-meter-fill" th:classappend="' stage-' + ${agingStage}" th:style="'width:' + ${agingProgress} + '%'"></span>
                                 </div>
-                                <small th:text="${agingStage == 0 ? '신축 (' + agingProgress + '%)' : '수리확률 +' + building.agingRepairChanceBonusPercent(player.elapsedDays) + '%p · 수리비 +' + (agingStage * 10) + '%'}">신축</small>
+                                <small th:text="${agingStage == 0 ? '신축 (' + agingProgress + '%)' : '수리확률 +' + building.agingRepairChanceBonusPercent(player.elapsedDays) + '%p · 직접 수리비 +' + (agingStage * 10) + '% (자동수리는 그대로)'}">신축</small>
                             </div>
                             <dl class="drawer-operation-comparison">
                                 <div><dt>공사비</dt><dd th:text="${@moneyText.format(remodelCost)}">0원</dd></div>

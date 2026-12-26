@@ -1080,7 +1080,7 @@ public class GameService {
         return buildingCatalog.cities().stream()
                 .collect(Collectors.toMap(
                         city -> city,
-                        city -> reputationCatalog.isCityUnlocked(city, player.getReputation(), !player.isEmployed())
+                        city -> reputationCatalog.isCityAccessible(player, city)
                 ));
     }
 
@@ -1306,7 +1306,7 @@ public class GameService {
         if (!buildingCatalog.cities().contains(city)) {
             return "존재하지 않는 도시";
         }
-        if (!reputationCatalog.isCityUnlocked(city, player.getReputation(), !player.isEmployed())) {
+        if (!reputationCatalog.isCityAccessible(player, city)) {
             return "아직 해금되지 않은 도시";
         }
         player.changeCity(city);
@@ -1480,7 +1480,7 @@ public class GameService {
 
     @Transactional(readOnly = true)
     public String cityUnlockHint(Player player, String city) {
-        if (reputationCatalog.isCityUnlocked(city, player.getReputation(), !player.isEmployed())) {
+        if (reputationCatalog.isCityAccessible(player, city)) {
             return "";
         }
         return reputationCatalog.all().stream()
@@ -1488,10 +1488,11 @@ public class GameService {
                 .findFirst()
                 .map(tier -> {
                     int remaining = Math.max(0, tier.requiredReputation() - player.getReputation());
+                    boolean needsResignation = tier.requiresResignation() && player.isEmployed();
                     if (remaining > 0) {
-                        return "평판 " + String.format("%,d", remaining) + " 남음";
+                        return "평판 " + String.format("%,d", remaining) + " 남음" + (needsResignation ? " · 퇴사 필요" : "");
                     }
-                    if (tier.requiresResignation() && player.isEmployed()) {
+                    if (needsResignation) {
                         return "퇴사 필요";
                     }
                     return "잠김";

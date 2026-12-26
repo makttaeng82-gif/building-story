@@ -3,6 +3,7 @@ package com.game.buildingstory.service.time;
 import com.game.buildingstory.domain.GameEventDefinition;
 import com.game.buildingstory.repo.GameEventRepository;
 import com.game.buildingstory.service.AuctionService;
+import com.game.buildingstory.service.BuildingUnlockService;
 import com.game.buildingstory.service.CityOpeningService;
 import com.game.buildingstory.service.EventFlowService;
 import com.game.buildingstory.service.GameEventCatalog;
@@ -21,18 +22,21 @@ public class DailyCityEventProcessor implements DailyGameProcessor {
     private final SecretaryRecruitService secretaryRecruitService;
     private final AuctionService auctionService;
     private final CityOpeningService cityOpeningService;
+    private final BuildingUnlockService buildingUnlockService;
 
     public DailyCityEventProcessor(GameEventCatalog gameEventCatalog, GameEventRepository gameEventRepository,
                                    EventFlowService eventFlowService,
                                    SecretaryRecruitService secretaryRecruitService,
                                    AuctionService auctionService,
-                                   CityOpeningService cityOpeningService) {
+                                   CityOpeningService cityOpeningService,
+                                   BuildingUnlockService buildingUnlockService) {
         this.gameEventCatalog = gameEventCatalog;
         this.gameEventRepository = gameEventRepository;
         this.eventFlowService = eventFlowService;
         this.secretaryRecruitService = secretaryRecruitService;
         this.auctionService = auctionService;
         this.cityOpeningService = cityOpeningService;
+        this.buildingUnlockService = buildingUnlockService;
     }
 
     @Override
@@ -53,7 +57,7 @@ public class DailyCityEventProcessor implements DailyGameProcessor {
             return eventSignal(activeEventId.get());
         }
 
-        if (cityOpeningService.announceDue(context.player())) {
+        if (cityOpeningService.announceDue(context.player()) || buildingUnlockService.announceDue(context.player())) {
             context.player().pause();
             return eventSignal(activeEventId(context).orElseThrow());
         }

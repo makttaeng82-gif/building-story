@@ -209,7 +209,7 @@ public class SpecializedBusinessService {
 
     public boolean isTypeUnlocked(Player player, SpecializedBusinessType type) {
         if (type == null) return false;
-        return reputationCatalog.isCityUnlocked(type.getRequiredCity(), player.getReputation(), !player.isEmployed());
+        return reputationCatalog.isCityAccessible(player, type.getRequiredCity());
     }
 
     public String conversionBlockReason(Player player, OwnedBuilding building) {

@@ -1,0 +1,61 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<body>
+<!-- 재개발이 확정되거나 백지화된 날 한 번 뜨는 장면. 움직임은 redevelopment-scene.js가 그리고, 움직임이 꺼져 있으면 이 모습 그대로 보인다. -->
+<dialog th:fragment="scene" class="redevelopment-scene" data-redevelopment-scene
+        th:with="result=${redevelopmentScene.result()}"
+        th:classappend="${result.approved()} ? 'is-approved' : 'is-cancelled'"
+        th:attr="data-event=${redevelopmentScene.eventId()},data-approved=${result.approved()}" aria-labelledby="redevelopment-title">
+    <img class="redevelopment-photo" data-redevelopment="photo" th:src="${redevelopmentScene.imagePath()}" alt="">
+    <canvas class="redevelopment-photo" data-redevelopment="view" hidden></canvas>
+    <div class="redevelopment-veil"></div>
+    <div class="redevelopment-copy">
+        <div class="redevelopment-lead">
+            <span class="redevelopment-kicker" data-redevelopment="kicker" th:text="${redevelopmentScene.city() + ' · ' + redevelopmentScene.buildingName()}">청주 · 사창동 원룸</span>
+            <div data-redevelopment="headline">
+                <h2 id="redevelopment-title" th:text="${result.approved()} ? '재개발 확정' : '재개발 백지화'">재개발 확정</h2>
+                <p th:text="${redevelopmentScene.line()}">마지막 관문을 통과했습니다</p>
+            </div>
+            <ol class="redevelopment-steps" data-redevelopment="steps" aria-label="재개발 진행과 쌓인 시세 변화">
+                <li th:each="step : ${redevelopmentScene.steps()}">
+                    <span th:text="${step.label()}">추진위 구성</span>
+                    <b th:text="'시세 ' + ${step.change()}">시세 +10%</b>
+                </li>
+            </ol>
+        </div>
+        <div class="redevelopment-side">
+            <div class="redevelopment-desk" data-redevelopment="desk" aria-hidden="true">
+                <div class="redevelopment-paper">
+                    <strong>고시</strong>
+                    <span th:text="${redevelopmentScene.buildingName()}">사창동 원룸</span>
+                    <p>재개발 사업 심의 결과</p>
+                    <p data-redevelopment="verdict" th:text="${result.approved()} ? '사업 시행을 인가합니다.' : '사업을 취소합니다.'">사업 시행을 인가합니다.</p>
+                    <em th:text="${redevelopmentScene.city()} + '시'">청주시</em>
+                    <div class="redevelopment-seal" data-redevelopment="seal"></div>
+                </div>
+                <img class="redevelopment-stamp" data-redevelopment="stamp" src="/assets/deal/stamp.webp" alt="" hidden>
+            </div>
+            <div class="redevelopment-facts" data-redevelopment="facts">
+                <dl>
+                    <div>
+                        <dt>시세</dt>
+                        <dd><b data-redevelopment="value" th:attr="data-from=${result.valueBefore()},data-to=${result.valueAfter()}" th:text="${@moneyText.format(result.valueAfter())}">4억원</b>
+                            <small th:text="'발표 전 ' + ${@moneyText.format(result.valueBefore())}">발표 전 3억원</small></dd>
+                    </div>
+                    <div>
+                        <dt>월 실수령</dt>
+                        <dd th:if="${result.incomeAfter() != result.incomeBefore()}"><b th:text="${@moneyText.format(result.incomeAfter())}">40만원</b>
+                            <small th:text="'발표 전 ' + ${@moneyText.format(result.incomeBefore())} + ' · 입주 시 기준'">발표 전 35만원</small></dd>
+                        <dd th:if="${result.incomeAfter() == result.incomeBefore()}"><b>그대로</b>
+                            <small th:text="${result.approved()} ? '일반 임대로 돌아가면 월세 +15%가 붙습니다' : '월세는 달라지지 않습니다'">월세는 달라지지 않습니다</small></dd>
+                    </div>
+                </dl>
+                <form method="post" th:action="@{/events/{id}/complete(id=${redevelopmentScene.eventId()})}">
+                    <button type="submit" data-redevelopment="confirm">확인</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</dialog>
+</body>
+</html>

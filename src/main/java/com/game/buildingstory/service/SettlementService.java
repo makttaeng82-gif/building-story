@@ -99,7 +99,7 @@ public class SettlementService {
         // 랜덤 입주/퇴거/수리 이벤트 날짜는 매달 한 번만 확정한다.
         ensureMonthlyEventSchedule(player);
         String notice = processMoveOutNotices(player);
-        notice = appendNotice(notice, processReconstructionEvents(player));
+        notice = appendNotice(notice, processReconstructionEvents(player, deferCityEvents));
         if (player.getDay() == 1) {
             var portfolio = ownedBuildingRepository.findByPlayerOrderById(player);
             specialLeaseService.scheduleMonthlyOffer(player);
@@ -116,7 +116,6 @@ public class SettlementService {
                 saveRecord(player, RecordType.SALARY_INCOME, "직장 월급", paidJobSalary, 0, null, null);
                 player.resetMonthlyJobWork();
             }
-            int oldReputation = player.getReputation();
             long[] monthlyRentSummary = {0L, 0L};
             var slotSummary = specializedBusinessService.summarize(portfolio);
             var cityBonuses = secretaryOperationsService.rentBonusesByCity(player);
@@ -176,11 +175,6 @@ public class SettlementService {
             }
             String secretaryReputationNotice = secretaryOperationsService.processMonthlyReputation(player);
             notice = appendNotice(notice, secretaryReputationNotice);
-            reputationCatalog.newlyUnlocked(oldReputation, player.getReputation(), !player.isEmployed()).stream()
-                    // 도시의 첫 건물은 CityOpeningService가 도시 개방으로 알린다.
-                    .filter(tier -> tier.unlockBuildingSlot() > 1)
-                    .findFirst()
-                    .ifPresent(tier -> activateUnlockEvent(player, tier));
             var snapshot = netWorthService.snapshot(player, portfolio);
             var creditSnapshot = personalCreditService.evaluate(
                     player, portfolio, loanService.loans(player), snapshot.total(), monthlyRentSummary[0]);
@@ -632,7 +626,7 @@ public class SettlementService {
         return notice;
     }
 
-    private String processReconstructionEvents(Player player) {
+    private String processReconstructionEvents(Player player, boolean deferCityEvents) {
         String notice = "";
         var allBuildings = ownedBuildingRepository.findByPlayerOrderById(player);
         int today = player.getElapsedDays();
@@ -659,23 +653,23 @@ public class SettlementService {
                 }
             } else if ("BUILDER_WON".equals(stage)) {
                 if (random.nextInt(100) < 68) {
-                    building.updateReconstruction("APPROVED", 30, 15, null);
                     saveRecord(player, RecordType.BUILDING_BUY, "재개발 사업시행인가 확정", null, 0, building.getName(), "시세 +30% · 월세 +15% 영구 상승");
-                    notice = appendNotice(notice, building.getName() + " 재개발 사업시행인가 확정 (+30% · 월세 +15%)!");
+                    notice = appendNotice(notice, announceRedevelopment(player, building, true, 30, allBuildings, deferCityEvents,
+                            building.getName() + " 재개발 사업시행인가 확정 (+30% · 월세 +15%)!"));
                 } else {
-                    building.updateReconstruction("CANCELLED", -40, 0, null);
                     saveRecord(player, RecordType.BUILDING_BUY, "재개발 전면 백지화", null, 0, building.getName(), "시세 -40% 급락");
-                    notice = appendNotice(notice, building.getName() + " 재개발 전면 백지화 (-40%)!");
+                    notice = appendNotice(notice, announceRedevelopment(player, building, false, -40, allBuildings, deferCityEvents,
+                            building.getName() + " 재개발 전면 백지화 (-40%)!"));
                 }
             } else if ("SAFETY_HOLD".equals(stage)) {
                 if (random.nextInt(100) < 45) {
-                    building.updateReconstruction("APPROVED", 25, 15, null);
                     saveRecord(player, RecordType.BUILDING_BUY, "재개발 안전진단 통과 · 확정", null, 0, building.getName(), "시세 +25% · 월세 +15% 영구 상승");
-                    notice = appendNotice(notice, building.getName() + " 재개발 극적 통과! (+25% · 월세 +15%)");
+                    notice = appendNotice(notice, announceRedevelopment(player, building, true, 25, allBuildings, deferCityEvents,
+                            building.getName() + " 재개발 극적 통과! (+25% · 월세 +15%)"));
                 } else {
-                    building.updateReconstruction("CANCELLED", -40, 0, null);
                     saveRecord(player, RecordType.BUILDING_BUY, "재개발 전면 백지화", null, 0, building.getName(), "시세 -40% 급락");
-                    notice = appendNotice(notice, building.getName() + " 재개발 전면 백지화 (-40%)!");
+                    notice = appendNotice(notice, announceRedevelopment(player, building, false, -40, allBuildings, deferCityEvents,
+                            building.getName() + " 재개발 전면 백지화 (-40%)!"));
                 }
             }
         }
@@ -696,6 +690,27 @@ public class SettlementService {
             }
         }
         return notice;
+    }
+
+    /**
+     * 재개발의 마지막 결과를 반영하고 장면으로 알린다. 장면에 쓸 앞뒤 시세와 월 실수령은 이 순간에만 알 수 있다.
+     * 도시 화면이 아니면 장면은 도시로 돌아올 때까지 두고 한 줄로 먼저 알린다.
+     */
+    private String announceRedevelopment(Player player, OwnedBuilding building, boolean approved, int valueDelta,
+                                         List<OwnedBuilding> portfolio, boolean deferCityEvents, String notice) {
+        String from = building.getReconstructionStage();
+        long valueBefore = cityMarketIndexService.marketValue(player, building);
+        long incomeBefore = effectiveNetMonthlyIncome(player, building, portfolio);
+        building.updateReconstruction(approved ? "APPROVED" : "CANCELLED", valueDelta, approved ? 15 : 0, null);
+        gameEventRepository.save(new RedevelopmentAnnouncement(building.getId(), approved, from,
+                building.getReconstructionValueBonusPercent(),
+                valueBefore, cityMarketIndexService.marketValue(player, building),
+                incomeBefore, effectiveNetMonthlyIncome(player, building, portfolio)).toEvent(player, building));
+        if (deferCityEvents) {
+            return notice;
+        }
+        player.pause();
+        return "";
     }
 
     private List<OwnedBuilding> attemptRepairRequest(Player player) {
@@ -732,29 +747,6 @@ public class SettlementService {
             }
         }
         return notice;
-    }
-
-    private void activateUnlockEvent(Player player, ReputationTier tier) {
-        if (activeEvent(player).isPresent()) {
-            return;
-        }
-        if ("서울".equals(tier.unlockCity())) {
-            player.scheduleStockUnlock(player.getElapsedDays() + 2);
-        }
-        BuildingSpec building = buildingCatalog.byCity(tier.unlockCity()).get(tier.unlockBuildingSlot() - 1);
-        gameEventRepository.save(new GameEvent(
-                player,
-                new GameEventDefinition(
-                        "unlock_" + tier.unlockCity() + "_" + tier.unlockBuildingSlot() + "_" + player.getReputation(),
-                        player.getMonth(),
-                        player.getDay(),
-                        "새 건물이 해금되었습니다",
-                        tier.unlockLabel() + " · " + building.name() + " 매물을 거래할 수 있습니다.",
-                        "/assets/buildings/" + BuildingCatalog.citySlug(tier.unlockCity()) + "-" + building.slot() + ".jpg",
-                        "NONE"
-                )
-        ));
-        player.pause();
     }
 
     private Optional<GameEvent> activeEvent(Player player) {

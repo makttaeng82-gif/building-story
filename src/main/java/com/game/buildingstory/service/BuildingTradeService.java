@@ -634,7 +634,7 @@ public class BuildingTradeService {
     }
 
     private String buildingImagePath(String city, int slot) {
-        return "/assets/buildings/" + BuildingCatalog.citySlug(city) + "-" + Math.max(1, Math.min(4, slot)) + ".jpg";
+        return BuildingCatalog.imagePath(city, slot);
     }
 
     private int catalogSlot(String city, String typeName, String name) {

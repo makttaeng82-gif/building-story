@@ -6,7 +6,7 @@ import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v6";
-import { setupHelpModal } from "./help-modal.js?v=premium-v20";
+import { setupHelpModal } from "./help-modal.js?v=premium-v21";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v6";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=16";
 import { showRentDay } from "./rent-day.js?v=3";
@@ -15,7 +15,7 @@ import { showCityLights } from "./city-lights.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=20";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v5";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v6";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=4";
 import { setupCompanyFold } from "./company-fold.js?v=1";
@@ -2124,6 +2124,7 @@ function hasPausingOverlay() {
         || !!document.querySelector("[data-city-opening]")
         || !!document.querySelector("[data-stock-opening]")
         || !!document.querySelector("[data-chief-residence-scene]")
+        || !!document.querySelector("[data-redevelopment-scene]")
         || !!document.querySelector("[data-company-listing-scene]")
         || !!document.querySelector("[data-main-report][open]")
         || !!document.querySelector("[data-shortcut-dialog][open]")
@@ -2160,7 +2161,7 @@ function hasPausingOverlay() {
 /** 배경음악과 현장 소리를 낮추는 전체 화면 연출 장면이 열려 있는지 판정한다. 일반 대화창·직장 업무는 포함하지 않는다. */
 function hasFullscreenScene() {
     return !!document.querySelector(
-        "[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene], [data-city-opening], [data-stock-opening], [data-chief-residence-scene], [data-company-listing-scene], [data-company-promotion-dialog][open]"
+        "[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene], [data-city-opening], [data-stock-opening], [data-chief-residence-scene], [data-redevelopment-scene], [data-company-listing-scene], [data-company-promotion-dialog][open]"
     );
 }
 
@@ -2472,6 +2473,14 @@ if (document.querySelector("[data-stock-opening]")) {
 if (document.querySelector("[data-chief-residence-scene]")) {
     buildingDealShown.then(() => import("./chief-residence-scene.js?v=1")).then(({ showChiefResidenceScene }) => showChiefResidenceScene({ playSfx, syncGamePauseState })).catch(() => {
         const dialog = document.querySelector("[data-chief-residence-scene]");
+        dialog.addEventListener("close", () => dialog.showModal());
+        if (!dialog.open) dialog.showModal();
+        syncGamePauseState();
+    });
+}
+if (document.querySelector("[data-redevelopment-scene]")) {
+    buildingDealShown.then(() => import("./redevelopment-scene.js?v=1")).then(({ showRedevelopmentScene }) => showRedevelopmentScene({ playSfx, syncGamePauseState })).catch(() => {
+        const dialog = document.querySelector("[data-redevelopment-scene]");
         dialog.addEventListener("close", () => dialog.showModal());
         if (!dialog.open) dialog.showModal();
         syncGamePauseState();

@@ -96,7 +96,7 @@ public class PropertyManagementService {
 
     @Transactional(readOnly = true)
     public boolean isFeatureVisible(Player player) {
-        return reputationCatalog.isCityUnlocked("서울", player.getReputation(), !player.isEmployed())
+        return reputationCatalog.isCityAccessible(player, "서울")
                 && companyAccessService.isUnlocked(player);
     }
 
@@ -112,7 +112,7 @@ public class PropertyManagementService {
 
     @Transactional(readOnly = true)
     public String handoffStatusText(Player player, String city) {
-        if (!reputationCatalog.isCityUnlocked("서울", player.getReputation(), !player.isEmployed())) {
+        if (!reputationCatalog.isCityAccessible(player, "서울")) {
             return "서울 해금 후 관리직원을 채용할 수 있음";
         }
         if (!companyAccessService.isUnlocked(player)) {

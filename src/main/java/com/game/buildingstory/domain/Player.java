@@ -103,6 +103,8 @@ public class Player {
     private String activeMarketNewsCity;
     private String activeMarketNewsTrend;
     private Integer activeMarketNewsRefreshesLeft = 0;
+    // 새 건물이 열렸다고 알린 가장 높은 평판 단계. null이면 이 기록이 생기기 전 세이브다.
+    private Integer announcedUnlockReputation;
     // 부산 후반부의 평판·순자산 조건 달성 후, 지정된 elapsedDays에 주식 개방 이벤트가 뜬다.
     private Integer stockUnlockAvailableDay;
     private Boolean stockContentUnlocked = false;
@@ -155,6 +157,15 @@ public class Player {
         this.monthlyJobTasksCompleted = 0;
         this.monthlyJobCardIndex = 0;
         this.secretaryRecruitReady = true;
+        this.announcedUnlockReputation = 0;
+    }
+
+    public Integer getAnnouncedUnlockReputation() {
+        return announcedUnlockReputation;
+    }
+
+    public void recordAnnouncedUnlockReputation(int reputation) {
+        this.announcedUnlockReputation = reputation;
     }
 
     public Long getId() {

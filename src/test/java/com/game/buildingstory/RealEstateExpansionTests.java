@@ -169,6 +169,8 @@ class RealEstateExpansionTests {
     void specializedBusinessRulesSynergyDepositReturnAndRevert() {
         // 모든 도시 해금될 만큼 높은 평판 + 충분한 현금
         Player p = newPlayer("spec_p1", 500_000_000_000L, 50_000_000);
+        // 대전 이후 업종은 퇴사한 뒤에만 열린다.
+        p.leaveJob();
         OwnedBuilding cj1 = addBuilding(p, "청주", 1, "청주1", 1_000_000_000L, 10_000_000L);
         OwnedBuilding cj2 = addBuilding(p, "청주", 2, "청주2", 1_000_000_000L, 10_000_000L);
         OwnedBuilding cj3 = addBuilding(p, "청주", 3, "청주3", 1_000_000_000L, 10_000_000L);

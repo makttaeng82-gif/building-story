@@ -170,7 +170,7 @@ public class EventFlowService {
                 player,
                 offerKey,
                 "6개월 근속 달성 · 퇴사 선택",
-                "입사 6개월을 달성했습니다! 지금 퇴사하면 퇴직금 " + String.format("%,d", severance) + "원을 받고 전업 건물주로 전환할 수 있습니다. 직장을 계속 다니며 원할 때 상단 직장 카드에서 퇴사할 수도 있습니다.",
+                "입사 6개월을 달성했습니다! 지금 퇴사하면 퇴직금 " + String.format("%,d", severance) + "원을 받고 전업 건물주로 전환할 수 있습니다. 직장을 계속 다니며 원할 때 상단 직장 카드에서 퇴사할 수도 있지만, 세종 2호부터는 퇴사해야 살 수 있습니다.",
                 RESIGN_THINK_IMAGE,
                 RESIGN_CONFIRM_EFFECT,
                 "퇴사하고 전업 건물주 되기"

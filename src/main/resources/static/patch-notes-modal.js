@@ -148,12 +148,18 @@ export function setupPatchNotesModal() {
     if (seenVersion === CURRENT_PATCH_NOTES.version) {
         return;
     }
+    // 이제 막 시작한 사람은 달라진 점을 알 필요가 없다. 튜토리얼만 보여 준다.
+    if (Number(document.body.dataset.elapsedDays) <= 1) {
+        try {
+            window.localStorage.setItem(SEEN_VERSION_KEY, CURRENT_PATCH_NOTES.version);
+        } catch {}
+        return;
+    }
 
     window.setTimeout(() => {
         // 다른 중요 팝업(공모주 결과, 튜토리얼, 연간 결산 등)이 이미 열려 있으면 겹치지 않게 보류
         if (document.querySelector("dialog[open]")) return;
-        const spotlight = document.querySelector(".spotlight-tutorial-overlay:not([hidden])");
-        if (spotlight) return;
+        if (document.querySelector("[data-spotlight-tutorial]:not([hidden])")) return;
         const dialog = createPatchNotesDialog();
         if (!dialog.open) {
             try {

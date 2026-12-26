@@ -66,6 +66,10 @@ public class BuildingCatalog {
         };
     }
 
+    public static String imagePath(String city, int slot) {
+        return "/assets/buildings/" + citySlug(city) + "-" + Math.max(1, Math.min(4, slot)) + ".jpg";
+    }
+
     public List<BuildingSpec> byCity(String city) {
         return specs.stream()
                 .filter(spec -> spec.city().equals(city))

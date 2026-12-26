@@ -964,7 +964,7 @@ public class SpecialLeaseService {
     }
 
     private boolean cityUnlocked(Player player, String city) {
-        return reputation.isCityUnlocked(city, player.getReputation(), !player.isEmployed());
+        return reputation.isCityAccessible(player, city);
     }
 
     private void record(Player player, OwnedBuilding building, RecordType type, String title, String memo) {

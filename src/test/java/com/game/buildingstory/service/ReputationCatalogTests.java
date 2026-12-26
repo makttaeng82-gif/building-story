@@ -18,4 +18,15 @@ class ReputationCatalogTests {
         assertThat(reputationCatalog.isBuildingUnlocked("서울", 4, 31_499, true)).isFalse();
         assertThat(reputationCatalog.isBuildingUnlocked("서울", 4, 31_500, true)).isTrue();
     }
+
+    @Test
+    void everythingFromSejongTwoNeedsResignation() {
+        assertThat(reputationCatalog.isBuildingUnlocked("세종", 1, 375, false)).isTrue();
+        for (String city : new String[] {"세종", "대전", "부산", "인천", "서울"}) {
+            for (int slot = "세종".equals(city) ? 2 : 1; slot <= 4; slot++) {
+                assertThat(reputationCatalog.isBuildingUnlocked(city, slot, 99_999, false)).as(city + slot).isFalse();
+                assertThat(reputationCatalog.isBuildingUnlocked(city, slot, 99_999, true)).as(city + slot).isTrue();
+            }
+        }
+    }
 }

@@ -108,7 +108,7 @@ public class TitleService {
                 .map(tier -> new TitleOption(
                         tier.title(),
                         PlayerTitle.KIND_REPUTATION,
-                        "평판 " + tier.requiredReputation() + (tier.requiresResignation() ? " · 퇴사 필요" : ""),
+                        "평판 " + tier.requiredReputation() + (tier.requiresResignation() && !resigned ? " · 퇴사 필요" : ""),
                         null,
                         earnedTiers.contains(tier)))
                 .toList();
@@ -131,14 +131,14 @@ public class TitleService {
         boolean selectedOwned = selected != null && existingTitles.contains(selected);
         String current = selectedOwned ? selected : player.getTitle();
         ReputationTier next = reputationCatalog.all().stream()
-                .filter(tier -> tier.requiredReputation() > player.getReputation())
-                .filter(tier -> !tier.requiresResignation() || resigned)
+                .filter(tier -> !earnedTiers.contains(tier))
                 .findFirst()
                 .orElse(null);
         String nextTitle = next == null ? "다음 칭호 없음" : next.title();
         String nextProgress = next == null
                 ? "모든 평판 칭호를 달성했습니다"
-                : player.getReputation() + " / " + next.requiredReputation() + " 평판";
+                : player.getReputation() + " / " + next.requiredReputation() + " 평판"
+                        + (next.requiresResignation() && !resigned ? " · 퇴사 필요" : "");
 
         // 첫 동기화(신규·기존 세이브)에는 배너를 띄우지 않는다. 이후 새 칭호만 알린다.
         String promotion = legacy || existing.isEmpty() || newlyEarned.isEmpty()

@@ -387,6 +387,7 @@ public class MainPageModelAssembler {
         model.addAttribute("foundingMembers", gameService.foundingMembers(player, resolvedActiveEvent));
         model.addAttribute("cityOpening", CityOpeningView.of(resolvedActiveEvent, buildingCatalog));
         model.addAttribute("stockOpening", StockOpeningView.of(resolvedActiveEvent, stockCatalog));
+        model.addAttribute("redevelopmentScene", RedevelopmentSceneView.of(resolvedActiveEvent, allOwnedBuildings));
         model.addAttribute("chiefResidenceScene", ChiefResidenceSceneView.of(resolvedActiveEvent, player, secretaryDisplay));
         // 주식·기업 화면에서는 도시 이벤트처럼 경매 모달도 미룬다.
         var activeAuction = cityView ? gameService.activeAuction(player).orElse(null) : null;
@@ -635,7 +636,7 @@ public class MainPageModelAssembler {
         if (player.isEmployed() && player.canResign()) {
             items.add(new NewsTickerItem(
                     "커리어",
-                    "원할 때 상단 직장 카드에서 언제든 퇴사하고 전업 건물주로 전환할 수 있습니다.",
+                    "상단 직장 카드에서 언제든 퇴사할 수 있습니다. 세종 2호부터는 퇴사해야 살 수 있습니다.",
                     "info"
             ));
         }

@@ -308,6 +308,8 @@
 :is(.view-city, .view-stocks, .view-company) .local-update-notes-box > strong { font-size: 14px; }
 
 /* 버전 안내 */
+:is(.view-city, .view-stocks, .view-company) :is(.patch-notes-header, .patch-notes-footer, .patch-note-badge, .patch-notes-confirm) { flex: none; }
+:is(.view-city, .view-stocks, .view-company) :is(.patch-note-badge, .patch-notes-confirm) { white-space: nowrap; }
 :is(.view-city, .view-stocks, .view-company) .patch-notes-kicker { font-size: 13px; }
 :is(.view-city, .view-stocks, .view-company) .patch-version-pill { padding: 0; border: 0; background: none; color: var(--shell-gold); font-size: 13px; }
 :is(.view-city, .view-stocks, .view-company) .patch-notes-header p { font-size: 13px; }

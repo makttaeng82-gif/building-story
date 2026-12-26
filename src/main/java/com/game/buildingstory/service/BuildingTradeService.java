@@ -255,20 +255,23 @@ public class BuildingTradeService {
         long contribution = Math.min(Math.max(0, playerCash), shortfall);
         long unpaid = shortfall - contribution;
         long remainingPrincipal = Math.min(debt, unpaid);
-        return new SaleEstimate(status.label(), status.rate(), price, fee, Math.max(0, net),
+        return new SaleEstimate(status.label(), status.rate(), saleChancePercent(status), price, fee, Math.max(0, net),
                 contribution, remainingPrincipal, unpaid - remainingPrincipal);
     }
 
     public record SalePreview(long buildingId, String name, long purchasePrice, long marketValue, long debt, long deposit,
                               long leasePenalty, List<SaleEstimate> estimates, long minPayout, long maxPayout, String restriction) {
         public long valueChange() { return marketValue - purchasePrice; }
+        public long profit(SaleEstimate estimate) {
+            return estimate.price() - estimate.fee() - leasePenalty - purchasePrice;
+        }
         public boolean sellable() { return restriction.isEmpty(); }
         public boolean usesCashOrDebt() {
             return estimates.stream().anyMatch(row -> row.cashContribution() > 0 || row.remainingDebt() > 0);
         }
     }
 
-    public record SaleEstimate(String label, int rate, long price, long fee, long payout, long cashContribution,
+    public record SaleEstimate(String label, int rate, int chancePercent, long price, long fee, long payout, long cashContribution,
                                long remainingPrincipal, long uncoveredCostsLoan) {
         public long remainingDebt() { return remainingPrincipal + uncoveredCostsLoan; }
     }
@@ -556,25 +559,23 @@ public class BuildingTradeService {
 
     private ValuationStatus randomValuation() {
         int roll = random.nextInt(100);
-        if (roll < 5) {
-            return ValuationStatus.BARGAIN;
-        }
-        if (roll < 17) {
-            return ValuationStatus.UNDER;
-        }
-        if (roll < 35) {
-            return ValuationStatus.UNDER_5;
-        }
-        if (roll < 65) {
-            return ValuationStatus.FAIR;
-        }
-        if (roll < 83) {
-            return ValuationStatus.OVER_5;
-        }
-        if (roll < 95) {
-            return ValuationStatus.OVER;
+        for (ValuationStatus status : ValuationStatus.values()) {
+            roll -= saleChancePercent(status);
+            if (roll < 0) {
+                return status;
+            }
         }
         return ValuationStatus.OVERHEAT;
+    }
+
+    /** 평가율별 확률. 판매 창에도 그대로 보여 준다. 합계는 100이다. */
+    private static int saleChancePercent(ValuationStatus status) {
+        return switch (status) {
+            case BARGAIN, OVERHEAT -> 5;
+            case UNDER, OVER -> 12;
+            case UNDER_5, OVER_5 -> 18;
+            case FAIR -> 30;
+        };
     }
 
     private ValuationStatus randomOfferValuation(Player player, String city) {

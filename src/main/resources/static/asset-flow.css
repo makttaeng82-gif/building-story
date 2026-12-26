@@ -302,6 +302,7 @@ html[data-city-theme="dark"] .view-city .asset-flow-dialog {
     background: var(--flow-soft);
 }
 .building-sale-estimate span, .building-sale-estimate small { display: block; color: var(--flow-muted); font-size: 12px; }
+.building-sale-estimate .building-sale-random { color: var(--flow-ink); font-size: 13px; word-break: keep-all; }
 .building-sale-estimate strong { display: block; margin: 4px 0; color: var(--flow-blue); font-size: 20px; overflow-wrap: anywhere; }
 .building-sale-name { margin: 14px 0 8px; color: var(--flow-ink); font-size: 15px; }
 .building-sale-summary {
@@ -354,6 +355,31 @@ html[data-city-theme="dark"] .view-city .asset-flow-dialog {
     font-weight: 800;
 }
 .building-sale-table :is(thead th:first-child, tbody th:first-child) { text-align: left; }
+.building-sale-table small { display: block; margin-top: 2px; color: var(--flow-muted); font-size: 12px; font-weight: 500; }
+.building-sale-table .sale-profit { font-weight: 800; }
+.building-sale-table .sale-profit.up { color: var(--flow-green); }
+.building-sale-table .sale-profit.down { color: var(--flow-red); }
+@media (max-width: 600px) {
+    .building-sale-table, .building-sale-table tbody { display: block; }
+    .building-sale-table colgroup { display: none; }
+    .building-sale-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .building-sale-table tbody tr {
+        display: grid;
+        grid-template-columns: auto auto;
+        justify-content: space-between;
+        gap: 3px 12px;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--flow-line);
+    }
+    .building-sale-table tbody :is(th, td) { padding: 0; border: 0; }
+    .building-sale-table tbody td:nth-child(2) { grid-area: 2 / 1; text-align: left; }
+    .building-sale-table tbody .sale-profit { grid-area: 1 / 2; }
+    .building-sale-table tbody small { display: inline-block; margin: 0; white-space: nowrap; }
+    .building-sale-table .building-sale-deduction:first-of-type { display: inline; }
+    .building-sale-table .sale-profit::before { content: "손익 "; color: var(--flow-muted); font-weight: 500; }
+    .building-sale-table tbody td:last-child::before { content: "정산 "; color: var(--flow-muted); font-weight: 500; }
+}
+.building-sale-note { margin: 8px 0 0; color: var(--flow-muted); font-size: 12px; word-break: keep-all; }
 .building-sale-table tbody td:last-child { color: var(--flow-blue); font-weight: 800; }
 .building-sale-table .building-sale-deduction { display: block; color: var(--flow-ink); }
 .building-sale-table tbody th {

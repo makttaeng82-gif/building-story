@@ -815,7 +815,12 @@ class BuildingStoryApplicationTests {
 		mockMvc.perform(get(url).session(other)).andExpect(status().isNotFound());
 		String html = mockMvc.perform(get(url).session(session)).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-		assertThat(html).contains("내 현금에 들어올 금액", "+1000만원", "5415만원 ~ 8385만원", "6900만원", "판매 확정");
+		assertThat(html).contains("내 현금에 들어올 금액", "+1000만원", "5415만원 ~ 8385만원", "6900만원", "판매 확정",
+				"판매를 확정할 때 아래 평가율 중 하나로", "확률 5%", "확률 30%", "-585만원", "+405만원", "+900만원");
+		var salePreview = gameService.buildingSalePreview(player, building.getId()).orElseThrow();
+		assertThat(salePreview.estimates().stream().mapToInt(row -> row.chancePercent()).sum()).isEqualTo(100);
+		assertThat(salePreview.estimates()).extracting(salePreview::profit)
+				.containsExactly(-5_850_000L, -900_000L, 4_050_000L, 9_000_000L, 13_950_000L, 18_900_000L, 23_850_000L);
 		building.holdDeposit(15_000_000L);
 		String depositPreview = mockMvc.perform(get(url).session(session)).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);

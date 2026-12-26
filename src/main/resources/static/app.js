@@ -2479,7 +2479,7 @@ if (document.querySelector("[data-chief-residence-scene]")) {
     });
 }
 if (document.querySelector("[data-founding-story-scene]")) {
-    buildingDealShown.then(() => import("./founding-story-scene.js?v=1")).then(({ showFoundingStoryScene }) => showFoundingStoryScene({ playSfx, syncGamePauseState })).catch(() => {
+    buildingDealShown.then(() => import("./founding-story-scene.js?v=2")).then(({ showFoundingStoryScene }) => showFoundingStoryScene({ playSfx, syncGamePauseState })).catch(() => {
         const dialog = document.querySelector("[data-founding-story-scene]");
         dialog.addEventListener("close", () => dialog.showModal());
         if (!dialog.open) dialog.showModal();

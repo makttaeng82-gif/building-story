@@ -28,7 +28,7 @@ html:has(.founding-story-scene[open]) { overflow: hidden; }
     display: block;
 }
 .founding-story-photo {
-    filter: brightness(.74) saturate(.92);
+    filter: brightness(.92) saturate(.98);
     will-change: transform;
 }
 .founding-story-view[hidden] { display: none; }
@@ -37,8 +37,7 @@ html:has(.founding-story-scene[open]) { overflow: hidden; }
     position: fixed;
     inset: 0;
     background:
-        radial-gradient(circle at 26% 36%, rgb(226 189 109 / .16), transparent 54%),
-        linear-gradient(to top, rgb(5 8 14 / .95) 0, rgb(5 8 14 / .82) 34%, rgb(5 8 14 / .42) 72%, rgb(5 8 14 / .52) 100%);
+        linear-gradient(to top, rgb(4 7 13 / .93) 0, rgb(4 7 13 / .76) 28%, rgb(4 7 13 / .22) 54%, transparent 78%);
     pointer-events: none;
 }
 
@@ -193,8 +192,7 @@ html:has(.founding-story-scene[open]) { overflow: hidden; }
     }
     .founding-story-veil {
         background:
-            radial-gradient(circle at 30% 20%, rgb(226 189 109 / .14), transparent 50%),
-            linear-gradient(to top, rgb(5 8 14 / .96) 0, rgb(5 8 14 / .88) 46%, rgb(5 8 14 / .55) 100%);
+            linear-gradient(to top, rgb(4 7 13 / .95) 0, rgb(4 7 13 / .84) 44%, rgb(4 7 13 / .34) 72%, transparent 94%);
     }
 }
 

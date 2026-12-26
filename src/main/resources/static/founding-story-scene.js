@@ -11,23 +11,23 @@ import { easeInOut, easeOut, isSceneEnabled, mix, reducedMotion, settle, span } 
 const SEEN_KEY = "buildingStory.foundingStorySeen";
 const CUES_BY_KIND = {
     PROPOSAL: [[0.55, "deal-door", 0.45], [2.0, "fanfare", 0.72]],
-    SEOUL3_GRANT: [[0.4, "deal-door", 0.42], [1.45, "cash-big", 0.62], [2.35, "achieve", 0.5]],
+    SEOUL3_GRANT: [[0.4, "deal-door", 0.42], [2.2, "cash-big", 0.62], [3.3, "achieve", 0.5]],
     D90_RUMOR: [[0.45, "deal-paper", 0.52], [1.85, "achieve", 0.48]]
 };
 const END = 3.8;
 
-function draw({ dialog, lights, photo, view, kicker, title, body, facts }, t) {
+function draw({ dialog, lights, photo, view, kicker, title, body, facts, grantTarget, grantFinal }, t) {
     if (lights) {
         const ratio = Math.min(window.devicePixelRatio || 1, 2, 1920 / Math.max(1, dialog.clientWidth));
         const [w, h] = [Math.round(dialog.clientWidth * ratio), Math.round(dialog.clientHeight * ratio)];
         if (w > 0 && h > 0) {
             if (view.width !== w || view.height !== h) Object.assign(view, { width: w, height: h });
             lights.draw({
-                lights: 1.2 * easeInOut(span(t, 0.55, 3.4)) ** 0.85,
+                lights: 1.3 * easeInOut(span(t, 0.5, 3.4)) ** 0.82,
                 zoom: mix(1.1, 1, easeOut(span(t, 0, END))),
-                aspect: w / h, focus: 0, middle: 0.5, shade: 0.14
+                aspect: w / h, focus: 0, middle: 0.5, shade: 0.05
             });
-            view.style.opacity = easeOut(span(t, 0, 0.7));
+            view.style.opacity = easeOut(span(t, 0, 0.65));
         }
     } else {
         const zoom = mix(1.08, 1, easeOut(span(t, 0, END)));
@@ -49,6 +49,15 @@ function draw({ dialog, lights, photo, view, kicker, title, body, facts }, t) {
     const factsShow = easeOut(span(t, 2.15, 3.05));
     facts.style.opacity = factsShow;
     facts.style.transform = `translateY(${(1 - factsShow) * 20}px)`;
+
+    if (grantTarget) {
+        if (t >= 3.25) {
+            grantTarget.textContent = grantFinal;
+        } else {
+            const amount = Math.round(100 * easeOut(span(t, 2.2, 3.25)));
+            grantTarget.textContent = `정부 창업 지원금 ${amount}억원`;
+        }
+    }
 }
 
 export async function showFoundingStoryScene({ playSfx, syncGamePauseState }) {
@@ -87,7 +96,9 @@ export async function showFoundingStoryScene({ playSfx, syncGamePauseState }) {
         photo.hidden = true;
     }
 
-    const parts = { dialog, lights, photo, view, kicker, title, body, facts };
+    const grantTarget = dialog.dataset.kind === "SEOUL3_GRANT" ? facts.querySelector("dd b") : null;
+    const grantFinal = grantTarget ? grantTarget.textContent : "";
+    const parts = { dialog, lights, photo, view, kicker, title, body, facts, grantTarget, grantFinal };
     let start = null;
     let cue = 0;
     let done = false;

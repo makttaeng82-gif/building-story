@@ -494,6 +494,11 @@ public class MainPageModelAssembler {
         NewsTickerItem(String tag, String text, String tone, String city, String reportUrl) {
             this(tag, text, tone, city, reportUrl, null, null, null);
         }
+
+        /** 임대 협상 창으로 여는 항목인지. 나머지 주소는 화면 이동 링크다. */
+        public boolean leaseReport() {
+            return reportUrl != null && reportUrl.endsWith("/special-lease");
+        }
     }
 
     private List<NewsTickerItem> buildNewsTickerItems(

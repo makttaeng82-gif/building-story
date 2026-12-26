@@ -1172,7 +1172,7 @@ public class CompanyPhoneService {
             } else {
                 if (realEstateAlerts.size() < 10) {
                     realEstateAlerts.add(new AlertItem(tag, it.text(), it.tone(),
-                            it.reportUrl() != null ? it.reportUrl() : "/main?view=city", it.city(), isUrgent));
+                            it.reportUrl() != null && !it.leaseReport() ? it.reportUrl() : "/main?view=city", it.city(), isUrgent));
                 }
             }
         }

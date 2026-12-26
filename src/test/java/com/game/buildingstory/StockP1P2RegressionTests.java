@@ -176,6 +176,43 @@ class StockP1P2RegressionTests {
     }
 
     @Test
+    void phoneLeaseAlertOpensCityScreenInsteadOfDialogFragment() {
+        Player player = createPlayer("p1p2_phone_lease");
+        var leaseAlert = new MainPageModelAssembler.NewsTickerItem(
+                "특수임대 제안", "청주 원룸 · 응답 D-5", "bargain",
+                null, "/buildings/7/special-lease", "day", "청주 원룸 · 응답 ", 20);
+        var phoneView = companyPhoneService.buildUniversalPhoneView(new CompanyPhoneService.UniversalInput(
+                player, "city", true, false, List.of(), List.of(), 0L, List.of(), List.of(leaseAlert),
+                List.of(), null, 0, Map.of(), Map.of()
+        ));
+
+        assertThat(phoneView.realEstateAlerts())
+                .anySatisfy(alert -> {
+                    assertThat(alert.badge()).isEqualTo("특수임대 제안");
+                    assertThat(alert.href()).isEqualTo("/main?view=city");
+                });
+    }
+
+    @Test
+    void stockTickerItemLinksToStockScreenInsteadOfLeaseDialog() throws Exception {
+        Player player = createPlayer("p1p2_ticker_link");
+        giveShares(player, 10L);
+        long price = stockService.currentPriceForKey(player, "bytecore");
+        limitOrderRepository.save(new StockLimitOrder(
+                player, "bytecore", "바이트코어", StockLimitOrder.TYPE_TAKE_PROFIT, price + 1_000L, 5L));
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+
+        String html = mockMvc.perform(get("/main").session(session))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("예약 주문 1건 대기 중")
+                .containsPattern("<a [^>]*class=\"ticker-action\"[^>]*href=\"/main\\?view=stocks&amp;stockKey=bytecore\"[^>]*>[^<]*예약 주문 1건")
+                .doesNotContain("data-report-url=\"/main");
+    }
+
+    @Test
     void stockPageRendersLinkedCancelFormWhenTakeProfitAndStopLossCoexist() throws Exception {
         Player player = createPlayer("p1p2_linked_ui");
         giveShares(player, 10L);

@@ -66,7 +66,7 @@
     <link rel="stylesheet" href="/achievements.css?v=premium-v4">
     <link rel="stylesheet" th:if="${viewMode == 'city'}" href="/city.css?v=premium-v7">
     <link rel="stylesheet" th:if="${viewMode == 'city'}" href="/luxury-scene.css?v=1">
-    <link rel="stylesheet" href="/special-lease.css?v=premium-v4">
+    <link rel="stylesheet" href="/special-lease.css?v=premium-v5">
     <link rel="stylesheet" th:if="${buildingDeal != null or loanPayoff != null or specializedConversionPopup != null or companyOpening != null or viewMode == 'company' or viewMode == 'headquarters'}" href="/deal-scene.css?v=3">
     <link rel="stylesheet" th:if="${viewMode == 'company' or viewMode == 'headquarters'}" href="/decision-sheet.css?v=1">
     <link rel="stylesheet" th:if="${companyPromotion != null or viewMode == 'stocks'}" href="/plaque-scene.css?v=1">
@@ -182,7 +182,9 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
                     <span class="news-ticker-item" th:each="item : ${newsTickerItems}" th:classappend="' tone-' + ${item.tone()}"
                           th:attr="aria-hidden=${repeat ? 'true' : null}">
                         <em class="news-ticker-tag" th:text="${item.tag()}">속보</em>
-                        <button th:if="${item.reportUrl() != null}" type="button" class="ticker-action" aria-haspopup="dialog"
+                        <a th:if="${item.reportUrl() != null and !item.leaseReport()}" class="ticker-action" th:href="${item.reportUrl()}"
+                           th:attr="tabindex=${repeat ? -1 : null}" th:text="${item.text()}">주식</a>
+                        <button th:if="${item.leaseReport()}" type="button" class="ticker-action" aria-haspopup="dialog"
                                 aria-controls="special-lease-dialog"
                                 th:attr="data-report-url=${item.reportUrl()},tabindex=${repeat ? -1 : null},data-ticker-countdown=${item.countdownKind()},data-ticker-prefix=${item.countdownPrefix()},data-ticker-target-day=${item.countdownTargetDay()}"
                                 th:text="${item.text()}">제안</button>

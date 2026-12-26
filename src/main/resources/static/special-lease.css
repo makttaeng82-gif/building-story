@@ -355,6 +355,8 @@ body[data-city-theme="dark"] .lease-status-offer {
 
 .news-ticker-item form { margin: 0; }
 .news-ticker-item .ticker-action {
+    display: inline-flex;
+    align-items: center;
     min-height: 25px;
     padding: 0 3px;
     border: 0;

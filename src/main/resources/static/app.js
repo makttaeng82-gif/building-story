@@ -6,7 +6,7 @@ import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v6";
-import { setupHelpModal } from "./help-modal.js?v=premium-v16";
+import { setupHelpModal } from "./help-modal.js?v=premium-v17";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v6";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=16";
 import { showRentDay } from "./rent-day.js?v=3";
@@ -5073,7 +5073,7 @@ if (document.body.classList.contains("view-company")) {
     const STORAGE_SKIN = `buildingStory.phoneSkin.${phonePlayerId}`;
     const STORAGE_WALLPAPER = `buildingStory.phoneWallpaper.${phonePlayerId}`;
     const STORAGE_DND = `buildingStory.phoneDnd.${phonePlayerId}`;
-    const STORAGE_MEMBERS = `buildingStory.phoneMembers.${phonePlayerId}`;
+    const STORAGE_WELCOME_SEEN = `buildingStory.phoneWelcomeSeen.${phonePlayerId}`;
     const STORAGE_LAST_PUSH = `buildingStory.phoneLastPush.${phonePlayerId}`;
     const STORAGE_NOTIFY_READ = `buildingStory.phoneNotifyRead.${phonePlayerId}`;
     const STORAGE_NOTIFY_DELETED = `buildingStory.phoneNotifyDeleted.${phonePlayerId}`;
@@ -5485,23 +5485,154 @@ if (document.body.classList.contains("view-company")) {
         }
         return { key, name: "비서", avatar: `/images/secretaries/${key}.png`, role: "", joined: false };
     };
-    try {
-        const prevRaw = window.localStorage.getItem(STORAGE_MEMBERS);
-        if (prevRaw !== null && currentMembers.length > 0) {
-            const prevSet = new Set(prevRaw.split(",").filter(Boolean));
-            const joined = currentMembers.filter((k) => !prevSet.has(k));
-            if (joined.length > 0 && welcomeArea) {
-                joined.forEach((k) => {
-                    const info = secRoster[k] || { name: "새 비서" };
-                    const pill = document.createElement("div");
-                    pill.className = "phone-system-notice";
-                    pill.textContent = `🎉 ${info.name} 비서님이 단체방에 입장했습니다!`;
-                    welcomeArea.append(pill);
-                });
-            }
+    const phonePreviewMap = {};
+    phoneShell.querySelectorAll("[data-phone-previews] [data-preview-key]").forEach((el) => {
+        const key = el.dataset.previewKey || "";
+        const text = el.dataset.previewText || "";
+        if (key && text) {
+            phonePreviewMap[key] = { text, day: Number(el.dataset.previewDay) || 0 };
         }
-        window.localStorage.setItem(STORAGE_MEMBERS, currentMembers.join(","));
-    } catch {}
+    });
+    const phoneWelcomesList = [...phoneShell.querySelectorAll("[data-phone-welcomes] > [data-welcome-key]")]
+        .map((el) => ({
+            key: el.dataset.welcomeKey || "",
+            name: el.dataset.welcomeName || "",
+            day: Number(el.dataset.welcomeDay) || 0,
+            id: `${el.dataset.welcomeKey || ""}:${el.dataset.welcomeDay || "0"}`,
+            lines: [...el.querySelectorAll("[data-line-key]")].map((lineEl) => ({
+                key: lineEl.dataset.lineKey || "",
+                text: lineEl.dataset.lineText || ""
+            })).filter((line) => line.text)
+        }))
+        .filter((w) => w.key && w.lines.length > 0);
+    const readSeenWelcomes = () => {
+        try {
+            const raw = JSON.parse(window.localStorage.getItem(STORAGE_WELCOME_SEEN) || "[]");
+            return new Set(Array.isArray(raw) ? raw.filter((v) => typeof v === "string") : []);
+        } catch { return new Set(); }
+    };
+    const unreadWelcomes = () => {
+        if (phoneWelcomesList.length === 0) return [];
+        const seen = readSeenWelcomes();
+        return phoneWelcomesList.filter((w) => !seen.has(w.id));
+    };
+    const hasUnreadGroupWelcome = () => unreadWelcomes().length > 0;
+    const markGroupWelcomesSeen = () => {
+        if (phoneWelcomesList.length === 0) return;
+        const seen = readSeenWelcomes();
+        let changed = false;
+        phoneWelcomesList.forEach((w) => {
+            if (!seen.has(w.id)) {
+                seen.add(w.id);
+                changed = true;
+            }
+        });
+        if (changed) {
+            try { window.localStorage.setItem(STORAGE_WELCOME_SEEN, JSON.stringify([...seen].slice(-24))); } catch {}
+            syncPhoneBadgesFn();
+        }
+    };
+    const createWelcomeBubble = (secKey, text) => {
+        const info = getChatPerson(secKey);
+        const art = document.createElement("article");
+        art.className = "company-phone-msg";
+        const img = document.createElement("img");
+        img.className = "company-phone-msg-avatar";
+        img.src = info.avatar || `/images/secretaries/${secKey}.png`;
+        img.alt = info.name || "비서";
+        const body = document.createElement("div");
+        body.className = "company-phone-msg-body";
+        const meta = document.createElement("div");
+        meta.className = "company-phone-msg-meta";
+        const strong = document.createElement("strong");
+        strong.textContent = info.name || "비서";
+        const span = document.createElement("span");
+        span.textContent = info.role || "";
+        meta.append(strong, span);
+        const row = document.createElement("div");
+        row.className = "company-phone-bubble-row";
+        const p = document.createElement("p");
+        p.className = "company-phone-bubble";
+        p.textContent = text;
+        row.append(p);
+        body.append(meta, row);
+        art.append(img, body);
+        return art;
+    };
+    const appendWelcomeBlockImmediate = (welcome) => {
+        if (!welcomeArea) return;
+        const notice = document.createElement("div");
+        notice.className = "phone-system-notice";
+        notice.textContent = `${welcome.name} 님이 들어왔습니다`;
+        welcomeArea.append(notice);
+        welcome.lines.forEach((line) => {
+            welcomeArea.append(createWelcomeBubble(line.key, line.text));
+        });
+    };
+    const renderWelcomeAreaOnOpen = () => {
+        if (!welcomeArea) return false;
+        welcomeArea.replaceChildren();
+        if (phoneWelcomesList.length === 0) return false;
+        const seen = readSeenWelcomes();
+        const seenList = phoneWelcomesList.filter((w) => seen.has(w.id));
+        const unseenList = phoneWelcomesList.filter((w) => !seen.has(w.id));
+        seenList.forEach(appendWelcomeBlockImmediate);
+        if (unseenList.length === 0) return false;
+        markGroupWelcomesSeen();
+        const queue = [];
+        unseenList.forEach((welcome) => {
+            queue.push({ type: "notice", text: `${welcome.name} 님이 들어왔습니다` });
+            welcome.lines.forEach((line) => {
+                queue.push({ type: "line", key: line.key, text: line.text });
+            });
+        });
+        const scrollWelcomeIntoView = () => {
+            if (!chatScroll) return;
+            chatScroll.scrollTop = Math.max(0, welcomeArea.offsetTop + welcomeArea.scrollHeight - chatScroll.clientHeight + 24);
+        };
+        const showWelcomeTyping = (speakerName) => {
+            welcomeArea.querySelector("[data-phone-welcome-typing]")?.remove();
+            const el = document.createElement("div");
+            el.className = "phone-typing-indicator";
+            el.dataset.phoneWelcomeTyping = "1";
+            const label = document.createElement("span");
+            label.textContent = `${speakerName || "비서"} 님이 입력 중`;
+            const dots = document.createElement("i");
+            dots.className = "phone-typing-dots";
+            dots.append(document.createElement("b"), document.createElement("b"), document.createElement("b"));
+            el.append(label, dots);
+            welcomeArea.append(el);
+            scrollWelcomeIntoView();
+        };
+        let stepIdx = 0;
+        const step = () => {
+            if (stepIdx >= queue.length) {
+                welcomeArea.querySelector("[data-phone-welcome-typing]")?.remove();
+                return;
+            }
+            const item = queue[stepIdx++];
+            if (item.type === "notice") {
+                const notice = document.createElement("div");
+                notice.className = "phone-system-notice";
+                notice.textContent = item.text;
+                welcomeArea.append(notice);
+                scrollWelcomeIntoView();
+                scheduleReply(step, 280);
+                return;
+            }
+            const speaker = getChatPerson(item.key);
+            showWelcomeTyping(speaker.name);
+            scheduleReply(() => {
+                welcomeArea.querySelector("[data-phone-welcome-typing]")?.remove();
+                welcomeArea.append(createWelcomeBubble(item.key, item.text));
+                scrollWelcomeIntoView();
+                safeTick();
+                scheduleReply(step, 340);
+            }, 680);
+        };
+        step();
+        return true;
+    };
 
     // 4-2) 사용자 PC 실시간 시계 동기화 (상태바 · 홈 화면 시계)
     const syncPhonePcClock = () => {
@@ -5524,6 +5655,7 @@ if (document.body.classList.contains("view-company")) {
         activeReplyTimers.forEach((id) => window.clearTimeout(id));
         activeReplyTimers = [];
         liveReplies?.querySelector("[data-phone-typing]")?.remove();
+        welcomeArea?.querySelector("[data-phone-welcome-typing]")?.remove();
     };
     const scheduleReply = (fn, delay) => {
         const id = window.setTimeout(fn, delay);
@@ -6337,7 +6469,7 @@ if (document.body.classList.contains("view-company")) {
                 dmStatusPill.classList.remove("is-ready");
             } else {
                 const talkReady = isSecretaryTalkReady(key);
-                dmStatusPill.textContent = talkReady ? "전략 대화 가능" : "육성 완료";
+                dmStatusPill.textContent = talkReady ? "전략 대화 가능" : "설립 멤버";
                 dmStatusPill.classList.add("is-ready");
             }
             return;
@@ -6507,14 +6639,21 @@ if (document.body.classList.contains("view-company")) {
         safeTick();
     };
     const updateContactPreviewFromChat = (key, chat) => {
-        const contact = phoneContactMap[key];
-        if (!contact || !chat) return;
+        if (!chat) return;
         const msgs = Array.isArray(chat.messages) ? chat.messages : [];
         if (msgs.length > 0) {
             const last = msgs[msgs.length - 1];
-            contact.preview = last.gift ? `${last.gift.name} 선물` : (last.text || contact.preview);
+            const text = last.gift ? `${last.gift.name} 선물` : (last.text || "");
+            if (chat.joined && text) {
+                phonePreviewMap[key] = { text, day: Number(last.day) || Number(chat.today) || 0 };
+            }
+            const contact = phoneContactMap[key];
+            if (contact && text) {
+                contact.preview = text;
+            }
         }
-        if (chat.met && chat.affinity >= 5 && !chat.joined) {
+        const contact = phoneContactMap[key];
+        if (contact && chat.met && chat.affinity >= 5 && !chat.joined) {
             contact.status = "합류를 제안할 수 있음";
         }
     };
@@ -6823,33 +6962,50 @@ if (document.body.classList.contains("view-company")) {
         header.append(title, count);
         chatInbox.append(header);
         const firstThread = threads[0];
-        const groupPreview = firstThread?.querySelector(".company-phone-bubble")?.textContent
+        const unseenW = unreadWelcomes();
+        const welcomePreview = unseenW.length > 0
+            ? unseenW[unseenW.length - 1].lines[unseenW[unseenW.length - 1].lines.length - 1]?.text || ""
+            : "";
+        const groupPreview = welcomePreview
+            || firstThread?.querySelector(".company-phone-bubble")?.textContent
             || (currentMembers.length > 0 ? "새 대화를 시작해 보세요." : "아직 합류한 비서가 없습니다.");
         const groupRowEl = inboxRow("", groupChatTitle, "단체방", groupPreview, "", true);
-        if (hasUnreadGroupUrgent()) {
+        const groupUnreadCount = (hasUnreadGroupUrgent() ? 1 : 0) + (unseenW.length > 0 ? 1 : 0);
+        if (groupUnreadCount > 0) {
             const gBadge = document.createElement("em");
             gBadge.className = "phone-chat-unread-badge";
-            gBadge.textContent = "1";
+            gBadge.textContent = String(groupUnreadCount);
             groupRowEl.append(gBadge);
         }
         chatInbox.append(groupRowEl);
         currentMembers.forEach((key) => {
             const info = secRoster[key] || { name: key, role: "비서", avatar: `/images/secretaries/${key}.png` };
             const history = readDmHistory(key);
-            let preview = "대화를 시작해 보세요.";
-            if (dmLastBriefPreviewByKey[key]) {
-                preview = dmLastBriefPreviewByKey[key];
-            } else if (history.length > 0) {
+            const serverPreview = phonePreviewMap[key] || null;
+            let localPreview = "";
+            let localDay = -1;
+            if (history.length > 0) {
                 const last = history[history.length - 1];
+                localDay = Number(last.d) || 0;
                 if (last.c === "briefing" || last.c === "proactive") {
-                    preview = last.her;
+                    localPreview = last.her;
                 } else {
                     const list = getDmList(key, last.c, last.s);
                     if (list.length > 0) {
                         const exchange = list[last.i % list.length];
-                        if (exchange) preview = fillChatTokens(exchange.her, key);
+                        if (exchange) localPreview = fillChatTokens(exchange.her, key);
                     }
                 }
+            }
+            let preview = "대화를 시작해 보세요.";
+            if (dmLastBriefPreviewByKey[key]) {
+                preview = dmLastBriefPreviewByKey[key];
+            } else if (localPreview && (!serverPreview || localDay > serverPreview.day)) {
+                preview = localPreview;
+            } else if (serverPreview?.text) {
+                preview = serverPreview.text;
+            } else if (localPreview) {
+                preview = localPreview;
             }
             const rowEl = inboxRow(key, info.name || key, info.role || "비서", preview, info.avatar, false);
             const unreadCnt = Number(readDmUnread()[key]) || 0;
@@ -6964,6 +7120,7 @@ if (document.body.classList.contains("view-company")) {
     }
     const openGroupChat = () => {
         try { window.sessionStorage.removeItem(SESSION_PHONE_DM_KEY); } catch {}
+        clearReplyTimers();
         closeGiftDrawer();
         markGroupUrgentSeen();
         chatInbox.hidden = true;
@@ -6972,7 +7129,10 @@ if (document.body.classList.contains("view-company")) {
         dmPane.hidden = true;
         setChatHeaderAvatar(null);
         if (headerTitle) headerTitle.textContent = groupChatTitle;
-        if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+        const streamingWelcome = renderWelcomeAreaOnOpen();
+        if (!streamingWelcome && chatScroll) {
+            chatScroll.scrollTop = chatScroll.scrollHeight;
+        }
     };
     const openDmChat = (key, { silent = false } = {}) => {
         if (!key || (!secRoster[key] && !phoneContactMap[key]
@@ -7722,7 +7882,7 @@ if (document.body.classList.contains("view-company")) {
                 badge.remove();
             }
         };
-        const dmUnreadTotal = totalDmUnreadCount() + (hasUnreadGroupUrgent() ? 1 : 0);
+        const dmUnreadTotal = totalDmUnreadCount() + (hasUnreadGroupUrgent() ? 1 : 0) + (hasUnreadGroupWelcome() ? 1 : 0);
         setBadge(phoneOpenBtn, unread + dmUnreadTotal);
         setBadge(phoneShell.querySelector('[data-phone-dock-btn="approvals"]'), unread);
         setBadge(phoneShell.querySelector('[data-phone-dock-btn="chat"]'), dmUnreadTotal);

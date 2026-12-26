@@ -440,21 +440,109 @@
     color: var(--shell-ink);
     font-weight: 500;
 }
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-strip {
+    display: grid;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--shell-line);
+    border-radius: 10px;
+    background: var(--shell-raised);
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-head strong {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--shell-ink);
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-head span {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--shell-gold);
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-slots {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-slot {
+    margin: 0;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-slot img {
+    display: block;
+    width: 100%;
+    max-width: 52px;
+    aspect-ratio: 1;
+    border-radius: 999px;
+    object-fit: cover;
+    object-position: center top;
+    border: 1.5px solid var(--shell-line);
+    box-sizing: border-box;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-slot figcaption {
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--shell-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-slot.is-pending img {
+    opacity: 0.32;
+    filter: grayscale(0.85);
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-slot.is-pending figcaption {
+    color: var(--shell-muted);
+    opacity: 0.65;
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-slot.is-current img {
+    border: 2px solid var(--shell-gold);
+}
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-slot.is-current figcaption {
+    color: var(--shell-gold);
+    font-weight: 700;
+}
 @media (max-width: 720px) {
     :is(.view-city, .view-stocks, .view-company) .event-modal.is-secretary-scene {
         grid-template-columns: 1fr;
-        gap: 16px;
-        padding: 18px 18px 20px;
+        gap: 14px;
+        padding: 16px 16px 18px;
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
     }
     :is(.view-city, .view-stocks, .view-company) img.secretary-scene-portrait {
         max-width: 148px;
         margin: 0 auto;
+    }
+    :is(.view-city, .view-stocks, .view-company) .event-modal.is-secretary-scene.has-founding-strip img.secretary-scene-portrait {
+        max-width: 108px;
+    }
+    :is(.view-city, .view-stocks, .view-company) .event-modal.is-secretary-scene.has-founding-strip .secretary-scene-copy {
+        gap: 10px;
+    }
+    :is(.view-city, .view-stocks, .view-company) .secretary-founding-strip {
+        padding: 8px 10px;
+        gap: 6px;
+    }
+    :is(.view-city, .view-stocks, .view-company) .secretary-founding-slot img {
+        max-width: 40px;
     }
     :is(.view-city, .view-stocks, .view-company) .secretary-scene-copy h2 {
         font-size: 20px;
     }
     :is(.view-city, .view-stocks, .view-company) .secretary-scene-body p {
         font-size: 14px;
+        line-height: 1.55;
     }
 }
 :is(.view-city, .view-stocks, .view-company) :is(.event-modal, .shop-confirm-modal) button:not(.secondary, .secondary-button, .danger-button) { border: 0; border-radius: 8px; background: var(--shell-gold); color: var(--shell-gold-ink); }

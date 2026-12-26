@@ -19,7 +19,7 @@
                  th:with="readyCount=${@gameService.readySecretaryCount(player)}, totalSalary=${@gameService.totalSecretaryMonthlySalary(player)}">
                 <div class="secretary-readiness-col">
                     <div class="secretary-readiness-head">
-                        <strong>기업 설립 준비 · 비서 육성 <span th:text="${readyCount} + ' / 6명'">0 / 6명</span></strong>
+                        <strong>기업 설립 준비 · 설립 멤버 <span th:text="${readyCount} + ' / 6명'">0 / 6명</span></strong>
                         <span class="secretary-readiness-pct" th:text="${readyCount * 100 / 6} + '%'">0%</span>
                     </div>
                     <div class="skill-meter"><span th:style="'width:' + ${readyCount * 100 / 6} + '%'"></span></div>
@@ -56,7 +56,7 @@
                             <span class="secretary-status"
                                   th:classappend="${secretaryOwned ? (companyAssigned ? ' good' : (onLeave ? ' danger' : (unpaidPaused ? ' danger' : (owned.assignedCity == null ? ' good' : (hasHomeBuilding ? ' good' : ' warn'))))) : (isMet ? ' warn' : '')}"
                                   th:text="${secretaryOwned ? (companyAssigned ? '기업근무' : (onLeave ? '휴직 중 · 미지급 ' + owned.unpaidSalaryMonths + '개월' : (unpaidPaused ? '월급 미지급 · 효과 정지' : (owned.assignedCity == null ? '기업 합류 대기' : (hasHomeBuilding ? homeCity + ' 담당' : homeCity + ' 담당 · 대기'))))) : (isMet ? '연락 중 · 호감도 ' + bondAffinity + '/5' : homeCity + ' 2호 건물에서 만납니다')}">상태</span>
-                            <span class="secretary-status warn" th:if="${secretaryOwned && !onLeave && !unpaidPaused && owned.proficiency >= 30 && owned.affinity >= 30}">육성 완료</span>
+                            <span class="secretary-status warn" th:if="${secretaryOwned && !onLeave && !unpaidPaused && owned.proficiency >= 30 && owned.affinity >= 30}">설립 멤버</span>
                             <span class="secretary-status" th:if="${secretaryOwned}" th:text="'숙련도 ' + ${owned.proficiency} + '/30 · 호감도 ' + ${owned.affinity} + '/30'">숙련도</span>
                         </div>
                         <h3>
@@ -341,11 +341,12 @@
                   sceneStage=${sceneParts != null && sceneParts.length > 1 ? sceneParts[1] : 'MEET'},
                   sceneSecKey=${sceneParts != null && sceneParts.length > 2 ? sceneParts[2] : ''},
                   sceneCity=${isSecretaryScene && !sceneSecKey.isEmpty() ? T(com.game.buildingstory.service.SecretaryRecruitCatalog).homeCity(sceneSecKey) : ''},
-                  sceneStageLabel=${sceneStage == 'MEET' ? '첫 만남' : (sceneStage == 'JOIN' ? '합류' : '기업 조건 충족')},
+                  sceneStageLabel=${sceneStage == 'MEET' ? '첫 만남' : (sceneStage == 'JOIN' ? '합류' : '설립 멤버')},
                   isSeoul2Comic=${eventImage == 'COMIC:SEOUL2_DREAM'},
                   isLaunchComic=${eventImage == 'COMIC:COMPANY_LAUNCH'},
                   isComicEvent=${isSeoul2Comic || isLaunchComic}">
-        <section class="event-modal is-secretary-scene" th:if="${isSecretaryScene}">
+        <section class="event-modal is-secretary-scene" th:if="${isSecretaryScene}"
+                 th:classappend="${sceneStage == 'READY' && foundingMembers != null} ? ' has-founding-strip' : ''">
             <div class="secretary-scene-media">
                 <img class="event-image secretary-scene-portrait"
                      th:src="${eventImage}"
@@ -361,6 +362,21 @@
                        th:with="trimmed=${#strings.trim(line)}, isQuote=${#strings.startsWith(trimmed, '&quot;')}"
                        th:class="${isQuote ? 'secretary-scene-quote' : 'secretary-scene-narration'}"
                        th:text="${trimmed}">본문</p>
+                </div>
+                <!--/* 설립 멤버 6자리 현황 (READY 창 전용) */-->
+                <div class="secretary-founding-strip" th:if="${sceneStage == 'READY' && foundingMembers != null}">
+                    <div class="secretary-founding-head">
+                        <strong th:text="'설립 멤버 ' + ${foundingMembers.count} + '/6'">설립 멤버 1/6</strong>
+                        <span th:if="${foundingMembers.count >= 6}">여섯 명이 모두 모였습니다</span>
+                    </div>
+                    <div class="secretary-founding-slots">
+                        <figure class="secretary-founding-slot"
+                                th:each="m : ${foundingMembers.members}"
+                                th:classappend="${(m.member ? ' is-member' : ' is-pending') + (m.key == sceneSecKey ? ' is-current' : '')}">
+                            <img th:src="${m.avatar}" th:alt="${m.name}">
+                            <figcaption th:text="${m.name}">비서</figcaption>
+                        </figure>
+                    </div>
                 </div>
                 <div class="event-button-row">
                     <form method="post" th:action="@{/events/{id}/complete(id=${activeEvent.id})}">

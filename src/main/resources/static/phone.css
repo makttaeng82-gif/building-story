@@ -561,8 +561,8 @@ html[data-company-theme="light"] body.view-company {
     padding-right: 2px;
 }
 
-.company-phone-welcome-area { display: flex; flex-direction: column; gap: 6px; }
-.company-phone-welcome-area:empty { display: none; }
+.company-phone-welcome-area { display: flex; flex-direction: column; gap: 9px; padding-bottom: 6px; border-bottom: 1px solid var(--phone-line); }
+.company-phone-welcome-area:empty { display: none; padding-bottom: 0; border-bottom: 0; }
 
 .phone-system-notice {
     align-self: center;

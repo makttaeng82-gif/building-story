@@ -200,6 +200,18 @@
                             <i th:each="c : ${phoneContacts}"
                                th:attr="data-contact-key=${c.key},data-contact-name=${c.name},data-contact-avatar=${c.avatar},data-contact-status=${c.status},data-contact-preview=${c.preview},data-contact-unread=${c.unread}"></i>
                         </div>
+                        <!--/* 회사가 있으면 비어 있어 마크업이 나가지 않는다. */-->
+                        <div hidden data-phone-previews th:if="${phonePreviews != null && !#maps.isEmpty(phonePreviews)}">
+                            <i th:each="entry : ${phonePreviews}"
+                               th:attr="data-preview-key=${entry.key},data-preview-text=${entry.value.text},data-preview-day=${entry.value.day}"></i>
+                        </div>
+                        <div hidden data-phone-welcomes th:if="${phoneWelcomes != null && !#lists.isEmpty(phoneWelcomes)}">
+                            <div th:each="w : ${phoneWelcomes}"
+                                 th:attr="data-welcome-key=${w.key},data-welcome-name=${w.name},data-welcome-day=${w.day}">
+                                <i th:each="line : ${w.lines}"
+                                   th:attr="data-line-key=${line.key},data-line-text=${line.text}"></i>
+                            </div>
+                        </div>
                         <div hidden data-phone-proactive-reports>
                             <i th:each="rep : ${gamePhone.proactiveReports}"
                                th:attr="data-rep-key=${rep.key},data-rep-sec-key=${rep.secretaryKey},data-rep-sec-name=${rep.secretaryName},data-rep-role=${rep.role},data-rep-msg=${rep.message},data-rep-act-label=${rep.actionLabel},data-rep-act-kind=${rep.actionKind},data-rep-act-target=${rep.actionTarget},data-rep-city=${rep.city}"></i>
@@ -438,7 +450,7 @@
                         <div class="phone-stat-grid is-2col">
                             <div><span>서울 2호 구상</span><strong th:text="${gamePhone.companySummary.hasSeoul2 ? '완료' : '대기'}">대기</strong></div>
                             <div><span>서울 3호 지원금</span><strong th:text="${gamePhone.companySummary.hasSeoul3 ? '100억' : '대기'}">대기</strong></div>
-                            <div><span>비서 30/30</span><strong th:text="${gamePhone.companySummary.readySecretaryCount} + ' / 6명'">0 / 6명</strong></div>
+                            <div><span>설립 멤버</span><strong th:text="${gamePhone.companySummary.readySecretaryCount} + ' / 6명'">0 / 6명</strong></div>
                             <div th:if="${gamePhone.companySummary.companyUnlocked}"><span>관리직원</span><strong th:text="${gamePhone.companySummary.readyManagerCount} + ' / 6명'">0 / 6명</strong></div>
                             <div th:unless="${gamePhone.companySummary.companyUnlocked}"><span>서울 4호 확보</span><strong th:text="${gamePhone.companySummary.hasSeoul4 ? '완료' : '목표'}">목표</strong></div>
                         </div>

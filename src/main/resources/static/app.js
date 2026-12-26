@@ -15,7 +15,7 @@ import { showCityLights } from "./city-lights.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=20";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v7";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v8";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=4";
 import { setupCompanyFold } from "./company-fold.js?v=1";
@@ -2529,7 +2529,10 @@ if (document.body.classList.contains("view-stocks")) {
         .then(({ showTradeSlip }) => showTradeSlip({ playSfx }))
         .catch(() => {})
         .then(() => import("./dividend-slip.js?v=1"))
-        .then(({ showDividendSlip }) => showDividendSlip({ playSfx, isBlocked: hasBlockingOverlay }))
+        .then(({ showDividendSlip }) => showDividendSlip({
+            playSfx,
+            isBlocked: () => hasBlockingOverlay() || !!document.querySelector("#patch-notes-dialog[open]")
+        }))
         .catch(() => {});
 }
 setupLocalUpdateNotifier();

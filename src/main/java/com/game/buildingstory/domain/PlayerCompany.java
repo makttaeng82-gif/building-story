@@ -127,6 +127,10 @@ public class PlayerCompany {
     /** 플레이어가 고른 다음 고객사. 제안이 오면 비운다. */
     @Column(length = 40)
     private String targetClientKey;
+    /** 비서에게 축하를 전할 수 있는 회사의 큰 순간. 이 기록이 생기기 전에 지나간 일은 null. */
+    private Integer launchedElapsedDay;
+    private Integer listedElapsedDay;
+    private Integer headquartersMovedElapsedDay;
 
     protected PlayerCompany() {
     }
@@ -324,6 +328,18 @@ public class PlayerCompany {
     public CompanyGrowthStage getUnseenPromotionStage() { return unseenPromotionStage; }
 
     public void markPromotionSeen() { unseenPromotionStage = null; }
+
+    public Integer getLaunchedElapsedDay() { return launchedElapsedDay; }
+
+    public void recordLaunch(int day) { launchedElapsedDay = day; }
+
+    public Integer getListedElapsedDay() { return listedElapsedDay; }
+
+    public void recordListing(int day) { listedElapsedDay = day; }
+
+    public Integer getHeadquartersMovedElapsedDay() { return headquartersMovedElapsedDay; }
+
+    public void recordHeadquartersMove(int day) { headquartersMovedElapsedDay = day; }
 
     public void recordOpening(String site, int level) {
         String opening = site + ":" + level;

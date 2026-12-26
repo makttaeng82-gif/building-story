@@ -9,6 +9,10 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 @Entity
 @Table(name = "owned_secretary", uniqueConstraints =
         @UniqueConstraint(name = "uk_owned_secretary_player_key", columnNames = {"player_id", "secretary_key"}))
@@ -40,6 +44,8 @@ public class OwnedSecretary {
     private Integer nextTrainDay = 1;
     private Integer companyTrust;
     private Integer lastCompanyTalkMonth;
+    /** 이미 축하를 전한 일. "BIRTHDAY:3,IPO"처럼 적고, 생일은 마지막 해만 남긴다. */
+    private String celebrated;
 
     protected OwnedSecretary() {
     }
@@ -281,5 +287,17 @@ public class OwnedSecretary {
 
     public void recordCompanyTalk(int currentMarketMonth) {
         this.lastCompanyTalkMonth = currentMarketMonth;
+    }
+
+    public boolean hasCelebrated(String occasion) {
+        return celebrated != null && List.of(celebrated.split(",")).contains(occasion);
+    }
+
+    public void recordCelebration(String occasion) {
+        String kind = occasion.split(":")[0];
+        celebrated = Stream.concat(
+                        celebrated == null ? Stream.empty() : Stream.of(celebrated.split(",")).filter(past -> !past.split(":")[0].equals(kind)),
+                        Stream.of(occasion))
+                .collect(Collectors.joining(","));
     }
 }

@@ -469,6 +469,7 @@ public class CompanyIpoService {
                 latestQuarterSequence,
                 latestDividendQuarterSequence
         );
+        company.recordListing(player.getElapsedDays());
         companyNewsService.recordIpoListing(company, listing);
         workforceService.releaseMajorWork(
                 company,

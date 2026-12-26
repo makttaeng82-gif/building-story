@@ -456,6 +456,8 @@ public class MainPageModelAssembler {
                 ? secretaryChatService.previews(player, ownedSecretaries) : java.util.Map.of());
         model.addAttribute("phoneWelcomes", phoneCompanyCtx == null
                 ? secretaryChatService.welcomes(player, ownedSecretaries) : List.of());
+        model.addAttribute("phoneCelebrations", companyUnlocked ? secretaryChatService.celebrations(
+                player, phoneCompanyCtx == null ? null : phoneCompanyCtx.company(), ownedSecretaries) : java.util.Map.of());
     }
 
     public record NewsTickerItem(

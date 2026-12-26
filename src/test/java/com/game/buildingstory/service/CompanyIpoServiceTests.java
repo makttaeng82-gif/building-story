@@ -250,6 +250,7 @@ class CompanyIpoServiceTests {
         String result = ipoService.confirmListing(1L);
 
         assertThat(result).contains("상장 완료");
+        org.mockito.Mockito.verify(company).recordListing(player.getElapsedDays());
         assertThat(listing.getStatus()).isEqualTo(CompanyListingStatus.LISTED);
         assertThat(listing.getOfferPrice()).isEqualTo(270_000L);
         assertThat(listing.getNewShares()).isEqualTo(3_333_334L);

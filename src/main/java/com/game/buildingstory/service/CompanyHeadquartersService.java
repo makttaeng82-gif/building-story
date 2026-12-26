@@ -883,6 +883,9 @@ public class CompanyHeadquartersService {
                     if (completed) {
                         CompanyHeadquartersTier doneTier = hq.getTier();
                         company.recordOpening("HQ", doneTier.getLevel());
+                        if (doneTier == CompanyHeadquartersTier.LV2) {
+                            company.recordHeadquartersMove(company.getPlayer().getElapsedDays());
+                        }
                         newsService.recordCustomCompanyNews(
                                 company,
                                 "hq-upgrade-lv" + doneTier.getLevel(),

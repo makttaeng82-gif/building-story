@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 @Service
 public class GiftItemCatalog {
@@ -31,6 +32,23 @@ public class GiftItemCatalog {
             new GiftItemSpec("dedicated-car", "전용 차량", 1_500_000_000L, "/assets/shop/gift-dedicated-car.webp", 26, 30, 30)
     );
 
+    /** 회사를 세운 뒤 생일에 고르는 선물. 값도 호감도 경험치도 없다. */
+    private final List<GiftItemSpec> birthdayItems = List.of(
+            birthday("birthday-tea", "함께 차 한 잔", "/assets/shop/gift-birthday-tea.webp"),
+            birthday("birthday-socks", "편한 양말", "/assets/shop/gift-birthday-socks.webp"),
+            birthday("birthday-candle", "예쁜 향초", "/assets/shop/gift-birthday-candle.webp"),
+            birthday("birthday-letter", "편지 한 장", "/assets/shop/gift-birthday-letter.webp"),
+            birthday("birthday-pen", "오래 쓸 만년필", "/assets/shop/gift-fountain-pen.webp"),
+            birthday("birthday-notebook", "예쁜 노트", "/assets/shop/gift-birthday-notebook.webp"));
+
+    private static GiftItemSpec birthday(String key, String name, String imagePath) {
+        return new GiftItemSpec(key, name, 0L, imagePath, 0, 0, 0);
+    }
+
+    public List<GiftItemSpec> birthdayItems() {
+        return birthdayItems;
+    }
+
     public List<GiftItemSpec> all() {
         return items;
     }
@@ -40,7 +58,7 @@ public class GiftItemCatalog {
     }
 
     public Optional<GiftItemSpec> find(String key) {
-        return items.stream()
+        return Stream.concat(items.stream(), birthdayItems.stream())
                 .filter(item -> item.key().equals(key))
                 .findFirst();
     }

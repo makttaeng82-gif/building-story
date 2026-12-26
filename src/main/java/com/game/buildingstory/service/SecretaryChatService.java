@@ -3,6 +3,7 @@ package com.game.buildingstory.service;
 import com.game.buildingstory.domain.MonthlyRecord;
 import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.PlayerCompany;
 import com.game.buildingstory.domain.RecordType;
 import com.game.buildingstory.domain.SecretaryBond;
 import com.game.buildingstory.domain.SecretaryMessage;
@@ -11,6 +12,7 @@ import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.repo.SecretaryMessageRepository;
+import com.game.buildingstory.service.SecretaryCelebrationService.Occasion;
 import com.game.buildingstory.service.SecretaryRecruitCatalog.Text;
 import com.game.buildingstory.web.MoneyText;
 import org.springframework.stereotype.Service;
@@ -47,6 +49,7 @@ public class SecretaryChatService {
     private final SecretaryProfileService profileService;
     private final SecretaryCatalog secretaryCatalog;
     private final GiftItemCatalog giftItemCatalog;
+    private final SecretaryCelebrationService celebrationService;
     private final MoneyText moneyText;
 
     public SecretaryChatService(
@@ -59,6 +62,7 @@ public class SecretaryChatService {
             SecretaryProfileService profileService,
             SecretaryCatalog secretaryCatalog,
             GiftItemCatalog giftItemCatalog,
+            SecretaryCelebrationService celebrationService,
             MoneyText moneyText
     ) {
         this.playerRepository = playerRepository;
@@ -70,6 +74,7 @@ public class SecretaryChatService {
         this.profileService = profileService;
         this.secretaryCatalog = secretaryCatalog;
         this.giftItemCatalog = giftItemCatalog;
+        this.celebrationService = celebrationService;
         this.moneyText = moneyText;
     }
 
@@ -126,6 +131,12 @@ public class SecretaryChatService {
             welcomes.add(new Welcome(key, names.get(key), day, lines));
         }
         return welcomes.subList(Math.max(0, welcomes.size() - 2), welcomes.size());
+    }
+
+    /** 문자 목록에 표시할, 지금 축하할 수 있는 비서와 그 일. company는 이미 읽어 둔 회사이고 없으면 찾는다. */
+    public Map<String, Occasion> celebrations(Player player, PlayerCompany company, List<OwnedSecretary> joined) {
+        PlayerCompany found = company != null ? company : playerCompanyRepository.findByPlayer(player).orElse(null);
+        return found == null ? Map.of() : celebrationService.open(found, joined, player.getElapsedDays());
     }
 
     private Contact contact(Player player, SecretaryBond bond, SecretaryProfileService.Presentation profile) {
@@ -229,6 +240,47 @@ public class SecretaryChatService {
         return new Result(true, "", List.of(giftBubble(gift, today), bubble(false, reaction, name, today)), scene, chat(player, key));
     }
 
+    /** 회사를 세운 뒤 생일이나 회사의 큰 순간을 축하한다. 생일에만 선물을 고른다. */
+    @Transactional
+    public Result celebrate(long playerId, String key, String occasionId, String giftKey) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        OwnedSecretary secretary = joined(player, key);
+        Occasion occasion = occasion(player, secretary);
+        if (occasion == null || !occasion.id().equals(occasionId)) {
+            return new Result(false, "지금은 축하할 일이 없습니다", List.of(), false, chat(player, key));
+        }
+        GiftItemSpec gift = null;
+        if (occasion.birthday()) {
+            gift = giftItemCatalog.birthdayItems().stream().filter(item -> item.key().equals(giftKey)).findFirst().orElse(null);
+            if (gift == null) {
+                return new Result(false, "지금 줄 수 있는 선물이 아닙니다", List.of(), false, chat(player, key));
+            }
+        }
+        String reaction = celebrationService.reaction(key, occasion, giftKey);
+        String words = gift == null ? SecretaryCelebrationService.words(occasion) : null;
+        secretary.recordCelebration(occasion.id());
+        secretary.addCompanyTrust(SecretaryCelebrationService.TRUST);
+        messageRepository.save(gift == null ? SecretaryMessage.text(player, key, words, reaction)
+                : SecretaryMessage.gift(player, key, giftKey, reaction));
+        String name = name(player, key);
+        int today = player.getElapsedDays();
+        return new Result(true, "", List.of(gift == null ? bubble(true, words, name, today) : giftBubble(gift, today),
+                bubble(false, reaction, name, today)), false, chat(player, key));
+    }
+
+    private Occasion occasion(Player player, OwnedSecretary secretary) {
+        return secretary == null ? null : playerCompanyRepository.findByPlayer(player)
+                .map(company -> celebrationService.open(company, secretary, player.getElapsedDays()))
+                .orElse(null);
+    }
+
+    private Celebration celebration(Player player, OwnedSecretary secretary) {
+        Occasion occasion = occasion(player, secretary);
+        return occasion == null ? null : new Celebration(occasion.id(), occasion.title(), occasion.daysLeft(),
+                occasion.birthday() ? giftItemCatalog.birthdayItems().stream()
+                        .map(gift -> new GiftView(gift.key(), gift.name(), gift.imagePath())).toList() : List.of());
+    }
+
     /** 처음 받는 선물에는 그 선물의 반응을, 다시 받으면 짧은 반응을 돌아가며 보낸다. */
     private String reaction(Player player, String key, String giftKey, boolean joined) {
         List<SecretaryMessage> gifts = messageRepository.findByPlayerAndSecretaryKeyOrderById(player, key).stream()
@@ -273,7 +325,8 @@ public class SecretaryChatService {
                 secretary == null ? 0 : secretary.getProficiency(),
                 messages,
                 talkState(player, bond, secretary != null),
-                giftState(player, bond, secretary));
+                giftState(player, bond, secretary),
+                celebration(player, secretary));
     }
 
     private TalkState talkState(Player player, SecretaryBond bond, boolean joined) {
@@ -362,7 +415,10 @@ public class SecretaryChatService {
 
     public record Chat(String key, String name, boolean joined, boolean met, boolean onLeave, int today,
                        int affinity, int experience, int required, int proficiency,
-                       List<Message> messages, TalkState talk, GiftState gift) {}
+                       List<Message> messages, TalkState talk, GiftState gift, Celebration celebration) {}
+
+    /** 회사를 세운 뒤 지금 축하할 일. 없으면 null이고, 생일이 아니면 gifts가 비어 있다. */
+    public record Celebration(String id, String title, int daysLeft, List<GiftView> gifts) {}
 
     public record Message(boolean me, String text, GiftView gift, int day) {}
 

@@ -41,6 +41,12 @@ public class SecretaryChatController {
         return chatService.giveGift(playerId(session, key), key, giftKey);
     }
 
+    @PostMapping("/celebrate")
+    public SecretaryChatService.Result celebrate(@PathVariable String key, @RequestParam String occasion,
+                                                 @RequestParam(required = false) String giftKey, HttpSession session) {
+        return chatService.celebrate(playerId(session, key), key, occasion, giftKey);
+    }
+
     private long playerId(HttpSession session, String key) {
         Long playerId = (Long) session.getAttribute(SessionKeys.PLAYER_ID);
         if (playerId == null) {

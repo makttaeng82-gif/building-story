@@ -2,6 +2,7 @@ package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.GameEventStatus;
 import com.game.buildingstory.domain.OwnedGiftItem;
+import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
@@ -247,6 +248,59 @@ class SecretaryChatServiceTests {
     }
 
     @Test
+    void birthdayGiftIsOnceAYearInTheBirthMonthAndTheWantedOneGetsASpecialReply() {
+        OwnedSecretary secretary = join("secretary-1", 30);
+        goTo(1, 3, 1);
+        assertThat(chat("secretary-1").celebration()).isNull();
+        found();
+        var birthday = chat("secretary-1").celebration();
+        assertThat(birthday.title()).isEqualTo("생일");
+        assertThat(birthday.daysLeft()).isEqualTo(31);
+        assertThat(birthday.gifts()).hasSize(6);
+        assertThat(chat("secretary-1").gift().visible()).isFalse();
+        assertThat(celebrate("secretary-1", birthday.id(), "dessert").ok()).isFalse();
+        assertThat(celebrate("secretary-1", "IPO", null).ok()).isFalse();
+
+        long cash = player.getCash();
+        var result = celebrate("secretary-1", birthday.id(), "birthday-tea");
+        assertThat(result.added()).extracting(SecretaryChatService.Message::text).last().asString().startsWith("앉으세요, 대표님.");
+        assertThat(result.chat().celebration()).isNull();
+        assertThat(player.getCash()).isEqualTo(cash);
+        assertThat(secretary.getCompanyTrust()).isEqualTo(53);
+        assertThat(celebrate("secretary-1", birthday.id(), "birthday-tea").ok()).isFalse();
+        assertThat(secretary.getCompanyTrust()).isEqualTo(53);
+
+        goTo(1, 4, 1);
+        assertThat(celebrations()).isEmpty();
+        goTo(2, 3, 31);
+        var next = chat("secretary-1").celebration();
+        assertThat(next.daysLeft()).isEqualTo(1);
+        assertThat(celebrate("secretary-1", next.id(), "birthday-socks").added().getLast().text()).startsWith("생일이라고 챙겨 주셨으니");
+    }
+
+    @Test
+    void companyMilestonesCanBeCelebratedOnceForThirtyDaysTheSoonestFirst() {
+        join("secretary-2", 30);
+        PlayerCompany company = found();
+        assertThat(celebrations()).isEmpty();
+        company.recordLaunch(player.getElapsedDays());
+        passDays(29);
+        company.recordListing(player.getElapsedDays());
+        var launch = chat("secretary-2").celebration();
+        assertThat(launch.id()).isEqualTo("FIRST_LAUNCH");
+        assertThat(launch.daysLeft()).isEqualTo(1);
+        assertThat(launch.gifts()).isEmpty();
+        var result = celebrate("secretary-2", launch.id(), null);
+        assertThat(result.added()).hasSize(2);
+        assertThat(result.added().getLast().text()).startsWith("드디어 밖으로 나갔네요.");
+        assertThat(result.chat().celebration().id()).isEqualTo("IPO");
+        assertThat(celebrations().get("secretary-2").title()).isEqualTo("상장");
+        passDays(30);
+        assertThat(celebrations()).isEmpty();
+        assertThat(celebrate("secretary-2", "IPO", null).ok()).isFalse();
+    }
+
+    @Test
     void oldGiftsAreRefundedOnceAtTheOldPrice() {
         long cash = player.getCash();
         oldGifts.save(new OwnedGiftItem(player, "coffee-beans", 3));
@@ -295,6 +349,22 @@ class SecretaryChatServiceTests {
         OwnedSecretary secretary = recruit.join(player, key);
         secretary.startAffinityAt(affinity);
         return secretary;
+    }
+
+    private PlayerCompany found() {
+        return companies.save(new PlayerCompany(player, "테스트", "AI", 0L, 0L, 1_000_000L, player.getElapsedDays()));
+    }
+
+    private SecretaryChatService.Result celebrate(String key, String occasion, String gift) {
+        return chats.celebrate(player.getId(), key, occasion, gift);
+    }
+
+    private Map<String, SecretaryCelebrationService.Occasion> celebrations() {
+        return chats.celebrations(player, null, secretaries.findByPlayerOrderById(player));
+    }
+
+    private void goTo(int year, int month, int day) {
+        passDays(GameCalendar.elapsedDay(year, month, day) - player.getElapsedDays());
     }
 
     private void passDays(int days) {

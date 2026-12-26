@@ -95,6 +95,7 @@ class CompanyTutorialServiceTests {
         assertThat(company.getCorporateCash()).isEqualTo(cashBeforeDevelopment - monthlyCost * 4);
         assertThat(player.isPaused()).isTrue();
         assertThat(companyTutorialService.launch(player.getId(), CompanyLaunchEvent.QUIET).launched()).isTrue();
+        assertThat(company.getLaunchedElapsedDay()).isEqualTo(player.getElapsedDays());
         assertThat(company.getTutorialStage()).isEqualTo(CompanyTutorialStage.LAUNCHED);
         assertThat(company.getPrototypeBenchmark()).isEqualTo(200);
         assertThat(company.getPaidUsers()).isEqualTo(240_000L);

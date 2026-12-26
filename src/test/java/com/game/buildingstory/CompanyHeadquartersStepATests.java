@@ -202,6 +202,7 @@ class CompanyHeadquartersStepATests {
             PlayerCompany c = companyRepository.findByPlayer(p).orElseThrow();
             var hq = hqRepository.findByCompany(c).orElseThrow();
             assertThat(hq.getTier()).isEqualTo(CompanyHeadquartersTier.LV2);
+            assertThat(c.getHeadquartersMovedElapsedDay()).isNotNull();
             assertThat(headquartersService.cloudDiscountPercent(c)).isEqualTo(2);
             assertThat(headquartersService.officeBenefitPercent(c)).isEqualTo(18);
             assertThat(headquartersService.valuationAssetContribution(c)).isGreaterThan(0L);

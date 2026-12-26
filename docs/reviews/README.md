@@ -12,6 +12,7 @@ Orca 배정 문구는 `[문서 경로]의 비교 범위와 완료 기준을 독�
 
 ## 현재 요청
 
+- [비서 개편 4단계](secretary-celebration-stage4.md): 회사를 세운 뒤 생일과 큰 순간의 축하 선물. 진행 중.
 - [비서 개편 3단계](secretary-founding-stage3.md): 단체방 환영 인사와 숙련도·호감도 30 창. 완료.
 - [비서 개편 2단계](secretary-gift-stage2.md): 합류 전 문자와 1:1 문자 선물. 상점의 선물 칸을 없앰. 완료.
 - [비서 개편 1단계](secretary-recruit-stage1.md): 각 도시 2호에서 비서를 만나고, 담당 도시를 고정하고, 기존 저장파일을 옮김.

@@ -223,6 +223,7 @@ public class CompanyTutorialService {
             return new LaunchResult("법인현금이 " + event.getDisplayName() + " 비용보다 부족합니다.", false);
         }
         company.launchFirstProduct();
+        company.recordLaunch(player.getElapsedDays());
         company.applyLaunchEvent(event);
         marketService.initializeMarket(company);
         player.resume();

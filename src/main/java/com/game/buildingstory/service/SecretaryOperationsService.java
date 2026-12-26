@@ -198,7 +198,7 @@ public class SecretaryOperationsService {
     @Transactional(readOnly = true)
     public int readySecretaryCount(Player player) {
         return (int) ownedSecretaryRepository.findByPlayerOrderById(player).stream()
-                .filter(s -> s.getProficiency() >= 30 && s.getAffinity() >= 30 && s.getUnpaidSalaryMonths() == 0)
+                .filter(OwnedSecretary::isReadyForCompany)
                 .count();
     }
 

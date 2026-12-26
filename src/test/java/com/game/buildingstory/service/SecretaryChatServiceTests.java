@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -193,6 +194,49 @@ class SecretaryChatServiceTests {
     }
 
     @Test
+    void lastGiftOpensTheFoundingWindowOnlyWhenProficiencyIsAlsoThirty() {
+        OwnedSecretary secretary = join("secretary-1", 29);
+        secretary.addAffinityExperience(secretary.getRequiredAffinityExperience() - 1);
+        assertThat(chats.giveGift(player.getId(), "secretary-1", "family-trip").scene()).isFalse();
+        assertThat(secretary.getAffinity()).isEqualTo(30);
+
+        OwnedSecretary skilled = join("secretary-6", 29);
+        skilled.setProficiencyForTest(30);
+        skilled.addAffinityExperience(skilled.getRequiredAffinityExperience() - 1);
+        assertThat(chats.giveGift(player.getId(), "secretary-6", "family-trip").scene()).isTrue();
+        assertThat(gameEvents.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).orElseThrow().getEffectKey())
+                .isEqualTo("SECRETARY_SCENE:READY:secretary-6");
+    }
+
+    @Test
+    void newcomerIsWelcomedByUpToTwoEarlierSecretariesForThirtyDays() {
+        recruit.join(player, "secretary-3");
+        assertThat(welcomes()).singleElement().satisfies(welcome -> assertThat(welcome.lines()).singleElement()
+                .satisfies(line -> assertThat(line.text()).startsWith("어, 제가 첫 멤버네요")));
+        recruit.join(player, "secretary-1");
+        recruit.join(player, "secretary-2");
+        passDays(29);
+        recruit.join(player, "secretary-4");
+
+        assertThat(welcomes()).extracting(SecretaryChatService.Welcome::key).containsExactly("secretary-2", "secretary-4");
+        assertThat(welcomes().getLast().lines()).extracting(SecretaryChatService.WelcomeLine::key)
+                .containsExactly("secretary-1", "secretary-2", "secretary-4");
+        passDays(1);
+        assertThat(welcomes()).extracting(SecretaryChatService.Welcome::key).containsExactly("secretary-4");
+    }
+
+    @Test
+    void joinedSecretaryKeepsTheLastTextInTheList() {
+        meet("secretary-2");
+        chats.talk(player.getId(), "secretary-2");
+        String reaction = chats.giveGift(player.getId(), "secretary-2", "dessert").added().getLast().text();
+        assertThat(previews()).isEmpty();
+        recruit.join(player, "secretary-2");
+        assertThat(previews().get("secretary-2").text()).isEqualTo(reaction);
+        assertThat(previews().get("secretary-2").day()).isEqualTo(player.getElapsedDays());
+    }
+
+    @Test
     void giftPricesKeepTheOldCostPerExperience() {
         assertThat(gifts.all()).extracting(GiftItemSpec::key).containsExactlyElementsOf(SecretaryRecruitCatalog.GIFT_KEYS);
         for (int affinity = 1; affinity < 30; affinity++) {
@@ -259,6 +303,14 @@ class SecretaryChatServiceTests {
 
     private SecretaryChatService.Chat chat(String key) {
         return chats.chat(player.getId(), key);
+    }
+
+    private List<SecretaryChatService.Welcome> welcomes() {
+        return chats.welcomes(player, secretaries.findByPlayerOrderById(player));
+    }
+
+    private Map<String, SecretaryChatService.Preview> previews() {
+        return chats.previews(player, secretaries.findByPlayerOrderById(player));
     }
 
     private List<SecretaryChatService.Contact> contacts() {

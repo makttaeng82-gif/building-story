@@ -381,6 +381,7 @@ public class MainPageModelAssembler {
                         .orElse(null)
                     : null);
         model.addAttribute("activeEvent", resolvedActiveEvent);
+        model.addAttribute("foundingMembers", gameService.foundingMembers(player, resolvedActiveEvent));
         model.addAttribute("cityOpening", CityOpeningView.of(resolvedActiveEvent, buildingCatalog));
         // 주식·기업 화면에서는 도시 이벤트처럼 경매 모달도 미룬다.
         var activeAuction = cityView ? gameService.activeAuction(player).orElse(null) : null;
@@ -451,6 +452,10 @@ public class MainPageModelAssembler {
         // 회사를 세우려면 여섯 명이 모두 합류해야 하므로, 회사가 있으면 합류 전인 사람이 없다.
         model.addAttribute("phoneContacts", phoneCompanyCtx == null
                 ? secretaryChatService.contacts(player, ownedSecretaries) : List.of());
+        model.addAttribute("phonePreviews", phoneCompanyCtx == null
+                ? secretaryChatService.previews(player, ownedSecretaries) : java.util.Map.of());
+        model.addAttribute("phoneWelcomes", phoneCompanyCtx == null
+                ? secretaryChatService.welcomes(player, ownedSecretaries) : List.of());
     }
 
     public record NewsTickerItem(

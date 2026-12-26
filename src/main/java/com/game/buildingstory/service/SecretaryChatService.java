@@ -36,6 +36,7 @@ public class SecretaryChatService {
     private static final int MAX_AFFINITY = 30;
     private static final String PRE_JOIN_GIFT = "dessert";
     private static final int RECORD_RETENTION_DAYS = 62;
+    private static final int WELCOME_DAYS = 30;
 
     private final PlayerRepository playerRepository;
     private final OwnedSecretaryRepository ownedSecretaryRepository;
@@ -84,6 +85,47 @@ public class SecretaryChatService {
                 .filter(profile -> FRIEND_KEY.equals(profile.key()) || bonds.get(profile.key()).isMet())
                 .map(profile -> contact(player, bonds.get(profile.key()), profile))
                 .toList();
+    }
+
+    /** 합류한 비서의 문자 목록 미리보기. 서버에 남은 마지막 문자와 그날이다. */
+    public Map<String, Preview> previews(Player player, List<OwnedSecretary> joined) {
+        Set<String> joinedKeys = joined.stream().map(OwnedSecretary::getSecretaryKey).collect(Collectors.toSet());
+        if (joinedKeys.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> names = names(player);
+        return messageRepository.findLatestBySecretary(player).stream()
+                .filter(message -> joinedKeys.contains(message.getSecretaryKey()))
+                .collect(Collectors.toMap(SecretaryMessage::getSecretaryKey, message -> new Preview(
+                        SecretaryRecruitCatalog.fill(message.getTheirs() != null ? message.getTheirs() : message.getMine(),
+                                names.get(message.getSecretaryKey())),
+                        message.getElapsedDay())));
+    }
+
+    /** 새로 들어온 비서를 단체방에서 맞는 대화. 먼저 온 사람 두 명까지 맞고, 새 사람이 첫마디를 한다. */
+    public List<Welcome> welcomes(Player player, List<OwnedSecretary> joined) {
+        if (joined.isEmpty()) {
+            return List.of();
+        }
+        Map<String, SecretaryBond> bonds = recruitService.bonds(player);
+        Map<String, String> names = names(player);
+        List<Welcome> welcomes = new ArrayList<>();
+        for (int i = 0; i < joined.size(); i++) {
+            String key = joined.get(i).getSecretaryKey();
+            Integer day = bonds.get(key).getJoinedDay();
+            if (day == null || player.getElapsedDays() - day >= WELCOME_DAYS) {
+                continue;
+            }
+            List<WelcomeLine> lines = new ArrayList<>();
+            joined.subList(Math.max(0, i - 2), i).stream()
+                    .map(OwnedSecretary::getSecretaryKey)
+                    .forEach(host -> lines.add(new WelcomeLine(host, SecretaryRecruitCatalog.fill(
+                            SecretaryRecruitCatalog.welcome(host), names.get(host)))));
+            lines.add(new WelcomeLine(key, SecretaryRecruitCatalog.fill(
+                    i == 0 ? SecretaryRecruitCatalog.aloneWord(key) : SecretaryRecruitCatalog.firstWord(key), names.get(key))));
+            welcomes.add(new Welcome(key, names.get(key), day, lines));
+        }
+        return welcomes.subList(Math.max(0, welcomes.size() - 2), welcomes.size());
     }
 
     private Contact contact(Player player, SecretaryBond bond, SecretaryProfileService.Presentation profile) {
@@ -183,7 +225,8 @@ public class SecretaryChatService {
         monthlyRecordRepository.deleteByPlayerAndElapsedDaysLessThan(
                 player, Math.max(1, player.getElapsedDays() - RECORD_RETENTION_DAYS + 1));
         int today = player.getElapsedDays();
-        return new Result(true, "", List.of(giftBubble(gift, today), bubble(false, reaction, name, today)), false, chat(player, key));
+        boolean scene = secretary != null && recruitService.openFoundingScene(player);
+        return new Result(true, "", List.of(giftBubble(gift, today), bubble(false, reaction, name, today)), scene, chat(player, key));
     }
 
     /** 처음 받는 선물에는 그 선물의 반응을, 다시 받으면 짧은 반응을 돌아가며 보낸다. */
@@ -289,6 +332,11 @@ public class SecretaryChatService {
         return ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, key).orElse(null);
     }
 
+    private Map<String, String> names(Player player) {
+        return profileService.presentations(player.getId()).stream()
+                .collect(Collectors.toMap(SecretaryProfileService.Presentation::key, SecretaryProfileService.Presentation::name));
+    }
+
     private String name(Player player, String key) {
         return profileService.presentations(player.getId()).stream()
                 .filter(profile -> profile.key().equals(key))
@@ -304,6 +352,13 @@ public class SecretaryChatService {
     }
 
     public record Contact(String key, String name, String avatar, String status, String preview, boolean unread) {}
+
+    public record Preview(String text, int day) {}
+
+    /** lines의 마지막은 새로 들어온 사람의 첫마디다. */
+    public record Welcome(String key, String name, int day, List<WelcomeLine> lines) {}
+
+    public record WelcomeLine(String key, String text) {}
 
     public record Chat(String key, String name, boolean joined, boolean met, boolean onLeave, int today,
                        int affinity, int experience, int required, int proficiency,
@@ -323,6 +378,6 @@ public class SecretaryChatService {
 
     public record GiftOption(String key, String name, String image, long price, String priceText, int experience, boolean affordable) {}
 
-    /** added는 방금 생긴 말풍선, scene은 답장 뒤에 합류 창이 뜨는지를 알린다. */
+    /** added는 방금 생긴 말풍선, scene은 답장 뒤에 이야기 창(합류, 기업 조건 충족)이 뜨는지를 알린다. */
     public record Result(boolean ok, String notice, List<Message> added, boolean scene, Chat chat) {}
 }

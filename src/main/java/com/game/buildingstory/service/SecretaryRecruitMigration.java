@@ -8,6 +8,7 @@ import com.game.buildingstory.domain.OwnedGiftItem;
 import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.RecordType;
+import com.game.buildingstory.domain.SecretaryBond;
 import com.game.buildingstory.domain.SecretaryTenantEvent;
 import com.game.buildingstory.domain.SecretaryTenantEventStatus;
 import com.game.buildingstory.repo.GameEventRepository;
@@ -113,7 +114,12 @@ public class SecretaryRecruitMigration implements ApplicationRunner {
 
         List<OwnedSecretary> secretaries = ownedSecretaryRepository.findByPlayerOrderById(player);
         for (OwnedSecretary secretary : secretaries) {
-            recruitService.savedBond(player, secretary.getSecretaryKey()).meet(player.getElapsedDays());
+            SecretaryBond bond = recruitService.savedBond(player, secretary.getSecretaryKey());
+            bond.meet(player.getElapsedDays());
+            if (secretary.isReadyForCompany()) {
+                // 이미 30/30인 비서의 기업 조건 충족 창은 지나간 것으로 본다.
+                bond.becomeFoundingMember(player.getElapsedDays());
+            }
             recruitService.assignHome(player, secretary);
         }
         boolean chiefJoined = secretaries.stream().anyMatch(secretary -> CHIEF_KEY.equals(secretary.getSecretaryKey()));

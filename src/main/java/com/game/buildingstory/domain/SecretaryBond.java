@@ -43,6 +43,10 @@ public class SecretaryBond {
     private int textCount;
     private Integer lastTextDay;
     private Integer lastGiftDay;
+    /** 단체방에 들어온 날. 개편 전에 고용한 비서는 null. */
+    private Integer joinedDay;
+    /** 설립 멤버가 된 날(호감도·숙련도 30). */
+    private Integer foundingDay;
 
     protected SecretaryBond() {
     }
@@ -69,6 +73,24 @@ public class SecretaryBond {
         if (metDay == null) {
             metDay = day;
             lastTextDay = null;
+        }
+    }
+
+    public Integer getJoinedDay() {
+        return joinedDay;
+    }
+
+    public void recordJoin(int day) {
+        joinedDay = day;
+    }
+
+    public boolean isFoundingMember() {
+        return foundingDay != null;
+    }
+
+    public void becomeFoundingMember(int day) {
+        if (foundingDay == null) {
+            foundingDay = day;
         }
     }
 

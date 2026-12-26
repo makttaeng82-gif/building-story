@@ -211,6 +211,14 @@ public class GameService {
         secretaryRecruitService.evaluate(player, activeAuction(player).isPresent());
     }
 
+    /** 기업 조건 충족 창이 떠 있을 때만 설립 멤버 여섯 자리를 준다. */
+    @Transactional(readOnly = true)
+    public SecretaryRecruitService.FoundingMembers foundingMembers(Player player, GameEvent event) {
+        String prefix = SecretaryRecruitService.SCENE_EFFECT_PREFIX + "READY:";
+        return event != null && event.getEffectKey().startsWith(prefix)
+                ? secretaryRecruitService.foundingMembers(player, event.getEffectKey().substring(prefix.length())) : null;
+    }
+
     @Transactional
     public void evaluateFoundationStoryOnSeoulEntry(Player player) {
         companyFoundationStoryService.evaluateOnSeoulEntry(player);

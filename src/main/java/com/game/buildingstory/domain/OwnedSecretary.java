@@ -120,6 +120,11 @@ public class OwnedSecretary {
         return Boolean.TRUE.equals(onLeave);
     }
 
+    /** 회사를 함께 세울 수 있는지. 월급이 밀리면 제외한다. */
+    public boolean isReadyForCompany() {
+        return getProficiency() >= 30 && getAffinity() >= 30 && getUnpaidSalaryMonths() == 0;
+    }
+
     public int getRequiredAffinityExperience() {
         return requiredAffinityExperienceAt(getAffinity());
     }

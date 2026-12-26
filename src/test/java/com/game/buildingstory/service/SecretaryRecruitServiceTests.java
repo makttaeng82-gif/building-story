@@ -298,6 +298,43 @@ class SecretaryRecruitServiceTests {
         assertThat(operations.readySecretaryCount(player)).isZero();
     }
 
+    @Test
+    void foundingWindowOpensOncePerReadySecretaryAndCountsTheMembers() {
+        OwnedSecretary first = secretaries.save(new OwnedSecretary(player, "secretary-1", 30));
+        OwnedSecretary second = secretaries.save(new OwnedSecretary(player, "secretary-2", 30));
+        first.startAffinityAt(30);
+        second.startAffinityAt(29);
+        second.recordUnpaidSalary();
+
+        recruit.evaluate(player, false);
+        GameEvent scene = active().orElseThrow();
+        assertThat(scene.getEffectKey()).isEqualTo("SECRETARY_SCENE:READY:secretary-1");
+        assertThat(scene.getTitle()).isEqualTo("낡은 수첩");
+        assertThat(recruit.foundingMembers(player, "secretary-1").count()).isEqualTo(1);
+        assertThat(recruit.foundingMembers(player, "secretary-1").members()).hasSize(6);
+        events.completeEvent(player.getId(), scene.getId());
+
+        second.startAffinityAt(30);
+        recruit.evaluate(player, false);
+        assertThat(active()).isEmpty();
+        second.recordSalaryPaid();
+        recruit.evaluate(player, false);
+        assertThat(active().orElseThrow().getEffectKey()).endsWith("READY:secretary-2");
+        assertThat(recruit.foundingMembers(player, "secretary-2").count()).isEqualTo(2);
+        events.completeEvent(player.getId(), active().orElseThrow().getId());
+        recruit.evaluate(player, false);
+        assertThat(active()).isEmpty();
+    }
+
+    @Test
+    void oldSaveDoesNotReplayTheFoundingWindow() {
+        secretaries.save(new OwnedSecretary(player, "secretary-1", 30)).startAffinityAt(30);
+        migration.migrate(player);
+        recruit.evaluate(player, false);
+        assertThat(active()).isEmpty();
+        assertThat(recruit.foundingMembers(player, "secretary-2").count()).isEqualTo(2);
+    }
+
     private OwnedBuilding own(String city, int slot) {
         return buildings.save(new OwnedBuilding(player, city, slot, "건물", city + slot, 100_000_000L, 0L, 1_000_000L, 5));
     }

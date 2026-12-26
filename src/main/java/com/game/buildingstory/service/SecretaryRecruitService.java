@@ -76,7 +76,7 @@ public class SecretaryRecruitService {
         this.secretaryProfileService = secretaryProfileService;
     }
 
-    /** 만날 사람이 있으면 첫 만남 창을 띄운다. 하루에 한 명만 만난다. */
+    /** 설립 멤버가 될 사람이나 만날 사람이 있으면 이야기 창을 띄운다. 만남은 하루에 한 명이다. */
     public void evaluate(Player player, boolean hasActiveAuction) {
         List<OwnedBuilding> buildings = ownedBuildingRepository.findByPlayerOrderById(player);
         settleChiefResidence(player, buildings);
@@ -84,6 +84,9 @@ public class SecretaryRecruitService {
             return;
         }
         Map<String, SecretaryBond> bonds = bonds(player);
+        if (openFoundingScene(player, bonds)) {
+            return;
+        }
         if (bonds.values().stream().anyMatch(bond -> Objects.equals(bond.getMetDay(), player.getElapsedDays()))) {
             return;
         }
@@ -102,6 +105,36 @@ public class SecretaryRecruitService {
         activateScene(player, Stage.JOIN, key);
     }
 
+    /** 호감도와 숙련도가 모두 30이 된 비서가 있으면 기업 조건 충족 창을 띄운다. 한 번에 한 명이다. */
+    boolean openFoundingScene(Player player) {
+        return openFoundingScene(player, bonds(player));
+    }
+
+    private boolean openFoundingScene(Player player, Map<String, SecretaryBond> bonds) {
+        if (bonds.values().stream().allMatch(SecretaryBond::isFoundingMember)) {
+            return false;
+        }
+        OwnedSecretary ready = ownedSecretaryRepository.findByPlayerOrderById(player).stream()
+                .filter(OwnedSecretary::isReadyForCompany)
+                .filter(secretary -> !bonds.get(secretary.getSecretaryKey()).isFoundingMember())
+                .findFirst().orElse(null);
+        if (ready == null || playerCompanyRepository.findByPlayer(player).isPresent()) {
+            return false;
+        }
+        activateScene(player, Stage.READY, ready.getSecretaryKey());
+        return true;
+    }
+
+    /** 기업 조건 충족 창에 보여 줄 설립 멤버 여섯 자리. 창의 주인공도 멤버로 센다. */
+    public FoundingMembers foundingMembers(Player player, String newMemberKey) {
+        Map<String, SecretaryBond> bonds = bonds(player);
+        List<FoundingMember> members = secretaryProfileService.presentations(player.getId()).stream()
+                .map(profile -> new FoundingMember(profile.key(), profile.name(), profile.imagePath(),
+                        profile.key().equals(newMemberKey) || bonds.get(profile.key()).isFoundingMember()))
+                .toList();
+        return new FoundingMembers((int) members.stream().filter(FoundingMember::member).count(), members);
+    }
+
     /** 이야기 창의 버튼을 눌렀을 때. */
     public void completeScene(Player player, String effectKey) {
         String[] parts = effectKey.split(":");
@@ -111,6 +144,8 @@ public class SecretaryRecruitService {
             savedBond(player, key).meet(player.getElapsedDays());
         } else if (stage == Stage.JOIN) {
             join(player, key);
+        } else {
+            savedBond(player, key).becomeFoundingMember(player.getElapsedDays());
         }
     }
 
@@ -120,7 +155,9 @@ public class SecretaryRecruitService {
         if (existing.isPresent()) {
             return existing.get();
         }
-        savedBond(player, key).meet(player.getElapsedDays());
+        SecretaryBond bond = savedBond(player, key);
+        bond.meet(player.getElapsedDays());
+        bond.recordJoin(player.getElapsedDays());
         SecretarySpec spec = secretaryCatalog.find(key).orElseThrow();
         OwnedSecretary secretary = new OwnedSecretary(player, key, spec.baseProficiency());
         secretary.startAffinityAt(SecretaryBond.JOIN_AFFINITY);
@@ -208,6 +245,10 @@ public class SecretaryRecruitService {
                 .findFirst()
                 .orElse(1);
     }
+
+    public record FoundingMember(String key, String name, String avatar, boolean member) {}
+
+    public record FoundingMembers(int count, List<FoundingMember> members) {}
 
     private static int joinReputation(String key) {
         return switch (key) {

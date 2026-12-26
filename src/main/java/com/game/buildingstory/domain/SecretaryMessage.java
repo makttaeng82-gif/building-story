@@ -54,6 +54,10 @@ public class SecretaryMessage {
         return new SecretaryMessage(player, secretaryKey, giftKey, null, theirs);
     }
 
+    public String getSecretaryKey() {
+        return secretaryKey;
+    }
+
     public int getElapsedDay() {
         return elapsedDay;
     }

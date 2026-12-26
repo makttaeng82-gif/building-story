@@ -403,7 +403,7 @@ class AuditV048RegressionTests {
         MockHttpSession session = sessionFor(player);
         mockMvc.perform(get("/info").session(session)).andExpect(status().isNotFound());
         String helpJs = Files.readString(Path.of("src/main/resources/static/help-modal.js"));
-        assertThat(helpJs).contains("실무 교육", "법인 현금에서 매월 1일");
+        assertThat(helpJs).contains("실무 교육", "법인 현금에서 지급하고 서비스 출시 뒤에는 매월 1일 정산에 포함");
 
         String mainHtml = mockMvc.perform(get("/main").session(session))
                 .andExpect(status().isOk())

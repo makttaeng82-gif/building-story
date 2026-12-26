@@ -4,8 +4,10 @@ import com.game.buildingstory.domain.GameEvent;
 import com.game.buildingstory.domain.GameEventStatus;
 import com.game.buildingstory.domain.OwnedBuilding;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.PlayerCompany;
 import com.game.buildingstory.repo.GameEventRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
+import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.web.SessionKeys;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +36,7 @@ class ResidenceAndStockSceneTests {
     @Autowired private PlayerRepository players;
     @Autowired private OwnedBuildingRepository buildings;
     @Autowired private GameEventRepository events;
+    @Autowired private PlayerCompanyRepository companies;
     @Autowired private SecretaryRecruitService recruit;
     @Autowired private SecretaryProfileService profiles;
     @Autowired private EventFlowService eventFlow;
@@ -81,6 +84,33 @@ class ResidenceAndStockSceneTests {
         assertThat(seoul4.getResidentSecretaryKey()).isEqualTo(SecretaryRecruitService.CHIEF_KEY);
         GameEvent scene = events.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).orElseThrow();
         assertThat(scene.getEffectKey()).isEqualTo(SecretaryRecruitService.CHIEF_RESIDENCE_EFFECT);
+    }
+
+    /** 서울 4호를 여러 채 사도 사택은 한 채뿐이고, 나머지는 세를 놓고 팔 수 있다. */
+    @Test
+    void onlyOneSeoulFourBecomesTheChiefResidence() {
+        OwnedBuilding first = own("서울", 4);
+        OwnedBuilding second = own("서울", 4);
+        assertThat(recruit.reservedForSecretary(player, first)).isTrue();
+        assertThat(recruit.reservedForSecretary(player, second)).isFalse();
+
+        recruit.join(player, SecretaryRecruitService.CHIEF_KEY);
+        recruit.evaluate(player, false);
+        assertThat(first.getResidentSecretaryKey()).isEqualTo(SecretaryRecruitService.CHIEF_KEY);
+        assertThat(second.isSecretaryResident()).isFalse();
+        assertThat(recruit.reservedForSecretary(player, second)).isFalse();
+    }
+
+    /** 장면은 회사를 세우기 전의 이야기라, 이미 회사를 세운 저장파일에서는 뜨지 않는다. */
+    @Test
+    void chiefMovesInWithoutTheSceneOnceTheCompanyExists() {
+        recruit.join(player, SecretaryRecruitService.CHIEF_KEY);
+        companies.save(new PlayerCompany(player, "사택회사", "플랫폼", 150_000_000_000L, 100_000_000_000L,
+                PlayerCompanyService.INITIAL_ISSUED_SHARES, player.getElapsedDays()));
+        OwnedBuilding seoul4 = own("서울", 4);
+        recruit.evaluate(player, false);
+        assertThat(seoul4.isSecretaryResident()).isTrue();
+        assertThat(events.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE)).isEmpty();
     }
 
     @Test

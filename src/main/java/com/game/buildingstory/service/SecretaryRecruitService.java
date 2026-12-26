@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * 비서를 만나고 팀이 되기까지의 규칙이다.
@@ -208,7 +209,16 @@ public class SecretaryRecruitService {
     /** 서울 4호는 신수아의 사택이다. 합류하기 전은 물론, 합류한 뒤 아직 입주하지 못한 동안에도 비워 둔다. */
     public boolean reservedForSecretary(Player player, OwnedBuilding building) {
         return isChiefResidence(building)
-                && (!building.isOccupied() || ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, CHIEF_KEY).isEmpty());
+                && (!building.isOccupied() || ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, CHIEF_KEY).isEmpty())
+                && chiefResidence(ownedBuildingRepository.findByPlayerOrderById(player))
+                        .map(residence -> residence.getId().equals(building.getId())).orElse(false);
+    }
+
+    /** 서울 4호가 여러 채여도 사택은 한 채다. 이미 사는 곳이 있으면 그곳, 없으면 먼저 산 곳이다. */
+    private Optional<OwnedBuilding> chiefResidence(List<OwnedBuilding> buildings) {
+        List<OwnedBuilding> candidates = buildings.stream().filter(this::isChiefResidence).toList();
+        return candidates.stream().filter(building -> CHIEF_KEY.equals(building.getResidentSecretaryKey())).findFirst()
+                .or(() -> candidates.stream().findFirst());
     }
 
     boolean isChiefResidence(OwnedBuilding building) {
@@ -224,19 +234,19 @@ public class SecretaryRecruitService {
         if (ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, CHIEF_KEY).isEmpty()) {
             return false;
         }
-        boolean movedIn = false;
-        for (OwnedBuilding building : buildings) {
-            if (isChiefResidence(building)
-                    && !building.isOccupied() && !building.isSpecializedBusiness()
-                    && !building.hasActiveSpecialLease() && !building.isReconstructionActive()) {
-                building.moveInSecretaryTenant(CHIEF_KEY);
-                movedIn = true;
-            }
+        Optional<OwnedBuilding> residence = chiefResidence(buildings)
+                .filter(building -> !building.isOccupied() && !building.isSpecializedBusiness()
+                        && !building.hasActiveSpecialLease() && !building.isReconstructionActive());
+        if (residence.isEmpty()) {
+            return false;
         }
-        if (movedIn) {
-            activateChiefResidenceScene(player);
+        residence.get().moveInSecretaryTenant(CHIEF_KEY);
+        // 장면은 회사를 세우기 전의 이야기라, 이미 회사가 있으면 조용히 입주한다.
+        if (playerCompanyRepository.findByPlayer(player).isPresent()) {
+            return false;
         }
-        return movedIn;
+        activateChiefResidenceScene(player);
+        return true;
     }
 
     private void activateChiefResidenceScene(Player player) {

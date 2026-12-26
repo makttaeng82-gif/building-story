@@ -553,7 +553,7 @@ public class CompanyPhoneService {
 
         // 8) 실용 퀵 질문용 실제 수치 브리핑
         List<OwnedBuilding> vacantBuildings = in.allOwnedBuildings().stream()
-                .filter(b -> !b.isOccupied() && !b.isSpecializedBusiness() && !isAwaitingChief(b, chiefJoined))
+                .filter(b -> !b.isOccupied() && !b.isSpecializedBusiness() && !isAwaitingChief(b, in.allOwnedBuildings(), chiefJoined))
                 .toList();
         int vacantCount = vacantBuildings.size();
         long repairCount = in.allOwnedBuildings().stream().filter(OwnedBuilding::isRepairRequested).count();
@@ -1039,7 +1039,7 @@ public class CompanyPhoneService {
             boolean hasSpecial = building.hasSpecialLeaseOffer(player.getElapsedDays());
             boolean isSpec = building.isSpecializedBusiness();
             boolean isMortgage = building.getId() != null && mortgageBuildingIds.contains(building.getId());
-            boolean awaitingChief = isAwaitingChief(building, chiefJoined);
+            boolean awaitingChief = isAwaitingChief(building, buildings, chiefJoined);
             if (isSpec || building.isOccupied()) occupied++; else if (!awaitingChief) vacant++;
             if (hasRepair) repair++;
             if (hasSpecial) specialLease++;
@@ -1565,7 +1565,7 @@ public class CompanyPhoneService {
                                 && (b.getId() == null || !mortgageBuildingIds.contains(b.getId()))
                                 && !b.isProtectedTenant()
                                 && !b.isSecretaryResident()
-                                && !isAwaitingChief(b, chiefJoined)
+                                && !isAwaitingChief(b, buildings, chiefJoined)
                                 && !b.hasActiveSpecialLease()
                                 && !b.hasSpecialLeaseOffer(p.getElapsedDays())
                                 && !b.isReconstructionActive())
@@ -1805,10 +1805,12 @@ public class CompanyPhoneService {
         return new ChatMessage(secKey, name, role, avatar, text, time);
     }
 
-    /** 서울 4호는 총괄비서의 사택이다. 합류하기 전에는 비어 있어도 공실이 아니다. */
-    private static boolean isAwaitingChief(OwnedBuilding building, boolean chiefJoined) {
-        return !chiefJoined && "서울".equals(building.getCity()) && Integer.valueOf(4).equals(building.getBuildingSlot())
-                && !building.isOccupied() && !building.isSpecializedBusiness();
+    /** 먼저 산 서울 4호는 총괄비서의 사택이다. 합류하기 전에는 비어 있어도 공실이 아니다. */
+    private static boolean isAwaitingChief(OwnedBuilding building, List<OwnedBuilding> buildings, boolean chiefJoined) {
+        return !chiefJoined && !building.isOccupied() && !building.isSpecializedBusiness()
+                && buildings.stream()
+                        .filter(each -> "서울".equals(each.getCity()) && Integer.valueOf(4).equals(each.getBuildingSlot()))
+                        .findFirst().filter(residence -> residence == building).isPresent();
     }
 
     private String secRoleLabel(String secKey, OwnedSecretary owned) {

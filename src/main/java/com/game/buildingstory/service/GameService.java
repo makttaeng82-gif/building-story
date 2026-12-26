@@ -1128,6 +1128,11 @@ public class GameService {
         return propertyManagementService.hire(playerId, city);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<LoanPayoff> loanPayoff(long playerId, long loanId) {
+        return loanService.payoffOf(playerId, loanId);
+    }
+
     @Transactional
     public String repayLoan(long playerId, long loanId) {
         String result = loanService.repayLoan(playerId, loanId);

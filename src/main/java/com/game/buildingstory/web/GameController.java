@@ -23,6 +23,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 @Controller
 public class GameController {
@@ -435,8 +436,7 @@ public class GameController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        redirectAttributes.addFlashAttribute("notice", gameService.repayLoan(playerId, loanId));
-        redirectAttributes.addFlashAttribute("noticeType", "loan-principal");
+        addRepayNotice(redirectAttributes, playerId, loanId, () -> gameService.repayLoan(playerId, loanId));
         return "redirect:/main";
     }
 
@@ -461,9 +461,19 @@ public class GameController {
                     .findFirst().orElse(0L);
             payAmount = percent >= 100 ? principal : Math.max(1L, principal * percent / 100L);
         }
-        redirectAttributes.addFlashAttribute("notice", gameService.repayLoanPartial(playerId, loanId, payAmount));
-        redirectAttributes.addFlashAttribute("noticeType", "loan-principal");
+        long repayAmount = payAmount;
+        addRepayNotice(redirectAttributes, playerId, loanId, () -> gameService.repayLoanPartial(playerId, loanId, repayAmount));
         return "redirect:/main";
+    }
+
+    /** 상환 결과를 알리고, 건물에 걸린 대출이 이번에 사라졌으면 완납 장면도 넘긴다. */
+    private void addRepayNotice(RedirectAttributes redirectAttributes, long playerId, long loanId, Supplier<String> repay) {
+        var payoff = gameService.loanPayoff(playerId, loanId);
+        redirectAttributes.addFlashAttribute("notice", repay.get());
+        redirectAttributes.addFlashAttribute("noticeType", "loan-principal");
+        if (payoff.isPresent() && gameService.loanPayoff(playerId, loanId).isEmpty()) {
+            redirectAttributes.addFlashAttribute("loanPayoff", payoff.get());
+        }
     }
 
     @PostMapping("/loans/{loanId}/refinance")

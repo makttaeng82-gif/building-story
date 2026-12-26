@@ -2176,7 +2176,7 @@ async function playBuildingDeal() {
         void fetch("/company/hq/openings/read", { method: "POST", body: new URLSearchParams({ code: data.dataset.code }), keepalive: true }).catch(() => {});
     }
     try {
-        const { openBuildingDeal } = await import("./deal-scene.js?v=2");
+        const { openBuildingDeal } = await import("./deal-scene.js?v=3");
         return await openBuildingDeal(data, { playSfx });
     } catch {
         return false;
@@ -8588,7 +8588,9 @@ if (titlePromotion) buildingDealShown.then(() => {
     window.setTimeout(() => titlePromotion.classList.remove("show"), 2600);
     window.setTimeout(() => { titlePromotion.hidden = true; }, 3100);
 });
-document.querySelectorAll('dialog[data-auto-open-modal="1"]').forEach((dlg) => {
+document.querySelectorAll('dialog[data-auto-open-modal="1"]').forEach(async (dlg) => {
+    // 개업 장면이 같은 내용을 보여 주므로, 장면이 꺼져 있거나 나오지 못했을 때만 표로 알린다.
+    if (dlg.id === "specialized-conversion-dialog" && await buildingDealShown) return dlg.remove();
     if (!dlg.open && typeof dlg.showModal === "function") {
         try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
     }

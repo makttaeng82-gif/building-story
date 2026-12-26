@@ -2,10 +2,12 @@ import { createBuildingLights, loadImage } from "./deal-lights.js?v=2";
 import { clamp, easeIn, easeInOut, easeOut, inkSeal, isSceneEnabled, mix, reducedMotion, sceneMoney, settle, shake, span } from "./scene-kit.js?v=1";
 
 /*
- * 건물 매매와 사옥 착공·완공 장면.
+ * 건물 매매, 대출 완납, 특화사업 개업, 사옥 착공·완공 장면.
  *
  * 구매: 계약서에 인장을 찍고 열쇠를 받으면 건물 창문에 아래층부터 불이 켜진다.
  * 판매: 열쇠를 넘기면 위층부터 불이 꺼지고 산 값과 판 값의 차이가 나온다.
+ * 완납: 완납 확인서에 인장을 찍으면 온전히 내 것이 된 건물에 불이 켜진다.
+ * 개업: 영업 신고증에 허가 인장이 찍히면 박수와 함께 건물에 불이 켜지고 달라진 수입이 나온다.
  * 착공: 공사 계약서에 인장을 찍으면 망치질 소리와 함께 공사 현장이 드러난다.
  * 완공: 비계와 가림막이 위에서부터 걷히고, 새 사옥에 아래층부터 불이 들어오며 박수와 함께 달라지는 점이 나온다.
  * 모든 움직임은 경과 시간(초) 하나로 정해지므로 건너뛰기는 시간을 끝으로 옮기는 것뿐이다.
@@ -17,12 +19,16 @@ const STAMP_FOOT = 66;
 const TIMELINE = {
     buy: { desk: [2.0, 2.65], focus: [1.95, 2.75], light: 2.45, lit: 3.95, caption: 3.05, settled: 4.2, end: 6.2 },
     sell: { desk: [1.05, 1.6], focus: [1.0, 1.65], light: 1.5, lit: 3.0, caption: 1.75, settled: 3.5, end: 5.8 },
+    paid: { desk: [1.6, 2.25], focus: [1.55, 2.4], light: 2.1, lit: 3.6, caption: 2.7, settled: 3.9, end: 6.4 },
+    business: { desk: [1.6, 2.25], focus: [1.55, 2.4], light: 2.1, lit: 3.6, caption: 2.7, settled: 4.0, end: 8 },
     build: { desk: [1.6, 2.25], focus: [1.55, 2.4], caption: 2.55, settled: 3.6, end: 6 },
     open: { focus: [0.05, 0.75], built: [1.25, 2.3], light: 2.35, lit: 4.3, caption: 3.75, settled: 4.9, end: 7.8 }
 };
 const CUES = {
     buy: [[0.08, "paper"], [1.06, "stamp"], [1.68, "keys"], [2.2, "door"], [3.1, "pay"]],
     sell: [[0.42, "keysDown"], [2.72, "result"]],
+    paid: [[0.08, "paper"], [1.06, "stamp"], [2.1, "door"], [2.8, "clear"]],
+    business: [[0.08, "paper"], [1.06, "stamp"], [2.1, "door"], [2.8, "applause"]],
     build: [[0.08, "paper"], [1.06, "stamp"], [2.0, "hammer"]],
     open: [[0.35, "hammer"], [2.3, "door"], [3.6, "applause"]]
 };
@@ -30,7 +36,7 @@ const CUES = {
 const SOUNDS = {
     paper: ["deal-paper", 0.7], stamp: ["stamp-seal", 1], keys: ["deal-keys", 0.9], keysDown: ["deal-keys-down", 0.9],
     door: ["deal-door", 0.6], pay: ["deal-register", 0.55], gain: ["deal-profit", 0.8], loss: ["deal-loss", 0.8],
-    hammer: ["hq-hammer", 0.6], applause: ["hq-applause", 0.6]
+    clear: ["achieve", 0.55], hammer: ["hq-hammer", 0.6], applause: ["hq-applause", 0.6]
 };
 const LOAD_LIMIT_MS = 3000;
 
@@ -41,7 +47,7 @@ export function dealFromData(data) {
         name: data.name,
         paper: { title: "건물 매매 계약서", rows: [["건물", data.name], ["위치", data.city], ["금액", sceneMoney(price)]], note: "위 건물의 소유권을 넘기고 받는다." },
         image: data.image,
-        lights: data.image.replace("/buildings/", "/buildings/lights/").replace(/\.jpg$/, ".webp")
+        lights: lightsOf(data.image)
     };
     if (data.kind === "BUY") {
         const loan = Number(data.loanAmount);
@@ -74,6 +80,53 @@ export function dealFromData(data) {
             change === 0
                 ? { label: "차이", text: "0원" }
                 : { label: change > 0 ? "산 값보다 더 받음" : "산 값보다 덜 받음", text: `${change > 0 ? "+" : "-"}${sceneMoney(change)}`, tone: change > 0 ? "gain" : "loss" }
+        ]
+    };
+}
+
+const lightsOf = (image) => image.replace("/buildings/", "/buildings/lights/").replace(/\.jpg$/, ".webp");
+
+/** 담보대출을 모두 갚은 건물을 장면에 쓸 글과 그림으로 바꾼다. */
+export function payoffFromData(data) {
+    const amount = sceneMoney(Number(data.amount));
+    return {
+        kind: "paid",
+        name: data.name,
+        image: data.image,
+        lights: lightsOf(data.image),
+        sign: "은행",
+        seal: "완납",
+        paper: { title: "대출 완납 확인서", rows: [["건물", data.name], ["위치", data.city], ["금액", amount]], note: "위 건물에 걸린 대출을 모두 갚았음을 확인한다." },
+        kicker: `${data.city} · 대출 완납`,
+        line: data.debtFree === "true" ? "이제 남은 대출이 하나도 없습니다" : "이제 온전히 내 건물입니다",
+        figures: [
+            { label: "마지막으로 갚은 돈", text: amount },
+            { label: "매달 아끼는 이자", text: sceneMoney(Number(data.interest)), tone: "gain" }
+        ]
+    };
+}
+
+/** 특화사업을 시작한 건물을 장면에 쓸 글과 그림으로 바꾼다. */
+export function businessFromData(data) {
+    const [before, after, deposit] = [Number(data.before), Number(data.after), Number(data.deposit)];
+    const change = after - before;
+    return {
+        kind: "business",
+        name: data.name,
+        image: data.image,
+        lights: lightsOf(data.image),
+        sign: `${data.city}시장`,
+        seal: "허가",
+        paper: { title: "영업 신고증", rows: [["업종", data.business], ["건물", data.name], ["위치", data.city]], note: "위 건물에서 영업을 시작함을 확인한다." },
+        kicker: `${data.city} · ${data.business} 개업`,
+        line: data.synergy === "true"
+            ? `특화사업 두 곳이 모여 ${data.city} 모든 건물의 수익이 10% 늘었습니다`
+            : "공실과 퇴거 없이 매달 수익이 들어옵니다",
+        figures: [
+            { label: "입주 기준 월 순수익", text: `${sceneMoney(before)} → ${sceneMoney(after)}` },
+            { label: change < 0 ? "줄어든 수익" : "늘어난 수익", text: `${change < 0 ? "-" : "+"}${sceneMoney(change)}`, tone: change < 0 ? "loss" : "gain" },
+            { label: "전환비", text: sceneMoney(Number(data.cost)) },
+            ...(deposit > 0 ? [{ label: "돌려준 보증금", text: sceneMoney(deposit) }] : [])
         ]
     };
 }
@@ -124,18 +177,20 @@ export function headquartersFromData(data) {
     };
 }
 
-/** 매매, 착공, 완공 결과 요소를 읽어 장면을 보여 준다. 설정이 꺼져 있거나 준비가 늦으면 보여 주지 않고 false. */
+const READERS = { PAID: payoffFromData, BUSINESS: businessFromData, BUILD: headquartersFromData, OPEN: headquartersFromData };
+
+/** 매매, 완납, 개업, 착공, 완공 결과 요소를 읽어 장면을 보여 준다. 설정이 꺼져 있거나 준비가 늦으면 보여 주지 않고 false. */
 export async function openBuildingDeal(element, { playSfx }) {
     if (!isSceneEnabled()) return false;
-    const deal = ["BUILD", "OPEN"].includes(element.dataset.kind) ? headquartersFromData(element.dataset) : dealFromData(element.dataset);
-    const slot = deal.kind === "buy"
+    const deal = (READERS[element.dataset.kind] || dealFromData)(element.dataset);
+    const slot = ["buy", "business"].includes(deal.kind)
         ? document.querySelector(`.building-slot[data-building-id="${element.dataset.buildingId}"] .building-image`)
         : null;
     const playSound = (cue) => playSfx(...SOUNDS[cue === "result" ? (deal.gain ? "gain" : "loss") : cue]);
     return playDealScene(deal, { playSound, slot, onOpen: () => { element.hidden = true; } });
 }
 
-const MARKUP = `
+const markup = (seal) => `
 <div class="deal-stage" data-deal-stage>
   <canvas class="deal-view" data-deal-view></canvas>
   <div class="deal-desk" data-deal-desk aria-hidden="true"><div class="deal-plane">
@@ -146,7 +201,7 @@ const MARKUP = `
       <dl data-deal-paper-rows></dl>
       <p data-deal-paper-note></p>
       <span class="deal-paper-sign" data-deal-text="sign"></span>
-      ${inkSeal("건물주인")}
+      ${inkSeal(seal)}
     </div>
     <div class="deal-shadow is-keys" data-deal-keys-shadow></div>
     <img class="deal-keys" data-deal-keys src="${PROPS}/keys.webp" alt="">
@@ -168,7 +223,7 @@ function buildDialog(deal) {
     dialog.tabIndex = -1;
     dialog.dataset.dealScene = "";
     dialog.setAttribute("aria-labelledby", "deal-title");
-    dialog.innerHTML = MARKUP;
+    dialog.innerHTML = markup(deal.seal || "건물주인");
     dialog.querySelectorAll("[data-deal-text]").forEach((el) => {
         el.textContent = deal[el.dataset.dealText] || "";
     });
@@ -197,8 +252,8 @@ function buildDialog(deal) {
 }
 
 /**
- * deal: { kind: "buy"|"sell"|"build"|"open", image, lights, before, name, paper, sign, kicker, line, figures: [{label, text, tone}] }
- * slot: 장면이 끝날 때 사진이 들어갈 도시 화면의 건물 사진(구매만)
+ * deal: { kind: "buy"|"sell"|"paid"|"business"|"build"|"open", image, lights, before, name, paper, sign, seal, kicker, line, figures: [{label, text, tone}] }
+ * slot: 장면이 끝날 때 사진이 들어갈 도시 화면의 건물 사진(구매와 개업)
  * at: 견본 확인용. 숫자를 주면 그 시각에 멈춘 화면만 그린다.
  */
 export async function playDealScene(deal, { playSound = () => {}, slot = null, onOpen = () => {}, at = null } = {}) {
@@ -225,8 +280,8 @@ export async function playDealScene(deal, { playSound = () => {}, slot = null, o
     };
     const line = TIMELINE[deal.kind];
     const buying = deal.kind === "buy";
-    const signing = buying || deal.kind === "build";
     const selling = deal.kind === "sell";
+    const signing = Boolean(line.desk) && !selling;
     let size = { w: 1, h: 1, k: 1 };
 
     const resize = () => {

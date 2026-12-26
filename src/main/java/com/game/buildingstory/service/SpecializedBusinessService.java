@@ -100,6 +100,8 @@ public class SpecializedBusinessService {
     public record ConversionResult(
             boolean succeeded,
             String message,
+            long buildingId,
+            String imagePath,
             String buildingName,
             String city,
             String businessName,
@@ -113,7 +115,7 @@ public class SpecializedBusinessService {
             boolean citySynergyActivated
     ) {
         public static ConversionResult failure(String message) {
-            return new ConversionResult(false, message, "", "", "", "", 0L, 0L, 0L, 0L, 0L, 0, false);
+            return new ConversionResult(false, message, 0L, "", "", "", "", "", 0L, 0L, 0L, 0L, 0L, 0, false);
         }
     }
 
@@ -304,7 +306,8 @@ public class SpecializedBusinessService {
         String msg = building.getName() + " · " + targetType.getDisplayName()
                 + " 특화운영사업 개시!" + (synergyActivated ? " (" + city + " 특화 상권 시너지 +10% 발동!)" : "");
         return new ConversionResult(
-                true, msg, building.getName(), city, targetType.getDisplayName(), targetType.getIcon(),
+                true, msg, building.getId(),
+                BuildingCatalog.imagePath(city, building.getBuildingSlot() == null ? 1 : building.getBuildingSlot()), building.getName(), city, targetType.getDisplayName(), targetType.getIcon(),
                 conversionCost, depositToReturn, beforeNet, afterNet, delta, deltaPct, synergyActivated
         );
     }

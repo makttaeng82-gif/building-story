@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { dealFromData } from "../../main/resources/static/deal-scene.js";
+import { businessFromData, dealFromData, payoffFromData } from "../../main/resources/static/deal-scene.js";
 import { sceneMoney } from "../../main/resources/static/scene-kit.js";
 
 const ASSETS = new URL("../../main/resources/static", import.meta.url);
@@ -33,6 +33,27 @@ test("판매는 산 값과 판 값을 견줘 이익과 손해를 가른다", () 
     assert.equal(sell("400000000", "0").gain, false);
     assert.deepEqual(sell("400000000", "0").figures[2], { label: "산 값보다 덜 받음", text: "-1억원", tone: "loss" });
     assert.equal(sell("500000000", "0").figures[2].tone, undefined);
+});
+
+test("완납은 갚은 돈과 아낀 이자를 보여 주고, 마지막 대출이면 따로 말한다", () => {
+    const data = { kind: "PAID", name: "청주타워", city: "청주", image: "/assets/buildings/cheongju-1.jpg", amount: "300000000", interest: "1200000", debtFree: "false" };
+    const deal = payoffFromData(data);
+    assert.equal(deal.seal, "완납");
+    assert.equal(deal.lights, "/assets/buildings/lights/cheongju-1.webp");
+    assert.deepEqual(deal.figures.map(({ text }) => text), ["3억원", "120만원"]);
+    assert.match(deal.line, /온전히 내 건물/);
+    assert.match(payoffFromData({ ...data, debtFree: "true" }).line, /남은 대출이 하나도 없습니다/);
+});
+
+test("개업은 수입 변화와 전환비를 보여 주고, 줄면 줄었다고 말한다", () => {
+    const data = { kind: "BUSINESS", name: "청주타워", city: "청주", image: "/assets/buildings/cheongju-1.jpg", business: "공공임대", before: "10000000", after: "14000000", cost: "200000000", deposit: "0", synergy: "false" };
+    const deal = businessFromData(data);
+    assert.equal(deal.seal, "허가");
+    assert.equal(deal.kicker, "청주 · 공공임대 개업");
+    assert.deepEqual(deal.figures.map(({ text }) => text), ["1,000만원 → 1,400만원", "+400만원", "2억원"]);
+    assert.deepEqual(businessFromData({ ...data, after: "8000000" }).figures[1], { label: "줄어든 수익", text: "-200만원", tone: "loss" });
+    assert.equal(businessFromData({ ...data, deposit: "50000000" }).figures[3].text, "5,000만원");
+    assert.match(businessFromData({ ...data, synergy: "true" }).line, /10% 늘었습니다/);
 });
 
 test("모든 건물 사진에 창문 지도가 있다", () => {

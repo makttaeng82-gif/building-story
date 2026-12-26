@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional
@@ -73,6 +74,22 @@ public class LoanService {
         return ownedBuildingRepository.findByPlayerOrderById(player).stream()
                 .mapToLong(building -> cityMarketIndexService.marketValue(player, building) * 60 / 100)
                 .sum();
+    }
+
+    /** 이 담보대출을 모두 갚았을 때 보여 줄 완납 장면. 건물에 걸리지 않은 대출이면 없다. */
+    @Transactional(readOnly = true)
+    public Optional<LoanPayoff> payoffOf(long playerId, long loanId) {
+        List<Loan> loans = loanRepository.findByPlayer(playerRepository.findById(playerId).orElseThrow());
+        return loans.stream()
+                .filter(loan -> loan.getId().equals(loanId) && loan.isMortgage())
+                .findFirst()
+                .map(loan -> {
+                    OwnedBuilding building = loan.getBuilding();
+                    Integer slot = building.getBuildingSlot();
+                    return new LoanPayoff(building.getName(), building.getCity(),
+                            BuildingCatalog.imagePath(building.getCity(), slot == null ? 1 : slot),
+                            loan.getPrincipal(), loan.getMonthlyPayment(), loans.size() == 1);
+                });
     }
 
     public String repayLoan(long playerId, long loanId) {

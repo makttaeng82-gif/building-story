@@ -307,6 +307,79 @@ class RealEstateExpansionTests {
     }
 
     @Test
+    void payingOffAMortgageShowsThePayoffSceneOnlyWhenItIsFullyRepaid() throws Exception {
+        Player p = playerRepository.save(new Player("payoff_p1", "pw-hash"));
+        p.completeStory();
+        p.addCash(10_000_000_000L);
+        playerRepository.save(p);
+        OwnedBuilding b = addBuilding(p, "청주", 1, "청주타워", 1_000_000_000L, 10_000_000L);
+        Loan mortgage = loanRepository.save(new Loan(p, b, 300_000_000L, 480));
+        Loan general = loanRepository.save(new Loan(p, 100_000_000L));
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionKeys.PLAYER_ID, p.getId());
+
+        // 일부만 갚으면 알림만 뜬다
+        mockMvc.perform(post("/loans/" + mortgage.getId() + "/repay-partial").param("amount", "100000000").session(session))
+                .andExpect(flash().attributeExists("notice"))
+                .andExpect(flash().attribute("loanPayoff", org.hamcrest.Matchers.nullValue()));
+
+        assertThat(mockMvc.perform(get("/main").session(session)).andReturn().getResponse().getContentAsString())
+                .doesNotContain("data-kind=\"PAID\"");
+
+        // 남은 원금을 모두 갚으면 그 금액으로 완납 장면이 나오고, 다른 대출이 남았음을 안다
+        long remaining = loanRepository.findById(mortgage.getId()).orElseThrow().getPrincipal();
+        long interest = loanRepository.findById(mortgage.getId()).orElseThrow().getMonthlyPayment();
+        var paid = mockMvc.perform(post("/loans/" + mortgage.getId() + "/repay").session(session)).andReturn();
+        assertThat(paid.getFlashMap().get("loanPayoff")).isEqualTo(new com.game.buildingstory.service.LoanPayoff(
+                "청주타워", "청주", com.game.buildingstory.service.BuildingCatalog.imagePath("청주", 1), remaining, interest, false));
+        String html = mockMvc.perform(get("/main").session(session))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(html).contains("data-kind=\"PAID\"", "/deal-scene.css");
+
+        // 건물에 걸리지 않은 대출은 장면 없이 알린다
+        mockMvc.perform(post("/loans/" + general.getId() + "/repay").session(session))
+                .andExpect(flash().attributeExists("notice"))
+                .andExpect(flash().attribute("loanPayoff", org.hamcrest.Matchers.nullValue()));
+        assertThat(loanRepository.findByPlayer(p)).isEmpty();
+
+        // 마지막 대출이면 남은 대출이 없다고 알려 주고, 돈이 모자라 못 갚으면 장면이 없다
+        Loan last = loanRepository.save(new Loan(p, b, 200_000_000L, 480));
+        assertThat(gameService.loanPayoff(p.getId(), last.getId()).orElseThrow().debtFree()).isTrue();
+        Player poor = playerRepository.findById(p.getId()).orElseThrow();
+        poor.spendCash(poor.getCash());
+        playerRepository.save(poor);
+        mockMvc.perform(post("/loans/" + last.getId() + "/repay").session(session))
+                .andExpect(flash().attribute("loanPayoff", org.hamcrest.Matchers.nullValue()));
+        assertThat(loanRepository.findById(last.getId())).isPresent();
+    }
+
+    @Test
+    void openingASpecializedBusinessShowsTheOpeningSceneAndFailureDoesNot() throws Exception {
+        Player p = playerRepository.save(new Player("opening_p1", "pw-hash"));
+        p.completeStory();
+        p.addCash(80_000_000_000L);
+        p.addReputation(50_000_000);
+        playerRepository.save(p);
+        OwnedBuilding b = addBuilding(p, "청주", 2, "청주상가", 1_000_000_000L, 10_000_000L);
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionKeys.PLAYER_ID, p.getId());
+
+        mockMvc.perform(post("/buildings/" + b.getId() + "/specialized")
+                .param("businessType", "PUBLIC_RENTAL").session(session));
+        String html = mockMvc.perform(get("/main").session(session))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(html).contains("data-kind=\"BUSINESS\"", "data-building-id=\"" + b.getId() + "\"",
+                "data-image=\"" + com.game.buildingstory.service.BuildingCatalog.imagePath("청주", 2) + "\"");
+
+        // 이미 바꾼 건물을 다시 바꾸려다 실패하면 장면이 없다
+        var again = mockMvc.perform(post("/buildings/" + b.getId() + "/specialized")
+                .param("businessType", "PUBLIC_RENTAL").session(session)).andReturn();
+        assertThat(again.getFlashMap().get("specializedConversionPopup")).isNull();
+    }
+
+    @Test
     void specialLeaseSynergyNotDoubledOverviewAndRemodelComparisonAndRentGuard() throws Exception {
         Player p = playerRepository.save(new Player("codex_fix_p1", "pw-hash"));
         p.completeStory();

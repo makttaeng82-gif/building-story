@@ -3,41 +3,101 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>건물주이야기 프롤로그</title>
-    <link rel="stylesheet" href="/styles.css?v=premium-v4">
+    <title>건물주이야기 · 첫 이야기</title>
+    <link rel="preload" as="image" href="/assets/story/story-1.jpg">
+    <link rel="preload" as="image" href="/assets/story/story-2.jpg">
+    <link rel="preload" as="image" href="/assets/story/story-3.jpg">
+    <link rel="preload" as="image" href="/assets/story/story-4.jpg">
+    <link rel="stylesheet" href="/story-scene.css?v=1">
 </head>
-<body>
+<body class="story-body">
 <!--
 처음 시작 스토리 화면이다.
+자바스크립트가 꺼져 있어도 그림 4장과 시작 버튼이 그대로 보이며,
+자바스크립트가 켜지면 한 장씩 넘기는 풀스크린 이야기로 전환된다.
 완료 POST가 성공하면 GameService.completeStory가 초기 자금, 첫 건물, 첫 매물을 만든다.
 -->
-<main class="story-page">
-    <header class="story-head">
-        <span class="logo">B</span>
-        <div>
-            <h1>건물주이야기: 첫 번째 월세</h1>
-            <p>첫 로그인 프롤로그</p>
+<main class="story-scene" data-story-scene data-slide="0">
+    <div class="story-scene-backdrop" aria-hidden="true"></div>
+
+    <div class="story-scene-shell">
+        <header class="story-scene-bar">
+            <span class="story-scene-brand">건물주이야기</span>
+            <div class="story-scene-progress" aria-live="polite">
+                <span class="story-scene-counter" data-story-counter>1 / 4</span>
+                <div class="story-scene-dots" aria-hidden="true">
+                    <span class="story-scene-dot is-active" data-story-dot="0"></span>
+                    <span class="story-scene-dot" data-story-dot="1"></span>
+                    <span class="story-scene-dot" data-story-dot="2"></span>
+                    <span class="story-scene-dot" data-story-dot="3"></span>
+                </div>
+            </div>
+            <button type="button" class="story-scene-skip" data-story-skip>건너뛰기</button>
+        </header>
+
+        <div class="story-scene-slides" data-story-slides>
+            <article class="story-slide is-active" data-story-slide="0">
+                <figure class="story-slide-frame">
+                    <img class="story-slide-art" src="/assets/story/story-1.jpg" alt="비 오는 퇴근길에 지친 주인공">
+                </figure>
+                <div class="story-slide-copy">
+                    <span class="story-slide-kicker">비 오는 퇴근길</span>
+                    <h1>지친 하루의 끝</h1>
+                    <p>우산도 없이 빗속을 걷던 어느 밤.</p>
+                </div>
+            </article>
+
+            <article class="story-slide" data-story-slide="1">
+                <figure class="story-slide-frame">
+                    <img class="story-slide-art" src="/assets/story/story-2.jpg" alt="벤치에 앉은 주인공 앞에 나타난 신비한 존재">
+                </figure>
+                <div class="story-slide-copy">
+                    <span class="story-slide-kicker">뜻밖의 만남</span>
+                    <h2>벤치 위의 작은 빛</h2>
+                    <p>아무도 없는 공원에서 낯선 목소리가 들려왔다.</p>
+                </div>
+            </article>
+
+            <article class="story-slide" data-story-slide="2">
+                <figure class="story-slide-frame">
+                    <img class="story-slide-art" src="/assets/story/story-3.jpg" alt="건물 관리 노하우를 전해 받는 주인공">
+                </figure>
+                <div class="story-slide-copy">
+                    <span class="story-slide-kicker">첫 번째 가르침</span>
+                    <h2>눈앞에 펼쳐진 도면</h2>
+                    <p>임대와 관리, 시세를 읽는 법이 한순간에 스며들었다.</p>
+                </div>
+            </article>
+
+            <article class="story-slide is-finale" data-story-slide="3">
+                <figure class="story-slide-frame">
+                    <img class="story-slide-art" src="/assets/story/story-4.jpg" alt="청주 원룸 열쇠를 손에 쥔 주인공">
+                </figure>
+                <div class="story-slide-copy">
+                    <span class="story-slide-kicker">첫 번째 열쇠</span>
+                    <h2>손에 쥔 작은 시작</h2>
+                    <p>청주 원룸의 열쇠가 손안에 놓였다.</p>
+                    <div class="story-slide-gift">
+                        <span>첫 건물</span>
+                        <strong>청주 원룸</strong>
+                        <small>시작과 함께 첫 월세와 건물 관리가 열립니다</small>
+                    </div>
+                </div>
+            </article>
         </div>
-    </header>
 
-    <section class="story-grid">
-        <article class="story-card">
-            <img class="story-image" src="/assets/story/story-1.jpg" alt="퇴근길에 지친 주인공">
-        </article>
-        <article class="story-card">
-            <img class="story-image" src="/assets/story/story-2.jpg" alt="신비한 존재의 위로">
-        </article>
-        <article class="story-card">
-            <img class="story-image" src="/assets/story/story-3.jpg" alt="건물 관리 노하우 전수">
-        </article>
-        <article class="story-card">
-            <img class="story-image" src="/assets/story/story-4.jpg" alt="원룸 건물을 받은 주인공">
-        </article>
-    </section>
-
-    <form method="post" action="/story/complete" class="story-action">
-        <button type="submit">청주 원룸 받고 시작하기</button>
-    </form>
+        <footer class="story-scene-controls">
+            <p class="story-scene-hint" data-story-hint>화면 클릭 · Enter · 방향키로 넘기기</p>
+            <div class="story-scene-buttons">
+                <button type="button" class="story-btn is-secondary" data-story-prev disabled>이전</button>
+                <button type="button" class="story-btn is-primary" data-story-next>다음</button>
+                <form method="post" action="/story/complete" class="story-start-form" data-story-start-form>
+                    <button type="submit" class="story-btn is-start" data-story-start>청주 원룸 받고 시작하기</button>
+                </form>
+            </div>
+        </footer>
+    </div>
 </main>
+<script type="module" src="/story-scene.js?v=1"></script>
 </body>
 </html>

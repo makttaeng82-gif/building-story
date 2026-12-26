@@ -170,7 +170,7 @@ textarea::placeholder {
     backdrop-filter: blur(10px);
 }
 
-.brand, .story-head {
+.brand {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -200,7 +200,7 @@ p, span, dt, li, small { color: var(--muted); }
     gap: 8px;
 }
 
-.status-card, .panel, .city-panel, .story-card, .auth-card {
+.status-card, .panel, .city-panel, .auth-card {
     background: rgba(255, 255, 255, 0.92);
     border: 1px solid var(--line);
     border-radius: 14px;
@@ -2015,7 +2015,7 @@ p, span, dt, li, small { color: var(--muted); }
     padding: 12px;
 }
 
-.secretary-image, .story-image {
+.secretary-image {
     display: grid;
     place-items: center;
     border: 2px dashed #b58b78;
@@ -2038,17 +2038,12 @@ p, span, dt, li, small { color: var(--muted); }
     font-weight: 800;
 }
 
-img.story-image,
 img.secretary-thumb,
 img.secretary-image,
 img.event-image {
     display: block;
     object-fit: cover;
     border-style: solid;
-}
-
-img.story-image {
-    border: 0;
 }
 
 img.secretary-thumb,
@@ -3218,7 +3213,7 @@ td {
     line-height: 1.5;
 }
 
-.auth-page, .story-page {
+.auth-page {
     width: min(1360px, 100%);
     margin: 0 auto;
     padding: 36px 20px;
@@ -3249,41 +3244,6 @@ td {
     gap: 6px;
     color: var(--muted);
     font-weight: 800;
-}
-
-.story-head { margin-bottom: 18px; }
-.story-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 20px;
-}
-
-.story-card {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding: 18px;
-}
-
-.story-image {
-    width: 100%;
-    height: auto;
-    min-height: 0;
-    aspect-ratio: auto;
-    font-size: 32px;
-    object-fit: contain;
-    background: white;
-}
-
-.story-action {
-    margin-top: 18px;
-    text-align: center;
-}
-
-.story-action button {
-    min-width: 260px;
-    min-height: 48px;
-    background: var(--green);
 }
 
 .toast {
@@ -4113,13 +4073,13 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
     .secretary-visual { min-height: 280px; }
     .market-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .secretary-list, .rule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .story-card, .event-modal { grid-template-columns: 1fr; }
+    .event-modal { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 760px) {
     .app { padding: 12px; }
     .section-head, .quick-actions { flex-direction: column; align-items: stretch; }
-    .status-grid, .market-list, .auth-grid, .story-grid, .secretary-list, .rule-grid, .secretary-card { grid-template-columns: 1fr; }
+    .status-grid, .market-list, .auth-grid, .secretary-list, .rule-grid, .secretary-card { grid-template-columns: 1fr; }
     .city-index-cell {
     display: inline-flex;
     align-items: center;
@@ -4133,7 +4093,7 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
 .city-index-sparkline.up polyline { stroke: #d93829; }
 .city-index-sparkline.down polyline { stroke: #1d68d8; }
 .city-index-sparkline.flat polyline { stroke: var(--muted, #64748b); }
-    .story-image, .event-image { min-height: 240px; }
+    .event-image { min-height: 240px; }
     .secretary-card dl { grid-template-columns: 1fr; }
     .secretary-card dl > .wide { grid-column: auto; }
     .secretary-card .wide dd { max-width: 70%; }

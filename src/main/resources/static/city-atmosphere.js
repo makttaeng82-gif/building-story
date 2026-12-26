@@ -403,6 +403,13 @@ export function pendingCashChange() {
     return raw === null || !Number.isFinite(previous) || previous === current ? null : { el, previous, current };
 }
 
+/** 처음 본 금액은 창이 열려 있어도 바로 적어 둔다. 그래야 그 창에서 오간 돈을 창이 닫힌 뒤 보여 줄 수 있다. */
+export function rememberFirstCash() {
+    const raw = document.getElementById("cashValue")?.dataset.cashRaw;
+    const key = `buildingStory.lastCash.${document.body.dataset.achievementPlayer || "default"}`;
+    try { if (raw && window.sessionStorage.getItem(key) === null) window.sessionStorage.setItem(key, raw); } catch {}
+}
+
 /** counted면 숫자를 이미 다 올렸으므로(월세 받는 날) 다시 세지 않는다. quiet면 소리와 화면 가장자리 물들임 없이 숫자만 바꾼다(매매 장면이 이미 알린 거래). borrowed면 들어온 돈이 빚이므로 축하하지 않는다. */
 export async function setupCashDeltaFeedback({ quiet = false, borrowed = false, counted = false, isBlocked, waitReady } = {}) {
     const cashEl = document.getElementById("cashValue");

@@ -7,6 +7,10 @@ export async function showOccupancyChanges({ ready, isBlocked, waitReady } = {})
     let seen = {};
     try { seen = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY)) || {}; } catch {}
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // 처음 본 건물은 창이 열려 있어도 바로 적어 둔다.
+    const first = slots.filter((slot) => seen[slot.dataset.buildingId] === undefined);
+    first.forEach((slot) => { seen[slot.dataset.buildingId] = slot.classList.contains("is-vacant"); });
+    if (first.length) try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(seen)); } catch {}
 
     // 바뀔 건물은 기다리는 동안 예전 모습을 먼저 깔고 어두운 그림도 미리 불러 둔다.
     const prepared = [];

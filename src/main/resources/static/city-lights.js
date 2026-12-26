@@ -26,6 +26,10 @@ export async function showCityLights(ready, { isBlocked, waitReady } = {}) {
     let seen = {};
     try { seen = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY)) || {}; } catch {}
     const before = seen[city];
+    // 처음 본 도시는 창이 열려 있어도 바로 적어 둔다.
+    if (!(before in LEVELS)) {
+        try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...seen, [city]: stage })); } catch {}
+    }
     const shouldAnimate = (before in LEVELS) && before !== stage && !reducedMotion();
 
     const now = hero.style.backgroundImage;

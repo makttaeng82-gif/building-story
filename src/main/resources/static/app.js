@@ -8,7 +8,7 @@ import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
 import { setupHelpModal } from "./help-modal.js?v=premium-v23";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v7";
-import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
+import { rememberFirstCash, setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
 import { showRentDay } from "./rent-day.js?v=4";
 import { showOccupancyChanges } from "./building-lights.js?v=2";
 import { showCityLights } from "./city-lights.js?v=2";
@@ -2465,6 +2465,7 @@ if (document.querySelector("[data-luxury-scene]")) {
     const covered = hasBlockingOverlay();
     void import("./luxury-scene.js?v=2").then(({ setupLuxuryScene }) => setupLuxuryScene({ covered })).catch(() => {});
 }
+rememberFirstCash();
 buildingDealShown.then(async (shown) => {
     const clear = await waitForClearStage();
     if (!clear) return;

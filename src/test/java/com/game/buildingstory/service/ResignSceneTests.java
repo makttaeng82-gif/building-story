@@ -87,6 +87,18 @@ class ResignSceneTests {
     }
 
     @Test
+    void playerCanOpenTheResignSceneAgainOnTheSameDayAfterCancelling() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(post("/resign").session(sessionFor(player))).andExpect(status().is3xxRedirection());
+            GameEvent confirm = events.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).orElseThrow();
+            assertThat(confirm.getEffectKey()).isEqualTo(EventFlowService.RESIGN_CONFIRM_EFFECT);
+            mockMvc.perform(post("/events/" + confirm.getId() + "/cancel").session(sessionFor(player)))
+                    .andExpect(status().is3xxRedirection());
+        }
+        assertThat(players.findById(player.getId()).orElseThrow().isEmployed()).isTrue();
+    }
+
+    @Test
     void sixMonthOfferTransitionsConfirmToPayoutAndPaysExactSeveranceOnce() throws Exception {
         while (player.getElapsedDays() < 181) {
             player.advanceDay();

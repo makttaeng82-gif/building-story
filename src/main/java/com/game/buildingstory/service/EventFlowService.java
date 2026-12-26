@@ -143,10 +143,14 @@ public class EventFlowService {
             player.pause();
             return "퇴사 여부를 선택하세요.";
         }
+        // 오늘 이미 취소한 기록이 남아 있으면 같은 이름의 창을 다시 만들 수 없으므로 먼저 지운다.
+        String eventKey = "resign_confirm_" + player.getId() + "_" + player.getElapsedDays();
+        gameEventRepository.deleteByPlayerAndEventKey(player, eventKey);
+        gameEventRepository.flush();
         long severance = severanceAmount(player);
         gameEventRepository.save(new GameEvent(
                 player,
-                "resign_confirm_" + player.getId() + "_" + player.getElapsedDays(),
+                eventKey,
                 "퇴사 고민",
                 "정말 회사를 그만두시겠습니까? 지금 퇴사하면 퇴직금 " + String.format("%,d", severance) + "원을 수령합니다.",
                 RESIGN_THINK_IMAGE,

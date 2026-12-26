@@ -1,4 +1,4 @@
-import { buildToastTypeControls, classifyToastType, toastTypeLabel } from "./toast-types.js";
+import { buildToastTypeControls, classifyToastType, toastTypeLabel } from "./toast-types.js?v=2";
 
 const DURATION_BY_TONE = {
     danger: 7000,

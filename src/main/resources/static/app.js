@@ -2125,6 +2125,7 @@ function hasPausingOverlay() {
         || !!document.querySelector("[data-stock-opening]")
         || !!document.querySelector("[data-chief-residence-scene]")
         || !!document.querySelector("[data-redevelopment-scene]")
+        || !!document.querySelector("[data-founding-story-scene]")
         || !!document.querySelector("[data-company-listing-scene]")
         || !!document.querySelector("[data-main-report][open]")
         || !!document.querySelector("[data-shortcut-dialog][open]")
@@ -2161,7 +2162,7 @@ function hasPausingOverlay() {
 /** 배경음악과 현장 소리를 낮추는 전체 화면 연출 장면이 열려 있는지 판정한다. 일반 대화창·직장 업무는 포함하지 않는다. */
 function hasFullscreenScene() {
     return !!document.querySelector(
-        "[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene], [data-city-opening], [data-stock-opening], [data-chief-residence-scene], [data-redevelopment-scene], [data-company-listing-scene], [data-company-promotion-dialog][open]"
+        "[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene], [data-city-opening], [data-stock-opening], [data-chief-residence-scene], [data-redevelopment-scene], [data-founding-story-scene], [data-company-listing-scene], [data-company-promotion-dialog][open]"
     );
 }
 
@@ -2481,6 +2482,14 @@ if (document.querySelector("[data-chief-residence-scene]")) {
 if (document.querySelector("[data-redevelopment-scene]")) {
     buildingDealShown.then(() => import("./redevelopment-scene.js?v=1")).then(({ showRedevelopmentScene }) => showRedevelopmentScene({ playSfx, syncGamePauseState })).catch(() => {
         const dialog = document.querySelector("[data-redevelopment-scene]");
+        dialog.addEventListener("close", () => dialog.showModal());
+        if (!dialog.open) dialog.showModal();
+        syncGamePauseState();
+    });
+}
+if (document.querySelector("[data-founding-story-scene]")) {
+    buildingDealShown.then(() => import("./founding-story-scene.js?v=2")).then(({ showFoundingStoryScene }) => showFoundingStoryScene({ playSfx, syncGamePauseState })).catch(() => {
+        const dialog = document.querySelector("[data-founding-story-scene]");
         dialog.addEventListener("close", () => dialog.showModal());
         if (!dialog.open) dialog.showModal();
         syncGamePauseState();

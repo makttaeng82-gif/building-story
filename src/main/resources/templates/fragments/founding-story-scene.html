@@ -1,0 +1,41 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<body>
+<!-- 창업 이야기 3종(잠실 지원금 미팅, 여의도 소문, AI 기업 설립 제안) 장면. 움직임이 꺼져 있으면 이 모습 그대로 보인다. -->
+<dialog th:fragment="scene" class="founding-story-scene" data-founding-story-scene
+        th:attr="data-event=${foundingStoryScene.eventId()},data-kind=${foundingStoryScene.kind()},data-lights=${foundingStoryScene.lightsPath()}"
+        aria-labelledby="founding-story-title">
+    <img class="founding-story-photo" data-founding="photo" th:src="${foundingStoryScene.imagePath()}" alt="">
+    <canvas class="founding-story-view" data-founding="view" hidden></canvas>
+    <div class="founding-story-veil"></div>
+    <div class="founding-story-copy">
+        <div class="founding-story-lead">
+            <span class="founding-story-kicker" data-founding="kicker" th:text="${foundingStoryScene.kicker()}">제2막</span>
+            <h2 id="founding-story-title" data-founding="title" th:text="${foundingStoryScene.title()}">AI 기업 설립 제안</h2>
+            <p class="founding-story-body" data-founding="body" th:text="${foundingStoryScene.body()}">본문</p>
+        </div>
+        <div class="founding-story-facts" data-founding="facts">
+            <dl>
+                <div th:each="fact : ${foundingStoryScene.facts()}">
+                    <dt th:text="${fact.label()}">항목</dt>
+                    <dd>
+                        <b th:text="${fact.value()}">값</b>
+                        <small th:text="${fact.detail()}">설명</small>
+                    </dd>
+                </div>
+            </dl>
+            <div class="founding-story-actions" th:classappend="${foundingStoryScene.secondaryLabel() != null} ? ' is-split'">
+                <form method="post" th:action="@{/events/{id}/complete(id=${foundingStoryScene.eventId()})}">
+                    <button class="is-primary" type="submit" data-founding="confirm"
+                            th:text="${foundingStoryScene.primaryLabel()}">확인</button>
+                </form>
+                <form method="post" th:if="${foundingStoryScene.secondaryLabel() != null}"
+                      th:action="@{/events/{id}/cancel(id=${foundingStoryScene.eventId()})}">
+                    <button type="submit" th:text="${foundingStoryScene.secondaryLabel()}">선택 2</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</dialog>
+</body>
+</html>

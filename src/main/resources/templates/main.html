@@ -73,6 +73,7 @@
     <link rel="stylesheet" th:if="${cityOpening != null or stockOpening != null}" href="/city-opening.css?v=2">
     <link rel="stylesheet" th:if="${redevelopmentScene != null}" href="/redevelopment-scene.css?v=1">
     <link rel="stylesheet" th:if="${chiefResidenceScene != null}" href="/chief-residence-scene.css?v=1">
+    <link rel="stylesheet" th:if="${foundingStoryScene != null}" href="/founding-story-scene.css?v=2">
     <link rel="stylesheet" th:if="${companyListingScene != null}" href="/company-listing-scene.css?v=1">
     <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/shareholder-plaques.css?v=1">
     <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/trade-slip.css?v=2">
@@ -303,6 +304,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
     <dialog th:if="${stockOpening != null && activeAuction == null}" th:insert="~{fragments/stock-opening :: scene}" th:remove="tag"></dialog>
     <dialog th:if="${redevelopmentScene != null && activeAuction == null}" th:insert="~{fragments/redevelopment-scene :: scene}" th:remove="tag"></dialog>
     <dialog th:if="${chiefResidenceScene != null && activeAuction == null}" th:insert="~{fragments/chief-residence-scene :: scene}" th:remove="tag"></dialog>
+    <dialog th:if="${foundingStoryScene != null && activeAuction == null}" th:insert="~{fragments/founding-story-scene :: scene}" th:remove="tag"></dialog>
     <dialog th:replace="~{fragments/main-asset-flow :: report}"></dialog>
     <dialog th:replace="~{fragments/special-lease :: dialog}"></dialog>
     <dialog th:if="${pendingNpcIpoResult != null}" class="asset-flow-dialog stock-ipo-dialog stock-ipo-result-dialog"
@@ -349,6 +351,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=premium-v35"></script>
+<script type="module" src="/app.js?v=premium-v36"></script>
 </body>
 </html>

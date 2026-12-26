@@ -334,7 +334,7 @@
         </section>
     </div>
 
-    <div th:if="${activeEvent != null && activeAuction == null && cityOpening == null && stockOpening == null && chiefResidenceScene == null && redevelopmentScene == null}" class="event-modal-backdrop"
+    <div th:if="${activeEvent != null && activeAuction == null && cityOpening == null && stockOpening == null && chiefResidenceScene == null && redevelopmentScene == null && foundingStoryScene == null}" class="event-modal-backdrop"
          th:with="eventProfile=${@secretaryDisplay.eventProfile(player, activeEvent)},
                   eventImage=${eventProfile != null ? eventProfile.imagePath() : activeEvent.imageLabel},
                   isSecretaryScene=${#strings.startsWith(activeEvent.effectKey, 'SECRETARY_SCENE:')},

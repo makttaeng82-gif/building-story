@@ -251,6 +251,26 @@ class SecretaryRecruitServiceTests {
     }
 
     @Test
+    void updateNoticeComesBeforeTheChiefsResidenceScene() {
+        managers.save(new OwnedPropertyManager(player, "서울"));
+        OwnedBuilding old = own("서울", 1);
+        old.moveInSecretaryTenant("secretary-6");
+        own("서울", 4);
+        SecretaryTenantEvent event = new SecretaryTenantEvent(player, old, "secretary-6", "서울", 1);
+        event.makeHireAvailable();
+        oldEvents.save(event);
+
+        migration.upgrade(player);
+
+        GameEvent notice = events.activeEvent(player).orElseThrow();
+        assertThat(notice.getEffectKey()).isEqualTo("SECRETARY_UPDATE");
+        assertThat(notice.getBody()).contains("secretary-6|합류 · 기업 합류 대기");
+        events.completeEvent(player.getId(), notice.getId());
+        assertThat(events.activeEvent(player).orElseThrow().getEffectKey()).isEqualTo("CHIEF_RESIDENCE");
+        assertThat(player.isPaused()).isTrue();
+    }
+
+    @Test
     void oldSaveIsToldOnceWhatTheUpdateChanged() {
         secretaries.save(new OwnedSecretary(player, "secretary-1", 30)).assignTo("청주");
         secretaries.save(new OwnedSecretary(player, "secretary-3", 12)).assignTo("부산");

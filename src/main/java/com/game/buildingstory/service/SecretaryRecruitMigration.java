@@ -171,8 +171,8 @@ public class SecretaryRecruitMigration implements ApplicationRunner {
                 });
         // 부탁을 이미 들어준 비서는 합류한 것으로 본다.
         helped.forEach(key -> {
-            recruitService.join(player, key);
-            changes.put(key, SecretaryRecruitCatalog.homeCity(key) + " 담당으로 합류");
+            String city = recruitService.join(player, key).getAssignedCity();
+            changes.put(key, city == null ? "합류 · 기업 합류 대기" : city + " 담당으로 합류");
         });
         player.markSecretaryRecruitReady();
         return changes;

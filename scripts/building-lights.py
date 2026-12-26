@@ -63,6 +63,11 @@ CROWNS = {
                          [(55.4, 15.4), (58.8, 18.8), (58.8, 26), (55.4, 26)]],
 }
 
+# 이야기 그림: 이 자리의 창문만 켜진다.
+STORY_WINDOWS = {
+    "yeouido-rumor": [(44.4, 9.4), (48.4, 5), (52.4, 5), (55.6, 9.4), (55.6, 16.8), (50, 14), (44.4, 16.8)],
+}
+
 # 도시 전경: 불이 처음 켜지는 곳, 그리고 건물에 가려 위쪽 하늘과 이어지지 않는 하늘의 한 점들(% 좌표).
 CITIES = {
     "city-cheongju": ((66, 50), []),
@@ -202,6 +207,12 @@ def building_maps(outlines):
     return maps
 
 
+def story_maps(name, photo, seed):
+    windows = cv2.resize(cv2.fillPoly(np.zeros((384, 688), np.uint8), [polygon(STORY_WINDOWS[name])], 1), (1376, 768)).astype(np.float32)
+    windows = cv2.GaussianBlur(windows, (0, 0), 1.2)
+    return lighting_order(photo, windows, seed), windows
+
+
 def city_maps(name, photo, seed):
     start, sky_points = CITIES[name]
     city = city_outline(photo, sky_points)
@@ -248,6 +259,7 @@ def write_evenings(folder, names):
 def main():
     write_maps(ASSETS / "buildings", "jpg", OUTLINES, building_maps(OUTLINES))
     write_maps(ASSETS / "hq", "png", HQ_OUTLINES, building_maps(HQ_OUTLINES))
+    write_maps(ASSETS / "events", "webp", STORY_WINDOWS, story_maps)
     write_maps(ASSETS / "title", "jpg", CITIES, city_maps)
     write_evenings(ASSETS / "title", CITIES)
 

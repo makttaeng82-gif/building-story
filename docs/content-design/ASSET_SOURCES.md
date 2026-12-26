@@ -36,6 +36,9 @@
 - `static/assets/hq/lights/*.webp`: `scripts/building-lights.py`가 기존 사옥 그림에서 계산한 창문 지도.
 - `static/assets/launch/{stage,office}.webp`: 첫 제품 출시 장면의 발표회장과 창업팀 사무실. Gemini 이미지 생성. 스크린이 화면 가운데에 크게 오도록 가장자리를 잘랐고, 사무실 그림 오른쪽 아래의 Gemini 표시도 잘린 영역에 있었다.
 
+- `static/assets/events/{research-meeting,yeouido-rumor}.webp`: 연구원 미팅과 여의도 소문 장면. Gemini 이미지 생성(사용자 제공), 크기만 줄였다.
+- `static/assets/events/lights/yeouido-rumor.webp`: `scripts/building-lights.py`가 만든 창문 지도. 맨 위층만 켜진다.
+
 ## 상장식과 도시 개방 장면
 
 - `static/assets/sfx/ipo-drum.mp3`: [Bass drum (bdrum_fff_1.wav)](https://freesound.org/s/375260/), 제작자 sgossner. 원본 페이지에서 CC0 확인. 앞 무음과 길이, 음색, 소리 크기를 다듬었다.

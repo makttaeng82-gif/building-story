@@ -89,7 +89,7 @@ class FoundingStorySceneTests {
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         long cashBeforeComplete = players.findById(player.getId()).orElseThrow().getCash();
 
-        assertThat(html).contains("data-founding-story-scene", "data-kind=\"SEOUL3_GRANT\"", "/assets/buildings/seoul-3.jpg", "정부 창업 지원금 100억원 수령");
+        assertThat(html).contains("data-founding-story-scene", "data-kind=\"SEOUL3_GRANT\"", "/assets/events/research-meeting.webp", "정부 창업 지원금 100억원 수령");
         assertThat(html).doesNotContain("class=\"event-modal-backdrop\"");
 
         mockMvc.perform(post("/events/" + ev.getId() + "/complete").session(sessionFor(player)))
@@ -117,7 +117,7 @@ class FoundingStorySceneTests {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 
-        assertThat(html).contains("data-founding-story-scene", "data-kind=\"D90_RUMOR\"", "/assets/buildings/seoul-4.jpg",
+        assertThat(html).contains("data-founding-story-scene", "data-kind=\"D90_RUMOR\"", "/assets/events/yeouido-rumor.webp", "/assets/events/lights/yeouido-rumor.webp",
                 "공개 티저로 기대감 선점", "비밀 유지 후 깜짝 발표");
         assertThat(html).doesNotContain("class=\"event-modal-backdrop\"");
 

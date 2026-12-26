@@ -56,8 +56,8 @@ public record FoundingStorySceneView(
                     "제1막 · 잠실 연구팀 미팅",
                     "연구원들과의 미팅 · 정부 지원금 100억",
                     event.getBody(),
-                    "/assets/buildings/seoul-3.jpg",
-                    "/assets/buildings/lights/seoul-3.webp",
+                    "/assets/events/research-meeting.webp",
+                    null,
                     List.of(
                             new Fact("혁신 과제 채택", "정부 창업 지원금 100억원", "확인 시 개인 현금으로 1회 지급됩니다"),
                             new Fact("미팅 장소", "잠실 중형 비즈니스타워", "실제 임대·상권 데이터 기반 AI 플랫폼 구상"),
@@ -74,8 +74,8 @@ public record FoundingStorySceneView(
                     "제2막 · 언론 대응 선택",
                     "여의도 AI 프로젝트 루머",
                     event.getBody(),
-                    "/assets/buildings/seoul-4.jpg",
-                    "/assets/buildings/lights/seoul-4.webp",
+                    "/assets/events/yeouido-rumor.webp",
+                    "/assets/events/lights/yeouido-rumor.webp",
                     List.of(
                             new Fact("공개 티저", "기대감 선점", "사전 공개 티저로 업계의 관심을 모으며 출범합니다"),
                             new Fact("비밀 유지", "깜짝 발표", "철저한 보안 속에 준비를 마친 뒤 출범을 알립니다")

@@ -23,4 +23,4 @@
 
 ## 4. 독립 리뷰 상태
 - 구현자: Gemini (`opening-story` 브랜치)
-- 독립 리뷰어: Claude (대기 중)
+- 독립 리뷰어: Claude. 2건 반영, 내용은 [payoff-opening-scenes.md](payoff-opening-scenes.md)의 "첫 이야기 화면 리뷰" 참고

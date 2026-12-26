@@ -150,6 +150,11 @@ if (root) {
             return;
         }
         if (event.key === "Enter" || event.key === " ") {
+            // 누르고 있는 키가 여러 장을 넘기거나 시작 버튼까지 누르지 않게 한다.
+            if (event.repeat) {
+                event.preventDefault();
+                return;
+            }
             if (current < lastIndex) {
                 if (event.target instanceof HTMLElement && event.target.closest("[data-story-prev], [data-story-skip]")) {
                     return;

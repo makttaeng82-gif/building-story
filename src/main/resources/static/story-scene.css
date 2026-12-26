@@ -395,6 +395,12 @@ body.story-body {
     display: none !important;
 }
 
+/* 마지막 장에서 건너뛰기가 사라져도 진행 표시가 옆으로 밀리지 않게 자리를 남긴다. */
+.story-scene[data-story-interactive="true"] .story-scene-skip[hidden] {
+    display: inline-flex !important;
+    visibility: hidden;
+}
+
 @keyframes story-slide-in {
     from {
         opacity: 0;

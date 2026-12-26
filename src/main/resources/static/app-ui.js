@@ -31,14 +31,6 @@ export function setupUiInteractions({ syncGamePauseState }) {
         syncGamePauseState();
     }
 
-    function closeListGiftPopovers(container) {
-        document.querySelectorAll(".gift-select-popover:not([hidden])").forEach((picker) => {
-            if (!container.contains(giftOrigins.get(picker))) return;
-            closeGiftPopover(picker, { restoreFocus: false });
-            if (picker.contains(pendingConfirmForm)) closeConfirmModal();
-        });
-    }
-
     const confirmForm = (event) => {
         const form = event.currentTarget;
         // 첫 submit은 막고 확인 모달을 띄운다. 사용자가 확인하면 dataset.confirmed를 표시하고 다시 submit한다.
@@ -50,9 +42,6 @@ export function setupUiInteractions({ syncGamePauseState }) {
         pendingConfirmForm = form;
         confirmTrigger = event.submitter;
         const quantityInput = form.querySelector('input[name="quantity"]');
-        const giftActions = form.querySelector("[data-gift-experience]");
-        const purchase = form.querySelector("[data-buy-summary]");
-        const isGift = !!giftActions;
         const quantityText = quantityInput ? ` · ${quantityInput.value || 1}개` : "";
         if (confirmTitle) {
             confirmTitle.textContent = form.dataset.confirmTitle || "확인";
@@ -61,31 +50,15 @@ export function setupUiInteractions({ syncGamePauseState }) {
             confirmMessage.textContent = `${form.dataset.confirmMessage || "진행?"}${quantityText}`;
         }
         if (confirmDetail) {
-            confirmDetail.hidden = !isGift && !purchase;
-            if (purchase) {
-                const rows = Array.from(purchase.querySelectorAll(".gift-summary-row"));
-                const summary = rows.length
-                    ? rows.map((row) => `${row.children[0].textContent} ${row.children[1].textContent}`).join(" · ")
-                    : purchase.textContent;
-                confirmDetail.textContent = giftPurchaseConfirmationDetail(
-                    summary,
-                    document.querySelector("#cashValue")?.dataset.cashRaw,
-                    form.dataset.giftPrice,
-                    quantityInput?.value
-                );
-            }
-            if (isGift) {
-                const outcome = giftOutcome(giftActions, quantityInput.valueAsNumber);
-                confirmDetail.textContent = [outcome.gain, outcome.result, outcome.remaining].filter(Boolean).join(" · ");
-            }
+            confirmDetail.hidden = true;
+            confirmDetail.textContent = "";
         }
         if (confirmSubmit) {
             const label = confirmSubmit.querySelector("[data-confirm-label]");
-            const labelText = isGift ? "선물 보내기" : "확인";
             if (label) {
-                label.textContent = labelText;
+                label.textContent = "확인";
             } else {
-                confirmSubmit.textContent = labelText;
+                confirmSubmit.textContent = "확인";
             }
         }
         confirmModal.hidden = false;
@@ -133,10 +106,9 @@ export function setupUiInteractions({ syncGamePauseState }) {
 
     setupHelpPopovers();
     setupSecretaryModal({
-        secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState, setupConfirmForms, closeListGiftPopovers
+        secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState, setupConfirmForms
     });
     setupAbilityModals(syncGamePauseState);
-    setupGiftPopovers(syncGamePauseState);
     setupQuantityInputs();
     setupEscapeClose({ closeConfirmModal, confirmModal, syncGamePauseState });
     setupDecisionEnterKeys();
@@ -381,7 +353,7 @@ const REOPEN_SECRETARY_MODAL_KEY = "buildingStory.reopenSecretaryModal.v2";
 const TRAINING_FEEDBACK_KEY = "buildingStory.secretaryTrainingFeedback.v1";
 
 function setupSecretaryModal({
-    secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState, setupConfirmForms, closeListGiftPopovers
+    secretaryListButton, secretaryModal, secretaryModalClose, syncGamePauseState, setupConfirmForms
 }) {
     let modalDirty = false;
     let modalActionPending = false;
@@ -390,7 +362,6 @@ function setupSecretaryModal({
     function closeSecretaryModal() {
         if (!secretaryModal) return;
         secretaryModal.hidden = true;
-        closeListGiftPopovers(secretaryModal);
         if (modalDirty) {
             if (trainingFeedbackPendingReload) {
                 const feedback = document.querySelector("[data-secretary-panel-training-feedback]")?.textContent.trim();
@@ -445,7 +416,6 @@ function setupSecretaryModal({
                     const freshList = freshModal?.querySelector(".secretary-list");
                     if (curList && freshList) {
                         const prevScroll = curList.scrollTop;
-                        closeListGiftPopovers(curList);
                         curList.replaceWith(freshList);
                         freshList.scrollTop = prevScroll;
                         setupConfirmForms(freshList);
@@ -490,8 +460,7 @@ function setupSecretaryModal({
                 panelFeedback.textContent = savedFeedback;
                 window.sessionStorage.removeItem(TRAINING_FEEDBACK_KEY);
             }
-            const reopenId = secretaryModal.dataset.reopenSecretaryModalId
-                || window.sessionStorage.getItem(REOPEN_SECRETARY_MODAL_KEY);
+            const reopenId = window.sessionStorage.getItem(REOPEN_SECRETARY_MODAL_KEY);
             if (reopenId) {
                 window.sessionStorage.removeItem(REOPEN_SECRETARY_MODAL_KEY);
                 secretaryModal.hidden = false;
@@ -561,121 +530,6 @@ function setupAbilityModals(syncGamePauseState) {
     });
 }
 
-const giftOrigins = new WeakMap();
-
-function closeGiftPopover(picker, { restoreFocus = true } = {}) {
-    picker.hidden = true;
-    giftOrigins.get(picker)?.append(picker);
-    giftOrigins.delete(picker);
-    if (restoreFocus) document.querySelector(`[data-gift-modal="${picker.id}"]`)?.focus();
-}
-
-function setupGiftPopovers(syncGamePauseState) {
-    document.addEventListener("click", (event) => {
-        const button = event.target.closest(".gift-modal-open[data-gift-modal]");
-        if (button) {
-            const target = document.getElementById(button.dataset.giftModal);
-            if (target?.hidden) {
-                giftOrigins.set(target, target.parentElement);
-                document.body.append(target);
-                target.querySelectorAll("[data-gift-quantity]").forEach(restoreGiftQuantity);
-                target.hidden = false;
-                target.querySelector(".gift-modal-close")?.focus();
-                syncGamePauseState();
-            }
-            return;
-        }
-        const picker = event.target.closest(".gift-modal-close")?.closest(".gift-select-popover");
-        if (picker) {
-            closeGiftPopover(picker);
-            syncGamePauseState();
-        }
-    });
-}
-
-function giftOutcome(actions, quantity) {
-    const picker = actions.closest(".gift-select-popover");
-    const currentLevel = Number(picker.dataset.affinityLevel);
-    const costs = JSON.parse(picker.dataset.affinityCosts);
-    const gain = quantity * Number(actions.dataset.giftExperience);
-    let experience = Number(picker.dataset.affinityExperience) + gain;
-    let levels = 0;
-    while (levels < costs.length && experience >= costs[levels]) experience -= costs[levels++];
-    const nextLevel = currentLevel + levels;
-    const level = levels > 0 ? `호감도 ${currentLevel} → ${nextLevel}` : `호감도 ${currentLevel} 유지`;
-    const required = costs[levels] ?? 0;
-    return {
-        gain: `획득 경험치 +${required ? gain : gain - experience}`,
-        result: required ? `${level} · 경험치 ${experience} / ${required}` : `${level} · 최대 호감도 달성`,
-        remaining: required ? `다음 호감도 ${nextLevel + 1}까지 경험치 ${required - experience} 필요` : "",
-        experience,
-        required
-    };
-}
-
-function giftQuantityKey(input) {
-    const form = input.form;
-    const giftKey = form.elements.namedItem("giftKey")?.value ?? "";
-    return `buildingStory.giftQuantity:${document.body.dataset.shortcutPlayer || "default"}:${new URL(form.action).pathname}:${giftKey}`;
-}
-
-function restoreGiftQuantity(input) {
-    try {
-        const stored = Number(window.sessionStorage.getItem(giftQuantityKey(input)));
-        if (stored > 0) input.value = String(Math.min(Number(input.max), stored));
-    } catch (error) { console.debug("[ignored]", error); }
-    input.dispatchEvent(new Event("input"));
-}
-
-function formatKoreanMoneyUnits(amount) {
-    let remaining = BigInt(amount);
-    const sign = remaining < 0n ? "-" : "";
-    if (remaining < 0n) remaining = -remaining;
-    const groups = [[1_000_000_000_000n, "조"], [100_000_000n, "억"], [10_000n, "만"]];
-    const parts = [];
-    for (const [scale, unit] of groups) {
-        const group = remaining / scale;
-        if (group > 0n) parts.push(`${group.toLocaleString("ko-KR")}${unit}`);
-        remaining %= scale;
-    }
-    if (remaining > 0n) parts.push(`${remaining.toLocaleString("ko-KR")}원`);
-    else if (parts.length > 0) parts[parts.length - 1] += "원";
-    else parts.push("0원");
-    return sign + parts.join(" ");
-}
-
-export function calculateGiftPurchasePreview(cashRaw, priceRaw, quantity, maxQuantity = 99) {
-    const cash = BigInt(cashRaw);
-    const price = BigInt(priceRaw);
-    const quantityLimit = Number(maxQuantity);
-    const count = Number(quantity);
-    const maximum = price > 0n ? Math.max(0, Math.min(quantityLimit, Number(cash / price))) : 0;
-    if (!Number.isInteger(count) || count < 1 || count > quantityLimit) {
-        return { valid: false, maximum };
-    }
-    const total = price * BigInt(count);
-    const balance = cash - total;
-    const balanceLabel = balance < 0n ? "부족액" : "구매 후 잔액";
-    const balanceText = formatKoreanMoneyUnits(balance < 0n ? -balance : balance);
-    return {
-        valid: true,
-        maximum,
-        totalText: formatKoreanMoneyUnits(total),
-        balanceLabel,
-        balanceText,
-        affordable: balance >= 0n,
-        confirmationDetail: `총액 ${formatKoreanMoneyUnits(total)} · ${balanceLabel} ${balanceText}`
-    };
-}
-
-export function giftPurchaseConfirmationDetail(summaryText, cashRaw, priceRaw, quantity) {
-    const summary = String(summaryText || "").trim();
-    if (summary) return summary;
-    if (cashRaw == null || priceRaw == null || quantity == null) return "구매 내용을 확인할 수 없습니다.";
-    const preview = calculateGiftPurchasePreview(cashRaw, priceRaw, quantity);
-    return preview.valid ? preview.confirmationDetail : "구매 내용을 확인할 수 없습니다.";
-}
-
 export function markSecretaryTrainingFormPending(form) {
     if (form.dataset.trainingPending === "true") return false;
     form.dataset.trainingPending = "true";
@@ -684,89 +538,8 @@ export function markSecretaryTrainingFormPending(form) {
     return true;
 }
 
-function giftSummaryRow(label, amount) {
-    const row = document.createElement("span");
-    row.className = "gift-summary-row";
-    const labelNode = document.createElement("span");
-    labelNode.textContent = label;
-    const amountNode = document.createElement("strong");
-    amountNode.textContent = amount;
-    row.append(labelNode, amountNode);
-    return row;
-}
-
-export function refreshGiftPurchases() {
-    document.querySelectorAll("[data-gift-price]").forEach(updateGiftPurchase);
-}
-
-function updateGiftPurchase(form) {
-    const input = form.elements.namedItem("quantity");
-    const cash = BigInt(document.getElementById("cashValue").dataset.cashRaw);
-    const price = BigInt(form.dataset.giftPrice);
-    const preview = calculateGiftPurchasePreview(cash, price, input.value, input.max);
-    const maxButton = form.querySelector("[data-buy-max]");
-    maxButton.disabled = preview.maximum === 0;
-    maxButton.dataset.quantity = String(preview.maximum);
-    const summary = form.querySelector("[data-buy-summary]");
-    const submit = form.querySelector('[type="submit"]');
-    if (!input.validity.valid) {
-        summary.textContent = `1~${input.max}개 사이의 정수를 입력하세요.`;
-        submit.disabled = true;
-        submit.textContent = "구매";
-        return;
-    }
-    summary.replaceChildren(
-        giftSummaryRow("총액", preview.totalText),
-        giftSummaryRow(preview.balanceLabel, preview.balanceText)
-    );
-    submit.disabled = !preview.affordable;
-    submit.textContent = submit.disabled ? "현금 부족" : "구매";
-}
-
 function setupQuantityInputs(root = document) {
-    root.querySelectorAll("[data-gift-price]").forEach((form) => {
-        const input = form.elements.namedItem("quantity");
-        const maxButton = form.querySelector("[data-buy-max]");
-        input.addEventListener("input", () => updateGiftPurchase(form));
-        maxButton.addEventListener("click", () => {
-            input.value = maxButton.dataset.quantity;
-            input.dispatchEvent(new Event("input"));
-        });
-    });
-    root.querySelectorAll("[data-gift-experience]").forEach((actions) => {
-        const input = actions.querySelector(".quantity-input");
-        const gain = actions.querySelector("[data-gift-preview-gain]");
-        const result = actions.querySelector("[data-gift-preview-result]");
-        const remaining = actions.querySelector("[data-gift-preview-remaining]");
-        const progress = actions.querySelector("[data-gift-preview-progress]");
-        const buttons = actions.querySelectorAll("[data-gift-step]");
-        const updatePreview = () => {
-            const quantity = input.valueAsNumber;
-            const valid = input.validity.valid;
-            const outcome = valid ? giftOutcome(actions, quantity) : null;
-            gain.textContent = outcome?.gain ?? (input.validity.rangeOverflow
-                ? `이번에는 최대 ${input.max}개까지 가능합니다` : "선물 수량을 입력하세요");
-            result.textContent = outcome?.result ?? "";
-            remaining.textContent = outcome?.remaining ?? "";
-            progress.hidden = !outcome?.required;
-            if (!progress.hidden) {
-                progress.max = outcome.required;
-                progress.value = outcome.experience;
-            }
-            buttons.forEach((button) => {
-                const step = Number(button.dataset.giftStep);
-                button.disabled = step < 0 ? !valid || quantity <= Number(input.min) : valid && quantity >= Number(input.max);
-            });
-        };
-        buttons.forEach((button) => button.addEventListener("click", () => {
-            if (Number(button.dataset.giftStep) > 0) input.stepUp();
-            else input.stepDown();
-            input.dispatchEvent(new Event("input"));
-        }));
-        input.addEventListener("input", updatePreview);
-    });
     root.querySelectorAll(".quantity-input").forEach((input) => {
-        if (input.closest("[data-gift-experience], [data-gift-price]")) return;
         input.addEventListener("input", () => {
             const min = Number(input.min) || 1;
             const max = Number(input.max) || 99;
@@ -781,13 +554,6 @@ function setupQuantityInputs(root = document) {
                 input.value = String(min);
             }
         });
-    });
-    root.querySelectorAll("[data-gift-quantity]").forEach((input) => {
-        input.addEventListener("input", () => {
-            if (!input.validity.valid) return;
-            try { window.sessionStorage.setItem(giftQuantityKey(input), input.value); } catch (error) { console.debug("[ignored]", error); }
-        });
-        restoreGiftQuantity(input);
     });
 }
 
@@ -853,7 +619,6 @@ function setupEscapeClose({ closeConfirmModal, confirmModal, syncGamePauseState 
             closeConfirmModal();
             return;
         }
-        document.querySelectorAll(".gift-select-popover:not([hidden])").forEach((picker) => closeGiftPopover(picker));
         document.querySelectorAll(".ability-modal-backdrop").forEach((modal) => {
             modal.hidden = true;
         });

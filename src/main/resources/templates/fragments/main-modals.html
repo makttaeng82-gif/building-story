@@ -6,13 +6,12 @@
     메인 화면에서 재사용하는 모달 묶음이다.
     서버 이벤트, 비서 상세, 선물 선택, 확인 대화상자처럼 화면 위에 떠야 하는 UI를 한 fragment로 관리한다.
     -->
-    <div id="secretaryModal" class="image-modal-backdrop" hidden
-         th:attr="data-reopen-secretary-modal-id=${reopenSecretaryModalId}">
+    <div id="secretaryModal" class="image-modal-backdrop" hidden>
         <section class="secretary-modal">
             <div class="section-head">
                 <div>
                     <h2>비서 목록</h2>
-                    <p>보는 동안 시간이 멈춥니다. 선물·교육·복귀는 그대로 할 수 있습니다.</p>
+                    <p>보는 동안 시간이 멈춥니다. 교육·복귀와 1:1 문자를 바로 열 수 있습니다.</p>
                 </div>
                 <button id="secretaryModalClose" type="button" aria-label="닫기">×</button>
             </div>
@@ -138,7 +137,7 @@
                             <small class="secretary-training-preview" th:if="${onLeave && player.cash < backPay}"
                                    th:text="'복귀 비용 부족 · ' + ${@moneyText.format(backPay)} + ' 필요'">복귀 비용 부족</small>
                             <div class="secretary-action-row" th:unless="${onLeave}">
-                                <button class="secondary gift-modal-open" type="button" th:attr="data-gift-modal='gift-modal-' + ${owned.id}">선물</button>
+                                <button class="secondary" type="button" th:attr="data-open-secretary-dm=${owned.secretaryKey}">문자 보내기</button>
                                 <form method="post" th:action="@{/owned-secretaries/{id}/train(id=${owned.id})}" data-secretary-training-form>
                                     <button class="secondary secretary-train-btn" type="submit"
                                             th:disabled="${!canTrain}"
@@ -151,9 +150,11 @@
                                    th:text="${canTrain ? '교육 예상 · ' + @secretaryOperationsService.trainingPreview(owned) : (trainDaysLeft > 0 ? '다음 교육까지 ' + trainDaysLeft + '일' : '교육비 부족 · ' + @moneyText.format(trainCost) + ' 필요')}">교육 예상</small>
                             <p class="secretary-training-feedback" data-secretary-training-feedback role="status"></p>
                         </div>
-                        <th:block th:if="${secretaryOwned && !onLeave}">
-                            <div th:replace="~{fragments/gift-picker :: picker(${owned}, ${profile.name()}, 'gift-modal-' + ${owned.id})}"></div>
-                        </th:block>
+                        <div class="secretary-assignment" th:if="${!secretaryOwned && isMet}">
+                            <div class="secretary-action-row">
+                                <button class="secondary" type="button" th:attr="data-open-secretary-dm=${secretary.key()}">문자 보내기</button>
+                            </div>
+                        </div>
                     </div>
                 </article>
             </div>

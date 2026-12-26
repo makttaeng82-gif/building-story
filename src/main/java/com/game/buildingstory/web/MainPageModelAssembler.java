@@ -27,6 +27,7 @@ public class MainPageModelAssembler {
     private final CompanyPageModelAssembler companyPageModelAssembler;
     private final ImportantSchedule importantSchedule;
     private final BeginnerGuide beginnerGuide;
+    private final NextGoal nextGoal;
     private final com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService;
     private final TitleService titleService;
     private final com.game.buildingstory.service.CompanyActivityService companyActivityService;
@@ -44,7 +45,7 @@ public class MainPageModelAssembler {
     private final com.game.buildingstory.service.StockCatalog stockCatalog;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
-                                  ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide,
+                                  ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide, NextGoal nextGoal,
                                   com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService,
                                   TitleService titleService,
                                   com.game.buildingstory.service.CompanyActivityService companyActivityService,
@@ -64,6 +65,7 @@ public class MainPageModelAssembler {
         this.companyPageModelAssembler = companyPageModelAssembler;
         this.importantSchedule = importantSchedule;
         this.beginnerGuide = beginnerGuide;
+        this.nextGoal = nextGoal;
         this.stockLimitOrderService = stockLimitOrderService;
         this.titleService = titleService;
         this.companyActivityService = companyActivityService;
@@ -340,7 +342,10 @@ public class MainPageModelAssembler {
         model.addAttribute("cities", gameService.cities());
         model.addAttribute("cityUnlocks", cityUnlocks);
         model.addAttribute("specialLeaseOfferCities", specialLeaseOfferCities);
-        model.addAttribute("beginnerGuide", beginnerGuide.summarize(player, buildings, records, ownedSecretaries, cityUnlocks));
+        var guide = beginnerGuide.summarize(player, buildings, records, ownedSecretaries, cityUnlocks);
+        model.addAttribute("beginnerGuide", guide);
+        model.addAttribute("nextGoal", cityView && !guide.active() && !hqUnlocked
+                ? nextGoal.of(player, allOwnedBuildings, gameService.secretaryBonds(player), cityUnlocks) : null);
         model.addAttribute("repairCountsByCity", repairCountsByCity);
         model.addAttribute("loanPrincipal", loans.stream().mapToLong(Loan::getPrincipal).sum());
         model.addAttribute("loanMonthlyPayment", loans.stream().mapToLong(Loan::getMonthlyPayment).sum());

@@ -2711,6 +2711,22 @@ function setupLoanHelpDialog() {
 
 setupLoanHelpDialog();
 
+function scrollToCityPanel(selector) {
+    const element = document.querySelector(selector);
+    if (!element) {
+        return;
+    }
+    // 다른 탭에 가려진 칸이면 그 탭부터 연다.
+    const pane = element.closest("[data-ops-pane]");
+    if (pane?.hidden) {
+        document.querySelector(`[data-ops-tab="${pane.dataset.opsPane}"]`)?.click();
+    }
+    if (element instanceof HTMLDetailsElement) {
+        element.open = true;
+    }
+    element.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function setupBeginnerGuide() {
     const dialog = document.querySelector("[data-beginner-guide-dialog]");
     const bar = document.querySelector("[data-beginner-guide-bar]");
@@ -2805,17 +2821,13 @@ function setupBeginnerGuide() {
                 return;
             }
             if (actionType === "scroll" && target) {
-                const element = document.querySelector(target);
-                if (!element) {
-                    return;
-                }
-                if (element instanceof HTMLDetailsElement) {
-                    element.open = true;
-                }
-                element.scrollIntoView({ behavior: "smooth", block: "start" });
+                scrollToCityPanel(target);
             }
         });
     }
+    document.querySelector("[data-city-scroll]")?.addEventListener("click", (event) => {
+        scrollToCityPanel(event.currentTarget.dataset.cityScroll);
+    });
 
     selectTab(0);
     if (dialog.dataset.autoOpen === "true"

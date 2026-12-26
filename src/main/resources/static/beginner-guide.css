@@ -122,6 +122,60 @@
     font-weight: 700;
 }
 
+/* 초보자 미션이 끝난 뒤의 다음 목표 한 줄 */
+.next-goal {
+    display: flex;
+    align-items: center;
+    gap: 6px 16px;
+    padding: 9px 0;
+    border-block: 1px solid var(--shell-line);
+}
+
+.next-goal-label {
+    flex: none;
+    color: var(--shell-gold);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.next-goal-copy {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    min-width: 0;
+    margin: 0;
+    color: var(--shell-muted);
+    font-size: 13px;
+    line-height: 1.5;
+    word-break: keep-all;
+}
+
+.next-goal-copy strong {
+    color: var(--shell-ink);
+    font-size: 15px;
+}
+
+.next-goal-copy em {
+    color: var(--shell-gold);
+    font-style: normal;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.next-goal > :is(form, button) {
+    flex: none;
+    margin: 0;
+}
+
+.next-goal button {
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
 /* 핵심 가이드 모달 */
 .asset-flow-dialog.beginner-guide-dialog {
     width: min(700px, calc(100vw - 26px));
@@ -296,6 +350,12 @@
 }
 
 @media (max-width: 600px) {
+    .next-goal {
+        flex-wrap: wrap;
+    }
+    .next-goal-label {
+        flex-basis: 100%;
+    }
     .beginner-guide-tabs {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         padding: 10px 14px;

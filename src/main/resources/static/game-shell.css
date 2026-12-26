@@ -283,7 +283,7 @@
 .app > .news-ticker-bar .news-ticker-tag { padding: 0; background: none; font-size: 13px; font-weight: 600; }
 
 /* 본문 앞에 붙는 안내 줄과 화면 본문 사이 간격 */
-.app > :is(.important-schedule, .beginner-guide-bar) { margin: 4px 0 14px; }
+.app > :is(.important-schedule, .beginner-guide-bar, .next-goal) { margin: 4px 0 14px; }
 
 /* 아주 넓은 창에서는 내용 폭을 1880px로 묶는다. 차트가 넓을수록 좋은 주식은 뺀다. */
 @media (min-width: 1936px) {

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 초보자 미션이 끝난 뒤 기업을 세울 때까지 다음 목표 하나를 한 줄로 보여 준다. -->
+<section th:fragment="line" class="next-goal" th:if="${nextGoal != null}" aria-label="다음 목표">
+    <span class="next-goal-label">다음 목표</span>
+    <p class="next-goal-copy">
+        <strong th:text="${nextGoal.title()}">세종 2호 구매하기</strong>
+        <span th:text="${nextGoal.detail()}">설명</span>
+        <em th:if="${nextGoal.targetDay() != null}" data-ticker-countdown="day"
+            th:attr="data-ticker-target-day=${nextGoal.targetDay()}"
+            th:text="'D-' + ${nextGoal.targetDay() - player.elapsedDays}">D-180</em>
+    </p>
+    <th:block th:if="${nextGoal.action() != null}" th:switch="${nextGoal.action()}">
+        <form th:case="'resign'" method="post" action="/resign">
+            <button type="submit" class="secondary" th:text="${nextGoal.actionLabel()}">퇴사 고민하기</button>
+        </form>
+        <form th:case="'city'" method="post" action="/city">
+            <input type="hidden" name="city" th:value="${nextGoal.city()}">
+            <button type="submit" class="secondary" th:text="${nextGoal.actionLabel()}">세종 가기</button>
+        </form>
+        <form th:case="'company'" method="get" action="/main">
+            <input type="hidden" name="view" value="company">
+            <button type="submit" class="secondary" th:text="${nextGoal.actionLabel()}">조건 보기</button>
+        </form>
+        <button th:case="*" type="button" class="secondary" th:text="${nextGoal.actionLabel()}"
+                th:attr="data-city-scroll=${nextGoal.action() == 'market' ? '.market-panel' : '[data-collapsible-key=donation]'}">매물 보기</button>
+    </th:block>
+</section>
+</body>
+</html>

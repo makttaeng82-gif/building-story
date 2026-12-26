@@ -14,9 +14,7 @@ import jakarta.persistence.UniqueConstraint;
         @UniqueConstraint(name = "uk_owned_gift_player_key", columnNames = {"player_id", "gift_key"}))
 public class OwnedGiftItem {
     /*
-     * 플레이어가 보유한 선물 아이템 수량이다.
-     *
-     * 선물은 여러 개를 구매하고 비서에게 줄 때마다 수량이 줄어든다.
+     * 비서 개편 전에 상점에서 사 둔 선물이다. 새로 생기지 않고, SecretaryRecruitMigration이 옛 가격으로 돌려준 뒤 지운다.
      */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,19 +49,5 @@ public class OwnedGiftItem {
 
     public int getQuantity() {
         return quantity;
-    }
-
-    public void addQuantity(int amount) {
-        if (amount > 0) {
-            quantity += amount;
-        }
-    }
-
-    public boolean spendQuantity(int amount) {
-        if (amount <= 0 || quantity < amount) {
-            return false;
-        }
-        quantity -= amount;
-        return true;
     }
 }

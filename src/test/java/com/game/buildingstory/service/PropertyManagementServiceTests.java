@@ -62,7 +62,7 @@ class PropertyManagementServiceTests {
         OwnedSecretary secretary = ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, "secretary-1").orElseThrow();
         secretary.assignTo(CHEONGJU);
 
-        assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("채용 완료", "비서 배치 해제");
+        assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("채용 완료", "비서 기업 합류 대기");
         assertThat(propertyManagementService.hire(player.getId(), CHEONGJU)).contains("이미 채용됨");
         assertThat(propertyManagerRepository.findByPlayerOrderById(player)).hasSize(1);
         assertThat(secretary.getAssignedCity()).isNull();

@@ -116,8 +116,8 @@ public class SecretaryRecruitMigration implements ApplicationRunner {
         for (OwnedSecretary secretary : secretaries) {
             SecretaryBond bond = recruitService.savedBond(player, secretary.getSecretaryKey());
             bond.meet(player.getElapsedDays());
-            if (secretary.isReadyForCompany()) {
-                // 이미 30/30인 비서의 기업 조건 충족 창은 지나간 것으로 본다.
+            if (secretary.getProficiency() >= 30 && secretary.getAffinity() >= 30) {
+                // 이미 30/30인 비서의 기업 조건 충족 창은 월급이 밀려 있었어도 지나간 것으로 본다.
                 bond.becomeFoundingMember(player.getElapsedDays());
             }
             recruitService.assignHome(player, secretary);

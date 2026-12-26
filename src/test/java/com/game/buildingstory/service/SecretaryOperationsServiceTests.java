@@ -20,7 +20,7 @@ class SecretaryOperationsServiceTests {
     @Test
     void unsupportedSecretaryEffectKeepsCatalogSummary() {
         SecretarySpec unsupported = new SecretarySpec(
-                "secretary-future", "미래 비서", "연구원", "/future.png", 0, 1_000_000L, 1,
+                "secretary-future", "미래 비서", "연구원", "/future.png", 1_000_000L, 1,
                 "기본 효과", "성장 효과", "성장 설명", "미지원 특수효과", "기존 요약", "특수효과 설명"
         );
         SecretaryCatalog catalog = new SecretaryCatalog() {

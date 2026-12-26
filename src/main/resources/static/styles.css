@@ -2733,16 +2733,6 @@ dd { margin: 0; font-weight: 800; }
     grid-column: 1 / -1;
     gap: 12px;
 }
-.shop-split-grid {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-}
-.split-shop-panel {
-    grid-column: auto;
-    min-width: 0;
-}
 .donation-total {
     display: flex;
     align-items: center;
@@ -4155,7 +4145,6 @@ html[data-city-theme="dark"] .auction-history-list li.is-win .auction-history-am
         grid-template-columns: 52px minmax(92px, 1fr) minmax(88px, 0.8fr) minmax(78px, 0.7fr) 68px;
         gap: 8px;
     }
-    .shop-split-grid { grid-template-columns: 1fr; }
     .stock-summary-grid { grid-template-columns: 1fr; }
     .stock-trade-panel { grid-template-columns: 1fr; }
     .stock-history-head { grid-template-columns: 1fr; }

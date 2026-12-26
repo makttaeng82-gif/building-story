@@ -71,40 +71,8 @@ public class SecretaryTenantEvent {
         return city;
     }
 
-    public int getStartedDayCount() {
-        return startedDayCount == null ? 1 : startedDayCount;
-    }
-
-    public int getAcceptedDayCount() {
-        return acceptedDayCount == null ? 0 : acceptedDayCount;
-    }
-
-    public int getDueDayCount() {
-        return dueDayCount == null ? 0 : dueDayCount;
-    }
-
     public SecretaryTenantEventStatus getStatus() {
         return status;
-    }
-
-    public boolean isActiveTenant() {
-        return status != SecretaryTenantEventStatus.COMPLETED;
-    }
-
-    public void makeTenant() {
-        this.acceptedDayCount = null;
-        this.dueDayCount = null;
-        this.status = SecretaryTenantEventStatus.TENANT;
-    }
-
-    public void makeRequestAvailable() {
-        this.status = SecretaryTenantEventStatus.REQUEST_AVAILABLE;
-    }
-
-    public void acceptRequest(int currentDayCount, int durationDays) {
-        this.acceptedDayCount = currentDayCount;
-        this.dueDayCount = currentDayCount + durationDays;
-        this.status = durationDays == 0 ? SecretaryTenantEventStatus.HIRE_AVAILABLE : SecretaryTenantEventStatus.REQUEST_ACCEPTED;
     }
 
     public void makeHireAvailable() {
@@ -113,17 +81,5 @@ public class SecretaryTenantEvent {
 
     public void complete() {
         this.status = SecretaryTenantEventStatus.COMPLETED;
-    }
-
-    public void releaseCompletedBuilding() {
-        if (status == SecretaryTenantEventStatus.COMPLETED) {
-            this.building = null;
-        }
-    }
-
-    public void restoreBuilding(OwnedBuilding building) {
-        if (this.building == null) {
-            this.building = building;
-        }
     }
 }

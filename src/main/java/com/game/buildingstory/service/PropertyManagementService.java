@@ -88,10 +88,10 @@ public class PropertyManagementService {
         propertyManagerRepository.save(new OwnedPropertyManager(player, city));
         String memo = unassignedSecretaryCount == 0
                 ? "자동수리 인계 완료"
-                : "자동수리 인계 완료 · 비서 배치 해제 " + unassignedSecretaryCount + "명";
+                : "자동수리 인계 완료 · 비서 기업 합류 대기 " + unassignedSecretaryCount + "명";
         saveRecord(player, "부동산 관리직원 채용", null, 0, city, memo, null);
         return city + " 부동산 관리직원 채용 완료"
-                + (unassignedSecretaryCount == 0 ? "" : " · 비서 배치 해제");
+                + (unassignedSecretaryCount == 0 ? "" : " · 비서 기업 합류 대기");
     }
 
     @Transactional(readOnly = true)

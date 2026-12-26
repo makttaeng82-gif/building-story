@@ -299,6 +299,18 @@ class SecretaryRecruitServiceTests {
     }
 
     @Test
+    void oldSaveWithUnpaidMaximumSecretaryDoesNotOpenTheFoundingWindowAfterPaying() {
+        OwnedSecretary secretary = secretaries.save(new OwnedSecretary(player, "secretary-1", 30));
+        secretary.startAffinityAt(30);
+        secretary.recordUnpaidSalary();
+        migration.migrate(player);
+        secretary.recordSalaryPaid();
+        recruit.evaluate(player, false);
+        assertThat(active()).isEmpty();
+        assertThat(recruit.bonds(player).get("secretary-1").isFoundingMember()).isTrue();
+    }
+
+    @Test
     void foundingWindowOpensOncePerReadySecretaryAndCountsTheMembers() {
         OwnedSecretary first = secretaries.save(new OwnedSecretary(player, "secretary-1", 30));
         OwnedSecretary second = secretaries.save(new OwnedSecretary(player, "secretary-2", 30));

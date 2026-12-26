@@ -1269,7 +1269,7 @@ public class CompanyPhoneService {
                 }
             }
             if (companyOp && d == 10) marks.add("기업 월중 현장 소식");
-            if (hasStaffPayroll && d == 15) marks.add("비서·관리직원 급여(출금)");
+            if (hasStaffPayroll && d == 15) marks.add((companyOp ? "관리직원" : "비서·관리직원") + " 급여(출금)");
             if (d == 20) {
                 if (loans != null && !loans.isEmpty()) marks.add("대출 이자 납부");
                 if (hasActiveDilemma) marks.add("경영 안건 결재 대기");
@@ -1329,8 +1329,9 @@ public class CompanyPhoneService {
             int daysToPayroll = today <= 15 ? (15 - today) : (daysInMonth - today + 15);
             events.add(new CalendarEventItem(
                     "지출",
-                    "비서·관리직원 급여일 (출금)",
-                    "매월 15일 고용 중인 비서·부동산 관리직원 급여가 출금됩니다.",
+                    (companyOp ? "관리직원" : "비서·관리직원") + " 급여일 (출금)",
+                    companyOp ? "매월 15일 부동산 관리직원 급여가 출금됩니다. 비서 급여는 1일 기업 정산에서 나갑니다."
+                            : "매월 15일 비서·부동산 관리직원 급여가 출금됩니다.",
                     daysToPayroll == 0 ? "오늘" : "D-" + daysToPayroll,
                     daysToPayroll <= 3 ? "warn" : "info",
                     "/main?view=city",
@@ -2304,7 +2305,7 @@ public class CompanyPhoneService {
                 b1 ? "첫 건물의 주인이 되셨습니다! 건물주 라이프의 시작이에요 🏢" : "매물 시장에서 첫 건물을 매입해 보세요!", b1));
         list.add(new ShowcaseItem("건물", "멀티 건물주 (3채 보유)", "보유 " + buildings.size() + " / 3채",
                 b3 ? "이제 어엿한 멀티 건물주! 월세 파이프라인이 든든합니다 🎉" : "건물 3채 이상 보유 시 포트폴리오 배지가 열립니다.", b3));
-        list.add(new ShowcaseItem("비서", "첫 전담 비서 영입", "고용 " + hired.size() + "명",
+        list.add(new ShowcaseItem("비서", "첫 전담 비서 영입", "합류 " + hired.size() + "명",
                 sec1 ? "든든한 비서와 함께 단체방이 열렸습니다! 앞으로 잘 부탁드려요 🤝" : "비서를 영입하면 단체방과 자동 관리가 활성화됩니다.", sec1));
         list.add(new ShowcaseItem("자산", "총자산 10억 돌파", "현재 " + moneyText.format(totalAsset),
                 a10 ? "10억 자산가 등극! 티타늄 실버 폰 스킨도 해금되었습니다 ✨" : "총자산 10억 달성 시 티타늄 스킨이 해금됩니다.", a10));

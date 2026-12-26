@@ -342,10 +342,8 @@
 .view-city .drawer-tenant small { color: var(--muted); font-size: 12px; }
 .view-city .drawer-tenant q { word-break: keep-all; }
 
-.view-city .city-info-grid,
-.view-city .city-info-grid .shop-split-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.view-city .city-info-grid > .panel:not(.docked),
-.view-city .city-info-grid .split-shop-panel { min-width: 0; }
+.view-city .city-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.view-city .city-info-grid > .panel:not(.docked) { min-width: 0; }
 .view-city .city-info-grid > .panel { align-self: start; }
 .view-city .city-info-grid .record-list li { border-color: var(--line); }
 .view-city .city-info-grid .loan-row,
@@ -579,8 +577,7 @@
 }
 
 @media (max-width: 1080px) {
-    .view-city .city-info-grid,
-    .view-city .city-info-grid .shop-split-grid { grid-template-columns: minmax(0, 1fr); }
+    .view-city .city-info-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
     .view-city .city-info-grid .donation-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }

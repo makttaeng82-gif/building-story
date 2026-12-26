@@ -214,11 +214,18 @@ public class SecretaryRecruitService {
                         .map(residence -> residence.getId().equals(building.getId())).orElse(false);
     }
 
-    /** 서울 4호가 여러 채여도 사택은 한 채다. 이미 사는 곳이 있으면 그곳, 없으면 먼저 산 곳이다. */
+    /** 서울 4호가 여러 채여도 사택은 한 채다. 이미 사는 곳, 바로 들어갈 수 있는 곳, 먼저 산 곳 순으로 고른다. */
     private Optional<OwnedBuilding> chiefResidence(List<OwnedBuilding> buildings) {
         List<OwnedBuilding> candidates = buildings.stream().filter(this::isChiefResidence).toList();
         return candidates.stream().filter(building -> CHIEF_KEY.equals(building.getResidentSecretaryKey())).findFirst()
+                .or(() -> candidates.stream().filter(SecretaryRecruitService::canMoveIn).findFirst())
                 .or(() -> candidates.stream().findFirst());
+    }
+
+    /** 비어 있고 다른 용도로 쓰이지 않아 비서가 바로 들어갈 수 있는 건물인지 본다. */
+    static boolean canMoveIn(OwnedBuilding building) {
+        return !building.isOccupied() && !building.isSpecializedBusiness()
+                && !building.hasActiveSpecialLease() && !building.isReconstructionActive();
     }
 
     boolean isChiefResidence(OwnedBuilding building) {
@@ -235,8 +242,7 @@ public class SecretaryRecruitService {
             return false;
         }
         Optional<OwnedBuilding> residence = chiefResidence(buildings)
-                .filter(building -> !building.isOccupied() && !building.isSpecializedBusiness()
-                        && !building.hasActiveSpecialLease() && !building.isReconstructionActive());
+                .filter(SecretaryRecruitService::canMoveIn);
         if (residence.isEmpty()) {
             return false;
         }

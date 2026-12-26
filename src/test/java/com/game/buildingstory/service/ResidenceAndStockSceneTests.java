@@ -101,6 +101,19 @@ class ResidenceAndStockSceneTests {
         assertThat(recruit.reservedForSecretary(player, second)).isFalse();
     }
 
+    @Test
+    void chiefMovesIntoTheNextSeoulFourWhenTheFirstIsOccupied() {
+        OwnedBuilding first = own("서울", 4);
+        first.moveIn(player.getElapsedDays());
+        OwnedBuilding second = own("서울", 4);
+        assertThat(recruit.reservedForSecretary(player, second)).isTrue();
+
+        recruit.join(player, SecretaryRecruitService.CHIEF_KEY);
+        recruit.evaluate(player, false);
+        assertThat(first.isSecretaryResident()).isFalse();
+        assertThat(second.getResidentSecretaryKey()).isEqualTo(SecretaryRecruitService.CHIEF_KEY);
+    }
+
     /** 장면은 회사를 세우기 전의 이야기라, 이미 회사를 세운 저장파일에서는 뜨지 않는다. */
     @Test
     void chiefMovesInWithoutTheSceneOnceTheCompanyExists() {

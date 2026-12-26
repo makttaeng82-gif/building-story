@@ -407,7 +407,7 @@ public class CompanySecretaryAdvisorService {
         // 4) 총괄비서 일상·사택 특전 대화 (풍부한 풀)
         List<String> casual = new ArrayList<>(List.of(
                 "대표님, 커피 한 잔 내려왔어요. 숫자만 보시다 보면 지치니까 가끔은 연혁 탭에서 우리가 걸어온 길도 한 번 돌아보세요.",
-                "처음 창업 멤버 몇 명으로 시작하던 날이 엊그제 같은데, 벌써 " + c.getCompanyName() + subjectParticle(c.getCompanyName()) + " 이렇게 컸네요. 늘 든든해요, 대표님.",
+                "처음 창업 멤버 몇 명으로 시작하던 날이 엊그제 같은데, 벌써 " + NpcCompanyListingService.withJosa(c.getCompanyName(), "이", "가") + " 이렇게 컸네요. 늘 든든해요, 대표님.",
                 "다른 부서 비서들도 대표님 결재 속도가 빨라서 일할 맛이 난다고 하더군요. 오늘도 제가 꼼꼼히 챙길게요.",
                 "오늘은 창밖 날씨가 유난히 맑네요. 대표님, 잠시 기지개 한 번 켜시고 다음 분기 전략을 함께 살펴보실까요?",
                 "가끔은 매출 그래프보다 '우리가 어떤 회사를 만들고 싶은가'를 떠올릴 때가 제일 설레요. 대표님과 함께라서 더 그래요.",
@@ -420,17 +420,6 @@ public class CompanySecretaryAdvisorService {
         }
         list.add(new SecretaryBubble("총괄 티타임", "muted", pick(seed + 11, casual), null, null, "none"));
         return list;
-    }
-
-    private static String subjectParticle(String text) {
-        if (text == null || text.isBlank()) {
-            return "가";
-        }
-        char last = text.trim().charAt(text.trim().length() - 1);
-        if (last >= '가' && last <= '힣') {
-            return (last - '가') % 28 != 0 ? "이" : "가";
-        }
-        return "가";
     }
 
     private List<SecretaryBubble> developmentBubbles(Context ctx) {

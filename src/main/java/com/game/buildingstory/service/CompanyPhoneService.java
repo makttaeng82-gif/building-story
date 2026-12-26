@@ -1805,11 +1805,12 @@ public class CompanyPhoneService {
         return new ChatMessage(secKey, name, role, avatar, text, time);
     }
 
-    /** 먼저 산 서울 4호는 총괄비서의 사택이다. 합류하기 전에는 비어 있어도 공실이 아니다. */
+    /** 비어 있는 서울 4호 가운데 먼저 산 곳은 총괄비서의 사택이다. 합류하기 전에는 비어 있어도 공실이 아니다. */
     private static boolean isAwaitingChief(OwnedBuilding building, List<OwnedBuilding> buildings, boolean chiefJoined) {
-        return !chiefJoined && !building.isOccupied() && !building.isSpecializedBusiness()
+        return !chiefJoined
                 && buildings.stream()
                         .filter(each -> "서울".equals(each.getCity()) && Integer.valueOf(4).equals(each.getBuildingSlot()))
+                        .filter(SecretaryRecruitService::canMoveIn)
                         .findFirst().filter(residence -> residence == building).isPresent();
     }
 

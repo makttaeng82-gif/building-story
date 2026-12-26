@@ -162,7 +162,9 @@ export function setupPatchNotesModal() {
         return;
     }
 
+    document.body.dataset.patchNotesPending = "1";
     window.setTimeout(() => {
+        delete document.body.dataset.patchNotesPending;
         // 다른 중요 팝업(공모주 결과, 튜토리얼, 연간 결산 등)이 이미 열려 있으면 겹치지 않게 보류
         if (document.querySelector(PENDING_WINDOWS)) return;
         const dialog = createPatchNotesDialog();

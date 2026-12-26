@@ -79,9 +79,20 @@ export function drawSlip(element, t, end) {
     element.style.filter = `drop-shadow(0 ${2 + torn * 12}px ${3 + torn * 13}px rgb(0 0 0 / ${0.3 + torn * 0.12}))`;
 }
 
-/** 맡겨 둔 전표가 있으면 보여 준다. */
-export async function showTradeSlip({ playSfx }) {
+/** 맡겨 둔 전표가 있으면 보여 준다. 차단 창이 떠 있으면 꺼내지 않고 닫힌 뒤 보여 준다. */
+export async function showTradeSlip({ playSfx, isBlocked, waitReady }) {
     let trade;
+    try {
+        trade = JSON.parse(window.sessionStorage.getItem(STORE_KEY));
+        if (!trade) return;
+    } catch {
+        return;
+    }
+    if (typeof isBlocked === "function" && isBlocked()) {
+        if (typeof waitReady !== "function") return;
+        const ok = await waitReady();
+        if (!ok || isBlocked()) return;
+    }
     let quick = false;
     try {
         trade = JSON.parse(window.sessionStorage.getItem(STORE_KEY));

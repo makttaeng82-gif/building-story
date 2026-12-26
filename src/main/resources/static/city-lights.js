@@ -18,7 +18,7 @@ export function cityPicture(city, stage) {
 }
 
 /** ready는 건물 매매처럼 앞을 가리는 장면이 끝나면 풀리는 약속이다. */
-export async function showCityLights(ready) {
+export async function showCityLights(ready, { isBlocked, waitReady } = {}) {
     const hero = document.querySelector("[data-city-lights]");
     if (!hero) return;
     const { city } = hero.dataset;
@@ -26,21 +26,51 @@ export async function showCityLights(ready) {
     let seen = {};
     try { seen = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY)) || {}; } catch {}
     const before = seen[city];
-    try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...seen, [city]: stage })); } catch {}
-    if (!(before in LEVELS) || before === stage || reducedMotion()) return;
+    const shouldAnimate = (before in LEVELS) && before !== stage && !reducedMotion();
 
     const now = hero.style.backgroundImage;
-    hero.style.backgroundImage = `url("${cityPicture(city, before)}")`;
+    let picturesPromise = null;
+    if (shouldAnimate) {
+        // 기다리는 동안 예전 모습을 먼저 깔고 그림을 미리 불러와 창이 닫힐 때 되돌아가는 깜빡임을 막는다.
+        hero.style.backgroundImage = `url("${cityPicture(city, before)}")`;
+        picturesPromise = Promise.all([
+            loadImage(cityPicture(city, 8)),
+            loadImage(`/assets/title/lights/city-${city}.webp?v=2`),
+            loadImage(cityPicture(city, stage))
+        ]).catch((error) => {
+            console.debug("[ignored]", error);
+            return null;
+        });
+    }
+
+    await ready;
+    if (typeof isBlocked === "function" && isBlocked()) {
+        if (typeof waitReady !== "function") {
+            if (shouldAnimate) hero.style.backgroundImage = now;
+            return;
+        }
+        const ok = await waitReady();
+        if (!ok || isBlocked()) {
+            if (shouldAnimate) hero.style.backgroundImage = now;
+            return;
+        }
+    }
+    if (!hero.isConnected) return;
+
+    let latestSeen = {};
+    try { latestSeen = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY)) || {}; } catch {}
+    try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...latestSeen, [city]: stage })); } catch {}
+    if (!shouldAnimate) return;
+
     const canvas = document.createElement("canvas");
     canvas.className = "city-lights-canvas";
     canvas.setAttribute("aria-hidden", "true");
     let lights = null;
     try {
-        const pictures = await Promise.all([loadImage(cityPicture(city, 8)), loadImage(`/assets/title/lights/city-${city}.webp?v=2`),
-            loadImage(cityPicture(city, stage)), ready]);
-        lights = createBuildingLights(canvas, pictures[0], pictures[1]);
+        const pictures = await picturesPromise;
+        if (pictures) lights = createBuildingLights(canvas, pictures[0], pictures[1]);
     } catch (error) { console.debug("[ignored]", error); }
-    if (!lights) {
+    if (!lights || !hero.isConnected) {
         hero.style.backgroundImage = now;
         return;
     }

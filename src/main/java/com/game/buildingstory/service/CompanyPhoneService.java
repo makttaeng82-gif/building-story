@@ -448,7 +448,7 @@ public class CompanyPhoneService {
                 int dLeft = p.companyUnlockDaysLeft();
                 String storyNotice = dLeft <= 30
                         ? "AI 기업 설립 D-" + Math.max(0, dLeft) + " 최종 점검 · 비서 6명(30/30)과 6개 도시 관리직원을 준비하세요."
-                        : "AI 기업 창업 준비 진행 중 (D-" + dLeft + ") · 비서를 고용하면 2막 소식을 1:1 문자로 받아볼 수 있습니다.";
+                        : "AI 기업 창업 준비 진행 중 (D-" + dLeft + ") · 비서가 합류하면 2막 소식을 1:1 문자로 받아볼 수 있습니다.";
                 realEstateAlerts.add(new AlertItem("창업 준비", storyNotice, dLeft <= 30 ? "warn" : "info", "/main?view=city", "서울", dLeft <= 30));
             }
         }
@@ -1119,7 +1119,7 @@ public class CompanyPhoneService {
             } else if (hasS4 || p.hasCompanyUnlockSchedule()) {
                 stageLabel = daysLeft > 0 ? "2막 · 설립 준비 D-" + daysLeft : "2막 · 설립 제안 도착";
                 summary = "비서 30/30(급여 정상) " + readySecs + "/6명 · 관리직원 " + readyManagers + "/6명"
-                        + (noSecretaries ? " · 비서를 고용하면 2막 보고를 1:1 문자로 받을 수 있습니다." : " · 남은 기간 동안 비서 교육과 관리직원 인수인계를 마무리하세요.");
+                        + (noSecretaries ? " · 비서가 합류하면 2막 보고를 1:1 문자로 받을 수 있습니다." : " · 남은 기간 동안 비서 교육과 관리직원 인수인계를 마무리하세요.");
             } else if (hasS3) {
                 stageLabel = "1막 · 서울 4호 거점 확보 단계";
                 summary = "정부 창업 지원금 100억 확보" + (p.isSeoul3GrantClaimed() ? " 완료" : " 예정")
@@ -1904,7 +1904,7 @@ public class CompanyPhoneService {
             } else {
                 rich.add(new ChatThread("🏙️ " + city + " 현장 임장 리포트", List.of(
                         msg(key, role, "사장님, 방금 " + spot + " 임장 돌고 왔습니다! " + flavor + " 🏙️", "09:20", av, nm),
-                        msg(key, role, city + "에 보유하신 건물 " + ownedInCity + "채 시세·임차 동향 꼼꼼히 챙겨두고 있어요. 다른 도시에도 비서를 배치하시면 전국 비교도 같이 해드릴 수 있습니다 😊", "09:22", av, nm)
+                        msg(key, role, city + "에 보유하신 건물 " + ownedInCity + "채 시세·임차 동향 꼼꼼히 챙겨두고 있어요. 다른 도시에서도 함께할 사람을 만나시면 전국 비교도 같이 해드릴 수 있어요 😊", "09:22", av, nm)
                 )));
             }
 

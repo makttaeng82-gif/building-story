@@ -266,6 +266,7 @@ public class GameService {
     @Transactional
     public void completeAuctionResult(long playerId, long auctionId) {
         auctionService.completeResult(playerId, auctionId);
+        playerRepository.findById(playerId).ifPresent(this::evaluateSecretaryMeetings);
     }
 
     @Transactional

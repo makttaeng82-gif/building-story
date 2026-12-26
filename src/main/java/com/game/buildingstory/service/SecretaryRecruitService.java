@@ -32,10 +32,11 @@ import java.util.Objects;
 @Service
 public class SecretaryRecruitService {
     public static final String SCENE_EFFECT_PREFIX = "SECRETARY_SCENE:";
+    public static final String CHIEF_RESIDENCE_EFFECT = "CHIEF_RESIDENCE";
 
     /** 설아름. 만나기 전부터 아는 사이다. */
     static final String FRIEND_KEY = "secretary-1";
-    private static final String CHIEF_KEY = "secretary-6";
+    public static final String CHIEF_KEY = "secretary-6";
     private static final int MEETING_SLOT = 2;
     private static final int CHIEF_RESIDENCE_SLOT = 4;
     private static final int RECORD_RETENTION_DAYS = 62;
@@ -80,9 +81,11 @@ public class SecretaryRecruitService {
 
     /** 설립 멤버가 될 사람이나 만날 사람이 있으면 이야기 창을 띄운다. 만남은 하루에 한 명이다. */
     public void evaluate(Player player, boolean hasActiveAuction) {
-        List<OwnedBuilding> buildings = ownedBuildingRepository.findByPlayerOrderById(player);
-        settleChiefResidence(player, buildings);
         if (hasActiveAuction || gameEventRepository.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).isPresent()) {
+            return;
+        }
+        List<OwnedBuilding> buildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        if (settleChiefResidence(player, buildings)) {
             return;
         }
         Map<String, SecretaryBond> bonds = bonds(player);
@@ -212,13 +215,49 @@ public class SecretaryRecruitService {
         return isAt(building, SecretaryRecruitCatalog.homeCity(CHIEF_KEY), CHIEF_RESIDENCE_SLOT);
     }
 
-    private void settleChiefResidence(Player player, List<OwnedBuilding> buildings) {
-        buildings.stream()
-                .filter(this::isChiefResidence)
-                .filter(building -> !building.isOccupied() && !building.isSpecializedBusiness()
-                        && !building.hasActiveSpecialLease() && !building.isReconstructionActive())
-                .filter(building -> ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, CHIEF_KEY).isPresent())
-                .forEach(building -> building.moveInSecretaryTenant(CHIEF_KEY));
+    /** 총괄비서 사택 입주 장면 이벤트인지 판별한다. */
+    public static boolean isChiefResidenceEvent(GameEvent event) {
+        return event != null && CHIEF_RESIDENCE_EFFECT.equals(event.getEffectKey());
+    }
+
+    private boolean settleChiefResidence(Player player, List<OwnedBuilding> buildings) {
+        if (ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, CHIEF_KEY).isEmpty()) {
+            return false;
+        }
+        boolean movedIn = false;
+        for (OwnedBuilding building : buildings) {
+            if (isChiefResidence(building)
+                    && !building.isOccupied() && !building.isSpecializedBusiness()
+                    && !building.hasActiveSpecialLease() && !building.isReconstructionActive()) {
+                building.moveInSecretaryTenant(CHIEF_KEY);
+                movedIn = true;
+            }
+        }
+        if (movedIn) {
+            activateChiefResidenceScene(player);
+        }
+        return movedIn;
+    }
+
+    private void activateChiefResidenceScene(Player player) {
+        String eventKey = "chief_residence_" + player.getId();
+        if (gameEventRepository.existsByPlayerIdAndEventKey(player.getId(), eventKey)) {
+            return;
+        }
+        String description = String.join("\n",
+                "여의도 대형 오피스복합까지 확보하셨네요. 이제 곧 회사를 세울 준비를 시작해야 해요.",
+                "창업 준비와 앞으로의 총괄 업무를 현장에서 바로 챙기려면 이 건물에 들어와 있는 편이 나아요.",
+                "사택으로 내어 주시면, 여기서 준비를 빈틈없이 마무리할게요.");
+        gameEventRepository.save(new GameEvent(
+                player,
+                eventKey,
+                "이곳을 거점으로 삼을게요",
+                description,
+                "/assets/buildings/seoul-4.jpg",
+                CHIEF_RESIDENCE_EFFECT,
+                "사택 입주 확인"
+        ));
+        player.pause();
     }
 
     private void activateScene(Player player, Stage stage, String key) {

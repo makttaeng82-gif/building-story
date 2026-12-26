@@ -41,6 +41,7 @@ public class MainPageModelAssembler {
     private final SecretaryDisplay secretaryDisplay;
     private final SecretaryChatService secretaryChatService;
     private final com.game.buildingstory.service.BuildingCatalog buildingCatalog;
+    private final com.game.buildingstory.service.StockCatalog stockCatalog;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
                                   ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide,
@@ -57,7 +58,8 @@ public class MainPageModelAssembler {
                                   com.game.buildingstory.service.JobWorkService jobWorkService,
                                   SecretaryDisplay secretaryDisplay,
                                   SecretaryChatService secretaryChatService,
-                                  com.game.buildingstory.service.BuildingCatalog buildingCatalog) {
+                                  com.game.buildingstory.service.BuildingCatalog buildingCatalog,
+                                  com.game.buildingstory.service.StockCatalog stockCatalog) {
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
         this.importantSchedule = importantSchedule;
@@ -76,6 +78,7 @@ public class MainPageModelAssembler {
         this.secretaryDisplay = secretaryDisplay;
         this.secretaryChatService = secretaryChatService;
         this.buildingCatalog = buildingCatalog;
+        this.stockCatalog = stockCatalog;
     }
 
     void addStockNews(Player player, StockQuoteView quote, Model model) {
@@ -383,6 +386,8 @@ public class MainPageModelAssembler {
         model.addAttribute("activeEvent", resolvedActiveEvent);
         model.addAttribute("foundingMembers", gameService.foundingMembers(player, resolvedActiveEvent));
         model.addAttribute("cityOpening", CityOpeningView.of(resolvedActiveEvent, buildingCatalog));
+        model.addAttribute("stockOpening", StockOpeningView.of(resolvedActiveEvent, stockCatalog));
+        model.addAttribute("chiefResidenceScene", ChiefResidenceSceneView.of(resolvedActiveEvent, player, secretaryDisplay));
         // 주식·기업 화면에서는 도시 이벤트처럼 경매 모달도 미룬다.
         var activeAuction = cityView ? gameService.activeAuction(player).orElse(null) : null;
         model.addAttribute("activeAuction", activeAuction);

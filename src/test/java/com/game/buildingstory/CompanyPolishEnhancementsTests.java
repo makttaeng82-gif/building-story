@@ -911,8 +911,12 @@ class CompanyPolishEnhancementsTests {
         var secDaejeon = new com.game.buildingstory.domain.OwnedSecretary(fresh, "secretary-2", 1);
         org.springframework.test.util.ReflectionTestUtils.setField(secCheongju, "assignedCity", "청주");
         org.springframework.test.util.ReflectionTestUtils.setField(secDaejeon, "assignedCity", "대전");
+        // 담당 도시에 건물이 있어야 그 도시 소식을 전한다.
+        var cityBuildings = java.util.stream.Stream.of("청주", "대전")
+                .map(city -> new com.game.buildingstory.domain.OwnedBuilding(fresh, city, 1, "건물", city, 100_000_000L, 0L, 1_000_000L, 5))
+                .toList();
         var singleCityPhone = phoneSvcCity.buildUniversalPhoneView(new com.game.buildingstory.service.CompanyPhoneService.UniversalInput(
-                fresh, "city", false, false, List.of(), List.of(), 0L,
+                fresh, "city", false, false, cityBuildings, List.of(), 0L,
                 List.of(secCheongju), List.of(), List.of(), null, 0,
                 java.util.Map.of("secretary-1", "/images/secretaries/secretary-1.png"),
                 java.util.Map.of("secretary-1", "설아름")));
@@ -921,7 +925,7 @@ class CompanyPolishEnhancementsTests {
         assertThat(singleCityPhone.chatThreads()).anyMatch(t -> t.topicTag().contains("청주"));
 
         var cityPhone = phoneSvcCity.buildUniversalPhoneView(new com.game.buildingstory.service.CompanyPhoneService.UniversalInput(
-                fresh, "city", false, false, List.of(), List.of(), 0L,
+                fresh, "city", false, false, cityBuildings, List.of(), 0L,
                 List.of(secCheongju, secDaejeon), List.of(), List.of(), null, 0,
                 java.util.Map.of("secretary-1", "/images/secretaries/secretary-1.png", "secretary-2", "/images/secretaries/secretary-2.png"),
                 java.util.Map.of("secretary-1", "설아름", "secretary-2", "설하은")));

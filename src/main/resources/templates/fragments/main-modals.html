@@ -40,6 +40,7 @@
                                   homeCity=${T(com.game.buildingstory.service.SecretaryRecruitCatalog).homeCity(secretary.key())},
                                   isMet=${secretaryOwned || (bond != null && bond.met) || secretary.key() == 'secretary-1'},
                                   isUnmet=${!secretaryOwned && !isMet},
+                                  waiting=${!secretaryOwned && !(bond != null && bond.met)},
                                   onLeave=${secretaryOwned && owned.onLeave},
                                   unpaidPaused=${secretaryOwned && !owned.onLeave && owned.unpaidSalaryMonths > 0},
                                   companyAssigned=${secretaryOwned && @gameService.isSecretaryAssignedToCompany(player, owned)},
@@ -54,8 +55,8 @@
                     <div class="secretary-card-body">
                         <div class="secretary-status-row">
                             <span class="secretary-status"
-                                  th:classappend="${secretaryOwned ? (companyAssigned ? ' good' : (onLeave ? ' danger' : (unpaidPaused ? ' danger' : (owned.assignedCity == null ? ' good' : (hasHomeBuilding ? ' good' : ' warn'))))) : (isMet ? ' warn' : '')}"
-                                  th:text="${secretaryOwned ? (companyAssigned ? '기업근무' : (onLeave ? '휴직 중 · 미지급 ' + owned.unpaidSalaryMonths + '개월' : (unpaidPaused ? '월급 미지급 · 효과 정지' : (owned.assignedCity == null ? '기업 합류 대기' : (hasHomeBuilding ? homeCity + ' 담당' : homeCity + ' 담당 · 대기'))))) : (isMet ? '연락 중 · 호감도 ' + bondAffinity + '/5' : homeCity + ' 2호 건물에서 만납니다')}">상태</span>
+                                  th:classappend="${secretaryOwned ? (companyAssigned ? ' good' : (onLeave ? ' danger' : (unpaidPaused ? ' danger' : (owned.assignedCity == null ? ' good' : (hasHomeBuilding ? ' good' : ' warn'))))) : (waiting ? '' : ' warn')}"
+                                  th:text="${secretaryOwned ? (companyAssigned ? '기업근무' : (onLeave ? '휴직 중 · 미지급 ' + owned.unpaidSalaryMonths + '개월' : (unpaidPaused ? '월급 미지급 · 효과 정지' : (owned.assignedCity == null ? '기업 합류 대기' : (hasHomeBuilding ? homeCity + ' 담당' : homeCity + ' 담당 · 대기'))))) : (waiting ? (isMet ? '아는 사이 · ' : '') + homeCity + ' 2호 건물에서 만납니다' : '연락 중 · 호감도 ' + bondAffinity + '/5')}">상태</span>
                             <span class="secretary-status warn" th:if="${secretaryOwned && !onLeave && !unpaidPaused && owned.proficiency >= 30 && owned.affinity >= 30}">설립 멤버</span>
                             <span class="secretary-status" th:if="${secretaryOwned}" th:text="'숙련도 ' + ${owned.proficiency} + '/30 · 호감도 ' + ${owned.affinity} + '/30'">숙련도</span>
                         </div>
@@ -76,7 +77,7 @@
                                 <progress th:if="${required > 0}" th:value="${experience}" th:max="${required}" aria-label="호감도 경험치"></progress>
                             </div>
                         </div>
-                        <div class="secretary-growth" th:if="${!secretaryOwned && isMet && bond != null}">
+                        <div class="secretary-growth" th:if="${!secretaryOwned && !waiting}">
                             <div class="secretary-growth-progress affinity"
                                  th:with="required=${bond.requiredAffinityExperience}, experience=${bond.affinityExperience}">
                                 <span th:text="'합류까지 호감도 ' + ${bondAffinity} + ' / 5 · 경험치 ' + ${experience} + ' / ' + ${required}">호감도 경험치</span>
@@ -109,11 +110,11 @@
                                 <dt>담당 도시</dt>
                                 <dd th:text="${homeCity}">청주</dd>
                             </div>
-                            <div th:if="${isMet}">
+                            <div th:unless="${waiting}">
                                 <dt>합류 조건</dt>
                                 <dd th:text="'호감도 5 달성 시 ' + ${homeCity} + ' 담당으로 합류'">호감도 5 달성</dd>
                             </div>
-                            <div th:if="${isUnmet}">
+                            <div th:if="${waiting}">
                                 <dt>만나는 곳</dt>
                                 <dd th:text="${homeCity} + ' 2호 건물 취득 시 첫 만남'">2호 건물</dd>
                             </div>

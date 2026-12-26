@@ -75,7 +75,7 @@ public class AuctionService {
     private final ReputationCatalog reputationCatalog;
     private final CityMarketIndexService cityMarketIndexService;
     private final OwnedSecretaryRepository ownedSecretaryRepository;
-    private final SecretaryCatalog secretaryCatalog;
+    private final SecretaryProfileService secretaryProfileService;
     private final BuildingTradeService buildingTradeService;
 
     public AuctionService(
@@ -88,7 +88,7 @@ public class AuctionService {
             ReputationCatalog reputationCatalog,
             CityMarketIndexService cityMarketIndexService,
             OwnedSecretaryRepository ownedSecretaryRepository,
-            SecretaryCatalog secretaryCatalog,
+            SecretaryProfileService secretaryProfileService,
             BuildingTradeService buildingTradeService
     ) {
         this.playerRepository = playerRepository;
@@ -100,7 +100,7 @@ public class AuctionService {
         this.reputationCatalog = reputationCatalog;
         this.cityMarketIndexService = cityMarketIndexService;
         this.ownedSecretaryRepository = ownedSecretaryRepository;
-        this.secretaryCatalog = secretaryCatalog;
+        this.secretaryProfileService = secretaryProfileService;
         this.buildingTradeService = buildingTradeService;
     }
 
@@ -1343,9 +1343,7 @@ public class AuctionService {
             return null;
         }
         OwnedSecretary secretary = assigned.get(0);
-        String secretaryName = secretaryCatalog.find(secretary.getSecretaryKey())
-                .map(SecretarySpec::name)
-                .orElse("비서");
+        String secretaryName = secretaryProfileService.name(player.getId(), secretary.getSecretaryKey());
         AuctionBidder target = bidders.get(random.nextInt(bidders.size()));
         boolean accurate = random.nextInt(100) < rumorAccuracy(secretary);
         String spokenType = accurate ? target.getType() : adjacentType(target.getType());

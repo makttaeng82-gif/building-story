@@ -367,7 +367,7 @@ public class BuildingTradeService {
             return "특수 임차인 거주 건물은 계약 방식을 바꿀 수 없습니다";
         }
         if (secretaryRecruitService.reservedForSecretary(player, building)) {
-            return "신수아의 사택으로 비워 둔 건물입니다";
+            return "총괄비서 사택으로 비워 둔 건물입니다";
         }
         if (building.isOccupied()) {
             return "공실 상태에서만 계약 방식(월세/반전세)을 변경할 수 있습니다";

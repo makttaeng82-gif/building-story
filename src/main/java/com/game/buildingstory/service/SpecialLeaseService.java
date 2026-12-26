@@ -33,7 +33,7 @@ public class SpecialLeaseService {
     private final ReputationCatalog reputation;
     private final SecretaryRecruitService secretaries;
     private final SecretaryOperationsService secretaryOperations;
-    private final SecretaryCatalog secretaryCatalog;
+    private final SecretaryProfileService secretaryProfiles;
     private final OwnedPropertyManagerRepository propertyManagers;
 
     public SpecialLeaseService(
@@ -43,7 +43,7 @@ public class SpecialLeaseService {
             ReputationCatalog reputation,
             SecretaryRecruitService secretaries,
             SecretaryOperationsService secretaryOperations,
-            SecretaryCatalog secretaryCatalog,
+            SecretaryProfileService secretaryProfiles,
             OwnedPropertyManagerRepository propertyManagers
     ) {
         this.buildings = buildings;
@@ -52,7 +52,7 @@ public class SpecialLeaseService {
         this.reputation = reputation;
         this.secretaries = secretaries;
         this.secretaryOperations = secretaryOperations;
-        this.secretaryCatalog = secretaryCatalog;
+        this.secretaryProfiles = secretaryProfiles;
         this.propertyManagers = propertyManagers;
     }
 
@@ -653,9 +653,10 @@ public class SpecialLeaseService {
             return new SecretaryHint(false, "", "", 0, "");
         }
         OwnedSecretary sec = assigned.get();
-        SecretarySpec spec = secretaryCatalog.find(sec.getSecretaryKey()).orElse(null);
-        String name = spec == null ? "담당 비서" : spec.name() + " 비서";
-        String img = spec == null ? "" : spec.imagePath();
+        var profile = secretaryProfiles.presentations(player.getId()).stream()
+                .filter(presentation -> presentation.key().equals(sec.getSecretaryKey())).findFirst().orElseThrow();
+        String name = profile.name() + " 비서";
+        String img = profile.imagePath();
         int bonus = Math.min(12, (int) Math.round(sec.getAffinity() * 0.4));
 
         String advice;

@@ -1155,11 +1155,7 @@ public class GameService {
         long netRent = settlementService.currentRentEstimate(player, allBuildings).net();
         long netWorthTotal = netWorthService.snapshot(player, allBuildings).total();
         var snap = personalCreditService.evaluate(player, allBuildings, loans, netWorthTotal, netRent);
-        String leadSecName = secretaryOperationsService.ownedSecretaries(player).stream()
-                .findFirst()
-                .flatMap(sec -> secretaryCatalog.find(sec.getSecretaryKey()))
-                .map(SecretarySpec::name)
-                .orElse(null);
+        String leadSecName = secretaryOperationsService.leadSecretaryName(player);
         personalCreditService.syncGradeUpgradeNotification(player, snap.grade(), leadSecName, false);
     }
 

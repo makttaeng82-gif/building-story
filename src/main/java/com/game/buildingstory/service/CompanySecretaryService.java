@@ -24,18 +24,15 @@ public class CompanySecretaryService {
     private final OwnedSecretaryRepository secretaryRepository;
     private final CompanyDepartmentRepository departmentRepository;
     private final OwnedBuildingRepository buildingRepository;
-    private final SecretaryCatalog secretaryCatalog;
 
     public CompanySecretaryService(
             OwnedSecretaryRepository secretaryRepository,
             CompanyDepartmentRepository departmentRepository,
-            OwnedBuildingRepository buildingRepository,
-            SecretaryCatalog secretaryCatalog
+            OwnedBuildingRepository buildingRepository
     ) {
         this.secretaryRepository = secretaryRepository;
         this.departmentRepository = departmentRepository;
         this.buildingRepository = buildingRepository;
-        this.secretaryCatalog = secretaryCatalog;
     }
 
     @Transactional
@@ -211,7 +208,6 @@ public class CompanySecretaryService {
 
         List<SecretaryContribution> items = new ArrayList<>();
         chief.ifPresent(secretary -> {
-            String name = secretaryCatalog.find(secretary.getSecretaryKey()).map(SecretarySpec::name).orElse("총괄비서");
             boolean unpaid = secretary.getUnpaidSalaryMonths() > 0;
             String extra = (residenceBonus > 0 ? "사택 +" + residenceBonus + "%" : "")
                     + (residenceBonus > 0 && chiefTrustBonus > 0 ? "·" : "")
@@ -219,14 +215,13 @@ public class CompanySecretaryService {
             String text = unpaid
                     ? "급여 체불 · 전사 효율 -10%"
                     : ("전사 효율 +" + chiefTotal + "%" + (extra.isEmpty() ? "" : " (" + extra + ")"));
-            items.add(new SecretaryContribution("총괄", name, secretary.getCompanyProficiencyLevel(), text, unpaid));
+            items.add(new SecretaryContribution("총괄", secretary.getSecretaryKey(), secretary.getCompanyProficiencyLevel(), text, unpaid));
         });
 
         for (CompanyDepartmentType type : CompanyDepartmentType.values()) {
             if (!departments.contains(type)) continue;
             String key = secretaryKey(type);
             all.stream().filter(s -> key.equals(s.getSecretaryKey())).findFirst().ifPresent(sec -> {
-                String name = secretaryCatalog.find(sec.getSecretaryKey()).map(SecretarySpec::name).orElse("비서");
                 boolean unpaid = sec.getUnpaidSalaryMonths() > 0;
                 int lv = sec.getCompanyProficiencyLevel();
                 int tb = trustBonusPercent(sec);
@@ -238,7 +233,7 @@ public class CompanySecretaryService {
                     case HR_ORGANIZATION -> unpaid ? "체불 · 성장 -15%" : "직원 성장 +" + (lv * 5 + tb) + "%" + trustTag;
                     case STRATEGY_FINANCE -> unpaid ? "체불 · 절세 중단 · 전망 오차 +20%" : "법인세 -" + (lv * 2 + tb) + "% · 오차 -" + (lv * 10 + tb) + "%" + trustTag;
                 };
-                items.add(new SecretaryContribution(type.displayName(), name, lv, text, unpaid));
+                items.add(new SecretaryContribution(type.displayName(), key, lv, text, unpaid));
             });
         }
         return new Overview(unpaidCount, chiefTotal, residenceBonus, residenceActive, items);
@@ -276,7 +271,7 @@ public class CompanySecretaryService {
         return Optional.empty();
     }
 
-    public record SecretaryContribution(String role, String name, int level, String effectText, boolean unpaid) {}
+    public record SecretaryContribution(String role, String key, int level, String effectText, boolean unpaid) {}
 
     public record Overview(
             int unpaidCount,

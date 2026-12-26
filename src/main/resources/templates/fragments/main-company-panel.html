@@ -350,7 +350,7 @@
         </div>
         <div class="company-sec-contrib-grid">
             <span class="company-sec-chip" th:each="item : ${secOverview.items}" th:classappend="${item.unpaid} ? ' is-unpaid'">
-                <b th:text="${item.role} + ' · ' + ${item.name} + ' Lv.' + ${item.level}">역할</b>
+                <b th:text="${item.role} + ' · ' + ${@secretaryDisplay.profile(player, item.key).name()} + ' Lv.' + ${item.level}">역할</b>
                 <em th:text="${item.effectText}">효과</em>
             </span>
         </div>

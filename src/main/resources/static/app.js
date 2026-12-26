@@ -6589,13 +6589,14 @@ if (document.body.classList.contains("view-company")) {
         briefBtn.type = "button";
         briefBtn.dataset.dmCategory = "briefing";
         briefBtn.className = "is-practical is-dm-briefing";
-        briefBtn.textContent = "실시간 현황 브리핑";
-        briefBtn.disabled = dmStreaming;
+        briefBtn.textContent = chat?.onLeave ? "실시간 현황 브리핑 · 휴직 중" : "실시간 현황 브리핑";
+        briefBtn.disabled = dmStreaming || !!chat?.onLeave;
         const workBtn = document.createElement("button");
         workBtn.type = "button";
         workBtn.dataset.dmCategory = "work";
         workBtn.textContent = "업무 수다";
-        workBtn.disabled = dmStreaming;
+        workBtn.disabled = dmStreaming || !!chat?.onLeave;
+        if (chat?.onLeave) briefBtn.dataset.dmLocked = workBtn.dataset.dmLocked = "1";
         const personalBtn = document.createElement("button");
         personalBtn.type = "button";
         personalBtn.dataset.dmCategory = "personal";

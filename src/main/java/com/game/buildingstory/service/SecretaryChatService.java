@@ -98,7 +98,7 @@ public class SecretaryChatService {
         if (joinedKeys.isEmpty()) {
             return Map.of();
         }
-        Map<String, String> names = names(player);
+        Map<String, String> names = profileService.names(player.getId());
         return messageRepository.findLatestBySecretary(player).stream()
                 .filter(message -> joinedKeys.contains(message.getSecretaryKey()))
                 .collect(Collectors.toMap(SecretaryMessage::getSecretaryKey, message -> new Preview(
@@ -113,7 +113,7 @@ public class SecretaryChatService {
             return List.of();
         }
         Map<String, SecretaryBond> bonds = recruitService.bonds(player);
-        Map<String, String> names = names(player);
+        Map<String, String> names = profileService.names(player.getId());
         List<Welcome> welcomes = new ArrayList<>();
         for (int i = 0; i < joined.size(); i++) {
             String key = joined.get(i).getSecretaryKey();
@@ -192,7 +192,7 @@ public class SecretaryChatService {
                 bond.addAffinityExperience(TEXT_EXPERIENCE);
             }
         }
-        String name = name(player, key);
+        String name = profileService.name(player.getId(), key);
         List<Message> added = new ArrayList<>();
         added.add(bubble(true, text.mine(), name, today));
         if (!theirsAlreadyShown) {
@@ -230,7 +230,7 @@ public class SecretaryChatService {
         }
         int after = secretary == null ? bond.getAffinity() : secretary.getAffinity();
         messageRepository.save(SecretaryMessage.gift(player, key, giftKey, reaction));
-        String name = name(player, key);
+        String name = profileService.name(player.getId(), key);
         monthlyRecordRepository.save(new MonthlyRecord(player, RecordType.BUILDING_BUY, "비서 선물", -gift.price(), 0, gift.name(),
                 name + " · 호감도 " + before + (after == before ? "" : " → " + after)));
         monthlyRecordRepository.deleteByPlayerAndElapsedDaysLessThan(
@@ -262,7 +262,7 @@ public class SecretaryChatService {
         secretary.addCompanyTrust(SecretaryCelebrationService.TRUST);
         messageRepository.save(gift == null ? SecretaryMessage.text(player, key, words, reaction)
                 : SecretaryMessage.gift(player, key, giftKey, reaction));
-        String name = name(player, key);
+        String name = profileService.name(player.getId(), key);
         int today = player.getElapsedDays();
         return new Result(true, "", List.of(gift == null ? bubble(true, words, name, today) : giftBubble(gift, today),
                 bubble(false, reaction, name, today)), false, chat(player, key));
@@ -302,7 +302,7 @@ public class SecretaryChatService {
     private Chat chat(Player player, String key) {
         OwnedSecretary secretary = joined(player, key);
         SecretaryBond bond = recruitService.bonds(player).get(key);
-        String name = name(player, key);
+        String name = profileService.name(player.getId(), key);
         List<Message> messages = new ArrayList<>();
         for (SecretaryMessage message : messageRepository.findByPlayerAndSecretaryKeyOrderById(player, key)) {
             if (message.getGiftKey() != null) {
@@ -339,7 +339,8 @@ public class SecretaryChatService {
                 return TalkState.HIDDEN;
             }
             int wait = bond.getGreetingCount() == 0 ? Math.max(0, GREETING_START_DAY - today) : bond.textWaitDays(today);
-            return new TalkState(true, wait == 0, wait, bond.getGreetingCount() == 0 ? "답장하기" : "대화하기", false);
+            String label = bond.getGreetingCount() > 0 ? "대화하기" : wait == 0 ? "답장하기" : "첫 문자 기다리는 중";
+            return new TalkState(true, wait == 0, wait, label, false);
         }
         int size = SecretaryRecruitCatalog.preJoinTexts(bond.getSecretaryKey()).size();
         if (bond.getTextCount() >= size) {
@@ -383,17 +384,6 @@ public class SecretaryChatService {
 
     private OwnedSecretary joined(Player player, String key) {
         return ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, key).orElse(null);
-    }
-
-    private Map<String, String> names(Player player) {
-        return profileService.presentations(player.getId()).stream()
-                .collect(Collectors.toMap(SecretaryProfileService.Presentation::key, SecretaryProfileService.Presentation::name));
-    }
-
-    private String name(Player player, String key) {
-        return profileService.presentations(player.getId()).stream()
-                .filter(profile -> profile.key().equals(key))
-                .findFirst().orElseThrow().name();
     }
 
     private static Message bubble(boolean me, String text, String name, int day) {

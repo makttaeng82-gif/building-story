@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -34,6 +35,15 @@ public class SecretaryProfileService {
                     profile == null ? spec.origin() : profile.getOccupation(),
                     hasPortrait ? "/character-settings/portrait/" + spec.key() : spec.imagePath(), hasPortrait);
         }).toList();
+    }
+
+    /** 비서 키별 이름. 사용자가 바꾼 이름이 있으면 그 이름이다. */
+    public Map<String, String> names(Long playerId) {
+        return presentations(playerId).stream().collect(Collectors.toMap(Presentation::key, Presentation::name));
+    }
+
+    public String name(Long playerId, String key) {
+        return names(playerId).getOrDefault(key, "비서");
     }
 
     @Transactional

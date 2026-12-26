@@ -152,18 +152,7 @@ public class SettlementService {
                         saveRecord(player, RecordType.RENT_INCOME, recordTitle, netRent,
                                 reputationChange, building.getName(), memo);
                     });
-            String leadSecretaryName = secretaryOperationsService.ownedSecretaries(player).stream()
-                    .findFirst()
-                    .map(s -> switch (s.getSecretaryKey()) {
-                        case "secretary-1" -> "설아름";
-                        case "secretary-2" -> "설하은";
-                        case "secretary-3" -> "이다은";
-                        case "secretary-4" -> "한아리";
-                        case "secretary-5" -> "김채린";
-                        case "secretary-6" -> "신수아";
-                        default -> "비서";
-                    })
-                    .orElse(null);
+            String leadSecretaryName = secretaryOperationsService.leadSecretaryName(player);
             String specializedBonusNotice = specializedBusinessService.processMonthlyUniqueEvents(
                     player,
                     portfolio,

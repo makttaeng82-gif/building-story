@@ -33,7 +33,8 @@ public final class EconomyBalanceSimulator {
     private static final long[] DONATION_THRESHOLDS = {
             1_000_000L, 10_000_000L, 100_000_000L, 1_000_000_000L, 10_000_000_000L
     };
-    private static final long[] SECRETARY_REQUEST_COSTS = {0L, 100_000_000L, 50_000_000L, 3_000_000_000L, 12_000_000_000L, 35_450_300_000L};
+    /** 합류까지 주는 디저트 값. 설아름은 3개, 나머지는 5개다. */
+    private static final long[] SECRETARY_JOIN_COSTS = {1_350_000L, 2_250_000L, 2_250_000L, 2_250_000L, 2_250_000L, 2_250_000L};
     private static final int[] SECRETARY_REWARDS = {100, 300, 600, 1_000, 1_500, 2_000};
 
     private final List<BuildingSpec> buildings;
@@ -353,33 +354,19 @@ public final class EconomyBalanceSimulator {
             if (state.hiredSecretaryKeys.containsKey(spec.key()) || !ownsSecretaryTriggerBuilding(state, index)) {
                 continue;
             }
-            long requestCost = SECRETARY_REQUEST_COSTS[index];
-            if (!secretaryConditionMet(state, index) || state.cash < requestCost) {
+            long joinCost = SECRETARY_JOIN_COSTS[index];
+            if (state.cash < joinCost) {
                 continue;
             }
-            state.cash -= requestCost;
+            state.cash -= joinCost;
             state.hiredSecretaryKeys.put(spec.key(), true);
             state.hiredSecretaries.add(new SimSecretary(spec, spec.baseProficiency()));
             state.reputation += SECRETARY_REWARDS[index];
         }
     }
 
-    private boolean secretaryConditionMet(State state, int index) {
-        return switch (index) {
-            case 0 -> state.cash >= 100_000_000L;
-            case 1 -> state.reputation >= 1_275 && state.cash >= 300_000_000L;
-            case 2 -> state.reputation >= 3_600;
-            case 3 -> state.reputation >= 8_250 && state.cash >= 8_000_000_000L;
-            case 4 -> state.reputation >= 12_000 && state.cash >= 30_000_000_000L && state.loans.isEmpty();
-            case 5 -> state.cash >= 90_000_000_000L && ownsBuilding(state, "서울", 4);
-            default -> false;
-        };
-    }
-
     private boolean ownsSecretaryTriggerBuilding(State state, int index) {
-        String city = CITIES.get(index);
-        int slot = index == 0 ? 1 : index == 5 ? 1 : 2;
-        return ownsBuilding(state, city, slot);
+        return ownsBuilding(state, CITIES.get(index), 2);
     }
 
     private void recordUnlocks(State state) {
@@ -588,7 +575,7 @@ public final class EconomyBalanceSimulator {
                     .append("- 플레이어는 매월 최대 한 번 부동산 투자 결정을 한다. 부업과 선물 구매는 제외한다.\n")
                     .append("- 입주·퇴거·수리는 실제 월 2회 판정 확률을 사용하고, 도시지수는 월 변동 범위를 적용한다.\n")
                     .append("- 주식 해금 후 여유 현금의 20~40%를 투자하며 월 수익률은 평균 0.3~0.5%, 표준편차 3.5%로 가정한다.\n")
-                    .append("- 비서는 조건 충족 시 고용하고 고용 시 숙련도 월급을 낸다. 선물·숙련도 성장·특수효과는 제외해 최대 월급은 별도 표로 검토한다.\n")
+                    .append("- 비서는 각 도시 2호 건물을 사면 합류하고 합류 시 숙련도 월급을 낸다. 합류 뒤 선물·숙련도 성장·특수효과는 제외해 최대 월급은 별도 표로 검토한다.\n")
                     .append("- 기업 설립은 평판 37,500, 금융자산 500억원, 현금 100억원, 주식 해금 후 12개월 조건으로 판정한다.\n\n")
                     .append("## 전략 결과\n\n")
                     .append("| 전략 | 기업 설립 중앙값 | 미도달 | 최종 평판 | 최종 금융자산 | 최종 순자산 | 현금부족 월 | 강제매각률 | 매매수익 비중 | 단일건물 최대비중 |\n")

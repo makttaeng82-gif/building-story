@@ -175,7 +175,7 @@ public class SecretaryRecruitService {
         player.addReputation(reputation);
         player.updateTitle(reputationCatalog.currentTier(player.getReputation(), !player.isEmployed()).title());
         monthlyRecordRepository.save(new MonthlyRecord(player, RecordType.BUILDING_BUY, "비서 합류", null, reputation, null,
-                spec.name() + " · " + SecretaryRecruitCatalog.homeCity(key) + " 담당"));
+                secretaryProfileService.name(player.getId(), key) + " · " + SecretaryRecruitCatalog.homeCity(key) + " 담당"));
         monthlyRecordRepository.deleteByPlayerAndElapsedDaysLessThan(
                 player, Math.max(1, player.getElapsedDays() - RECORD_RETENTION_DAYS + 1));
         settleChiefResidence(player, ownedBuildingRepository.findByPlayerOrderById(player));

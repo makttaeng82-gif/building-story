@@ -24,6 +24,7 @@ import java.util.Map;
 @Service
 public class CompanyPhoneService {
 
+    private static final String CHIEF_KEY = "secretary-6";
     private final MoneyText moneyText;
     private final NetWorthService netWorthService;
     private final CompanyServiceIncidentService incidentService;
@@ -408,6 +409,9 @@ public class CompanyPhoneService {
         Map<String, String> nm = in.nameBySecKey() == null ? Map.of() : in.nameBySecKey();
 
         List<OwnedSecretary> hired = in.ownedSecretaries() == null ? List.of() : in.ownedSecretaries();
+        // 휴직 중인 비서는 단체방 구성원으로 남지만 보고나 업무 이야기를 하지 않는다.
+        List<OwnedSecretary> working = hired.stream().filter(secretary -> !secretary.isOnLeave()).toList();
+        boolean chiefJoined = hired.stream().anyMatch(secretary -> CHIEF_KEY.equals(secretary.getSecretaryKey()));
         Map<String, String> roleBySecKey = new java.util.LinkedHashMap<>();
         if (companyOp) {
             roleBySecKey.put("secretary-1", "서비스운영");
@@ -434,10 +438,10 @@ public class CompanyPhoneService {
                 : (memberCount > 0 ? "부동산·투자 단체방 (" + memberCount + ")" : "비서실 단체방");
 
         // 1) 알림함 분류 (부동산 / 주식 / 기업)
-        // 비서가 1명 이상이면 신용등급 상승·특화운영 보너스는 이중 확인을 피하기 위해 1:1 문자로만 안내한다.
-        // 비서가 0명인 경우에만 알림함에 시스템 폴백으로 표시한다.
+        // 근무 중인 비서가 1명 이상이면 신용등급 상승·특화운영 보너스는 이중 확인을 피하기 위해 1:1 문자로만 안내한다.
+        // 근무 중인 비서가 없을 때만 알림함에 시스템 폴백으로 표시한다.
         List<AlertItem> realEstateAlerts = new ArrayList<>();
-        if (memberCount == 0) {
+        if (!companyOp && working.isEmpty()) {
             if (p.getPendingCreditGradeNotice() != null && !p.getPendingCreditGradeNotice().isBlank()) {
                 realEstateAlerts.add(new AlertItem("개인 신용등급", p.getPendingCreditGradeNotice(), "good", "/main?view=city#loan-panel", null, true));
             }
@@ -459,7 +463,7 @@ public class CompanyPhoneService {
                 hired, roleBySecKey, av, nm, company,
                 companyOp ? company.getMarketMonthsProcessed() : 0
         );
-        RealEstateSummary realEstateSummary = buildRealEstateSummary(p, in.allOwnedBuildings(), in.loans(), in.totalMonthlyRent());
+        RealEstateSummary realEstateSummary = buildRealEstateSummary(p, in.allOwnedBuildings(), in.loans(), in.totalMonthlyRent(), chiefJoined);
         CompanySummary companySummary = buildCompanySummary(p, company, companyOp, in.allOwnedBuildings(), hired);
 
         // 2) 기업 빠른 결재함 (추가 SQL 0건!)
@@ -480,7 +484,7 @@ public class CompanyPhoneService {
         // 4) 시점별 단체방 대화 (기업 개방 전: 배치 비서 기반 부동산/주식, 개방 후: 전 비서실)
         List<ChatThread> chatThreads = companyOp
                 ? buildCompanyChatThreads(in.companyCtx(), hqSnap, interview.available(), av, nm, seed)
-                : buildPreCompanyChatThreads(in, hired, av, nm, seed);
+                : buildPreCompanyChatThreads(in, working, av, nm, seed);
 
         long personalNetWorth;
         long stockAssets;
@@ -548,7 +552,10 @@ public class CompanyPhoneService {
         CalendarView calendar = buildCalendarView(p, companyOp, hasStaffPayroll, in.companyCtx(), in.loans(), in.importantScheduleItems());
 
         // 8) 실용 퀵 질문용 실제 수치 브리핑
-        long vacantCount = in.allOwnedBuildings().stream().filter(b -> !b.isOccupied() && !b.isSpecializedBusiness()).count();
+        List<OwnedBuilding> vacantBuildings = in.allOwnedBuildings().stream()
+                .filter(b -> !b.isOccupied() && !b.isSpecializedBusiness() && !isAwaitingChief(b, chiefJoined))
+                .toList();
+        int vacantCount = vacantBuildings.size();
         long repairCount = in.allOwnedBuildings().stream().filter(OwnedBuilding::isRepairRequested).count();
         String urgentReportText = buildUrgentReportText(p, companyOp, in.companyCtx(), hqSnap, approvals, vacantCount, repairCount,
                 realEstateAlerts.size(), stockAlerts.size(), effectiveCredit);
@@ -557,7 +564,7 @@ public class CompanyPhoneService {
 
         // 8) 홈 화면 "오늘" 브리핑 위젯 + 비서 능동 보고 + 닫힌 상태 미니 푸시 프리뷰
         List<ProactiveReportItem> proactiveReports = buildProactiveReports(
-                p, companyOp, in.companyCtx(), hqSnap, in.allOwnedBuildings(), in.loans(), effectiveCredit, hired, roleBySecKey, nm);
+                p, companyOp, in.companyCtx(), hqSnap, in.allOwnedBuildings(), in.loans(), effectiveCredit, working, chiefJoined, roleBySecKey, nm);
         List<HomeBriefingItem> todayBriefings = buildTodayBriefings(
                 companyOp, memberCount, chatTitle, approvals, realEstateAlerts, stockAlerts, interview, p, proactiveReports);
 
@@ -612,7 +619,7 @@ public class CompanyPhoneService {
         String[] nextAction = buildNextActionRecommendation(
                 p, companyOp, in.companyCtx(), hqSnap, approvals, phoneDiagnosis,
                 in.allOwnedBuildings(), in.totalMonthlyRent(), in.stockUnlocked(),
-                vacantCount, repairCount, effectiveCredit);
+                vacantBuildings, repairCount, effectiveCredit);
         String hqSummaryText = buildHqSummaryText(companyOp, company, hqSnap);
         String contextFlagsCsv = buildContextFlagsCsv(p, companyOp, in.companyCtx(), hqSnap, in.allOwnedBuildings(),
                 in.loans(), in.stockUnlocked(), listed, personalNetWorth);
@@ -757,7 +764,7 @@ public class CompanyPhoneService {
             List<OwnedBuilding> allBuildings,
             long totalMonthlyRent,
             boolean stockUnlocked,
-            long vacantCount,
+            List<OwnedBuilding> vacantBuildings,
             long repairCount,
             PersonalCreditService.CreditSnapshot credit
     ) {
@@ -859,11 +866,10 @@ public class CompanyPhoneService {
             String label = first != null ? "[" + city + "] " + first.getName() + " 외 수리 요청 " + repairCount + "건" : "수리 요청 " + repairCount + "건";
             return new String[]{"RE_REPAIR", label, city.isBlank() ? "app:realestate" : "city:" + city};
         }
-        if (vacantCount > 0) {
-            OwnedBuilding first = allBuildings.stream().filter(b -> !b.isOccupied() && !b.isSpecializedBusiness()).findFirst().orElse(null);
-            String city = first != null ? first.getCity() : "";
-            String label = first != null ? "[" + city + "] " + first.getName() + " 외 공실 " + vacantCount + "채" : "공실 " + vacantCount + "채";
-            return new String[]{"RE_VACANCY", label, city.isBlank() ? "app:realestate" : "city:" + city};
+        if (!vacantBuildings.isEmpty()) {
+            OwnedBuilding first = vacantBuildings.getFirst();
+            String city = first.getCity();
+            return new String[]{"RE_VACANCY", "[" + city + "] " + first.getName() + " 외 공실 " + vacantBuildings.size() + "채", "city:" + city};
         }
         if (credit != null && credit.refinancableLoanCount() > 0 && credit.refinancableMonthlySavings() > 0L) {
             return new String[]{
@@ -988,7 +994,8 @@ public class CompanyPhoneService {
             Player player,
             List<OwnedBuilding> buildings,
             List<Loan> loans,
-            long monthlyRent
+            long monthlyRent,
+            boolean chiefJoined
     ) {
         java.util.Set<Long> mortgageBuildingIds = new java.util.HashSet<>();
         if (loans != null) {
@@ -1032,11 +1039,13 @@ public class CompanyPhoneService {
             boolean hasSpecial = building.hasSpecialLeaseOffer(player.getElapsedDays());
             boolean isSpec = building.isSpecializedBusiness();
             boolean isMortgage = building.getId() != null && mortgageBuildingIds.contains(building.getId());
-            if (isSpec || building.isOccupied()) occupied++; else vacant++;
+            boolean awaitingChief = isAwaitingChief(building, chiefJoined);
+            if (isSpec || building.isOccupied()) occupied++; else if (!awaitingChief) vacant++;
             if (hasRepair) repair++;
             if (hasSpecial) specialLease++;
             String status = hasRepair ? "수리 요청"
                     : isSpec ? building.specializedBusiness().getDisplayName()
+                    : awaitingChief ? "사택 예정"
                     : !building.isOccupied() ? "공실"
                     : hasSpecial ? "특별임대 제안" : "임대 중";
             long displayRent = isSpec
@@ -1045,7 +1054,7 @@ public class CompanyPhoneService {
             if (specCountByCity.getOrDefault(building.getCity(), 0L) >= com.game.buildingstory.domain.SpecializedBusinessType.MAX_PER_CITY) {
                 displayRent = OwnedBuilding.roundRent(Math.round(displayRent * (100.0 + com.game.buildingstory.domain.SpecializedBusinessType.CITY_SYNERGY_BONUS_PERCENT) / 100.0));
             }
-            String detail = (isSpec ? "특화수익 " : "월세 ") + moneyText.format(displayRent)
+            String detail = (awaitingChief ? "총괄비서가 합류하면 입주" : (isSpec ? "특화수익 " : "월세 ") + moneyText.format(displayRent))
                     + (isMortgage ? " · 담보" : "")
                     + (hasRepair ? " · 방치 " + building.getRepairNeglectedMonths() + "개월" : "");
             String deepLinkKind = hasRepair ? "REPAIR"
@@ -1481,6 +1490,7 @@ public class CompanyPhoneService {
             List<Loan> loans,
             PersonalCreditService.CreditSnapshot credit,
             List<OwnedSecretary> hired,
+            boolean chiefJoined,
             Map<String, String> roleBySecKey,
             Map<String, String> nm
     ) {
@@ -1555,6 +1565,7 @@ public class CompanyPhoneService {
                                 && (b.getId() == null || !mortgageBuildingIds.contains(b.getId()))
                                 && !b.isProtectedTenant()
                                 && !b.isSecretaryResident()
+                                && !isAwaitingChief(b, chiefJoined)
                                 && !b.hasActiveSpecialLease()
                                 && !b.hasSpecialLeaseOffer(p.getElapsedDays())
                                 && !b.isReconstructionActive())
@@ -1794,6 +1805,12 @@ public class CompanyPhoneService {
         return new ChatMessage(secKey, name, role, avatar, text, time);
     }
 
+    /** 서울 4호는 총괄비서의 사택이다. 합류하기 전에는 비어 있어도 공실이 아니다. */
+    private static boolean isAwaitingChief(OwnedBuilding building, boolean chiefJoined) {
+        return !chiefJoined && "서울".equals(building.getCity()) && Integer.valueOf(4).equals(building.getBuildingSlot())
+                && !building.isOccupied() && !building.isSpecializedBusiness();
+    }
+
     private String secRoleLabel(String secKey, OwnedSecretary owned) {
         if (owned != null && owned.getAssignedCity() != null && !owned.getAssignedCity().isBlank()) {
             return owned.getAssignedCity() + " 담당";
@@ -1841,6 +1858,7 @@ public class CompanyPhoneService {
         Player p = in.player();
         List<OwnedSecretary> assigned = hired.stream()
                 .filter(os -> os.getAssignedCity() != null && !os.getAssignedCity().isBlank())
+                .filter(os -> in.allOwnedBuildings().stream().anyMatch(b -> os.getAssignedCity().equals(b.getCity())))
                 .toList();
 
         // 1) 배치된 도시별 실시간 건물 상태(공실/수리/특별임대) 보고 — 반드시 해당 도시 담당 비서가 보고
@@ -2305,8 +2323,8 @@ public class CompanyPhoneService {
                 b1 ? "첫 건물의 주인이 되셨습니다! 건물주 라이프의 시작이에요 🏢" : "매물 시장에서 첫 건물을 매입해 보세요!", b1));
         list.add(new ShowcaseItem("건물", "멀티 건물주 (3채 보유)", "보유 " + buildings.size() + " / 3채",
                 b3 ? "이제 어엿한 멀티 건물주! 월세 파이프라인이 든든합니다 🎉" : "건물 3채 이상 보유 시 포트폴리오 배지가 열립니다.", b3));
-        list.add(new ShowcaseItem("비서", "첫 전담 비서 영입", "합류 " + hired.size() + "명",
-                sec1 ? "든든한 비서와 함께 단체방이 열렸습니다! 앞으로 잘 부탁드려요 🤝" : "비서를 영입하면 단체방과 자동 관리가 활성화됩니다.", sec1));
+        list.add(new ShowcaseItem("비서", "첫 전담 비서 합류", "합류 " + hired.size() + "명",
+                sec1 ? "든든한 비서와 함께 단체방이 열렸습니다! 앞으로 잘 부탁드려요 🤝" : "비서가 합류하면 단체방과 자동 관리가 활성화됩니다.", sec1));
         list.add(new ShowcaseItem("자산", "총자산 10억 돌파", "현재 " + moneyText.format(totalAsset),
                 a10 ? "10억 자산가 등극! 티타늄 실버 폰 스킨도 해금되었습니다 ✨" : "총자산 10억 달성 시 티타늄 스킨이 해금됩니다.", a10));
         list.add(new ShowcaseItem("주식", "주식시장 개방", stockUnlocked ? "개방 완료" : "준비 중",

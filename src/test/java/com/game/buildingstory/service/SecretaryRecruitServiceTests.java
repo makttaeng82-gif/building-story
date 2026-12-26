@@ -8,6 +8,7 @@ import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.SecretaryTenantEvent;
 import com.game.buildingstory.repo.GameEventRepository;
+import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.OwnedPropertyManagerRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
@@ -19,6 +20,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,6 +41,9 @@ class SecretaryRecruitServiceTests {
     @Autowired private OwnedPropertyManagerRepository managers;
     @Autowired private SecretaryTenantEventRepository oldEvents;
     @Autowired private GameEventRepository gameEvents;
+    @Autowired private CompanyPhoneService phone;
+    @Autowired private SecretaryProfileService profiles;
+    @Autowired private MonthlyRecordRepository records;
 
     private Player player;
 
@@ -347,6 +353,54 @@ class SecretaryRecruitServiceTests {
         recruit.evaluate(player, false);
         assertThat(active()).isEmpty();
         assertThat(recruit.foundingMembers(player, "secretary-2").count()).isEqualTo(2);
+    }
+
+    @Test
+    void phoneDoesNotCallTheChiefsResidenceAVacancyBeforeSheJoins() {
+        own("서울", 4);
+        assertThat(phoneView().realEstateSummary().vacantCount()).isZero();
+        assertThat(phoneView().realEstateSummary().buildings().getFirst().status()).isEqualTo("사택 예정");
+
+        own("서울", 1);
+        assertThat(phoneView().realEstateSummary().vacantCount()).isEqualTo(1);
+    }
+
+    @Test
+    void secretaryOnLeaveOrWithoutABuildingDoesNotReportFromTheCity() {
+        own("청주", 1);
+        OwnedSecretary secretary = recruit.join(player, "secretary-1");
+        assertThat(phoneView().chatThreads()).anyMatch(thread -> thread.topicTag().contains("청주 공실"));
+
+        secretary.recordUnpaidSalary();
+        secretary.recordUnpaidSalary();
+        secretary.takeLeave();
+        assertThat(phoneView().chatThreads()).isEmpty();
+
+        assertThat(operations.leadSecretaryName(player)).isNull();
+
+        recruit.join(player, "secretary-2");
+        assertThat(operations.leadSecretaryName(player)).isEqualTo("설하은");
+        assertThat(phoneView().chatThreads()).isNotEmpty()
+                .noneMatch(thread -> thread.messages().stream().anyMatch(message -> "secretary-1".equals(message.speakerKey())))
+                .noneMatch(thread -> thread.messages().stream().anyMatch(message -> message.text().contains("0채")));
+    }
+
+    @Test
+    void recordsUseTheNameThePlayerChose() {
+        profiles.configure(player.getId(), List.of(new SecretaryProfileService.Change("secretary-1", "김민지", "회사원", null, false)));
+        OwnedSecretary secretary = recruit.join(player, "secretary-1");
+        player.addCash(100_000_000L);
+
+        assertThat(operations.trainSecretary(player.getId(), secretary.getId())).startsWith("김민지 비서");
+        operations.processSalaries(player);
+        assertThat(records.findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(player, 1))
+                .hasSize(3).allMatch(record -> record.getMemo().contains("김민지"));
+    }
+
+    private CompanyPhoneService.PhoneView phoneView() {
+        return phone.buildUniversalPhoneView(new CompanyPhoneService.UniversalInput(
+                player, "city", false, false, buildings.findByPlayerOrderById(player), List.of(), 0L,
+                secretaries.findByPlayerOrderById(player), List.of(), List.of(), null, 0, Map.of(), Map.of()));
     }
 
     private OwnedBuilding own(String city, int slot) {

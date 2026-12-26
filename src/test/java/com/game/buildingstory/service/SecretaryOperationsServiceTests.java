@@ -39,7 +39,8 @@ class SecretaryOperationsServiceTests {
                 mock(BuildingCatalog.class),
                 mock(ReputationCatalog.class),
                 catalog,
-                mock(CompanyCashLedgerService.class)
+                mock(CompanyCashLedgerService.class),
+                mock(SecretaryProfileService.class)
         );
         OwnedSecretary secretary = new OwnedSecretary(new Player("future-secretary-test", "hash"), "secretary-future", 1);
 

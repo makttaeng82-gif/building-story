@@ -2,6 +2,12 @@
  * 패치 후 인게임 첫 진입 시 주요 변경사항을 1회만 안내하는 업데이트 모달.
  * 새 버전 배포 시 CURRENT_PATCH_NOTES.version과 항목만 갱신하면 자동 표시된다.
  */
+// 화면에 이미 떠 있거나 그림을 읽은 뒤 곧 열릴 창. 장면은 열리기 전에도 문서에 있다.
+const PENDING_WINDOWS = [
+    "dialog[open]", "[data-spotlight-tutorial]:not([hidden])", ".event-modal-backdrop:not([hidden])",
+    "[data-building-deal]:not([hidden])", "[data-city-opening]", "[data-stock-opening]",
+    "[data-redevelopment-scene]", "[data-chief-residence-scene]", "[data-founding-story-scene]"
+].join(",");
 const SEEN_VERSION_KEY = "buildingStory.seenPatchVersion";
 
 export const CURRENT_PATCH_NOTES = {
@@ -158,8 +164,7 @@ export function setupPatchNotesModal() {
 
     window.setTimeout(() => {
         // 다른 중요 팝업(공모주 결과, 튜토리얼, 연간 결산 등)이 이미 열려 있으면 겹치지 않게 보류
-        if (document.querySelector("dialog[open]")) return;
-        if (document.querySelector("[data-spotlight-tutorial]:not([hidden])")) return;
+        if (document.querySelector(PENDING_WINDOWS)) return;
         const dialog = createPatchNotesDialog();
         if (!dialog.open) {
             try {

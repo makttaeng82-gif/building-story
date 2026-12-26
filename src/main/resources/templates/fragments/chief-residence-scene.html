@@ -1,0 +1,55 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<body>
+<!-- 서울 4호가 총괄비서 사택이 되는 순간 한 번 뜨는 장면. 움직임이 꺼져 있으면 이 모습 그대로 보인다. -->
+<dialog th:fragment="scene" class="chief-residence-scene" data-chief-residence-scene
+        th:attr="data-event=${chiefResidenceScene.eventId()}" aria-labelledby="chief-residence-title">
+    <img class="chief-residence-photo" data-residence="photo" src="/assets/buildings/seoul-4.jpg" alt="">
+    <div class="chief-residence-veil" data-residence="veil"></div>
+    <div class="chief-residence-copy">
+        <div class="chief-residence-lead">
+            <span class="chief-residence-kicker" data-residence="kicker">서울 4호 · 총괄비서 사택</span>
+            <div class="chief-residence-person" data-residence="person">
+                <img class="chief-residence-portrait"
+                     th:src="${chiefResidenceScene.portraitPath()}"
+                     th:alt="${chiefResidenceScene.secretaryName()} + ' 이미지'">
+                <div>
+                    <strong th:text="${chiefResidenceScene.secretaryName()}">신수아</strong>
+                    <span>총괄비서</span>
+                </div>
+            </div>
+            <h2 id="chief-residence-title" data-residence="title" th:text="${chiefResidenceScene.title()}">이곳을 거점으로 삼을게요</h2>
+            <div class="chief-residence-lines" data-residence="lines">
+                <p th:each="line : ${chiefResidenceScene.lines()}" th:text="${line}">대사</p>
+            </div>
+        </div>
+        <div class="chief-residence-facts" data-residence="facts">
+            <dl>
+                <div>
+                    <dt>월세</dt>
+                    <dd><b>매달 정상 입금</b><small>퇴거 없이 안정적으로 유지됩니다</small></dd>
+                </div>
+                <div>
+                    <dt>수리</dt>
+                    <dd><b>수리 요청 면제</b><small>사택으로 쓰는 동안 수리가 발생하지 않습니다</small></dd>
+                </div>
+                <div>
+                    <dt>기업 설립 후</dt>
+                    <dd><b>총괄 전사 효율 +5%</b><small>기업 운영 시 사택 보너스가 더해집니다</small></dd>
+                </div>
+                <div>
+                    <dt>매각 · 계약</dt>
+                    <dd><b>매각·계약 변경 불가</b><small>사택 거주 중 매각·월세 조정·재건축이 제한됩니다</small></dd>
+                </div>
+            </dl>
+            <div class="chief-residence-actions">
+                <form method="post" th:action="@{/events/{id}/complete(id=${chiefResidenceScene.eventId()})}">
+                    <button class="is-primary" type="submit" data-residence="confirm"
+                            th:text="${chiefResidenceScene.actionLabel()}">사택 입주 확인</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</dialog>
+</body>
+</html>

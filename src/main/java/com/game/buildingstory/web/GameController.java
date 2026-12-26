@@ -1264,19 +1264,24 @@ public class GameController {
     }
 
     @PostMapping("/events/{eventId}/complete")
-    public String completeEvent(@PathVariable long eventId, @RequestParam(defaultValue = "false") boolean travel,
+    public String completeEvent(@PathVariable long eventId,
+                                @RequestParam(defaultValue = "false") boolean travel,
+                                @RequestParam(defaultValue = "false") boolean goStocks,
                                 HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
         boolean returnToCompany = isCompanyScreenEvent(playerId, eventId);
-        String openedCity = travel ? gameService.activeEvent(playerId)
-                .filter(event -> event.getId() == eventId)
-                .map(com.game.buildingstory.service.CityOpeningService::openedCity).orElse(null) : null;
+        var active = gameService.activeEvent(playerId).filter(event -> event.getId() == eventId);
+        String openedCity = travel ? active.map(com.game.buildingstory.service.CityOpeningService::openedCity).orElse(null) : null;
+        boolean openStocks = goStocks && active.map(com.game.buildingstory.service.StockService::isStockOpeningEvent).orElse(false);
         gameService.completeEvent(playerId, eventId);
         if (openedCity != null) {
             return changeCity(openedCity, session, redirectAttributes);
+        }
+        if (openStocks) {
+            return "redirect:/main?view=stocks";
         }
         return returnToCompany ? "redirect:/main?view=company" : "redirect:/main";
     }

@@ -1,0 +1,53 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<body>
+<!-- 주식 투자가 처음 열렸을 때 한 번 뜨는 장면. 움직임은 stock-opening.js가 그리고, 움직임이 꺼져 있으면 이 모습 그대로 보인다. -->
+<dialog th:fragment="scene" class="city-opening stock-opening" data-stock-opening
+        th:attr="data-event=${stockOpening.eventId()}" aria-labelledby="stock-opening-name">
+    <img class="city-opening-photo" data-opening="photo" src="/assets/title/city-seoul.jpg" alt="">
+    <canvas class="city-opening-view" data-opening="view" hidden></canvas>
+    <div class="city-opening-veil"></div>
+    <div class="city-opening-copy">
+        <div class="city-opening-title">
+            <span class="stock-opening-kicker" data-opening="kicker">증권 계좌 개설 완료</span>
+            <h2 id="stock-opening-name" data-opening="name">주식 투자 개방</h2>
+            <p data-opening="line">이제 상장 기업에 투자하고 배당을 받을 수 있습니다</p>
+        </div>
+        <div class="city-opening-facts" data-opening="facts">
+            <dl>
+                <div>
+                    <dt>상장 종목</dt>
+                    <dd>
+                        <b th:text="${stockOpening.industryCount()} + '개 업종 · ' + ${stockOpening.stockCount()} + '개 종목'">5개 업종 · 31개 종목</b>
+                        <small th:text="'거래 수수료 ' + ${stockOpening.feeText()}">거래 수수료 0.3%</small>
+                    </dd>
+                </div>
+                <div>
+                    <dt>시세와 배당</dt>
+                    <dd>
+                        <b>5일마다 갱신 · 분기 배당</b>
+                        <small>기사와 실적이 5일봉에 바로 반영됩니다</small>
+                    </dd>
+                </div>
+                <div>
+                    <dt>첫 거래 방법</dt>
+                    <dd>
+                        <b>증권 예수금 입금 필요</b>
+                        <small>개인 현금을 증권 계좌로 옮겨야 주식을 살 수 있습니다</small>
+                    </dd>
+                </div>
+            </dl>
+            <div class="city-opening-actions">
+                <form method="post" th:action="@{/events/{id}/complete(id=${stockOpening.eventId()})}">
+                    <input type="hidden" name="goStocks" value="true">
+                    <button class="is-primary" type="submit" data-opening="go">주식 화면으로 가기</button>
+                </form>
+                <form method="post" th:action="@{/events/{id}/complete(id=${stockOpening.eventId()})}">
+                    <button type="submit">나중에 보기</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</dialog>
+</body>
+</html>

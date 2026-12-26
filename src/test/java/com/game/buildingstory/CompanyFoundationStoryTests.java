@@ -91,10 +91,16 @@ class CompanyFoundationStoryTests {
         storyService.applySeoul3Grant(afterGrant);
         assertThat(afterGrant.getCash()).isEqualTo(cashBeforeGrant + CompanyFoundationStoryService.SEOUL3_STARTUP_GRANT);
 
-        // 제2막: 서울 4호 보유 + D-90 구간 진입 시 여의도 루머 선택 모달 + 비서 준비 문자 확인
+        // 제2막: 서울 4호 보유 시 총괄비서 사택 입주 장면이 먼저 뜨고, 확인한 뒤 D-90 구간 진입 시 여의도 루머 선택 모달 확인
         buildingRepository.save(new OwnedBuilding(p, "서울", 4, "빌딩", "여의도 대형 오피스복합", 170_000_000_000L, 170_000_000_000L, 1_833_333_300L, 0));
         afterGrant.scheduleCompanyUnlock(afterGrant.getElapsedDays() + 80); // D-80 (D-90~D-31 구간)
         playerRepository.save(afterGrant);
+
+        mockMvc.perform(get("/main").param("view", "city").session(session))
+                .andExpect(status().isOk());
+        GameEvent residence = eventFlowService.activeEvent(afterGrant).orElseThrow();
+        assertThat(residence.getEffectKey()).isEqualTo(com.game.buildingstory.service.SecretaryRecruitService.CHIEF_RESIDENCE_EFFECT);
+        eventFlowService.completeEvent(afterGrant.getId(), residence.getId());
 
         String htmlD80 = mockMvc.perform(get("/main").param("view", "city").session(session))
                 .andExpect(status().isOk())

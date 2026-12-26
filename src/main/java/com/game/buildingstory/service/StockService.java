@@ -51,7 +51,7 @@ public class StockService {
      *
      * 예수금은 원 단위지만 개인 현금과 분리한다. 주문은 예수금 안에서만 체결된다.
      */
-    private static final String STOCK_UNLOCK_EFFECT = "NONE";
+    public static final String STOCK_UNLOCK_EFFECT = "STOCK_OPEN";
     private static final String STOCK_UNLOCK_IMAGE = "AI 주식 이미지";
     private static final int UPDATE_INTERVAL_DAYS = 5;
     private static final int DEFAULT_CHART_CANDLE_COUNT = 73;
@@ -180,6 +180,12 @@ public class StockService {
         if (player.getReputation() >= STOCK_UNLOCK_REPUTATION && netWorth(player) >= STOCK_UNLOCK_NET_WORTH) {
             player.scheduleStockUnlock(player.getElapsedDays() + 2);
         }
+    }
+
+    /** 주식 개방 장면 이벤트인지 판별한다. 개편 전 세이브에 남아 있던 stock_unlock_* 이벤트도 포함한다. */
+    public static boolean isStockOpeningEvent(GameEvent event) {
+        return event != null && (STOCK_UNLOCK_EFFECT.equals(event.getEffectKey())
+                || (event.getEventKey() != null && event.getEventKey().startsWith("stock_unlock_")));
     }
 
     public boolean activateUnlockNoticeIfDue(Player player) {

@@ -35,3 +35,12 @@ html:has(.city-opening[open]) { overflow: hidden; }
     .city-opening .city-opening-title h2 { font-size: clamp(48px, 20vh, 96px); }
     .city-opening .city-opening-facts dl > div { padding: 7px 0; }
 }
+.stock-opening { overflow-y: auto; }
+.stock-opening .stock-opening-kicker { display: inline-block; margin-bottom: 14px; padding: 5px 12px; border: 1px solid rgb(226 189 109 / .48); border-radius: 999px; background: rgb(11 16 26 / .62); color: #f0d79a; font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+.stock-opening .city-opening-title h2 { font-size: clamp(38px, 6vw, 88px); line-height: 1.08; white-space: normal; word-break: keep-all; }
+.stock-opening .city-opening-title p { word-break: keep-all; }
+@media (max-width: 480px) {
+    .stock-opening .city-opening-title h2 { font-size: 36px; }
+    .stock-opening .city-opening-title p { font-size: 16px; }
+    .stock-opening .city-opening-actions { flex-direction: column; }
+}

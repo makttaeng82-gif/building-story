@@ -28,7 +28,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:secretary-recruit-tests;DB_CLOSE_DELAY=-1")
 @Transactional
 class SecretaryRecruitServiceTests {
     @Autowired private SecretaryRecruitService recruit;

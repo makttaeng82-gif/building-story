@@ -2122,6 +2122,8 @@ function hasPausingOverlay() {
         || !!document.querySelector("[data-phone-gift-drawer]:not([hidden])")
         || !!document.querySelector('[data-phone-dm-streaming="1"]')
         || !!document.querySelector("[data-city-opening]")
+        || !!document.querySelector("[data-stock-opening]")
+        || !!document.querySelector("[data-chief-residence-scene]")
         || !!document.querySelector("[data-company-listing-scene]")
         || !!document.querySelector("[data-main-report][open]")
         || !!document.querySelector("[data-shortcut-dialog][open]")
@@ -2158,7 +2160,7 @@ function hasPausingOverlay() {
 /** 배경음악과 현장 소리를 낮추는 전체 화면 연출 장면이 열려 있는지 판정한다. 일반 대화창·직장 업무는 포함하지 않는다. */
 function hasFullscreenScene() {
     return !!document.querySelector(
-        "[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene], [data-city-opening], [data-company-listing-scene], [data-company-promotion-dialog][open]"
+        "[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene], [data-city-opening], [data-stock-opening], [data-chief-residence-scene], [data-company-listing-scene], [data-company-promotion-dialog][open]"
     );
 }
 
@@ -2454,6 +2456,22 @@ if (document.querySelector("[data-city-opening]")) {
     buildingDealShown.then(() => import("./city-opening.js?v=2")).then(({ showCityOpening }) => showCityOpening({ playSfx, syncGamePauseState })).catch(() => {
         // 연출을 불러오지 못해도 고를 수 있게 멈춘 모습 그대로 연다.
         const dialog = document.querySelector("[data-city-opening]");
+        dialog.addEventListener("close", () => dialog.showModal());
+        if (!dialog.open) dialog.showModal();
+        syncGamePauseState();
+    });
+}
+if (document.querySelector("[data-stock-opening]")) {
+    buildingDealShown.then(() => import("./stock-opening.js?v=1")).then(({ showStockOpening }) => showStockOpening({ playSfx, syncGamePauseState })).catch(() => {
+        const dialog = document.querySelector("[data-stock-opening]");
+        dialog.addEventListener("close", () => dialog.showModal());
+        if (!dialog.open) dialog.showModal();
+        syncGamePauseState();
+    });
+}
+if (document.querySelector("[data-chief-residence-scene]")) {
+    buildingDealShown.then(() => import("./chief-residence-scene.js?v=1")).then(({ showChiefResidenceScene }) => showChiefResidenceScene({ playSfx, syncGamePauseState })).catch(() => {
+        const dialog = document.querySelector("[data-chief-residence-scene]");
         dialog.addEventListener("close", () => dialog.showModal());
         if (!dialog.open) dialog.showModal();
         syncGamePauseState();
@@ -5322,7 +5340,8 @@ if (document.body.classList.contains("view-company")) {
     // 합류·이벤트 창이 떠 있으면 창을 가리지 않게 접어 두고, 창을 닫은 다음 화면에서 다시 연다.
     try {
         if (window.sessionStorage.getItem(SESSION_PHONE_OPEN) === "1"
-                && !document.querySelector(".event-modal-backdrop:not([hidden])")) {
+                && !document.querySelector(".event-modal-backdrop:not([hidden])")
+                && !hasFullscreenScene()) {
             const savedApp = window.sessionStorage.getItem(SESSION_PHONE_APP) || "home";
             openPhone(savedApp, "", true);
         }

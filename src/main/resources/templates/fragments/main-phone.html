@@ -212,6 +212,11 @@
                                    th:attr="data-line-key=${line.key},data-line-text=${line.text}"></i>
                             </div>
                         </div>
+                        <!--/* 회사가 없거나 축하할 일이 없으면 마크업이 나가지 않는다. */-->
+                        <div hidden data-phone-celebrations th:if="${phoneCelebrations != null && !#maps.isEmpty(phoneCelebrations)}">
+                            <i th:each="e : ${phoneCelebrations}"
+                               th:attr="data-c-key=${e.key},data-c-id=${e.value.id},data-c-title=${e.value.title},data-c-days=${e.value.daysLeft}"></i>
+                        </div>
                         <div hidden data-phone-proactive-reports>
                             <i th:each="rep : ${gamePhone.proactiveReports}"
                                th:attr="data-rep-key=${rep.key},data-rep-sec-key=${rep.secretaryKey},data-rep-sec-name=${rep.secretaryName},data-rep-role=${rep.role},data-rep-msg=${rep.message},data-rep-act-label=${rep.actionLabel},data-rep-act-kind=${rep.actionKind},data-rep-act-target=${rep.actionTarget},data-rep-city=${rep.city}"></i>

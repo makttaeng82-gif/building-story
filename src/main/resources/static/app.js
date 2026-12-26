@@ -6,7 +6,7 @@ import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v6";
-import { setupHelpModal } from "./help-modal.js?v=premium-v17";
+import { setupHelpModal } from "./help-modal.js?v=premium-v18";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v6";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=16";
 import { showRentDay } from "./rent-day.js?v=3";
@@ -5074,6 +5074,7 @@ if (document.body.classList.contains("view-company")) {
     const STORAGE_WALLPAPER = `buildingStory.phoneWallpaper.${phonePlayerId}`;
     const STORAGE_DND = `buildingStory.phoneDnd.${phonePlayerId}`;
     const STORAGE_WELCOME_SEEN = `buildingStory.phoneWelcomeSeen.${phonePlayerId}`;
+    const STORAGE_CELEBRATION_SEEN = `buildingStory.phoneCelebrationSeen.${phonePlayerId}`;
     const STORAGE_LAST_PUSH = `buildingStory.phoneLastPush.${phonePlayerId}`;
     const STORAGE_NOTIFY_READ = `buildingStory.phoneNotifyRead.${phonePlayerId}`;
     const STORAGE_NOTIFY_DELETED = `buildingStory.phoneNotifyDeleted.${phonePlayerId}`;
@@ -5493,6 +5494,40 @@ if (document.body.classList.contains("view-company")) {
             phonePreviewMap[key] = { text, day: Number(el.dataset.previewDay) || 0 };
         }
     });
+    const phoneCelebrationMap = {};
+    phoneShell.querySelectorAll("[data-phone-celebrations] [data-c-key]").forEach((el) => {
+        const key = el.dataset.cKey || "";
+        const id = el.dataset.cId || "";
+        const title = el.dataset.cTitle || "";
+        const daysLeft = Number(el.dataset.cDays) || 0;
+        if (key && id && title) {
+            phoneCelebrationMap[key] = { id, title, daysLeft };
+        }
+    });
+    const readSeenCelebrations = () => {
+        try {
+            const raw = JSON.parse(window.localStorage.getItem(STORAGE_CELEBRATION_SEEN) || "[]");
+            return new Set(Array.isArray(raw) ? raw.filter((v) => typeof v === "string") : []);
+        } catch { return new Set(); }
+    };
+    const isCelebrationUnread = (key) => {
+        const c = phoneCelebrationMap[key];
+        return !!c && !readSeenCelebrations().has(`${key}:${c.id}`);
+    };
+    const markCelebrationSeen = (key) => {
+        const c = phoneCelebrationMap[key];
+        if (!c) return false;
+        const token = `${key}:${c.id}`;
+        const seen = readSeenCelebrations();
+        if (seen.has(token)) return false;
+        seen.add(token);
+        try { window.localStorage.setItem(STORAGE_CELEBRATION_SEEN, JSON.stringify([...seen].slice(-48))); } catch {}
+        return true;
+    };
+    const unreadCelebrationCount = () => Object.keys(phoneCelebrationMap)
+        .reduce((sum, key) => sum + (isCelebrationUnread(key) ? 1 : 0), 0);
+    const formatCelebrationTag = (c) => (c.daysLeft <= 1 ? `${c.title} · 오늘까지` : `${c.title} · ${c.daysLeft}일 남음`);
+
     const phoneWelcomesList = [...phoneShell.querySelectorAll("[data-phone-welcomes] > [data-welcome-key]")]
         .map((el) => ({
             key: el.dataset.welcomeKey || "",
@@ -6356,6 +6391,7 @@ if (document.body.classList.contains("view-company")) {
     let dmStreaming = false;
     let dmLoadSeq = 0;
     let selectedGiftKey = null;
+    let giftDrawerMode = "gift";
     const dmChatCache = {};
     const setDmQuickDisabled = (disabled) => {
         dmQuick.querySelectorAll("button").forEach((btn) => {
@@ -6377,6 +6413,8 @@ if (document.body.classList.contains("view-company")) {
         if (giftDrawer.hidden) return;
         giftDrawer.hidden = true;
         selectedGiftKey = null;
+        giftDrawerMode = "gift";
+        giftOptionsEl.classList.remove("is-birthday-grid");
         syncGamePauseState();
     };
     closeGiftDrawerFn = closeGiftDrawer;
@@ -6419,7 +6457,7 @@ if (document.body.classList.contains("view-company")) {
     const totalDmUnreadCount = () => {
         const localUnread = Object.values(readDmUnread()).reduce((sum, n) => sum + (Number(n) > 0 ? Number(n) : 0), 0);
         const contactUnread = phoneContactsList.reduce((sum, c) => sum + (c.unread ? 1 : 0), 0);
-        return localUnread + contactUnread;
+        return localUnread + contactUnread + unreadCelebrationCount();
     };
     let syncPhoneBadgesFn = () => {};
     const incrementDmUnread = (secKey) => {
@@ -6440,6 +6478,9 @@ if (document.body.classList.contains("view-company")) {
         }
         if (phoneContactMap[secKey]?.unread) {
             phoneContactMap[secKey].unread = false;
+            changed = true;
+        }
+        if (markCelebrationSeen(secKey)) {
             changed = true;
         }
         if (changed) syncPhoneBadgesFn();
@@ -6564,9 +6605,30 @@ if (document.body.classList.contains("view-company")) {
         if (chat?.gift?.visible && chat.affinity < 30) {
             dmQuick.classList.add("is-3col");
             dmQuick.append(buildGiftButton(chat.gift));
+        } else if (chat?.celebration) {
+            const celBtn = document.createElement("button");
+            celBtn.type = "button";
+            celBtn.className = "is-gift-btn";
+            const hasGifts = Array.isArray(chat.celebration.gifts) && chat.celebration.gifts.length > 0;
+            celBtn.dataset.dmAction = hasGifts ? "celebrate-gift" : "celebrate-send";
+            celBtn.textContent = hasGifts ? "생일 선물" : "축하 전하기";
+            celBtn.disabled = dmStreaming;
+            dmQuick.classList.add("is-3col");
+            dmQuick.append(celBtn);
         }
     };
     const updateGiftSendButton = (options) => {
+        if (giftDrawerMode === "birthday") {
+            const picked = (options || []).find((o) => o.key === selectedGiftKey);
+            if (!picked) {
+                giftSendBtn.disabled = true;
+                giftSendBtn.textContent = "선물을 골라 주세요";
+                return;
+            }
+            giftSendBtn.disabled = dmStreaming;
+            giftSendBtn.textContent = `${picked.name} 보내기`;
+            return;
+        }
         const picked = (options || []).find((o) => o.key === selectedGiftKey && o.affordable);
         if (!picked) {
             giftSendBtn.disabled = true;
@@ -6583,6 +6645,9 @@ if (document.body.classList.contains("view-company")) {
         const chat = dmChatCache[key];
         if (!key || !chat?.gift?.visible || !chat.gift.available || dmStreaming) return;
         hideDmNotice();
+        giftDrawerMode = "gift";
+        giftDrawerTitle.textContent = "선물 고르기";
+        giftOptionsEl.classList.remove("is-birthday-grid");
         const options = Array.isArray(chat.gift.options) ? chat.gift.options : [];
         selectedGiftKey = options.find((o) => o.affordable)?.key || null;
         giftOptionsEl.replaceChildren();
@@ -6638,6 +6703,47 @@ if (document.body.classList.contains("view-company")) {
         syncGamePauseState();
         safeTick();
     };
+    const openBirthdayGiftDrawer = () => {
+        const key = dmState.key;
+        const chat = dmChatCache[key];
+        const gifts = Array.isArray(chat?.celebration?.gifts) ? chat.celebration.gifts : [];
+        if (!key || gifts.length === 0 || dmStreaming) return;
+        hideDmNotice();
+        giftDrawerMode = "birthday";
+        giftDrawerTitle.textContent = "생일 선물 고르기";
+        giftOptionsEl.classList.add("is-birthday-grid");
+        selectedGiftKey = null;
+        giftOptionsEl.replaceChildren();
+        gifts.forEach((opt) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "phone-gift-option is-birthday-option";
+            btn.dataset.giftOptionKey = opt.key;
+            if (opt.image) {
+                const img = document.createElement("img");
+                img.src = opt.image;
+                img.alt = opt.name;
+                img.addEventListener("error", () => { img.hidden = true; });
+                btn.append(img);
+            }
+            const nameEl = document.createElement("strong");
+            nameEl.textContent = opt.name;
+            btn.append(nameEl);
+            btn.addEventListener("click", () => {
+                selectedGiftKey = opt.key;
+                giftOptionsEl.querySelectorAll(".phone-gift-option").forEach((el) => {
+                    el.classList.toggle("is-selected", el.dataset.giftOptionKey === selectedGiftKey);
+                });
+                updateGiftSendButton(gifts);
+                safeTick();
+            });
+            giftOptionsEl.append(btn);
+        });
+        updateGiftSendButton(gifts);
+        giftDrawer.hidden = false;
+        syncGamePauseState();
+        safeTick();
+    };
     const updateContactPreviewFromChat = (key, chat) => {
         if (!chat) return;
         const msgs = Array.isArray(chat.messages) ? chat.messages : [];
@@ -6656,6 +6762,19 @@ if (document.body.classList.contains("view-company")) {
         if (contact && chat.met && chat.affinity >= 5 && !chat.joined) {
             contact.status = "합류를 제안할 수 있음";
         }
+        if (chat.celebration) {
+            phoneCelebrationMap[key] = {
+                id: chat.celebration.id,
+                title: chat.celebration.title,
+                daysLeft: Number(chat.celebration.daysLeft) || 1
+            };
+            if (dmState.key === key && !dmPane.hidden) {
+                markCelebrationSeen(key);
+            }
+        } else if (phoneCelebrationMap[key]) {
+            delete phoneCelebrationMap[key];
+        }
+        syncPhoneBadgesFn();
     };
     const renderDmHistory = (key, chat = dmChatCache[key] || null) => {
         clearDmUnread(key);
@@ -6755,13 +6874,17 @@ if (document.body.classList.contains("view-company")) {
     const sendServerDmAction = async (kind, giftKey = "") => {
         const key = dmState.key;
         if (!key || dmStreaming) return;
+        const celebrationId = kind === "celebrate" ? (dmChatCache[key]?.celebration?.id || "") : "";
+        if (kind === "celebrate" && !celebrationId) return;
         hideDmNotice();
         closeGiftDrawer();
         setDmStreaming(true);
         const person = getChatPerson(key);
         const url = kind === "gift"
             ? `/secretaries/${encodeURIComponent(key)}/chat/gift`
-            : `/secretaries/${encodeURIComponent(key)}/chat/talk`;
+            : (kind === "celebrate"
+                ? `/secretaries/${encodeURIComponent(key)}/chat/celebrate`
+                : `/secretaries/${encodeURIComponent(key)}/chat/talk`);
         const init = {
             method: "POST",
             credentials: "same-origin"
@@ -6769,6 +6892,11 @@ if (document.body.classList.contains("view-company")) {
         if (kind === "gift") {
             init.headers = { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" };
             init.body = new URLSearchParams({ giftKey }).toString();
+        } else if (kind === "celebrate") {
+            const params = new URLSearchParams({ occasion: celebrationId });
+            if (giftKey) params.set("giftKey", giftKey);
+            init.headers = { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" };
+            init.body = params.toString();
         }
         try {
             const res = await fetch(url, init);
@@ -6843,7 +6971,7 @@ if (document.body.classList.contains("view-company")) {
     };
     giftSendBtn.addEventListener("click", () => {
         if (!selectedGiftKey || dmStreaming) return;
-        sendServerDmAction("gift", selectedGiftKey);
+        sendServerDmAction(giftDrawerMode === "birthday" ? "celebrate" : "gift", selectedGiftKey);
     });
     const sendDmExchange = (category) => {
         if (!dmState.key || dmStreaming) return;
@@ -7008,7 +7136,14 @@ if (document.body.classList.contains("view-company")) {
                 preview = localPreview;
             }
             const rowEl = inboxRow(key, info.name || key, info.role || "비서", preview, info.avatar, false);
-            const unreadCnt = Number(readDmUnread()[key]) || 0;
+            const cel = phoneCelebrationMap[key];
+            if (cel) {
+                const tag = document.createElement("span");
+                tag.className = "phone-chat-celebration-tag";
+                tag.textContent = formatCelebrationTag(cel);
+                rowEl.querySelector(".phone-chat-inbox-top")?.append(tag);
+            }
+            const unreadCnt = (Number(readDmUnread()[key]) || 0) + (isCelebrationUnread(key) ? 1 : 0);
             if (unreadCnt > 0) {
                 const badge = document.createElement("em");
                 badge.className = "phone-chat-unread-badge";
@@ -7171,6 +7306,8 @@ if (document.body.classList.contains("view-company")) {
             if (actionBtn.disabled) return;
             if (actionBtn.dataset.dmAction === "talk") sendServerDmAction("talk");
             else if (actionBtn.dataset.dmAction === "gift") openGiftDrawer();
+            else if (actionBtn.dataset.dmAction === "celebrate-gift") openBirthdayGiftDrawer();
+            else if (actionBtn.dataset.dmAction === "celebrate-send") sendServerDmAction("celebrate");
             return;
         }
         const btn = event.target.closest("[data-dm-category]");

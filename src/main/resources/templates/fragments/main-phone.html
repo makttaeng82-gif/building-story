@@ -180,8 +180,8 @@
                     <div class="company-phone-chat-scroll" data-phone-chat-scroll>
                         <div class="company-phone-welcome-area" data-phone-welcome-area></div>
                         <div class="company-phone-empty" th:if="${gamePhone.memberCount == 0}">
-                            <strong>아직 초대된 비서가 없습니다</strong>
-                            <p>상점 · 비서실에서 첫 비서를 고용하면 부동산·투자 단체방이 열리고 실시간 브리핑과 대화를 나눌 수 있습니다.</p>
+                            <strong>아직 합류한 비서가 없습니다</strong>
+                            <p>각 도시의 2호 건물에서 비서를 만나 호감도 5에 도달하면 단체방이 열립니다.</p>
                         </div>
                         <div class="company-phone-thread"
                              th:each="thread, stat : ${gamePhone.chatThreads}"
@@ -195,6 +195,10 @@
                         <div hidden data-phone-sec-roster>
                             <i th:each="entry : ${gamePhone.secretaryNames}"
                                th:attr="data-sec-key=${entry.key},data-sec-name=${entry.value},data-sec-avatar=${gamePhone.secretaryAvatars[entry.key]},data-sec-role=${gamePhone.secretaryRoles[entry.key]}"></i>
+                        </div>
+                        <div hidden data-phone-contacts th:if="${phoneContacts != null}">
+                            <i th:each="c : ${phoneContacts}"
+                               th:attr="data-contact-key=${c.key},data-contact-name=${c.name},data-contact-avatar=${c.avatar},data-contact-status=${c.status},data-contact-preview=${c.preview},data-contact-unread=${c.unread}"></i>
                         </div>
                         <div hidden data-phone-proactive-reports>
                             <i th:each="rep : ${gamePhone.proactiveReports}"

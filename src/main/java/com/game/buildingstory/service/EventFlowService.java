@@ -128,6 +128,7 @@ public class EventFlowService {
         player.resume();
     }
 
+    /** 퇴사를 묻는 장면을 연다. 장면이 바로 열리므로 따로 알릴 말은 없고, 열 수 없을 때만 까닭을 돌려준다. */
     public String resign(long playerId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         if (!player.isEmployed()) {
@@ -141,7 +142,7 @@ public class EventFlowService {
                 .isPresent();
         if (alreadyPending) {
             player.pause();
-            return "퇴사 여부를 선택하세요.";
+            return "";
         }
         // 오늘 이미 취소한 기록이 남아 있으면 같은 이름의 창을 다시 만들 수 없으므로 먼저 지운다.
         String eventKey = "resign_confirm_" + player.getId() + "_" + player.getElapsedDays();
@@ -158,7 +159,7 @@ public class EventFlowService {
                 "퇴사하고 전업 건물주 되기"
         ));
         player.pause();
-        return "퇴사 여부를 선택하세요.";
+        return "";
     }
 
     public String processAutoResignation(Player player) {
@@ -180,7 +181,7 @@ public class EventFlowService {
                 "퇴사하고 전업 건물주 되기"
         ));
         player.pause();
-        return "6개월 근속 달성! 퇴사 여부를 선택해 주세요.";
+        return "6개월 근속 달성!";
     }
 
     private void applyEventEffect(Player player, GameEvent event) {

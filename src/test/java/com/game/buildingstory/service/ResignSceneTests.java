@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -89,7 +90,9 @@ class ResignSceneTests {
     @Test
     void playerCanOpenTheResignSceneAgainOnTheSameDayAfterCancelling() throws Exception {
         for (int i = 0; i < 3; i++) {
-            mockMvc.perform(post("/resign").session(sessionFor(player))).andExpect(status().is3xxRedirection());
+            mockMvc.perform(post("/resign").session(sessionFor(player)))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(flash().attribute("notice", ""));
             GameEvent confirm = events.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).orElseThrow();
             assertThat(confirm.getEffectKey()).isEqualTo(EventFlowService.RESIGN_CONFIRM_EFFECT);
             mockMvc.perform(post("/events/" + confirm.getId() + "/cancel").session(sessionFor(player)))

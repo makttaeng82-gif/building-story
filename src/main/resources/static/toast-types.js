@@ -45,7 +45,7 @@ const GROUPS = [
     ]],
     ["비서 · 직장", [
         ["secretary-training", "교육 · 숙련도", /실무\s*교육|숙련도/],
-        ["secretary-management", "비서 · 관리직원 배치와 고용", /비서|관리직원/],
+        ["secretary-management", "비서 · 관리직원 소식", /비서|관리직원/],
         ["employment", "취업 · 퇴사 · 승급", /취업|퇴사|퇴직|사직|승급/]
     ]],
     ["게임 안내", [

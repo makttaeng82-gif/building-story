@@ -4,15 +4,15 @@ import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { refreshStockPrices } from "./stock-price-refresh.js?v=5";
 import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
-import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v1";
+import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v6";
-import { setupHelpModal } from "./help-modal.js?v=premium-v18";
+import { setupHelpModal } from "./help-modal.js?v=premium-v19";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v6";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=16";
 import { showRentDay } from "./rent-day.js?v=3";
 import { showOccupancyChanges } from "./building-lights.js?v=1";
 import { showCityLights } from "./city-lights.js?v=1";
-import { setupScreenPet } from "./screen-pet.js?v=19";
+import { setupScreenPet } from "./screen-pet.js?v=20";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v5";
@@ -21,7 +21,7 @@ import { setupCompanyPromotion } from "./company-promotion.js?v=4";
 import { setupCompanyFold } from "./company-fold.js?v=1";
 import { setupJobWork } from "./job-work.js?v=2";
 import { keepFirstProductChoice, setupLaunchScene } from "./company-launch-scene.js?v=1";
-import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=4";
+import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=5";
 
 /*
  * app.js는 서버가 렌더링한 HTML 위에 상호작용을 붙이는 파일이다.

@@ -187,7 +187,7 @@ export async function openBuildingDeal(element, { playSfx }) {
         ? document.querySelector(`.building-slot[data-building-id="${element.dataset.buildingId}"] .building-image`)
         : null;
     const playSound = (cue) => playSfx(...SOUNDS[cue === "result" ? (deal.gain ? "gain" : "loss") : cue]);
-    return playDealScene(deal, { playSound, slot, onOpen: () => { element.hidden = true; } });
+    return playDealScene(deal, { playSound, slot, onOpen: () => { element.hidden = true; }, tooLate: () => getComputedStyle(element).visibility === "hidden" });
 }
 
 const markup = (seal) => `
@@ -254,16 +254,17 @@ function buildDialog(deal) {
 /**
  * deal: { kind: "buy"|"sell"|"paid"|"business"|"build"|"open", image, lights, before, name, paper, sign, seal, kicker, line, figures: [{label, text, tone}] }
  * slot: 장면이 끝날 때 사진이 들어갈 도시 화면의 건물 사진(구매와 개업)
+ * tooLate: 준비가 끝났을 때 이미 화면이 드러났으면 true. 뒤늦게 덮지 않는다.
  * at: 견본 확인용. 숫자를 주면 그 시각에 멈춘 화면만 그린다.
  */
-export async function playDealScene(deal, { playSound = () => {}, slot = null, onOpen = () => {}, at = null } = {}) {
+export async function playDealScene(deal, { playSound = () => {}, slot = null, onOpen = () => {}, tooLate = () => false, at = null } = {}) {
     const still = reducedMotion();
     const images = await Promise.race([
         Promise.all([deal.image, deal.lights, deal.before || deal.image,
             ...(TIMELINE[deal.kind].desk ? ["desk", "paper", "keys", "stamp"] : []).map((name) => `${PROPS}/${name}.webp`)].map(loadImage)),
         new Promise((resolve) => window.setTimeout(resolve, LOAD_LIMIT_MS))
     ]);
-    if (!images) return false;
+    if (!images || tooLate()) return false;
     const [photo, map, before] = images;
     const dialog = buildDialog(deal);
     const part = (name) => dialog.querySelector(`[data-deal-${name}]`);

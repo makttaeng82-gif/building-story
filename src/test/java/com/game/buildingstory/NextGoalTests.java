@@ -105,6 +105,17 @@ class NextGoalTests {
     }
 
     @Test
+    void aFullCitySaysOneBuildingMustBeSoldFirst() {
+        player.setReputationForTest(700);
+        ReflectionTestUtils.setField(player, "employed", false);
+        for (int count = 0; count < 7; count++) own("세종", 1);
+        assertThat(goal().detail()).contains("사면 이 도시를 맡을 비서를 만납니다");
+        own("세종", 1);
+        assertThat(goal().title()).isEqualTo("세종 2호 구매하기");
+        assertThat(goal().detail()).contains("한 채를 팔아야 살 수 있습니다");
+    }
+
+    @Test
     void seoulLeadsToTheGrantTheProposalAndTheFoundingConditions() {
         ReflectionTestUtils.setField(player, "employed", false);
         player.setReputationForTest(31_500);

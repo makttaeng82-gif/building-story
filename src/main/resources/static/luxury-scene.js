@@ -5,6 +5,7 @@ import { isSceneEnabled, reducedMotion, sceneMoney } from "./scene-kit.js?v=1";
  *
  * 산 물건은 서버가 그려 준다. 여기서는 방금 산 물건 하나만 조명이 켜지며 나타나게 한다.
  * 구매하면 화면을 새로 받으므로 누를 때 무엇을 샀는지 맡겨 두고, 새 화면에 그 물건이 있을 때만 보여 준다.
+ * 이벤트 창이 가리고 있으면 맡겨 둔 채로 두어, 창을 닫고 다시 받은 화면에서 보여 준다.
  */
 const STORE_KEY = "buildingStory.luxuryBought";
 const SHOW_MS = 3700;
@@ -29,7 +30,7 @@ function takeBought() {
     }
 }
 
-export function setupLuxuryScene() {
+export function setupLuxuryScene({ covered = false } = {}) {
     const scene = document.querySelector("[data-luxury-scene]");
     if (!scene) return;
     document.querySelectorAll("[data-luxury-buy]").forEach((form) => {
@@ -41,6 +42,7 @@ export function setupLuxuryScene() {
             } catch {}
         });
     });
+    if (covered) return;
     const bought = takeBought();
     const item = bought && scene.querySelector(`.luxury-item[data-key="${CSS.escape(bought)}"]`);
     if (item) void showArrival(scene, item).catch(() => {});

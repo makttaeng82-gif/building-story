@@ -191,7 +191,7 @@ public class CompanyDepartmentActionService {
                 .filter(s -> s.departmentType() == spec.departmentType())
                 .anyMatch(s -> monthExecutedKeys.contains(monthPrefix + s.key()));
         if (deptAlreadyExecuted) {
-            return new ActionResult(false, spec.departmentType().displayName() + "은(는) 이번 달 고유 업무를 이미 완료했습니다. (부서당 월 1회)");
+            return new ActionResult(false, NpcCompanyListingService.withJosa(spec.departmentType().displayName(), "은", "는") + " 이번 달 고유 업무를 이미 완료했습니다. (부서당 월 1회)");
         }
         if (!hasEffectiveGain(company, spec)) {
             return new ActionResult(false, "관련 지표가 이미 최대치에 도달해 실행 효과가 없습니다. (비용 미차감)");

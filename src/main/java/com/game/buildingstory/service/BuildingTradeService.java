@@ -36,7 +36,7 @@ public class BuildingTradeService {
      * 구매하면 Offer의 가격/월세/쿨다운 정보가 OwnedBuilding으로 복사되고,
      * 대출 구매라면 Loan도 함께 생성된다.
      */
-    private static final int CITY_BUILDING_LIMIT = 8;
+    public static final int CITY_BUILDING_LIMIT = 8;
     private static final int REPAIR_REPUTATION_REWARD = 5;
     private static final int RECORD_RETENTION_DAYS = 62;
 

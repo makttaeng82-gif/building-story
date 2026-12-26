@@ -250,7 +250,7 @@ public class SpecializedBusinessService {
             return ConversionResult.failure("보유 중인 건물이 아닙니다");
         }
         if (!isTypeUnlocked(player, targetType)) {
-            return ConversionResult.failure(targetType.getRequiredCity() + " 도시 해금 후 " + targetType.getDisplayName() + "을(를) 이용할 수 있습니다");
+            return ConversionResult.failure(targetType.getRequiredCity() + " 도시 해금 후 " + NpcCompanyListingService.withJosa(targetType.getDisplayName(), "을", "를") + " 이용할 수 있습니다");
         }
         String blockReason = conversionBlockReason(player, building);
         if (blockReason != null) {
@@ -272,7 +272,7 @@ public class SpecializedBusinessService {
             return ConversionResult.failure(city + "에는 이미 " + targetType.getDisplayName() + " 건물이 있습니다 (도시당 동일 업종 1곳 제한)");
         }
         if (summary.globalCountOf(targetType) >= SpecializedBusinessType.MAX_GLOBAL_PER_TYPE) {
-            return ConversionResult.failure(targetType.getDisplayName() + "은(는) 지역 균형 규제로 전국 최대 "
+            return ConversionResult.failure(NpcCompanyListingService.withJosa(targetType.getDisplayName(), "은", "는") + " 지역 균형 규제로 전국 최대 "
                     + SpecializedBusinessType.MAX_GLOBAL_PER_TYPE + "곳(" + summary.globalCitiesLabel(targetType) + ")까지만 가능합니다");
         }
 
@@ -406,7 +406,7 @@ public class SpecializedBusinessService {
                     + " +" + amountText + " (월 수익 " + spec.bonusPercent() + "%) 입금";
         }
         return secretaryName + " 비서: 사장님! 이번 달 " + city + " " + type.getDisplayName()
-                + " 특화운영사업 관련으로 '" + spec.title() + "'이(가) 들어와 +" + amountText
+                + " 특화운영사업 관련으로 '" + spec.title() + "' 수입이 들어와 +" + amountText
                 + "(월 수익 " + spec.bonusPercent() + "%)가 입금됐어요! 🎉";
     }
 

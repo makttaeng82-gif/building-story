@@ -372,7 +372,7 @@ export function setupNavigationShortcuts({ isBlocked, syncGamePauseState, onNavi
             draft[currentOwner] = prevCode;
             setStatus(
                 prevCode
-                    ? `${label} 키를 ${labelsById[currentOwner]}과(와) 서로 맞바꿨습니다.`
+                    ? `${label} 키를 ${labelsById[currentOwner]} 단축키와 서로 맞바꿨습니다.`
                     : `${label} 키를 ${labelsById[currentOwner]}에서 ${labelsById[selectedId]}(으)로 옮겼습니다.`
             );
         } else {
@@ -386,7 +386,7 @@ export function setupNavigationShortcuts({ isBlocked, syncGamePauseState, onNavi
     function unbindSelected() {
         if (!selectedId) return;
         if (!draft[selectedId]) {
-            setStatus(`${labelsById[selectedId]}은(는) 이미 미지정 상태입니다.`);
+            setStatus(`${labelsById[selectedId]} 단축키는 이미 비어 있습니다.`);
             return;
         }
         draft[selectedId] = "";

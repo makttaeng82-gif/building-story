@@ -4,6 +4,7 @@ import com.game.buildingstory.domain.OwnedBuilding;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.SecretaryBond;
 import com.game.buildingstory.service.BuildingCatalog;
+import com.game.buildingstory.service.BuildingTradeService;
 import com.game.buildingstory.service.CompanyFoundationEligibilityService;
 import com.game.buildingstory.service.PlayerCompanyService;
 import com.game.buildingstory.service.ReputationCatalog;
@@ -47,14 +48,14 @@ public class NextGoal {
                 return reputationGoal(player, city + " 열기", tier(city, 1), "");
             }
             if (!bonds.get(key).isMet() && !owns(owned, city, 2)) {
-                return buildingGoal(player, city, 2, "사면 이 도시를 맡을 비서를 만납니다");
+                return buildingGoal(player, owned, city, 2, "사면 이 도시를 맡을 비서를 만납니다");
             }
         }
         if (!player.isSeoul3GrantClaimed() && !owns(owned, "서울", 3)) {
-            return buildingGoal(player, "서울", 3, "사면 정부 창업 지원금 100억원을 받습니다");
+            return buildingGoal(player, owned, "서울", 3, "사면 정부 창업 지원금 100억원을 받습니다");
         }
         if (!player.isCompanyContentUnlocked() && !player.hasCompanyUnlockSchedule() && !owns(owned, "서울", 4)) {
-            return buildingGoal(player, "서울", 4, "사고 180일이 지나면 기업 설립 제안이 옵니다");
+            return buildingGoal(player, owned, "서울", 4, "사고 180일이 지나면 기업 설립 제안이 옵니다");
         }
         var status = eligibility.status(player);
         boolean funded = player.getCash() >= PlayerCompanyService.MINIMUM_INVESTMENT;
@@ -72,14 +73,15 @@ public class NextGoal {
                 : new Goal("기업 설립 조건 채우기", progress, null, "조건 보기", "company", null);
     }
 
-    private Goal buildingGoal(Player player, String city, int slot, String reward) {
+    private Goal buildingGoal(Player player, List<OwnedBuilding> owned, String city, int slot, String reward) {
         ReputationTier tier = tier(city, slot);
         if (player.getReputation() < tier.requiredReputation()) {
             return reputationGoal(player, city + " " + slot + "호 열기", tier, "");
         }
         String name = buildings.byCity(city).stream().filter(spec -> spec.slot() == slot).findFirst().orElseThrow().name();
         boolean here = city.equals(player.getCurrentCity());
-        return new Goal(city + " " + slot + "호 구매하기", name + " · " + reward, null,
+        boolean full = owned.stream().filter(building -> city.equals(building.getCity())).count() >= BuildingTradeService.CITY_BUILDING_LIMIT;
+        return new Goal(city + " " + slot + "호 구매하기", name + " · " + (full ? city + "에 8채가 다 차서 한 채를 팔아야 살 수 있습니다" : reward), null,
                 here ? "매물 보기" : city + " 가기", here ? "market" : "city", city);
     }
 

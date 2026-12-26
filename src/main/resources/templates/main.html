@@ -79,7 +79,7 @@
     <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/shareholder-plaques.css?v=1">
     <link rel="stylesheet" th:if="${viewMode == 'stocks'}" href="/trade-slip.css?v=2">
     <th:block th:if="${buildingDeal != null}">
-        <link rel="modulepreload" href="/deal-scene.js?v=3">
+        <link rel="modulepreload" href="/deal-scene.js?v=4">
         <link rel="modulepreload" href="/deal-lights.js?v=2">
         <link rel="preload" as="image" th:href="${buildingDeal.imagePath()}">
         <link rel="preload" as="image" href="/assets/deal/desk.webp">
@@ -358,6 +358,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=premium-v38"></script>
+<script type="module" src="/app.js?v=premium-v39"></script>
 </body>
 </html>

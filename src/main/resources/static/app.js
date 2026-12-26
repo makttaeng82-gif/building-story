@@ -5,8 +5,8 @@ import { refreshStockPrices } from "./stock-price-refresh.js?v=5";
 import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
-import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v6";
-import { setupHelpModal } from "./help-modal.js?v=premium-v22";
+import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
+import { setupHelpModal } from "./help-modal.js?v=premium-v23";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v7";
 import { setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=16";
 import { showRentDay } from "./rent-day.js?v=3";
@@ -2176,7 +2176,7 @@ async function playBuildingDeal() {
         void fetch("/company/hq/openings/read", { method: "POST", body: new URLSearchParams({ code: data.dataset.code }), keepalive: true }).catch(() => {});
     }
     try {
-        const { openBuildingDeal } = await import("./deal-scene.js?v=3");
+        const { openBuildingDeal } = await import("./deal-scene.js?v=4");
         return await openBuildingDeal(data, { playSfx });
     } catch {
         return false;
@@ -2446,7 +2446,8 @@ if (remodeledSlot && !hasBlockingOverlay()) {
     void import("./remodel-shine.js?v=1").then(({ showRemodel }) => showRemodel(remodeledSlot, { playSfx })).catch(() => {});
 }
 if (document.querySelector("[data-luxury-scene]")) {
-    void import("./luxury-scene.js?v=1").then(({ setupLuxuryScene }) => setupLuxuryScene()).catch(() => {});
+    const covered = hasBlockingOverlay();
+    void import("./luxury-scene.js?v=2").then(({ setupLuxuryScene }) => setupLuxuryScene({ covered })).catch(() => {});
 }
 buildingDealShown.then(async (shown) => setupCashDeltaFeedback({
     quiet: shown,

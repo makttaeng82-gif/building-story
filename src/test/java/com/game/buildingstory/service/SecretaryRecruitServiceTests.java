@@ -311,7 +311,9 @@ class SecretaryRecruitServiceTests {
         assertThat(scene.getEffectKey()).isEqualTo("SECRETARY_SCENE:READY:secretary-1");
         assertThat(scene.getTitle()).isEqualTo("낡은 수첩");
         assertThat(recruit.foundingMembers(player, "secretary-1").count()).isEqualTo(1);
-        assertThat(recruit.foundingMembers(player, "secretary-1").members()).hasSize(6);
+        assertThat(recruit.foundingMembers(player, "secretary-1").members())
+                .extracting(SecretaryRecruitService.FoundingMember::name)
+                .containsExactly("설아름", "???", "???", "???", "???", "???");
         events.completeEvent(player.getId(), scene.getId());
 
         second.startAffinityAt(30);

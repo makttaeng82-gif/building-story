@@ -372,8 +372,8 @@
                     <div class="secretary-founding-slots">
                         <figure class="secretary-founding-slot"
                                 th:each="m : ${foundingMembers.members}"
-                                th:classappend="${(m.member ? ' is-member' : ' is-pending') + (m.key == sceneSecKey ? ' is-current' : '')}">
-                            <img th:src="${m.avatar}" th:alt="${m.name}">
+                                th:classappend="${(m.member ? ' is-member' : ' is-pending') + (m.key == sceneSecKey ? ' is-current' : '') + (m.known ? '' : ' is-unknown')}">
+                            <img th:src="${m.avatar}" th:alt="${m.known ? m.name : '아직 만나지 않은 비서'}">
                             <figcaption th:text="${m.name}">비서</figcaption>
                         </figure>
                     </div>

@@ -1075,7 +1075,8 @@ class CompanyPolishEnhancementsTests {
             long sqlCount = stats.getPrepareStatementCount();
             System.out.println("[PERF-10Y] SQL=" + sqlCount + ", HTML_KB=" + (html.length() / 1024));
             assertThat(sqlCount).isLessThan(140L);
-            assertThat(html.length()).isLessThan(350_000);
+            // 작업 폴더의 줄바꿈(CRLF/LF)에 따라 크기가 달라지지 않게 한 글자로 센다.
+            assertThat(html.replace("\r\n", "\n").length()).isLessThan(350_000);
         } finally {
             stats.setStatisticsEnabled(prevEnabled);
         }

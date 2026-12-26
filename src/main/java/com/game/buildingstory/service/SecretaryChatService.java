@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 @Service
 public class SecretaryChatService {
     /** 설아름은 아는 사이라 만나기 전에도 안부 문자를 나눈다. */
-    private static final String FRIEND_KEY = "secretary-1";
+    private static final String FRIEND_KEY = SecretaryRecruitService.FRIEND_KEY;
     private static final int GREETING_START_DAY = 3;
     private static final int TEXT_EXPERIENCE = 1;
     private static final int MAX_AFFINITY = 30;

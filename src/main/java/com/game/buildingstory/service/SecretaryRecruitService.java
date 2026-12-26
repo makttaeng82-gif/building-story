@@ -33,6 +33,8 @@ import java.util.Objects;
 public class SecretaryRecruitService {
     public static final String SCENE_EFFECT_PREFIX = "SECRETARY_SCENE:";
 
+    /** 설아름. 만나기 전부터 아는 사이다. */
+    static final String FRIEND_KEY = "secretary-1";
     private static final String CHIEF_KEY = "secretary-6";
     private static final int MEETING_SLOT = 2;
     private static final int CHIEF_RESIDENCE_SLOT = 4;
@@ -129,8 +131,13 @@ public class SecretaryRecruitService {
     public FoundingMembers foundingMembers(Player player, String newMemberKey) {
         Map<String, SecretaryBond> bonds = bonds(player);
         List<FoundingMember> members = secretaryProfileService.presentations(player.getId()).stream()
-                .map(profile -> new FoundingMember(profile.key(), profile.name(), profile.imagePath(),
-                        profile.key().equals(newMemberKey) || bonds.get(profile.key()).isFoundingMember()))
+                .map(profile -> {
+                    SecretaryBond bond = bonds.get(profile.key());
+                    // 설아름은 처음부터 아는 사이다. 나머지는 만나기 전에 이름을 알리지 않는다.
+                    boolean known = bond.isMet() || FRIEND_KEY.equals(profile.key());
+                    return new FoundingMember(profile.key(), known ? profile.name() : "???", profile.imagePath(), known,
+                            profile.key().equals(newMemberKey) || bond.isFoundingMember());
+                })
                 .toList();
         return new FoundingMembers((int) members.stream().filter(FoundingMember::member).count(), members);
     }
@@ -246,7 +253,7 @@ public class SecretaryRecruitService {
                 .orElse(1);
     }
 
-    public record FoundingMember(String key, String name, String avatar, boolean member) {}
+    public record FoundingMember(String key, String name, String avatar, boolean known, boolean member) {}
 
     public record FoundingMembers(int count, List<FoundingMember> members) {}
 

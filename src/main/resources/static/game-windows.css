@@ -501,9 +501,12 @@
     opacity: 0.32;
     filter: grayscale(0.85);
 }
+:is(.view-city, .view-stocks, .view-company) .secretary-founding-slot.is-unknown img {
+    filter: grayscale(1) brightness(0.3) blur(2px);
+    opacity: 0.45;
+}
 :is(.view-city, .view-stocks, .view-company) .secretary-founding-slot.is-pending figcaption {
     color: var(--shell-muted);
-    opacity: 0.65;
 }
 :is(.view-city, .view-stocks, .view-company) .secretary-founding-slot.is-current img {
     border: 2px solid var(--shell-gold);

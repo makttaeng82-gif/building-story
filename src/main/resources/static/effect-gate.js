@@ -5,11 +5,6 @@
 
 const PENDING_TITLE_PREFIX = "buildingStory.pendingTitle.";
 
-/** 지금 연출을 보류해야 하는지(차단 창이 열려 있거나 화면을 떠나는 중인지) 판단한다. */
-export function shouldDeferEffect({ blocked = false, aborted = false } = {}) {
-    return Boolean(blocked || aborted);
-}
-
 /**
  * 차단 창이 모두 닫힐 때까지 기다린다.
  * - 처음부터 열려 있는 창이 없으면 지연 없이 즉시 true를 돌려준다.

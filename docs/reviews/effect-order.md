@@ -48,3 +48,18 @@
 - 미확인 항목:
   - 실제 주식 시장 해금(퇴사+평판 8,250) 상태에서의 실시간 주문 직후 체결 전표와 차단 창 동시 발생은 브라우저에서 직접 재현하지 못하고 `trade-slip.js` 코드 경로와 `effect-gate.js` 단위 테스트로 확인했다.
   - 실제 브라우저 오디오 출력(무음 플래그 사용)과 `prefers-reduced-motion` OS 전환은 코드 경로로만 확인했다.
+
+## 5. 리뷰 반영 (클로드 1차 검토)
+
+- **P2 (창을 닫을 때 도시 그림·건물 불빛이 한 번 되돌아가며 깜빡임)**:
+  - [city-lights.js](../../src/main/resources/static/city-lights.js): `ready`/`waitReady` 대기 전에 변화 예정인 도시의 예전 그림(`cityPicture(city, before)`)을 먼저 깔고 3장 이미지를 미리 불러온다. 기다리다 중단되거나 이미지 로드에 실패하면 `now`(새 그림)로 복구하고 `sessionStorage`는 건드리지 않는다. 실제로 시작할 때만 `sessionStorage`에 `stage`를 저장한다.
+  - [building-lights.js](../../src/main/resources/static/building-lights.js): 대기 전에 변화 예정인 건물의 예전 불빛 상태(`vacant`이면 `dark.style.opacity = "0"`, `!vacant`이면 `.building-image-dark`를 미리 생성·디코드해 `opacity = "1"`)를 먼저 깐다. 기다리다 중단되면 `restoreAll()`로 새 상태로 복구하고 `sessionStorage`는 건드리지 않는다.
+- **P3 (미사용 함수 제거)**:
+  - [effect-gate.js](../../src/main/resources/static/effect-gate.js)의 `shouldDeferEffect`와 [effect-order.test.mjs](../../src/test/js/effect-order.test.mjs)의 해당 테스트를 삭제했다.
+- **재검증**:
+  - `node --test src/test/js/*.test.mjs`: **41/41 통과**.
+  - 1300px 프레임별 기록(임시 포트 `18484`, 임시 H2 DB, `--mute-audio`):
+    - **창 닫은 뒤(패치노트)**: 닫기 전 `0ms`부터 `city-cheongju-0.webp`, `darkOpacity=1.00`, `sessionStorage` 미소비 → 닫은 뒤 `0ms·80ms` 유지(되돌아감 없음) → `220ms`에 WebGL 캔버스 시작·`sessionStorage` 갱신 → `1200ms` `darkOpacity=0.61` → `2300ms` 완료(`none`), 콘솔 오류 0건.
+    - **창 없음**: `0ms`부터 `canvas=true`, `darkOpacity: 1.00 → 0.95 → 0.33 → none` 단조 변화, 되돌아감 없음.
+    - **건물 매매 장면 뒤**: 동일한 `await ready`(`buildingDealShown`) 이전에 예전 모습과 이미지를 미리 준비하는 구조로 코드 확인(실제 매입 폼 실행은 이번 스크립트에서 미도달).
+

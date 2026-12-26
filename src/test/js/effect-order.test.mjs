@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shouldDeferEffect, takePendingTitlePromotion, waitForUnblocked } from "../../main/resources/static/effect-gate.js";
+import { takePendingTitlePromotion, waitForUnblocked } from "../../main/resources/static/effect-gate.js";
 
 function memoryStorage() {
     const map = new Map();
@@ -10,12 +10,6 @@ function memoryStorage() {
         removeItem(k) { map.delete(k); }
     };
 }
-
-test("shouldDeferEffect returns true when blocked or aborted", () => {
-    assert.equal(shouldDeferEffect({ blocked: false, aborted: false }), false);
-    assert.equal(shouldDeferEffect({ blocked: true, aborted: false }), true);
-    assert.equal(shouldDeferEffect({ blocked: false, aborted: true }), true);
-});
 
 test("waitForUnblocked resolves immediately when no overlay is open", async () => {
     const start = Date.now();

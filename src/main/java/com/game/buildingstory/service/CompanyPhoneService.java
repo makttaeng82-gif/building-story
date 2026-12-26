@@ -2060,7 +2060,7 @@ public class CompanyPhoneService {
                     msg("secretary-1", "서비스운영", "다들 비상이에요!! 현재 인프라 가동률이 " + Math.round(ctx.cloudUtilizationPercent()) + "%인데, 클라우드보다 서비스운영팀 처리한도가 먼저 막혔습니다 😱", "방금", av, nm),
                     msg("secretary-3", "영업마케팅", "헉 가입자가 몰리고 있는데 지금 클라우드만 올려도 소용없단 말씀이세요?!", "방금", av, nm),
                     msg("secretary-4", "인사조직", "맞아요! 서비스운영팀 인력을 증원하거나 조직 자동화를 승급해야 처리한도가 바로 열립니다!", "방금", av, nm),
-                    msg("secretary-6", "총괄", "대표님, '서비스운영팀' 증원이나 '연산 인프라' 대안 비교표부터 확인 부탁드립니다 🙏", "방금", av, nm)
+                    msg("secretary-6", "총괄", "대표님, '서비스운영팀' 증원이나 '연산 인프라' 대안 비교표부터 확인 부탁드려요 🙏", "방금", av, nm)
             )));
         } else if (CompanyGuidance.capacityTight(ctx.cloudUtilizationPercent())) {
             pool.add(new ChatThread("🚨 클라우드 포화 긴급", List.of(
@@ -2069,12 +2069,12 @@ public class CompanyPhoneService {
                     msg("secretary-5", "전략재무", ctx.bothBottlenecked()
                             ? "클라우드만 올리면 운영팀에서 다시 막혀요. 운영팀 채용 예산도 같이 보셔야 합니다!"
                             : "상위 클라우드나 자체망 증설을 검토해 주세요. 월 비용이 늘어나는 점은 함께 봐 주셔야 해요!", "방금", av, nm),
-                    msg("secretary-6", "총괄", "대표님, 지금 '연산 인프라' 확인 한 번만 부탁드립니다! 놓치면 유료 이용자 빠져나가요 🙏", "방금", av, nm)
+                    msg("secretary-6", "총괄", "대표님, 지금 '연산 인프라' 확인 한 번만 부탁드려요! 놓치면 유료 이용자 빠져나가요 🙏", "방금", av, nm)
             )));
         }
         if (hqSnap != null && hqSnap.upgrading()) {
             pool.add(new ChatThread("🏗️ 본사 사옥 증축 현장 소식", List.of(
-                    msg("secretary-6", "총괄", "대표님, 본사 사옥 증축 공사가 계획대로 착착 올라가고 있어요! 외관 렌더링 볼 때마다 가슴이 웅장해집니다 🏗️", "10:05", av, nm),
+                    msg("secretary-6", "총괄", "대표님, 본사 사옥 증축 공사가 계획대로 착착 올라가고 있어요! 외관 렌더링 볼 때마다 가슴이 웅장해져요 🏗️", "10:05", av, nm),
                     msg("secretary-5", "전략재무", "완공되면 클라우드 할인에 플랫폼 수수료 절감까지 매달 고정비가 눈에 띄게 줄어듭니다. 투자 효율이 아주 좋아요!", "10:06", av, nm),
                     msg("secretary-4", "인사조직", "직원들도 새 사옥 라운지 기대하면서 사기가 확 올라갔어요! 이직 방어 효과 벌써 체감됩니다 ✨", "10:07", av, nm)
             )));
@@ -2088,7 +2088,7 @@ public class CompanyPhoneService {
         }
         if (hqSnap != null && hqSnap.rivalAlert() != null) {
             pool.add(new ChatThread("⚔️ 글로벌 라이벌 동향 체크", List.of(
-                    msg("secretary-6", "총괄", "여러분, 경쟁 3사 중 움직임이 포착됐어요! 사옥 탭 하단 라이벌 현황판에 최신 격차가 반영돼 있습니다 ⚔️", "11:30", av, nm),
+                    msg("secretary-6", "총괄", "여러분, 경쟁 3사 중 움직임이 포착됐어요! 사옥 탭 하단 라이벌 현황판에 최신 격차가 반영돼 있어요 ⚔️", "11:30", av, nm),
                     msg("secretary-2", "AI개발", "프론티어AI든 모두AI든 벤치마크랑 해외 거점 선점에서 절대 밀릴 수 없죠!", "11:31", av, nm),
                     msg("secretary-5", "전략재무", "무리한 출혈 경쟁보다 현금 버퍼 지키면서 사옥·거점 투자를 밟아가면 장기전은 무조건 우리 승리입니다 💪", "11:32", av, nm)
             )));
@@ -2098,7 +2098,7 @@ public class CompanyPhoneService {
                     msg("secretary-2", "AI개발", "하… 코드베이스 기술부채가 " + c.getTechnicalDebt() + "까지 쌓였어요. 개발팀장님 눈밑에 다크서클이 턱까지 내려왔습니다…", "10:12", av, nm),
                     msg("secretary-1", "서비스운영", "저희 관제실도 배포할 때마다 심장이 쫄깃합니다 😭 이번 달엔 리팩토링 한 번 가시죠!", "10:13", av, nm),
                     msg("secretary-3", "영업마케팅", "아 신기능 조금만 더 내고 정리하면 안 될까요? 고객사들이 눈 빠지게 기다리는데…", "10:14", av, nm),
-                    msg("secretary-6", "총괄", "두 분 또 시작이시네요 ㅎㅎ 대표님께서 판단해 주실 겁니다!", "10:15", av, nm)
+                    msg("secretary-6", "총괄", "두 분 또 시작이시네요 ㅎㅎ 대표님께서 판단해 주실 거예요!", "10:15", av, nm)
             )));
         }
         boolean noActiveIncident = incidentService == null || incidentService.activeIncident(c).isEmpty();
@@ -2128,14 +2128,14 @@ public class CompanyPhoneService {
                 new ChatThread("🏢 건물주 & CEO 라이프", List.of(
                         msg("secretary-5", "전략재무", "대표님 개인 부동산 월세랑 주식 배당까지 합치면 현금흐름이 정말 탄탄하시네요 🏢", "09:40", av, nm),
                         msg("secretary-3", "영업마케팅", "건물주이자 AI 기업 CEO라니… 경제지 표지 모델 감이에요 진짜!", "09:42", av, nm),
-                        msg("secretary-6", "총괄", "부동산·주식·기업 세 축을 한 번에 보실 수 있게 스마트폰 알림함에 다 정리해 뒀습니다 📱", "09:43", av, nm)
+                        msg("secretary-6", "총괄", "부동산·주식·기업 세 축을 한 번에 보실 수 있게 스마트폰 알림함에 다 정리해 뒀어요 📱", "09:43", av, nm)
                 )),
                 new ChatThread("🔥 경쟁사 도발 소식", List.of(
                         msg("secretary-3", "영업마케팅", "여러분 방금 뉴스 보셨어요? 경쟁사 대표가 인터뷰에서 우리 " + svc + " 은근히 견제하던데요 😤", "11:20", av, nm),
                         msg("secretary-2", "AI개발", "벤치마크 점수부터 보고 말씀하시라 하세요. 다음 업데이트 때 격차 더 벌려놓겠습니다 💻", "11:21", av, nm),
                         msg("secretary-5", "전략재무", "노이즈 마케팅 효과로 오히려 우리 검색량이 늘었습니다. 나쁘지 않아요 😏", "11:22", av, nm),
                         msg("secretary-6", "총괄", interviewAvailable
-                                ? "대표님, '인터뷰' 앱에 기자 질의가 와 있습니다. 한 말씀 시원하게 해주시죠!"
+                                ? "대표님, '인터뷰' 앱에 기자 질의가 와 있어요. 한 말씀 시원하게 해주시죠!"
                                 : "이번 분기 공식 인터뷰는 이미 마쳤으니, 다음 분기 실적과 제품으로 제대로 보여주시죠!", "11:23", av, nm)
                 )),
                 new ChatThread("🍱 점심 메뉴 전쟁", List.of(
@@ -2160,7 +2160,7 @@ public class CompanyPhoneService {
                         msg("secretary-6", "총괄", "대표님, 퇴사위험 높은 핵심인재는 1:1 면담으로 미리 다독여 주시는 게 최고예요!", "15:12", av, nm)
                 )),
                 new ChatThread("🌙 퇴근 전 마무리", List.of(
-                        msg("secretary-6", "총괄", "오늘 하루도 모두 고생 많으셨습니다! 긴급 결재 건은 알림함 [기업] 탭에 정리해 두었어요.", "18:05", av, nm),
+                        msg("secretary-6", "총괄", "오늘 하루도 모두 고생 많으셨어요! 긴급 결재 건은 알림함 [기업] 탭에 정리해 두었어요.", "18:05", av, nm),
                         msg("secretary-1", "서비스운영", "야간 관제 자동화 켜두고 퇴근합니다. 알림 울리면 바로 달려올게요 🫡", "18:06", av, nm),
                         msg("secretary-3", "영업마케팅", "대표님도 푹 쉬세요! 내일도 대박 계약 따오겠습니다 ✨", "18:07", av, nm)
                 )),

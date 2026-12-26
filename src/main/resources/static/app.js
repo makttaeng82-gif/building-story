@@ -7702,7 +7702,7 @@ if (document.body.classList.contains("view-company")) {
             dynamic: () => {
                 const secKey = pickActiveSec("secretary-6", 0);
                 if (!secKey) return [];
-                return [{ secKey, role: companyOp ? "총괄" : roleForSec(secKey, "전담비서"), text: phoneShell.dataset.phoneUrgent || "현재 급한 안건이 없습니다!" }];
+                return [{ secKey, role: companyOp ? "총괄" : roleForSec(secKey, "전담비서"), text: phoneShell.dataset.phoneUrgent || "현재 급한 안건이 없어요!" }];
             }
         },
         ASSETS: {
@@ -7734,7 +7734,7 @@ if (document.body.classList.contains("view-company")) {
                 ],
                 [
                     { secKey: "secretary-4", role: "인사조직", text: "전 부서 슬랙에 대표님 커피 공지 올렸더니 환호성이 터졌어요!! 🎉" },
-                    { secKey: "secretary-6", role: "총괄", text: "이런 소소한 복지가 조직 사기에 정말 큰 힘이 됩니다. 감사합니다 대표님 ☕" }
+                    { secKey: "secretary-6", role: "총괄", text: "이런 소소한 복지가 조직 사기에 정말 큰 힘이 돼요. 감사해요 대표님 ☕" }
                 ],
                 [
                     { secKey: "secretary-2", role: "AI개발", text: "방금 모델 학습 돌리다 졸릴 뻔했는데… 에스프레소 투샷으로 살았습니다 🫡" },
@@ -7753,7 +7753,7 @@ if (document.body.classList.contains("view-company")) {
                     { secKey: "secretary-3", role: "영업마케팅", text: "사내 카페 바리스타님한테 디저트도 몇 개 부탁드려도 될까요 대표님? 🥐" }
                 ],
                 [
-                    { secKey: "secretary-6", role: "총괄", text: "잠시 숨 돌리고 오후 일정 깔끔하게 달려보겠습니다. 감사합니다 대표님!" },
+                    { secKey: "secretary-6", role: "총괄", text: "잠시 숨 돌리고 오후 일정 깔끔하게 달려볼게요. 감사해요 대표님!" },
                     { secKey: "secretary-2", role: "AI개발", text: "카페인 힘으로 다음 벤치마크 점수 쭉 끌어올려 놓겠습니다 💻🔥" }
                 ]
             ]
@@ -7767,7 +7767,7 @@ if (document.body.classList.contains("view-company")) {
                 ],
                 [
                     { secKey: "secretary-4", role: "인사조직", text: "전원 자율 참여로 공지 올리겠습니다! 벌써 단톡방이 들썩이네요 🎉" },
-                    { secKey: "secretary-6", role: "총괄", text: "대표님 덕분에 분위기가 정말 좋습니다. 일정 조율해서 올릴게요!" }
+                    { secKey: "secretary-6", role: "총괄", text: "대표님 덕분에 분위기가 정말 좋아요. 일정 조율해서 올릴게요!" }
                 ],
                 [
                     { secKey: "secretary-2", role: "AI개발", text: "와… 며칠 동안 코드만 보다가 고기 냄새 맡을 생각하니 눈물이 다 나네요 🥹🍖" },
@@ -7783,7 +7783,7 @@ if (document.body.classList.contains("view-company")) {
                 ],
                 [
                     { secKey: "secretary-1", role: "서비스운영", text: "속 든든한 한우 구이에 냉면 조합 강력 추천합니다! 🥩🍜" },
-                    { secKey: "secretary-6", role: "총괄", text: "사옥 근처 프라이빗 룸으로 깔끔하게 예약 잡아두겠습니다 대표님!" }
+                    { secKey: "secretary-6", role: "총괄", text: "사옥 근처 프라이빗 룸으로 깔끔하게 예약 잡아둘게요 대표님!" }
                 ],
                 [
                     { secKey: "secretary-4", role: "인사조직", text: "신입 팀원들도 대표님이랑 편하게 인사할 수 있어서 너무 좋아할 거예요 😊" },

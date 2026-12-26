@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.ColumnDefault;
 
 /**
  * 비서와 만나서 합류하기까지의 관계다.
@@ -20,6 +21,8 @@ import jakarta.persistence.UniqueConstraint;
         @UniqueConstraint(name = "uk_secretary_bond_player_key", columnNames = {"player_id", "secretary_key"}))
 public class SecretaryBond {
     public static final int JOIN_AFFINITY = 5;
+    public static final int GIFT_INTERVAL_DAYS = 5;
+    public static final int TEXT_INTERVAL_DAYS = 2;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -32,6 +35,14 @@ public class SecretaryBond {
     private Integer metDay;
     private int affinity;
     private int affinityExperience;
+    /** 만나기 전 안부 문자를 나눈 수. 설아름에게만 있다. */
+    @ColumnDefault("0")
+    private int greetingCount;
+    /** 만난 뒤 합류하기 전까지 문자를 나눈 수. */
+    @ColumnDefault("0")
+    private int textCount;
+    private Integer lastTextDay;
+    private Integer lastGiftDay;
 
     protected SecretaryBond() {
     }
@@ -57,6 +68,7 @@ public class SecretaryBond {
     public void meet(int day) {
         if (metDay == null) {
             metDay = day;
+            lastTextDay = null;
         }
     }
 
@@ -70,5 +82,51 @@ public class SecretaryBond {
 
     public int getRequiredAffinityExperience() {
         return OwnedSecretary.requiredAffinityExperienceAt(affinity);
+    }
+
+    /** 합류 전 호감도는 합류할 수 있는 5에서 멈춘다. */
+    public void addAffinityExperience(int amount) {
+        affinityExperience += amount;
+        while (affinity < JOIN_AFFINITY && affinityExperience >= getRequiredAffinityExperience()) {
+            affinityExperience -= getRequiredAffinityExperience();
+            affinity++;
+        }
+        if (affinity >= JOIN_AFFINITY) {
+            affinityExperience = 0;
+        }
+    }
+
+    public boolean isReadyToJoin() {
+        return affinity >= JOIN_AFFINITY;
+    }
+
+    public int getGreetingCount() {
+        return greetingCount;
+    }
+
+    public void recordGreeting(int day) {
+        greetingCount++;
+        lastTextDay = day;
+    }
+
+    public int getTextCount() {
+        return textCount;
+    }
+
+    public void recordText(int day) {
+        textCount++;
+        lastTextDay = day;
+    }
+
+    public int textWaitDays(int today) {
+        return lastTextDay == null ? 0 : Math.max(0, lastTextDay + TEXT_INTERVAL_DAYS - today);
+    }
+
+    public void recordGift(int day) {
+        lastGiftDay = day;
+    }
+
+    public int giftWaitDays(int today) {
+        return lastGiftDay == null ? 0 : Math.max(0, lastGiftDay + GIFT_INTERVAL_DAYS - today);
     }
 }

@@ -97,6 +97,11 @@ public class SecretaryRecruitService {
         }
     }
 
+    /** 같이 일하자는 마지막 문자를 보낸 뒤 합류 창을 띄운다. */
+    void openJoinScene(Player player, String key) {
+        activateScene(player, Stage.JOIN, key);
+    }
+
     /** 이야기 창의 버튼을 눌렀을 때. */
     public void completeScene(Player player, String effectKey) {
         String[] parts = effectKey.split(":");

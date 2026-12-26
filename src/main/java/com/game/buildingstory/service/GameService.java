@@ -662,11 +662,6 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
-    public List<GiftItemSpec> giftItems() {
-        return shopService.giftItems();
-    }
-
-    @Transactional(readOnly = true)
     public List<StockSpec> stockSpecs(Player player) {
         return stockService.stocks(player);
     }
@@ -974,16 +969,6 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
-    public int ownedGiftQuantity(Player player, GiftItemSpec gift) {
-        return shopService.ownedGiftQuantity(player, gift);
-    }
-
-    @Transactional(readOnly = true)
-    public int maxGiftQuantityForSecretary(Player player, OwnedSecretary secretary, GiftItemSpec gift) {
-        return shopService.maxGiftQuantityForSecretary(player, secretary, gift);
-    }
-
-    @Transactional(readOnly = true)
     public boolean isLuxuryItemOwned(Player player, LuxuryItemSpec item) {
         return shopService.isLuxuryItemOwned(player, item);
     }
@@ -1108,11 +1093,6 @@ public class GameService {
     }
 
     @Transactional(readOnly = true)
-    public java.util.Map<String, Integer> ownedGiftQuantitiesByKey(Player player) {
-        return shopService.ownedGiftQuantitiesByKey(player);
-    }
-
-    @Transactional(readOnly = true)
     public java.util.Map<String, Integer> purchaseCooldownDaysLeftByKey(Player player) {
         return buildingTradeService.purchaseCooldownDaysLeftByKey(player);
     }
@@ -1125,16 +1105,6 @@ public class GameService {
     @Transactional
     public String buyLuxuryItem(long playerId, String itemKey) {
         return shopService.buyLuxuryItem(playerId, itemKey);
-    }
-
-    @Transactional
-    public String buyGiftItem(long playerId, String giftKey, int quantity) {
-        return shopService.buyGiftItem(playerId, giftKey, quantity);
-    }
-
-    @Transactional
-    public String giveGiftToSecretary(long playerId, long ownedSecretaryId, String giftKey, int quantity) {
-        return shopService.giveGiftToSecretary(playerId, ownedSecretaryId, giftKey, quantity);
     }
 
     @Transactional

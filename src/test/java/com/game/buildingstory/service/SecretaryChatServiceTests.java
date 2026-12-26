@@ -1,0 +1,267 @@
+package com.game.buildingstory.service;
+
+import com.game.buildingstory.domain.GameEventStatus;
+import com.game.buildingstory.domain.OwnedGiftItem;
+import com.game.buildingstory.domain.OwnedSecretary;
+import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.domain.SecretaryBond;
+import com.game.buildingstory.repo.GameEventRepository;
+import com.game.buildingstory.repo.OwnedGiftItemRepository;
+import com.game.buildingstory.repo.OwnedSecretaryRepository;
+import com.game.buildingstory.repo.PlayerCompanyRepository;
+import com.game.buildingstory.repo.PlayerRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class SecretaryChatServiceTests {
+    @Autowired private SecretaryChatService chats;
+    @Autowired private SecretaryRecruitService recruit;
+    @Autowired private SecretaryRecruitMigration migration;
+    @Autowired private EventFlowService events;
+    @Autowired private GiftItemCatalog gifts;
+    @Autowired private PlayerRepository players;
+    @Autowired private OwnedSecretaryRepository secretaries;
+    @Autowired private PlayerCompanyRepository companies;
+    @Autowired private OwnedGiftItemRepository oldGifts;
+    @Autowired private GameEventRepository gameEvents;
+    @Autowired private MockMvc mvc;
+
+    private Player player;
+
+    @BeforeEach
+    void setUp() {
+        player = players.save(new Player("chat-" + System.nanoTime(), "hash"));
+        player.addCash(10_000_000_000L);
+    }
+
+    @Test
+    void friendGreetsOnThirdDayAndNobodyElseIsInTheContacts() {
+        assertThat(contacts()).singleElement().satisfies(contact -> {
+            assertThat(contact.key()).isEqualTo("secretary-1");
+            assertThat(contact.unread()).isFalse();
+        });
+        assertThat(chat("secretary-1").messages()).isEmpty();
+        assertThat(chat("secretary-1").talk().waitDays()).isEqualTo(2);
+
+        passDays(2);
+        assertThat(contacts().getFirst().unread()).isTrue();
+        assertThat(chat("secretary-1").messages()).singleElement()
+                .satisfies(message -> assertThat(message.text()).startsWith("선배, 잘 지내시죠?"));
+
+        var reply = chats.talk(player.getId(), "secretary-1");
+        assertThat(reply.ok()).isTrue();
+        assertThat(reply.added()).singleElement().satisfies(message -> assertThat(message.me()).isTrue());
+        assertThat(reply.chat().messages()).hasSize(2);
+        assertThat(contacts().getFirst().unread()).isFalse();
+        assertThat(reply.chat().talk().waitDays()).isEqualTo(2);
+        assertThat(reply.chat().gift().visible()).isFalse();
+        assertThat(reply.chat().affinity()).isEqualTo(3);
+
+        for (int i = 0; i < 2; i++) {
+            passDays(2);
+            assertThat(chats.talk(player.getId(), "secretary-1").added()).hasSize(2);
+        }
+        passDays(2);
+        assertThat(chat("secretary-1").talk().visible()).isFalse();
+        assertThat(chat("secretary-1").affinity()).isEqualTo(3);
+        assertThat(chat("secretary-1").experience()).isZero();
+    }
+
+    @Test
+    void strangersCannotBeTextedBeforeMeeting() {
+        assertThat(chats.talk(player.getId(), "secretary-2").ok()).isFalse();
+        assertThat(chats.giveGift(player.getId(), "secretary-2", "dessert").ok()).isFalse();
+        assertThat(chat("secretary-2").messages()).isEmpty();
+    }
+
+    @Test
+    void preJoinTextsOpenEveryTwoDaysAndGiveOneExperienceEach() {
+        meet("secretary-2");
+        assertThat(chats.talk(player.getId(), "secretary-2").ok()).isTrue();
+        assertThat(chat("secretary-2").experience()).isEqualTo(1);
+        assertThat(chats.talk(player.getId(), "secretary-2").ok()).isFalse();
+        assertThat(chat("secretary-2").experience()).isEqualTo(1);
+        passDays(1);
+        assertThat(chat("secretary-2").talk().waitDays()).isEqualTo(1);
+        passDays(1);
+        assertThat(chats.talk(player.getId(), "secretary-2").ok()).isTrue();
+    }
+
+    @Test
+    void fiveDessertsAndTextsLeadToTheJoinWindowInTwentyDays() {
+        meet("secretary-2");
+        int start = player.getElapsedDays();
+        while (!chat("secretary-2").talk().last() || !chat("secretary-2").talk().available()) {
+            chats.talk(player.getId(), "secretary-2");
+            chats.giveGift(player.getId(), "secretary-2", "dessert");
+            if (chat("secretary-2").affinity() < SecretaryBond.JOIN_AFFINITY) passDays(1);
+            assertThat(player.getElapsedDays() - start).isLessThanOrEqualTo(20);
+        }
+        assertThat(chat("secretary-2").affinity()).isEqualTo(5);
+        assertThat(chat("secretary-2").gift().available()).isFalse();
+        assertThat(contacts()).anySatisfy(contact -> assertThat(contact.status()).isEqualTo("합류를 제안할 수 있음"));
+        assertThat(secretaries.findByPlayerAndSecretaryKey(player, "secretary-2")).isEmpty();
+
+        var last = chats.talk(player.getId(), "secretary-2");
+        assertThat(last.scene()).isTrue();
+        var window = gameEvents.findFirstByPlayerAndStatus(player, GameEventStatus.ACTIVE).orElseThrow();
+        assertThat(window.getEffectKey()).isEqualTo("SECRETARY_SCENE:JOIN:secretary-2");
+        assertThat(chats.talk(player.getId(), "secretary-2").ok()).isFalse();
+
+        events.completeEvent(player.getId(), window.getId());
+        var joined = chat("secretary-2");
+        assertThat(joined.joined()).isTrue();
+        assertThat(joined.affinity()).isEqualTo(5);
+        assertThat(joined.talk().visible()).isFalse();
+        assertThat(joined.messages()).isNotEmpty();
+        assertThat(contacts()).noneMatch(contact -> contact.key().equals("secretary-2"));
+    }
+
+    @Test
+    void onlyDessertBeforeJoiningThenOneOfThreeEveryFiveDays() {
+        meet("secretary-3");
+        assertThat(chat("secretary-3").gift().options()).extracting("key").containsExactly("dessert");
+        assertThat(chats.giveGift(player.getId(), "secretary-3", "tumbler").ok()).isFalse();
+
+        OwnedSecretary secretary = join("secretary-1", 11);
+        long cash = player.getCash();
+        assertThat(chat("secretary-1").gift().options()).extracting("key")
+                .containsExactly("ink-set", "fountain-pen", "leather-diary");
+        assertThat(chats.giveGift(player.getId(), "secretary-1", "dessert").ok()).isFalse();
+        var given = chats.giveGift(player.getId(), "secretary-1", "fountain-pen");
+        assertThat(given.ok()).isTrue();
+        assertThat(cash - player.getCash()).isEqualTo(5_000_000L);
+        assertThat(secretary.getAffinityExperience()).isEqualTo(10);
+        assertThat(given.added().getFirst().gift().key()).isEqualTo("fountain-pen");
+
+        assertThat(chats.giveGift(player.getId(), "secretary-1", "ink-set").ok()).isFalse();
+        assertThat(player.getCash()).isEqualTo(cash - 5_000_000L);
+        passDays(4);
+        assertThat(chat("secretary-1").gift().reason()).isEqualTo("1일 뒤");
+        passDays(1);
+        assertThat(chats.giveGift(player.getId(), "secretary-1", "ink-set").ok()).isTrue();
+    }
+
+    @Test
+    void repeatedGiftGetsShortReactionsInTurn() {
+        join("secretary-1", 26);
+        String first = give("secretary-1", "incentive");
+        String second = give("secretary-1", "incentive");
+        String third = give("secretary-1", "incentive");
+        assertThat(first).isEqualTo(SecretaryRecruitCatalog.giftReaction("secretary-1", "incentive"));
+        assertThat(second).isEqualTo(SecretaryRecruitCatalog.repeatGiftReactions("secretary-1").get(0));
+        assertThat(third).isEqualTo(SecretaryRecruitCatalog.repeatGiftReactions("secretary-1").get(1));
+    }
+
+    @Test
+    void giftsAreClosedOnLeaveAtMaximumWithoutMoneyAndAfterFounding() {
+        OwnedSecretary secretary = join("secretary-1", 26);
+        player.spendCash(player.getCash());
+        assertThat(chat("secretary-1").gift().options()).allMatch(option -> !option.affordable());
+        assertThat(chats.giveGift(player.getId(), "secretary-1", "incentive").notice()).contains("현금");
+        assertThat(chat("secretary-1").gift().available()).isTrue();
+
+        secretary.takeLeave();
+        assertThat(chat("secretary-1").gift().reason()).isEqualTo("휴직 중");
+        assertThat(chats.giveGift(player.getId(), "secretary-1", "incentive").ok()).isFalse();
+        secretary.recordSalaryPaid();
+
+        secretary.startAffinityAt(30);
+        assertThat(chat("secretary-1").gift().visible()).isFalse();
+        secretary.startAffinityAt(26);
+        companies.save(new PlayerCompany(player, "테스트", "AI", 0L, 0L, 1_000_000L, player.getElapsedDays()));
+        assertThat(chat("secretary-1").gift().visible()).isFalse();
+        assertThat(chats.giveGift(player.getId(), "secretary-1", "incentive").ok()).isFalse();
+    }
+
+    @Test
+    void giftPricesKeepTheOldCostPerExperience() {
+        assertThat(gifts.all()).extracting(GiftItemSpec::key).containsExactlyElementsOf(SecretaryRecruitCatalog.GIFT_KEYS);
+        for (int affinity = 1; affinity < 30; affinity++) {
+            assertThat(gifts.usableAt(affinity)).hasSize(3);
+            assertThat(gifts.usableAt(affinity).stream().map(gift -> gift.price() / gift.affinityExperience()).distinct()).hasSize(1);
+        }
+        assertThat(gifts.usableAt(30)).isEmpty();
+    }
+
+    @Test
+    void oldGiftsAreRefundedOnceAtTheOldPrice() {
+        long cash = player.getCash();
+        oldGifts.save(new OwnedGiftItem(player, "coffee-beans", 3));
+        oldGifts.save(new OwnedGiftItem(player, "incentive", 1));
+        migration.refundOldGifts();
+        assertThat(player.getCash() - cash).isEqualTo(50_450_000L);
+        assertThat(oldGifts.findAll()).isEmpty();
+        migration.refundOldGifts();
+        assertThat(player.getCash() - cash).isEqualTo(50_450_000L);
+    }
+
+    @Test
+    void apiNeedsLoginAndAKnownSecretary() throws Exception {
+        meet("secretary-2");
+        mvc.perform(get("/secretaries/secretary-2/chat")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/secretaries/secretary-9/chat").session(login())).andExpect(status().isNotFound());
+        mvc.perform(get("/secretaries/secretary-2/chat").session(login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.talk.available").value(true))
+                .andExpect(jsonPath("$.gift.options[0].priceText").value("45만원"));
+        mvc.perform(post("/secretaries/secretary-2/chat/gift").param("giftKey", "dessert").session(login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true))
+                .andExpect(jsonPath("$.added[0].gift.key").value("dessert"))
+                .andExpect(jsonPath("$.chat.gift.waitDays").value(5));
+    }
+
+    private MockHttpSession login() {
+        var session = new MockHttpSession();
+        session.setAttribute("PLAYER_ID", player.getId());
+        return session;
+    }
+
+    private String give(String key, String gift) {
+        var result = chats.giveGift(player.getId(), key, gift);
+        assertThat(result.ok()).isTrue();
+        passDays(5);
+        return result.added().getLast().text();
+    }
+
+    private void meet(String key) {
+        recruit.savedBond(player, key).meet(player.getElapsedDays());
+    }
+
+    private OwnedSecretary join(String key, int affinity) {
+        OwnedSecretary secretary = recruit.join(player, key);
+        secretary.startAffinityAt(affinity);
+        return secretary;
+    }
+
+    private void passDays(int days) {
+        for (int i = 0; i < days; i++) player.advanceDay();
+    }
+
+    private SecretaryChatService.Chat chat(String key) {
+        return chats.chat(player.getId(), key);
+    }
+
+    private List<SecretaryChatService.Contact> contacts() {
+        return chats.contacts(player, secretaries.findByPlayerOrderById(player));
+    }
+}

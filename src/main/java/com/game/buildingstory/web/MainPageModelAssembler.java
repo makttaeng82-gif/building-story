@@ -5,6 +5,7 @@ import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.StockLimitOrder;
 import com.game.buildingstory.service.GameService;
+import com.game.buildingstory.service.SecretaryChatService;
 import com.game.buildingstory.service.StockDividendSlipView;
 import com.game.buildingstory.service.StockQuoteView;
 import com.game.buildingstory.service.TitleService;
@@ -38,6 +39,7 @@ public class MainPageModelAssembler {
     private final com.game.buildingstory.service.StockSignalService stockSignalService;
     private final com.game.buildingstory.service.JobWorkService jobWorkService;
     private final SecretaryDisplay secretaryDisplay;
+    private final SecretaryChatService secretaryChatService;
     private final com.game.buildingstory.service.BuildingCatalog buildingCatalog;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
@@ -54,6 +56,7 @@ public class MainPageModelAssembler {
                                   com.game.buildingstory.service.StockSignalService stockSignalService,
                                   com.game.buildingstory.service.JobWorkService jobWorkService,
                                   SecretaryDisplay secretaryDisplay,
+                                  SecretaryChatService secretaryChatService,
                                   com.game.buildingstory.service.BuildingCatalog buildingCatalog) {
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
@@ -71,6 +74,7 @@ public class MainPageModelAssembler {
         this.stockSignalService = stockSignalService;
         this.jobWorkService = jobWorkService;
         this.secretaryDisplay = secretaryDisplay;
+        this.secretaryChatService = secretaryChatService;
         this.buildingCatalog = buildingCatalog;
     }
 
@@ -195,7 +199,6 @@ public class MainPageModelAssembler {
             model.addAttribute("propertyManagerHandoffReady", gameService.propertyManagerHandoffReady(player, player.getCurrentCity()));
             model.addAttribute("propertyManagerHandoffStatus", gameService.propertyManagerHandoffStatusText(player, player.getCurrentCity()));
             model.addAttribute("ownedLuxuryKeys", gameService.ownedLuxuryItemKeys(player));
-            model.addAttribute("ownedGiftQuantities", gameService.ownedGiftQuantitiesByKey(player));
         } else {
             model.addAttribute("propertyManager", null);
             model.addAttribute("propertyManagers", List.of());
@@ -209,12 +212,10 @@ public class MainPageModelAssembler {
             model.addAttribute("propertyManagerHandoffReady", false);
             model.addAttribute("propertyManagerHandoffStatus", "");
             model.addAttribute("ownedLuxuryKeys", Set.of());
-            model.addAttribute("ownedGiftQuantities", java.util.Map.of());
         }
         model.addAttribute("secretarySpecs", gameService.secretarySpecs());
         model.addAttribute("secretaryBonds", cityView ? gameService.secretaryBonds(player) : java.util.Map.of());
         model.addAttribute("luxuryItems", gameService.luxuryItems());
-        model.addAttribute("giftItems", gameService.giftItems());
         boolean stockUnlocked = gameService.stockContentUnlocked(player);
         boolean companyUnlocked = gameService.companyContentUnlocked(player);
         model.addAttribute("stockContentUnlocked", stockUnlocked);
@@ -447,6 +448,9 @@ public class MainPageModelAssembler {
                         phonePersonalCredit
                 ));
         model.addAttribute("gamePhone", gamePhone);
+        // 회사를 세우려면 여섯 명이 모두 합류해야 하므로, 회사가 있으면 합류 전인 사람이 없다.
+        model.addAttribute("phoneContacts", phoneCompanyCtx == null
+                ? secretaryChatService.contacts(player, ownedSecretaries) : List.of());
     }
 
     public record NewsTickerItem(

@@ -896,21 +896,6 @@ public class GameController {
         return "redirect:/main";
     }
 
-    @PostMapping("/gift-items/{giftKey}/buy")
-    public String buyGiftItem(
-            @PathVariable String giftKey,
-            @RequestParam(defaultValue = "1") int quantity,
-            HttpSession session,
-            RedirectAttributes redirectAttributes
-    ) {
-        Long playerId = currentPlayerId(session);
-        if (playerId == null) {
-            return "redirect:/login";
-        }
-        redirectAttributes.addFlashAttribute("notice", gameService.buyGiftItem(playerId, giftKey, quantity));
-        return "redirect:/main";
-    }
-
     @PostMapping("/auctions/{auctionId}/bid")
     public String bidAuction(@PathVariable long auctionId, @RequestParam int rate, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
@@ -1021,24 +1006,6 @@ public class GameController {
         }
         redirectAttributes.addFlashAttribute("notice", gameService.trainSecretary(playerId, ownedSecretaryId));
         redirectAttributes.addFlashAttribute("noticeType", "secretary-training");
-        return "redirect:/main";
-    }
-
-    @PostMapping("/owned-secretaries/{ownedSecretaryId}/gifts")
-    public String giveGiftToSecretary(
-            @PathVariable long ownedSecretaryId,
-            @RequestParam String giftKey,
-            @RequestParam(defaultValue = "1") int quantity,
-            HttpSession session,
-            RedirectAttributes redirectAttributes
-    ) {
-        Long playerId = currentPlayerId(session);
-        if (playerId == null) {
-            return "redirect:/login";
-        }
-        redirectAttributes.addFlashAttribute("notice", gameService.giveGiftToSecretary(playerId, ownedSecretaryId, giftKey, quantity));
-        redirectAttributes.addFlashAttribute("noticeType", "secretary-gift");
-        redirectAttributes.addFlashAttribute("reopenSecretaryModalId", ownedSecretaryId);
         return "redirect:/main";
     }
 

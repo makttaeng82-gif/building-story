@@ -319,24 +319,24 @@ public class CompanySecretaryAdvisorService {
         // 1) 최우선 능동 제안
         if (c.isOperationsSuspended()) {
             list.add(new SecretaryBubble("긴급 브리핑", "danger",
-                    "대표님, 현재 법인 운영이 중단된 상태입니다. 미지급 정산금부터 해소해야 전 부서가 다시 힘차게 움직일 수 있습니다.",
+                    "대표님, 현재 법인 운영이 중단된 상태예요. 미지급 정산금부터 해소해야 전 부서가 다시 힘차게 움직일 수 있어요.",
                     "자금 현황 확인", "finance", "nav"));
         } else if (CompanyGuidance.capacityTight(ctx.cloudUtilizationPercent())) {
             list.add(capacityBubble(ctx));
         } else if (ctx.hasActiveDilemma()) {
             list.add(new SecretaryBubble("결재 대기", "warn",
-                    "대표님, 책상 위에 긴급 경영 결재 안건이 올라와 있습니다. 기한을 넘기기 전에 방향을 정해주셔야 각 부서가 움직입니다.",
+                    "대표님, 책상 위에 긴급 경영 결재 안건이 올라와 있어요. 기한을 넘기기 전에 방향을 정해주셔야 각 부서가 움직여요.",
                     "결재 안건 열기", "dilemma", "dilemma"));
         } else if (ctx.agmSchedule() != null && ctx.agmSchedule().windowOpen()) {
             String agendaHint = c.getAgmSubmittedAgenda() == null
-                    ? "아직 대표이사 상정 안건이 비어 있습니다. 주주 제안만 표결할지, 직접 안건을 올릴지 결정해 주세요."
-                    : "미리 올려두신 이사회 안건이 주총 테이블에 올라가 있습니다. 이제 개회하실까요?";
+                    ? "아직 대표이사 상정 안건이 비어 있어요. 주주 제안만 표결할지, 직접 안건을 올릴지 결정해 주세요."
+                    : "미리 올려두신 이사회 안건이 주총 테이블에 올라가 있어요. 이제 개회하실까요?";
             list.add(new SecretaryBubble("주총 개회 시즌", "good",
-                    "대표님, 설립 기념 정기 주주총회 개회 기간입니다! " + agendaHint,
+                    "대표님, 설립 기념 정기 주주총회 개회 기간이에요! " + agendaHint,
                     "주총 준비로 이동", "finance", "nav"));
         } else if (ctx.agmSchedule() != null && ctx.agmSchedule().upcomingWithin60Days()) {
             list.add(new SecretaryBubble("주총 D-" + ctx.agmSchedule().daysUntilOpen(), "warn",
-                    "대표님, 정기 주주총회까지 " + ctx.agmSchedule().daysUntilOpen() + "일 남았습니다. 전략재무팀에서 대표이사 상정 안건을 미리 올려두시면 총회 주도권을 잡기 좋습니다.",
+                    "대표님, 정기 주주총회까지 " + ctx.agmSchedule().daysUntilOpen() + "일 남았어요. 전략재무팀에서 대표이사 상정 안건을 미리 올려두시면 총회 주도권을 잡기 좋아요.",
                     "안건 상정하러 가기", "finance", "nav"));
         } else {
             var overloaded = highestOverloadedDepartment(ctx);
@@ -345,19 +345,19 @@ public class CompanySecretaryAdvisorService {
                 String deptName = overloaded.getKey().displayName();
                 int util = (int) Math.round(overloaded.getValue().utilizationPercent());
                 list.add(new SecretaryBubble("과부하 경보", "warn",
-                        "대표님, " + deptName + " 가동률이 " + util + "%까지 치솟았습니다. 인력을 보강하거나 HR 전배로 숨통을 틔워주는 게 좋겠습니다.",
+                        "대표님, " + deptName + " 가동률이 " + util + "%까지 치솟았어요. 인력을 보강하거나 HR 전배로 숨통을 틔워주는 게 좋겠어요.",
                         deptName + " 확인", departmentKey(overloaded.getKey()), "nav"));
             } else if (riskyCore != null && riskyCore.getResignationRisk() >= 60) {
                 list.add(new SecretaryBubble("핵심인재 주의", "warn",
-                        "대표님, " + riskyCore.getName() + " 님(퇴사위험 " + riskyCore.getResignationRisk() + ") 표정이 요즘 많이 어둡습니다. 1:1 면담으로 직접 이야기를 들어보시는 건 어떨까요?",
+                        "대표님, " + riskyCore.getName() + " 님(퇴사위험 " + riskyCore.getResignationRisk() + ") 표정이 요즘 많이 어두워요. 1:1 면담으로 직접 이야기를 들어보시는 건 어떨까요?",
                         "부서로 이동", departmentKey(riskyCore.getDepartmentType()), "nav"));
             } else {
                 list.add(new SecretaryBubble("총괄 브리핑", "good",
                         pick(seed, List.of(
-                                "대표님, 전 부서 가동률이 안정권입니다. 지금이 해외 거점이나 차세대 모델에 힘을 실을 적기입니다.",
-                                "대표님, 오늘도 회사 분위기가 아주 좋습니다. " + c.getServiceName() + "의 다음 분기 도약을 같이 그려보시죠.",
-                                "대표님, 큰 불은 다 꺼졌습니다. '자금·손익' 탭에서 비용 비중을 보시며 다음 투자처를 골라보실까요?",
-                                "대표님, 부서별 '자율 운영'을 켜두시면 매달 각 부서가 알아서 필요한 업무를 챙기고 제게 보고서를 올립니다."
+                                "대표님, 전 부서 가동률이 안정권이에요. 지금이 해외 거점이나 차세대 모델에 힘을 실을 적기예요.",
+                                "대표님, 오늘도 회사 분위기가 아주 좋아요. " + c.getServiceName() + "의 다음 분기 도약을 같이 그려보시죠.",
+                                "대표님, 큰 불은 다 꺼졌어요. '자금·손익' 탭에서 비용 비중을 보시며 다음 투자처를 골라보실까요?",
+                                "대표님, 부서별 '자율 운영'을 켜두시면 매달 각 부서가 알아서 필요한 업무를 챙기고 제게 보고서를 올려요."
                         )),
                         "자금·손익 보기", "executive-office", "nav"));
             }
@@ -368,58 +368,69 @@ public class CompanySecretaryAdvisorService {
         if (trustBonus > 0) {
             list.add(new SecretaryBubble("신뢰 파트너 (효율+" + trustBonus + "%)", "good",
                     pick(seed + 2, List.of(
-                            "대표님과 호흡이 완벽해서 전사 효율에 신뢰 보너스 +" + trustBonus + "%가 붙고 있어요! 급한 안건이 생기면 제가 먼저 정리해서 올려드리겠습니다.",
-                            "대표님, 저를 믿고 맡겨주시는 만큼 각 부서 비서들도 훨씬 능동적으로 움직이고 있습니다. 신뢰 보너스 +" + trustBonus + "%, 확실히 체감되시죠?",
-                            "신뢰가 쌓일수록 조직의 속도가 달라진다는 걸 매일 체감합니다. " + c.getCompanyName() + "의 전성기는 이제 시작이에요."
+                            "대표님과 호흡이 완벽해서 전사 효율에 신뢰 보너스 +" + trustBonus + "%가 붙고 있어요! 급한 안건이 생기면 제가 먼저 정리해서 올려드릴게요.",
+                            "대표님, 저를 믿고 맡겨주시는 만큼 각 부서 비서들도 훨씬 능동적으로 움직이고 있어요. 신뢰 보너스 +" + trustBonus + "%, 확실히 체감되시죠?",
+                            "신뢰가 쌓일수록 조직의 속도가 달라진다는 걸 매일 체감해요. " + c.getCompanyName() + "의 전성기는 이제 시작이에요."
                     )),
                     null, null, "none"));
         } else if (c.getActiveAgmMandate() != null) {
             list.add(new SecretaryBubble("주총 기조", "good",
-                    "지난 주주총회에서 채택된 [" + c.getActiveAgmMandateLabel() + "] 기조에 맞춰 각 부서 보고 라인을 정렬해 두었습니다.",
+                    "지난 주주총회에서 채택된 [" + c.getActiveAgmMandateLabel() + "] 기조에 맞춰 각 부서 보고 라인을 정렬해 두었어요.",
                     null, null, "none"));
         } else if (!"UNDECIDED".equals(c.getStrategicPositioning())) {
             list.add(new SecretaryBubble("전략 코멘트", "good",
-                    "현재 [" + c.getStrategicPositioningLabel() + "] 노선을 밟고 계시죠. 경쟁사 동향을 매일 아침 정리해 올려드리고 있습니다.",
+                    "현재 [" + c.getStrategicPositioningLabel() + "] 노선을 밟고 계시죠. 경쟁사 동향을 매일 아침 정리해 올려드리고 있어요.",
                     null, null, "none"));
         } else {
             list.add(new SecretaryBubble("전략 제안", "muted",
-                    "대표님, 아직 회사의 공식 전략 노선이 미지정 상태입니다. '전략·거점' 탭에서 초격차·대중 플랫폼·엔터프라이즈 중 한 축을 정해보시죠.",
+                    "대표님, 아직 회사의 공식 전략 노선이 미지정 상태예요. '전략·거점' 탭에서 초격차·대중 플랫폼·엔터프라이즈 중 한 축을 정해보시죠.",
                     null, null, "none"));
         }
 
         // 3) 경영 현장 스케치
         String branchSketch = c.getGlobalBranchCount() > 0
-                ? "해외 거점이 " + c.getGlobalBranchCount() + "곳으로 늘어나 시차 때문에 바빠졌지만, 글로벌 기업이 되어가는 기분이 참 뿌듯합니다."
-                : "언젠가 첫 해외 거점을 세우고 글로벌 시장에 진출할 날을 상상하면, 벌써부터 가슴이 뜁니다.";
+                ? "해외 거점이 " + c.getGlobalBranchCount() + "곳으로 늘어나 시차 때문에 바빠졌지만, 글로벌 기업이 되어가는 기분이 참 뿌듯해요."
+                : "언젠가 첫 해외 거점을 세우고 글로벌 시장에 진출할 날을 상상하면, 벌써부터 가슴이 뛰어요.";
         String streakSketch = c.getIncidentFreeStreak() > 0
                 ? "운영팀이 현재 무사고 " + c.getIncidentFreeStreak() + "개월을 지키고 있어요. 조용히 뒤에서 애쓰는 팀원들에게 가끔 격려 한마디 건네주시면 좋아할 거예요."
                 : "운영팀이 오늘도 장애 없는 서비스를 만들기 위해 24시간 관제 중이에요. 조용히 뒤에서 애쓰는 팀원들에게 가끔 격려 한마디 건네주시면 좋아할 거예요.";
         list.add(new SecretaryBubble("비서실 스케치", "muted",
                 pick(seed + 5, List.of(
-                        "방금 로비를 지나는데 신입사원들이 " + c.getServiceName() + " 데모를 보며 눈을 반짝이더라고요. 회사에 활기가 넘칩니다.",
+                        "방금 로비를 지나는데 신입사원들이 " + c.getServiceName() + " 데모를 보며 눈을 반짝이더라고요. 회사에 활기가 넘쳐요.",
                         branchSketch,
                         streakSketch,
-                        "대표님, 핵심인재가 5등급에 리더십 40을 넘기면 팀장으로 임명해 지휘 방침까지 내릴 수 있습니다. 인재 육성이 곧 회사의 체력이죠.",
+                        "대표님, 핵심인재가 5등급에 리더십 40을 넘기면 팀장으로 임명해 지휘 방침까지 내릴 수 있어요. 인재 육성이 곧 회사의 체력이죠.",
                         "부동산이랑 주식까지 함께 보시느라 바쁘실 텐데, 회사 쪽 급한 불은 제가 먼저 말풍선으로 띄워드릴게요."
                 )),
                 null, null, "none"));
 
         // 4) 총괄비서 일상·사택 특전 대화 (풍부한 풀)
         List<String> casual = new ArrayList<>(List.of(
-                "대표님, 커피 한 잔 내려왔습니다. 숫자만 보시다 보면 지치니까 가끔은 연혁 탭에서 우리가 걸어온 길도 한 번 돌아보세요.",
-                "처음 창업 멤버 몇 명으로 시작하던 날이 엊그제 같은데, 벌써 " + c.getCompanyName() + "이(가) 이렇게 컸네요. 늘 든든합니다, 대표님.",
-                "다른 부서 비서들도 대표님 결재 속도가 빨라서 일할 맛이 난다고 하더군요. 오늘도 제가 꼼꼼히 챙기겠습니다.",
+                "대표님, 커피 한 잔 내려왔어요. 숫자만 보시다 보면 지치니까 가끔은 연혁 탭에서 우리가 걸어온 길도 한 번 돌아보세요.",
+                "처음 창업 멤버 몇 명으로 시작하던 날이 엊그제 같은데, 벌써 " + c.getCompanyName() + subjectParticle(c.getCompanyName()) + " 이렇게 컸네요. 늘 든든해요, 대표님.",
+                "다른 부서 비서들도 대표님 결재 속도가 빨라서 일할 맛이 난다고 하더군요. 오늘도 제가 꼼꼼히 챙길게요.",
                 "오늘은 창밖 날씨가 유난히 맑네요. 대표님, 잠시 기지개 한 번 켜시고 다음 분기 전략을 함께 살펴보실까요?",
-                "가끔은 매출 그래프보다 '우리가 어떤 회사를 만들고 싶은가'를 떠올릴 때가 제일 설렙니다. 대표님과 함께라서 더 그래요.",
-                "비서실 회의에서 '우리 대표님은 위기 때 더 침착하다'는 얘기가 나왔어요. 저도 그 침착함을 닮으려고 노력 중입니다.",
-                "점심 메뉴는 골라두셨나요? 오후에 각 부서 보고가 줄줄이 있으니 든든하게 챙겨 드셔야 합니다, 대표님!"
+                "가끔은 매출 그래프보다 '우리가 어떤 회사를 만들고 싶은가'를 떠올릴 때가 제일 설레요. 대표님과 함께라서 더 그래요.",
+                "비서실 회의에서 '우리 대표님은 위기 때 더 침착하다'는 얘기가 나왔어요. 저도 그 침착함을 닮으려고 노력 중이에요.",
+                "점심 메뉴는 골라두셨나요? 오후에 각 부서 보고가 줄줄이 있으니 든든하게 챙겨 드셔야 해요, 대표님!"
         ));
         if (ctx.chiefResidenceBonus()) {
-            casual.add("서울 사택 배려 덕분에 출퇴근 시간이 확 줄어서 컨디션이 최고예요! 전사 효율 +5% 보너스, 확실히 보답하겠습니다.");
-            casual.add("사택에서 아침에 10분 더 여유롭게 커피를 마시고 출근하니 하루 일정 정리가 훨씬 깔끔해졌습니다. 감사합니다, 대표님!");
+            casual.add("서울 사택 배려 덕분에 출퇴근 시간이 확 줄어서 컨디션이 최고예요! 전사 효율 +5% 보너스, 확실히 보답할게요.");
+            casual.add("사택에서 아침에 10분 더 여유롭게 커피를 마시고 출근하니 하루 일정 정리가 훨씬 깔끔해졌어요. 감사해요, 대표님!");
         }
         list.add(new SecretaryBubble("총괄 티타임", "muted", pick(seed + 11, casual), null, null, "none"));
         return list;
+    }
+
+    private static String subjectParticle(String text) {
+        if (text == null || text.isBlank()) {
+            return "가";
+        }
+        char last = text.trim().charAt(text.trim().length() - 1);
+        if (last >= '가' && last <= '힣') {
+            return (last - '가') % 28 != 0 ? "이" : "가";
+        }
+        return "가";
     }
 
     private List<SecretaryBubble> developmentBubbles(Context ctx) {

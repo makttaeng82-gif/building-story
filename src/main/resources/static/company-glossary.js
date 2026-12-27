@@ -205,12 +205,12 @@ export function setupCompanyGlossary({ openHelpTopic } = {}) {
                 else btn.replaceWith(text);
             }
         });
+        if (activeTrigger && !isTriggerVisible(activeTrigger)) close();
     }
     const observer = new MutationObserver(syncTerms);
     root.querySelectorAll("[data-company-tab-panel], [data-company-detail-section], .company-detail-view, .company-detail-metrics")
         .forEach(el => observer.observe(el, { attributeFilter: ["class", "hidden"] }));
     window.addEventListener("resize", syncTerms);
-    syncTerms();
 
     // 2) 팝오버 DOM (시간을 멈추지 않는 일반 aside, 사옥 무대 z-index 48보다 아래인 44)
     const pop = document.createElement("aside");
@@ -325,6 +325,7 @@ export function setupCompanyGlossary({ openHelpTopic } = {}) {
         }
     });
 
+    syncTerms();
     window.addEventListener("resize", positionPopover);
     window.addEventListener("scroll", positionPopover, { passive: true, capture: true });
 

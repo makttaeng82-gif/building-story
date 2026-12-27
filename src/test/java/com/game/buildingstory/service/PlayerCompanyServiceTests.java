@@ -143,6 +143,25 @@ class PlayerCompanyServiceTests {
     }
 
     @Test
+    void blankNamesFallBackToDefaultNames() {
+        Player player = new Player("company-blank-name-test", "hash");
+        player.addCash(PlayerCompanyService.RECOMMENDED_INVESTMENT);
+        player = playerRepository.save(player);
+        foundationTestSupport.prepare(player);
+
+        assertThat(playerCompanyService.establish(
+                player.getId(), "가", "", PlayerCompanyService.MINIMUM_INVESTMENT))
+                .contains("2~20자");
+        assertThat(playerCompanyService.establish(
+                player.getId(), " ", "", PlayerCompanyService.MINIMUM_INVESTMENT))
+                .contains("설립 완료");
+
+        var company = playerCompanyRepository.findByPlayer(player).orElseThrow();
+        assertThat(company.getCompanyName()).isEqualTo(PlayerCompanyService.DEFAULT_COMPANY_NAME);
+        assertThat(company.getServiceName()).isEqualTo(PlayerCompanyService.DEFAULT_SERVICE_NAME);
+    }
+
+    @Test
     void unlocksCompanyPreparationOnlyAfterFinalSeoulBuildingProposalIsAccepted() {
         Player player = playerRepository.save(new Player("company-unlock-test", "hash"));
         ownedBuildingRepository.save(new OwnedBuilding(

@@ -32,6 +32,9 @@ public class PlayerCompanyService {
     public static final long ESTIMATED_DEVELOPMENT_MONTHLY_COST = ESTIMATED_MONTHLY_FIXED_COST
             - CompanyCloudPlan.STARTER.getMonthlyCost() + CompanyTutorialService.CLOUD_MONTHLY_COST;
 
+    public static final String DEFAULT_COMPANY_NAME = "플레이어 AI";
+    public static final String DEFAULT_SERVICE_NAME = "인공지능 AI 플랫폼";
+
     private static final int RECORD_RETENTION_DAYS = 62;
 
     private final PlayerRepository playerRepository;
@@ -91,8 +94,8 @@ public class PlayerCompanyService {
         if (readinessError != null) {
             return readinessError;
         }
-        String companyName = normalizeName(requestedCompanyName);
-        String serviceName = normalizeName(requestedServiceName);
+        String companyName = nameOrDefault(requestedCompanyName, DEFAULT_COMPANY_NAME);
+        String serviceName = nameOrDefault(requestedServiceName, DEFAULT_SERVICE_NAME);
         String validationError = validateNames(companyName, serviceName);
         if (validationError != null) {
             return validationError;
@@ -147,8 +150,8 @@ public class PlayerCompanyService {
         return companyName + " 설립 완료";
     }
 
-    private String normalizeName(String value) {
-        return value == null ? "" : value.trim();
+    private String nameOrDefault(String value, String defaultName) {
+        return value == null || value.isBlank() ? defaultName : value.trim();
     }
 
     private String validateNames(String companyName, String serviceName) {

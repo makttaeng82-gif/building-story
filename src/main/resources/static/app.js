@@ -6,7 +6,7 @@ import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
-import { setupHelpModal } from "./help-modal.js?v=premium-v24";
+import { setupHelpModal } from "./help-modal.js?v=premium-v25";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v7";
 import { rememberFirstCash, setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
 import { showRentDay } from "./rent-day.js?v=4";
@@ -3248,7 +3248,7 @@ function setupCompanyDashboard() {
                         const option = document.createElement("option");
                         const sectionLabel = button.closest("[data-company-detail-section]")
                             ?.dataset.companyDetailSection;
-                        const itemLabel = button.closest("article")
+                        const itemLabel = button.closest("article, .company-dept-action-card")
                             ?.querySelector(":scope > div strong")
                             ?.textContent.trim();
                         option.value = String(index);

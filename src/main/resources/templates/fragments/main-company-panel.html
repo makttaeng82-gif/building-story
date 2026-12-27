@@ -23,9 +23,10 @@
             <form method="post" action="/companies">
 
             <div class="company-foundation-fields">
-                <label><span>회사명</span><input name="companyName" type="text" minlength="2" maxlength="20" value="플레이어 AI" aria-label="회사명" required></label>
-                <label><span>서비스명</span><input name="serviceName" type="text" minlength="2" maxlength="20" value="인공지능 AI 플랫폼" aria-label="서비스명" required></label>
+                <label><span>회사 이름</span><input name="companyName" type="text" minlength="2" maxlength="20" th:value="${T(com.game.buildingstory.service.PlayerCompanyService).DEFAULT_COMPANY_NAME}" th:placeholder="${T(com.game.buildingstory.service.PlayerCompanyService).DEFAULT_COMPANY_NAME}" aria-describedby="companyNamingNote"></label>
+                <label><span>서비스 이름</span><input name="serviceName" type="text" minlength="2" maxlength="20" th:value="${T(com.game.buildingstory.service.PlayerCompanyService).DEFAULT_SERVICE_NAME}" th:placeholder="${T(com.game.buildingstory.service.PlayerCompanyService).DEFAULT_SERVICE_NAME}" aria-describedby="companyNamingNote"></label>
             </div>
+            <p id="companyNamingNote" class="company-naming-note">두 이름 모두 직접 지을 수 있습니다(2~20자). 비워 두면 기본 이름을 씁니다. 출시 장면과 뉴스에 나오며, 설립한 뒤에는 바꿀 수 없습니다.</p>
 
             <div class="company-investment-control">
                 <div class="company-field-heading"><span>출자금</span><strong th:text="'보유 현금 ' + ${companyPreparation.personalCashText}">보유 현금</strong></div>
@@ -244,7 +245,7 @@
                 <span class="company-stage" th:text="${companyDashboard.identity.stage}">설립기업</span>
             </div>
             <p>
-                <span th:text="${companyDashboard.identity.industry}">업종</span>
+                <span th:text="'서비스 ' + ${companyDashboard.identity.industry}">서비스 이름</span>
                 <i aria-hidden="true"></i>
                 <span th:text="${companyDashboard.identity.foundedText}">설립기간</span>
                 <i aria-hidden="true"></i>
@@ -879,12 +880,19 @@
                                 </form>
                             </article>
                         </div>
+                    </section>
+                    <section class="company-core-talent" data-company-detail-section="채용 후보" th:if="${talent != null}">
+                        <header>
+                            <div><strong>핵심인재 채용 후보</strong></div>
+                            <small th:text="'빈자리 ' + ${talent.maximumSlots - talent.occupiedSlots} + '명'">빈자리 0명</small>
+                        </header>
                         <p class="workspace-action-error" role="alert" tabindex="-1"
                            th:if="${hireError != null && workforce != null && hireError.target == workforce.departmentType && hireError.action == 'core'}"
                            th:attr="data-fresh-hire-error=${freshActionError == true ? 'true' : null}"
                            th:text="${hireError.message}">핵심인재 채용 실패</p>
+                        <p class="company-control-note" th:if="${talent.occupiedSlots >= talent.maximumSlots || talent.candidates.isEmpty()}"
+                           th:text="${talent.occupiedSlots >= talent.maximumSlots ? '핵심인재 자리가 모두 찼습니다. 자리가 비면 후보가 나옵니다.' : '지금 채용할 수 있는 후보가 없습니다.'}">후보 없음</p>
                         <div class="company-core-candidate-list" th:if="${talent.occupiedSlots < talent.maximumSlots && !talent.candidates.isEmpty()}">
-                            <span>채용 후보</span>
                             <article th:each="candidate : ${talent.candidates}">
                                 <div><strong th:text="${candidate.name}">후보</strong><small th:text="${candidate.specialty}">전문분야</small></div>
                                 <p th:text="${candidate.grade} + '등급 · 능력 ' + ${candidate.ability} + ' · 리더십 ' + ${candidate.leadership}">능력</p>

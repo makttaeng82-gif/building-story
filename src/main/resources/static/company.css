@@ -60,6 +60,14 @@
     margin-top: 22px;
 }
 
+.company-naming-note {
+    margin: 8px 0 0;
+    color: var(--company-muted);
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: keep-all;
+}
+
 .company-foundation-fields label,
 .company-investment-control {
     display: grid;
@@ -2323,8 +2331,7 @@
     gap: 4px;
 }
 
-.company-core-talent > header span,
-.company-core-candidate-list > span {
+.company-core-talent > header span {
     color: var(--company-blue);
     font-size: 12px;
     font-weight: 800;

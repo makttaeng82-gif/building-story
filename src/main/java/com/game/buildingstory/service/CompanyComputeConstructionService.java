@@ -170,12 +170,15 @@ public class CompanyComputeConstructionService {
             return new ConstructionOpportunity(null, false, "글로벌 연산망 최종 증설 완료");
         }
         if (company.getActiveMajorWorkCount() >= workforceService.companyMajorWorkSlotLimit(company)) {
-            return new ConstructionOpportunity(step, false, "회사의 동시 주요 업무 슬롯이 부족함");
+            return new ConstructionOpportunity(step, false, "회사 전체 슬롯이 부족함");
         }
         var operations = departmentRepository
                 .findByCompanyAndDepartmentType(company, CompanyDepartmentType.SERVICE_OPERATIONS)
                 .orElseThrow();
         var load = workforceService.departmentLoad(company, operations);
+        if (load.availableSlots() <= 0) {
+            return new ConstructionOpportunity(step, false, "서비스운영팀 슬롯이 부족함");
+        }
         int maximumAdditional = Math.max(0, (int) Math.floor(load.capacity() * 1.30) - load.totalWorkload());
         if (maximumAdditional < SERVICE_OPERATIONS_WORKLOAD) {
             return new ConstructionOpportunity(step, false, "서비스운영팀 업무 여유가 부족함");

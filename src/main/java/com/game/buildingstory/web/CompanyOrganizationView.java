@@ -18,6 +18,7 @@ public record CompanyOrganizationView(
         boolean nextAvailable,
         String nextName,
         String nextRequirement,
-        String nextCost
+        String nextCost,
+        int nextWorkSlots
 ) {
 }

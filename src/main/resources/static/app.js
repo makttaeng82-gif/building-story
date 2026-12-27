@@ -7,7 +7,7 @@ import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
-import { setupHelpModal } from "./help-modal.js?v=premium-v27";
+import { setupHelpModal } from "./help-modal.js?v=premium-v28";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v9";
 import { rememberFirstCash, setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
 import { showRentDay } from "./rent-day.js?v=4";
@@ -4020,13 +4020,13 @@ function setupCompanyCommandConfirmation() {
             } else {
                 const act = form.getAttribute("action") || "";
                 if (act.startsWith("/companies/projects/product")) {
-                    slotsText.textContent = "회사 주요 업무 1슬롯 (AI개발팀 1슬롯)";
+                    slotsText.textContent = "회사 전체 1개 · AI개발팀 1개";
                 } else if (act.startsWith("/companies/projects/short-term")) {
-                    slotsText.textContent = "회사 주요 업무 1슬롯 (영업마케팅팀 1슬롯)";
+                    slotsText.textContent = "회사 전체 1개 · 영업마케팅팀 1개";
                 } else if (act.startsWith("/companies/contracts/customer") && !act.includes("/reject") && !act.includes("/decline") && !act.includes("/renew")) {
-                    slotsText.textContent = "회사 주요 업무 2슬롯 (AI개발팀 1 + 서비스운영팀 1)";
+                    slotsText.textContent = "회사 전체 2개 · AI개발팀·서비스운영팀 각 1개";
                 } else if (act.startsWith("/companies/incidents/response")) {
-                    slotsText.textContent = "회사 주요 업무 2슬롯 (AI개발팀 1 + 서비스운영팀 1)";
+                    slotsText.textContent = "회사 전체 2개 · AI개발팀·서비스운영팀 각 1개";
                 } else {
                     slotsText.textContent = "슬롯 미사용";
                 }

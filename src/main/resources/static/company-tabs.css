@@ -38,6 +38,12 @@
 .company-operation-lead small.is-on { color: var(--company-green); font-weight: 600; }
 .view-company .operations-head { flex-wrap: wrap; gap: 6px 20px; }
 .view-company .operations-head dl { margin-left: auto; }
+.company-slots-full { flex: 1 1 100%; margin: 0; color: var(--company-muted); font-size: 13px; line-height: 1.5; word-break: keep-all; }
+.company-work-slots { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--company-line); border-radius: 6px; }
+.company-work-slots p { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; color: var(--company-muted); }
+.company-work-slots b { margin-left: 4px; color: var(--company-text); font-size: 15px; font-weight: 700; }
+.company-work-slots small { color: var(--company-muted); line-height: 1.5; }
+.company-work-slots .is-short b, .company-work-slots small.is-short { color: var(--company-orange); }
 .company-work-open { min-height: 36px; padding: 0 14px; border: 1px solid var(--company-line); border-radius: 6px; background: none; color: var(--company-text); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .company-work-open:hover { border-color: var(--shell-gold); }
 

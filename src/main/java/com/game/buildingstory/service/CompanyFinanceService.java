@@ -753,9 +753,9 @@ public class CompanyFinanceService {
 
     static String governanceImpactText(double ownershipPercent) {
         if (ownershipPercent > 50) return "경영 제약 없음";
-        if (ownershipPercent >= 33.4) return "이사회 승인 절차로 전사 주요 업무 슬롯 1개 감소";
-        if (ownershipPercent >= 20) return "강화된 이사회 통제로 전사 주요 업무 슬롯 2개 감소";
-        return "경영권 상실 위험으로 전사 주요 업무 슬롯 3개 감소";
+        if (ownershipPercent >= 33.4) return "이사회 승인 절차로 회사 전체 슬롯 1개 감소";
+        if (ownershipPercent >= 20) return "강화된 이사회 통제로 회사 전체 슬롯 2개 감소";
+        return "경영권 상실 위험으로 회사 전체 슬롯 3개 감소";
     }
 
     private int revenueMultiple(PlayerCompany company, CompanyQuarterlyReport report) {

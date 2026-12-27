@@ -304,7 +304,7 @@ html[data-company-theme="light"] .view-company .company-detail-view :is(.company
 }
 
 /* 누를 수 없는 수락 버튼과 거절 버튼이 주 버튼처럼 튀지 않게 한다 */
-.view-company .company-detail-view .company-offer-actions :is(button:disabled, button.secondary) {
+.view-company .company-detail-view :is(.company-offer-actions, .company-product-options, .company-organization-actions, .company-incident-start) :is(button:disabled, button.secondary) {
     border: 1px solid var(--company-line);
     background: var(--company-surface-2);
     color: var(--company-text);

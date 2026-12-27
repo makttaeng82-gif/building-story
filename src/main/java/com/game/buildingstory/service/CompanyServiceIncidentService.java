@@ -136,7 +136,7 @@ public class CompanyServiceIncidentService {
         }
         CompanyServiceIncident incident = ownedIncident(company, incidentId);
         if (!startCriticalResponseIfPossible(company, incident)) {
-            return "AI개발팀·서비스운영팀과 회사 주요 업무 슬롯 2개가 필요함";
+            return "회사 전체 슬롯 2개와 AI개발팀·서비스운영팀 슬롯이 1개씩 필요함";
         }
         return "치명 장애 긴급 대응 시작";
     }

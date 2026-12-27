@@ -88,7 +88,7 @@ public class CompanyProductProjectService {
                 .orElseThrow();
         var load = workforceService.departmentLoad(company, development);
         if (load.availableSlots() <= 0) {
-            return "AI개발팀 주요 업무 슬롯이 부족함";
+            return "AI개발팀 슬롯이 부족함";
         }
         if (load.capacity() <= load.baseWorkload()) {
             return "AI개발팀 업무 여유가 없어 프로젝트를 시작할 수 없음";
@@ -101,7 +101,7 @@ public class CompanyProductProjectService {
         }
         if (!workforceService.canReserveMajorWork(
                 company, CompanyDepartmentType.AI_DEVELOPMENT, assignedWorkload)) {
-            return "회사의 동시 주요 업무 슬롯이 부족함";
+            return "회사 전체 슬롯이 부족함";
         }
 
         workforceService.reserveMajorWork(company, CompanyDepartmentType.AI_DEVELOPMENT, assignedWorkload);

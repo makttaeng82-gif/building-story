@@ -84,7 +84,8 @@ public class CompanyOrganizationService {
                         && company.getPendingOrganizationSystem() == null,
                 next == null ? "최종 단계" : next.getDisplayName(),
                 company.isOperationsSuspended() ? "기업 재가동 후 구축 가능" : requirement.text(),
-                next == null ? "-" : moneyText.format(next.getConstructionCost())
+                next == null ? "-" : moneyText.format(next.getConstructionCost()),
+                next != null && next.requiresStrategyFinance() ? 2 : 1
         );
     }
 

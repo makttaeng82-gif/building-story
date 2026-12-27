@@ -1931,7 +1931,7 @@
 .company-operation-group > header,
 .company-operation-row {
     display: grid;
-    grid-template-columns: minmax(132px, 1.35fr) 52px 84px minmax(120px, 1fr) minmax(103px, 0.85fr) minmax(116px, 1fr) 108px;
+    grid-template-columns: minmax(132px, 1.35fr) 56px 84px minmax(120px, 1fr) minmax(103px, 0.85fr) minmax(116px, 1fr) 108px;
     align-items: center;
     gap: 10px;
 }
@@ -2522,7 +2522,7 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
 
     .company-operation-group > header,
     .company-operation-row {
-        grid-template-columns: minmax(118px, 1.35fr) 30px 80px minmax(76px, 0.9fr) minmax(72px, 0.8fr) minmax(84px, 0.9fr) 72px;
+        grid-template-columns: minmax(118px, 1.35fr) 52px 80px minmax(76px, 0.9fr) minmax(72px, 0.8fr) minmax(84px, 0.9fr) 72px;
         gap: 5px;
     }
 

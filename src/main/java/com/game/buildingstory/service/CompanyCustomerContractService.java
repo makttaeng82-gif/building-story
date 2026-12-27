@@ -129,7 +129,7 @@ public class CompanyCustomerContractService {
         }
         int freeSlots = workforceService.companyMajorWorkSlotLimit(company) - company.getActiveMajorWorkCount();
         if (freeSlots < 2) {
-            return "회사 주요 업무 슬롯이 2개 필요한데 " + Math.max(0, freeSlots)
+            return "회사 전체 슬롯이 2개 필요한데 " + Math.max(0, freeSlots)
                     + "개 남았습니다. 지금 쓰는 일: " + majorWorkUsageService.describe(company)
                     + ". 슬롯이 2개 비면 계약할 수 있습니다.";
         }

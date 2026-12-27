@@ -1,0 +1,11 @@
+<!-- 새 업무를 시작하는 칸 위에 회사 전체 슬롯과 맡을 부서의 슬롯을 함께 보여 준다. -->
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="line(need, departments)" class="company-work-slots" th:if="${companyWorkSlots != null}"
+     th:with="shortage=${companyWorkSlots.shortageText(need)}">
+    <p>
+        <span th:classappend="${shortage != ''} ? 'is-short'">회사 전체 슬롯 <b th:text="${companyWorkSlots.used} + ' / ' + ${companyWorkSlots.limit}">0 / 3</b></span>
+        <span th:each="key : ${#strings.arraySplit(departments, ',')}" th:if="${companyWorkSlots.departments.containsKey(key)}" th:with="slots=${companyWorkSlots.departments.get(key)}"
+              th:classappend="${slots.full} ? 'is-short'"><th:block th:text="${slots.name}">부서</th:block> 슬롯 <b th:text="${slots.used} + ' / ' + ${slots.limit}">0 / 1</b></span>
+    </p>
+    <small class="is-short" th:if="${shortage != ''}" th:text="${shortage}">부족한 이유</small>
+    <small th:if="${companyWorkSlots.reducedByOwnership > 0}" th:text="'내 지분이 50%를 넘지 않아 회사 전체 슬롯이 ' + ${companyWorkSlots.reducedByOwnership} + '개 줄었습니다.'">지분 안내</small>
+</div>

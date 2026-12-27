@@ -184,7 +184,7 @@ public class CompanyDepartment {
             throw new IllegalArgumentException("업무량은 1 이상이어야 합니다");
         }
         if (getActiveMajorWorkCount() >= slotLimit) {
-            throw new IllegalStateException("부서의 동시 주요 업무 슬롯이 부족합니다");
+            throw new IllegalStateException("부서 슬롯이 부족합니다");
         }
         if (getAllocatedMajorWorkload() + workload > maximumWorkload) {
             throw new IllegalStateException("예상 가동률이 130%를 넘어 신규 업무를 시작할 수 없습니다");

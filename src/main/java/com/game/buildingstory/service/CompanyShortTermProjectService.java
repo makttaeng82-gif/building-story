@@ -90,11 +90,11 @@ public class CompanyShortTermProjectService {
             return "이미 진행 중이거나 수익 정산 중인 단기 사업이 있음";
         }
         if (company.getActiveMajorWorkCount() >= workforceService.companyMajorWorkSlotLimit(company)) {
-            return "회사 주요 업무 슬롯이 부족함";
+            return "회사 전체 슬롯이 부족함";
         }
         if (workforceService.departmentLoad(company, CompanyDepartmentType.SALES_MARKETING)
                 .availableSlots() <= 0) {
-            return "영업마케팅팀 주요 업무 슬롯이 부족함";
+            return "영업마케팅팀 슬롯이 부족함";
         }
 
         int assignedWork = availableMonthlyWork(company);

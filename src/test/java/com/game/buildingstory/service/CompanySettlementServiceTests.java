@@ -1049,7 +1049,7 @@ class CompanySettlementServiceTests {
                 "data-company-secretary-key=\"executive-office\"",
                 "data-company-executive-command-target",
                 "전사 업무 지시",
-                ">슬롯<",
+                ">부서 슬롯<",
                 "company-operation-slots",
                 "data-company-budget-policy",
                 "data-spending-percent",
@@ -1194,6 +1194,33 @@ class CompanySettlementServiceTests {
     }
 
     @Test
+    void companyPageTellsCompanySlotsApartFromAFreeDepartmentSlot() throws Exception {
+        Player player = launchedCompanyPlayer("company-slots-page");
+        gameService.completeStory(player.getId());
+        for (int month = 0; month < 3; month++) {
+            settlementService.processMonthly(player);
+            advanceToNextMonth(player);
+        }
+        var company = companyRepository.findByPlayer(player).orElseThrow();
+        assertThat(shortTermProjectService.offeredProjects(company)).isNotEmpty();
+        int slotLimit = company.getGrowthStage().getMajorWorkSlotLimit();
+        while (company.getActiveMajorWorkCount() < slotLimit) {
+            company.reserveMajorWork(slotLimit);
+        }
+
+        String html = mockMvc.perform(get("/main").param("view", "company").session(companySession(player)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("회사 전체 슬롯이 모두 찼습니다.", "회사 전체 슬롯 부족</button>")
+                .containsPattern("영업마케팅팀 슬롯 <b>0 / \\d</b>")
+                // 눌러야 거절되던 제품 개선 버튼도 미리 잠근다.
+                .containsPattern("<button type=\"submit\" disabled=\"disabled\">개선 시작</button>")
+                .doesNotContain("<button type=\"submit\">개선 시작</button>");
+    }
+
+    @Test
     void productImprovementReturnsGuidanceWhenCompanyWorkSlotsAreFull() {
         Player player = launchedCompanyPlayer("company-product-full-company-slots");
         var company = companyRepository.findByPlayer(player).orElseThrow();
@@ -1207,7 +1234,7 @@ class CompanySettlementServiceTests {
                 com.game.buildingstory.domain.CompanyProductImprovementType.MODEL_REFINEMENT
         );
 
-        assertThat(result).isEqualTo("회사의 동시 주요 업무 슬롯이 부족함");
+        assertThat(result).isEqualTo("회사 전체 슬롯이 부족함");
         assertThat(productProjectService.activeProject(company)).isEmpty();
     }
 

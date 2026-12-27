@@ -39,6 +39,7 @@ import com.game.buildingstory.service.CompanyIpoPolicy;
 import com.game.buildingstory.service.CompanyIpoRequirement;
 import com.game.buildingstory.service.CompanyDepartmentActionService;
 import com.game.buildingstory.service.CompanySecretaryAdvisorService;
+import com.game.buildingstory.service.CompanyMajorWorkUsageService;
 import com.game.buildingstory.service.CompanyPhoneService;
 import com.game.buildingstory.service.CompanyReadCache;
 import com.game.buildingstory.service.CompanyCashLedgerService;
@@ -100,6 +101,7 @@ public class CompanyPageModelAssembler {
     private final SecretaryDisplay secretaryDisplay;
     private final CompanyHeadquartersService companyHeadquartersService;
     private final CompanyClientBoardAssembler companyClientBoardAssembler;
+    private final CompanyMajorWorkUsageService companyMajorWorkUsageService;
 
     public CompanyPageModelAssembler(
             GameService gameService,
@@ -134,7 +136,8 @@ public class CompanyPageModelAssembler {
             CompanyFoundationEligibilityService foundationEligibilityService,
             SecretaryDisplay secretaryDisplay,
             CompanyHeadquartersService companyHeadquartersService,
-            CompanyClientBoardAssembler companyClientBoardAssembler
+            CompanyClientBoardAssembler companyClientBoardAssembler,
+            CompanyMajorWorkUsageService companyMajorWorkUsageService
     ) {
         this.gameService = gameService;
         this.playerCompanyService = playerCompanyService;
@@ -169,6 +172,7 @@ public class CompanyPageModelAssembler {
         this.secretaryDisplay = secretaryDisplay;
         this.companyHeadquartersService = companyHeadquartersService;
         this.companyClientBoardAssembler = companyClientBoardAssembler;
+        this.companyMajorWorkUsageService = companyMajorWorkUsageService;
     }
 
     public boolean hasEstablishedCompany(Player player) {
@@ -317,6 +321,8 @@ public class CompanyPageModelAssembler {
         model.addAttribute("companyDashboard", dashboard);
         model.addAttribute("companyDepartmentSlots",
                 operational ? departmentSlotUsage(company) : Map.of());
+        CompanyWorkSlotsView workSlots = operational ? workSlotsView(company) : null;
+        model.addAttribute("companyWorkSlots", workSlots);
         model.addAttribute("companyExecutiveOffice",
                 operational ? executiveOffice(player, company, dashboard, financeView, ipoOverview) : null);
         var workforceByKey = operational ? workforceViews(company, departments, coreEmployees) : Map.<String, CompanyWorkforceView>of();
@@ -392,8 +398,8 @@ public class CompanyPageModelAssembler {
             model.addAttribute("companyRivalComparison", buildRivalComparison(company, marketSnapshot));
             model.addAttribute("companyInfrastructure", infrastructureView(
                     company, infrastructure, player.getElapsedDays(), companyOrganizationView));
-            model.addAttribute("companyProductProject", productProjectView(company));
-            model.addAttribute("companyShortTermProject", shortTermProjectView(company));
+            model.addAttribute("companyProductProject", productProjectView(company, workSlots));
+            model.addAttribute("companyShortTermProject", shortTermProjectView(company, workSlots));
             model.addAttribute("companyCustomerContract", customerContractView(company, infrastructure));
             model.addAttribute("companyClientTarget", companyClientBoardAssembler.target(company));
             model.addAttribute("companyServiceIncident",
@@ -670,10 +676,13 @@ public class CompanyPageModelAssembler {
             String capCurrent = !prereqMet ? "판정 전" : (overview.workCapacityAvailable() ? "충족" : "부족");
             String capTarget = !prereqMet
                     ? "전략재무팀 출범·전문성 확보 후 판정"
-                    : "전사 " + activeSlots + "/" + maxSlots + " · 전략재무 슬롯 필요";
+                    : "회사 전체 슬롯 " + activeSlots + "/" + maxSlots
+                            + " · 전략재무팀 슬롯 " + departmentSlotUsage(company).getOrDefault("finance", "-");
             String capGuidance = !prereqMet
                     ? "전략재무팀을 출범하고 전문성을 확보하면 슬롯을 판정합니다."
-                    : (overview.workCapacityAvailable() ? "" : "진행 중인 주요 업무 완료 후 신청 가능합니다.");
+                    : (overview.workCapacityAvailable() ? ""
+                    : activeSlots >= maxSlots ? workSlotsView(company).shortageText(1)
+                    : "진행 중인 주요 업무 완료 후 신청 가능합니다.");
             String capActionTarget = !prereqMet ? "department:STRATEGY_FINANCE" : "work-queue";
             String capActionLabel = !prereqMet ? "부서 출범 확인" : (overview.workCapacityAvailable() ? "" : "진행 업무 확인");
             requirements.add(new CompanyIpoRequirementView(
@@ -856,6 +865,32 @@ public class CompanyPageModelAssembler {
     ) {
     }
 
+    private CompanyWorkSlotsView workSlotsView(PlayerCompany company) {
+        Map<String, CompanyWorkSlotsView.DepartmentSlots> departments = new LinkedHashMap<>();
+        for (CompanyDepartment department : companyTutorialService.departments(company)) {
+            var load = companyWorkforceService.departmentLoad(company, department);
+            departments.put(departmentKey(department.getDepartmentType()), new CompanyWorkSlotsView.DepartmentSlots(
+                    department.getDepartmentType().displayName(), load.usedSlots(), load.slotLimit()));
+        }
+        int used = company.getActiveMajorWorkCount();
+        int limit = companyWorkforceService.companyMajorWorkSlotLimit(company);
+        return new CompanyWorkSlotsView(
+                used,
+                limit,
+                companyGrowthService.stage(company).getMajorWorkSlotLimit() - limit,
+                // 한 업무가 쓰는 슬롯은 최대 2개라, 2개가 남아 있으면 이유를 적을 일이 없다.
+                limit - used < 2 ? companyMajorWorkUsageService.describe(company) : "",
+                departments
+        );
+    }
+
+    /** 슬롯 1개짜리 업무를 막는 쪽이 회사인지 부서인지 구분한다. 둘 다 비어 있으면 빈 문자열이다. */
+    private static String slotShortage(CompanyWorkSlotsView workSlots, String departmentKey) {
+        if (workSlots.free() < 1) return "회사 전체 슬롯 부족";
+        var department = workSlots.departments().get(departmentKey);
+        return department != null && department.full() ? department.name() + " 슬롯 부족" : "";
+    }
+
     private Map<String, String> departmentSlotUsage(PlayerCompany company) {
         Map<String, String> slots = new LinkedHashMap<>();
         for (CompanyDepartment department : companyTutorialService.departments(company)) {
@@ -977,7 +1012,7 @@ public class CompanyPageModelAssembler {
                                         : 0),
                         metrics(
                                 metric("구축 계약", buildingCustomerContract.isPresent() ? "1건" : "0건",
-                                        "업무 슬롯 2개 사용", ""),
+                                        "회사 전체 슬롯 2개 사용", ""),
                                 metric("활성 계약", activeCustomerContracts.size() + "건",
                                         growthStage.getDisplayName() + " 한도 "
                                                 + growthStage.getContractLimit() + "건", "good"),
@@ -1214,7 +1249,7 @@ public class CompanyPageModelAssembler {
         String detail = decisionRequired
                 ? "긴급 복구는 제품 손상을 일부 회복하고, 고객 보상은 비용을 절반으로 줄입니다."
                 : responseRequired
-                ? "회사와 AI개발·서비스운영 업무 슬롯이 필요합니다."
+                ? "회사 전체 슬롯 2개와 AI개발팀·서비스운영팀 슬롯이 1개씩 필요합니다."
                 : "AI개발팀과 서비스운영팀이 긴급 복구를 진행하고 있습니다.";
         return new CompanyServiceIncidentView(
                 status,
@@ -1451,7 +1486,7 @@ public class CompanyPageModelAssembler {
         return rows.size() > 4 ? rows.subList(0, 4) : rows;
     }
 
-    private CompanyProductProjectView productProjectView(PlayerCompany company) {
+    private CompanyProductProjectView productProjectView(PlayerCompany company, CompanyWorkSlotsView workSlots) {
         var active = companyProductProjectService.activeProject(company);
         if (active.isPresent()) {
             var project = active.get();
@@ -1472,6 +1507,7 @@ public class CompanyPageModelAssembler {
         }
 
         int monthlyWork = companyProductProjectService.availableMonthlyWork(company);
+        String slotShortage = slotShortage(workSlots, "development");
         var directions = java.util.Arrays.stream(CompanyDevelopmentDirection.values())
                 .map(direction -> new CompanyProductProjectView.Direction(
                         direction.name(), direction.getDisplayName(), direction.getDescription()))
@@ -1487,8 +1523,10 @@ public class CompanyPageModelAssembler {
                         .map(type -> {
                             var eligibility = companyProductProjectService.eligibility(company, type);
                             int totalWork = companyProductProjectService.effectiveTotalWork(company, type);
-                            boolean available = monthlyWork > 0 && eligibility.available();
-                            String reason = monthlyWork <= 0 ? "AI개발팀 업무 여유 부족" : eligibility.reason();
+                            boolean available = monthlyWork > 0 && eligibility.available() && slotShortage.isEmpty();
+                            String reason = !eligibility.available() ? eligibility.reason()
+                                    : !slotShortage.isEmpty() ? slotShortage
+                                    : monthlyWork <= 0 ? "AI개발팀 업무 여유 부족" : eligibility.reason();
                             int projectedMonths = monthlyWork <= 0
                                     ? 0
                                     : companyProductProjectService.estimateProjectedMonths(company, type, monthlyWork);
@@ -1574,7 +1612,7 @@ public class CompanyPageModelAssembler {
                 .orElse("");
     }
 
-    private CompanyShortTermProjectView shortTermProjectView(PlayerCompany company) {
+    private CompanyShortTermProjectView shortTermProjectView(PlayerCompany company, CompanyWorkSlotsView workSlots) {
         var active = companyShortTermProjectService.activeProject(company);
         if (active.isPresent()) {
             var project = active.get();
@@ -1619,9 +1657,9 @@ public class CompanyPageModelAssembler {
         }
 
         boolean available = companyShortTermProjectService.canStartProject(company);
+        String slotShortage = slotShortage(workSlots, "sales");
         String reason = available ? "수락 가능"
-                : company.getActiveMajorWorkCount() >= companyWorkforceService.companyMajorWorkSlotLimit(company)
-                ? "회사 주요 업무 슬롯 부족" : "영업마케팅팀 업무 여유 부족";
+                : !slotShortage.isEmpty() ? slotShortage : "영업마케팅팀 업무 여유 부족";
         int assignedShortTermWork = companyShortTermProjectService.availableMonthlyWork(company);
         return new CompanyShortTermProjectView(
                 "제안 검토",
@@ -1868,7 +1906,7 @@ public class CompanyPageModelAssembler {
                     String reason = available ? "수락 가능"
                             : company.getActiveMajorWorkCount() + 2
                                     > companyWorkforceService.companyMajorWorkSlotLimit(company)
-                            ? "회사 주요 업무 슬롯 2개 필요"
+                            ? "회사 전체 슬롯 2개 필요"
                             : "제품 조건·계약 한도·부서 여유 중 부족";
                     return new CompanyCustomerContractView.Offer(
                             contract.getId(),
@@ -2279,7 +2317,7 @@ public class CompanyPageModelAssembler {
                         metric("부서 가동률", Math.round(load.utilizationPercent()) + "%",
                                 userLimitReached ? "업무량 기준 · 이용자 한도와 별개" : load.status(), loadTone),
                         metric("신규 가용능력", String.valueOf(load.availableCapacity()), "처리능력 100% 기준", ""),
-                        metric("주요 업무 슬롯", load.usedSlots() + " / " + load.slotLimit(), "남은 " + load.availableSlots() + "개", ""),
+                        metric("부서 슬롯", load.usedSlots() + " / " + load.slotLimit(), "남은 " + load.availableSlots() + "개", ""),
                         metric("일반인력", department.getGeneralEmployeeCount() + "명", "승인 정원 " + department.getApprovedHeadcount() + "명", ""),
                         metric("일반 평균숙련", String.valueOf(department.getAverageGeneralSkill()),
                                 generalSkillTierLabel(department.getAverageGeneralSkill()), ""),

@@ -885,7 +885,7 @@ public class PlayerCompany {
 
     public void reserveMajorWork(int companySlotLimit) {
         if (getActiveMajorWorkCount() >= companySlotLimit) {
-            throw new IllegalStateException("회사의 동시 주요 업무 슬롯이 부족합니다");
+            throw new IllegalStateException("회사 전체 슬롯이 부족합니다");
         }
         activeMajorWorkCount = getActiveMajorWorkCount() + 1;
     }

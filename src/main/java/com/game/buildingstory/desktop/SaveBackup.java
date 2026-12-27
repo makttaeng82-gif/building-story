@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -66,6 +67,8 @@ public final class SaveBackup {
 
             temporary = Files.createTempFile(backupDir, "save-backup-", ".tmp");
             copier.copy(source, temporary);
+            // 윈도우는 원본의 수정 시각까지 복사한다. 최근 3개를 고르는 기준이므로 백업한 시각으로 맞춘다.
+            Files.setLastModifiedTime(temporary, FileTime.from(Instant.now()));
             try {
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ignored) {
@@ -98,8 +101,10 @@ public final class SaveBackup {
             return "";
         }
         return "\n\n세이브 백업 폴더: " + backupDir
-                + "\n되살리는 방법: 게임을 끈 상태에서 지금 세이브(" + SAVE_FILE
-                + ")를 다른 곳에 옮겨 두고, 백업 파일을 data 폴더에 " + SAVE_FILE + " 이름으로 복사해 주세요.";
+                + "\n\n되살리는 방법"
+                + "\n1. 게임을 끄고, data 폴더의 " + SAVE_FILE + " 파일을 다른 곳에 옮겨 둡니다."
+                + "\n2. 백업 파일을 data 폴더에 복사하고, 이름을 " + SAVE_FILE + "로 바꿉니다."
+                + "\n3. 게임을 다시 켭니다.";
     }
 
     static String backupFileName(LocalDate date, String version) {

@@ -99,6 +99,22 @@ class SaveBackupTests {
         assertThat(staleTemp).doesNotExist();
     }
 
+    /** 예전 백업으로 되살리면 세이브의 수정 시각이 옛날이다. 그래도 방금 만든 백업은 남아야 한다. */
+    @Test
+    void keepsTheNewBackupEvenWhenTheRestoredSaveIsOlderThanOtherBackups() throws Exception {
+        Path save = tempDir.resolve(SaveBackup.SAVE_FILE);
+        Files.writeString(save, "broken");
+        for (int day = 25; day <= 27; day++) {
+            assertThat(SaveBackup.backupBeforeOpen(tempDir, "0.6.9", LocalDate.of(2026, 12, day))).isTrue();
+        }
+        Files.writeString(save, "restored");
+        Files.setLastModifiedTime(save, FileTime.from(Instant.now().minusSeconds(864_000)));
+
+        assertThat(SaveBackup.backupBeforeOpen(tempDir, "0.6.9", LocalDate.of(2026, 12, 28))).isTrue();
+
+        assertThat(tempDir.resolve("backup").resolve("building-story-2026-12-28-v0.6.9.mv.db")).hasContent("restored");
+    }
+
     @Test
     void doesNothingWhenSaveIsMissingOrEmpty() throws Exception {
         LocalDate day = LocalDate.of(2026, 12, 28);

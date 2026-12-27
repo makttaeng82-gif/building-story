@@ -3626,7 +3626,7 @@ function setupCompanyDashboard() {
         selectCompanyItem(hireError.closest("[data-company-detail-key]").dataset.companyDetailKey);
         revealActionSection(hireError.closest("[data-company-detail-section]"));
         requestAnimationFrame(() => {
-            hireError.scrollIntoView({ block: "nearest" });
+            hireError.scrollIntoView({ block: "center" });
             hireError.focus({ preventScroll: true });
         });
     }

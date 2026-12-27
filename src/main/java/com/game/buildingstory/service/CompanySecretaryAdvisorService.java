@@ -202,7 +202,7 @@ public class CompanySecretaryAdvisorService {
                             new TalkChoice("BALANCED_SALES", "균형 영업 · 팀 사기 케어", "브랜드 +0.7 · 마케팅 +1.5 · 신뢰 +5")
                     ));
             case "secretary-1" -> new SecretaryTalkPrompt(secKey, viewKey, trust, trustLabel, canTalk,
-                    "대표님, 무사고 기록을 이어가려면 온콜 교대를 빡빡하게 돌려야 하는데 팀원 피로도가 걱정입니다. 어떤 기조로 갈까요?",
+                    "대표님, 무사고 기록을 이어가려면 긴급 대기 교대를 빡빡하게 돌려야 하는데 팀원 피로도가 걱정입니다. 어떤 기조로 갈까요?",
                     List.of(
                             new TalkChoice("ZERO_INCIDENT", "철통 무사고 · 보안 최우선", "안정성 +1 · 보안성 +1 · 신뢰 +6"),
                             new TalkChoice("AUTOMATION", "장애 복구 자동화 스크립트 투자", "연산효율 +2 · 안정성 +1 · 신뢰 +7"),

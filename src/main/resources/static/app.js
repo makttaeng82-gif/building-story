@@ -6264,7 +6264,7 @@ if (document.body.classList.contains("view-company")) {
             },
             co: {
                 cash: coStats["법인 현금"] || "0원",
-                mrr: coStats["월 반복매출"] || "0원",
+                mrr: coStats["매달 구독 매출"] || "0원",
                 stage: coStats["성장 단계"] || "-",
                 ownership: coStats["내 지분"] || "0%",
                 unpaid: coStats["미지급 정산"] || "0원",
@@ -6452,7 +6452,7 @@ if (document.body.classList.contains("view-company")) {
             if (talkReady) actions.push(...extraTalkAction);
             return {
                 me: "매출 흐름이랑 언론·영업 현황 어때?",
-                her: `${honorific}, 현재 월 반복매출은 ${snap.co.mrr}입니다! ${snap.co.interviewAvailable ? "긴급 기자 인터뷰 질의가 도착해 있어 응답하시면 브랜드·마케팅 효과를 바로 얻으실 수 있어요." : "이번 분기 기자 인터뷰는 완료된 상태입니다."}${talkNote}`,
+                her: `${honorific}, 현재 매달 구독 매출은 ${snap.co.mrr}입니다! ${snap.co.interviewAvailable ? "긴급 기자 인터뷰 질의가 도착해 있어 응답하시면 브랜드·마케팅 효과를 바로 얻으실 수 있어요." : "이번 분기 기자 인터뷰는 완료된 상태입니다."}${talkNote}`,
                 actions
             };
         }
@@ -6475,7 +6475,7 @@ if (document.body.classList.contains("view-company")) {
             const hqInline = snap.co.hqSummary ? ` (${snap.co.hqSummary})` : "";
             return {
                 me: "법인 현금이랑 재무 현황 브리핑해 줘.",
-                her: `${honorific}, 현재 법인 현금 ${snap.co.cash}, 월 반복매출 ${snap.co.mrr}, 내 지분 ${snap.co.ownership}, 미지급 정산 ${snap.co.unpaid}입니다${hqInline}. ${refiAlert ? refiAlert.title + "으로 월 이자를 절감할 수 있습니다." : "현재 차환 대기 채권은 없습니다."}${talkNote}`,
+                her: `${honorific}, 현재 법인 현금 ${snap.co.cash}, 매달 구독 매출 ${snap.co.mrr}, 내 지분 ${snap.co.ownership}, 미지급 정산 ${snap.co.unpaid}입니다${hqInline}. ${refiAlert ? refiAlert.title + "으로 월 이자를 절감할 수 있습니다." : "현재 차환 대기 채권은 없습니다."}${talkNote}`,
                 actions: [
                     ...diagAction,
                     { label: "전략재무팀 →", kind: "companyNav", value: "finance" },

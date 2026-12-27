@@ -253,7 +253,7 @@ public class AchievementBook {
                 new Entry("company-stability-80", "안정적으로 답하는 서비스", "출시한 AI 플랫폼의 안정성 80 도달", launched ? company.getProductStability() : 0, 80),
                 new Entry("company-security-80", "신뢰를 지키는 서비스", "출시한 AI 플랫폼의 보안 80 도달", launched ? company.getProductSecurity() : 0, 80),
                 new Entry("company-compute-80", "같은 설비로 더 많은 일", "출시한 AI 플랫폼의 연산 효율 80 도달", launched ? company.getComputeEfficiency() : 0, 80),
-                new Entry("company-mrr-100b", "구독으로 만든 수익", "AI 플랫폼 월 반복매출 1,000억원 도달", launched && company.getMonthlyRecurringRevenue() >= 100_000_000_000L),
+                new Entry("company-mrr-100b", "구독으로 만든 수익", "AI 플랫폼 매달 구독 매출 1,000억원 도달", launched && company.getMonthlyRecurringRevenue() >= 100_000_000_000L),
                 new Entry("company-share-35", "시장의 한 축", "AI 유료 시장 점유율 35% 도달", launched && company.getMarketShare() >= 35.0),
                 new Entry("company-automation", "손으로 하던 일", "채용·급여 시스템 도입", organization != CompanyOrganizationSystem.MANUAL),
                 new Entry("company-automation-enterprise", "전사를 잇는 시스템", "전사 조직관리 시스템 이상 도입", organization.ordinal() >= CompanyOrganizationSystem.ENTERPRISE.ordinal()),

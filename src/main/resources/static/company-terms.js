@@ -9,7 +9,7 @@ export const COMPANY_TERMS = [
         summary: "기업 화면에서 돈을 세는 말을 쉬운 말로 풀었습니다. 자세한 규칙은 각 낱말의 도움말 버튼에서 보세요.",
         terms: [
             { term: "영업이익", text: "번 돈에서 회사를 돌리는 데 쓴 돈을 뺀 것입니다. 빌린 돈의 이자는 빼지 않았습니다. 매출을 늘리거나 비용을 줄여 올립니다.", topicId: "company-settlement" },
-            { term: "월 반복매출", text: "매달 꾸준히 들어오는 정기 매출입니다. 화면에 따라 단기사업과 계약 수입까지 더한 총매출을 뜻하기도 합니다. 이용자를 늘리거나 비싼 요금제로 옮겨 올립니다.", topicId: "company-stages" },
+            { term: "매달 구독 매출", text: "유료 이용자가 매달 내는 구독료를 모두 더한 돈입니다. 단기사업과 기업계약 수입은 들어가지 않습니다. 이용자를 늘리거나 비싼 요금제로 옮겨 올립니다.", topicId: "company-stages" },
             { term: "법인세", text: "석 달마다 버는 돈에서 내는 세금입니다. 빌린 돈 이자를 뺀 이익이 있을 때만 냅니다. 런던 지사나 전략재무 비서로 줄입니다.", topicId: "company-settlement" },
             { term: "회사채", text: "회사가 이자를 주기로 하고 빌린 돈입니다. 신용등급이 좋을수록 이자가 쌉니다. 갚지 못하면 회사가 멈춥니다.", topicId: "company-funding" },
             { term: "신용등급", text: "회사가 돈을 빌릴 때 매기는 신용 점수입니다. 높을수록 회사채 이자가 낮아집니다. 현금을 쌓고 빚을 갚아 올리며, 내 신용등급과는 다릅니다.", topicId: "company-funding" },
@@ -54,7 +54,7 @@ export const COMPANY_TERMS = [
             { term: "리팩토링", text: "쌓인 기술부채를 정리하는 개발팀 업무입니다. 기술부채는 줄지만 광고 효과는 조금 줄어듭니다.", topicId: "company-dept-actions" },
             { term: "해커톤", text: "짧은 기간에 몰아서 성능을 올리는 개발팀 업무입니다. 성능은 오르지만 안정성이 조금 떨어지고 기술부채가 늘어납니다.", topicId: "company-dept-actions" },
             { term: "GPU", text: "AI 계산에 쓰는 부품입니다. 뉴스에 나오며 회사 수치에 영향을 줄 때가 있습니다.", topicId: "company-product-stats" },
-            { term: "온콜", text: "밤이나 쉬는 날에도 문제가 생기면 바로 나설 수 있게 대기하는 일입니다. 게임에서는 비서 대화에 나오며, 그 대화에서 고르는 답이 회사 수치를 바꿉니다.", topicId: "company-departments-talent" }
+            { term: "긴급 대기", text: "밤이나 쉬는 날에도 문제가 생기면 바로 나설 수 있게 대기하는 일입니다. 게임에서는 비서 대화에 나오며, 그 대화에서 고르는 답이 회사 수치를 바꿉니다.", topicId: "company-departments-talent" }
         ]
     },
     {
@@ -66,8 +66,8 @@ export const COMPANY_TERMS = [
             { term: "업무량", text: "부서가 한 달에 해야 하는 일의 양입니다. 처리 능력보다 많으면 새 일을 맡기기 어렵습니다. 직원을 늘리거나 진행 중인 일을 줄여 조절합니다.", topicId: "company-stages" },
             { term: "숙련", text: "일을 얼마나 잘하는지 나타내는 정도입니다. 높으면 맡은 일의 효과가 커집니다. 비서는 기업 경력으로, 일반 직원은 인사 전문성으로 올립니다.", topicId: "company-departments-talent" },
             { term: "신뢰도", text: "비서나 핵심인재가 회사를 믿는 정도입니다. 비서 신뢰도가 높으면 역할 효과와 맡긴 일 할인이 커집니다. 비서는 대화와 축하로, 핵심인재는 면담으로 퇴사 위험을 관리합니다.", topicId: "company-departments-talent" },
-            { term: "거버넌스", text: "회사가 투명하고 공정하게 운영되는지 나타내는 말입니다. 주주총회에서 '투명 거버넌스' 안건이 통과되면 안정성과 보안성이 오릅니다.", topicId: "company-agm" },
-            { term: "컴플라이언스", text: "법과 규정, 보안 기준을 회사가 잘 지키는지 점검하는 일입니다. 시장 문제 대응 카드로 보안성, 안정성, 브랜드를 올립니다.", topicId: "company-events" }
+            { term: "투명 경영", text: "회사가 투명하고 공정하게 운영되는지 나타내는 말입니다. 주주총회에서 '투명 경영' 안건이 통과되면 안정성과 보안성이 오릅니다.", topicId: "company-agm" },
+            { term: "규제·보안 인증", text: "법과 규정, 보안 기준을 회사가 잘 지키는지 점검하는 일입니다. 시장 문제 대응 카드로 보안성, 안정성, 브랜드를 올립니다.", topicId: "company-events" }
         ]
     },
     {

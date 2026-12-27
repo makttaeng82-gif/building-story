@@ -94,7 +94,7 @@
         </dl>
         <p th:unless="${#strings.isEmpty(companyLaunchScene.promise)}" th:text="${companyLaunchScene.promise}">방향 설명</p>
         <footer>
-            <span th:text="'첫 월 반복매출 ' + ${@moneyText.format(companyLaunchScene.firstRevenue)}">첫 월 반복매출 48억원</span>
+            <span th:text="'첫 구독 매출 ' + ${@moneyText.format(companyLaunchScene.firstRevenue)}">첫 구독 매출 48억원</span>
             <button type="button" data-launch-close>운영 시작</button>
         </footer>
     </div>

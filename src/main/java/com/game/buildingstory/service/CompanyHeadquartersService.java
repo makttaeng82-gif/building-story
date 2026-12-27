@@ -33,7 +33,7 @@ import java.util.Map;
 @Service
 public class CompanyHeadquartersService {
     public static final int MAX_CONCURRENT_BRANCH_PROJECTS = 2;
-    public static final long LV5_REQUIRED_MRR = 1_500_000_000_000L; // 본사 Lv.5 개방 조건: 월 반복매출 1조 5,000억+
+    public static final long LV5_REQUIRED_MRR = 1_500_000_000_000L; // 본사 Lv.5 개방 조건: 매달 구독 매출 1조 5,000억+
 
     private final PlayerRepository playerRepository;
     private final PlayerCompanyRepository companyRepository;
@@ -539,7 +539,7 @@ public class CompanyHeadquartersService {
             return new ActionResult(false, next.getRequiredStage().getDisplayName() + " 단계부터 증축할 수 있습니다.");
         }
         if (next == CompanyHeadquartersTier.LV5 && company.getMonthlyRecurringRevenue() < LV5_REQUIRED_MRR) {
-            return new ActionResult(false, "월 반복매출(MRR) " + moneyText.format(LV5_REQUIRED_MRR) + " 이상부터 증축할 수 있습니다.");
+            return new ActionResult(false, "매달 구독 매출 " + moneyText.format(LV5_REQUIRED_MRR) + " 이상부터 증축할 수 있습니다.");
         }
         long upfront = next.upfrontPayment();
         if (!cashLedgerService.withdraw(
@@ -1099,7 +1099,7 @@ public class CompanyHeadquartersService {
             hqBlockReason = company.isOperationsSuspended() ? "운영중단 상태"
                     : hqUnderConstruction ? "증축 공사 진행 중"
                     : !stageOk ? next.getRequiredStage().getDisplayName() + " 단계부터 가능"
-                    : !mrrOk ? "월 반복매출(MRR) " + moneyText.format(LV5_REQUIRED_MRR) + " 이상 필요"
+                    : !mrrOk ? "매달 구독 매출 " + moneyText.format(LV5_REQUIRED_MRR) + " 이상 필요"
                     : !affordable ? "착공금 부족 (" + moneyText.format(next.upfrontPayment()) + " 필요)"
                     : "";
             long incCloud = rawCloudCost * (next.getCloudDiscountPercent() - tier.getCloudDiscountPercent()) / 100L;

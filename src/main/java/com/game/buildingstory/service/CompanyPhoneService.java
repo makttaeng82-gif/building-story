@@ -2122,7 +2122,7 @@ public class CompanyPhoneService {
             pool.add(new ChatThread("🛡️ 무사고 " + c.getIncidentFreeStreak() + "개월 축하", List.of(
                     msg("secretary-1", "서비스운영", "여러분!! 우리 서비스운영팀 무사고 " + c.getIncidentFreeStreak() + "개월 연속 달성했습니다!! 🎉", "11:05", av, nm),
                     msg("secretary-3", "영업마케팅", "우와!! 덕분에 대기업 영업 미팅에서 '안정성 업계 최고'라고 자신 있게 말하고 있어요!", "11:06", av, nm),
-                    msg("secretary-4", "인사조직", "운영팀 야간 온콜조 간식 박스 쏴드려야겠네요 👏", "11:07", av, nm),
+                    msg("secretary-4", "인사조직", "운영팀 야간 긴급 대기조 간식 박스 쏴드려야겠네요 👏", "11:07", av, nm),
                     msg("secretary-5", "전략재무", "무사고 보너스 브랜드 상승분 계산해 보니 간식비 10배는 뽑고 남습니다. 승인! 💳", "11:08", av, nm)
             )));
         }

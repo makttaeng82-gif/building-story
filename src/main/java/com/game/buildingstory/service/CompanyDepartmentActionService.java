@@ -584,7 +584,7 @@ public class CompanyDepartmentActionService {
                     4, 0, 0, 1, 0, 0, 1.5, 0.0, "벤치마크 +4 · 완성도 +1 · 브랜드 +1.5 (85 상한)");
             case INFRASTRUCTURE -> new ResponsePlan("긴급 추론·인프라 최적화", cost,
                     0, 1, 0, 0, 3, -2, 0.0, 0.0, "연산효율 +3 · 안정성 +1 · 기술부채 -2 (85 상한)");
-            case REGULATION -> new ResponsePlan("선제적 보안·컴플라이언스 인증", cost,
+            case REGULATION -> new ResponsePlan("선제적 규제·보안 인증", cost,
                     0, 1, 3, 0, 0, 0, 1.2, 0.0, "보안성 +3 · 안정성 +1 · 브랜드 +1.2 (85 상한)");
             case ENTERPRISE_DEMAND -> new ResponsePlan("B2B 영업 태스크포스 가동", cost,
                     0, 0, 0, 1, 0, 0, 1.2, 4.0, "완성도 +1 · 브랜드 +1.2 · 마케팅효과 +4.0 (85 상한)");
@@ -1053,7 +1053,7 @@ public class CompanyDepartmentActionService {
         list.add(new AgmAgendaOption("SH_DIVIDEND_FIRST", "기관투자자 제안",
                 "고배당 · 현금흐름 중시 경영 기조", "브랜드 +2.0 · 주주 신뢰 강화", false));
         list.add(new AgmAgendaOption("SH_GOVERNANCE_TRUST", "사외이사 제안",
-                "투명 거버넌스 · 서비스 안정성 최우선 기조", "안정성 +2 · 보안성 +2", false));
+                "투명 경영 · 서비스 안정성 최우선 기조", "안정성 +2 · 보안성 +2", false));
         list.add(new AgmAgendaOption("SH_GROWTH_REINVEST", "소액주주 연대 제안",
                 "공격적 성장 재투자 · 점유율 확대 기조", "연산효율 +3 · 마케팅 +4.0", false));
         return list;
@@ -1067,7 +1067,7 @@ public class CompanyDepartmentActionService {
             case "CEO_GLOBAL_BLITZ" -> "글로벌 거점·시장 공격 확장안";
             case "CEO_TALENT_ESOP" -> "전사 핵심인재 ESOP 결속안";
             case "SH_DIVIDEND_FIRST" -> "고배당 · 현금흐름 중시 경영 기조";
-            case "SH_GOVERNANCE_TRUST" -> "투명 거버넌스 · 서비스 안정성 최우선 기조";
+            case "SH_GOVERNANCE_TRUST" -> "투명 경영 · 서비스 안정성 최우선 기조";
             case "SH_GROWTH_REINVEST" -> "공격적 성장 재투자 · 점유율 확대 기조";
             default -> "정기 주총 운영 방향성 안건";
         };

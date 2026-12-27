@@ -1166,7 +1166,7 @@ public class PlayerCompany {
             case "CEO_GLOBAL_BLITZ" -> "이사회 안건: 글로벌 거점·시장 공격 확장";
             case "CEO_TALENT_ESOP" -> "이사회 안건: 전사 핵심인재 ESOP 결속";
             case "SH_DIVIDEND_FIRST" -> "주주 제안: 고배당·현금흐름 중시 기조";
-            case "SH_GOVERNANCE_TRUST" -> "주주 제안: 투명 거버넌스·안정성 우선 기조";
+            case "SH_GOVERNANCE_TRUST" -> "주주 제안: 투명 경영·안정성 우선 기조";
             case "SH_GROWTH_REINVEST" -> "주주 제안: 성장 재투자·점유율 확대 기조";
             default -> "정기 주총 채택 운영 기조";
         };

@@ -815,9 +815,9 @@ public class CompanyPageModelAssembler {
             case STRATEGY_FINANCE -> check.currentValue() <= 0
                     ? "전략재무팀 출범 및 인력 배치·교육 필요"
                     : "전문성 " + gap + " 부족 · 채용·교육으로 보강";
-            case GROWTH_STAGE -> "반복매출·유료 이용자 확대로 성장단계 승급 필요";
+            case GROWTH_STAGE -> "구독 매출·유료 이용자 확대로 성장단계 승급 필요";
             case REPORT_HISTORY -> gap + "분기 추가 결산 필요";
-            case RECURRING_REVENUE -> "월 반복매출 " + moneyText.format(gap) + " 부족 · 제품·영업 확대";
+            case RECURRING_REVENUE -> "매달 구독 매출 " + moneyText.format(gap) + " 부족 · 제품·영업 확대";
             case PAID_USERS -> String.format("유료 이용자 %,d명 부족 · 마케팅·계약 확대", gap);
             case BENCHMARK -> "벤치마크 " + gap + "점 부족 · AI개발·제품 개선";
             case EQUITY_VALUE -> "기업가치 " + moneyText.format(gap) + " 부족 · 매출·수익 개선 필요";
@@ -870,7 +870,7 @@ public class CompanyPageModelAssembler {
             case GROWTH_STAGE -> "기업 단계";
             case REPORT_HISTORY -> "분기보고 이력";
             case PROFITABILITY -> "연속 흑자";
-            case RECURRING_REVENUE -> "월 반복매출";
+            case RECURRING_REVENUE -> "매달 구독 매출";
             case PAID_USERS -> "유료 이용자";
             case BENCHMARK -> "AI 벤치마크";
             case EQUITY_VALUE -> "기업가치";
@@ -1029,7 +1029,7 @@ public class CompanyPageModelAssembler {
                         metrics(
                                 metric("AI 벤치마크", company.getPrototypeBenchmark() + "점", "최초 상용화 기준", "good"),
                                 metric("유료 이용자", String.format("%,d명", company.getPaidUsers()), "일반 요금제", ""),
-                                metric("월 반복매출", moneyText.format(company.getMonthlyRecurringRevenue()), "실제 정산 연결", "good"),
+                                metric("매달 구독 매출", moneyText.format(company.getMonthlyRecurringRevenue()), "실제 정산 연결", "good"),
                                 marketShareMetric(company, market),
                                 metric("안정성", company.getProductStability() + " · " + stabilityStatus(company.getProductStability()),
                                         "서비스 운영·제품 개선으로 상승", stabilityTone(company.getProductStability())),
@@ -1251,10 +1251,10 @@ public class CompanyPageModelAssembler {
                                 (company.isOperationsSuspended()
                                         || activeIncident.filter(inc -> inc.getSeverity() == com.game.buildingstory.domain.CompanyServiceIncidentSeverity.CRITICAL).isPresent())
                                         ? "danger" : ""),
-                        metric(latest == null ? "월 반복매출" : "최근 월매출", moneyText.format(latestRevenue),
+                        metric(latest == null ? "매달 구독 매출" : "최근 월매출", moneyText.format(latestRevenue),
                                 latest == null
                                         ? "현재 구독 기준 · 첫 정산 전"
-                                        : "확정값 · 현재 반복매출 " + moneyText.format(company.getMonthlyRecurringRevenue()),
+                                        : "확정값 · 현재 구독 매출 " + moneyText.format(company.getMonthlyRecurringRevenue()),
                                 "good"),
                         metric("영업이익",
                                 latest == null ? moneyText.format(latestProfit)
@@ -2935,7 +2935,7 @@ public class CompanyPageModelAssembler {
 
         List<CompanyDashboardView.OperationItem> businesses = List.of(
                 operation("core-product", "사업", "핵심제품", "생성형 AI 플랫폼 · 일반 요금제", "정상 운영", "good", "AI개발팀 · " + development.name(), "상시 배치", "시장점유율 24.7%", 82,
-                        metrics(metric("AI 벤치마크", "182점", "경쟁사 평균 176점", "good"), metric("유료 이용자", "186만명", "전월 +4.3%", "good"), metric("월 반복매출", "372억원", "일반 요금제", "good"), metric("처리용량", "82.3%", "증설 검토", "warn"), metric("서비스 안정성", "94", "치명 장애 없음", "good"), metric("다음 목표", "프로 요금제", "성장기업에서 개방", "")), developmentSecretary),
+                        metrics(metric("AI 벤치마크", "182점", "경쟁사 평균 176점", "good"), metric("유료 이용자", "186만명", "전월 +4.3%", "good"), metric("매달 구독 매출", "372억원", "일반 요금제", "good"), metric("처리용량", "82.3%", "증설 검토", "warn"), metric("서비스 안정성", "94", "치명 장애 없음", "good"), metric("다음 목표", "프로 요금제", "성장기업에서 개방", "")), developmentSecretary),
                 operation("short-project", "사업", "단기프로젝트", "차세대 추론모델 최적화", "진행 중", "warn", "AI개발팀 · " + development.name(), "856 / 1,200명", "개발 진행도 63%", 63,
                         metrics(metric("예상 완료", "2개월 후", "일정 정상", ""), metric("누적 개발비", "46억원", "예산의 58%", ""), metric("예상 품질", "74~82", "현재 조직 기준", "good"), metric("완료 후 수익", "3개월", "월 42~58억원", "good")), developmentSecretary),
                 operation("contract", "사업", "기업계약", "엔터프라이즈 지식검색 구축", "협상 중", "warn", "영업마케팅팀 · " + sales.name(), "623 / 800명", "계약 성사율 78.4%", 74,

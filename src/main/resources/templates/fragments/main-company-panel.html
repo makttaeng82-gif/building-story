@@ -186,7 +186,7 @@
                 <div class="company-tutorial-facts launch">
                     <div><span>AI 벤치마크</span><strong th:text="${playerCompany.prototypeBenchmark} + '점'">200점</strong></div>
                     <div><span>유료 이용자</span><strong th:text="${#numbers.formatInteger(playerCompany.paidUsers, 0, 'COMMA')} + '명'">240,000명</strong></div>
-                    <div><span>월 반복매출</span><strong th:text="${@moneyText.format(playerCompany.monthlyRecurringRevenue)}">48억원</strong></div>
+                    <div><span>매달 구독 매출</span><strong th:text="${@moneyText.format(playerCompany.monthlyRecurringRevenue)}">48억원</strong></div>
                     <div><span>안정성</span><strong th:text="${playerCompany.productStability}">65</strong></div>
                 </div>
                 <div class="company-tutorial-facts" th:if="${companyLatestSettlement != null}">
@@ -987,7 +987,7 @@
                                 <div><dt>최근 기업가치</dt><dd th:text="${@moneyText.format(companyFinance.valuation.enterpriseValue)}">0원</dd></div>
                                 <div><dt>자산가치</dt><dd th:text="${@moneyText.format(companyFinance.valuation.assetValue)}">0원</dd></div>
                                 <div><dt>수익가치</dt><dd th:text="${@moneyText.format(companyFinance.valuation.incomeValue)}">0원</dd></div>
-                                <div><dt>연 반복매출</dt><dd th:text="${@moneyText.format(companyFinance.valuation.annualRecurringRevenue)}">0원</dd></div>
+                                <div><dt>연 구독 매출</dt><dd th:text="${@moneyText.format(companyFinance.valuation.annualRecurringRevenue)}">0원</dd></div>
                                 <div><dt>매출배수</dt><dd th:text="${companyFinance.valuation.revenueMultiple + '배'}">0배</dd></div>
                                 <div><dt>플레이어 지분</dt><dd th:text="${#numbers.formatDecimal(companyFinance.playerOwnershipPercent, 1, 1) + '%'}">100.0%</dd></div>
                                 <div><dt>경영권 영향</dt><dd th:text="${companyFinance.governanceImpact}">경영 제약 없음</dd></div>
@@ -1759,9 +1759,9 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
             <small th:text="${companyGrowthProgress.maximumStage ? companyGrowthProgress.basisText : companyGrowthProgress.basisText + ' · 조건 충족 ' + companyGrowthProgress.qualifiedQuarters + ' / 2'}">충족 분기</small>
         </header>
         <div th:unless="${companyGrowthProgress.maximumStage}">
-            <span>승급 조건 1 · 월 반복매출</span>
+            <span>승급 조건 1 · 매달 구독 매출</span>
             <b th:text="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}"
-               th:title="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}">반복매출</b>
+               th:title="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}">구독 매출</b>
             <i><em th:style="'width:' + ${companyGrowthProgress.recurringRevenuePercent} + '%'"></em></i>
             <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingRecurringRevenue}">남은 매출</small>
             <button type="button" class="company-inline-nav-btn" data-company-nav-target="core-product:market">제품·매출 확인</button>

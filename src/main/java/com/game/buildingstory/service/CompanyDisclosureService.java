@@ -49,7 +49,7 @@ public class CompanyDisclosureService {
     public void promoted(PlayerCompany company, long recurringRevenue) {
         publish(company, "promoted-" + company.getGrowthStage().name(), CompanyNewsCategory.MARKET,
                 company.getGrowthStage().getDisplayName() + "으로 도약",
-                "월 반복매출 " + moneyText.format(recurringRevenue) + ", 유료 이용자 "
+                "매달 구독 매출 " + moneyText.format(recurringRevenue) + ", 유료 이용자 "
                         + String.format("%,d명", company.getPaidUsers()) + "으로 새 성장단계의 기준을 넘었다.",
                 150);
     }

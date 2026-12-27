@@ -86,17 +86,20 @@ export function makeCrisisStage(cv, img, D, R = 2) {
 
     const mode = D.mode || "incident";
     const DUR = CRISIS_DURATIONS[mode] || 5.4;
-    const CLOSE = DUR + 0.45;
+    const CLOSE = D.joinOut ? DUR : DUR + 0.45;
     const beat = (t) => 0.5 + 0.5 * Math.sin(t * 4.4 - 1.2);
+    // 앞선 정산 무대가 적자/미지급으로 어둡게 끝난 경우 그 창문 밝기에서 이어서 시작한다.
+    const startCell = (n) => (D.endDim ? (1 - 0.9 * clamp((0.93 - r2[n]) / 0.06)) : 1);
 
     const cellAt = {
         incident(n, t) {
+            const sb = startCell(n);
             const e = t - 1.0 - far[n] * 1.15;
-            let b = 1;
-            if (t > 0.72 && t < 1.0) b = 0.45 + 0.55 * (Math.sin(t * 95 + (n % 3)) > -0.2 ? 1 : 0);
+            let b = sb;
+            if (t > 0.72 && t < 1.0) b = sb * (0.45 + 0.55 * (Math.sin(t * 95 + (n % 3)) > -0.2 ? 1 : 0));
             if (e > 0) {
                 b = e < 0.42
-                    ? (Math.sin(e * 60 + r2[n] * 9) > 0.1 ? 0.9 : 0.15) * (1 - e / 0.6)
+                    ? sb * (Math.sin(e * 60 + r2[n] * 9) > 0.1 ? 0.9 : 0.15) * (1 - e / 0.6)
                     : (r3[n] < 0.035 ? 0.35 * (Math.sin(t * 23 + r2[n] * 40) > 0.72 ? 1 : 0) : 0.02);
             }
             const red = r2[n] < 0.13 ? span(t, 2.2, 2.9) * (0.25 + 0.75 * beat(t)) : 0;
@@ -109,10 +112,11 @@ export function makeCrisisStage(cv, img, D, R = 2) {
             return [Math.max(0.02, red * 0.9, on * (1 + 0.5 * Math.exp(-Math.max(0, e) * 5))), red];
         },
         stop(n, t) {
+            const sb = startCell(n);
             const e = t - 0.9 - (1 - th[n]) * 2.0 - r2[n] * 0.35;
             const last = th[n] < 0.10 && r3[n] < 0.5;
-            let b = e < 0 ? 1 : clamp(1 - e / 0.28) * (Math.sin(e * 70) > -0.3 ? 1 : 0.4);
-            if (last) b = mix(1, 0.42, span(t, 1, 3.4));
+            let b = e < 0 ? sb : sb * clamp(1 - e / 0.28) * (Math.sin(e * 70) > -0.3 ? 1 : 0.4);
+            if (last) b = mix(sb, Math.min(sb, 0.42), span(t, 1, 3.4));
             return [Math.max(0.012, b * mix(1, 0.8, span(t, 0.3, 1.4))), 0];
         },
         resume(n, t) {
@@ -177,7 +181,12 @@ export function makeCrisisStage(cv, img, D, R = 2) {
         T: { close: CLOSE },
         draw(t) {
             const c = cam(t);
-            const A = (D.joinIn ? 1 : easeOut(span(t, 0, 0.45))) * (D.joinOut ? 1 : 1 - easeIn(span(t, DUR, CLOSE)));
+            const wholeOpacity = clamp(
+                (D.joinIn ? 1 : easeOut(span(t, 0, 0.45))) * (D.joinOut ? 1 : 1 - easeIn(span(t, DUR, CLOSE))),
+                0, 1
+            );
+            if (cv.style) cv.style.opacity = String(wholeOpacity);
+            const A = 1;
             const bad = mode === "incident" || mode === "stop";
             const col = mode === "incident" ? "#ff8d80" : mode === "stop" ? "#ffab6b" : "#8fe0b5";
 
@@ -424,7 +433,7 @@ export function makeCrisisStage(cv, img, D, R = 2) {
     };
 }
 
-export function buildCrisisStageData(crisis, { joinIn = false, joinOut = false } = {}) {
+export function buildCrisisStageData(crisis, { joinIn = false, joinOut = false, endDim = false } = {}) {
     const lv = Math.max(1, Math.min(5, Number(crisis.hqLevel || 1)));
     const layout = HQ_STAGE_LAYOUT[lv] || HQ_STAGE_LAYOUT[1];
     return {
@@ -438,6 +447,7 @@ export function buildCrisisStageData(crisis, { joinIn = false, joinOut = false }
         who: crisis.who || "",
         say: crisis.say || "",
         joinIn,
-        joinOut
+        joinOut,
+        endDim
     };
 }

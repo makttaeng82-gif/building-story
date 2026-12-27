@@ -3,8 +3,8 @@ import { waitForUnblocked } from "./effect-gate.js?v=1";
 import { isFrontPage } from "./front-page.js?v=1";
 import {
     parseJsonData,
-    playCompanyCrisisStage,
-    playCompanySettlementStage,
+    playCompanyStageSequence,
+    setCompanyStagePending,
     waitForFrontScreen
 } from "./company-settlement-fx.js";
 
@@ -237,45 +237,49 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
     const isBlocked = () => typeof hasBlockingOverlay === "function" && hasBlockingOverlay();
     const settlementFxOn = isSettlementFxEnabled();
 
-    (async () => {
-        await waitForFrontScreen();
-        if (isAborted()) return;
+    const willRunStage = Boolean((flow && flow.key) || crisisEvents.length > 0);
+    if (willRunStage) {
+        setCompanyStagePending(true);
+    }
 
-        // 1) 첫 정산 안내 창이 필요하면 다른 차단 창이 닫힌 뒤 열고, 사용자가 닫을 때까지 기다린다.
-        if (settlementFxOn && isFirst && isNew && readLocal(firstShownKeyName()) !== key) {
-            const ok = await waitForUnblocked({ isBlocked, isAborted });
-            if (!ok || isAborted()) return;
-            await new Promise((resolve) => {
-                openFirstSettlementDialog(bar, {
-                    syncGamePauseState,
-                    onDismiss: () => {
-                        writeLocal(firstShownKeyName(), key);
-                        markSeen();
-                        resolve();
-                    }
+    (async () => {
+        try {
+            await waitForFrontScreen();
+            if (isAborted()) return;
+
+            // 1) 첫 정산 안내 창이 필요하면 다른 차단 창이 닫힌 뒤 열고, 사용자가 닫을 때까지 기다린다.
+            if (settlementFxOn && isFirst && isNew && readLocal(firstShownKeyName()) !== key) {
+                const ok = await waitForUnblocked({ isBlocked, isAborted });
+                if (!ok || isAborted()) return;
+                await new Promise((resolve) => {
+                    openFirstSettlementDialog(bar, {
+                        syncGamePauseState,
+                        onDismiss: () => {
+                            writeLocal(firstShownKeyName(), key);
+                            markSeen();
+                            resolve();
+                        }
+                    });
                 });
+                if (isAborted()) return;
+            }
+
+            // 2) 다른 창이나 장면(시상식·승급·상장·분기 보고·패치노트 등)이 닫힌 뒤 무대를 재생한다.
+            const ready = await waitForUnblocked({ isBlocked, isAborted });
+            if (!ready || isAborted()) return;
+
+            // 2-1) 기업 정산일 + 신기록 + 치명 장애/해결/운영중단/재가동 연속 무대
+            await playCompanyStageSequence(flow, record, crisisEvents, {
+                playerKey: playerId(),
+                playSfx,
+                isAborted
             });
             if (isAborted()) return;
+        } finally {
+            setCompanyStagePending(false);
         }
 
-        // 2) 다른 창이나 장면(시상식·승급·상장·분기 보고·패치노트 등)이 닫힌 뒤 무대를 재생한다.
-        const ready = await waitForUnblocked({ isBlocked, isAborted });
-        if (!ready || isAborted()) return;
-
-        // 2-1) 기업 정산일 + 신기록 통합 무대 ("장면 연출" 설정으로 제어)
-        if (flow) {
-            await playCompanySettlementStage(flow, record, { playerKey: playerId(), playSfx, isAborted });
-            if (isAborted()) return;
-        }
-
-        // 2-2) 치명 장애 발생·해결, 운영중단·재가동 무대 (정산 무대를 눌러 넘겼어도 이어서 재생)
-        for (const crisis of crisisEvents) {
-            if (isAborted()) return;
-            await playCompanyCrisisStage(crisis, { playerKey: playerId(), playSfx, isAborted });
-        }
-        if (isAborted()) return;
-
-        // 2-3) 기존 유료 이용자 숫자 상승 (무대와 겹치지 않게 이어서)
+        // 2-2) 기존 유료 이용자 숫자 상승 (무대와 겹치지 않게 이어서)
         if (settlementFxOn && decisionUsers > 0 && isNew && readLocal(fxPlayedKeyName()) !== key && !prefersReducedMotion()) {
             writeLocal(fxPlayedKeyName(), key);
             await animatePaidUsers(usersFrom, usersTo, playGainSound);

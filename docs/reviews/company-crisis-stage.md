@@ -48,3 +48,12 @@
 
 ## 확인하지 못한 것
 - 패키징 실행 환경에서의 오디오 체감 볼륨.
+
+## 7f59594 실게임 확인 후속 수정 7건
+1. **정산 → 운영중단/장애 발생/장애 해결 seamless 이어짐**: `playCompanyStageSequence`에서 다음 장면이 있으면 `joinOut: true`로 무대 DOM과 캔버스를 유지한 채 `handoff`로 바로 이어 재생하며, 정산 끝의 창문 밝기(`endDim`)를 그대로 이어받아 갑자기 환해지지 않게 수정. 클릭 스킵 시에는 새 무대로 시작.
+2. **페이드아웃 세로 경계선 제거**: `company-settlement-stage.js`·`company-crisis-stage.js`에서 레이어별 alpha 곱셈을 제거하고 캔버스 요소 전체 `opacity`로 일괄 페이드 처리.
+3. **무대 아래 끝 줄 자름 방지 및 라이트 그림자 완화**: `computeStageBox`에서 `.cd-row`/`.cd-head`/`.cd-calm` 중간에 걸치면 해당 줄 아래 경계까지(최대 1줄 높이) 스냅하고, 라이트 테마 그림자를 옅게 조정.
+4. **맡기기 탭 결과 카드 무대 대기**: `isCompanyStageActive()` + `setCompanyStagePending()`을 `company-delegation-fx.js`의 차단 조건에 연결해 무대가 모두 끝난 뒤 결과 카드 연출 시작.
+5. **결과 카드 실행 순서 일치**: `CompanyDelegationResult`의 `EnumMap`을 `LinkedHashMap`으로 변경하고, `CompanyDelegationView.buildReport`가 `last.entries()` 삽입 순서(실제 처리 순서)대로 카드를 구성하도록 수정.
+6. **2달 지난 해결·재가동 장면 미재생**: `CompanyCrisisEventView`에서 `fixed`(정산 2개월 초과), `resume`(60일 초과) 장면 제외 및 `CompanyCrisisStageTests` 검증 추가.
+7. **유상증자 확인 창 "지금 내는 돈" 표시**: `app.js` `renderCommandSummary`에서 `/companies/funding` 폼의 입력 금액을 읽어 `"개인 현금 {금액}"`으로 표시(재가동·일반 유상증자 공통).

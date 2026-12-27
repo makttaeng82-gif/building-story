@@ -14,6 +14,10 @@
     user-select: none;
 }
 
+html[data-company-theme="light"] .cs-stage-wrap {
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
 .cs-stage-canvas {
     display: block;
     width: 100%;

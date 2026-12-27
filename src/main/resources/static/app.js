@@ -23,6 +23,7 @@ import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v16";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=3";
 import { setupDelegationReport } from "./company-delegation-fx.js";
 import { setupCompanyHqPhoto } from "./company-hq-photo.js";
+import { formatStageMoney } from "./company-stage-core.js";
 import { setupCompanyPromotion } from "./company-promotion.js?v=5";
 import { setupCompanyTabs, showCompanyTab } from "./company-tabs.js?v=1";
 import { setupCompanyOwnership } from "./company-ownership.js?v=1";
@@ -4000,13 +4001,20 @@ function setupCompanyCommandConfirmation() {
         const applyMoneyTone = (el, txt) => {
             el.classList.remove("company-money-in", "company-money-out");
             if (!txt) return;
-            if (txt.includes("지출 -") || txt.includes("차감")) {
+            if (txt.includes("지출 -") || txt.includes("차감") || txt.includes("개인 현금")) {
                 el.classList.add("company-money-out");
             } else if (txt.includes("+") || txt.includes("입금") || txt.includes("수익")) {
                 el.classList.add("company-money-in");
             }
         };
-        const resolvedCost = pick("companyCost") || "별도 즉시 비용 없음";
+        let resolvedCost = "";
+        if (form.matches('[action="/companies/funding"]')) {
+            const rawAmount = Number(form.querySelector('input[name="amount"]')?.value || 0);
+            if (Number.isFinite(rawAmount) && rawAmount > 0) {
+                resolvedCost = `개인 현금 ${formatStageMoney(rawAmount)}`;
+            }
+        }
+        resolvedCost = resolvedCost || pick("companyCost") || "별도 즉시 비용 없음";
         const resolvedMonthly = pick("companyMonthlyCost")
             || (budgetDevelopment && budgetMarketing
                 ? `개발비 ${normalizedText(budgetDevelopment)} · 마케팅비 ${normalizedText(budgetMarketing)}`

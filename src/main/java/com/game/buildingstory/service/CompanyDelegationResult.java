@@ -2,7 +2,7 @@ package com.game.buildingstory.service;
 
 import com.game.buildingstory.domain.CompanyDepartmentType;
 
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -37,7 +37,7 @@ public record CompanyDelegationResult(int month, Map<CompanyDepartmentType, Entr
     }
 
     static CompanyDelegationResult start(int month) {
-        return new CompanyDelegationResult(month, new EnumMap<>(CompanyDepartmentType.class));
+        return new CompanyDelegationResult(month, new LinkedHashMap<>());
     }
 
     void ran(CompanyDepartmentType type, String title, String detail) {

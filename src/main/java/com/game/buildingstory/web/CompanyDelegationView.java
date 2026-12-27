@@ -186,10 +186,16 @@ public record CompanyDelegationView(
         boolean anyCashHold = false;
         long totalSpent = 0L;
 
+        Map<CompanyDepartmentType, Row> rowsByType = new java.util.EnumMap<>(CompanyDepartmentType.class);
         for (Row row : rows.values()) {
-            CompanyDepartmentType type = CompanyDepartmentType.valueOf(row.type());
-            CompanyDelegationResult.Entry entry = last.entries().get(type);
-            if (entry == null) {
+            rowsByType.put(CompanyDepartmentType.valueOf(row.type()), row);
+        }
+
+        // 실제 처리한 순서(last.entries 삽입 순서)대로 결과 카드를 구성한다.
+        for (var pair : last.entries().entrySet()) {
+            Row row = rowsByType.get(pair.getKey());
+            CompanyDelegationResult.Entry entry = pair.getValue();
+            if (row == null || entry == null) {
                 continue;
             }
             if (!row.delegated() && !entry.ran()) {

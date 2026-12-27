@@ -1,7 +1,7 @@
 import { reducedMotion } from "./scene-kit.js?v=1";
 import { waitForUnblocked } from "./effect-gate.js?v=1";
 import { isFrontPage } from "./front-page.js?v=1";
-import { formatCompanyCash, markPlayedOnce, shouldPlayOnce, waitForFrontScreen } from "./company-settlement-fx.js";
+import { formatCompanyCash, isCompanyStageActive, markPlayedOnce, shouldPlayOnce, waitForFrontScreen } from "./company-settlement-fx.js";
 
 /*
  * 4번: 비서에게 맡긴 결과 카드 연출.
@@ -96,7 +96,7 @@ export function setupDelegationReport({ hasBlockingOverlay, playSfx } = {}) {
 
         await waitForFrontScreen();
         const isAborted = () => !reportEl.isConnected || !isFrontPage();
-        const isBlocked = () => typeof hasBlockingOverlay === "function" && hasBlockingOverlay();
+        const isBlocked = () => (typeof hasBlockingOverlay === "function" && hasBlockingOverlay()) || isCompanyStageActive();
         const ready = await waitForUnblocked({ isBlocked, isAborted });
         if (!ready || isAborted() || !isReportVisible(reportEl) || !isFxEnabled() || reducedMotion()) {
             // 대기 중 탭이 닫히거나 프레임이 물러난 경우, 다음 번 탭을 열 때 다시 시도할 수 있게 복원한다.

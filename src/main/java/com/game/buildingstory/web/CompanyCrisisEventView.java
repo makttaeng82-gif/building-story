@@ -119,13 +119,13 @@ public final class CompanyCrisisEventView {
 
         String opRaw = company.getLatestOperationEvent();
         if (opRaw != null) {
-            CrisisScene op = parseOperation(opRaw, company, lv, name, secMap, opsSecretaryName, opsSecretaryFace, moneyText);
+            CrisisScene op = parseOperation(opRaw, player, company, lv, name, opsSecretaryName, opsSecretaryFace, secMap, moneyText);
             if (op != null) out.add(op);
         }
 
         String incRaw = company.getLatestIncidentEvent();
         if (incRaw != null && !company.isOperationsSuspended()) {
-            CrisisScene inc = parseIncident(incRaw, lv, name, activeIncident);
+            CrisisScene inc = parseIncident(incRaw, company, lv, name, activeIncident);
             if (inc != null) out.add(inc);
         }
 
@@ -146,6 +146,7 @@ public final class CompanyCrisisEventView {
 
     private static CrisisScene parseIncident(
             String raw,
+            PlayerCompany company,
             int lv,
             String name,
             Optional<CompanyServiceIncident> activeIncident
@@ -204,6 +205,10 @@ public final class CompanyCrisisEventView {
             if (activeIncident.filter(i -> i.getId() != null && i.getId() == id).isPresent()) {
                 return null;
             }
+            // 두 달 넘게 지난 해결 장면은 오래 지난 일이라 재생하지 않는다.
+            if (company.getMarketMonthsProcessed() - periodIndex > 2) {
+                return null;
+            }
             String title = switch (kind) {
                 case "SECURITY" -> "보안 대응을 마쳤습니다";
                 case "COMPUTE" -> "연산장비가 돌아왔습니다";
@@ -230,12 +235,13 @@ public final class CompanyCrisisEventView {
 
     private static CrisisScene parseOperation(
             String raw,
+            Player player,
             PlayerCompany company,
             int lv,
             String name,
-            Map<String, OwnedSecretary> secMap,
             String opsSecretaryName,
             String opsSecretaryFace,
+            Map<String, OwnedSecretary> secMap,
             MoneyText moneyText
     ) {
         String[] parts = raw.split(":");
@@ -277,6 +283,10 @@ public final class CompanyCrisisEventView {
             try {
                 day = Integer.parseInt(parts[1]);
             } catch (NumberFormatException ex) {
+                return null;
+            }
+            // 두 달(60일) 넘게 지난 재가동 장면은 재생하지 않는다.
+            if (player != null && player.getElapsedDays() - day > 60) {
                 return null;
             }
             String who = "";

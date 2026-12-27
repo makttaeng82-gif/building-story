@@ -191,13 +191,17 @@ export function makeSettlementStage(cv, img, D, R = 2) {
         ctx.globalAlpha = 1;
     }
 
+    const goodEnd = D.net >= 0 && !(D.unpaidAmount > 0);
     return {
-        T,
+        T: D.joinOut ? { ...T, close: T.end } : T,
+        endDim: !goodEnd,
         draw(t) {
             const c = cam(t);
-            const open = easeOut(span(t, 0, 0.45));
-            const shut = easeIn(span(t, T.end, T.close));
-            const baseAlpha = open * (1 - shut);
+            const open = D.joinIn ? 1 : easeOut(span(t, 0, 0.45));
+            const shut = D.joinOut ? 0 : easeIn(span(t, T.end, T.close));
+            const wholeOpacity = clamp(open * (1 - shut), 0, 1);
+            if (cv.style) cv.style.opacity = String(wholeOpacity);
+            const baseAlpha = 1;
 
             ctx.setTransform(R, 0, 0, R, 0, 0);
             ctx.clearRect(0, 0, W, H);
@@ -479,11 +483,11 @@ export function makeSettlementStage(cv, img, D, R = 2) {
 
             // 6) 글자
             ctx.save();
-            const A = baseAlpha;
+            const A = D.joinOut ? 1 - easeIn(span(t, T.end - 0.35, T.end)) : 1;
             const rp = D.rec ? easeOut(span(t, T.rec + 0.12, T.rec + 0.6)) : 0;
             const A2 = A * (D.rec ? 1 - smooth(span(t, T.rec - 0.2, T.rec + 0.12)) : 1);
 
-            drawText(D.name, 26, 38, 21, 800, "#f4efe2", "left", A);
+            drawText(D.name, 26, 38, 21, 800, "#f4efe2", "left", 1);
             ctx.font = `800 21px ${FONT_FAMILY}`;
             const nw = ctx.measureText(D.name).width;
             drawText(D.period, 26 + nw + 12, 38, 15, 600, "#c3cad8", "left", A);

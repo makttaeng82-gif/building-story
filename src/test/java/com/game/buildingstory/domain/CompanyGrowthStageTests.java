@@ -8,10 +8,10 @@ class CompanyGrowthStageTests {
 
     @Test
     void centralizesStageLimitsCostsPlansAndContractGrades() {
-        assertThat(CompanyGrowthStage.FOUNDED.getMajorWorkSlotLimit()).isEqualTo(2);
-        assertThat(CompanyGrowthStage.GROWTH.getMajorWorkSlotLimit()).isEqualTo(3);
-        assertThat(CompanyGrowthStage.LARGE.getMajorWorkSlotLimit()).isEqualTo(4);
-        assertThat(CompanyGrowthStage.GLOBAL.getMajorWorkSlotLimit()).isEqualTo(6);
+        assertThat(CompanyGrowthStage.FOUNDED.getMajorWorkSlotLimit()).isEqualTo(3);
+        assertThat(CompanyGrowthStage.GROWTH.getMajorWorkSlotLimit()).isEqualTo(4);
+        assertThat(CompanyGrowthStage.LARGE.getMajorWorkSlotLimit()).isEqualTo(6);
+        assertThat(CompanyGrowthStage.GLOBAL.getMajorWorkSlotLimit()).isEqualTo(8);
 
         assertThat(CompanyGrowthStage.GROWTH.isProPlanAvailable()).isTrue();
         assertThat(CompanyGrowthStage.GROWTH.isMaxPlanAvailable()).isFalse();
@@ -25,7 +25,7 @@ class CompanyGrowthStageTests {
         assertThat(CompanyGrowthStage.values()).containsExactly(CompanyGrowthStage.FOUNDED, CompanyGrowthStage.GROWTH,
                 CompanyGrowthStage.MIDSIZE, CompanyGrowthStage.LARGE, CompanyGrowthStage.GLOBAL);
         assertThat(CompanyGrowthStage.MIDSIZE.getContractLimit()).isEqualTo(7);
-        assertThat(CompanyGrowthStage.MIDSIZE.getMajorWorkSlotLimit()).isEqualTo(3);
+        assertThat(CompanyGrowthStage.MIDSIZE.getMajorWorkSlotLimit()).isEqualTo(5);
         assertThat(CompanyGrowthStage.MIDSIZE.isMaxPlanAvailable()).isFalse();
         assertThat(CompanyHeadquartersTier.LV4.getRequiredStage()).isEqualTo(CompanyGrowthStage.MIDSIZE);
         assertThat(CompanyHeadquartersTier.LV5.getRequiredStage()).isEqualTo(CompanyGrowthStage.LARGE);

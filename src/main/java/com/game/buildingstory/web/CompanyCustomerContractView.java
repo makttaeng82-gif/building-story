@@ -22,7 +22,8 @@ public record CompanyCustomerContractView(
             String amount,
             int progressPercent,
             boolean renewalAvailable,
-            String renewalTerms
+            String renewalTerms,
+            CompanyOutlookView renewalOutlook
     ) {
     }
 
@@ -40,25 +41,8 @@ public record CompanyCustomerContractView(
             String expiresText,
             boolean available,
             String availabilityReason,
-            String capacityWarning
+            String capacityWarning,
+            CompanyOutlookView outlook
     ) {
-        public Offer(
-                long id,
-                String type,
-                String clientName,
-                String projectName,
-                String requirements,
-                String constructionFee,
-                String monthlyFee,
-                String duration,
-                String deadline,
-                String risk,
-                String expiresText,
-                boolean available,
-                String availabilityReason
-        ) {
-            this(id, type, clientName, projectName, requirements, constructionFee, monthlyFee,
-                    duration, deadline, risk, expiresText, available, availabilityReason, "");
-        }
     }
 }

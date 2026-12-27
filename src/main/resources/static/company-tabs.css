@@ -39,6 +39,19 @@
 .view-company .operations-head { flex-wrap: wrap; gap: 6px 20px; }
 .view-company .operations-head dl { margin-left: auto; }
 .company-slots-full { flex: 1 1 100%; margin: 0; color: var(--company-muted); font-size: 13px; line-height: 1.5; word-break: keep-all; }
+/* 시작하기 전에 보는 쓰는 돈 · 버는 돈 · 남는 돈 */
+.view-company .company-product-options article > .company-outlook { display: block; }
+.view-company .company-outlook dl { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 0; border: 0; background: none; }
+.view-company .company-outlook dl > div { display: grid; gap: 2px; padding: 0; border: 0; }
+.view-company .company-outlook dt { color: var(--company-muted); font-size: 12px; font-weight: 400; }
+.view-company .company-outlook dd { margin: 0; color: var(--company-text); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
+.view-company .company-outlook dd.is-out { color: var(--company-orange); }
+.view-company .company-outlook dd.is-net { color: var(--company-green); }
+.view-company .company-outlook dd.is-loss { color: var(--company-red); }
+.view-company .company-outlook p { display: block; margin: 6px 0 0; color: var(--company-muted); font-size: 12px; line-height: 1.5; }
+.company-command-summary > [data-company-command-outlook-row] { grid-column: 1 / -1; }
+.company-command-summary > [data-company-command-outlook-row][hidden] { display: none; }
+.view-company .company-dept-capacity { margin: 0; color: var(--company-orange); font-size: 13px; line-height: 1.5; }
 .company-work-slots { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--company-line); border-radius: 6px; }
 .company-work-slots p { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; color: var(--company-muted); }
 .company-work-slots b { margin-left: 4px; color: var(--company-text); font-size: 15px; font-weight: 700; }

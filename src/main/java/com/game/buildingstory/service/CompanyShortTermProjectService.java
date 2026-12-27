@@ -107,6 +107,12 @@ public class CompanyShortTermProjectService {
         return project.getName() + " 수락 · 예상 " + expectedMonths + "개월";
     }
 
+    /** 지금 두 부서의 전문성으로 끝냈을 때 들어올 돈. */
+    @Transactional(readOnly = true)
+    public long expectedRevenue(PlayerCompany company, CompanyShortTermProject project) {
+        return project.expectedRevenue(projectQuality(company));
+    }
+
     /** 착수 전(예약 전) 영업마케팅팀 실효 처리량 기준 예상 소요 개월 수. */
     public int estimateProjectedMonths(PlayerCompany company, int totalWork, int assignedWork) {
         if (assignedWork <= 0) {

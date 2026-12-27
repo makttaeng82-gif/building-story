@@ -401,6 +401,7 @@ public class CompanyPageModelAssembler {
             model.addAttribute("companyProductProject", productProjectView(company, workSlots));
             model.addAttribute("companyShortTermProject", shortTermProjectView(company, workSlots));
             model.addAttribute("companyCustomerContract", customerContractView(company, infrastructure));
+            model.addAttribute("companyContractCount", contractCountText(company));
             model.addAttribute("companyClientTarget", companyClientBoardAssembler.target(company));
             model.addAttribute("companyServiceIncident",
                     serviceIncidentView(company, infrastructure.utilizationPercent()));
@@ -989,7 +990,7 @@ public class CompanyPageModelAssembler {
                                 || !renewalCustomerContracts.isEmpty() ? "warn"
                                 : !activeCustomerContracts.isEmpty() ? "good" : "muted",
                         "AI개발팀 · 서비스운영팀",
-                        growthStage.getDisplayName() + " 최대 " + growthStage.getContractLimit() + "건",
+                        contractCountText(company),
                         buildingCustomerContract
                                 .map(contract -> contract.getClientName() + " " + contract.buildProgressPercent() + "%")
                                 .orElseGet(() -> !activeCustomerContracts.isEmpty()
@@ -1007,8 +1008,7 @@ public class CompanyPageModelAssembler {
                                 metric("구축 계약", buildingCustomerContract.isPresent() ? "1건" : "0건",
                                         "회사 전체 슬롯 2개 사용", ""),
                                 metric("활성 계약", activeCustomerContracts.size() + "건",
-                                        growthStage.getDisplayName() + " 한도 "
-                                                + growthStage.getContractLimit() + "건", "good"),
+                                        "최대 " + companyCustomerContractService.contractLimit(company) + "건", "good"),
                                 metric("월 계약매출", moneyText.format(
                                                 companyCustomerContractService.activeMonthlyFee(company)),
                                         "유지비 15% 별도", "good"),
@@ -1337,12 +1337,15 @@ public class CompanyPageModelAssembler {
         var step = opportunity.step();
         if (step == null) {
             return new CompanyInfrastructureView.NextConstruction(
-                    "최종 증설 완료", "-", "-", "-", "-", "-", false, opportunity.reason());
+                    "최종 증설 완료", null, "-", "-", "-", false, opportunity.reason());
         }
         return new CompanyInfrastructureView.NextConstruction(
                 step.displayName(),
-                String.format("%,d", step.capacity()),
-                moneyText.format(step.totalCost()),
+                CompanyOutlookView.building(moneyText, step.totalCost(), step.months() + "개월",
+                        "완공 용량", String.format("%,d", step.capacity()),
+                        "착공할 때 " + moneyText.format(step.upfrontPayment())
+                                + ", 완공할 때 " + moneyText.format(step.totalCost() - step.upfrontPayment())
+                                + " · 완공 후 운영비 월 " + moneyText.format(step.monthlyCost())),
                 moneyText.format(step.upfrontPayment()),
                 moneyText.format(step.monthlyCost()),
                 step.months() + "개월",
@@ -1677,7 +1680,10 @@ public class CompanyPageModelAssembler {
                                     project.getId(),
                                     project.getName(),
                                     "작업량 " + project.getTotalWork(),
-                                    moneyText.format(project.getFirstMonthRevenue() * 210 / 100),
+                                    CompanyOutlookView.earning(moneyText, project.getTotalCost(),
+                                            companyShortTermProjectService.expectedRevenue(company, project),
+                                            estMonths > 0 ? "총 약 " + (estMonths + 3) + "개월 · " + estMonths + "개월 일하고, 끝나면 3개월 동안 들어옵니다"
+                                                    : "일이 끝나면 3개월 동안 들어옵니다"),
                                     moneyText.format(project.getTotalCost()),
                                     moneyText.format(estMonthlyCost),
                                     periodText,
@@ -1697,12 +1703,18 @@ public class CompanyPageModelAssembler {
         return incident.isComputeIncident() ? "연산장비 장애" : "서비스 장애";
     }
 
+    /** 구축 중이거나 운영 중인 계약 수와, 본사 보너스까지 더한 한도. */
+    private String contractCountText(PlayerCompany company) {
+        return "계약 " + companyCustomerContractService.activeContractCount(company)
+                + " / " + companyCustomerContractService.contractLimit(company) + "건";
+    }
+
     private CompanyCustomerContractView customerContractView(
             PlayerCompany company,
             CompanyInfrastructureService.InfrastructureSnapshot infrastructure
     ) {
         var contracts = companyCustomerContractService.contracts(company);
-        var contractItems = customerContractItems(contracts);
+        var contractItems = customerContractItems(company, contracts, infrastructure);
         var building = contracts.stream()
                 .filter(contract -> contract.getStatus()
                         == CompanyCustomerContractStatus.BUILDING)
@@ -1835,7 +1847,9 @@ public class CompanyPageModelAssembler {
     }
 
     private List<CompanyCustomerContractView.ActiveContract> customerContractItems(
-            List<com.game.buildingstory.domain.CompanyCustomerContract> contracts
+            PlayerCompany company,
+            List<com.game.buildingstory.domain.CompanyCustomerContract> contracts,
+            CompanyInfrastructureService.InfrastructureSnapshot infrastructure
     ) {
         return contracts.stream()
                 .filter(contract -> switch (contract.getStatus()) {
@@ -1883,7 +1897,9 @@ public class CompanyPageModelAssembler {
                             detail, amount, progress,
                             contract.getStatus() == CompanyCustomerContractStatus.RENEWAL_OFFERED,
                             contract.getStatus() == CompanyCustomerContractStatus.RENEWAL_OFFERED
-                                    ? "갱신 월 이용료 " + moneyText.format(renewalFee) : ""
+                                    ? "갱신 월 이용료 " + moneyText.format(renewalFee) : "",
+                            contract.getStatus() == CompanyCustomerContractStatus.RENEWAL_OFFERED
+                                    ? companyClientBoardAssembler.renewalOutlook(company, contract, renewalFee, infrastructure) : null
                     );
                 })
                 .toList();
@@ -1913,15 +1929,17 @@ public class CompanyPageModelAssembler {
                             moneyText.format(contract.getMonthlyFee()),
                             contract.getContractDurationMonths() + "개월",
                             contract.getContractType().hasRiskRules()
-                                    ? contract.getBuildDeadlineMonths() + "개월" : "지연 위험 없음",
+                                    ? "기한 " + contract.getBuildDeadlineMonths() + "개월" : "기한 없음",
                             contract.getContractType().hasRiskRules()
-                                    ? "3개월 지연 시 실패 · SLA 2회 시 중도 종료" : "튜토리얼 안전계약",
+                                    ? "구축 기한 " + contract.getBuildDeadlineMonths() + "개월 · 3개월 지연 시 실패 · SLA 2회 시 중도 종료" : "튜토리얼 안전계약",
                             Math.max(0, contract.getExpiresMarketMonth()
                                     - company.getMarketMonthsProcessed()) + "개월 남음",
                             available,
                             reason,
                             companyClientBoardAssembler.capacityWarning(
-                                    company, contract.getMonthlyFee(), infrastructure)
+                                    company, contract.getMonthlyFee(), infrastructure),
+                            companyClientBoardAssembler.outlook(company, contract, infrastructure,
+                                    available ? companyCustomerContractService.expectedBuildMonths(company, contract) : 0)
                     );
                 })
                 .toList();

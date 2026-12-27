@@ -14,7 +14,7 @@ public record CompanyClientBoardView(int servedCount, int totalCount, List<Group
 
     /** 계약하기 전에 확인하는 내용. blocker가 비어 있어야 계약할 수 있다. */
     public record Deal(
-            Target client, String constructionFee, String build, String risk,
+            Target client, CompanyOutlookView outlook, String incomeDetail, String costDetail, String build, String risk,
             String lateWarning, String capacityWarning, String blocker
     ) {
     }

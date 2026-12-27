@@ -43,7 +43,7 @@ public record CompanyInfrastructureView(
     public record Construction(String name, String progress, int progressPercent, String remainingPayment, boolean paymentDue) {
     }
 
-    public record NextConstruction(String name, String capacity, String totalCost, String upfrontPayment,
+    public record NextConstruction(String name, CompanyOutlookView outlook, String upfrontPayment,
                                    String monthlyCost, String duration, boolean available, String reason) {
     }
 }

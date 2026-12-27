@@ -1,0 +1,7 @@
+<!-- 업무를 시작하기 전에 보는 세 칸: 쓰는 돈, 얻는 것, 남는 것 -->
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="outlook(view)" class="company-outlook">
+    <dl>
+        <div th:each="cell : ${view.cells}"><dt th:text="${cell.label}">쓰는 돈</dt><dd th:classappend="${cell.tone == '' ? '' : 'is-' + cell.tone}" th:text="${cell.value}">0원</dd></div>
+    </dl>
+    <p th:text="${view.line}">걸리는 기간</p>
+</div>

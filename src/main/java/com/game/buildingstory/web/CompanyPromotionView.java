@@ -35,7 +35,7 @@ public record CompanyPromotionView(
                 unlocked,
                 new Rule(stage == CompanyGrowthStage.MIDSIZE ? "중견 고객 6곳과 계약할 수 있습니다" : "더 많은 일을 동시에 할 수 있습니다",
                         "기업계약 한도 +" + (stage.getContractLimit() - from.getContractLimit()) + "건"
-                                + (workSlots == 0 ? "" : ", 주요 업무 +" + workSlots + "개")),
+                                + ", 회사 전체 슬롯 +" + workSlots + "개"),
                 new Rule("일반직원 급여가 오릅니다",
                         "12개월에 걸쳐 " + salaryPercent + "% 오릅니다.")),
                 next, settlement == null ? "" : settlement.period() + " · " + settlement.headline());

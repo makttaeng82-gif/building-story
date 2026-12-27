@@ -26,7 +26,7 @@ import { setupCompanyTabs, showCompanyTab } from "./company-tabs.js?v=1";
 import { setupCompanyOwnership } from "./company-ownership.js?v=1";
 import { setupJobWork } from "./job-work.js?v=2";
 import { keepFirstProductChoice, setupLaunchScene } from "./company-launch-scene.js?v=1";
-import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=6";
+import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=7";
 
 /*
  * app.js는 서버가 렌더링한 HTML 위에 상호작용을 붙이는 파일이다.
@@ -4032,6 +4032,9 @@ function setupCompanyCommandConfirmation() {
                 }
             }
         }
+        const outlookRow = dialog.querySelector("[data-company-command-outlook-row]");
+        outlookRow.hidden = !pick("companyOutlook");
+        outlookRow.querySelector("dd").textContent = pick("companyOutlook");
         riskText.textContent = pick("companyRisk") || message;
     };
 

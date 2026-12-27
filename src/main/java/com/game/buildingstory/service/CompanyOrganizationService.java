@@ -9,6 +9,7 @@ import com.game.buildingstory.repo.CompanyDepartmentRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.web.CompanyOrganizationView;
+import com.game.buildingstory.web.CompanyOutlookView;
 import com.game.buildingstory.web.MoneyText;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,7 +86,8 @@ public class CompanyOrganizationService {
                 next == null ? "최종 단계" : next.getDisplayName(),
                 company.isOperationsSuspended() ? "기업 재가동 후 구축 가능" : requirement.text(),
                 next == null ? "-" : moneyText.format(next.getConstructionCost()),
-                next != null && next.requiresStrategyFinance() ? 2 : 1
+                next != null && next.requiresStrategyFinance() ? 2 : 1,
+                next == null ? null : CompanyOutlookView.organizationUpgrade(moneyText, current, next)
         );
     }
 

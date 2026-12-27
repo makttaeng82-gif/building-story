@@ -20,7 +20,7 @@ public record CompanyShortTermProjectView(
             long id,
             String name,
             String work,
-            String expectedRevenue,
+            CompanyOutlookView outlook,
             String totalCost,
             String monthlyCost,
             String expectedPeriodText,

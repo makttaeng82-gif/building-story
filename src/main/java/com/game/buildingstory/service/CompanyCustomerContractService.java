@@ -523,7 +523,8 @@ public class CompanyCustomerContractService {
                 >= contract.getRequiredSecurity() - CompanyClientCatalog.CONTRACT_TOLERANCE;
     }
 
-    private int activeContractCount(PlayerCompany company) {
+    @Transactional(readOnly = true)
+    public int activeContractCount(PlayerCompany company) {
         return (int) contracts(company).stream()
                 .filter(contract -> contract.getStatus() == CompanyCustomerContractStatus.ACTIVE
                         || contract.getStatus() == CompanyCustomerContractStatus.BUILDING

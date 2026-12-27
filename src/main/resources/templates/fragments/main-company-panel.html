@@ -844,6 +844,7 @@
                             <div><strong>부서 고유 월간 업무</strong></div>
                             <small>이번 달 하나를 고릅니다</small>
                         </header>
+                        <p class="company-dept-capacity" th:if="${item.key == 'sales' and companyGuidance != null and companyGuidance.flow != null and companyGuidance.flow.limited}">받을 수 있는 이용자가 꽉 차서, 지금은 마케팅을 해도 매출이 바로 늘지 않습니다. 화면 위 빨간 병목부터 풀어 주세요.</p>
                         <div class="company-dept-action-list">
                             <form method="post" action="/companies/departments/actions"
                                   th:each="act : ${deptActions}"
@@ -883,7 +884,7 @@
                         </dl>
                         <p class="company-control-note" th:text="${companyOrganization.monthlyHireRule}">월 채용 기준</p>
                         <p th:text="${companyOrganization.upgradeStatus}">구축 중인 시스템 없음</p>
-                        <th:block th:if="${companyOrganization.nextAvailable}"><th:block th:replace="~{fragments/company-work-slots :: line(${companyOrganization.nextWorkSlots}, ${companyOrganization.nextWorkSlots == 2 ? 'hr,finance' : 'hr'})}"></th:block></th:block>
+                        <th:block th:if="${companyOrganization.nextAvailable}"><th:block th:replace="~{fragments/company-outlook :: outlook(${companyOrganization.nextOutlook})}"></th:block><th:block th:replace="~{fragments/company-work-slots :: line(${companyOrganization.nextWorkSlots}, ${companyOrganization.nextWorkSlots == 2 ? 'hr,finance' : 'hr'})}"></th:block></th:block>
                         <div class="company-organization-actions">
                             <form method="post" action="/companies/organization/automatic-hiring">
                                 <button type="submit"
@@ -895,8 +896,7 @@
                             </form>
                             <form method="post" action="/companies/organization/upgrade"
                                   th:with="slotBlocker=${companyOrganization.nextAvailable and companyWorkSlots != null ? companyWorkSlots.blocker(companyOrganization.nextWorkSlots, companyOrganization.nextWorkSlots == 2 ? 'hr,finance' : 'hr') : ''}"
-                                  data-company-period="2~6개월 분할 구축"
-                                  th:attr="data-company-cost='총 구축비 ' + ${companyOrganization.nextCost} + ' (계약금 30% 즉시)',data-company-slots=${companyOrganization.nextWorkSlots == 2 ? '회사 전체 2개 · 인사조직팀·전략재무팀 각 1개' : '회사 전체 1개 · 인사조직팀 1개'}"
+                                  th:attr="data-company-period=${companyOrganization.nextOutlook != null ? companyOrganization.nextOutlook.cells[1].value + ' 분할 구축' : ''},data-company-outlook=${companyOrganization.nextOutlook?.summary()},data-company-cost='총 구축비 ' + ${companyOrganization.nextCost} + ' (계약금 30% 즉시)',data-company-slots=${companyOrganization.nextWorkSlots == 2 ? '회사 전체 2개 · 인사조직팀·전략재무팀 각 1개' : '회사 전체 1개 · 인사조직팀 1개'}"
                                   data-company-monthly-cost="잔여 70% 월 분할 납부">
                                 <button class="secondary" type="submit"
                                         th:disabled="${!companyOrganization.nextAvailable or slotBlocker != ''}"
@@ -1351,7 +1351,7 @@
                         <th:block th:unless="${companyProductProject.active}"><th:block th:replace="~{fragments/company-work-slots :: line(1, 'development')}"></th:block></th:block>
                         <div class="company-product-options" th:unless="${companyProductProject.active}">
                             <article th:each="option : ${companyProductProject.options}">
-<div><strong th:text="${option.name}">개선안</strong><span th:text="${option.expectedMonths}">기간</span></div>
+<div><strong th:text="${option.name}">개선안</strong><span th:text="${option.available ? '추가 비용 없음 · ' + option.expectedMonths : option.expectedMonths}">기간</span></div>
 <p><b th:text="${option.result}">효과</b><small><span th:text="${option.work} + ' · ' + ${option.risk}">작업량과 위험</span><em th:unless="${option.available}" th:text="' · ' + ${option.availabilityReason}">잠금 사유</em></small></p>
 <form method="post" action="/companies/projects/product"
 data-company-cost="별도 비용 없음 · 월 연구개발비 내 진행"
@@ -1424,16 +1424,14 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                         <div class="company-product-options" th:if="${!companyShortTermProject.offers.isEmpty()}">
                             <article th:each="offer : ${companyShortTermProject.offers}">
                                 <div><strong th:text="${offer.name}">사업 제안</strong><span th:text="${offer.expiresText}">유효기간</span></div>
-                                <p>
-                                    <b class="company-money-in"><i class="company-money-tag is-in">수익 입금</i><span th:text="'예상 총매출 +' + ${offer.expectedRevenue}">예상 매출</span></b>
-                                    <small><span th:text="${offer.work}">작업량</span> · <em class="company-money-out" th:text="'내 지출(수행비) -' + ${offer.totalCost}">수행비용</em></small>
-                                </p>
+                                <th:block th:replace="~{fragments/company-outlook :: outlook(${offer.outlook})}"></th:block>
                                 <form method="post" action="/companies/projects/short-term"
                                       data-company-departments="영업마케팅팀"
                                       th:attr="data-company-period=${offer.expectedPeriodText + ' (제안 마감 ' + offer.expiresText + ')'},
                                                data-company-cost=${'즉시 지출 없음 (수행 기간 분할 지출)'},
                                                data-company-monthly-cost=${'월 수행비 -' + offer.monthlyCost + ' (총 -' + offer.totalCost + ')'},
-                                               data-company-risk=${offer.work + ' · 완료 후 3개월 매출 +' + offer.expectedRevenue + ' (사후 지원/환불 위험 가능)'}">
+                                               data-company-outlook=${offer.outlook.summary()},
+                                               data-company-risk=${offer.work + ' · 끝난 뒤 지원비나 환불 요구가 생기면 남는 돈이 줄어듭니다'}">
                                     <input type="hidden" name="projectId" th:value="${offer.id}">
                                     <button type="submit"
                                             th:disabled="${playerCompany.operationsSuspended || !offer.available}"
@@ -1455,7 +1453,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                     <section class="company-product-project" data-company-detail-section="계약" th:if="${item.key == 'contracts' and companyCustomerContract != null}">
                         <header>
                             <div><strong>기업 고객 계약</strong></div>
-                            <small th:text="${companyCustomerContract.status}">상태</small>
+                            <small th:text="${companyContractCount}">계약 0 / 3건</small>
                         </header>
                         <th:block th:if="${!companyCustomerContract.offers.isEmpty()}"><th:block th:replace="~{fragments/company-work-slots :: line(2, 'development,operations')}"></th:block></th:block>
                         <div class="company-product-options" th:if="${!companyCustomerContract.offers.isEmpty()}">
@@ -1468,12 +1466,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                     <b th:text="${offer.projectName}">구축 프로젝트</b>
                                     <small th:text="${offer.requirements}">요구조건</small>
                                 </p>
-                                <dl class="company-project-offer-metrics">
-                                    <div><dt>구축 수주금 (고객 지급)</dt><dd class="company-money-in" th:text="'+' + ${offer.constructionFee}">+0원</dd></div>
-                                    <div><dt>월 이용료 (매월 입금)</dt><dd class="company-money-in" th:text="'+' + ${offer.monthlyFee} + '/월'">+0원/월</dd></div>
-                                    <div><dt>계약기간</dt><dd th:text="${offer.duration}">6개월</dd></div>
-                                    <div><dt>납기</dt><dd th:text="${offer.deadline}">6개월</dd></div>
-                                </dl>
+                                <th:block th:replace="~{fragments/company-outlook :: outlook(${offer.outlook})}"></th:block>
                                 <small class="company-contract-risk" th:text="${offer.risk}">계약 위험</small>
                                 <p class="company-contract-capacity-warn"
                                    th:if="${offer.capacityWarning != null and !offer.capacityWarning.isEmpty()}"
@@ -1482,9 +1475,10 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                     <form method="post" action="/companies/contracts/customer"
                                           data-company-departments="AI개발팀 · 서비스운영팀"
                                           data-company-slots="회사 전체 2개 · AI개발팀·서비스운영팀 각 1개"
-                                          th:attr="data-company-period=${offer.deadline + ' 구축 · ' + offer.duration + ' 계약'},
-                                                   data-company-cost=${'즉시 지출 없음 (구축 완료 시 고객 지급 +' + offer.constructionFee + ')'},
-                                                   data-company-monthly-cost=${'운영 시 매월 수익 +' + offer.monthlyFee + ' 입금'},
+                                          th:attr="data-company-period=${'구축 ' + offer.deadline + ' · ' + offer.duration + ' 계약'},
+                                                   data-company-outlook=${offer.outlook.summary()},
+                                                   data-company-cost=${'지금 나가는 돈 없음 · 고객이 구축비 +' + offer.constructionFee + '을 냅니다 (첫 정산 30%, 구축을 마치면 70%)'},
+                                                   data-company-monthly-cost=${'구축 중에는 작업비, 서비스 중에는 운영비 (월 이용료 ' + offer.monthlyFee + '의 15%)'},
                                                    data-company-risk=${offer.risk}">
                                         <input type="hidden" name="contractId" th:value="${offer.id}">
                                         <button type="submit"
@@ -1510,6 +1504,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                     <small th:text="${contract.detail}">진행 상태</small>
                                     <b class="company-money-in" th:text="${contract.amount}">이번 달 금액</b>
                                 </div>
+                                <th:block th:if="${contract.renewalAvailable}"><th:block th:replace="~{fragments/company-outlook :: outlook(${contract.renewalOutlook})}"></th:block></th:block>
                                 <div class="company-contract-actions" th:if="${contract.renewalAvailable}">
                                     <small th:text="${contract.renewalTerms}">갱신 조건</small>
                                     <form method="post" action="/companies/contracts/customer/renew">
@@ -1605,7 +1600,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                               data-company-confirm="회사 전체 슬롯 2개와 AI개발팀·서비스운영팀 슬롯을 1개씩 사용해 긴급 대응을 시작합니까?"
                               th:if="${companyServiceIncident.responseRequired}">
                             <input type="hidden" name="incidentId" th:value="${companyServiceIncident.incidentId}">
-                            <span>AI개발팀·서비스운영팀 · 회사 전체 슬롯 2개</span>
+                            <span th:text="'쓰는 돈 총 ' + ${companyServiceIncident.emergencyRecoveryCost} + ' · 회사 전체 슬롯 2개'">대응 비용</span>
                             <button type="submit" th:with="slotBlocker=${companyWorkSlots == null ? '' : companyWorkSlots.blocker(2, 'development,operations')}"
                                     th:disabled="${playerCompany.operationsSuspended or slotBlocker != ''}"
                                     th:text="${slotBlocker != '' ? slotBlocker : '긴급 대응 착수'}">긴급 대응 착수</button>
@@ -1683,18 +1678,13 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                         </section>
                         <section class="company-compute-next" th:if="${companyInfrastructure.nextConstruction != null}">
                             <header><strong th:text="${companyInfrastructure.nextConstruction.name}">다음 연산망</strong></header>
-                            <dl>
-                                <div><dt>완공 용량</dt><dd th:text="${companyInfrastructure.nextConstruction.capacity}">0</dd></div>
-                                <div><dt>총 공사비</dt><dd th:text="${companyInfrastructure.nextConstruction.totalCost}">0원</dd></div>
-                                <div><dt>착공금</dt><dd th:text="${companyInfrastructure.nextConstruction.upfrontPayment}">0원</dd></div>
-                                <div><dt>완공 후 월 운영비</dt><dd th:text="${companyInfrastructure.nextConstruction.monthlyCost}">0원</dd></div>
-                                <div><dt>공사 기간</dt><dd th:text="${companyInfrastructure.nextConstruction.duration}">0개월</dd></div>
-                            </dl>
+                            <th:block th:if="${companyInfrastructure.nextConstruction.outlook != null}"><th:block th:replace="~{fragments/company-outlook :: outlook(${companyInfrastructure.nextConstruction.outlook})}"></th:block></th:block>
                             <th:block><th:block th:replace="~{fragments/company-work-slots :: line(1, 'operations')}"></th:block></th:block>
                             <form method="post" action="/companies/infrastructure/compute-construction"
                                   data-company-departments="서비스운영팀"
                                   data-company-slots="회사 전체 1개 · 서비스운영팀 1개"
                                   th:attr="data-company-period=${companyInfrastructure.nextConstruction.duration},
+                                           data-company-outlook=${companyInfrastructure.nextConstruction.outlook?.summary()},
                                            data-company-cost=${companyInfrastructure.nextConstruction.upfrontPayment},
                                            data-company-monthly-cost=${companyInfrastructure.nextConstruction.monthlyCost},
                                            data-company-risk=${companyInfrastructure.nextConstruction.reason}">

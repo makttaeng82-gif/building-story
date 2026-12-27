@@ -56,10 +56,13 @@ html[data-company-theme="light"] .view-company .company-client-buttons button.is
 .view-company .company-client-deal .company-client-target h3 { display: flex; gap: 12px; align-items: center; margin: 0 0 10px; color: var(--company-text); font: 700 26px/1.25 var(--shell-serif, serif); }
 .view-company .company-client-deal .company-client-target h3 span { color: var(--company-text); font: inherit; }
 .view-company .company-client-deal .company-client-target dl { margin: 12px 0 0; }
+.view-company .company-client-deal .company-client-target .company-outlook { margin: 12px 0; }
+.view-company .company-client-deal .company-client-target .company-outlook dl { display: flex; margin: 0; }
+.view-company .company-client-deal .company-client-target .company-outlook dl > div { display: grid; grid-template-columns: none; gap: 2px; padding: 0; border: 0; }
+.view-company .company-client-deal .company-client-target .company-outlook dd { display: block; font-size: 20px; }
 .view-company .company-client-deal .company-client-terms { margin: 0 0 12px !important; }
 .view-company .company-client-deal .company-client-terms > div { grid-template-columns: 72px minmax(0, 1fr); }
 .view-company .company-client-deal .company-client-terms dd { display: block; color: var(--company-text); font-weight: 700; font-variant-numeric: tabular-nums; }
-.view-company .company-client-deal .company-client-terms .is-fee dd { color: var(--company-blue); font-size: 22px; }
 .view-company .company-client-deal .company-client-terms small { display: block; color: var(--company-muted); font-size: 12px; font-weight: 400; }
 .view-company .company-client-deal .company-client-target .is-warn { margin-top: 8px; color: var(--company-orange); }
 .view-company .company-client-deal form { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin: 0; padding: 0; border: 0; background: none; }

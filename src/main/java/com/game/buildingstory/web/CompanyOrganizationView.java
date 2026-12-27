@@ -19,6 +19,7 @@ public record CompanyOrganizationView(
         String nextName,
         String nextRequirement,
         String nextCost,
-        int nextWorkSlots
+        int nextWorkSlots,
+        CompanyOutlookView nextOutlook
 ) {
 }

@@ -11,20 +11,20 @@ package com.game.buildingstory.domain;
  * 서로 다른 단계 수치를 갖는 문제를 막기 위한 단일 정책 원천이다.</p>
  */
 public enum CompanyGrowthStage {
-    FOUNDED("설립기업", 0, 0, 2, 2, 35, 15, 8, 1.00,
+    FOUNDED("설립기업", 0, 0, 2, 3, 35, 15, 8, 1.00,
             CompanyCustomerContractType.TRIAL, false, false, "초기 기업 운영"),
-    GROWTH("성장기업", 15_000_000_000L, 750_000L, 5, 3, 22, 10, 12, 1.15,
+    GROWTH("성장기업", 15_000_000_000L, 750_000L, 5, 4, 22, 10, 12, 1.15,
             CompanyCustomerContractType.NORMAL, true, false,
-            "프로 요금제 · 일반계약 · 회사 전체 슬롯 3개 · 성장기업 인재"),
-    MIDSIZE("중견기업", 120_000_000_000L, 3_000_000L, 7, 3, 18, 9, 16, 1.25,
+            "프로 요금제 · 일반계약 · 회사 전체 슬롯 4개 · 성장기업 인재"),
+    MIDSIZE("중견기업", 120_000_000_000L, 3_000_000L, 7, 5, 18, 9, 16, 1.25,
             CompanyCustomerContractType.MIDSIZE, true, false,
-            "본사 Lv.4 · 런던 지사 · 중견계약 · 기업계약 7건"),
-    LARGE("대기업", 1_000_000_000_000L, 15_000_000L, 10, 4, 15, 8, 20, 1.35,
+            "본사 Lv.4 · 런던 지사 · 중견계약 · 기업계약 7건 · 회사 전체 슬롯 5개"),
+    LARGE("대기업", 1_000_000_000_000L, 15_000_000L, 10, 6, 15, 8, 20, 1.35,
             CompanyCustomerContractType.LARGE, true, true,
-            "맥스 요금제 · 대형계약 · 회사 전체 슬롯 4개 · 대기업 인재"),
-    GLOBAL("글로벌기업", 5_000_000_000_000L, 80_000_000L, 12, 6, 12, 6, 25, 2.50,
+            "맥스 요금제 · 대형계약 · 회사 전체 슬롯 6개 · 대기업 인재"),
+    GLOBAL("글로벌기업", 5_000_000_000_000L, 80_000_000L, 12, 8, 12, 6, 25, 2.50,
             CompanyCustomerContractType.STRATEGIC, true, true,
-            "전략계약 · 회사 전체 슬롯 6개 · 최종 조직 확장");
+            "전략계약 · 회사 전체 슬롯 8개 · 최종 조직 확장");
 
     private final String displayName;
     private final long requiredRecurringRevenue;

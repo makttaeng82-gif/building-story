@@ -79,49 +79,86 @@ public class CompanyClientBoardAssembler {
                     String blocker = contractService.negotiationBlocker(company, state);
                     String build = type.hasRiskRules() ? "기한 " + contract.getBuildDeadlineMonths() + "개월" : "기한 없음";
                     boolean late = false;
+                    int months = 0;
                     if (blocker.isEmpty()) {
-                        int months = contractService.expectedBuildMonths(company, contract);
+                        months = contractService.expectedBuildMonths(company, contract);
                         late = type.hasRiskRules() && months > contract.getBuildDeadlineMonths();
                         build = "예상 " + months + "개월 · " + build;
                     }
+                    var infrastructure = infrastructureService.snapshot(company, elapsedDays);
+                    long displaced = displacement(company, contract.getMonthlyFee(), infrastructure).monthlyRevenue();
+                    int duration = contract.getContractDurationMonths();
                     return new Deal(
                             target(company, new CompanyClientService.Target(state, clientKey.equals(company.getTargetClientKey()))),
-                            moneyText.format(contract.getConstructionFee()), build,
+                            outlook(company, contract, infrastructure, months),
+                            "구축비 " + moneyText.format(contract.getConstructionFee())
+                                    + " + 월 이용료 " + moneyText.format(contract.getMonthlyFee()) + " × " + duration + "개월"
+                                    + (displaced > 0 ? " − 밀려나는 이용자 매출 월 " + moneyText.format(displaced) + " × " + duration + "개월" : ""),
+                            "구축 작업비 " + moneyText.format(contract.getRemainingBuildCost()) + " + 월 운영비 "
+                                    + moneyText.format(CompanyCustomerContract.maintenanceCost(contract.getMonthlyFee())) + " × " + duration + "개월",
+                            build,
                             type.hasRiskRules()
                                     ? "구축이 기한보다 3개월 늦으면 계약이 깨지고, 서비스 약속(SLA)을 2번 어기면 중간에 끝납니다."
                                     : "늦어도 위약금이 없는 연습 계약입니다.",
                             late ? "지금 인력으로는 기한을 넘깁니다. 인력을 늘린 뒤 계약하는 편이 안전합니다." : "",
-                            capacityWarning(company, contract.getMonthlyFee(), infrastructureService.snapshot(company, elapsedDays)),
+                            capacityWarning(company, contract.getMonthlyFee(), infrastructure),
                             blocker);
                 });
+    }
+
+    /** 계약을 끝까지 마쳤을 때 쓰고 벌고 남는 돈. 구축 예상 개월을 아직 모르면 buildMonths에 0을 넣는다. */
+    CompanyOutlookView outlook(PlayerCompany company, CompanyCustomerContract contract,
+            CompanyInfrastructureService.InfrastructureSnapshot infrastructure, int buildMonths) {
+        return outlook(company, infrastructure, contract.getRemainingBuildCost(), contract.getConstructionFee(),
+                contract.getMonthlyFee(), contract.getContractDurationMonths(),
+                buildMonths > 0 ? "총 약 " + (buildMonths + contract.getContractDurationMonths()) + "개월 · 구축 " + buildMonths + "개월 뒤 " : "구축이 끝나면 ");
+    }
+
+    CompanyOutlookView renewalOutlook(PlayerCompany company, CompanyCustomerContract contract, long renewalFee,
+            CompanyInfrastructureService.InfrastructureSnapshot infrastructure) {
+        return outlook(company, infrastructure, 0, 0, renewalFee, contract.getContractDurationMonths(), "갱신하면 ");
+    }
+
+    private CompanyOutlookView outlook(PlayerCompany company, CompanyInfrastructureService.InfrastructureSnapshot infrastructure,
+            long buildCost, long constructionFee, long monthlyFee, int months, String start) {
+        long maintenance = CompanyCustomerContract.maintenanceCost(monthlyFee);
+        long monthlyIncome = monthlyFee - displacement(company, monthlyFee, infrastructure).monthlyRevenue();
+        return CompanyOutlookView.earning(moneyText, buildCost + maintenance * months, constructionFee + monthlyIncome * months,
+                start + months + "개월 동안 매월 " + CompanyOutlookView.brief(moneyText, monthlyIncome - maintenance));
     }
 
     /** 이 계약을 맡으면 연산 여유가 모자라 기존 이용자가 밀려나는지 알려 준다. */
     String capacityWarning(
             PlayerCompany company, long monthlyFee, CompanyInfrastructureService.InfrastructureSnapshot infrastructure) {
-        if (infrastructure == null) {
+        Displacement displacement = displacement(company, monthlyFee, infrastructure);
+        if (displacement.shortfall() == 0) {
             return "";
+        }
+        return displacement.users() == 0
+                ? String.format("연산 여유가 %,d 모자랍니다.", displacement.shortfall())
+                : String.format("연산 여유가 %,d 모자라 기존 유료 약 %,d명이 밀려납니다. 줄어드는 월 매출(%s)은 버는 돈에서 미리 뺐습니다.",
+                        displacement.shortfall(), displacement.users(), CompanyOutlookView.brief(moneyText, -displacement.monthlyRevenue()));
+    }
+
+    private record Displacement(long shortfall, long users, long monthlyRevenue) {
+    }
+
+    private Displacement displacement(
+            PlayerCompany company, long monthlyFee, CompanyInfrastructureService.InfrastructureSnapshot infrastructure) {
+        if (infrastructure == null) {
+            return new Displacement(0, 0, 0);
         }
         long freeCap = Math.max(0L, infrastructure.usableCapacity() - infrastructure.demand());
-        long contractDemand = CompanyCustomerContractService.processingDemand(monthlyFee);
-        if (contractDemand <= freeCap) {
-            return "";
+        long shortfall = Math.max(0L, CompanyCustomerContractService.processingDemand(monthlyFee) - freeCap);
+        if (shortfall == 0 || company.getPaidUsers() <= 0L) {
+            return new Displacement(shortfall, 0, 0);
         }
-        long shortfall = contractDemand - freeCap;
-        if (company.getPaidUsers() <= 0L) {
-            return String.format("연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d)", contractDemand, freeCap, shortfall);
-        }
-        long avgArpu = company.getMonthlyRecurringRevenue() / company.getPaidUsers();
         // 프로·맥스 이용자는 한 명이 여러 단위를 쓰므로 이용자들이 실제로 쓰는 처리수요로 환산한다.
         long subscriberDemand = Math.max(1L, infrastructure.demand() - contractService.processingDemand(company));
-        long displaced = Math.min(company.getPaidUsers(),
+        long users = Math.min(company.getPaidUsers(),
                 Math.round((double) shortfall * company.getPaidUsers() / subscriberDemand));
-        long displacedMrr = Math.multiplyExact(displaced, avgArpu);
-        long netDelta = monthlyFee - monthlyFee * 15L / 100L - displacedMrr;
-        return String.format(
-                "연산 여유 부족 · 필요 %,d / 현재 여유 %,d (부족 %,d) · 기존 유료 약 %,d명(MRR -%s) 잠식 → 예상 월 순증익 %s%s",
-                contractDemand, freeCap, shortfall, displaced,
-                moneyText.format(displacedMrr), netDelta >= 0L ? "+" : "-", moneyText.format(Math.abs(netDelta)));
+        return new Displacement(shortfall, users,
+                Math.multiplyExact(users, company.getMonthlyRecurringRevenue() / company.getPaidUsers()));
     }
 
     private Target target(PlayerCompany company, CompanyClientService.Target target) {

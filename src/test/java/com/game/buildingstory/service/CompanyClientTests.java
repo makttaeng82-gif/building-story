@@ -151,7 +151,7 @@ class CompanyClientTests {
         var shortTerm = new CompanyShortTermProject(company, "training", "기업 교육용 AI 솔루션", 0, 10, 10, 10);
         ReflectionTestUtils.setField(shortTerm, "status", CompanyShortTermProjectStatus.ACTIVE);
         shortTermProjectRepository.save(shortTerm);
-        company.reserveMajorWork(workforceService.companyMajorWorkSlotLimit(company));
+        ReflectionTestUtils.setField(company, "activeMajorWorkCount", workforceService.companyMajorWorkSlotLimit(company));
         assertThat(negotiate("motorline-support"))
                 .contains("제품 개선 「추론 모델 고도화」 1개, 단기사업 「기업 교육용 AI 솔루션」 1개");
 
@@ -284,7 +284,7 @@ class CompanyClientTests {
         long displaced = Math.round((double) shortfall * 200_000L / infrastructure.demand());
         assertThat(displaced).isPositive().isLessThan(shortfall);
         assertThat(dealPage("motorline-support")).contains(
-                String.format("(부족 %,d)", shortfall), String.format("기존 유료 약 %,d명", displaced), "순증익 +");
+                String.format("연산 여유가 %,d 모자라", shortfall), String.format("기존 유료 약 %,d명", displaced), "남는 돈 (세금 전)", "밀려나는 이용자 매출 월");
     }
 
     /** 실제 요청처럼 트랜잭션 없이 열어도 창이 나온다. */

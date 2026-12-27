@@ -877,7 +877,7 @@ class CompanySettlementServiceTests {
         assertThat(growthService.evaluateAndPromote(company))
                 .isEqualTo(com.game.buildingstory.domain.CompanyGrowthStage.GROWTH);
         assertThat(customerContractService.contractLimit(company)).isEqualTo(5);
-        assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(3);
+        assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(4);
 
         quarterlyRepository.save(new CompanyQuarterlyReport(
                 company, 206, 208, 0, 0, 0, 0, 0,
@@ -888,10 +888,11 @@ class CompanySettlementServiceTests {
         assertThat(growthService.evaluateAndPromote(company))
                 .isEqualTo(com.game.buildingstory.domain.CompanyGrowthStage.MIDSIZE);
         assertThat(customerContractService.contractLimit(company)).isEqualTo(7);
+        assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(5);
         assertThat(growthService.evaluateAndPromote(company))
                 .isEqualTo(com.game.buildingstory.domain.CompanyGrowthStage.LARGE);
         assertThat(customerContractService.contractLimit(company)).isEqualTo(10);
-        assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(4);
+        assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(6);
 
         quarterlyRepository.save(new CompanyQuarterlyReport(
                 company, 212, 214, 0, 0, 0, 0, 0,
@@ -905,7 +906,7 @@ class CompanySettlementServiceTests {
         assertThat(growthService.evaluateAndPromote(company))
                 .isEqualTo(com.game.buildingstory.domain.CompanyGrowthStage.GLOBAL);
         assertThat(customerContractService.contractLimit(company)).isEqualTo(12);
-        assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(6);
+        assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(8);
 
         quarterlyRepository.save(new CompanyQuarterlyReport(
                 company, 218, 220, 0, 0, 0, 0, 0,
@@ -918,7 +919,7 @@ class CompanySettlementServiceTests {
     }
 
     @Test
-    void growthStageProvidesThreeMajorWorkSlots() {
+    void growthStageProvidesFourCompanySlots() {
         Player player = launchedCompanyPlayer("company-growth-slots");
         var company = companyRepository.findByPlayer(player).orElseThrow();
 
@@ -931,7 +932,7 @@ class CompanySettlementServiceTests {
 
         assertThat(growthService.evaluateAndPromote(company))
                 .isEqualTo(com.game.buildingstory.domain.CompanyGrowthStage.GROWTH);
-        assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(3);
+        assertThat(workforceService.companyMajorWorkSlotLimit(company)).isEqualTo(4);
     }
 
     @Test
@@ -1061,7 +1062,7 @@ class CompanySettlementServiceTests {
                 "최근 월 확정",
                 "최근 확정 분기말 기준",
                 "전체 유료시장",
-                "프로 요금제 · 일반계약 · 회사 전체 슬롯 3개 · 성장기업 인재",
+                "프로 요금제 · 일반계약 · 회사 전체 슬롯 4개 · 성장기업 인재",
                 "다음 단계까지",
                 "진행 중인 업무",
                 "분기 경영보고"

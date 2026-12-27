@@ -122,12 +122,20 @@ public class CompanyShortTermProject {
         if (status != CompanyShortTermProjectStatus.EARNING || revenueMonthsProcessed >= 3) {
             return 0;
         }
-        int percent = switch (revenueMonthsProcessed) {
+        return monthRevenue(revenueMonthsProcessed, completionQuality == null ? 50 : completionQuality);
+    }
+
+    /** 이 품질로 끝냈을 때 수익 3개월 동안 들어올 돈. 사후 위험은 넣지 않는다. */
+    public long expectedRevenue(int quality) {
+        return monthRevenue(0, quality) + monthRevenue(1, quality) + monthRevenue(2, quality);
+    }
+
+    private long monthRevenue(int month, int quality) {
+        int percent = switch (month) {
             case 0 -> 100;
             case 1 -> 70;
             default -> 40;
         };
-        int quality = completionQuality == null ? 50 : completionQuality;
         double qualityMultiplier = 0.75 + quality / 400.0;
         return Math.round(firstMonthRevenue * percent / 100.0
                 * qualityMultiplier * getRevenueMultiplierPercent() / 100.0);

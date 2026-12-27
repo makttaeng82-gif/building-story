@@ -80,7 +80,7 @@ class CompanyPromotionTests {
 
         assertThat(card().stageName()).isEqualTo("성장기업");
         assertThat(card().fromName()).isEqualTo("설립기업");
-        assertThat(card().rules()).anyMatch(rule -> rule.detail().contains("계약 한도 +3건, 주요 업무 +1개"))
+        assertThat(card().rules()).anyMatch(rule -> rule.detail().contains("계약 한도 +3건, 회사 전체 슬롯 +1개"))
                 .anyMatch(rule -> rule.detail().contains("15% 오릅니다"));
         assertThat(card()).as("화면을 다시 열어도 확인 전에는 남는다").isNotNull();
 
@@ -90,14 +90,14 @@ class CompanyPromotionTests {
     }
 
     @Test
-    void midsizeCardExplainsWhatOpenedWithoutPromisingMoreWorkSlots() throws Exception {
+    void midsizeCardExplainsWhatOpened() throws Exception {
         promote();
         company.promoteGrowthStage(CompanyGrowthStage.MIDSIZE);
 
         assertThat(card().fromName()).isEqualTo("성장기업");
         assertThat(card().stageName()).isEqualTo("중견기업");
         assertThat(card().rules()).anyMatch(rule -> rule.label().contains("본사 Lv.4와 런던 지사"))
-                .anyMatch(rule -> rule.detail().equals("기업계약 한도 +2건"));
+                .anyMatch(rule -> rule.detail().equals("기업계약 한도 +2건, 회사 전체 슬롯 +1개"));
     }
 
     @Test

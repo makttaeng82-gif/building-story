@@ -130,6 +130,7 @@ public class CompanyCustomerContract {
     public int getAssignedOperationsWork() { return assignedOperationsWork; }
     public long getConstructionFee() { return constructionFee; }
     public long getMonthlyFee() { return monthlyFee; }
+    public long getRemainingBuildCost() { return remainingBuildCost; }
     public int getContractDurationMonths() { return contractDurationMonths; }
     public int getActiveMonthsProcessed() { return activeMonthsProcessed; }
     public int getBuildDeadlineMonths() { return buildDeadlineMonths == null ? Integer.MAX_VALUE : buildDeadlineMonths; }
@@ -161,11 +162,16 @@ public class CompanyCustomerContract {
         };
     }
 
+    /** 서비스 중인 계약에 매월 드는 운영비. */
+    public static long maintenanceCost(long monthlyFee) {
+        return monthlyFee * 15 / 100;
+    }
+
     public long currentCost() {
         return switch (status) {
             case BUILDING -> Math.addExact(
                     Math.min(remainingBuildCost, plannedMonthlyBuildCost), getPendingPenalty());
-            case ACTIVE -> monthlyFee * 15 / 100;
+            case ACTIVE -> maintenanceCost(monthlyFee);
             case CONTRACT_FAILURE_PAYMENT, TERMINATION_PAYMENT -> getPendingPenalty();
             default -> 0;
         };

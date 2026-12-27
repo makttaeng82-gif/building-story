@@ -681,7 +681,7 @@ public class CompanyPhoneService {
 
     private String buildAutonomousSummaryCsv(boolean companyOp, CompanySecretaryAdvisorService.Context ctx) {
         if (!companyOp || ctx == null || ctx.company() == null || ctx.departments() == null
-                || ctx.company().isOperationsSuspended()) {
+                || ctx.delegationPaused()) {
             return "";
         }
         List<String> delegated = new java.util.ArrayList<>();

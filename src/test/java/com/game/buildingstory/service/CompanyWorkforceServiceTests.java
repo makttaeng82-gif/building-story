@@ -244,6 +244,18 @@ class CompanyWorkforceServiceTests {
         assertThat(employee.isTeamLeader()).isTrue();
         assertThat(workforceService.monthlyCapacity(company, development)).isGreaterThan(capacityBefore);
         assertThat(workforceService.monthlyPayroll(company)).isGreaterThan(payrollBefore);
+
+        // 팀장이 연수를 가도 팀장은 그대로이므로 방침을 고를 수 있고, 효과는 돌아온 뒤에 붙는다.
+        assertThat(workforceService.startTraining(player.getId(), employee.getId())).contains("전문 연수 시작");
+        var chosen = workforceService.changeLeaderDirective(player.getId(), CompanyDepartmentType.AI_DEVELOPMENT, "SPEED_FIRST");
+        assertThat(chosen.succeeded()).isTrue();
+        assertThat(chosen.message()).contains("연수가 끝나면 적용");
+        int capacityInTraining = workforceService.monthlyCapacity(company, development);
+        for (int month = 0; month < 3; month++) {
+            workforceService.processNormalWorkMonth(company);
+        }
+        assertThat(development.getLeaderDirective()).isEqualTo("SPEED_FIRST");
+        assertThat(workforceService.monthlyCapacity(company, development)).isGreaterThan(capacityInTraining);
     }
 
     @Test

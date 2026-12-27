@@ -14,7 +14,7 @@ import { showRentDay } from "./rent-day.js?v=4";
 import { showOccupancyChanges } from "./building-lights.js?v=2";
 import { showCityLights } from "./city-lights.js?v=2";
 import { takePendingTitlePromotion, waitForUnblocked } from "./effect-gate.js?v=1";
-import { setupScreenPet } from "./screen-pet.js?v=21";
+import { setupScreenPet } from "./screen-pet.js?v=22";
 import { isFrontPage } from "./front-page.js?v=1";
 import { captureSurface, isAtBottom, restoreSurface, setupPhoneKeep } from "./phone-keep.js?v=1";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
@@ -4163,6 +4163,8 @@ function setupCompanySoftForms() {
             if (data.ok) {
                 if (submitter && buttons.length > 1) {
                     buttons.forEach((b) => b.classList.toggle("active", b === submitter));
+                    const chosen = form.closest(".company-leader-directive")?.querySelector("small");
+                    if (chosen) chosen.textContent = data.message.split(" 변경 · ")[1];
                 } else if (/^\/companies\/news\/\d+\/read$/.test(path)) {
                     const row = form.closest("article, li, .company-news-item, tr");
                     row?.classList.remove("is-unread", "unread");

@@ -572,6 +572,7 @@ class CompanySettlementServiceTests {
     @Test
     void cashShortageSuspendsCompanyAndSufficientContributionResumesIt() {
         Player player = launchedCompanyPlayer("settlement-restart");
+        ownedSecretaryRepository.save(new OwnedSecretary(player, "secretary-1", 30));
         var company = companyRepository.findByPlayer(player).orElseThrow();
         assertThat(productProjectService.start(
                 player.getId(),
@@ -588,10 +589,15 @@ class CompanySettlementServiceTests {
                 .isEqualTo(com.game.buildingstory.domain.CompanyProductProjectStatus.FAILED);
         assertThat(company.getActiveMajorWorkCount()).isZero();
         long required = company.getUnpaidSettlementAmount() + settlementService.essentialMonthlyCost(company, player);
+        assertThat(ownedSecretaryRepository.findByPlayerOrderById(player)).isNotEmpty()
+                .allMatch(secretary -> secretary.getUnpaidSalaryMonths() == 1);
 
         String resumeNotice = settlementService.contributeAndResume(player.getId(), required);
 
-        assertThat(resumeNotice).contains("운영 재개");
+        assertThat(resumeNotice).contains("운영 재개", "밀린 비서 월급 지급");
+        // 월급은 갚은 미지급 운영비에 들어 있으므로 돈을 더 쓰지 않고 바로 준 것으로 본다.
+        assertThat(ownedSecretaryRepository.findByPlayerOrderById(player))
+                .allMatch(secretary -> secretary.getUnpaidSalaryMonths() == 0);
         assertThat(company.isOperationsSuspended()).isFalse();
         assertThat(company.getUnpaidSettlementAmount()).isZero();
         assertThat(company.getCorporateCash()).isEqualTo(settlementService.essentialMonthlyCost(company, player));

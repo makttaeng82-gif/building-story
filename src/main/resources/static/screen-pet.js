@@ -1,5 +1,6 @@
 import { playPetHappySound } from "./game-audio.js?v=14";
 import { choosePetSave, nextSavedAt } from "./pet-save.js?v=1";
+import { isFrontPage } from "./front-page.js?v=1";
 
 /*
  * 화면 하단을 산책·그루밍·놀이·수면하며 육성할 수 있는 펫 3종(렉돌 고양이 · 포메라니안 · 아기 돼지) 엔진.
@@ -393,16 +394,26 @@ export async function setupScreenPet() {
 
     const allStates = loadAllPetStates(serverText);
     let speciesKey = currentPetType();
-    let savedPos = null;
-    try {
-        savedPos = JSON.parse(window.sessionStorage.getItem("buildingStory.petPos.v1") || "null");
-    } catch {}
-    let x = (savedPos && Number.isFinite(savedPos.x))
-        ? Math.min(window.innerWidth - 76, Math.max(18, savedPos.x))
-        : Math.min(window.innerWidth - 90, Math.max(40, Math.round(window.innerWidth * 0.14)));
-    let dir = (savedPos && (savedPos.dir === 1 || savedPos.dir === -1)) ? savedPos.dir : 1;
+    let x = Math.min(window.innerWidth - 90, Math.max(40, Math.round(window.innerWidth * 0.14)));
+    let dir = 1;
     let mode = "walk"; // walk | idle | play | happy | sleep
     let modeUntil = performance.now() + 4500;
+    // 앞 화면의 펫이 있던 자리와 하던 동작을 그대로 이어받는다.
+    function restorePose() {
+        let saved = null;
+        try {
+            saved = JSON.parse(window.sessionStorage.getItem("buildingStory.petPos.v1") || "null");
+        } catch {}
+        if (saved && Number.isFinite(saved.x)) x = Math.min(window.innerWidth - 76, Math.max(18, saved.x));
+        if (saved?.dir === 1 || saved?.dir === -1) dir = saved.dir;
+        if (saved?.mode) {
+            mode = saved.mode;
+            modeUntil = performance.now() + (Number(saved.left) || 0);
+        }
+        actor.style.transform = `translate3d(${Math.round(x)}px, 0, 0)`;
+        return saved;
+    }
+    restorePose();
     let bubbleTimer = 0;
     let currentSpriteSrc = "";
     let spriteImgEl = null;
@@ -724,12 +735,23 @@ export async function setupScreenPet() {
         if (event.detail?.key === PREF_PET_TYPE) saveAllPetStates(allStates);
     });
 
+    // 뒤에서 미리 받은 화면이 앞으로 나올 때, 그 사이 앞 화면에서 바뀐 펫 기록과 자리를 다시 읽는다.
+    window.addEventListener("buildingStory:shown", () => {
+        Object.assign(allStates, loadAllPetStates(null));
+        const saved = restorePose();
+        if (stage.hidden === isPetEnabled() || currentPetType() !== speciesKey) syncVisibility();
+        syncPetMeta();
+        applySpritePose();
+        if (saved?.card && !stage.hidden) openCareCard();
+    });
+
     let lastTime = performance.now();
     function loop(now) {
         const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
 
-        if (!stage.hidden && !document.hidden) {
+        // 뒤에서 그리는 화면의 펫까지 움직이면 앞 화면의 자리를 덮어써 바뀌는 순간 펫이 튄다.
+        if (!stage.hidden && !document.hidden && isFrontPage()) {
             if (now >= modeUntil) {
                 const spec = PET_SPECIES[speciesKey];
                 const st = getState();
@@ -781,7 +803,9 @@ export async function setupScreenPet() {
             actor.classList.toggle("is-sleeping", mode === "sleep");
             actor.style.transform = `translate3d(${Math.round(x)}px, 0, 0)`;
             try {
-                window.sessionStorage.setItem("buildingStory.petPos.v1", JSON.stringify({ x: Math.round(x), dir }));
+                window.sessionStorage.setItem("buildingStory.petPos.v1", JSON.stringify({
+                    x: Math.round(x), dir, mode, left: Math.round(modeUntil - now), card: !card.hidden
+                }));
             } catch {}
             applySpritePose();
         }

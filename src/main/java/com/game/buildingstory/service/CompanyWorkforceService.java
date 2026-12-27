@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 
 /** 핵심인재 성장과 부서 전문성·처리능력·인건비를 한 곳에서 계산한다. */
 @Service
@@ -299,8 +300,8 @@ public class CompanyWorkforceService {
         if (dept == null) {
             return ActionResult.failure("존재하지 않는 부서입니다.");
         }
-        boolean hasLeader = employees(company, type).stream().anyMatch(CompanyCoreEmployee::isTeamLeader);
-        if (!hasLeader) {
+        CompanyCoreEmployee leader = teamLeader(company, type).orElse(null);
+        if (leader == null) {
             return ActionResult.failure(type.displayName() + "에 임명된 팀장이 없어 지휘 방침을 설정할 수 없습니다.");
         }
         try {
@@ -308,7 +309,8 @@ public class CompanyWorkforceService {
         } catch (IllegalArgumentException e) {
             return ActionResult.failure(e.getMessage());
         }
-        return ActionResult.success(type.displayName() + " 팀장 지휘 방침 변경 · " + dept.getLeaderDirectiveLabel());
+        return ActionResult.success(type.displayName() + " 팀장 지휘 방침 변경 · " + dept.getLeaderDirectiveLabel()
+                + (leader.isContributing() ? "" : " · 팀장 연수가 끝나면 적용"));
     }
 
     /** 인사조직팀 전용: 여유 부서의 일반인력을 과부하 부서로 채용수수료 없이 전배한다. */
@@ -715,6 +717,12 @@ public class CompanyWorkforceService {
         return cachedCompanyEmployees(company).stream()
                 .filter(employee -> employee.getDepartmentType() == type && employee.isContributing())
                 .toList();
+    }
+
+    /** 부서에 임명된 팀장. 전문 연수로 자리를 비운 동안에도 팀장은 그대로다. */
+    @Transactional(readOnly = true)
+    public Optional<CompanyCoreEmployee> teamLeader(PlayerCompany company, CompanyDepartmentType type) {
+        return allEmployees(company, type).stream().filter(CompanyCoreEmployee::isTeamLeader).findFirst();
     }
 
     @Transactional(readOnly = true)

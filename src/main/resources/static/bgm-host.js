@@ -244,6 +244,29 @@ function cancelSwap() {
     backFrame.src = "about:blank";
 }
 
+/** 하루가 지나 화면을 바꿔도 펼쳐 둔 칸이 접히지 않게, 바꾸기 직전 상태를 새 화면에 옮긴다. */
+function keepOpenDetails(from, to) {
+    const read = (page) => {
+        const found = new Map();
+        page.querySelectorAll("details").forEach((panel) => {
+            const name = [panel.closest("[id]")?.id, panel.className, panel.dataset.key].join("|");
+            let index = 0;
+            while (found.has(`${name}|${index}`)) index += 1;
+            found.set(`${name}|${index}`, panel);
+        });
+        return found;
+    };
+    const before = read(from.document);
+    let changed = false;
+    read(to.document).forEach((panel, name) => {
+        const old = before.get(name);
+        if (!old || old.open === panel.open) return;
+        panel.open = old.open;
+        changed = true;
+    });
+    if (changed) to.scrollTo({ top: from.scrollY, behavior: "instant" });
+}
+
 function commitSwap() {
     if (!swapInProgress) return;
     try {
@@ -279,6 +302,11 @@ function commitSwap() {
     const prev = activeFrame;
     const next = backFrame;
 
+    if (swapFromTick) {
+        try {
+            keepOpenDetails(prev.contentWindow, next.contentWindow);
+        } catch {}
+    }
     prev.contentWindow.dispatchEvent(new prev.contentWindow.Event("buildingStory:leaving"));
     next.classList.remove("is-back");
     next.classList.add("is-active");

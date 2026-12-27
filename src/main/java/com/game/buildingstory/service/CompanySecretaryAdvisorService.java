@@ -75,6 +75,12 @@ public class CompanySecretaryAdvisorService {
             long essentialMonthlyCost,
             CompanyGuidance.Flow flow
     ) {
+        /** 운영이 멈췄거나 비서 월급이 밀려 맡긴 월간 업무를 쉬는지. */
+        boolean delegationPaused() {
+            return company.isOperationsSuspended()
+                    || secretariesByKey.values().stream().anyMatch(secretary -> secretary.getUnpaidSalaryMonths() > 0);
+        }
+
         public Context(
                 PlayerCompany company,
                 int elapsedDays,
@@ -249,7 +255,7 @@ public class CompanySecretaryAdvisorService {
                                 ? " · 해외거점 " + c.getGlobalBranchCount() + "곳 관리 중 (가동률 " + util + "%)"
                                 : " · 본사(서울) 중심 재무 관리 중 (가동률 " + util + "%)");
             };
-            reports.add(new DeptOneLiner(type.displayName(), status, tone, line, dept.isAutonomousMode()));
+            reports.add(new DeptOneLiner(type.displayName(), status, tone, line, dept.isAutonomousMode() && !ctx.delegationPaused()));
         }
 
         int currentMonth = Math.max(1, c.getMarketMonthsProcessed());

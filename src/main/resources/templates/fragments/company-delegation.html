@@ -5,11 +5,11 @@
 <h2 id="companyDelegationTitle">비서에게 맡기기</h2>
 <p>부서마다 하는 월간 업무를 비서가 대신합니다. 매월 1일, 급한 순으로 회사 전체 2건까지 합니다.</p>
 </header>
-<p class="dg-off" th:if="${d.unpaid}"><strong>비서 월급이 밀려 맡기기를 쓸 수 없습니다</strong><span>다음 정산에서 월급을 주면 고른 그대로 다시 맡습니다. 그때까지 [운영] 탭의 [부서 업무 직접 하기]를 쓰세요.</span></p>
+<p class="dg-off" th:if="${d.unpaid}"><strong>비서 월급이 밀려 맡기기를 쓸 수 없습니다</strong><span th:text="${playerCompany.operationsSuspended ? '유상증자로 운영을 재개하면 밀린 월급도 함께 주고, 고른 그대로 다시 맡습니다.' : '다음 정산에서 월급을 주면 고른 그대로 다시 맡습니다. 그때까지 [운영] 탭의 [부서 업무 직접 하기]를 쓰세요.'}">다음 정산에서 월급을 주면 고른 그대로 다시 맡습니다. 그때까지 [운영] 탭의 [부서 업무 직접 하기]를 쓰세요.</span></p>
 <article class="dg-row" th:each="row : ${d.rows.values()}" th:classappend="' is-' + ${row.tone}">
 <img th:src="${row.imagePath}" alt="" loading="lazy" th:classappend="${row.worker.isEmpty()} ? 'is-empty'">
 <div class="dg-who"><strong th:text="${row.worker.isEmpty() ? '담당 비서 없음' : row.worker}">비서</strong><small th:text="${row.department}">부서</small></div>
-<div class="dg-result"><strong th:text="${row.result}">지난 결과</strong><small th:unless="${row.detail.isEmpty()}" th:text="${row.detail}">바뀐 수치</small><small th:if="${row.delegated and row.worker.isEmpty()}">비서가 없어 부서가 대신 처리합니다</small></div>
+<div class="dg-result"><strong th:text="${row.result}">지난 결과</strong><small th:unless="${row.detail.isEmpty()}" th:text="${row.detail}">바뀐 수치</small><small th:if="${row.delegated and row.worker.isEmpty() and !off}">비서가 없어 부서가 대신 처리합니다</small></div>
 <div class="dg-duty"><small>맡는 일</small><span th:text="${row.duties}">월간 업무</span></div>
 <form method="post" action="/companies/departments/autonomous" class="dg-switch" role="group" th:attr="aria-label=${row.department + ' 월간 업무'}">
 <input type="hidden" name="departmentType" th:value="${row.type}">

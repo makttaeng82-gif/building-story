@@ -1925,8 +1925,9 @@ public class CompanyPageModelAssembler {
             long monthlyCostRaw = companyWorkforceService.effectiveGeneralMonthlyCost(company, department.getDepartmentType());
             long severancePerPerson = Math.multiplyExact(
                     companyWorkforceService.generalMonthlySalary(company, department.getDepartmentType()), 2L);
-            boolean hasLeader = coreEmployees.stream()
-                    .anyMatch(e -> e.isActive() && e.isTeamLeader() && e.getDepartmentType() == department.getDepartmentType());
+            var leader = coreEmployees.stream()
+                    .filter(e -> e.isActive() && e.isTeamLeader() && e.getDepartmentType() == department.getDepartmentType())
+                    .findFirst();
             int recommended = companyWorkforceService.recommendedHireCount(company, department, deptQuickHireMax);
             String unavailableReason = "";
             if (remainingOrgSlots <= 0) {
@@ -1959,9 +1960,10 @@ public class CompanyPageModelAssembler {
                     unavailableReason,
                     department.getLastGeneralResignations(),
                     String.format("%.1f%%", department.getLastGeneralResignationRate() * 100),
-                    hasLeader,
+                    leader.isPresent(),
                     department.getLeaderDirective(),
-                    department.getLeaderDirectiveLabel(),
+                    department.getLeaderDirectiveLabel() + leader.filter(e -> !e.isContributing())
+                            .map(e -> " · 팀장 연수 " + e.getTrainingMonthsRemaining() + "개월 남음, 끝나면 적용").orElse(""),
                     moneyText.format(severancePerPerson),
                     department.isAutonomousMode()
             ));
@@ -2068,8 +2070,13 @@ public class CompanyPageModelAssembler {
             if (leaderAppointed) {
                 var ldr = appointedLeader.get();
                 double ldrBonus = 5.0 + ldr.getLeadership() / 10.0;
-                leaderStatusTitle = "팀장 배치 중 · " + ldr.getName() + String.format(" (처리능력 +%.1f%%)", ldrBonus);
-                leaderStatusReason = "리더십 " + ldr.getLeadership() + " 반영 · 팀장 지휘 방침(품질/속도) 활성화됨";
+                if (ldr.isContributing()) {
+                    leaderStatusTitle = "팀장 배치 중 · " + ldr.getName() + String.format(" (처리능력 +%.1f%%)", ldrBonus);
+                    leaderStatusReason = "리더십 " + ldr.getLeadership() + " 반영 · 팀장 지휘 방침(품질/속도) 활성화됨";
+                } else {
+                    leaderStatusTitle = "팀장 연수 중 · " + ldr.getName() + " (" + ldr.getTrainingMonthsRemaining() + "개월 남음)";
+                    leaderStatusReason = "연수가 끝날 때까지 팀장 보너스와 지휘 방침이 쉽니다. 방침은 미리 골라 둘 수 있습니다.";
+                }
             } else {
                 leaderStatusTitle = "팀장 미배치";
                 var eligible = employees.stream()
@@ -2139,7 +2146,9 @@ public class CompanyPageModelAssembler {
                         int contribScore = (int) Math.round(employee.getAbility() * employee.gradeEfficiency()
                                 * (0.9 + employee.getOrganizationFit() / 500.0) / 1.35);
                         double leaderBonusPct = 5.0 + employee.getLeadership() / 10.0;
-                        String impactSummary = employee.isTeamLeader()
+                        String impactSummary = employee.isTeamLeader() && !employee.isContributing()
+                                ? String.format("연수 중이라 부서 기여가 없음 · 복귀하면 팀장 보너스 처리능력 +%.1f%%", leaderBonusPct)
+                                : employee.isTeamLeader()
                                 ? String.format("전문성 기여 약 %d점 · 팀장 보너스 처리능력 +%.1f%% 적용 중", contribScore, leaderBonusPct)
                                 : (employee.getLeadership() >= 40
                                     ? String.format("전문성 기여 약 %d점 · 5등급 팀장 임명 시 처리능력 +%.1f%%", contribScore, leaderBonusPct)
@@ -2251,10 +2260,8 @@ public class CompanyPageModelAssembler {
             case STRATEGY_FINANCE -> "예산·분석·계약 검토";
         };
         CompanyDashboardView.Secretary secretary = companySecretary(player, company, type);
-        String teamLeader = employees.stream()
-                .filter(com.game.buildingstory.domain.CompanyCoreEmployee::isTeamLeader)
-                .findFirst()
-                .map(employee -> employee.getName())
+        String teamLeader = companyWorkforceService.teamLeader(company, type)
+                .map(employee -> employee.getName() + (employee.isContributing() ? "" : " (연수 중)"))
                 .orElse("팀장 없음");
         int pendingCoreEmployees = (int) companyWorkforceService.allEmployees(company, type).stream()
                 .filter(employee -> !employee.isActive())

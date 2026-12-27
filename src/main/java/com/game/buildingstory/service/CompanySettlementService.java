@@ -385,8 +385,10 @@ public class CompanySettlementService {
                     CompanyCashFlowType.FINANCING, "미지급 회사채 이자 변제", unpaidBondInterest);
             recordResumedPayment(company, player.getElapsedDays(), "bond-principal",
                     CompanyCashFlowType.FINANCING, "만기 회사채 원금 변제", unpaidBondPrincipal);
+            // 비서 월급은 방금 갚은 미지급 운영비에 들어 있다.
+            secretaryOperationsService.recordCompanySalarySettlement(player, true);
             disclosureService.resumed(company, amount);
-            return "유상증자 완료 · 기업 운영 재개" + ownership;
+            return "유상증자 완료 · 기업 운영 재개 · 밀린 비서 월급 지급" + ownership;
         }
         return "유상증자 완료 · 재가동 필요금액 미달" + ownership;
     }

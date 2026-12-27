@@ -19,3 +19,19 @@ test("390 화면 오른쪽 아래에서는 폰 위로 풀이를 옮긴다", () =
     assert.equal(pos.placement, "top");
     assert.ok(pos.left >= 12 && pos.left + 320 <= 378);
 });
+
+test("영업이익은 금액 아래에 두되 가로 중심은 낱말에 맞춘다", () => {
+    const label = { left: 600, width: 60, top: 100, bottom: 116 };
+    const group = { top: 96, bottom: 148 };
+    const pos = computePopoverPosition(label, 320, 164, 1440, 960, group);
+    assert.deepEqual(pos, { left: 470, top: 156, placement: "bottom" });
+});
+
+test("390 화면에서 라벨 아래에만 공간이 남으면 값 묶음 위로 옮긴다", () => {
+    const label = { left: 16, width: 60, top: 570, bottom: 586 };
+    const group = { top: 562, bottom: 624 };
+    const pos = computePopoverPosition(label, 320, 164, 390, 844 - 68, group);
+    assert.equal(pos.placement, "top");
+    assert.ok(pos.top + 164 < group.top);
+    assert.equal(computePopoverPosition(label, 320, 164, 390, 844 - 68).top, 594);
+});

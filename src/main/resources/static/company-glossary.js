@@ -102,17 +102,18 @@ export function findTermMatch(text, patterns, seenTerms) {
 }
 
 /** 뷰포트 가장자리와 390px 폭에서 잘리지 않도록 팝오버 좌표를 계산한다. */
-export function computePopoverPosition(triggerRect, popWidth, popHeight, vw, vh) {
+export function computePopoverPosition(triggerRect, popWidth, popHeight, vw, vh, groupRect = triggerRect) {
     const pad = 12;
     const gap = 8;
     const maxW = Math.min(popWidth, vw - pad * 2);
     let left = triggerRect.left + triggerRect.width / 2 - maxW / 2;
     left = Math.max(pad, Math.min(left, vw - maxW - pad));
 
-    let top = triggerRect.bottom + gap;
+    // 가로 중심은 누른 낱말에 맞추고 세로로는 값까지 비워 둔다.
+    let top = Math.max(pad, groupRect.bottom + gap);
     let placement = "bottom";
-    if (top + popHeight > vh - pad && triggerRect.top - gap - popHeight >= pad) {
-        top = triggerRect.top - gap - popHeight;
+    if (top + popHeight > vh - pad && groupRect.top - gap - popHeight >= pad) {
+        top = Math.min(groupRect.top - gap - popHeight, vh - pad - popHeight);
         placement = "top";
     } else if (top + popHeight > vh - pad) {
         top = Math.max(pad, vh - popHeight - pad);
@@ -226,13 +227,16 @@ export function setupCompanyGlossary({ openHelpTopic } = {}) {
     const positionPopover = () => {
         if (pop.hidden || !activeTrigger || !isTriggerVisible(activeTrigger)) return;
         const rect = activeTrigger.getBoundingClientRect();
+        const row = activeTrigger.closest("dt")?.parentElement;
+        const group = row?.querySelector(":scope > dd") ? row : activeTrigger.closest(".cg-fstep");
         const popRect = pop.getBoundingClientRect();
         const { left, top } = computePopoverPosition(
             rect,
             popRect.width || 300,
             popRect.height || 130,
             window.innerWidth,
-            window.innerHeight - (window.innerWidth < 600 ? 68 : 0)
+            window.innerHeight - (window.innerWidth < 600 ? 68 : 0),
+            group?.getBoundingClientRect()
         );
         pop.style.left = `${left}px`;
         pop.style.top = `${top}px`;

@@ -601,13 +601,15 @@ public class SettlementService {
             if (!building.decrementMoveOutNoticeAndCheckDue()) {
                 continue;
             }
-            String leaveMemo = withLeaveReason(player, building, null);
+            boolean repairNeglect = building.isRepairRequested() && building.getRepairNeglectedMonths() >= 2;
+            String leaveMemo = withLeaveReason(player, building, repairNeglect ? "수리 방치" : null);
             long deposit = building.releaseDeposit();
             building.moveOut();
+            String reasonPrefix = repairNeglect ? "수리 방치 " : "";
             if (deposit > 0L) {
                 if (player.spendCash(deposit)) {
                     saveRecord(player, RecordType.TENANT_DEPOSIT, "퇴거 · 보증금 반환", -deposit, 0, building.getName(), appendNotice(leaveMemo, "현금 반환 완료"));
-                    notice = appendNotice(notice, building.getName() + " 퇴거 · 보증금 -" + compactKoreanMoney(deposit));
+                    notice = appendNotice(notice, building.getName() + " " + reasonPrefix + "퇴거 · 보증금 -" + compactKoreanMoney(deposit));
                 } else {
                     long paidCash = Math.max(0L, player.getCash());
                     if (paidCash > 0L) {
@@ -617,10 +619,10 @@ public class SettlementService {
                     loanService.createEmergencyLoan(player, shortfall);
                     saveRecord(player, RecordType.TENANT_DEPOSIT, "퇴거 · 보증금 반환", -paidCash, 0, building.getName(),
                             appendNotice(leaveMemo, "부족분 " + compactKoreanMoney(shortfall) + " 대출 전환"));
-                    notice = appendNotice(notice, building.getName() + " 보증금 반환 (부족분 " + compactKoreanMoney(shortfall) + " 대출)");
+                    notice = appendNotice(notice, building.getName() + " " + reasonPrefix + "보증금 반환 (부족분 " + compactKoreanMoney(shortfall) + " 대출)");
                 }
             } else {
-                saveRecord(player, RecordType.MOVE_OUT, "세입자 퇴거", null, 0, building.getName(), leaveMemo);
+                saveRecord(player, RecordType.MOVE_OUT, repairNeglect ? "수리 방치 퇴거" : "세입자 퇴거", null, 0, building.getName(), leaveMemo);
             }
         }
         return notice;
@@ -739,12 +741,24 @@ public class SettlementService {
         String notice = "";
         for (OwnedBuilding building : ownedBuildingRepository.findByPlayerOrderById(player)) {
             building.advanceRepairNeglectMonth();
-            if (building.getRepairNeglectedMonths() >= 2 && building.canTenantMoveOut(player.getElapsedDays())) {
-                String tenantName = tenantOf(player, building).map(TenantStory::name).orElse(null);
-                building.moveOut();
-                saveRecord(player, RecordType.MOVE_OUT, "수리 방치 퇴거", null, 0, building.getName(), tenantName);
-                notice = appendNotice(notice, building.getName() + " 수리 방치로 퇴거");
+            if (building.getRepairNeglectedMonths() < 2
+                    || !building.canTenantMoveOut(player.getElapsedDays())
+                    || building.hasMoveOutNotice()) {
+                continue;
             }
+            long deposit = building.getHeldDepositAmount();
+            if (deposit > 0L) {
+                building.startMoveOutNotice(15);
+                saveRecord(player, RecordType.MOVE_OUT, "수리 방치 퇴거 예고 (D-15)", null, 0, building.getName(),
+                        withLeaveReason(player, building, "수리 방치 · 보증금 " + compactKoreanMoney(deposit) + " 반환 예정"));
+                notice = appendNotice(notice, building.getName() + " 수리 방치 퇴거 예고 D-15 · 보증금 "
+                        + compactKoreanMoney(deposit) + " 반환 예정");
+                continue;
+            }
+            String tenantName = tenantOf(player, building).map(TenantStory::name).orElse(null);
+            building.moveOut();
+            saveRecord(player, RecordType.MOVE_OUT, "수리 방치 퇴거", null, 0, building.getName(), tenantName);
+            notice = appendNotice(notice, building.getName() + " 수리 방치로 퇴거");
         }
         return notice;
     }

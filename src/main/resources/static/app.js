@@ -18,7 +18,7 @@ import { isFrontPage } from "./front-page.js?v=1";
 import { captureSurface, isAtBottom, restoreSurface, setupPhoneKeep } from "./phone-keep.js?v=1";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v9";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v10";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=4";
 import { setupCompanyFold } from "./company-fold.js?v=1";
@@ -4495,7 +4495,7 @@ function finishDayNavigation(result) {
         window.setTimeout(() => { if (!navigating) finishDayNavigation(result); }, 150);
         return;
     }
-    if (stockOrderSubmitting) {
+    if (stockOrderSubmitting || document.querySelector("dialog[data-main-report][open]")) {
         deferredDayNavigation = result;
         return;
     }
@@ -4558,10 +4558,6 @@ async function advanceDay() {
         if (navigating) return;
         if ((view === "stocks" || view === "city" || view === "company") && result.refresh === false && !result.event && !result.auction) {
             await applySoftTick(result);
-            return;
-        }
-        if (document.querySelector("dialog[data-main-report][open]")) {
-            deferredDayNavigation = result;
             return;
         }
         finishDayNavigation(result);
@@ -7653,7 +7649,9 @@ if (document.body.classList.contains("view-company")) {
                 takeFromGroupQueue(item);
                 hideTypingIndicator();
                 if (item.reactions) {
-                    const mine = [...liveReplies.querySelectorAll(".is-ceo .company-phone-msg-body")].pop();
+                    // 연달아 보낸 말이 있으면 아직 반응을 기다리는 수만큼 앞의 말풍선이 이 반응의 자리다.
+                    const waiting = groupQueue.filter((next) => next.reactions).length;
+                    const mine = [...liveReplies.querySelectorAll(".is-ceo .company-phone-msg-body")].at(-1 - waiting);
                     appendReactions(mine, item.reactions.replyKey, item.reactions.activeCount);
                     safeTick();
                 }

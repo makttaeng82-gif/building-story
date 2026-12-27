@@ -344,6 +344,8 @@ reloadFailure.querySelector("[data-game-return-city]").addEventListener("click",
                 showReloadFailure();
                 return;
             }
+            // 계약을 마치고 앞 화면이 스스로 새로 열렸으면, 기다리던 날짜 화면은 옛 화면이므로 버린다.
+            if (swapFromTick) cancelSwap();
             reloadFailure.hidden = true;
             syncUrlFromFrame(frame);
             syncSoundFromFrame(frame);

@@ -28,6 +28,13 @@ export function isCompanyStageActive() {
     return pendingStageFlag || activeStageCount > 0 || Boolean(document.querySelector(".cs-stage-wrap"));
 }
 
+function removeStageWrap(wrap) {
+    if (wrap?.isConnected) wrap.remove();
+    if (!document.querySelector(".cs-stage-wrap")) {
+        document.querySelector(".app.has-cs-stage-host")?.classList.remove("has-cs-stage-host");
+    }
+}
+
 export function hasSeenCrisisKey(storage, key, token) {
     if (!token) return true;
     try {
@@ -318,10 +325,7 @@ export async function playCompanySettlementStage(
             });
             return;
         }
-        wrap.remove();
-        if (!document.querySelector(".cs-stage-wrap")) {
-            liveBox.host.classList.remove("has-cs-stage-host");
-        }
+        removeStageWrap(wrap);
         resolveDone({ played: true, skipped, handoff: null });
     };
 
@@ -385,7 +389,7 @@ export async function playCompanyCrisisStage(
     { playerKey = "default", playSfx, isAborted = () => false, joinIn = false, joinOut = false, handoff = null } = {}
 ) {
     const releaseHandoff = () => {
-        if (handoff?.wrap?.isConnected) handoff.wrap.remove();
+        removeStageWrap(handoff?.wrap);
     };
     if (!crisis || !crisis.key || !crisis.mode || document.hidden || isAborted()) {
         releaseHandoff();
@@ -485,7 +489,7 @@ export async function playCompanyCrisisStage(
     if (resuming && initialElapsed >= stage.T.close) {
         writeCrisisRun(null);
         markSeenCrisisKey(window.localStorage, seenKey, token);
-        wrap.remove();
+        removeStageWrap(wrap);
         return false;
     }
 
@@ -512,10 +516,7 @@ export async function playCompanyCrisisStage(
         if (markComplete) {
             writeCrisisRun({ key: token, startedAt, finished: true });
         }
-        wrap.remove();
-        if (!document.querySelector(".cs-stage-wrap")) {
-            document.querySelector(".app.has-cs-stage-host")?.classList.remove("has-cs-stage-host");
-        }
+        removeStageWrap(wrap);
         resolveDone(true);
     };
 
@@ -562,6 +563,16 @@ export async function playCompanyCrisisStage(
     return await donePromise;
 }
 
+/** 정산 무대와 같은 자리에서 바로 이어 붙일 첫 위기 장면을 고른다(첫 미재생 항목이 이어짐 대상일 때만). */
+export function selectJoinableCrisis(flow, unseen) {
+    if (!flow || !flow.key || !Array.isArray(unseen) || unseen.length === 0) return null;
+    const first = unseen[0];
+    if (!first || (first.mode !== "stop" && first.mode !== "incident" && first.mode !== "fixed")) {
+        return null;
+    }
+    return first;
+}
+
 /**
  * 정산 무대(신기록 포함)와 같은 달의 위기·중단·해결·재가동 무대를 끊김 없이 이어 재생한다.
  */
@@ -574,9 +585,7 @@ export async function playCompanyStageSequence(
     const events = Array.isArray(crisisEvents) ? crisisEvents : [];
     const seenKey = `${CRISIS_SEEN_PREFIX}${playerKey}`;
     const unseen = events.filter((ev) => ev && ev.key && !hasSeenCrisisKey(window.localStorage, seenKey, ev.key));
-    const firstJoinable = flow && flow.key
-        ? unseen.find((ev) => ev.mode === "stop" || ev.mode === "incident" || ev.mode === "fixed")
-        : null;
+    const firstJoinable = selectJoinableCrisis(flow, unseen);
 
     let handoff = null;
     if (flow && flow.key) {
@@ -588,14 +597,14 @@ export async function playCompanyStageSequence(
         });
         handoff = res.handoff;
         if (isAborted()) {
-            if (handoff?.wrap?.isConnected) handoff.wrap.remove();
+            removeStageWrap(handoff?.wrap);
             return;
         }
     }
 
     for (const crisis of unseen) {
         if (isAborted()) {
-            if (handoff?.wrap?.isConnected) handoff.wrap.remove();
+            removeStageWrap(handoff?.wrap);
             return;
         }
         const useHandoff = handoff && firstJoinable && crisis.key === firstJoinable.key ? handoff : null;
@@ -608,7 +617,5 @@ export async function playCompanyStageSequence(
             handoff: useHandoff
         });
     }
-    if (handoff?.wrap?.isConnected) {
-        handoff.wrap.remove();
-    }
+    removeStageWrap(handoff?.wrap);
 }

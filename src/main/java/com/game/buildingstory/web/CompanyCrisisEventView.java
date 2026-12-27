@@ -202,11 +202,11 @@ public final class CompanyCrisisEventView {
         }
 
         if ("fixed".equals(type)) {
-            if (activeIncident.filter(i -> i.getId() != null && i.getId() == id).isPresent()) {
+            if (activeIncident.isPresent()) {
                 return null;
             }
-            // 두 달 넘게 지난 해결 장면은 오래 지난 일이라 재생하지 않는다.
-            if (company.getMarketMonthsProcessed() - periodIndex > 2) {
+            // 두 달(2개월) 이상 지난 해결 장면은 오래 지난 일이라 재생하지 않는다.
+            if (company.getMarketMonthsProcessed() - periodIndex >= 2) {
                 return null;
             }
             String title = switch (kind) {
@@ -285,8 +285,8 @@ public final class CompanyCrisisEventView {
             } catch (NumberFormatException ex) {
                 return null;
             }
-            // 두 달(60일) 넘게 지난 재가동 장면은 재생하지 않는다.
-            if (player != null && player.getElapsedDays() - day > 60) {
+            // 두 달(60일) 이상 지난 재가동 장면은 재생하지 않는다.
+            if (player != null && player.getElapsedDays() - day >= 60) {
                 return null;
             }
             String who = "";

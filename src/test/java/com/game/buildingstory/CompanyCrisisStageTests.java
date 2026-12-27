@@ -197,19 +197,18 @@ class CompanyCrisisStageTests {
         PlayerCompany company = createCompany("crisis_stale", 200_000_000_000L);
         Player player = company.getPlayer();
         ReflectionTestUtils.setField(company, "marketMonthsProcessed", 15);
-        // 3개월 전 해결(period 12) -> 재생 안 함
-        company.recordIncidentEvent("fixed:77:SERVICE:12");
-        // 61일 전 재가동(day 1, 현재 day 62) -> 재생 안 함
+        // 2개월 경과 해결(period 13, 현재 15) + 60일 경과 재가동(day 2, 현재 62) -> 재생 안 함
+        company.recordIncidentEvent("fixed:77:SERVICE:13");
         for (int i = 0; i < 61; i++) player.advanceDay();
-        company.recordOperationEvent("resume:1:50000000000");
+        company.recordOperationEvent("resume:2:50000000000");
 
         var stale = CompanyCrisisEventView.scenesFor(
                 player, company, 3, Optional.empty(), Map.of(), "", "", moneyText);
         assertThat(stale).isEmpty();
 
-        // 2개월 이내 해결(period 13) + 60일 이내 재가동(day 2) -> 재생함
-        company.recordIncidentEvent("fixed:78:SERVICE:13");
-        company.recordOperationEvent("resume:2:50000000000");
+        // 2개월 미만 해결(period 14) + 60일 미만 재가동(day 3) -> 재생함
+        company.recordIncidentEvent("fixed:78:SERVICE:14");
+        company.recordOperationEvent("resume:3:50000000000");
         var fresh = CompanyCrisisEventView.scenesFor(
                 player, company, 3, Optional.empty(), Map.of(), "", "", moneyText);
         assertThat(fresh).hasSize(2);

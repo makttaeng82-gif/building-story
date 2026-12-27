@@ -7,6 +7,7 @@ import {
     markPlayedOnce,
     markSeenCrisisKey,
     parseJsonData,
+    selectJoinableCrisis,
     shouldPlayOnce
 } from "../../main/resources/static/company-settlement-fx.js";
 import { buildCrisisStageData } from "../../main/resources/static/company-crisis-stage.js";
@@ -115,4 +116,18 @@ test("미지급 달에 지출이 4개 이상이면 3번째 이후를 묶어 낼 
     assert.equal(d.out[2].n, "그 밖의 지출");
     assert.equal(d.out[2].v, 60_0000_0000);
     assert.equal(d.out[3].unpaid, true);
+});
+
+test("selectJoinableCrisis는 첫 미재생 항목이 resume이면 뒤의 incident/fixed에 handoff를 붙이지 않는다", () => {
+    const flow = { key: 15 };
+    assert.equal(selectJoinableCrisis(flow, [
+        { key: "resume:100", mode: "resume" },
+        { key: "fixed:5", mode: "fixed" }
+    ]), null);
+    assert.equal(selectJoinableCrisis(flow, [
+        { key: "stop:15", mode: "stop" }
+    ])?.key, "stop:15");
+    assert.equal(selectJoinableCrisis(flow, [
+        { key: "incident:9", mode: "incident" }
+    ])?.key, "incident:9");
 });

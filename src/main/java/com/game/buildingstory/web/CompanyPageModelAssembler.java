@@ -425,7 +425,9 @@ public class CompanyPageModelAssembler {
         }
         model.addAttribute("companyResumeRequiredAmount", Math.addExact(
                 company.getUnpaidSettlementAmount(), essentialMonthlyCost));
-        var activeIncidentOpt = companyServiceIncidentService.activeIncident(company);
+        var activeIncidentOpt = operational
+                ? companyServiceIncidentService.activeIncident(company)
+                : java.util.Optional.<com.game.buildingstory.domain.CompanyServiceIncident>empty();
         model.addAttribute("companyHqPhoto", CompanyCrisisEventView.photoState(
                 company,
                 hqTier.getLevel(),

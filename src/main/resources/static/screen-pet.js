@@ -1,4 +1,5 @@
 import { playPetHappySound } from "./game-audio.js?v=14";
+import { choosePetSave, nextSavedAt } from "./pet-save.js?v=1";
 
 /*
  * 화면 하단을 산책·그루밍·놀이·수면하며 육성할 수 있는 펫 3종(렉돌 고양이 · 포메라니안 · 아기 돼지) 엔진.
@@ -174,16 +175,13 @@ function petStorageKey() {
 }
 
 function loadAllPetStates() {
-    let data = {};
+    let localText = null;
     try {
-        data = JSON.parse(window.localStorage.getItem(petStorageKey()) || "null");
-        if (!data) {
-            // 기존 단일 키(v2)에서 현재 계정으로 1회 자동 이관
-            data = JSON.parse(window.localStorage.getItem(STORAGE_PET_V2) || "{}") || {};
-        }
-    } catch {
-        data = {};
-    }
+        // 계정별 기록이 없으면 기존 단일 키(v2)에서 현재 계정으로 1회 자동 이관
+        localText = window.localStorage.getItem(petStorageKey()) || window.localStorage.getItem(STORAGE_PET_V2);
+    } catch {}
+    const { data, sendToServer } = choosePetSave(document.body.dataset.petState, localText);
+    restorePetType(data.type);
     const today = currentElapsedDay();
     for (const key of Object.keys(PET_SPECIES)) {
         const cur = data[key] || defaultSpeciesState();
@@ -205,14 +203,40 @@ function loadAllPetStates() {
             lastSimDay: today
         };
     }
-    saveAllPetStates(data);
+    if (sendToServer) {
+        saveAllPetStates(data);
+    } else {
+        writeLocalPetStates(data);
+    }
     return data;
 }
 
-function saveAllPetStates(data) {
+/** 다른 주소로 접속해 설정이 비어 있으면 키우던 펫을 다시 고른다. */
+function restorePetType(type) {
+    try {
+        if (PET_SPECIES[type] && !window.localStorage.getItem(PREF_PET_TYPE)) {
+            window.localStorage.setItem(PREF_PET_TYPE, type);
+        }
+    } catch {}
+}
+
+function writeLocalPetStates(data) {
     try {
         window.localStorage.setItem(petStorageKey(), JSON.stringify(data));
     } catch {}
+}
+
+function saveAllPetStates(data) {
+    data.type = currentPetType();
+    data.savedAt = nextSavedAt(data.savedAt, Date.now());
+    writeLocalPetStates(data);
+    // 저장 직후 날짜가 넘어가 화면이 바뀌어도 요청이 끊기지 않게 한다. 실패하면 다음 저장이나 다음 화면에서 다시 보낸다.
+    fetch("/pet-state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        keepalive: true
+    }).catch(() => {});
 }
 
 function levelFromExp(exp) {
@@ -678,7 +702,10 @@ export function setupScreenPet() {
 
     renderSpecies();
     syncVisibility();
-    window.addEventListener("buildingStory:settingsChanged", syncVisibility);
+    window.addEventListener("buildingStory:settingsChanged", (event) => {
+        syncVisibility();
+        if (event.detail?.key === PREF_PET_TYPE) saveAllPetStates(allStates);
+    });
 
     let lastTime = performance.now();
     function loop(now) {

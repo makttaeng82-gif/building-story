@@ -43,6 +43,7 @@ public class MainPageModelAssembler {
     private final SecretaryChatService secretaryChatService;
     private final com.game.buildingstory.service.BuildingCatalog buildingCatalog;
     private final com.game.buildingstory.service.StockCatalog stockCatalog;
+    private final com.game.buildingstory.service.PetProgressService petProgressService;
 
     public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
                                   ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide, NextGoal nextGoal,
@@ -60,7 +61,8 @@ public class MainPageModelAssembler {
                                   SecretaryDisplay secretaryDisplay,
                                   SecretaryChatService secretaryChatService,
                                   com.game.buildingstory.service.BuildingCatalog buildingCatalog,
-                                  com.game.buildingstory.service.StockCatalog stockCatalog) {
+                                  com.game.buildingstory.service.StockCatalog stockCatalog,
+                                  com.game.buildingstory.service.PetProgressService petProgressService) {
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
         this.importantSchedule = importantSchedule;
@@ -81,6 +83,7 @@ public class MainPageModelAssembler {
         this.secretaryChatService = secretaryChatService;
         this.buildingCatalog = buildingCatalog;
         this.stockCatalog = stockCatalog;
+        this.petProgressService = petProgressService;
     }
 
     void addStockNews(Player player, StockQuoteView quote, Model model) {
@@ -150,6 +153,7 @@ public class MainPageModelAssembler {
         var purchaseCooldownsByKey = gameService.purchaseCooldownDaysLeftByKey(player);
         // 아래 attribute 이름은 Thymeleaf 템플릿에서 ${player}, ${offers}처럼 직접 참조된다.
         model.addAttribute("player", player);
+        model.addAttribute("petState", petProgressService.state(playerId));
         model.addAttribute("jobWorkSummary", jobWorkService.summary(player));
         model.addAttribute("titleView", titleService.sync(player));
         model.addAttribute("offers", offers);

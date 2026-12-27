@@ -13,7 +13,7 @@ import { showRentDay } from "./rent-day.js?v=4";
 import { showOccupancyChanges } from "./building-lights.js?v=2";
 import { showCityLights } from "./city-lights.js?v=2";
 import { takePendingTitlePromotion, waitForUnblocked } from "./effect-gate.js?v=1";
-import { setupScreenPet } from "./screen-pet.js?v=20";
+import { setupScreenPet } from "./screen-pet.js?v=21";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v9";
@@ -381,6 +381,7 @@ if (tickerTrack) {
 }
 
 const pauseForm = document.querySelector(".tab-pause-form");
+const pauseSubmitButton = pauseForm?.querySelector("button[type='submit']");
 if (pauseForm) {
     pauseForm.addEventListener("submit", async (event) => {
         // 서버가 일시정지 상태를 저장하고 화면을 다시 그리는 동안 자동 날짜 진행 요청이 끼어들지 못하게 한다.
@@ -2130,6 +2131,11 @@ function waitForClearStage() {
     });
 }
 
+/** 휴대폰을 보는 동안에도 시간이 멈춘다. 다른 창과 달리 뒤 화면을 함께 쓸 수 있어 단축키와 연출은 막지 않는다. */
+function isPhoneOpen() {
+    return !!document.querySelector("[data-company-phone-shell]:not([hidden])");
+}
+
 function hasPausingOverlay() {
     return !!document.querySelector(".event-modal-backdrop:not([hidden])")
         || !!document.querySelector("#secretaryModal:not([hidden])")
@@ -2893,7 +2899,11 @@ if (stockPriceConfirmDialog) {
 }
 
 function syncGamePauseState() {
-    if (document.body.dataset.playerPaused === "true" || hasPausingOverlay()) {
+    const phoneOpen = isPhoneOpen();
+    if (pauseSubmitButton) {
+        pauseSubmitButton.textContent = document.body.dataset.playerPaused === "true" || phoneOpen ? "진행 재개" : "일시정지";
+    }
+    if (document.body.dataset.playerPaused === "true" || phoneOpen || hasPausingOverlay()) {
         document.body.classList.add("game-paused");
     } else {
         document.body.classList.remove("game-paused");
@@ -5378,6 +5388,7 @@ if (document.body.classList.contains("view-company")) {
 
     const openPhone = (appKey = "home", optAlertTab = "", silent = false) => {
         phoneShell.hidden = false;
+        syncGamePauseState();
         applySavedPos();
         switchPhoneApp(appKey, optAlertTab, silent);
         try { window.sessionStorage.setItem(SESSION_PHONE_OPEN, "1"); } catch {}
@@ -5405,8 +5416,21 @@ if (document.body.classList.contains("view-company")) {
             window.sessionStorage.removeItem(SESSION_PHONE_DM_KEY);
         } catch {}
         phoneShell.classList.remove("is-open");
-        window.setTimeout(() => { phoneShell.hidden = true; }, 180);
+        window.setTimeout(() => {
+            phoneShell.hidden = true;
+            syncGamePauseState();
+        }, 180);
     };
+
+    // 휴대폰 때문에 멈춘 동안 "진행 재개"를 누르면 휴대폰을 접어 시간이 다시 흐르게 한다.
+    pauseForm?.addEventListener("submit", (event) => {
+        if (phoneShell.hidden) return;
+        closePhone();
+        if (document.body.dataset.playerPaused !== "true") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
 
     // 날짜 갱신 리로드 후에도 열려 있던 스마트폰과 현재 앱을 그대로 복원.
     // 합류·이벤트 창이 떠 있으면 창을 가리지 않게 접어 두고, 창을 닫은 다음 화면에서 다시 연다.

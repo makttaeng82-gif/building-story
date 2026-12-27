@@ -97,7 +97,7 @@ export function startStockWindow(apply, busy, notify) {
                 document.documentElement.dataset.stockTheme = owner.document.documentElement.dataset.stockTheme || "dark";
                 const reason = owner.stockPauseReason() || host.hold || (reloading ? "주식창 새로 여는 중" : "");
                 const swapping = reason === "화면 전환" || reloading;
-                if (lastOwnerBody && body.dataset.stockOwnerSerial !== lastOwnerBody && view.elapsedDays === body.dataset.elapsedDays) {
+                if (!host.stale && lastOwnerBody && body.dataset.stockOwnerSerial !== lastOwnerBody && view.elapsedDays === body.dataset.elapsedDays) {
                     const cash = body.querySelector("#cashValue");
                     const own = document.querySelector("#cashValue");
                     if (cash?.dataset.cashRaw && cash.dataset.cashRaw !== own.dataset.cashRaw) {

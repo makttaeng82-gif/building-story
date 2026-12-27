@@ -75,12 +75,16 @@ export function setupStockHost(current, navigate, swapping) {
         hold: "",
         missMain() { missedMain = true; },
         missDesk() { missedDesk = true; },
+        /** 새 화면이 주식창의 변경보다 먼저 만들어져 금액이 옛 값인지 */
+        stale: false,
         shown() {
             this.hold = "";
             update();
+            this.stale = !!missedMain;
             if (missedMain) {
+                const balances = missedMain === true ? undefined : missedMain;
                 missedMain = false;
-                owner().receiveStockChange?.();
+                owner().receiveStockChange?.(balances);
             }
         },
         takeNotices: () => notices.splice(0),
@@ -89,7 +93,7 @@ export function setupStockHost(current, navigate, swapping) {
         changed(source, balances) {
             if (!alive() || (deskPlayer && deskPlayer !== state()?.shortcutPlayer)) return;
             if (source === popup) {
-                if (swapping() || !owner().receiveStockChange) missedMain = true;
+                if (swapping() || !owner().receiveStockChange) missedMain = missedMain === true || !balances || balances;
                 else owner().receiveStockChange(balances);
             } else if (popup.receiveStockChange) popup.receiveStockChange(balances);
             else missedDesk = true;

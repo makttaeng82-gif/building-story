@@ -63,6 +63,24 @@ test("본 창 화면이 바뀌는 중에 생긴 변경은 바뀐 뒤 한 번 전
     assert.equal(main.changes, 1);
 });
 
+test("화면이 바뀌는 중에 입출금하면 새 화면에 그 금액을 바로 전하고 옛 금액임을 알린다", () => {
+    const { host, popup, frame, swap } = setup();
+    const received = [];
+    frame.receiveStockChange = (balances) => received.push(balances);
+    host.attach(popup, "7");
+    swap(true);
+    host.changed(popup, { cashRaw: "100" });
+    host.shown();
+    assert.deepEqual(received, [{ cashRaw: "100" }]);
+    assert.equal(host.stale, true);
+    host.shown();
+    assert.equal(host.stale, false);
+    host.changed(popup);
+    host.changed(popup, { cashRaw: "200" });
+    host.shown();
+    assert.deepEqual(received, [{ cashRaw: "100" }, undefined]);
+});
+
 test("주식창이 열리는 중에 생긴 변경은 연결될 때 전한다", () => {
     const { host, popup, frame } = setup();
     let changes = 0;

@@ -54,12 +54,20 @@ export function startStockWindow(apply, busy, notify) {
     let lastDayAt = Date.now();
     let pending;
     let applying = false;
+    let reloading = false;
     let lastState;
     let lastOwnerBody;
     let lastInputAt = 0;
     let lastProbeAt = 0;
     document.addEventListener("input", () => { lastInputAt = Date.now(); });
+    /** 새 문서가 올 때까지 이 문서도 계속 돌므로 한 번만 부르고, 그사이 변경은 새 문서에 넘긴다. */
+    function reload() {
+        if (reloading) return;
+        reloading = true;
+        location.reload();
+    }
     window.receiveStockChange = balances => {
+        if (reloading) { attached?.missDesk(); return; }
         if (balances && !busy() && !applying && !pending) {
             void apply({ ...balances, balancesOnly: true, securitiesCashCompact: balances.securitiesCash });
         } else pending = { full: true, elapsedDays: pending?.elapsedDays ?? view.elapsedDays };
@@ -84,11 +92,11 @@ export function startStockWindow(apply, busy, notify) {
         blocked = true;
         if (host && body?.dataset.shortcutPlayer === player && !window.opener.document.querySelector("#duplicateTabOverlay:not([hidden])")) {
             if (attached !== host && host.attach(window, player)) attached = host;
-            if (body.dataset.gameVersion && body.dataset.gameVersion !== view.gameVersion) { location.reload(); return false; }
+            if (body.dataset.gameVersion && body.dataset.gameVersion !== view.gameVersion) { reload(); return false; }
             if (attached === host && owner.stockPauseReason) {
                 document.documentElement.dataset.stockTheme = owner.document.documentElement.dataset.stockTheme || "dark";
-                const reason = host.hold || owner.stockPauseReason();
-                const swapping = reason === "화면 전환";
+                const reason = owner.stockPauseReason() || host.hold || (reloading ? "주식창 새로 여는 중" : "");
+                const swapping = reason === "화면 전환" || reloading;
                 if (lastOwnerBody && body.dataset.stockOwnerSerial !== lastOwnerBody && view.elapsedDays === body.dataset.elapsedDays) {
                     const cash = body.querySelector("#cashValue");
                     const own = document.querySelector("#cashValue");
@@ -107,7 +115,7 @@ export function startStockWindow(apply, busy, notify) {
                 if (reason || paused) lastDayAt = Date.now();
                 const waiting = Date.now() - lastDayAt > 12000;
                 state = blocked && !swapping ? "blocked" : swapping || paused || waiting ? "paused" : "running";
-                message = disconnected ? "게임 서버와 연결이 끊겼습니다" : swapping ? "본 창 화면 전환 중" : reason ? "본 창 확인 필요 · " + reason
+                message = disconnected ? "게임 서버와 연결이 끊겼습니다" : reloading ? "주식창 새로 여는 중" : swapping ? "본 창 화면 전환 중" : reason ? "본 창 확인 필요 · " + reason
                     : atOffice ? "일시정지 · 사옥 화면" : paused ? "일시정지"
                     : waiting ? "날짜 갱신 대기 · 본 창 보기" : "진행 중";
             }
@@ -171,7 +179,7 @@ export function startStockWindow(apply, busy, notify) {
         return response;
     };
     async function drain() {
-        if (applying || !pending || busy()) return;
+        if (applying || reloading || !pending || busy()) return;
         // 배당·청약 정산은 알림 없이 예수금만 바뀐다. 입출금과 겹친 옛 금액도 여기서 걸러 새로 받는다.
         const cash = document.querySelector("[data-player-cash]")?.dataset.securitiesCash;
         if (pending.securitiesCashRaw != null && pending.securitiesCashRaw !== cash) pending.full = true;
@@ -181,12 +189,12 @@ export function startStockWindow(apply, busy, notify) {
         pending = null;
         applying = true;
         try {
-            if (day.full) { location.reload(); return; }
+            if (day.full) { reload(); return; }
             await apply(day);
         } finally { applying = false; }
     }
     window.receiveStockDay = result => {
-        if (!result.stockWindow || ended) return;
+        if (!result.stockWindow || ended || reloading) return;
         const meta = result.stockWindow;
         check();
         deliverNotices();
@@ -206,7 +214,7 @@ export function startStockWindow(apply, busy, notify) {
             lastProbeAt = Date.now();
             window.fetch(`/stocks/${encodeURIComponent(selected)}/order-preview?side=buy&quantity=1`).catch(() => {});
         }
-        if (!attached || attached !== stockHost() || applying || ended || !attached.connected(player)) return;
+        if (!attached || attached !== stockHost() || applying || reloading || ended || !attached.connected(player)) return;
         deliverNotices();
         const day = Number(attached.current().document.body?.dataset.elapsedDays);
         const known = Number(pending?.elapsedDays ?? view.elapsedDays);

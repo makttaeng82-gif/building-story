@@ -2,6 +2,7 @@
 export function setupStockHost(current, navigate, swapping) {
     let popup;
     let deskPlayer;
+    let keptFor;
     let notices = [];
     // 상대 창이 새로 열리는 중이라 전하지 못한 변경. 다 열리면 한 번 다시 받게 한다.
     let missedMain = false;
@@ -11,6 +12,14 @@ export function setupStockHost(current, navigate, swapping) {
     const alive = () => popup && !popup.closed;
     const owner = () => current()?.contentWindow;
     const state = () => owner()?.document.body?.dataset;
+    /** 보관한 알림과 변경은 한 계정의 것만 남긴다. */
+    function keepFor(player) {
+        if (keptFor === player) return;
+        keptFor = player;
+        notices = [];
+        missedMain = missedDesk = false;
+        window.stockHost.lastTick = undefined;
+    }
     function update() {
         const page = owner();
         const data = state();
@@ -30,6 +39,7 @@ export function setupStockHost(current, navigate, swapping) {
             window.open("", popup.name);
         } else {
             deskPlayer = undefined;
+            keepFor(player);
             const params = new URLSearchParams({ windowPlayer: player });
             if (key) params.set("stockKey", key);
             let rect = {};
@@ -51,6 +61,7 @@ export function setupStockHost(current, navigate, swapping) {
             if (player !== state()?.shortcutPlayer || child.opener !== window || child.name !== "stockDesk-" + player) return false;
             popup = child;
             deskPlayer = player;
+            keepFor(player);
             update();
             if (missedDesk) {
                 missedDesk = false;
@@ -63,6 +74,7 @@ export function setupStockHost(current, navigate, swapping) {
         /** 하루 결과를 받은 뒤 새 화면이 나올 때까지 매매를 막는 이유 */
         hold: "",
         missMain() { missedMain = true; },
+        missDesk() { missedDesk = true; },
         shown() {
             this.hold = "";
             update();
@@ -82,11 +94,17 @@ export function setupStockHost(current, navigate, swapping) {
             } else if (popup.receiveStockChange) popup.receiveStockChange(balances);
             else missedDesk = true;
         },
-        tick(result) {
-            if (!alive() || !result.stockWindow) return;
+        tick(result, source, player) {
+            // 주식창이 요청 도중에 연결됐을 수 있으므로 막는 이유는 연결 여부와 관계없이 먼저 정한다.
+            if (source === owner()) {
+                this.hold = result.auction ? "경매" : result.event ? "이벤트" : result.refresh !== false ? "화면 전환" : "";
+            } else if (result.refresh !== false && player === state()?.shortcutPlayer
+                    && Number(state().elapsedDays) < result.elapsedDays) {
+                // 이미 물러난 화면의 응답이면 막지 않고, 지금 화면이 하루 뒤처졌을 때만 새로 받게 한다.
+                owner().receiveStockChange?.();
+            }
+            if (!alive() || !result.stockWindow || player !== keptFor) return;
             this.lastTick = result;
-            if (result.event || result.auction) this.hold = result.auction ? "경매" : "이벤트";
-            else if (result.refresh !== false) this.hold = "화면 전환";
             const main = [], desk = [];
             for (const part of (result.notice || "").split(/ · (?![^(]*\))/)) {
                 (/^예약\s*(일부|체결|취소|미체결)|^매도 예약 정리|배당/.test(part) ? desk : main).push(part);

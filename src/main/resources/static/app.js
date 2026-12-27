@@ -4595,7 +4595,7 @@ async function advanceDay() {
             throw new Error(`tick HTTP ${response.status}`);
         }
         const result = await response.json();
-        const mainNotice = result.stockWindow ? stockHost()?.tick(result) : undefined;
+        const mainNotice = stockHost()?.tick(result, window, STOCK_PLAYER_ID);
         handleCompanySettlementTickNotice(result.notice);
         gameToasts.push(mainNotice ?? result.notice, { defer: true });
         gameToasts.push(stockHost()?.leftover(), { defer: true });

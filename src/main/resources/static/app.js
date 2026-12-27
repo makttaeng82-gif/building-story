@@ -934,6 +934,7 @@ function setupStockPanel() {
     watchButtons.forEach((button) => {
         const key = button.dataset.stockWatchKey;
         button.addEventListener("click", () => {
+            watchedStocks = readWatchSet();
             if (watchedStocks.has(key)) {
                 watchedStocks.delete(key);
             } else {
@@ -952,6 +953,7 @@ function setupStockPanel() {
             watchImport.hidden = true;
             return;
         }
+        watchedStocks = readWatchSet();
         legacy.forEach((key) => watchedStocks.add(key));
         writeStorage(window.localStorage, WATCHED_STOCKS_KEY, JSON.stringify(Array.from(watchedStocks)));
         syncWatchButtons();
@@ -1726,6 +1728,15 @@ function updateStockTradeEstimates() {
 }
 
 let stockOrderSubmitting = false;
+let exchangePending = false;
+window.addEventListener("storage", event => {
+    if (event.key === WATCHED_STOCKS_KEY) document.dispatchEvent(new CustomEvent("stock-watchlist-updated"));
+});
+window.addEventListener("submit", event => {
+    if (!event.defaultPrevented && new URL(event.target.action).pathname.startsWith("/stocks/")) {
+        sessionStorage.setItem("stockAction." + STOCK_PLAYER_ID, "1");
+    }
+});
 let pendingStockOrder = null;
 const stockPriceConfirm = document.querySelector("[data-stock-price-confirm]");
 
@@ -1802,6 +1813,7 @@ async function processStockOrder(form, body) {
             }
             const message = messages.join(" · ");
             gameToasts.push(message, { defer: true, type: "stock-orders", repeat: true });
+            stockHost()?.changed(window);
             window.location.reload();
             return;
         }
@@ -1816,7 +1828,7 @@ async function processStockOrder(form, body) {
 document.querySelectorAll(".stock-order-form[data-stock-order-endpoint]").forEach((form) => {
     form.addEventListener("submit", (event) => {
         event.preventDefault();
-        if (stockOrderSubmitting) return;
+        if (stockOrderSubmitting || exchangePending) return;
         stockOrderSubmitting = true;
         saveScrollPosition();
         const submit = stockOrderSubmitButton(form);
@@ -2035,6 +2047,8 @@ function setupStockExchangeForms() {
         form.addEventListener("submit", async (event) => {
             event.preventDefault();
             const button = form.querySelector("button[type='submit']");
+            if (exchangePending || stockOrderSubmitting) return;
+            exchangePending = true;
             const type = form.dataset.exchangeType === "deposit" ? "cash-in" : "cash-out";
             if (button) {
                 button.disabled = true;
@@ -2100,10 +2114,15 @@ function setupStockExchangeForms() {
                 updateStockTradeEstimates();
                 updateStockExchangeEstimates();
                 gameToasts.push(result.notice, { type });
+                if (result.cashRaw != null) {
+                    if (cashValue) cashValue.dataset.cashRaw = result.cashRaw;
+                    stockHost()?.changed(window, result);
+                }
             } catch (error) {
                 console.warn("stock exchange failed", error);
                 gameToasts.push("교환 처리 실패", { type });
             } finally {
+                exchangePending = false;
                 if (button) {
                     button.disabled = false;
                 }
@@ -2561,7 +2580,7 @@ if (document.body.classList.contains("view-stocks")) {
         }))
         .catch(() => {})
         .then(() => import("./dividend-slip.js?v=2"))
-        .then(({ showDividendSlip }) => showDividendSlip({
+        .then(({ showDividendSlip }) => (detached || !stockHost()?.connected(STOCK_PLAYER_ID)) && showDividendSlip({
             playSfx,
             isBlocked: isEffectBlocked
         }))
@@ -2902,7 +2921,8 @@ function syncGamePauseState() {
     } else {
         document.body.classList.remove("game-paused");
     }
-    setSceneAudioDuck(hasFullscreenScene());
+    if (detached) stockHost()?.current()?.stockDuck?.(hasFullscreenScene());
+    else setSceneAudioDuck(hasFullscreenScene() || !!stockHost()?.ducked);
     gameToasts.refresh();
 }
 
@@ -4476,6 +4496,10 @@ async function applySoftTick(result) {
         patchMetric(document.querySelector("[data-company-metric-label='유료 이용자']"), result.companyLive.paidUsers);
         patchMetric(document.querySelector("[data-company-metric-label='최근 월매출']"), result.companyLive.mrr);
     }
+    if (result.balancesOnly) {
+        if (cashChanged) await replaceMarketPanel();
+        return;
+    }
     const { cooldownExpired, needsFullReload } = updateMarketCountdown(result.marketCountdown, result.elapsedDays);
     if (needsFullReload) {
         finishDayNavigation(result);
@@ -4559,9 +4583,9 @@ async function advanceDay() {
             throw new Error(`tick HTTP ${response.status}`);
         }
         const result = await response.json();
-        if (result.stockWindow) stockHost()?.tick(result);
+        const mainNotice = result.stockWindow ? stockHost()?.tick(result) : undefined;
         handleCompanySettlementTickNotice(result.notice);
-        gameToasts.push(result.notice, { defer: true });
+        gameToasts.push(mainNotice ?? result.notice, { defer: true });
         gameToasts.push(result.secretaryPayrollNotice, { defer: true, type: "staff-salary", customOnly: true });
         if (navigating) return;
         if ((view === "stocks" || view === "city" || view === "company") && result.refresh === false && !result.event && !result.auction) {
@@ -8738,7 +8762,7 @@ if (document.body.classList.contains("view-company")) {
 const titlePromotion = document.querySelector("[data-title-promotion]");
 const titlePromotionPlayer = document.body.dataset.achievementPlayer || "default";
 const titlePromotionText = titlePromotion ? titlePromotion.textContent.trim() : "";
-void buildingDealShown.then(async () => {
+if (!detached) void buildingDealShown.then(async () => {
     if (isEffectBlocked()) {
         // 리로드로 창이 닫혀 서버 flash 문구가 사라져도 다음 화면에서 이어서 보여 준다.
         takePendingTitlePromotion(window.sessionStorage, titlePromotionPlayer, titlePromotionText, true);
@@ -8840,7 +8864,8 @@ setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: 
 setupJobWork({ syncGamePauseState, playSfx, isBlocked: hasPausingOverlay });
 
 if (detached) {
-    startStockWindow(applySoftTick, () => stockOrderSubmitting || navigating, text => gameToasts.push(text));
+    startStockWindow(applySoftTick, () => stockOrderSubmitting || exchangePending || navigating || isPaperShowing(),
+        (text, options) => gameToasts.push(text, options));
 } else {
     window.stockPauseReason = () => {
         if (document.querySelector(".auction-modal:not([hidden])")) return "경매";
@@ -8849,5 +8874,26 @@ if (detached) {
         if (document.querySelector("[data-company-dilemma-modal][open],[data-company-agm-modal][open]")) return "결재";
         return hasBlockingOverlay() ? "이벤트" : "";
     };
+    window.stockDuck = flag => {
+        if (stockHost()) stockHost().ducked = flag;
+        setSceneAudioDuck(flag || hasFullscreenScene());
+    };
+    window.receiveStockChange = balances => {
+        if (balances) void applySoftTick({ ...balances, balancesOnly: true });
+        if (balances && !stockPanelRoot()) return;
+        const refresh = () => {
+            if (navigating || stockHost()?.current() !== window) return;
+            if (ticking || exchangePending || stockOrderSubmitting || hasPausingOverlay() ||
+                document.activeElement?.matches("input,textarea,select")) {
+                setTimeout(refresh, 500);
+            } else finishDayNavigation({});
+        };
+        refresh();
+    };
     setupStockButton(gameToasts);
+}
+const actionKey = "stockAction." + STOCK_PLAYER_ID;
+if (sessionStorage.getItem(actionKey)) {
+    sessionStorage.removeItem(actionKey);
+    stockHost()?.changed(window);
 }

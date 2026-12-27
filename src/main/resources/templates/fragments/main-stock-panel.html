@@ -585,7 +585,7 @@
 
 <aside th:fragment="stockSidePanel" class="stock-record-panel">
     <section class="stock-side-order-list">
-        <article th:with="quote=${selectedStockQuote},stock=${quote.stock()},orderError=${session.stockActionError}" class="stock-side-detail active"
+        <article th:with="quote=${selectedStockQuote},stock=${quote.stock()},orderError=${stockActionError}" class="stock-side-detail active"
                  th:attr="data-stock-side-detail=${stock.key()},data-stock-order-context=${stock.key()},data-stock-price=${quote.currentPrice()},data-owned-quantity=${quote.quantity()},data-owned-avg-price=${quote.averagePrice()},data-owned-total-cost-basis=${quote.totalCostBasis()},data-market-buy-limit=${quote.maxAffordableBuyQuantity()},data-market-buy-available=${quote.availableBuyQuantity()},data-cash-buy-limit=${quote.cashAffordableBuyQuantity()},data-stock-one-share-buy-price=${quote.oneShareBuyPrice()},data-market-sell-limit=${quote.availableSellQuantity()},data-sell-reserved-qty=${stockSellReservedQuantityByKey[stock.key()] ?: 0}">
             <header class="stock-side-detail-head">
                 <div><span th:text="${stock.industry()}">업종</span><h3 th:text="${stock.name()}">회사</h3></div>

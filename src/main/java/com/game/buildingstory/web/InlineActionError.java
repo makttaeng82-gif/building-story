@@ -12,7 +12,9 @@ public record InlineActionError(String target, String action, String message) {
             session.removeAttribute(attribute);
             redirect.addFlashAttribute("notice", result.message());
         } else {
-            session.setAttribute(attribute, new InlineActionError(target, action, result.message()));
+            var error = new InlineActionError(target, action, result.message());
+            if ("stock".equals(scope)) redirect.addFlashAttribute(attribute, error);
+            else session.setAttribute(attribute, error);
             redirect.addFlashAttribute("freshActionError", true);
         }
     }

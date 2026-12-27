@@ -67,7 +67,7 @@ public class CompanyRivalCardService {
         boolean attack = !OPENING.equals(rival.getCardKind());
         String key = rival.getCompetitorKey();
         int remaining = rival.getCardDueMonth() - company.getMarketMonthsProcessed();
-        return new DilemmaView(rival.getId(), attack ? "경쟁사의 공세" : "경쟁사의 빈틈",
+        return new DilemmaView(rival.getId(), CHECK.equals(rival.getCardKind()) ? "경쟁사의 견제" : attack ? "경쟁사의 공세" : "경쟁사의 빈틈",
                 CHECK.equals(rival.getCardKind()) ? CompanyRivalDynamicsService.checkTitle(key)
                         : attack ? CompanyRivalDynamicsService.attackTitle(key) : CompanyRivalDynamicsService.setbackTitle(key),
                 String.format("지금 점유율은 우리 %.1f%%, %s %.1f%%입니다. ", company.getMarketShare(), rival.getName(), rival.getMarketShare())

@@ -318,7 +318,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
     <dialog th:replace="~{fragments/company-promotion :: modal}"></dialog>
     <dialog th:if="${companyLaunchScene != null}" th:insert="~{fragments/company-first-product :: scene}" th:remove="tag"></dialog>
     <dialog th:if="${companyListingScene != null}" th:insert="~{fragments/company-listing :: scene}" th:remove="tag"></dialog>
-    <dialog th:if="${companyAwardScene != null and companyListingScene == null and companyPromotion == null}" th:insert="~{fragments/company-award :: scene}" th:remove="tag"></dialog>
+    <dialog th:if="${companyAwardScene != null and companyListingScene == null and companyPromotion == null and companyLaunchScene == null and annualReport == null}" th:insert="~{fragments/company-award :: scene}" th:remove="tag"></dialog>
     <dialog th:if="${viewMode != 'company' && viewMode != 'headquarters' && player.employed}" th:replace="~{fragments/job-work-modal :: modal}"></dialog>
     <dialog th:replace="~{fragments/main-beginner-guide :: dialog}"></dialog>
     <dialog th:replace="~{fragments/main-help-modal :: helpModal}"></dialog>

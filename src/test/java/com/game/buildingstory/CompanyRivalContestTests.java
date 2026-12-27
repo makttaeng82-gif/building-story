@@ -307,19 +307,31 @@ class CompanyRivalContestTests {
     @Test
     void rivalsPassingEachOtherIsNewsOnce() {
         PlayerCompany company = operatingCompany("swap");
-        for (int month = 0; month < 3; month++) {
-            setShares(company, 10.0, 36.0, 30.0, 24.0);
-            dynamics.processMonth(company, null);
-        }
         var record = company.getRivalRecord();
+        // 분기가 바뀌는 달은 다른 소식이 섞이므로 피한다.
+        for (int month : new int[]{1, 2, 4}) processMonthWith(company, month, 30.0, 24.0);
 
-        setShares(company, 10.0, 36.0, 26.0, 28.0);
-        dynamics.processMonth(company, null);
-        assertThat(record.headlineWithin(company.getMarketMonthsProcessed(), 0)).isEqualTo("트러스트랩, 모두AI 제치고 점유율 2위");
+        processMonthWith(company, 5, 26.0, 28.0);
+        assertThat(record.headlineWithin(5, 0)).isEqualTo("트러스트랩, 모두AI 제치고 점유율 2위");
 
-        setShares(company, 10.0, 36.0, 28.0, 26.0);
+        processMonthWith(company, 7, 28.0, 26.0);
+        assertThat(record.headlineWithin(7, 0)).doesNotContain("모두AI, 트러스트랩 제치고");
+    }
+
+    @Test
+    void rivalsPassingEachOtherDoesNotHideABiggerHeadline() {
+        PlayerCompany company = operatingCompany("swap-quiet");
+        for (int month : new int[]{1, 2, 4}) processMonthWith(company, month, 30.0, 24.0);
+
+        company.getRivalRecord().announce("이번 달 큰 소식", 5);
+        processMonthWith(company, 5, 26.0, 28.0);
+        assertThat(company.getRivalRecord().headlineWithin(5, 0)).isEqualTo("이번 달 큰 소식");
+    }
+
+    private void processMonthWith(PlayerCompany company, int month, double popular, double trust) {
+        setShares(company, 10.0, 90.0 - popular - trust, popular, trust);
+        ReflectionTestUtils.setField(company, "marketMonthsProcessed", month);
         dynamics.processMonth(company, null);
-        assertThat(record.headlineWithin(company.getMarketMonthsProcessed(), 0)).doesNotContain("모두AI, 트러스트랩 제치고");
     }
 
     @Test

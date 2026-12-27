@@ -15,7 +15,7 @@ public final class CompanyAwardLines {
 
     /** 상을 놓친 날 비서의 한마디. */
     public static String lost(int rank, int gap) {
-        if (gap <= 3) return gap == 0 ? "동점이었는데 제품 점수에서 밀렸어요… 내년엔 꼭 가져와요." : gap + "점 차이예요… 내년엔 꼭 가져와요.";
+        if (gap <= 3) return gap == 0 ? "동점이었는데 아슬아슬하게 밀렸어요… 내년엔 꼭 가져와요." : gap + "점 차이예요… 내년엔 꼭 가져와요.";
         return rank == 2 ? "바로 다음이 우리였어요. 내년엔 한 칸만 더 올라가요!"
                 : "올해는 박수만 쳤네요. 내년엔 저 무대에 우리가 서요!";
     }

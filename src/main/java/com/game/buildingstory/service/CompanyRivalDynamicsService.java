@@ -497,7 +497,10 @@ public class CompanyRivalDynamicsService {
             }
             int rank = i + 1 + (company.getMarketShare() > up.getMarketShare() ? 1 : 0);
             String title = up.getName() + ", " + down.getName() + " 제치고 점유율 " + rank + "위";
-            company.getRivalRecord().announce(title, months);
+            // 분기 성패나 맞대결 결과가 있는 달에는 뉴스로만 남긴다.
+            if (company.getRivalRecord().headlineWithin(months, 0).isEmpty()) {
+                company.getRivalRecord().announce(title, months);
+            }
             newsService.recordCustomCompanyNews(company, "rival-swap-" + up.getCompetitorKey() + "-" + down.getCompetitorKey() + "-m" + months,
                     CompanyNewsCategory.COMPETITOR, title,
                     String.format("%s %.1f%%, %s %.1f%%로 순위가 바뀌었습니다. 우리는 %.1f%%입니다.", up.getName(), up.getMarketShare(),

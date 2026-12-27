@@ -220,6 +220,14 @@ class CompanyPolishEnhancementsTests {
         assertThat(html).contains("경쟁사 핵심 엔지니어 스카우트 시도");
         assertThat(html).contains("data-company-dilemma-modal");
 
+        // 안건 창은 기업 화면에만 있으므로, 다른 화면의 휴대폰 버튼은 기업 화면으로 옮겨 가서 연다.
+        for (String view : new String[]{"city", "stocks", "company"}) {
+            String phoneHtml = mockMvc.perform(get("/main").param("view", view).session(session))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(phoneHtml).as(view).contains("data-company-nav-target=\"dilemma\"");
+        }
+
         int benchmarkBefore = company.getPrototypeBenchmark();
         long cashBefore = company.getCorporateCash();
 

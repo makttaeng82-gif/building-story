@@ -320,7 +320,7 @@
                                     <button type="submit" class="company-phone-action-btn" th:text="${item.actionLabel}">바로 결재</button>
                                 </form>
                                 <button th:if="${item.kind == 'dilemma'}" type="button" class="company-phone-action-btn"
-                                        data-company-dilemma-open data-company-phone-close-on-click
+                                        data-company-nav-target="dilemma" data-company-phone-close-on-click
                                         th:text="${item.actionLabel}">안건 열기</button>
                                 <button th:if="${item.kind == 'nav'}" type="button" class="company-phone-action-btn secondary"
                                         th:attr="data-company-nav-target=${item.navTarget}"

@@ -3318,6 +3318,10 @@ function setupCompanyDashboard() {
             const deskTab = rawTargetKey.slice("desk:".length);
             if (openCompanyDeskModal(deskTab)) return;
         }
+        if (rawTargetKey === "dilemma") {
+            document.querySelector(".company-dilemma-open-btn")?.click();
+            return;
+        }
         if (rawTargetKey === "work-queue") {
             const queue = dashboard.querySelector(".company-records");
             if (queue?.classList.contains("is-folded")) {

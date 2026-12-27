@@ -3712,15 +3712,22 @@ function setupCompanyDashboard() {
         const section = dashboard.querySelector(`[data-schedule-target="${CSS.escape(target)}"]`);
         const detail = section?.closest("[data-company-detail-key]");
         if (!detail) return false;
+        showCompanyTab("run");
         selectCompanyItem(detail.dataset.companyDetailKey);
         revealActionSection(section);
         window.requestAnimationFrame(() => {
-            section.scrollIntoView({ block: "nearest" });
+            section.scrollIntoView({ block: "center" });
             section.focus({ preventScroll: true });
-            if (target === "notice-company-cash") pulseFocusElement(section);
+            pulseFocusElement(section);
         });
         return true;
     });
+    dashboard.querySelectorAll(".cg-jump").forEach((link) => link.addEventListener("click", (event) => {
+        event.preventDefault();
+        const flow = document.getElementById("companyUserFlow");
+        flow.scrollIntoView({ block: "center", behavior: "smooth" });
+        pulseFocusElement(flow);
+    }));
 }
 
 const COMPANY_PREP_DRAFT_KEY = "buildingStory.companyPrepDraft";

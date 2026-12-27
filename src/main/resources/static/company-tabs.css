@@ -63,6 +63,10 @@
 .dg-card > header { padding: 16px 22px 14px; }
 .dg-card h2 { margin: 0; font-size: 20px; font-weight: 650; }
 .dg-card header p { margin: 4px 0 0; color: var(--company-muted); font-size: 14px; word-break: keep-all; }
+.company-incident-actions button { white-space: nowrap; }
+.dg-off { display: grid; gap: 2px; margin: 0; padding: 12px 22px; border-top: 1px solid var(--company-line); color: var(--company-text); font-size: 14px; word-break: keep-all; }
+.dg-off strong { color: var(--company-red); font-size: 15px; font-weight: 650; }
+.dg-card.is-off .dg-row { opacity: 0.55; }
 .dg-row { display: grid; grid-template-columns: 52px 170px minmax(0, 1fr) minmax(0, 0.8fr) 190px; align-items: center; gap: 8px 16px; padding: 12px 22px; border-top: 1px solid var(--company-line); }
 .dg-row img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; object-position: 50% 12%; }
 .dg-row img.is-empty { opacity: 0.35; filter: grayscale(1); }

@@ -40,7 +40,7 @@
 .cg-btn:disabled { border-color: var(--company-line); background: none; color: var(--company-muted); }
 
 /* 이용자 흐름: 네 숫자를 화살표로 잇고, 막힌 곳만 붉게 */
-.cg-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-width: 0; }
+.cg-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-width: 0; margin-inline: -12px; padding: 8px 12px; }
 .cg-fstep { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 0 8px; min-width: 0; }
 .cg-fstep span { grid-column: 1 / -1; color: var(--company-muted); font-size: 13px; }
 .cg-fstep b { color: var(--company-text); font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }

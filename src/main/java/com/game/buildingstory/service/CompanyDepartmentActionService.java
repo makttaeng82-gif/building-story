@@ -1372,6 +1372,9 @@ public class CompanyDepartmentActionService {
         }
         var dept = departmentRepository.findByCompanyAndDepartmentType(company, type).orElse(null);
         if (dept == null) return new ActionResult(false, "존재하지 않는 부서입니다.");
+        if (ownedSecretaryRepository.findByPlayerOrderById(player).stream().anyMatch(s -> s.getUnpaidSalaryMonths() > 0)) {
+            return new ActionResult(false, "비서 월급이 밀려 맡기기를 쓸 수 없습니다 · 월급을 주면 다시 열립니다");
+        }
         if (dept.isAutonomousMode() != delegated) dept.toggleAutonomousMode();
         return new ActionResult(true, type.displayName() + (delegated
                 ? " 월간 업무를 맡겼습니다 · 다음 달 1일부터 대신 합니다" : " 월간 업무를 대표가 직접 합니다"));

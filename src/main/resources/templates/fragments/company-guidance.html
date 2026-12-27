@@ -18,7 +18,7 @@
 </th:block>
 </div>
 </section>
-<div class="cg-flow" th:with="f=${companyGuidance.flow}" aria-label="이용자 흐름">
+<div class="cg-flow" id="companyUserFlow" th:with="f=${companyGuidance.flow}" aria-label="이용자 흐름">
 <div class="cg-fstep"><span>가입 희망</span><b th:text="${#numbers.formatInteger(f.wantedUsers, 0, 'COMMA')} + '명'">0명</b></div>
 <i class="cg-arr" aria-hidden="true">→</i>
 <div class="cg-fstep" th:classappend="${f.cloudLimited} ? ' is-blocked'"><span>클라우드</span><b th:text="${#numbers.formatInteger(f.cloudUsers, 0, 'COMMA')} + '명'">0명</b><em th:if="${f.cloudLimited}">병목</em></div>

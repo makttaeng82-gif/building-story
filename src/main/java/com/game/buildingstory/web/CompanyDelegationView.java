@@ -5,8 +5,12 @@ import com.game.buildingstory.service.CompanyDelegationResult;
 import java.util.List;
 import java.util.Map;
 
-/** "비서에게 맡기기" 탭. 부서마다 누가 월간 업무를 하는지와 지난 결과를 한 줄로 보여 준다. */
-public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, boolean cashReady, String cashText,
+/**
+ * "비서에게 맡기기" 탭. 부서마다 누가 월간 업무를 하는지와 지난 결과를 한 줄로 보여 준다.
+ *
+ * @param unpaid 비서 월급이 밀려 맡기기를 쓸 수 없는지. 고른 설정은 남겨 두고 월급을 주면 다시 쓴다.
+ */
+public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, boolean unpaid, boolean cashReady, String cashText,
                                     String spendableText, String resultText) {
 
     /**
@@ -34,7 +38,7 @@ public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, b
         }
     }
 
-    static CompanyDelegationView of(Map<String, Row> rows, CompanyDelegationResult last, boolean cashReady, String cashText,
+    static CompanyDelegationView of(Map<String, Row> rows, CompanyDelegationResult last, boolean unpaid, boolean cashReady, String cashText,
                                     String spendableText) {
         String resultText = "";
         if (last != null && !last.entries().isEmpty()) {
@@ -42,7 +46,7 @@ public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, b
             long held = last.entries().size() - ran;
             resultText = "비서가 맡은 업무 " + ran + "건 실행" + (held > 0 ? " · " + held + "건 보류" : "");
         }
-        return new CompanyDelegationView(rows, (int) rows.values().stream().filter(Row::delegated).count(), cashReady, cashText,
+        return new CompanyDelegationView(rows, (int) rows.values().stream().filter(Row::delegated).count(), unpaid, cashReady, cashText,
                 spendableText, resultText);
     }
 }

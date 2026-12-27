@@ -258,7 +258,7 @@
 
     <nav class="company-tabs" role="tablist" aria-label="기업 화면 구역" data-company-tabs>
         <button type="button" role="tab" id="companyTabRun" data-company-tab="run" aria-controls="companyPanelRun" aria-selected="true">운영</button>
-        <button type="button" role="tab" id="companyTabDelegate" data-company-tab="delegate" aria-controls="companyPanelDelegate" aria-selected="false">비서에게 맡기기<span th:if="${companyDelegation != null and companyDelegation.delegatedCount > 0}" th:text="${companyDelegation.delegatedCount + '부서'}">0부서</span></button>
+        <button type="button" role="tab" id="companyTabDelegate" data-company-tab="delegate" aria-controls="companyPanelDelegate" aria-selected="false">비서에게 맡기기<span th:if="${companyDelegation != null and (companyDelegation.unpaid or companyDelegation.delegatedCount > 0)}" th:text="${companyDelegation.unpaid ? '월급 밀림' : companyDelegation.delegatedCount + '부서'}">0부서</span></button>
         <button type="button" role="tab" id="companyTabGrowth" data-company-tab="growth" aria-controls="companyPanelGrowth" aria-selected="false">성장 · 경쟁<span th:if="${companyRivalRace != null}" th:text="${companyRivalRace.shareRank + '위'}">1위</span></button>
         <button type="button" role="tab" id="companyTabRecords" data-company-tab="records" aria-controls="companyPanelRecords" aria-selected="false">기록<span data-cs-tab-new hidden>새 정산</span></button>
     </nav>
@@ -313,7 +313,7 @@
                     <span class="company-operation-name"><strong th:text="${item.name}">부서</strong><small th:text="${item.description}">역할</small></span>
                     <span class="company-operation-slots" th:text="${companyDepartmentSlots[item.key] ?: '-'}">0/1</span>
                     <span class="company-operation-status" th:classappend="${item.tone}"><i aria-hidden="true"></i><b th:text="${item.status}">상태</b></span>
-                    <span class="company-operation-lead" th:with="work=${companyDelegation == null ? null : companyDelegation.rows[item.key]}"><b th:text="${item.leader}">팀장</b><small th:if="${work != null}" th:classappend="${work.delegated} ? 'is-on'" th:text="${'월간 업무 ' + (!work.delegated ? '직접' : work.worker.isEmpty() ? '부서' : work.worker)}">월간 업무 직접</small></span>
+                    <span class="company-operation-lead" th:with="work=${companyDelegation == null ? null : companyDelegation.rows[item.key]}"><b th:text="${item.leader}">팀장</b><small th:if="${work != null}" th:classappend="${work.delegated and !companyDelegation.unpaid} ? 'is-on'" th:text="${'월간 업무 ' + (!work.delegated ? '직접' : companyDelegation.unpaid ? '쉼' : work.worker.isEmpty() ? '부서' : work.worker)}">월간 업무 직접</small></span>
                     <span th:text="${item.workforce}">인력</span>
                     <span class="company-operation-result" th:text="${item.result}">성과</span>
                     <span class="company-progress"><i><b th:style="'width:min(' + ${item.progressPercent} + '%, 100%)'" style="width: 0"></b></i><em th:text="${item.progressPercent} + '%'">0%</em></span>
@@ -620,7 +620,7 @@
                         <button type="button" th:if="${item.key == 'sales'}" data-company-nav-target="contracts">고객계약 바로가기 →</button>
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="compute">연산 인프라 바로가기 →</button>
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="core-product">서비스 장애대응 바로가기 →</button>
-                        <a class="cg-jump" th:if="${item.key == 'operations' and companyGuidance != null}" href="#companyGuidance">이용자 흐름 보기 ↑</a>
+                        <a class="cg-jump" th:if="${item.key == 'operations' and companyGuidance != null}" href="#companyUserFlow">이용자 흐름 보기 ↑</a>
                     </div>
                     <dl class="company-detail-metrics">
                         <div th:each="metric : ${item.detailMetrics}">
@@ -682,7 +682,7 @@
                         </p>
                         <p th:text="'1인 채용비 ' + ${workforce.hiringFeePerPerson} + ' · 다음 월 정산 입사 · 첫 달 처리능력 70% · 지난달 퇴사율 ' + ${workforce.lastResignationRate} + ' (' + ${workforce.lastResignations} + '명)'">채용 안내</p>
                         <div class="company-delegate-link" th:with="work=${companyDelegation.rows[item.key]}">
-                            <span th:text="${work.delegated ? '월간 업무는 ' + (work.worker.isEmpty() ? '부서가' : work.worker + ' 비서가') + ' 대신 합니다' : '월간 업무는 대표가 직접 합니다'}">월간 업무</span>
+                            <span th:text="${work.delegated and companyDelegation.unpaid ? '비서 월급이 밀려 월간 업무를 쉽니다' : work.delegated ? '월간 업무는 ' + (work.worker.isEmpty() ? '부서가' : work.worker + ' 비서가') + ' 대신 합니다' : '월간 업무는 대표가 직접 합니다'}">월간 업무</span>
                             <button type="button" data-company-nav-target="delegate">맡기기 설정 →</button>
                         </div>
                         <div class="company-leader-directive" th:if="${workforce.hasTeamLeader}">
@@ -1274,7 +1274,7 @@
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="compute">연산 인프라 바로가기 →</button>
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="core-product">서비스 장애대응 바로가기 →</button>
                     </div>
-                    <a class="cg-jump" th:if="${(item.key == 'core-product' or item.key == 'compute') and companyGuidance != null}" href="#companyGuidance">이용자 흐름 보기 ↑</a>
+                    <a class="cg-jump" th:if="${(item.key == 'core-product' or item.key == 'compute') and companyGuidance != null}" href="#companyUserFlow">이용자 흐름 보기 ↑</a>
                     <dl class="company-detail-metrics">
                         <div th:each="metric : ${item.detailMetrics}">
                             <dt th:text="${metric.label}">지표</dt>

@@ -783,6 +783,13 @@ class CompanyPolishEnhancementsTests {
         assertThat(html).contains("능력치(Ability)");
     }
 
+    private void setSecretaryPaid(Player player, boolean paid) {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+                ownedSecretaryRepository.findByPlayerOrderById(player).forEach(secretary -> {
+                    if (paid) secretary.recordSalaryPaid(); else secretary.recordUnpaidSalary();
+                }));
+    }
+
     @Test
     void stage10_executiveSecretaryBubblesTalkAutonomousModeAndBoardDigestWork() throws Exception {
         Player player = createOperationalCompanyPlayer("stage10_user");
@@ -808,6 +815,12 @@ class CompanyPolishEnhancementsTests {
         assertThat(autoOn.message()).contains("맡겼습니다");
         // 같은 선택을 두 번 보내도 직접 하기로 뒤집히지 않는다.
         companyDepartmentActionService.setDepartmentAutonomousMode(player.getId(), CompanyDepartmentType.AI_DEVELOPMENT, true);
+        // 비서 월급이 밀리면 바꿀 수 없고, 월급을 주면 다시 쓴다.
+        setSecretaryPaid(player, false);
+        assertThat(companyDepartmentActionService.setDepartmentAutonomousMode(player.getId(), CompanyDepartmentType.AI_DEVELOPMENT, false).message())
+                .contains("월급이 밀려");
+        setSecretaryPaid(player, true);
+        assertThat(companyDepartmentActionService.setDepartmentAutonomousMode(player.getId(), CompanyDepartmentType.AI_DEVELOPMENT, true).succeeded()).isTrue();
 
         new TransactionTemplate(transactionManager).execute(status -> {
             PlayerCompany c = playerCompanyRepository.findByPlayer(player).orElseThrow();

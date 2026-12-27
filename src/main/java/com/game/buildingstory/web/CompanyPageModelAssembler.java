@@ -498,9 +498,10 @@ public class CompanyPageModelAssembler {
             long autoSafetyCash = Math.multiplyExact(Math.max(10_000_000_000L, autoSafetyBase), 3L);
             // 비서는 업무비를 내고도 남겨 둘 현금이 지켜질 때만 실행한다. 업무비는 최소 1억원이다.
             long autoSpendable = company.getCorporateCash() - autoSafetyCash;
+            boolean secretaryUnpaid = secretaryOverview.unpaidCount() > 0;
             boolean autoCashReady = autoSpendable >= 100_000_000L && !company.isOperationsSuspended();
             model.addAttribute("companyDelegation", delegation(player, company, departments, deptActionsByKey, coreEmployees,
-                    secMap.keySet(), autoCashReady, moneyText.format(autoSafetyCash),
+                    secMap.keySet(), secretaryUnpaid, autoCashReady, moneyText.format(autoSafetyCash),
                     moneyText.format(Math.max(0L, autoSpendable))));
 
             long autoEnabled = deptAutoByKey.values().stream().filter(Boolean.TRUE::equals).count();
@@ -509,6 +510,9 @@ public class CompanyPageModelAssembler {
             if (autoEnabled == 0) {
                 autoSummaryText = "모든 부서의 월간 업무를 대표가 직접 합니다. [비서에게 맡기기]에서 부서마다 맡길 수 있습니다.";
                 autoSummaryTone = "muted";
+            } else if (secretaryUnpaid && !company.isOperationsSuspended()) {
+                autoSummaryText = "비서 월급이 밀려 맡긴 업무를 쉽니다. 월급을 줄 때까지 부서 업무는 여기서 직접 하세요.";
+                autoSummaryTone = "warn";
             } else if (!autoCashReady) {
                 autoSummaryText = company.isOperationsSuspended() ? "회사 운영이 멈춰 비서에게 맡긴 업무도 쉽니다."
                         : "비서에게 맡긴 업무는 현금이 " + moneyText.format(100_000_000L - autoSpendable)
@@ -525,7 +529,7 @@ public class CompanyPageModelAssembler {
             for (String dk : List.of("development", "sales", "operations", "hr", "finance")) {
                 if (!launchedDeptKeys.contains(dk)) continue;
                 boolean deptHasAvailable = false;
-                boolean isAuto = Boolean.TRUE.equals(deptAutoByKey.get(dk));
+                boolean isAuto = !secretaryUnpaid && Boolean.TRUE.equals(deptAutoByKey.get(dk));
                 for (var act : deptActionsByKey.getOrDefault(dk, List.of())) {
                     if (act.available()) {
                         deskActionAvailCount++;
@@ -2316,6 +2320,7 @@ public class CompanyPageModelAssembler {
             Map<String, List<CompanyDepartmentActionService.DepartmentActionView>> actionsByKey,
             List<CompanyCoreEmployee> coreEmployees,
             java.util.Set<String> ownedSecretaryKeys,
+            boolean unpaid,
             boolean cashReady,
             String cashText,
             String spendableText
@@ -2337,7 +2342,7 @@ public class CompanyPageModelAssembler {
                     CompanyDepartmentActionService.autonomousActionKeys(company, type, hasHighRiskCore).stream()
                             .map(titles::get).filter(java.util.Objects::nonNull).toList()));
         }
-        return CompanyDelegationView.of(rows, last, cashReady, cashText, spendableText);
+        return CompanyDelegationView.of(rows, last, unpaid, cashReady, cashText, spendableText);
     }
 
     private CompanyExecutiveOfficeView executiveOffice(

@@ -3,6 +3,7 @@ package com.game.buildingstory.service;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerProductState;
 import com.game.buildingstory.repo.PlayerProductStateRepository;
+import com.game.buildingstory.repo.PlayerRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,16 +55,19 @@ public class ProductLifecycleService {
     private final PlayerProductStateRepository repository;
     private final CompanyProductCatalog catalog;
     private final CompanyActivityService activityService;
+    private final PlayerRepository playerRepository;
     private final Random random = new Random();
 
     public ProductLifecycleService(
             PlayerProductStateRepository repository,
             CompanyProductCatalog catalog,
-            CompanyActivityService activityService
+            CompanyActivityService activityService,
+            PlayerRepository playerRepository
     ) {
         this.repository = repository;
         this.catalog = catalog;
         this.activityService = activityService;
+        this.playerRepository = playerRepository;
     }
 
     public void ensureInitialized(Player player, String stockKey) {
@@ -72,6 +76,11 @@ public class ProductLifecycleService {
         }
         List<CompanyProductCatalog.Product> products = catalog.products(stockKey);
         if (products.isEmpty()) {
+            return;
+        }
+        // 같은 종목을 처음 여는 요청이 겹치면 두 번째는 기다렸다가 저장된 제품을 쓴다.
+        playerRepository.findByIdForUpdate(player.getId());
+        if (repository.existsByPlayerAndStockKey(player, stockKey)) {
             return;
         }
         int today = player.getElapsedDays();

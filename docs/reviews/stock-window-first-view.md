@@ -12,14 +12,16 @@
 ## 고친 것
 
 - `ensureHistory`: 기록이 없을 때만 플레이어를 잠그고 다시 확인한 뒤 저장한다.
-- `application.properties`: 잠금 대기를 2초에서 10초로 늘렸다.
+- `ProductLifecycleService.ensureInitialized`: 제품 정보도 처음 볼 때 저장하므로 같은 방식으로 고쳤다(코덱스 검수에서 발견).
+- `application.properties`: 잠금 대기를 2초에서 5초로 늘렸다. 처음에는 10초였으나, 화면 쪽이 8초에 포기하므로(`bgm-host.js`, `stock-window.js`) 그보다 짧게 줄였다.
 
 ## 확인
 
 - `PlayerMoneyConcurrencyTests.openingAnUnseenStockTwiceRecordsItsListingOnce`: 수정 전 실패(유니크 제약), 수정 뒤 통과.
+- `openingAnUnseenStockTwiceRecordsItsProductsOnce`: 수정 전 실패, 수정 뒤 통과. 제품 기록을 지우고 12종목을 세 번씩 겹쳐 세 차례 열어 108건 모두 200(v0.6.6은 1건 500).
 - 처음 보는 종목 12개를 세 번씩 겹쳐 세 차례(108건) 열어 모두 200. 4초 잠금에서도 200.
 
 ## 봐 줄 곳
 
-- 잠금 대기 10초가 다른 처리(매매, 날짜 진행)에 나쁜 영향을 주는지, 교착이 길어질 경로가 있는지.
+- 잠금 대기 5초가 다른 처리(매매, 날짜 진행)에 나쁜 영향을 주는지, 교착이 길어질 경로가 있는지.
 - `ensureHistory`를 부르는 곳 가운데 이미 다른 행을 잠근 채 들어오는 경로.

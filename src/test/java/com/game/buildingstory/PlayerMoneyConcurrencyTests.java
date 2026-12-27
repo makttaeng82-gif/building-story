@@ -67,6 +67,8 @@ class PlayerMoneyConcurrencyTests {
     @Autowired private StockLimitOrderService stockLimitOrderService;
     @Autowired private CompanyMilestoneService milestoneService;
     @Autowired private CompanyActivityService activityService;
+    @Autowired private com.game.buildingstory.service.ProductLifecycleService productLifecycleService;
+    @Autowired private com.game.buildingstory.service.CompanyProductCatalog productCatalog;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private MockMvc mockMvc;
 
@@ -116,6 +118,18 @@ class PlayerMoneyConcurrencyTests {
         });
         assertThat(milestoneService.isNewListing(player, "cloudnine")).isFalse();
         assertThat(activityService.recent(player, "cloudnine")).filteredOn(row -> row.toString().contains("상장")).hasSize(1);
+    }
+
+    @Test
+    void openingAnUnseenStockTwiceRecordsItsProductsOnce() throws Exception {
+        long id = createPlayer("stock-products", true);
+        Player player = gameService.player(id);
+        overlap(() -> productLifecycleService.products(player, "cloudnine"), () -> {
+            productLifecycleService.products(player, "cloudnine");
+            return true;
+        });
+        assertThat(productLifecycleService.products(player, "cloudnine"))
+                .hasSize(productCatalog.products("cloudnine").size());
     }
 
     @Test

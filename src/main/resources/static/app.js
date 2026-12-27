@@ -22,6 +22,7 @@ import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompan
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v16";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=3";
 import { setupDelegationReport } from "./company-delegation-fx.js";
+import { setupCompanyHqPhoto } from "./company-hq-photo.js";
 import { setupCompanyPromotion } from "./company-promotion.js?v=5";
 import { setupCompanyTabs, showCompanyTab } from "./company-tabs.js?v=1";
 import { setupCompanyOwnership } from "./company-ownership.js?v=1";
@@ -8981,6 +8982,7 @@ if (document.querySelector("[data-company-award-scene]")) {
 }
 setupCompanySettlement({ hasBlockingOverlay: isEffectBlocked, syncGamePauseState, playGainSound: playCashGainSound, playSfx });
 setupDelegationReport({ hasBlockingOverlay: isEffectBlocked, playSfx });
+setupCompanyHqPhoto();
 setupJobWork({ syncGamePauseState, playSfx, isBlocked: hasPausingOverlay });
 
 if (detached) {

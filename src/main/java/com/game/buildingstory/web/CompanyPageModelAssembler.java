@@ -425,6 +425,15 @@ public class CompanyPageModelAssembler {
         }
         model.addAttribute("companyResumeRequiredAmount", Math.addExact(
                 company.getUnpaidSettlementAmount(), essentialMonthlyCost));
+        var activeIncidentOpt = companyServiceIncidentService.activeIncident(company);
+        model.addAttribute("companyHqPhoto", CompanyCrisisEventView.photoState(
+                company,
+                hqTier.getLevel(),
+                hqTier.getDisplayName(),
+                company.getActiveMajorWorkCount(),
+                companyWorkforceService.companyMajorWorkSlotLimit(company),
+                activeIncidentOpt
+        ));
         Map<CompanyDepartmentType, CompanyWorkforceService.DepartmentLoad> loadsByType = new java.util.EnumMap<>(CompanyDepartmentType.class);
         for (CompanyDepartment department : departments) {
             loadsByType.put(department.getDepartmentType(), companyWorkforceService.departmentLoad(company, department));
@@ -483,11 +492,20 @@ public class CompanyPageModelAssembler {
                 }
             }
             int hqLevel = hqTier.getLevel();
-            var settlementFlow = CompanySettlementFlowView.from(
-                    latestForFlow, settlementTxs, company.getCompanyName(), hqLevel, moneyText);
+            // 이번 버전 전에 끝난 정산(postMonthlyCash 없음)은 정산 직후 자동 지출을 알 수 없어 재생하지 않는다.
+            var settlementFlow = (latestForFlow != null && latestForFlow.getPostMonthlyCash() != null)
+                    ? CompanySettlementFlowView.from(latestForFlow, settlementTxs, company.getCompanyName(), hqLevel, moneyText)
+                    : null;
             model.addAttribute("companySettlementFlowJson", settlementFlow == null ? "" : settlementFlow.toJson());
             var recordEvent = com.game.buildingstory.service.CompanyRecordService.viewFor(company, latestForFlow, moneyText);
             model.addAttribute("companyRecordEventJson", recordEvent == null ? "" : recordEvent.toJson());
+            var opsProfile = secMap.containsKey("secretary-1") ? secretaryDisplay.profile(player, "secretary-1") : null;
+            var crisisScenes = CompanyCrisisEventView.scenesFor(
+                    player, company, hqLevel, activeIncidentOpt, secMap,
+                    opsProfile == null ? "" : opsProfile.name(),
+                    opsProfile == null ? "" : opsProfile.imagePath(),
+                    moneyText);
+            model.addAttribute("companyCrisisEventsJson", CompanyCrisisEventView.toJson(crisisScenes));
             model.addAttribute("companyOpening", CompanyOpeningView.of(company));
             model.addAttribute("companyPromotion", company.getUnseenPromotionStage() == null ? null
                     : CompanyPromotionView.of(company.getUnseenPromotionStage(),

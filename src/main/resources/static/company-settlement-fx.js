@@ -1,9 +1,11 @@
 import { isSceneEnabled, reducedMotion } from "./scene-kit.js?v=1";
 import { isFrontPage } from "./front-page.js?v=1";
+import { loadImage } from "./company-stage-core.js";
 import { formatStageMoney, HQ_STAGE_LAYOUT, makeSettlementStage } from "./company-settlement-stage.js";
+import { buildCrisisStageData, CRISIS_DURATIONS, makeCrisisStage } from "./company-crisis-stage.js";
 
 /*
- * 기업 정산일·신기록 무대 띄우기(오케스트레이션).
+ * 기업 사옥 무대 띄우기(오케스트레이션): 정산일·신기록 + 장애·운영중단·재가동 공용.
  * - 기업 화면 본문 폭 그대로, 중요 일정 위쪽부터 탭 줄 아래까지 배치를 밀지 않고 덮는다.
  * - 무대를 누르면 즉시 끝나고, 가려진 버튼은 눌리지 않으며 무대 밖 버튼은 평소처럼 눌린다.
  * - 진행 중 날짜가 바뀌어 화면이 새로 고쳐져도 sessionStorage의 시작 시각으로 끊기지 않고 이어진다.
@@ -12,6 +14,38 @@ import { formatStageMoney, HQ_STAGE_LAYOUT, makeSettlementStage } from "./compan
 
 const DAY_SEEN_PREFIX = "buildingStory.companySettlementDaySeen.";
 const STAGE_RUN_PREFIX = "buildingStory.companySettlementStageRun.";
+const CRISIS_SEEN_PREFIX = "buildingStory.companyCrisisSeen.";
+const CRISIS_RUN_PREFIX = "buildingStory.companyCrisisStageRun.";
+
+export function hasSeenCrisisKey(storage, key, token) {
+    if (!token) return true;
+    try {
+        const raw = storage?.getItem(key);
+        if (!raw) return false;
+        const arr = JSON.parse(raw);
+        return Array.isArray(arr) && arr.includes(String(token));
+    } catch {
+        return false;
+    }
+}
+
+export function markSeenCrisisKey(storage, key, token) {
+    if (!token) return;
+    try {
+        const raw = storage?.getItem(key);
+        let arr = [];
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) arr = parsed;
+        }
+        const tok = String(token);
+        if (!arr.includes(tok)) {
+            arr.push(tok);
+            if (arr.length > 24) arr = arr.slice(arr.length - 24);
+            storage?.setItem(key, JSON.stringify(arr));
+        }
+    } catch {}
+}
 
 export function parseJsonData(raw) {
     if (!raw || typeof raw !== "string") return null;
@@ -50,15 +84,6 @@ export function waitForFrontScreen() {
     return new Promise((resolve) => {
         const check = () => (isFrontPage() ? resolve() : window.requestAnimationFrame(check));
         window.requestAnimationFrame(check);
-    });
-}
-
-function loadImage(src) {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error(`failed to load ${src}`));
-        img.src = src;
     });
 }
 
@@ -289,6 +314,168 @@ export async function playCompanySettlementStage(flow, record, { playerKey = "de
                 playSfx(data.net >= 0 && !(data.unpaidAmount > 0) ? "deal-profit" : "deal-loss");
             }
             if (data.rec && !recSfx && t >= stage.T.rec) { recSfx = true; playSfx("achieve"); }
+        }
+        stage.draw(t);
+        if (t >= stage.T.close) {
+            finish(true);
+            return;
+        }
+        rafId = window.requestAnimationFrame(frame);
+    };
+    rafId = window.requestAnimationFrame(frame);
+
+    return await donePromise;
+}
+
+/**
+ * 사옥 위기·복구·운영중단·재가동 무대 재생 (정산 무대와 같은 자리·넘기기·이어 재생 규칙).
+ * @returns {Promise<boolean>} 재생되었으면 true
+ */
+export async function playCompanyCrisisStage(
+    crisis,
+    { playerKey = "default", playSfx, isAborted = () => false, joinIn = false, joinOut = false } = {}
+) {
+    if (!crisis || !crisis.key || !crisis.mode || document.hidden || isAborted()) return false;
+    if (!isSceneEnabled()) return false;
+
+    const seenKey = `${CRISIS_SEEN_PREFIX}${playerKey}`;
+    const runKey = `${CRISIS_RUN_PREFIX}${playerKey}`;
+    const token = String(crisis.key);
+
+    let runState = null;
+    try {
+        const raw = window.sessionStorage.getItem(runKey);
+        if (raw) runState = JSON.parse(raw);
+    } catch {}
+    const writeCrisisRun = (state) => {
+        try {
+            if (!state) window.sessionStorage.removeItem(runKey);
+            else window.sessionStorage.setItem(runKey, JSON.stringify(state));
+        } catch {}
+    };
+
+    const resuming = Boolean(runState && runState.key === token && !runState.finished && Number.isFinite(runState.startedAt));
+    if (!resuming && hasSeenCrisisKey(window.localStorage, seenKey, token)) {
+        return false;
+    }
+
+    await waitForFrontScreen();
+    if (document.hidden || isAborted()) return false;
+
+    const box = computeStageBox();
+    if (!box) return false;
+
+    const lv = Math.max(1, Math.min(5, Number(crisis.hqLevel || 1)));
+    let nightImg;
+    let litImg;
+    let faceImg = null;
+    try {
+        const loaders = [
+            loadImage(`/assets/hq/night${lv}.webp`),
+            loadImage(`/assets/hq/lit${lv}.webp`)
+        ];
+        if (crisis.face) {
+            loaders.push(loadImage(crisis.face).catch(() => null));
+        }
+        const loaded = await Promise.all(loaders);
+        nightImg = loaded[0];
+        litImg = loaded[1];
+        faceImg = loaded[2] || null;
+    } catch {
+        return false;
+    }
+    if (document.hidden || isAborted()) return false;
+
+    const liveBox = computeStageBox();
+    if (!liveBox) return false;
+
+    const data = buildCrisisStageData(crisis, { joinIn, joinOut });
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+
+    const wrap = document.createElement("div");
+    wrap.className = "cs-stage-wrap";
+    wrap.setAttribute("role", "status");
+    wrap.setAttribute("aria-label", `${data.title} · 누르면 닫힙니다`);
+    wrap.style.left = `${liveBox.left}px`;
+    wrap.style.top = `${liveBox.top}px`;
+    wrap.style.width = `${liveBox.width}px`;
+    wrap.style.height = `${liveBox.height}px`;
+
+    const canvas = document.createElement("canvas");
+    canvas.className = "cs-stage-canvas";
+    canvas._w = liveBox.width;
+    canvas._h = liveBox.height;
+    canvas.width = Math.round(liveBox.width * ratio);
+    canvas.height = Math.round(liveBox.height * ratio);
+    canvas.style.width = `${liveBox.width}px`;
+    canvas.style.height = `${liveBox.height}px`;
+    wrap.append(canvas);
+
+    const stage = makeCrisisStage(canvas, { night: nightImg, lit: litImg, face: faceImg }, data, ratio);
+    const startedAt = resuming ? runState.startedAt : Date.now();
+    const initialElapsed = (Date.now() - startedAt) / 1000;
+    if (resuming && initialElapsed >= stage.T.close) {
+        writeCrisisRun(null);
+        markSeenCrisisKey(window.localStorage, seenKey, token);
+        return false;
+    }
+
+    if (!resuming) {
+        writeCrisisRun({ key: token, startedAt, finished: false });
+        markSeenCrisisKey(window.localStorage, seenKey, token);
+    }
+
+    liveBox.host.classList.add("has-cs-stage-host");
+    liveBox.host.append(wrap);
+
+    let closed = false;
+    let rafId = 0;
+    let reduceTimer = 0;
+    let resolveDone;
+    const donePromise = new Promise((res) => { resolveDone = res; });
+
+    const finish = (markComplete) => {
+        if (closed) return;
+        closed = true;
+        if (rafId) window.cancelAnimationFrame(rafId);
+        if (reduceTimer) window.clearTimeout(reduceTimer);
+        if (markComplete) {
+            writeCrisisRun({ key: token, startedAt, finished: true });
+        }
+        wrap.remove();
+        resolveDone(true);
+    };
+
+    const onStageClick = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        finish(true);
+    };
+    wrap.addEventListener("pointerdown", onStageClick);
+    wrap.addEventListener("click", onStageClick);
+
+    const dur = CRISIS_DURATIONS[data.mode] || 5.0;
+    if (reducedMotion()) {
+        stage.draw(Math.max(0, dur - 0.15));
+        reduceTimer = window.setTimeout(() => finish(true), 2000);
+        return await donePromise;
+    }
+
+    const sfxAt = { incident: 0.72, fixed: 2.1, stop: 0.9, resume: 4.3 }[data.mode] ?? 1.0;
+    const sfxName = { incident: "deal-loss", fixed: "deal-profit", stop: "deal-loss", resume: "achieve" }[data.mode];
+    let sfxDone = initialElapsed > sfxAt;
+
+    const frame = () => {
+        if (closed) return;
+        if (document.hidden || isAborted() || !wrap.isConnected) {
+            const awayView = document.body?.dataset?.viewMode && document.body.dataset.viewMode !== "company";
+            finish(Boolean(awayView));
+            return;
+        }
+        const t = (Date.now() - startedAt) / 1000;
+        if (typeof playSfx === "function" && sfxName && !sfxDone && t >= sfxAt) {
+            sfxDone = true;
+            playSfx(sfxName);
         }
         stage.draw(t);
         if (t >= stage.T.close) {

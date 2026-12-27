@@ -361,7 +361,28 @@
 }
 
 .dg-sec-card .dg-duties-fold { font-size: 12px; color: var(--company-muted); }
-.dg-sec-card .dg-duties-fold summary { cursor: pointer; display: inline-block; user-select: none; color: var(--company-faint); }
+.dg-sec-card .dg-duties-fold summary {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    user-select: none;
+    color: var(--company-muted);
+    list-style: none;
+}
+.dg-sec-card .dg-duties-fold summary::-webkit-details-marker { display: none; }
+.dg-sec-card .dg-duties-fold summary::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg) translateY(-1px);
+    transition: transform 160ms ease;
+}
+.dg-sec-card .dg-duties-fold[open] summary::after {
+    transform: rotate(-135deg) translateY(-1px);
+}
 .dg-sec-card .dg-duties-fold summary:hover { color: var(--company-text); }
 .dg-sec-card .dg-duties-fold p { margin: 4px 0 0; color: var(--company-muted); font-size: 13px; line-height: 1.45; }
 

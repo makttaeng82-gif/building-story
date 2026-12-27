@@ -3,6 +3,7 @@ import { waitForUnblocked } from "./effect-gate.js?v=1";
 import { isFrontPage } from "./front-page.js?v=1";
 import {
     parseJsonData,
+    playCompanyCrisisStage,
     playCompanySettlementStage,
     waitForFrontScreen
 } from "./company-settlement-fx.js";
@@ -193,8 +194,11 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
     const usersTo = Number(bar.dataset.usersTo || 0);
     const flowRaw = bar.querySelector("script[data-cs-flow]")?.textContent || bar.dataset.flow || "";
     const recordRaw = bar.querySelector("script[data-cs-record]")?.textContent || bar.dataset.record || "";
+    const crisisRaw = bar.querySelector("script[data-cs-crisis]")?.textContent || bar.dataset.crisis || "";
     const flow = parseJsonData(flowRaw);
     const record = parseJsonData(recordRaw);
+    const crisisParsed = parseJsonData(crisisRaw);
+    const crisisEvents = Array.isArray(crisisParsed) ? crisisParsed : [];
     const newBadges = [bar.querySelector("[data-cs-new]"), document.querySelector("[data-cs-tab-new]")].filter(Boolean);
 
     const isNew = key !== "" && readLocal(seenKeyName()) !== key;
@@ -264,7 +268,14 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
             if (isAborted()) return;
         }
 
-        // 2-2) 기존 유료 이용자 숫자 상승 (무대와 겹치지 않게 이어서)
+        // 2-2) 치명 장애 발생·해결, 운영중단·재가동 무대 (정산 무대를 눌러 넘겼어도 이어서 재생)
+        for (const crisis of crisisEvents) {
+            if (isAborted()) return;
+            await playCompanyCrisisStage(crisis, { playerKey: playerId(), playSfx, isAborted });
+        }
+        if (isAborted()) return;
+
+        // 2-3) 기존 유료 이용자 숫자 상승 (무대와 겹치지 않게 이어서)
         if (settlementFxOn && decisionUsers > 0 && isNew && readLocal(fxPlayedKeyName()) !== key && !prefersReducedMotion()) {
             writeLocal(fxPlayedKeyName(), key);
             await animatePaidUsers(usersFrom, usersTo, playGainSound);

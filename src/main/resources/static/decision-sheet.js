@@ -34,6 +34,8 @@ const VERDICTS = [
 
 /** 처리 결과 문구를 결재서에 적을 내용으로 바꾼다. 결재할 일이 아니면 null. */
 export function decisionFromNotice(notice) {
+    // 운영 재개는 전용 사옥 재가동 무대가 재생되므로 결재서를 겹쳐 띄우지 않는다.
+    if (typeof notice === "string" && notice.includes("기업 운영 재개")) return null;
     const found = VERDICTS.find(([pattern]) => pattern.test(notice));
     if (!found) return null;
     const [subject, ...rest] = notice.replace(/\d[\d,]{3,}원/g, (won) => sceneMoney(Number(won.replace(/[,원]/g, ""))))

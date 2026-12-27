@@ -239,7 +239,12 @@
         </form>
     </section>
     <section class="company-band" aria-label="법인 요약">
-        <img class="company-band-photo" th:src="${companyHeadquarters.imagePath}" alt="">
+        <img class="company-band-photo"
+             th:src="${companyHqPhoto != null ? companyHqPhoto.imagePath : companyHeadquarters.imagePath}"
+             th:alt="${companyHqPhoto != null ? companyHqPhoto.alt : ''}"
+             th:title="${companyHqPhoto != null ? companyHqPhoto.title : ''}"
+             data-hq-photo
+             th:attr="data-hq-level=${companyHqPhoto != null ? companyHqPhoto.level : 1},data-hq-used=${companyHqPhoto != null ? companyHqPhoto.usedSlots : 0},data-hq-limit=${companyHqPhoto != null ? companyHqPhoto.slotLimit : 1},data-hq-state=${companyHqPhoto != null ? companyHqPhoto.state : 'NORMAL'}">
         <header class="company-band-name">
             <div class="company-name-row">
                 <h2 th:text="${companyDashboard.identity.companyName}">회사명</h2>

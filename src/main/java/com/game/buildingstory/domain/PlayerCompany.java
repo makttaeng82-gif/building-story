@@ -143,6 +143,12 @@ public class PlayerCompany {
     @Enumerated(EnumType.STRING)
     @Column(length = 32)
     private CompanyDepartmentType delegationPriorityDepartment;
+    /** 치명 장애 발생·해결 무대 이벤트("incident:id:kind:period" / "fixed:id:kind:period"). 기존 세이브는 null. */
+    @Column(length = 120)
+    private String latestIncidentEvent;
+    /** 운영중단·재가동 무대 이벤트("stop:period:unpaid" / "resume:day:paid"). 기존 세이브는 null. */
+    @Column(length = 120)
+    private String latestOperationEvent;
 
     protected PlayerCompany() {
     }
@@ -1220,5 +1226,21 @@ public class PlayerCompany {
 
     public void recordPressInterview(int currentMarketMonth) {
         this.lastPressInterviewMonth = currentMarketMonth;
+    }
+
+    public String getLatestIncidentEvent() {
+        return latestIncidentEvent == null || latestIncidentEvent.isBlank() ? null : latestIncidentEvent;
+    }
+
+    public void recordIncidentEvent(String event) {
+        this.latestIncidentEvent = (event == null || event.isBlank()) ? null : event;
+    }
+
+    public String getLatestOperationEvent() {
+        return latestOperationEvent == null || latestOperationEvent.isBlank() ? null : latestOperationEvent;
+    }
+
+    public void recordOperationEvent(String event) {
+        this.latestOperationEvent = (event == null || event.isBlank()) ? null : event;
     }
 }

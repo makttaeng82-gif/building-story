@@ -3,10 +3,15 @@ import assert from "node:assert/strict";
 import {
     buildStageData,
     formatCompanyCash,
+    hasSeenCrisisKey,
     markPlayedOnce,
+    markSeenCrisisKey,
     parseJsonData,
     shouldPlayOnce
 } from "../../main/resources/static/company-settlement-fx.js";
+import { buildCrisisStageData } from "../../main/resources/static/company-crisis-stage.js";
+import { computeHqLightParams } from "../../main/resources/static/company-hq-photo.js";
+import { decisionFromNotice } from "../../main/resources/static/decision-sheet.js";
 
 test("parseJsonData는 빈 값이나 깨진 JSON에서 null을 돌려준다", () => {
     assert.equal(parseJsonData(""), null);
@@ -56,4 +61,32 @@ test("buildStageData는 못 낸 돈과 신기록을 무대 데이터에 정확�
     assert.equal(d.name, "테스트AI");
     assert.equal(d.out.some((row) => row.unpaid && row.n === "못 낸 돈" && row.v === 40_0000_0000), true);
     assert.deepEqual(d.rec, { title: "월매출 최고 기록", value: "40억원", sub: "이전 최고 30억원" });
+});
+
+test("hasSeenCrisisKey와 markSeenCrisisKey는 서로 다른 위기 키를 독립적으로 1회만 허용한다", () => {
+    const store = new Map();
+    const storage = {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v))
+    };
+    assert.equal(hasSeenCrisisKey(storage, "ck", "incident:12"), false);
+    markSeenCrisisKey(storage, "ck", "incident:12");
+    assert.equal(hasSeenCrisisKey(storage, "ck", "incident:12"), true);
+    assert.equal(hasSeenCrisisKey(storage, "ck", "fixed:12"), false);
+    markSeenCrisisKey(storage, "ck", "fixed:12");
+    assert.equal(hasSeenCrisisKey(storage, "ck", "fixed:12"), true);
+});
+
+test("computeHqLightParams는 슬롯 0%·100%·치명 장애·운영중단 비율을 시안대로 돌려준다", () => {
+    assert.deepEqual(computeHqLightParams("NORMAL", 0, 4), { frac: 0.22, red: 0.0 });
+    assert.deepEqual(computeHqLightParams("NORMAL", 4, 4), { frac: 1.0, red: 0.0 });
+    assert.deepEqual(computeHqLightParams("CRITICAL", 2, 4), { frac: 0.05, red: 0.12 });
+    assert.deepEqual(computeHqLightParams("SUSPENDED", 0, 4), { frac: 0.0, red: 0.0 });
+});
+
+test("운영 재개 알림은 결재서와 겹치지 않도록 제외하고 위기 무대 데이터를 올바르게 구성한다", () => {
+    assert.equal(decisionFromNotice("유상증자 완료 · 기업 운영 재개 · 밀린 비서 월급 지급 · 내 지분 100.0%"), null);
+    const d = buildCrisisStageData({ mode: "resume", hqLevel: 5, name: "테스트AI", chip: "다시 운영 시작", title: "회사가 다시 움직입니다", sub: "다시 문을 열었습니다." });
+    assert.equal(d.mode, "resume");
+    assert.equal(d.tx, 0.5);
 });

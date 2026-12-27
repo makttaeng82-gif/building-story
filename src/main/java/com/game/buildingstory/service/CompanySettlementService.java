@@ -229,6 +229,7 @@ public class CompanySettlementService {
                 Math.addExact(unpaidOperating, unpaidBondInterest), unpaidBondPrincipal);
         if (unpaidAmount > 0) {
             company.suspendOperations(unpaidOperating, unpaidBondInterest, unpaidBondPrincipal);
+            company.recordOperationEvent("stop:" + periodIndex + ":" + unpaidAmount);
             failActiveWork(company);
         }
         companyFinanceService.completeMonthlyObligation(bondObligation, unpaidAmount == 0);
@@ -408,6 +409,8 @@ public class CompanySettlementService {
                     CompanyCashFlowType.FINANCING, "만기 회사채 원금 변제", unpaidBondPrincipal);
             // 비서 월급은 방금 갚은 미지급 운영비에 들어 있다.
             secretaryOperationsService.recordCompanySalarySettlement(player, true);
+            long paidTotal = Math.addExact(Math.addExact(unpaidOperating, unpaidBondInterest), unpaidBondPrincipal);
+            company.recordOperationEvent("resume:" + player.getElapsedDays() + ":" + paidTotal);
             disclosureService.resumed(company, amount);
             return "유상증자 완료 · 기업 운영 재개 · 밀린 비서 월급 지급" + ownership;
         }

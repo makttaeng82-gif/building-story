@@ -83,6 +83,11 @@ public class CompanyServiceIncidentService {
                         company, CompanyDepartmentType.AI_DEVELOPMENT, 3.0);
                 workforceService.grantDepartmentExperience(
                         company, CompanyDepartmentType.SERVICE_OPERATIONS, 3.0);
+                if (incident.getId() != null) {
+                    company.recordIncidentEvent("fixed:" + incident.getId() + ":"
+                            + incidentKindCode(incident.isSecurityIncident(), incident.isComputeIncident())
+                            + ":" + company.getMarketMonthsProcessed());
+                }
                 notice.append("치명 장애 긴급 대응 완료");
             } else {
                 notice.append("치명 장애 대응 ").append(incident.progressPercent()).append("%");
@@ -264,6 +269,11 @@ public class CompanyServiceIncidentService {
 
         if (severity == CompanyServiceIncidentSeverity.CRITICAL) {
             startCriticalResponseIfPossible(company, incident);
+            if (incident.getId() != null) {
+                company.recordIncidentEvent("incident:" + incident.getId() + ":"
+                        + incidentKindCode(securityIncident, computeIncident)
+                        + ":" + company.getMarketMonthsProcessed());
+            }
         }
         if (!notice.isEmpty()) {
             notice.append(" · ");
@@ -271,6 +281,11 @@ public class CompanyServiceIncidentService {
         notice.append(incidentName(securityIncident, computeIncident))
                 .append(" · ").append(severity.getDisplayName());
         return true;
+    }
+
+    private String incidentKindCode(boolean securityIncident, boolean computeIncident) {
+        if (securityIncident) return "SECURITY";
+        return computeIncident ? "COMPUTE" : "SERVICE";
     }
 
     private String incidentName(boolean securityIncident, boolean computeIncident) {

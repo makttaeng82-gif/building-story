@@ -1,4 +1,19 @@
-import { clamp, easeIn, easeInOut, easeOut, mix, span } from "./scene-kit.js?v=1";
+import {
+    FONT_FAMILY,
+    HQ_STAGE_LAYOUT,
+    clamp,
+    createRng,
+    easeIn,
+    easeInOut,
+    easeOut,
+    formatStageMoney,
+    makeCanvas,
+    mix,
+    smooth,
+    span
+} from "./company-stage-core.js";
+
+export { HQ_STAGE_LAYOUT, formatStageMoney };
 
 /*
  * 기업 정산일·신기록 무대 렌더러.
@@ -6,49 +21,9 @@ import { clamp, easeIn, easeInOut, easeOut, mix, span } from "./scene-kit.js?v=1
  * 시안(stage.js)의 색·시간·움직임·글자 크기를 그대로 유지한다.
  */
 
-export const HQ_STAGE_LAYOUT = {
-    1: { cx: 0.52, tx: 0.61, tw: 0.24, top: 0.08, base: 0.88, gate: 0.80 },
-    2: { cx: 0.50, tx: 0.53, tw: 0.17, top: 0.08, base: 0.90, gate: 0.84 },
-    3: { cx: 0.50, tx: 0.36, tw: 0.14, top: 0.07, base: 0.86, gate: 0.82 },
-    4: { cx: 0.45, tx: 0.535, tw: 0.16, top: 0.08, base: 0.86, gate: 0.80 },
-    5: { cx: 0.485, tx: 0.50, tw: 0.11, top: 0.08, base: 0.90, gate: 0.72 }
-};
-
 const GREEN = "#8fe0b5";
 const ORANGE = "#ffab6b";
 const RED_UNPAID = "#ff8a80";
-const FONT_FAMILY = "'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif";
-
-const smooth = (p) => p * p * (3 - 2 * p);
-
-function createRng(seed) {
-    let s = seed | 0;
-    return () => {
-        s = (Math.imul(s ^ (s >>> 15), 1 | s) + 0x6D2B79F5) | 0;
-        return ((s ^ (s >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
-function makeCanvas(w, h) {
-    const c = document.createElement("canvas");
-    c.width = Math.max(1, Math.ceil(w));
-    c.height = Math.max(1, Math.ceil(h));
-    return c;
-}
-
-/** 서버 MoneyText.format과 동일한 게임 금액 표기 ("45조7166억원", "3조5473억원"). */
-export function formatStageMoney(amount) {
-    if (!Number.isFinite(amount)) return "0원";
-    const abs = Math.floor(Math.abs(amount));
-    if (abs === 0) return "0원";
-    const jo = Math.floor(abs / 1e12);
-    const eok = Math.floor((abs % 1e12) / 1e8);
-    const man = Math.floor((abs % 1e8) / 1e4);
-    if (jo > 0) return `${jo}조${eok ? `${eok}억` : ""}원`;
-    if (eok > 0) return `${eok}억${man ? `${man}만` : ""}원`;
-    if (man > 0) return `${man}만원`;
-    return `${abs}원`;
-}
 
 /**
  * 무대 렌더러 생성.
@@ -564,24 +539,27 @@ export function makeSettlementStage(cv, img, D, R = 2) {
                 const ao = A2 * easeOut(span(t, T.out0 - 0.15, T.out0 + 0.2));
                 const y1 = PIC + 31;
 
+                const hasUnpaid = D.unpaidAmount > 0;
                 drawText("받은 돈", m, y1 - 21, 13, 700, "#b9c1d1", "left", ai);
                 if (gi >= 1e4) drawText("+" + formatStageMoney(gi), m, y1, fs, 800, GREEN, "left", ai);
-                const outTitle = D.unpaidAmount > 0 ? `낸 돈 · 못 낸 돈 ${formatStageMoney(D.unpaidAmount)}` : "낸 돈";
-                drawText(outTitle, mid, y1 - 21, 13, 700, D.unpaidAmount > 0 ? RED_UNPAID : "#b9c1d1", "left", ao);
+                drawText(hasUnpaid ? "낼 돈" : "낸 돈", mid, y1 - 21, 13, 700, "#b9c1d1", "left", ao);
                 if (go >= 1e4) drawText("-" + formatStageMoney(go), mid, y1, fs, 800, ORANGE, "left", ao);
 
                 const p = easeOut(span(t, T.sum, T.sum + 0.42));
                 if (p > 0) {
-                    const col = good ? GREEN : ORANGE;
+                    const col = hasUnpaid ? RED_UNPAID : (good ? GREEN : ORANGE);
                     const y2 = H - 20;
-                    const label = D.unpaidAmount > 0
+                    const label = hasUnpaid
                         ? "못 낸 돈이 남았습니다"
                         : good ? "이번 달 남은 돈" : "이번 달 모자란 돈";
-                    drawText(label, m, y2 - 34, 14, 700, D.unpaidAmount > 0 ? RED_UNPAID : "#dfe5ef", "left", A * p);
+                    drawText(label, m, y2 - 34, 14, 700, hasUnpaid ? RED_UNPAID : "#dfe5ef", "left", A * p);
                     ctx.save();
-                    ctx.shadowColor = good ? "rgba(110,230,170,.65)" : "rgba(255,140,70,.5)";
+                    ctx.shadowColor = hasUnpaid ? "rgba(255,110,95,.55)" : (good ? "rgba(110,230,170,.65)" : "rgba(255,140,70,.5)");
                     ctx.shadowBlur = (8 + 28 * Math.exp(-(t - T.sum) * 2.2)) * R;
-                    const netStr = D.net === 0 ? "0원" : (D.net > 0 ? "+" : "-") + formatStageMoney(Math.abs(D.net) * mix(0.86, 1, easeOut(span(t, T.sum, T.sum + 0.6))));
+                    const ramp = mix(0.86, 1, easeOut(span(t, T.sum, T.sum + 0.6)));
+                    const netStr = hasUnpaid
+                        ? formatStageMoney(D.unpaidAmount * ramp)
+                        : (D.net === 0 ? "0원" : (D.net > 0 ? "+" : "-") + formatStageMoney(Math.abs(D.net) * ramp));
                     drawText(netStr, m, y2, W < 460 ? 30 : 36, 800, col, "left", A * p, -0.5);
                     ctx.restore();
                 }
@@ -589,8 +567,9 @@ export function makeSettlementStage(cv, img, D, R = 2) {
                 return;
             }
 
+            const hasUnpaid = D.unpaidAmount > 0;
             drawList(D.in || [], L0, L1, "받은 돈", GREEN, T.in0, T.inGap, "+");
-            drawList(D.out || [], O0, O1, "낸 돈", ORANGE, T.out0, T.outGap, "-");
+            drawList(D.out || [], O0, O1, hasUnpaid ? "낼 돈" : "낸 돈", ORANGE, T.out0, T.outGap, "-");
 
             if (rp > 0) {
                 const k = 1 + 0.10 * (1 - rp);
@@ -633,17 +612,20 @@ export function makeSettlementStage(cv, img, D, R = 2) {
             const s = span(t, T.sum, T.sum + 0.42);
             if (s > 0) {
                 const p = easeOut(s);
-                const col = good ? GREEN : ORANGE;
+                const col = hasUnpaid ? RED_UNPAID : (good ? GREEN : ORANGE);
                 const k = 1 + 0.16 * (1 - p);
-                const sumLabel = D.unpaidAmount > 0
+                const sumLabel = hasUnpaid
                     ? "못 낸 돈이 남았습니다"
                     : good ? "이번 달 남은 돈" : "이번 달 모자란 돈";
-                drawText(sumLabel, O1, by - 41, 16, 700, D.unpaidAmount > 0 ? RED_UNPAID : "#dfe5ef", "right", A * p);
+                drawText(sumLabel, O1, by - 41, 16, 700, hasUnpaid ? RED_UNPAID : "#dfe5ef", "right", A * p);
                 ctx.save();
                 ctx.translate(O1, by);
                 ctx.scale(k, k);
-                const netStr = D.net === 0 ? "0원" : (D.net > 0 ? "+" : "-") + formatStageMoney(Math.abs(D.net) * mix(0.86, 1, easeOut(span(t, T.sum, T.sum + 0.6))));
-                ctx.shadowColor = good ? "rgba(110,230,170,.65)" : "rgba(255,140,70,.5)";
+                const ramp = mix(0.86, 1, easeOut(span(t, T.sum, T.sum + 0.6)));
+                const netStr = hasUnpaid
+                    ? formatStageMoney(D.unpaidAmount * ramp)
+                    : (D.net === 0 ? "0원" : (D.net > 0 ? "+" : "-") + formatStageMoney(Math.abs(D.net) * ramp));
+                ctx.shadowColor = hasUnpaid ? "rgba(255,110,95,.55)" : (good ? "rgba(110,230,170,.65)" : "rgba(255,140,70,.5)");
                 ctx.shadowBlur = (10 + 34 * Math.exp(-(t - T.sum) * 2.2)) * R;
                 drawText(netStr, 0, 3, 44, 800, col, "right", A * p, -0.5);
                 ctx.restore();

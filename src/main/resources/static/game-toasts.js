@@ -233,6 +233,22 @@ export function setupGameToasts(root, isBlocked) {
     let idSeq = 1;
     let hiddenTypes = readHiddenTypes();
     const hoveredIds = new Set();
+    let stageStarted = null;
+    let draining = false;
+    window.addEventListener("buildingStory:stageStarted", () => {
+        if (stageStarted !== null) return;
+        stageStarted = Date.now();
+        hoveredIds.clear();
+        render();
+    });
+    window.addEventListener("buildingStory:stageEnded", () => {
+        if (stageStarted === null) return;
+        const now = Date.now();
+        for (const item of items) item.createdAt += now - Math.max(stageStarted, item.createdAt);
+        stageStarted = null;
+        draining = items.length > MAX_VISIBLE;
+        render();
+    });
 
     root.classList.add("toast-stack");
     root.innerHTML = "";
@@ -284,7 +300,7 @@ export function setupGameToasts(root, isBlocked) {
             return;
         }
         items = items.filter((item) => {
-            if (now - item.createdAt >= MAX_AGE_MS && !hoveredIds.has(item.id)) return false;
+            if (stageStarted === null && !draining && now - item.createdAt >= MAX_AGE_MS && !hoveredIds.has(item.id)) return false;
             if (item.until && item.until <= now && !hoveredIds.has(item.id)) return false;
             return true;
         });
@@ -307,7 +323,7 @@ export function setupGameToasts(root, isBlocked) {
         }
         trimQueue();
         const now = Date.now();
-        const blocked = items.length > 0 && isBlocked();
+        const blocked = items.length > 0 && (stageStarted !== null || isBlocked());
         if (blocked) {
             items.forEach((item) => {
                 if (item.until) {
@@ -393,6 +409,9 @@ export function setupGameToasts(root, isBlocked) {
     }
 
     function trimQueue() {
+        if (stageStarted !== null) return;
+        if (draining && items.length) return;
+        draining = false;
         while (items.length > MAX_VISIBLE) {
             const evictIdx = items.findIndex((item) => item.tone !== "danger");
             items.splice(evictIdx >= 0 ? evictIdx : 0, 1);

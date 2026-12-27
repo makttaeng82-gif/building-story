@@ -277,6 +277,7 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
             if (isAborted()) return;
         } finally {
             setCompanyStagePending(false);
+            window.dispatchEvent(new Event("buildingStory:stageEnded"));
         }
 
         // 2-2) 기존 유료 이용자 숫자 상승 (무대와 겹치지 않게 이어서)

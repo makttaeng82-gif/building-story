@@ -29,6 +29,7 @@
     color: var(--company-text);
 }
 
+.dg-report.is-waiting :is(.dg-item, .dg-report-foot) { visibility: hidden; }
 .dg-report.is-animating { cursor: pointer; }
 
 .dg-report-fx {

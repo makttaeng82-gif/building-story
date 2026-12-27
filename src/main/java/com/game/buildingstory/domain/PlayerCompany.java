@@ -688,6 +688,8 @@ public class PlayerCompany {
 
     /** 발생한 장애의 심각도와 보안사고 여부를 제품 상태에 즉시 반영한다. */
     public void applyServiceIncident(CompanyServiceIncidentSeverity severity, boolean securityIncident) {
+        // 새 장애가 발생하면 이전 치명 장애의 해결 장면은 무효다.
+        latestIncidentEvent = null;
         int stabilityLoss = switch (severity) {
             case MINOR -> 0;
             case MAJOR -> 2;

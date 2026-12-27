@@ -298,6 +298,7 @@ export async function playCompanySettlementStage(
     liveBox.host.classList.add("has-cs-stage-host");
     liveBox.host.append(wrap);
     activeStageCount++;
+    window.dispatchEvent(new Event("buildingStory:stageStarted"));
 
     // 무대를 누르면 즉시 끝나고 가려진 아래 버튼이 눌리지 않게 한다.
     let closed = false;
@@ -499,6 +500,7 @@ export async function playCompanyCrisisStage(
     }
 
     activeStageCount++;
+    window.dispatchEvent(new Event("buildingStory:stageStarted"));
     let closed = false;
     let rafId = 0;
     let reduceTimer = 0;

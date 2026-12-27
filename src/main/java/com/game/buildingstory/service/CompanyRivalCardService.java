@@ -73,6 +73,7 @@ public class CompanyRivalCardService {
                         + "개월 동안 오릅니다. 어떻게 맞설까요?"
                         : CompanyRivalPolicy.josa(rival.getName(), "이", "가") + " 수습하는 동안 이용자가 흔들립니다. 이 틈을 어떻게 쓸까요?"),
                 remaining + "개월 내 결정 · 넘기면 대응하지 않은 것으로 봅니다",
+                remaining,
                 options(company, rival, essentialMonthlyCost).stream().map(option -> option.view(company, moneyText)).toList());
     }
 

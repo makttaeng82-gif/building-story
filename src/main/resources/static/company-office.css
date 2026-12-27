@@ -1,5 +1,6 @@
 /*
- * 기업 화면 윗부분: 사옥 그림과 핵심 숫자, 결재, 승급 조건, 비서 기여도, 그리고 세 칸 작업대의 틀.
+ * 사옥 화면과 설립 전 화면의 큰 그림, 승급 조건, 비서 효과, 조직표와 상세의 틀.
+ * 기업 화면 윗줄과 탭은 company-tabs.css에 있다.
  * 사옥 그림 위 글자는 테마와 상관없이 밝은 색을 쓴다.
  */
 .company-dashboard { gap: 18px; }
@@ -121,60 +122,17 @@
 .company-summary-metrics dd.warn { color: #f3b27f; }
 .company-summary-metrics dd.danger { color: #ff8a80; }
 
-/* 오늘의 결재 */
-.company-dilemma-banner,
-.company-desk-quickbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 20px;
-}
-.company-dilemma-banner { padding: 16px 22px; border-radius: 8px; background: var(--company-blue-soft); }
-.company-dilemma-banner-copy { display: flex; flex: 1 1 300px; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-width: 0; }
-.company-dilemma-chip { color: var(--shell-gold); font-size: 13px; font-weight: 600; }
-.company-dilemma-banner-copy strong { color: var(--company-text); font-size: 16px; font-weight: 650; }
-.company-dilemma-banner-copy small { color: var(--company-muted); font-size: 13px; }
-.company-dilemma-open-btn {
-    min-height: 40px;
-    padding: 0 18px;
-    border-radius: 6px;
-    background: var(--shell-gold);
-    color: var(--shell-gold-ink);
-    font-size: 14px;
-    font-weight: 650;
-}
-.company-desk-quickbar { padding: 2px 0; }
-.company-desk-quickbar-title strong { color: var(--company-text); font-size: 17px; font-weight: 650; }
-.company-desk-quickbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.company-desk-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    min-height: 38px;
-    padding: 0 14px;
-    border: 1px solid var(--company-line);
-    border-radius: 6px;
-    background: none;
-    color: var(--company-muted);
-    font-size: 14px;
-    font-weight: 550;
-}
-.company-desk-pill span { color: inherit; }
-.company-desk-pill b { color: inherit; font-weight: 650; }
-.company-desk-pill.has-pending { color: var(--company-text); }
-.company-desk-pill.has-pending b { color: var(--shell-gold); }
-.company-desk-pill:hover { border-color: var(--shell-gold); }
-
 /* 승급 조건 */
 .company-growth-progress {
     display: grid;
-    grid-template-columns: minmax(190px, 0.8fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(200px, 1fr);
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(200px, 1fr);
     gap: 16px 36px;
-    padding: 20px 0;
-    border-block: 1px solid var(--company-line);
+    padding: 4px 0 20px;
+    border-bottom: 1px solid var(--company-line);
 }
 .company-growth-progress > * { display: grid; align-content: start; gap: 4px; min-width: 0; }
+/* 제목이 한 줄을 다 쓰고 조건은 그 아래 놓인다. */
+.company-growth-progress > header { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
 .company-growth-progress > div { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
 .company-growth-progress :is(span, small, p) { margin: 0; color: var(--company-muted); font-size: 13px; }
 .company-growth-progress header strong { color: var(--company-text); font: 700 22px/1.25 var(--shell-serif); letter-spacing: -0.03em; word-break: keep-all; }
@@ -208,7 +166,7 @@
 .company-sec-chip em { color: var(--company-green); font-size: 15px; font-style: normal; font-weight: 600; word-break: keep-all; }
 .company-sec-chip.is-unpaid em { color: var(--company-red); }
 
-/* 세 칸 작업대와 아래 기록 칸 */
+/* 조직표와 상세, 기록 칸 */
 .view-company .company-panel { border: 0; border-radius: 8px; }
 .view-company .company-panel-head { padding: 12px 18px; }
 .view-company .company-panel-head h2 { font-size: 18px; font-weight: 650; }
@@ -250,10 +208,6 @@
     .company-summary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .company-summary-metrics dd { font-size: 19px; white-space: normal; overflow-wrap: anywhere; }
     .company-summary-metrics > .is-minor dd { font-size: 16px; }
-    .company-dilemma-banner { padding: 14px 16px; }
-    .company-dilemma-open-btn { width: 100%; }
-    .company-desk-quickbar-actions { width: 100%; }
-    .company-desk-pill { flex: 1 1 auto; justify-content: space-between; }
     .company-growth-progress { grid-template-columns: minmax(0, 1fr); }
     /* 조직표: 이름과 상태, 성과와 가동률만 두 줄로. 팀장·인력·슬롯은 눌러서 여는 상세에 있다. */
     .view-company .company-operations-panel { overflow: visible; }

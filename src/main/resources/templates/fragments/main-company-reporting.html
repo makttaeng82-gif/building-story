@@ -2,17 +2,12 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
 <th:block th:fragment="companyReporting">
-    <section class="company-records" data-fold="records" data-fold-name="업무·뉴스·보고">
-    <header class="company-records-head">
-        <h2>업무 · 뉴스 · 보고</h2>
-        <span class="company-fold-note" th:text="'업무 ' + ${companyDashboard.workQueue.size()} + '건 · 미확인 뉴스 ' + ${companyUnreadNewsCount} + '건 · 미확인 보고 ' + ${companyUnreadReportCount} + '건'">남은 업무와 소식</span>
-        <button type="button" class="company-fold-btn" data-fold-toggle aria-expanded="true">접기 ▴</button>
-    </header>
+    <section class="company-records" aria-label="진행 중인 업무와 뉴스, 보고">
     <div class="company-bottom-grid">
         <article class="company-panel company-list-panel">
             <header class="company-panel-head">
-                <div><h2>업무 현황</h2></div>
-                <div class="company-panel-count"><b th:text="${companyDashboard.workQueue.size()} + '건'">0건</b><em th:if="${!companyDashboard.workQueue.isEmpty()}">확인 필요</em></div>
+                <div><h2>진행 중인 업무</h2></div>
+                <div class="company-panel-count"><b th:text="${companyDashboard.workQueue.size()} + '건'">0건</b></div>
             </header>
             <div class="company-table-head work-columns"><span>우선순위</span><span>업무</span><span>담당</span><span>기한</span><span>상태</span></div>
             <div class="company-scroll-list">
@@ -24,7 +19,7 @@
                     <span class="company-priority" th:classappend="${item.tone}"><i aria-hidden="true"></i><b th:text="${item.priority}">우선순위</b></span>
                     <strong th:text="${item.title}">업무</strong><span th:text="${item.owner}">담당</span><span th:text="${item.dueText}">기한</span><span th:text="${item.status}">상태</span>
                 </button>
-                <p class="company-list-empty" th:if="${companyDashboard.workQueue.isEmpty()}">현재 확인이 필요한 업무가 없습니다.</p>
+                <p class="company-list-empty" th:if="${companyDashboard.workQueue.isEmpty()}">지금 진행 중인 업무가 없습니다.</p>
             </div>
         </article>
 

@@ -408,8 +408,8 @@ public class CompanyPageModelAssembler {
         for (CompanyDepartment department : departments) {
             loadsByType.put(department.getDepartmentType(), companyWorkforceService.departmentLoad(company, department));
         }
-        var highestLoad = loadsByType.values().stream()
-                .max(java.util.Comparator.comparingDouble(CompanyWorkforceService.DepartmentLoad::utilizationPercent));
+        var highestLoad = loadsByType.entrySet().stream()
+                .max(java.util.Comparator.comparingDouble(entry -> entry.getValue().utilizationPercent()));
         if (operational) {
             Map<String, com.game.buildingstory.domain.OwnedSecretary> secMap = new LinkedHashMap<>();
             CompanyReadCache.forPlayer(player.getId(), "ownedSecretaries",
@@ -457,6 +457,13 @@ public class CompanyPageModelAssembler {
             model.addAttribute("companySecretaryTalkByKey", talkByKey);
             var boardDigest = companySecretaryAdvisorService.boardDigestView(advisorCtx);
             model.addAttribute("companyBoardDigest", boardDigest);
+            model.addAttribute("companyDecisions", company.isOperationsSuspended() ? CompanyDecisionView.suspended()
+                    : CompanyDecisionView.of(dashboard.decisions(), guidance, activeDilemma,
+                            (CompanyDilemmaService.DilemmaView) model.getAttribute("companyRivalCard"), externalEventResponses,
+                            boardDigest.mediation(), secretaryOverview.unpaidCount(),
+                            (CompanyCustomerContractService.ContractStep) model.getAttribute("companyNextStep"),
+                            companyServiceIncidentService.activeIncident(company)
+                                    .map(incident -> "장애를 복구하는 중입니다 · " + incident.progressPercent() + "%").orElse(""), daysToSettlement(player)));
             // CEO 결재 데스크 집계 (추가 SQL 0건 — 이미 로드된 리스트/맵 재사용)
             int deskIssueCount = (int) externalEventResponses.stream()
                     .filter(CompanyDepartmentActionService.ExternalEventResponseView::available)
@@ -489,8 +496,10 @@ public class CompanyPageModelAssembler {
             long autoSafetyCash = Math.multiplyExact(Math.max(10_000_000_000L, autoSafetyBase), 3L);
             boolean autoCashReady = company.getCorporateCash() >= autoSafetyCash && !company.isOperationsSuspended();
             long autoCashShortfall = Math.max(0L, autoSafetyCash - company.getCorporateCash());
+            model.addAttribute("companyDelegation", delegation(player, company, departments, deptActionsByKey, coreEmployees,
+                    secMap.keySet(), autoCashReady, moneyText.format(autoSafetyCash)));
 
-            // 실제 자율 실행 우선순위(운영 위기 > 인사 > 개발 > 재무 > 영업) 상위 2개 미완료 부서 계산
+            // 비서가 맡은 업무의 실행 순서(운영 위기 > 인사 > 개발 > 재무 > 영업) 상위 2개 미완료 부서 계산
             List<String> autoEnabledKeys = List.of("operations", "hr", "development", "finance", "sales").stream()
                     .filter(dk -> Boolean.TRUE.equals(deptAutoByKey.get(dk)))
                     .toList();
@@ -506,23 +515,18 @@ public class CompanyPageModelAssembler {
             String autoSummaryText;
             String autoSummaryTone;
             if (autoEnabledKeys.isEmpty()) {
-                autoSummaryText = "자율 운영 켜진 부서 없음 · 각 부서 인력 탭에서 자율 운영을 켜면 매월 1일 월 정산 시 안전 현금선("
-                        + moneyText.format(autoSafetyCash) + ") 초과 시 월간 고유업무를 전사 월 최대 2건 자동 집행합니다.";
+                autoSummaryText = "모든 부서의 월간 업무를 대표가 직접 합니다. [비서에게 맡기기]에서 부서마다 맡길 수 있습니다.";
                 autoSummaryTone = "muted";
             } else if (!autoCashReady) {
-                autoSummaryText = "자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 · 안전 현금선 "
-                        + moneyText.format(autoSafetyCash) + " 미달(부족 " + moneyText.format(autoCashShortfall)
-                        + ") → 이번 정산 자율 보류 예정 · 급한 업무는 아래에서 수동 실행하세요.";
+                autoSummaryText = company.isOperationsSuspended() ? "회사 운영이 멈춰 비서에게 맡긴 업무도 쉽니다."
+                        : "비서에게 맡긴 업무는 현금이 " + moneyText.format(autoCashShortfall)
+                        + " 부족해 이번 정산에 쉽니다. 급한 업무는 여기서 직접 하세요.";
                 autoSummaryTone = "warn";
             } else if (autoScheduledKeys.isEmpty()) {
-                autoSummaryText = "자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 · 안전 현금선 충족("
-                        + moneyText.format(company.getCorporateCash()) + " / " + moneyText.format(autoSafetyCash)
-                        + ") · 자율 ON 부서의 이번 달 고유업무가 모두 완료되었거나 상한에 도달했습니다.";
+                autoSummaryText = "비서에게 맡긴 부서는 이번 달에 더 할 업무가 없습니다.";
                 autoSummaryTone = "good";
             } else {
-                autoSummaryText = "자율운영 집행 시점: 매월 1일 월 정산 시 자동 실행 (전사 월 최대 2건) · 안전 현금선 충족("
-                        + moneyText.format(company.getCorporateCash()) + " / " + moneyText.format(autoSafetyCash)
-                        + ") · 이번 정산 자동 집행 예정: " + scheduledLabel + " (수동 선행도 가능)";
+                autoSummaryText = "다음 1일에 비서가 할 부서: " + scheduledLabel + ". 여기서 먼저 직접 해도 됩니다.";
                 autoSummaryTone = "good";
             }
             model.addAttribute("companyDeskAutonomousSummary", Map.of(
@@ -551,13 +555,13 @@ public class CompanyPageModelAssembler {
                     } else if (act.available()) {
                         if (isAuto) {
                             if (!autoCashReady) {
-                                statusTag = "⏸️ 자율 보류(현금선 미달) · 수동 가능";
+                                statusTag = "맡긴 업무 보류(현금 부족) · 직접 가능";
                                 statusTone = "is-auto-hold";
                             } else if (isScheduledAuto) {
-                                statusTag = "매월 1일 자동 실행 예정 · 수동 가능";
+                                statusTag = "다음 1일 비서가 실행 · 직접 가능";
                                 statusTone = "is-auto-ready";
                             } else {
-                                statusTag = "⏸️ 자율 대기(월 2건 한도) · 수동 가능";
+                                statusTag = "맡긴 업무 대기(월 2건) · 직접 가능";
                                 statusTone = "is-auto-hold";
                             }
                         } else {
@@ -604,10 +608,10 @@ public class CompanyPageModelAssembler {
             model.addAttribute("companyDecisionRetro", List.of());
         }
         model.addAttribute("companyOverallUtilizationText", highestLoad
-                .map(load -> "최고 " + Math.round(load.utilizationPercent()) + "% · " + load.status())
+                .map(entry -> entry.getKey().displayName() + " " + Math.round(entry.getValue().utilizationPercent()) + "%")
                 .orElse("업무량 없음"));
         model.addAttribute("companyOverallUtilizationTone", highestLoad
-                .map(CompanyWorkforceService.DepartmentLoad::tone)
+                .map(entry -> entry.getValue().tone())
                 .orElse("muted"));
         model.addAttribute("companyActiveMajorWorkCount", company.getActiveMajorWorkCount());
         model.addAttribute("companyMajorWorkSlotLimit", companyWorkforceService.companyMajorWorkSlotLimit(company));
@@ -895,19 +899,6 @@ public class CompanyPageModelAssembler {
         long latestProfit = latest == null ? 0 : latest.getOperatingProfit();
         long previousRevenue = previous == null ? 0 : previous.getTotalRevenue();
         long previousProfit = previous == null ? 0 : previous.getOperatingProfit();
-        int totalCore = 0;
-        int totalGeneral = 0;
-        long totalMonthlyPayroll = 0L;
-        for (CompanyDepartment department : companyTutorialService.departments(company)) {
-            var coreList = companyWorkforceService.employees(company, department.getDepartmentType());
-            totalCore += coreList.size();
-            totalGeneral += department.getGeneralEmployeeCount();
-            long coreMonthly = coreList.stream().mapToLong(e -> e.getAnnualSalary() / 12L).sum();
-            long generalMonthly = Math.multiplyExact(
-                    (long) department.getGeneralEmployeeCount(),
-                    companyWorkforceService.generalMonthlySalary(company, department.getDepartmentType()));
-            totalMonthlyPayroll += coreMonthly + generalMonthly;
-        }
         int chiefEfficiencyPercent = (int) Math.round(
                 (companySecretaryService.chiefEfficiencyMultiplier(company) - 1.0) * 100);
 
@@ -1042,24 +1033,8 @@ public class CompanyPageModelAssembler {
         );
 
         List<CompanyDashboardView.WorkItem> workQueue = new java.util.ArrayList<>();
-        if (essentialMonthlyCost > 0 && company.getCorporateCash() < essentialMonthlyCost * 3) {
-            long runway = company.getCorporateCash() / essentialMonthlyCost;
-            workQueue.add(new CompanyDashboardView.WorkItem(
-                    runway < 1 ? "긴급" : "높음",
-                    "danger",
-                    "법인현금 소진 위험",
-                    "전략재무팀",
-                    runway + "개월",
-                    "추가 출자·비용 조정 필요",
-                    "finance"
-            ));
-        }
-        if (infrastructure.demand() > infrastructure.usableCapacity()) {
-            workQueue.add(new CompanyDashboardView.WorkItem(
-                    "긴급", "danger", "연산 처리용량 초과",
-                    "서비스운영팀", "즉시", "클라우드·예비용량 검토", "compute"
-            ));
-        }
+        // 대표가 정해야 하는 일은 decisions에만 넣는다. 현금·용량·과부하는 CompanyGuidance가 판단한다.
+        List<CompanyDecisionView.Item> decisions = new java.util.ArrayList<>();
         if (company.getPendingOrganizationSystem() != null) {
             workQueue.add(new CompanyDashboardView.WorkItem(
                     "보통",
@@ -1071,17 +1046,6 @@ public class CompanyPageModelAssembler {
                     "hr"
             ));
         }
-        companyTutorialService.departments(company).forEach(department -> {
-            var load = companyWorkforceService.departmentLoad(company, department);
-            if (load.utilizationPercent() >= 115) {
-                workQueue.add(new CompanyDashboardView.WorkItem(
-                        "높음", "danger", department.getDepartmentType().displayName() + " 과부하",
-                        department.getDepartmentType().displayName(), "지속",
-                        Math.round(load.utilizationPercent()) + "%",
-                        departmentKey(department.getDepartmentType())
-                ));
-            }
-        });
         activeProductProject.ifPresent(project -> workQueue.add(new CompanyDashboardView.WorkItem(
                 "보통", "warn", project.getImprovementType().getDisplayName(), "AI개발팀",
                 (int) Math.ceil(project.getRemainingWork() / (double) project.getMonthlyAssignedWork()) + "개월",
@@ -1096,10 +1060,9 @@ public class CompanyPageModelAssembler {
         )));
         earningShortTermProject.filter(
                 com.game.buildingstory.domain.CompanyShortTermProject::isRiskDecisionRequired
-        ).ifPresent(project -> workQueue.add(new CompanyDashboardView.WorkItem(
-                "높음", "danger", project.getName() + " 환불 대응",
-                "영업마케팅팀", "결정 필요", "수익 정산 보류", "projects"
-        )));
+        ).ifPresent(project -> decisions.add(CompanyDecisionView.Item.go(
+                CompanyDecisionView.Order.URGENT, "danger", "긴급", project.getName() + " 환불 요구",
+                "정하기 전까지 이 사업의 수익이 들어오지 않습니다", "", "대응 정하기", "projects")));
         buildingCustomerContract.ifPresent(contract -> workQueue.add(new CompanyDashboardView.WorkItem(
                 "높음", "warn", contract.getClientName() + " 구축",
                 "AI개발팀 · 서비스운영팀",
@@ -1120,86 +1083,57 @@ public class CompanyPageModelAssembler {
                 construction.getStatus() == CompanyComputeConstructionStatus.PAYMENT_DUE ? "완공 대기" : construction.progressPercent() + "%",
                 "compute"
         )));
-        if (agmSchedule != null && agmSchedule.upcomingWithin60Days()) {
+        if (agmSchedule != null && agmSchedule.windowOpen()) {
+            decisions.add(CompanyDecisionView.Item.go(CompanyDecisionView.Order.OPEN, "good", "주주총회",
+                    "제" + agmSchedule.fiscalYear() + "기 정기 주주총회", "지금 열 수 있습니다 · 주주 질문에 답하고 운영 방침을 정합니다",
+                    "", "주주총회 열기", "finance:agm"));
+        } else if (agmSchedule != null && agmSchedule.upcomingWithin60Days()) {
             workQueue.addFirst(new CompanyDashboardView.WorkItem(
-                    agmSchedule.windowOpen() ? "높음" : "예정",
-                    agmSchedule.windowOpen() ? "good" : "warn",
-                    agmSchedule.windowOpen()
-                            ? "제" + agmSchedule.fiscalYear() + "기 정기 주주총회 개회"
-                            : "정기 주주총회 D-" + agmSchedule.daysUntilOpen() + "일",
-                    "전략재무팀 · 주주총회",
-                    agmSchedule.windowOpen() ? "개회 가능" : "D-" + agmSchedule.daysUntilOpen() + "일",
-                    agmSchedule.windowOpen() ? "3라운드 질의응답" : "설립 기념일 예정",
-                    "finance"
+                    "예정", "warn", "정기 주주총회 D-" + agmSchedule.daysUntilOpen() + "일",
+                    "전략재무팀 · 주주총회", "D-" + agmSchedule.daysUntilOpen() + "일", "설립 기념일 예정", "finance"
             ));
         }
-        companyWorkforceService.resignationWarnings(company).forEach(employee -> workQueue.add(
-                new CompanyDashboardView.WorkItem(
-                        "높음", "danger", employee.getName() + " 잔류 협상",
-                        employee.getDepartmentType().displayName(), "1개월",
-                        "퇴사 위험 " + employee.getResignationRisk(),
-                        departmentKey(employee.getDepartmentType())
-                )
-        ));
-        activeIncident.ifPresent(incident -> workQueue.add(new CompanyDashboardView.WorkItem(
-                "긴급",
-                "danger",
-                incidentTitle(incident)
-                        + " · " + incident.getSeverity().getDisplayName(),
-                "AI개발팀 · 서비스운영팀",
-                incident.getStatus() == com.game.buildingstory.domain.CompanyServiceIncidentStatus.AWAITING_DECISION
-                        ? "결정 필요"
-                        : incident.getStatus() == com.game.buildingstory.domain.CompanyServiceIncidentStatus.RESPONSE_REQUIRED
-                        ? "착수 필요" : "대응 중",
-                incident.getStatus() == com.game.buildingstory.domain.CompanyServiceIncidentStatus.RESPONSE_IN_PROGRESS
-                        ? incident.progressPercent() + "%" : "미처리",
-                "core-product"
-        )));
+        companyWorkforceService.resignationWarnings(company).forEach(employee -> decisions.add(CompanyDecisionView.Item.go(
+                CompanyDecisionView.Order.URGENT, "danger", "긴급", employee.getName() + " 잔류 협상",
+                employee.getDepartmentType().displayName() + " · 그냥 두면 회사를 떠날 수 있습니다 (퇴사 위험 " + employee.getResignationRisk() + ")",
+                "다음 정산 전", "협상하기", departmentKey(employee.getDepartmentType()) + ":core")));
+        activeIncident.ifPresent(incident -> {
+            String title = incidentTitle(incident) + " · " + incident.getSeverity().getDisplayName();
+            if (incident.getStatus() == com.game.buildingstory.domain.CompanyServiceIncidentStatus.RESPONSE_IN_PROGRESS) {
+                workQueue.add(new CompanyDashboardView.WorkItem("긴급", "danger", title,
+                        "AI개발팀 · 서비스운영팀", "복구 중", incident.progressPercent() + "%", "core-product"));
+            } else {
+                decisions.add(CompanyDecisionView.Item.go(CompanyDecisionView.Order.DAMAGE, "danger", "긴급", title,
+                        "놔두면 이용자와 고객계약이 계속 줄어듭니다", "바로 결정", "장애 대응하기", "core-product:incident"));
+            }
+        });
         if (!renewalCustomerContracts.isEmpty()) {
-            workQueue.add(new CompanyDashboardView.WorkItem(
-                    "높음", "danger", "기업계약 갱신 결정",
-                    "영업마케팅팀", "결정 필요",
-                    renewalCustomerContracts.size() + "건 갱신 대기", "contracts"
-            ));
+            decisions.add(CompanyDecisionView.Item.go(CompanyDecisionView.Order.DATED, "danger", "결재",
+                    "기업계약 갱신 " + renewalCustomerContracts.size() + "건", "계약이 끝나 연장할지 정해야 합니다", "",
+                    "갱신 정하기", "contracts"));
         }
+        int month = company.getMarketMonthsProcessed();
         if (offeredCustomerContracts > 0) {
-            int minExpiresMonth = offeredCustomerContractList.stream()
-                    .mapToInt(com.game.buildingstory.domain.CompanyCustomerContract::getExpiresMarketMonth)
-                    .min().orElse(company.getMarketMonthsProcessed() + 3);
-            int remainingMonths = Math.max(1, minExpiresMonth - company.getMarketMonthsProcessed());
-            int daysLeft = Math.max(1, (remainingMonths - 1) * 30 + (player.getDaysInCurrentMonth() - player.getDay() + 1));
-            workQueue.add(new CompanyDashboardView.WorkItem(
-                    "보통", "warn", "신규 기업계약 검토",
-                    "영업마케팅팀", "D-" + daysLeft,
-                    offeredCustomerContracts + "건 제안", "contracts"
-            ));
+            int expires = offeredCustomerContractList.stream()
+                    .mapToInt(com.game.buildingstory.domain.CompanyCustomerContract::getExpiresMarketMonth).min().orElse(month + 3);
+            decisions.add(CompanyDecisionView.Item.offer("기업계약 제안 " + offeredCustomerContracts + "건",
+                    CompanyDecisionView.daysLeft(expires - month, daysToSettlement(player)), "contracts"));
         }
         if (offeredShortTermProjects > 0) {
-            int minExpiresMonth = offeredShortTermProjectList.stream()
-                    .mapToInt(com.game.buildingstory.domain.CompanyShortTermProject::getExpiresMarketMonth)
-                    .min().orElse(company.getMarketMonthsProcessed() + 2);
-            int remainingMonths = Math.max(1, minExpiresMonth - company.getMarketMonthsProcessed());
-            int daysLeft = Math.max(1, (remainingMonths - 1) * 30 + (player.getDaysInCurrentMonth() - player.getDay() + 1));
-            workQueue.add(new CompanyDashboardView.WorkItem(
-                    "보통", "warn", "신규 단기 프로젝트 검토",
-                    "영업마케팅팀", "D-" + daysLeft,
-                    offeredShortTermProjects + "건 제안", "projects"
-            ));
+            int expires = offeredShortTermProjectList.stream()
+                    .mapToInt(com.game.buildingstory.domain.CompanyShortTermProject::getExpiresMarketMonth).min().orElse(month + 2);
+            decisions.add(CompanyDecisionView.Item.offer("단기사업 제안 " + offeredShortTermProjects + "건",
+                    CompanyDecisionView.daysLeft(expires - month, daysToSettlement(player)), "projects"));
         }
         var financeView = companyFinanceService.view(company, essentialMonthlyCost);
-        if (financeView.dividendPending()) {
-            boolean financeLaunched = departments.stream()
-                    .anyMatch(department -> "finance".equals(department.key()));
-            String dividendStatus = !financeLaunched
-                    ? "전략재무팀 출범 필요"
-                    : (financeView.maximumDividend() > 0
-                            ? "배당 가능 " + moneyText.format(financeView.maximumDividend())
-                            : "배당 가능 0원 · 사유 확인");
-            workQueue.add(new CompanyDashboardView.WorkItem(
-                    "높음", "warn", "분기 배당 결정",
-                    "전략재무팀", "결정 필요",
-                    dividendStatus, financeLaunched ? "finance" : "department:STRATEGY_FINANCE"
-            ));
+        boolean financeLaunched = departments.stream().anyMatch(department -> "finance".equals(department.key()));
+        // 나눌 돈이 없으면 정할 것도 없다.
+        if (financeView.dividendPending() && (!financeLaunched || financeView.maximumDividend() > 0)) {
+            String dividendStatus = financeLaunched
+                    ? "배당 가능 " + moneyText.format(financeView.maximumDividend()) : "전략재무팀 출범 필요";
+            decisions.add(CompanyDecisionView.Item.go(CompanyDecisionView.Order.OPEN, "warn", "결재", "분기 배당 결정",
+                    dividendStatus, "", financeLaunched ? "배당 정하기" : "부서 출범하기",
+                    financeLaunched ? "finance" : "department:STRATEGY_FINANCE"));
         }
         workQueue.sort(java.util.Comparator.comparingInt(item -> switch (item.priority()) {
             case "긴급" -> 0;
@@ -1235,24 +1169,17 @@ public class CompanyPageModelAssembler {
                                         : (latestProfit >= 0 ? "▲ " : "▼ ") + moneyText.format(latestProfit),
                                 latest == null ? "첫 정산 대기" : latestProfit >= 0 ? "최근 월 확정 · 이익" : "최근 월 확정 · 손실",
                                 latestProfit >= 0 ? "good" : "danger"),
-                        metric("전체인력", (totalCore + totalGeneral) + "명",
-                                "핵심 " + totalCore + " · 일반 " + totalGeneral
-                                        + " · 월 인건비 " + moneyText.format(totalMonthlyPayroll), ""),
-                        metric("AI 벤치마크", company.getPrototypeBenchmark() + "점 · " + market.benchmarkRank() + "위",
-                                "경쟁 " + (market.competitors().size() + 1) + "개사 기준", "good"),
                         metric("유료 이용자", String.format("%,d명", company.getPaidUsers()),
                                 "일반 " + formatPeople(market.normalSubscribers())
                                         + " · 프로 " + formatPeople(market.proSubscribers())
                                         + " · 맥스 " + formatPeople(market.maxSubscribers()), ""),
-                        marketShareMetric(company, market),
-                        metric("기술부채",
-                                company.getTechnicalDebt() + " · " + technicalDebtStatus(company.getTechnicalDebt()),
-                                "제품 개선으로 감소", technicalDebtTone(company.getTechnicalDebt()))
+                        marketShareMetric(company, market)
                 ),
                 "core-product",
                 departments,
                 businesses,
                 workQueue,
+                decisions,
                 companyServiceIncidentService.incidents(company).stream()
                         .limit(3)
                         .map(incident -> new CompanyDashboardView.NewsItem(
@@ -1532,7 +1459,7 @@ public class CompanyPageModelAssembler {
         if (company.getLastBoardDigest() != null && !company.getLastBoardDigest().isBlank()) {
             String firstLine = company.getLastBoardDigest().split("\\R")[0].trim();
             if (!firstLine.isBlank()) {
-                rows.add(Map.of("badge", "운영 회고", "title", "지난 달 자율운영·무사고 요약", "outcome", firstLine));
+                rows.add(Map.of("badge", "운영 회고", "title", "지난달 맡긴 업무 · 무사고", "outcome", firstLine));
             }
         }
         return rows.size() > 4 ? rows.subList(0, 4) : rows;
@@ -1596,7 +1523,11 @@ public class CompanyPageModelAssembler {
         );
     }
 
-    /** 첫 정산 결과와 첫 분기 보고만 한 번씩 알린다. 나머지 안내는 "지금 할 일"이 맡는다. */
+    private static int daysToSettlement(Player player) {
+        return player.getDaysInCurrentMonth() - player.getDay() + 1;
+    }
+
+    /** 첫 정산 결과와 첫 분기 보고만 한 번씩 알린다. 나머지 안내는 "대표가 결정할 일"이 맡는다. */
     private String tutorialNotice(PlayerCompany company, long quarterlyReportCount) {
         if (company.getTutorialStage() != CompanyTutorialStage.FIRST_SETTLEMENT) {
             return "";
@@ -1879,14 +1810,14 @@ public class CompanyPageModelAssembler {
             long unserved = Math.max(0L, targetDemand - company.getPaidUsers());
             if (unserved > 1_000L && demandShare - actualShare >= 0.5) {
                 return metric(
-                        "시장점유율",
+                        "실제 이용 점유율",
                         String.format("%.2f%%", actualShare),
                         String.format("가입 희망 %.2f%% · 못 받은 이용자 약 %s", demandShare, formatPeople(unserved)),
                         "warn"
                 );
             }
         }
-        return metric("시장점유율", String.format("%.2f%%", demandShare),
+        return metric("실제 이용 점유율", String.format("%.2f%%", demandShare),
                 "전체 시장 " + String.format("%,d명", total), "");
     }
 
@@ -2327,7 +2258,7 @@ public class CompanyPageModelAssembler {
         var load = companyWorkforceService.departmentLoad(company, department);
         // 업무량은 적어도 이용자 한도에 막힌 운영팀을 "인력 과잉"으로 보이게 하지 않는다.
         boolean userLimitReached = type == CompanyDepartmentType.SERVICE_OPERATIONS && infrastructure.operationsBottlenecked();
-        String loadStatus = userLimitReached ? "한도 부족" : load.status();
+        String loadStatus = userLimitReached ? "이용자 한도" : load.status();
         String loadTone = userLimitReached ? "danger" : load.tone();
         String key = departmentKey(type);
         String description = switch (type) {
@@ -2342,16 +2273,14 @@ public class CompanyPageModelAssembler {
                 .filter(com.game.buildingstory.domain.CompanyCoreEmployee::isTeamLeader)
                 .findFirst()
                 .map(employee -> employee.getName())
-                .orElse("팀장 미배치");
-        String leader = teamLeader + " / "
-                + ("미배치".equals(secretary.name()) ? "비서 미배치" : secretary.name());
+                .orElse("팀장 없음");
         int pendingCoreEmployees = (int) companyWorkforceService.allEmployees(company, type).stream()
                 .filter(employee -> !employee.isActive())
                 .count();
         int pendingEmployees = Math.addExact(department.getPendingHireCount(), pendingCoreEmployees);
-        return operation(key, "부서", type.displayName() + " (전문성 : " + expertise + ")", description, loadStatus, loadTone, leader,
+        return operation(key, "부서", type.displayName() + " (전문성 : " + expertise + ")", description, loadStatus, loadTone, teamLeader,
                 "핵심 " + employees.size() + " · 일반 " + department.getGeneralEmployeeCount()
-                        + " (입사대기 " + pendingEmployees + ")",
+                        + (pendingEmployees > 0 ? " (입사대기 " + pendingEmployees + ")" : ""),
                 "업무량 " + load.totalWorkload() + " / " + load.capacity(),
                 (int) Math.round(load.utilizationPercent()),
                 metrics(
@@ -2400,6 +2329,36 @@ public class CompanyPageModelAssembler {
         };
         return secretary(profile.name() + " · " + shortRole, type.displayName(), profile.imagePath(),
                 companyProficiencyText(owned.get()), effect, companyProficiencyAdvice(owned.get()));
+    }
+
+    private CompanyDelegationView delegation(
+            Player player,
+            PlayerCompany company,
+            List<CompanyDepartment> departments,
+            Map<String, List<CompanyDepartmentActionService.DepartmentActionView>> actionsByKey,
+            List<CompanyCoreEmployee> coreEmployees,
+            java.util.Set<String> ownedSecretaryKeys,
+            boolean cashReady,
+            String cashText
+    ) {
+        var last = com.game.buildingstory.service.CompanyDelegationResult.decode(company.getLastDelegationResult());
+        boolean hasHighRiskCore = coreEmployees.stream()
+                .anyMatch(employee -> !employee.isResigned() && employee.getResignationRisk() >= 35);
+        Map<String, CompanyDelegationView.Row> rows = new LinkedHashMap<>();
+        for (CompanyDepartment department : departments) {
+            CompanyDepartmentType type = department.getDepartmentType();
+            String key = departmentKey(type);
+            String secretaryKey = companySecretaryService.secretaryKey(type);
+            var profile = secretaryDisplay.profile(player, secretaryKey);
+            Map<String, String> titles = new java.util.HashMap<>();
+            actionsByKey.getOrDefault(key, List.of()).forEach(action -> titles.put(action.key(), action.title()));
+            rows.put(key, CompanyDelegationView.Row.of(type.name(), type.displayName(),
+                    ownedSecretaryKeys.contains(secretaryKey) ? profile.name() : "", profile.imagePath(),
+                    department.isAutonomousMode(), last, last == null ? null : last.entries().get(type),
+                    CompanyDepartmentActionService.autonomousActionKeys(company, type, hasHighRiskCore).stream()
+                            .map(titles::get).filter(java.util.Objects::nonNull).toList()));
+        }
+        return CompanyDelegationView.of(rows, last, cashReady, cashText);
     }
 
     private CompanyExecutiveOfficeView executiveOffice(
@@ -2684,7 +2643,7 @@ public class CompanyPageModelAssembler {
     }
 
     private String executiveRecommendation(String status, int utilizationPercent) {
-        if (status.contains("한도 부족")) {
+        if (status.contains("이용자 한도")) {
             return "이용자 한도가 찼습니다. 서비스운영팀 채용을 먼저 검토하십시오.";
         }
         if (status.contains("인력 과잉")) {
@@ -2835,6 +2794,7 @@ public class CompanyPageModelAssembler {
                         new CompanyDashboardView.WorkItem("보통", "warn", "프로 요금제 출시 계획", "박지은", "D-8", "기획 중"),
                         new CompanyDashboardView.WorkItem("낮음", "muted", "사내 교육 프로그램 개편", "정우혁", "D-12", "대기")
                 ),
+                List.of(),
                 List.of(
                         new CompanyDashboardView.NewsItem("05.18", "시장", "생성형 AI 기업용 수요, 전분기 대비 11% 증가", "테크 브리핑"),
                         new CompanyDashboardView.NewsItem("05.17", "기업", "핵심제품 벤치마크 180점 돌파", "사내 소식"),

@@ -1,3 +1,5 @@
+import { showCompanyTab } from "./company-tabs.js?v=1";
+
 const FX_PREF_KEY = "buildingStory.pref.settlementFx";
 
 function playerId() {
@@ -179,12 +181,10 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
     const decisionUsers = Number(bar.dataset.decisionUsers || 0);
     const usersFrom = Number(bar.dataset.usersFrom || 0);
     const usersTo = Number(bar.dataset.usersTo || 0);
-    const newBadge = bar.querySelector("[data-cs-new]");
+    const newBadges = [bar.querySelector("[data-cs-new]"), document.querySelector("[data-cs-tab-new]")].filter(Boolean);
 
     const isNew = key !== "" && readLocal(seenKeyName()) !== key;
-    if (newBadge) {
-        newBadge.hidden = !isNew;
-    }
+    newBadges.forEach((badge) => { badge.hidden = !isNew; });
 
     // 첫 정산 안내는 결과를 한 번 보면 사라진다.
     const openButton = document.querySelector("[data-company-open-settlement]");
@@ -193,6 +193,7 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
         notice.hidden = !isNew;
     }
     openButton?.addEventListener("click", () => {
+        showCompanyTab("records");
         bar.open = true;
         bar.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
         bar.querySelector("summary")?.focus();
@@ -205,9 +206,7 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
         if (key) {
             writeLocal(seenKeyName(), key);
         }
-        if (newBadge) {
-            newBadge.hidden = true;
-        }
+        newBadges.forEach((badge) => { badge.hidden = true; });
     };
 
     bar.addEventListener("toggle", () => {

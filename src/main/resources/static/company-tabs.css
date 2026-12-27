@@ -1,0 +1,109 @@
+/* 기업 화면의 윗줄, 구역 탭, 비서에게 맡기기, 담당 비서 창 */
+
+/* 윗줄: 사옥 작은 그림과 핵심 숫자 다섯 개 */
+.company-band { display: flex; align-items: center; gap: 14px 36px; min-width: 0; padding: 14px 0 0; }
+.company-band-photo { flex: none; width: 112px; height: 64px; border-radius: 6px; object-fit: cover; }
+.company-band-name { min-width: 0; }
+.company-band-name h2 { min-width: 0; margin: 0; color: var(--company-text); font: 700 27px/1.2 var(--shell-serif); letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.company-band-name .company-stage { padding: 3px 9px; border-color: var(--shell-gold); background: none; color: var(--shell-gold); font-size: 13px; }
+.company-band-link { display: inline-block; padding: 4px 0; color: var(--company-muted); font-size: 13px; text-underline-offset: 3px; }
+.company-band-link:hover { color: var(--shell-gold); }
+.company-band-metrics { display: flex; flex: 1; justify-content: space-between; gap: 10px 24px; min-width: 0; margin: 0; }
+.company-band-metrics > div { display: block; min-width: 0; padding: 0; border: 0; }
+.company-band-metrics dt { color: var(--company-muted); font-size: 13px; white-space: nowrap; }
+.company-band-metrics dd { margin: 1px 0 0; color: var(--company-text); font-size: 20px; font-weight: 650; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.company-band-metrics dd.good { color: var(--company-green); }
+.company-band-metrics dd.warn { color: var(--company-orange); }
+.company-band-metrics dd.danger { color: var(--company-red); }
+
+/* 탭 */
+.company-tabs { display: flex; gap: 4px; scroll-margin-top: 110px; overflow-x: auto; border-bottom: 1px solid var(--company-line); scrollbar-width: none; }
+.company-tabs button { flex: none; min-height: 46px; padding: 0 18px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--company-muted); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.company-tabs button:hover { color: var(--company-text); }
+.company-tabs button[aria-selected="true"] { border-color: var(--shell-gold); color: var(--company-text); }
+.company-tabs span { margin-left: 7px; color: var(--shell-gold); font-size: 13px; }
+.company-tabs span[hidden] { display: none; }
+/* 끝까지 내리면 휴대폰 단추가 마지막 줄을 가리지 않는다. */
+.company-tab-panel { display: grid; gap: 18px; min-width: 0; padding-bottom: 64px; }
+.company-tab-panel[hidden] { display: none; }
+.company-urgent-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; padding: 10px 18px; border: 1px solid var(--company-red); border-radius: 8px; color: var(--company-text); font-size: 14px; }
+.company-urgent-line[hidden] { display: none; }
+.company-urgent-line b { color: var(--company-red); font-weight: 650; }
+.company-urgent-line button { min-height: 32px; margin-left: auto; padding: 0; border: 0; background: none; color: var(--company-text); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+/* 조직표에서 맡긴 부서 */
+.company-operation-lead { display: grid; gap: 1px; min-width: 0; }
+.company-operation-lead b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.company-operation-lead small { color: var(--company-muted); font-size: 12px; white-space: nowrap; }
+.company-operation-lead small.is-on { color: var(--company-green); font-weight: 600; }
+.view-company .operations-head { flex-wrap: wrap; gap: 6px 20px; }
+.view-company .operations-head dl { margin-left: auto; }
+.company-work-open { min-height: 36px; padding: 0 14px; border: 1px solid var(--company-line); border-radius: 6px; background: none; color: var(--company-text); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.company-work-open:hover { border-color: var(--shell-gold); }
+
+/* 상세 위의 작은 비서. 누르면 큰 그림과 대화가 열린다. */
+.company-sec-mini { display: flex; flex: none; align-items: center; gap: 12px; width: 100%; padding: 10px 18px; border: 0; border-bottom: 1px solid var(--company-line); border-radius: 0; background: none; color: var(--company-text); text-align: left; }
+.company-sec-mini:hover { background: var(--company-surface-2); }
+.company-sec-mini img { flex: none; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; object-position: 50% 12%; }
+.company-sec-mini > span { display: grid; min-width: 0; }
+.company-sec-mini strong { font-size: 15px; font-weight: 650; }
+.company-sec-mini small { color: var(--company-muted); font-size: 13px; line-height: 1.4; }
+.company-sec-mini em { flex: none; margin-left: auto; color: var(--shell-gold); font-size: 13px; font-style: normal; font-weight: 600; }
+.company-sec-mini em[hidden] { display: none; }
+.company-secretary-dialog { width: min(860px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; overflow: auto; border: 1px solid var(--company-line); border-radius: 10px; background: var(--company-surface); color: var(--company-text); }
+.company-secretary-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.company-secretary-dialog .company-secretary-view { height: auto; overflow: visible; }
+.company-secretary-dialog .company-secretary-view.active { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-content: start; align-items: start; }
+.company-secretary-dialog .company-secretary-profile { grid-row: 1 / span 4; }
+.company-secretary-dialog .company-secretary-profile img { width: 100%; height: 440px; }
+.company-secretary-dialog .company-secretary-view > :not(.company-secretary-profile) { grid-column: 2; }
+
+/* 비서에게 맡기기 */
+.dg-card { border: 1px solid var(--company-line); border-radius: 8px; background: var(--company-surface); color: var(--company-text); }
+.dg-card > header { padding: 16px 22px 14px; }
+.dg-card h2 { margin: 0; font-size: 20px; font-weight: 650; }
+.dg-card header p { margin: 4px 0 0; color: var(--company-muted); font-size: 14px; word-break: keep-all; }
+.dg-row { display: grid; grid-template-columns: 52px 170px minmax(0, 1fr) minmax(0, 0.8fr) 190px; align-items: center; gap: 8px 16px; padding: 12px 22px; border-top: 1px solid var(--company-line); }
+.dg-row img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; object-position: 50% 12%; }
+.dg-row img.is-empty { opacity: 0.35; filter: grayscale(1); }
+.dg-row > div { display: grid; min-width: 0; word-break: keep-all; }
+.dg-row strong { font-size: 15px; font-weight: 650; }
+.dg-row small { color: var(--company-muted); font-size: 13px; line-height: 1.45; }
+.dg-row.is-good .dg-result strong { color: var(--company-green); }
+.dg-row.is-warn .dg-result strong { color: var(--company-orange); }
+.dg-row.is-muted .dg-result strong { color: var(--company-muted); font-weight: 500; }
+.dg-duty span { font-size: 13px; line-height: 1.45; }
+.dg-switch { display: grid; grid-template-columns: 1fr 1fr; margin: 0; overflow: hidden; border: 1px solid var(--company-line); border-radius: 6px; }
+.dg-switch button { min-height: 40px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--company-text); font-size: 14px; font-weight: 600; }
+.dg-switch button[aria-pressed="true"] { background: var(--shell-gold); color: var(--shell-gold-ink); cursor: default; }
+.dg-switch button[aria-pressed="false"]:hover { background: var(--company-surface-2); }
+.dg-card > footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding: 13px 22px; border-top: 1px solid var(--company-line); color: var(--company-muted); font-size: 13px; }
+.dg-card footer b { color: var(--company-text); font-weight: 600; }
+.dg-card footer em { font-style: normal; font-weight: 600; }
+.dg-card footer .is-good { color: var(--company-green); }
+.dg-card footer .is-warn { color: var(--company-orange); }
+.company-delegate-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; color: var(--company-muted); font-size: 13px; }
+.company-delegate-link button, .cs-delegation { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--company-text); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.company-delegate-link button:hover, .cs-delegation:hover { color: var(--shell-gold); }
+
+@media (max-width: 1180px) {
+    .company-band { flex-wrap: wrap; }
+    .company-band-metrics { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 10px 32px; }
+    .dg-row { grid-template-columns: 52px minmax(0, 1fr) 190px; }
+    .dg-result, .dg-duty { grid-column: 2 / -1; }
+    .dg-switch { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 760px) {
+    .company-band-photo { width: 84px; height: 48px; }
+    .company-band-name h2 { font-size: 22px; }
+    .company-band-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+    .company-band-metrics dd { font-size: 17px; white-space: normal; overflow-wrap: anywhere; }
+    .company-tabs button { padding: 0 12px; font-size: 14px; }
+    .dg-row { grid-template-columns: 44px minmax(0, 1fr); padding: 12px 16px; }
+    .dg-row img { width: 44px; height: 44px; }
+    .dg-result, .dg-duty { grid-column: 1 / -1; }
+    .dg-switch { grid-column: 1 / -1; grid-row: auto; }
+    .company-secretary-dialog .company-secretary-view.active { grid-template-columns: minmax(0, 1fr); }
+    .company-secretary-dialog .company-secretary-view > :not(.company-secretary-profile) { grid-column: 1; }
+    .company-secretary-dialog .company-secretary-profile { grid-row: auto; }
+}

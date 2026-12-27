@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 기업 상태 판정의 단일 기준이다. 경영 진단, "지금 할 일", 비서, 스마트폰이 같은 기준과 순서를 쓴다.
+ * 기업 상태 판정의 단일 기준이다. 경영 진단, "대표가 결정할 일", 비서, 스마트폰이 같은 기준과 순서를 쓴다.
  */
 public record CompanyGuidance(Flow flow, List<Issue> issues) {
     public static final double CAPACITY_WARNING_PERCENT = 85.0;
@@ -92,7 +92,7 @@ public record CompanyGuidance(Flow flow, List<Issue> issues) {
         if (activeIncident) {
             result.add(issue("INCIDENT", "danger", "미해결 서비스 장애 대응 필요",
                     "장애가 남아 있으면 이용자와 고객계약에 피해가 이어집니다.",
-                    "장애 대응하기", "operations:incident"));
+                    "장애 대응하기", "core-product:incident"));
         }
         if (capacityTight(utilizationPercent)) {
             result.add(issue("CAPACITY", utilizationPercent > 100.0 ? "danger" : "warn",

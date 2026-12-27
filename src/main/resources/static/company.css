@@ -465,7 +465,7 @@
 
 .company-workspace {
     display: grid;
-    grid-template-columns: minmax(380px, 1.15fr) minmax(560px, 1.9fr) minmax(240px, 0.72fr);
+    grid-template-columns: minmax(0, 1fr) 420px;
     gap: 12px;
     height: clamp(560px, calc(100vh - 220px), 760px);
     min-width: 0;
@@ -501,9 +501,10 @@
     font-size: 12px;
 }
 
-.company-detail-panel,
-.company-secretary-panel {
+.company-detail-panel {
     position: relative;
+    display: flex;
+    flex-direction: column;
 }
 
 .company-detail-view,
@@ -518,7 +519,8 @@
 
 .company-detail-view {
     flex-direction: column;
-    height: calc(100% - 58px);
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     scrollbar-color: var(--company-faint) transparent;
     scrollbar-color: var(--company-faint) var(--company-surface-2);
@@ -2518,10 +2520,6 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
 
 @media (max-width: 1500px) {
 
-    .company-workspace {
-        grid-template-columns: 380px minmax(540px, 1fr) minmax(220px, 240px);
-    }
-
     .company-operation-group > header,
     .company-operation-row {
         grid-template-columns: minmax(118px, 1.35fr) 30px 80px minmax(76px, 0.9fr) minmax(72px, 0.8fr) minmax(84px, 0.9fr) 72px;
@@ -2996,117 +2994,21 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
 }
 
 /* 대표실 실시간 시장 이슈 · 긴급 대응 카드 */
-.view-company .company-market-pulse {
-    display: grid;
-    gap: 9px;
-    margin: 12px 13px 0;
-    padding: 12px;
-    border: 1px solid var(--company-orange);
-    border-left: 3px solid var(--company-orange);
-    background: var(--company-surface-2);
-}
 
-.view-company .company-market-pulse > header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 8px;
-}
 
-.view-company .company-market-pulse > header div {
-    display: grid;
-    gap: 3px;
-}
 
-.view-company .company-market-pulse > header span {
-    color: var(--company-orange);
-    font-size: 12px;
-    font-weight: 800;
-}
 
-.view-company .company-market-pulse > header strong {
-    color: var(--company-text);
-    font-size: 13px;
-}
 
-.view-company .company-market-pulse > header small {
-    color: var(--company-muted);
-    font-size: 12px;
-}
 
-.view-company .company-market-pulse-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 8px;
-}
 
-.view-company .company-market-pulse-card {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px;
-    border: 1px solid var(--company-line);
-    border-radius: 4px;
-    background: var(--company-surface);
-}
 
-.view-company .company-market-pulse-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-}
 
-.view-company .company-market-pulse-tag {
-    display: inline-flex;
-    padding: 2px 6px;
-    border-radius: 3px;
-    background: color-mix(in srgb, var(--company-orange) 16%, transparent);
-    color: var(--company-orange);
-    font-size: 12px;
-    font-weight: 800;
-}
 
-.view-company .company-market-pulse-head small {
-    color: var(--company-muted);
-    font-size: 12px;
-}
 
-.view-company .company-market-pulse-card strong {
-    color: var(--company-text);
-    font-size: 12px;
-    font-weight: 800;
-}
 
-.view-company .company-market-pulse-card p {
-    margin: 0;
-    color: var(--company-muted);
-    font-size: 12px;
-}
 
-.view-company .company-market-pulse-effect {
-    color: var(--company-green);
-    font-size: 12px;
-    font-weight: 700;
-    margin-bottom: auto;
-}
 
-.view-company .company-market-pulse-card button[type="submit"] {
-    min-height: 30px;
-    margin-top: 4px;
-    border: 1px solid var(--company-orange);
-    border-radius: 3px;
-    background: var(--company-orange);
-    color: var(--company-bg);
-    font-size: 12px;
-    font-weight: 800;
-    cursor: pointer;
-}
 
-.view-company .company-market-pulse-card button[type="submit"]:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
 
 /* 기업 연혁 마일스톤 & 전사 HR 일괄 관리 보드 */
 .view-company .company-milestones,
@@ -4592,105 +4494,20 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
     font-weight: 800;
 }
 
-.company-board-auto-log {
-    margin: 0;
-    padding: 7px 9px;
-    border-left: 3px solid var(--company-green);
-    background: var(--company-surface);
-    font-size: 12px;
-    color: var(--company-text);
-}
 
-.company-board-mediation {
-    display: grid;
-    gap: 8px;
-    padding: 10px;
-    border: 1px solid var(--company-line);
-    background: var(--company-surface);
-}
 
-.company-board-mediation-head span {
-    display: block;
-    font-size: 12px;
-    font-weight: 800;
-    color: var(--company-orange);
-}
 
-.company-board-mediation-head strong {
-    font-size: 12.5px;
-    color: var(--company-text);
-}
 
-.company-board-mediation p {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--company-muted);
-}
 
-.company-board-mediation-actions {
-    display: grid;
-    gap: 6px;
-}
 
-.company-board-mediation-actions button {
-    width: 100%;
-    display: grid;
-    gap: 2px;
-    text-align: left;
-    padding: 8px 10px;
-    border: 1px solid var(--company-line);
-    background: var(--company-surface-2);
-    color: var(--company-text);
-    cursor: pointer;
-    font: inherit;
-}
 
-.company-board-mediation-actions button:hover {
-    border-color: var(--company-blue);
-    background: color-mix(in srgb, var(--company-blue) 10%, var(--company-surface-2));
-}
 
-.company-board-mediation-actions button b {
-    font-size: 12px;
-}
 
-.company-board-mediation-actions button small {
-    font-size: 12px;
-    color: var(--company-muted);
-}
 
-.company-autonomous-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--company-line-soft);
-    background: var(--company-surface);
-}
 
-.company-autonomous-bar > div {
-    flex: 1 1 210px;
-    min-width: 0;
-}
 
-.company-autonomous-bar > form {
-    flex: 0 0 auto;
-    margin-left: auto;
-}
 
-.company-autonomous-bar strong {
-    display: block;
-    font-size: 12px;
-    color: var(--company-text);
-}
 
-.company-autonomous-bar small {
-    font-size: 12px;
-    color: var(--company-muted);
-}
 
 .company-secretary-talk {
     display: grid;
@@ -5299,78 +5116,15 @@ html[data-company-theme="light"] .view-company .company-command-dialog-mark {
 }
 
 /* 자율 운영 ON/OFF 시각적 명확화 */
-.view-company .company-autonomous-bar.is-on {
-    border-color: color-mix(in srgb, var(--company-green) 60%, var(--company-line));
-    background: color-mix(in srgb, var(--company-green) 9%, var(--company-surface-2));
-}
 
-.view-company .company-autonomous-bar.is-off {
-    border-color: var(--company-line);
-    background: var(--company-surface-2);
-}
 
-.view-company .company-autonomous-head {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 7px;
-    margin-bottom: 3px;
-}
 
-.view-company .company-auto-status-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 800;
-    white-space: nowrap;
-}
 
-.view-company .company-auto-status-pill.is-on {
-    background: color-mix(in srgb, var(--company-green) 20%, var(--company-surface));
-    border: 1px solid color-mix(in srgb, var(--company-green) 65%, var(--company-line));
-    color: var(--company-green);
-}
 
-.view-company .company-auto-status-pill.is-off {
-    background: var(--company-surface);
-    border: 1px solid var(--company-line);
-    color: var(--company-muted);
-}
 
-.view-company .company-auto-toggle-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: auto;
-    min-height: 34px;
-    padding: 0 14px;
-    border-radius: 5px;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 800;
-    white-space: nowrap;
-    box-sizing: border-box;
-    cursor: pointer;
-}
 
-.view-company .company-auto-toggle-btn.is-on {
-    border: 1px solid var(--company-green);
-    background: color-mix(in srgb, var(--company-green) 22%, var(--company-surface));
-    color: var(--company-green);
-}
 
-.view-company .company-auto-toggle-btn.is-off {
-    border: 1px solid var(--company-blue);
-    background: var(--company-blue);
-    color: var(--company-bg);
-}
 
-.view-company .company-auto-toggle-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
 
 /* 주총 대화형 말풍선 로그 & 분위기 배지 (임대차 제안 스타일) */
 .view-company .company-agm-head-right {
@@ -5756,7 +5510,7 @@ html[data-company-theme="light"] .view-company textarea:disabled {
 /* 반응형: 1280px, 768px, 390px 가로 넘침 방지 및 상세 칸 가독성 유지 */
 @media (max-width: 1360px) {
     .company-workspace {
-        grid-template-columns: 340px minmax(500px, 1fr) 210px;
+        grid-template-columns: minmax(0, 1fr) 380px;
     }
 }
 

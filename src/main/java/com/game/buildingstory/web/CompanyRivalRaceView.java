@@ -34,6 +34,8 @@ public record CompanyRivalRaceView(
 
     public record Goal(String label, boolean done, String detail) {}
 
+    public int shareRank() { return rows.stream().filter(Row::mine).findFirst().map(Row::rank).orElse(1); }
+
     static CompanyRivalRaceView from(PlayerCompany company, List<CompanyCompetitor> rivals) {
         if (rivals.isEmpty()) {
             return null;
@@ -78,7 +80,7 @@ public record CompanyRivalRaceView(
     private static String standing(PlayerCompany company, CompanyRivalRecord record, List<Entry> ranked, List<Entry> entries) {
         int shareRank = 1 + IntStream.range(0, ranked.size()).filter(i -> ranked.get(i).mine()).findFirst().orElse(0);
         int techRank = 1 + (int) entries.stream().filter(entry -> !entry.mine() && entry.benchmark() > company.getPrototypeBenchmark()).count();
-        String text = "점유율 " + shareRank + "위 · 기술 " + techRank + "위";
+        String text = "가입 희망 점유율 " + shareRank + "위 · 기술 " + techRank + "위";
         if (shareRank == 1) {
             if (record.getShareStreak() <= 0) return text;
             return techRank == 1 && record.getBothStreak() > 0 ? text + " · 두 부문 1위 " + record.getBothStreak() + "개월째"

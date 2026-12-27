@@ -344,7 +344,7 @@ class CompanyPolishEnhancementsTests {
         String html = mockMvc.perform(get("/main").param("view", "company").session(session))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("company-market-pulse");
+        assertThat(html).contains("data-company-nav-target=\"desk:issues\"");
         assertThat(html).contains("클라우드 사업자 요금 인상");
 
         int effBefore = playerCompanyRepository.findByPlayer(player).orElseThrow().getComputeEfficiency();
@@ -803,9 +803,11 @@ class CompanyPolishEnhancementsTests {
         assertThat(talkDup.succeeded()).isFalse();
 
         // 2) 부서 자율 운영 토글 + 무사고 스트릭 & 자율 집행 검증
-        var autoOn = companyDepartmentActionService.toggleDepartmentAutonomousMode(player.getId(), CompanyDepartmentType.AI_DEVELOPMENT);
+        var autoOn = companyDepartmentActionService.setDepartmentAutonomousMode(player.getId(), CompanyDepartmentType.AI_DEVELOPMENT, true);
         assertThat(autoOn.succeeded()).isTrue();
-        assertThat(autoOn.message()).contains("활성화");
+        assertThat(autoOn.message()).contains("맡겼습니다");
+        // 같은 선택을 두 번 보내도 직접 하기로 뒤집히지 않는다.
+        companyDepartmentActionService.setDepartmentAutonomousMode(player.getId(), CompanyDepartmentType.AI_DEVELOPMENT, true);
 
         new TransactionTemplate(transactionManager).execute(status -> {
             PlayerCompany c = playerCompanyRepository.findByPlayer(player).orElseThrow();
@@ -814,7 +816,7 @@ class CompanyPolishEnhancementsTests {
         });
         PlayerCompany afterAuto = playerCompanyRepository.findByPlayer(player).orElseThrow();
         assertThat(afterAuto.getIncidentFreeStreak()).isEqualTo(1);
-        assertThat(afterAuto.getLastBoardDigest()).contains("AI개발팀 [자율]");
+        assertThat(afterAuto.getLastBoardDigest()).contains("AI개발팀 [비서]");
 
         // 3) 월간 경영회의 부서 간 의견 충돌 중재 (불일치 갈등 차단 + 현재 월 갈등 중재 + 중복 차단)
         int curMonth = Math.max(1, afterAuto.getMarketMonthsProcessed());
@@ -840,7 +842,7 @@ class CompanyPolishEnhancementsTests {
                 .andReturn().getResponse().getContentAsString();
         assertThat(html).contains("data-company-secretary-key=\"executive-office\"");
         assertThat(html).contains("company-board-digest");
-        assertThat(html).contains("company-autonomous-bar");
+        assertThat(html).contains("data-company-tab-panel=\"delegate\"").contains("월 실행 · ");
         assertThat(html).contains("company-secretary-talk");
         assertThat(html).contains("비서 전략 대화");
     }
@@ -1105,15 +1107,6 @@ class CompanyPolishEnhancementsTests {
         }
 
         // 고빈도 기업 설정 AJAX 소프트 제출 (X-Requested-With: fetch-company-soft -> 200 JSON, 리다이렉트/전체 리로드 없음)
-        String softAutoJson = mockMvc.perform(post("/companies/departments/autonomous")
-                        .param("departmentType", "AI_DEVELOPMENT")
-                        .header("X-Requested-With", "fetch-company-soft")
-                        .session(sessionFor(player)))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        assertThat(softAutoJson).contains("\"ok\":true");
-        assertThat(softAutoJson).contains("활성화");
-
         String softPricingJson = mockMvc.perform(post("/companies/pricing-strategy")
                         .param("strategy", "PREMIUM_MARGIN")
                         .header("X-Requested-With", "fetch-company-soft")
@@ -1247,13 +1240,13 @@ class CompanyPolishEnhancementsTests {
             return null;
         });
 
-        // 1) 기업 화면: CEO 결재 데스크 퀵바/모달, 자율 운영 ON/OFF 배지+확인창, 해외 거점 상세 프리뷰, 스마트폰 데스크 링크 확인
+        // 1) 기업 화면: 대표가 결정할 일과 결재 데스크 창, 비서에게 맡기기, 해외 거점 상세 프리뷰, 스마트폰 데스크 링크 확인
         String html = mockMvc.perform(get("/main").param("view", "company").session(sessionFor(player)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("company-desk-quickbar");
+        assertThat(html).contains("id=\"companyDecisionTitle\"");
         assertThat(html).contains("data-company-desk-modal");
-        assertThat(html).contains("company-auto-status-pill");
+        assertThat(html).contains("company-delegate-link");
         assertThat(html).contains("company-hq-jump-link");
         assertThat(html).contains("desk:issues");
         assertThat(html).doesNotContain("무사고 0개월차");
@@ -1391,7 +1384,7 @@ class CompanyPolishEnhancementsTests {
         });
         PlayerCompany afterAuto = playerCompanyRepository.findByPlayer(autoPlayer).orElseThrow();
         String digest = afterAuto.getLastBoardDigest();
-        assertThat(digest).contains("서비스운영팀 [자율").contains("인사조직팀 [자율");
-        assertThat(digest).contains("월 자율 집행 한도(2건) 도달");
+        assertThat(digest).contains("서비스운영팀 [비서").contains("인사조직팀 [비서");
+        assertThat(digest).contains("맡긴 업무 월 한도(2건) 도달");
     }
 }

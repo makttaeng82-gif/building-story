@@ -1361,9 +1361,9 @@ public class CompanyDepartmentActionService {
         return new ActionResult(true, "비서 전략 대화 완료 · " + summary + " · 신뢰도 +" + trustDelta + " (현재 " + sec.getCompanyTrust() + ")");
     }
 
-    /** 부서 자율 운영(월 1회 자동 판단·집행) 모드를 토글한다. */
+    /** 부서의 월간 업무를 비서에게 맡기거나 대표가 직접 한다. 같은 선택을 두 번 보내도 뒤집히지 않는다. */
     @Transactional
-    public ActionResult toggleDepartmentAutonomousMode(long playerId, CompanyDepartmentType type) {
+    public ActionResult setDepartmentAutonomousMode(long playerId, CompanyDepartmentType type, boolean delegated) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
         if (player == null) return new ActionResult(false, "플레이어 정보를 찾을 수 없습니다.");
         PlayerCompany company = companyRepository.findByPlayer(player).orElse(null);
@@ -1372,8 +1372,9 @@ public class CompanyDepartmentActionService {
         }
         var dept = departmentRepository.findByCompanyAndDepartmentType(company, type).orElse(null);
         if (dept == null) return new ActionResult(false, "존재하지 않는 부서입니다.");
-        dept.toggleAutonomousMode();
-        return new ActionResult(true, type.displayName() + " 자율 운영 " + (dept.isAutonomousMode() ? "활성화 (월 1회 자체 판단·집행)" : "중지 (CEO 직접 지시)"));
+        if (dept.isAutonomousMode() != delegated) dept.toggleAutonomousMode();
+        return new ActionResult(true, type.displayName() + (delegated
+                ? " 월간 업무를 맡겼습니다 · 다음 달 1일부터 대신 합니다" : " 월간 업무를 대표가 직접 합니다"));
     }
 
     /** 출범한 부서 조합과 실제 회사 상황(기술부채·안정/보안·채용대기·규모)에 따라 이번 달 경영회의 갈등 키를 결정론적으로 선택한다. */
@@ -1534,7 +1535,7 @@ public class CompanyDepartmentActionService {
         return new ActionResult(true, "월간 경영회의 중재 완료 · " + summary);
     }
 
-    /** 월 정산 시 무사고 스트릭 갱신 및 자율 운영 부서의 자체 월간 업무 집행을 처리한다. */
+    /** 월 정산 시 무사고 스트릭 갱신과 비서에게 맡긴 부서의 월간 업무를 처리한다. */
     @Transactional
     public void processAutonomousMonthlyActions(
             PlayerCompany company,
@@ -1595,34 +1596,21 @@ public class CompanyDepartmentActionService {
         int autoExecutedThisMonth = 0;
         final int maxAutoPerMonth = 2;
 
+        CompanyDelegationResult result = CompanyDelegationResult.start(company.getPlayer().getMonth());
+
         for (var dept : autoDepts) {
-            String deptName = dept.getDepartmentType().displayName();
+            CompanyDepartmentType type = dept.getDepartmentType();
+            String deptName = type.displayName();
             if (autoExecutedThisMonth >= maxAutoPerMonth) {
-                logs.add(deptName + " [자율 대기]: 월 자율 집행 한도(" + maxAutoPerMonth + "건) 도달");
+                logs.add(deptName + " [보류]: 맡긴 업무 월 한도(" + maxAutoPerMonth + "건) 도달");
+                result.held(type, CompanyDelegationResult.Outcome.LIMIT);
                 continue;
             }
-            List<String> candidateKeys = switch (dept.getDepartmentType()) {
-                case SERVICE_OPERATIONS -> (company.getProductStability() < 75 || company.getProductSecurity() < 70)
-                        ? List.of("OPS_CHAOS_DRILL", "OPS_INFERENCE_TUNING")
-                        : List.of("OPS_INFERENCE_TUNING", "OPS_CHAOS_DRILL");
-                case HR_ORGANIZATION -> hasHighRiskCore
-                        ? List.of("HR_RETENTION_PROGRAM", "HR_SKILL_WORKSHOP")
-                        : List.of("HR_SKILL_WORKSHOP", "HR_RETENTION_PROGRAM");
-                case STRATEGY_FINANCE -> (company.getBrandScore() < 65.0 || company.getProductSecurity() < 70)
-                        ? List.of("FINANCE_IR_BRIEFING", "FINANCE_COST_AUDIT")
-                        : List.of("FINANCE_COST_AUDIT", "FINANCE_IR_BRIEFING");
-                case SALES_MARKETING -> company.getBrandScore() < 55.0
-                        ? List.of("SALES_BRAND_CAMPAIGN", "SALES_COMPETITOR_SWITCH", "SALES_CONVERSION_DRIVE")
-                        : (company.getProductCompleteness() < 75
-                                ? List.of("SALES_COMPETITOR_SWITCH", "SALES_CONVERSION_DRIVE", "SALES_BRAND_CAMPAIGN")
-                                : List.of("SALES_CONVERSION_DRIVE", "SALES_COMPETITOR_SWITCH", "SALES_BRAND_CAMPAIGN"));
-                case AI_DEVELOPMENT -> company.getTechnicalDebt() >= 15
-                        ? List.of("DEV_TECH_DEBT_SPRINT", "DEV_MODEL_HACKATHON")
-                        : List.of("DEV_MODEL_HACKATHON", "DEV_TECH_DEBT_SPRINT");
-            };
+            List<String> candidateKeys = autonomousActionKeys(company, type, hasHighRiskCore);
             boolean deptAlreadyRan = candidateKeys.stream().anyMatch(k -> alreadyRunKeys.contains(monthPrefix + k));
             if (deptAlreadyRan) {
-                logs.add(deptName + " [자율 대기]: 이번 달 부서 업무 이미 완료");
+                logs.add(deptName + " [보류]: 이번 달 부서 업무 이미 완료");
+                result.held(type, CompanyDelegationResult.Outcome.ALREADY_DONE);
                 continue;
             }
             List<ActionSpec> useful = candidateKeys.stream()
@@ -1638,8 +1626,9 @@ public class CompanyDepartmentActionService {
                     .orElse(null);
             if (chosen == null) {
                 logs.add(deptName + (useful.isEmpty()
-                        ? " [자율 대기]: 관련 지표 상한 도달로 보류"
-                        : " [자율 대기]: 대가로 낼 수치가 부족해 보류"));
+                        ? " [보류]: 관련 지표 상한 도달로 보류"
+                        : " [보류]: 대가로 낼 수치가 부족해 보류"));
+                result.held(type, useful.isEmpty() ? CompanyDelegationResult.Outcome.MAXED : CompanyDelegationResult.Outcome.TRADEOFF);
                 continue;
             }
             String secKey = switch (dept.getDepartmentType()) {
@@ -1654,7 +1643,8 @@ public class CompanyDepartmentActionService {
                     Math.round((chosen.cost() * (100 - discountPct) / 100.0) / HUNDRED_MILLION) * HUNDRED_MILLION);
             // 실행 후에도 총지출 3개월분 안전 현금이 유지될 때만 자율 집행
             if (company.getCorporateCash() - discountedCost < safetyCash) {
-                logs.add(deptName + " [자율 대기]: 안전 현금선(총지출 3개월) 미달로 보류");
+                logs.add(deptName + " [보류]: 안전 현금선(총지출 3개월) 미달로 보류");
+                result.held(type, CompanyDelegationResult.Outcome.CASH);
                 continue;
             }
             ActionResult res = execute(playerId, chosen.key(), essentialMonthlyCost);
@@ -1667,17 +1657,44 @@ public class CompanyDepartmentActionService {
                             company,
                             "dept-auto-rebate:" + company.getMarketMonthsProcessed() + ":" + chosen.key(),
                             CompanyCashFlowType.OPERATING,
-                            "비서 신뢰 파트너 자율운영 비용 절감 (" + discountPct + "%)",
+                            "비서에게 맡긴 업무 신뢰 할인 (" + discountPct + "%)",
                             rebate
                     );
                 }
-                logs.add(deptName + " [자율"
+                logs.add(deptName + " [비서"
                         + (discountPct > 0 ? "·신뢰할인 " + discountPct + "%" : "") + "]: " + res.message());
+                result.ran(type, chosen.title(), res.message().substring(res.message().indexOf(" 완료 · ") + " 완료 · ".length())
+                        + (discountPct > 0 ? " · 비용 " + discountPct + "% 할인" : ""));
             } else {
-                logs.add(deptName + " [자율 대기]: " + res.message());
+                logs.add(deptName + " [보류]: " + res.message());
+                result.held(type, CompanyDelegationResult.Outcome.BLOCKED);
             }
         }
         company.updateLastBoardDigest(logs.isEmpty() ? "" : String.join(" | ", logs));
+        company.updateLastDelegationResult(result.encode());
+    }
+
+    /** 비서에게 맡겼을 때 하는 월간 업무. 앞에 있는 것부터 고른다. */
+    public static List<String> autonomousActionKeys(PlayerCompany company, CompanyDepartmentType type, boolean hasHighRiskCore) {
+        return switch (type) {
+            case SERVICE_OPERATIONS -> (company.getProductStability() < 75 || company.getProductSecurity() < 70)
+                    ? List.of("OPS_CHAOS_DRILL", "OPS_INFERENCE_TUNING")
+                    : List.of("OPS_INFERENCE_TUNING", "OPS_CHAOS_DRILL");
+            case HR_ORGANIZATION -> hasHighRiskCore
+                    ? List.of("HR_RETENTION_PROGRAM", "HR_SKILL_WORKSHOP")
+                    : List.of("HR_SKILL_WORKSHOP", "HR_RETENTION_PROGRAM");
+            case STRATEGY_FINANCE -> (company.getBrandScore() < 65.0 || company.getProductSecurity() < 70)
+                    ? List.of("FINANCE_IR_BRIEFING", "FINANCE_COST_AUDIT")
+                    : List.of("FINANCE_COST_AUDIT", "FINANCE_IR_BRIEFING");
+            case SALES_MARKETING -> company.getBrandScore() < 55.0
+                    ? List.of("SALES_BRAND_CAMPAIGN", "SALES_COMPETITOR_SWITCH", "SALES_CONVERSION_DRIVE")
+                    : (company.getProductCompleteness() < 75
+                            ? List.of("SALES_COMPETITOR_SWITCH", "SALES_CONVERSION_DRIVE", "SALES_BRAND_CAMPAIGN")
+                            : List.of("SALES_CONVERSION_DRIVE", "SALES_COMPETITOR_SWITCH", "SALES_BRAND_CAMPAIGN"));
+            case AI_DEVELOPMENT -> company.getTechnicalDebt() >= 15
+                    ? List.of("DEV_TECH_DEBT_SPRINT", "DEV_MODEL_HACKATHON")
+                    : List.of("DEV_MODEL_HACKATHON", "DEV_TECH_DEBT_SPRINT");
+        };
     }
 
     private int autonomousUrgency(PlayerCompany c, CompanyDepartmentType type, boolean hasHighRiskCore) {

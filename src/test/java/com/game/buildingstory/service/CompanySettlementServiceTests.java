@@ -1029,7 +1029,7 @@ class CompanySettlementServiceTests {
 
         assertThat(html).contains(
                 "data-company-dashboard",
-                "임원 비서 실시간 기여도",
+                "비서가 지금 주는 효과",
                 "전사 효율 +3%",
                 "data-company-operation-key=\"contracts\"",
                 "data-company-news-open",
@@ -1057,7 +1057,7 @@ class CompanySettlementServiceTests {
                 "전체 유료시장",
                 "프로 요금제 · 일반계약 · 업무 슬롯 3개 · 성장기업 인재",
                 "다음 단계까지",
-                "업무 현황",
+                "진행 중인 업무",
                 "분기 경영보고"
         );
         chief.recordUnpaidSalary();
@@ -1065,7 +1065,7 @@ class CompanySettlementServiceTests {
         String unpaidHtml = mockMvc.perform(get("/main").param("view", "company").session(session))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(unpaidHtml).contains("비서 급여 체불 (1명)", "전사 효율 -10%")
-                .doesNotContain("임원 비서 실시간 기여도");
+                .doesNotContain("비서가 지금 주는 효과");
     }
 
     @Test

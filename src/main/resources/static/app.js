@@ -7,8 +7,8 @@ import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
-import { setupHelpModal } from "./help-modal.js?v=premium-v26";
-import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v7";
+import { setupHelpModal } from "./help-modal.js?v=premium-v27";
+import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v9";
 import { rememberFirstCash, setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
 import { showRentDay } from "./rent-day.js?v=4";
 import { showOccupancyChanges } from "./building-lights.js?v=2";
@@ -20,13 +20,13 @@ import { captureSurface, isAtBottom, restoreSurface, setupPhoneKeep } from "./ph
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v13";
-import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
-import { setupCompanyPromotion } from "./company-promotion.js?v=4";
-import { setupCompanyFold } from "./company-fold.js?v=1";
+import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=3";
+import { setupCompanyPromotion } from "./company-promotion.js?v=5";
+import { setupCompanyTabs, showCompanyTab } from "./company-tabs.js?v=1";
 import { setupCompanyOwnership } from "./company-ownership.js?v=1";
 import { setupJobWork } from "./job-work.js?v=2";
 import { keepFirstProductChoice, setupLaunchScene } from "./company-launch-scene.js?v=1";
-import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=5";
+import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=6";
 
 /*
  * app.js는 서버가 렌더링한 HTML 위에 상호작용을 붙이는 파일이다.
@@ -554,8 +554,8 @@ function restoreScrollPosition() {
     });
 }
 
-// 접힌 높이로 맞춘 뒤 스크롤을 되돌린다.
-setupCompanyFold();
+// 보던 탭을 연 뒤 스크롤을 되돌린다.
+setupCompanyTabs();
 restoreScrollPosition();
 
 const skyline = document.querySelector(".skyline");
@@ -2192,6 +2192,7 @@ function hasPausingOverlay() {
         || !!document.querySelector("[data-company-agm-modal][open]")
         || !!document.querySelector("[data-company-agm-result-modal][open]")
         || !!document.querySelector("[data-company-desk-modal][open]")
+        || !!document.querySelector("[data-company-secretary-dialog][open]")
         || !!document.querySelector("[data-company-interview-modal][open]")
         || !!document.querySelector("[data-company-activity-dialog][open]")
         || !!document.querySelector("[data-company-settlement-dialog][open]")
@@ -3069,7 +3070,7 @@ if (auctionTimer) buildingDealShown.then(() => {
 
 function setupCompanyDashboard() {
     /*
-     * 가운데 운영 항목을 선택하면 같은 key를 가진 좌측 상세 정보와 우측 비서 정보를 함께 연다.
+     * 조직표에서 항목을 선택하면 같은 key를 가진 오른쪽 상세 정보와 담당 비서를 함께 바꾼다.
      * 서버가 렌더링한 데이터를 다시 계산하지 않고 표시 상태만 바꾸므로 페이지 이동이나 날짜 게이지 초기화가 없다.
      */
     const dashboard = document.querySelector("[data-company-dashboard]");
@@ -3084,6 +3085,8 @@ function setupCompanyDashboard() {
     const secretaryViews = [...dashboard.querySelectorAll("[data-company-secretary-key]")];
     const secretaryDepartment = dashboard.querySelector("[data-company-secretary-department]");
     const secretaryName = dashboard.querySelector("[data-company-secretary-name]");
+    const secretaryDialog = dashboard.querySelector("[data-company-secretary-dialog]");
+    const secretaryMini = dashboard.querySelector("[data-company-secretary-open]");
     const selectedStatus = dashboard.querySelector("[data-company-selected-status]");
     const actionBar = dashboard.querySelector("[data-company-detail-actionbar]");
     const actionLabel = dashboard.querySelector("[data-company-detail-action-label]");
@@ -3247,6 +3250,13 @@ function setupCompanyDashboard() {
         if (selectedSecretary && secretaryDepartment && secretaryName) {
             secretaryDepartment.textContent = selectedSecretary.dataset.companySecretaryDepartment;
             secretaryName.textContent = selectedSecretary.dataset.companySecretaryName;
+            const set = (name, text) => { secretaryMini.querySelector(`[data-company-secretary-mini-${name}]`).textContent = text; };
+            secretaryMini.querySelector("img").src = selectedSecretary.querySelector("img").src;
+            set("name", selectedSecretary.dataset.companySecretaryName);
+            const work = dashboard.querySelector(`[data-company-operation-key="${key}"] .company-operation-lead small`);
+            set("work", work ? `담당 비서 · 월간 업무 ${work.classList.contains("is-on") ? "맡김" : "직접"}` : "담당 비서");
+            set("effect", selectedSecretary.querySelector(".company-secretary-effect strong")?.textContent || "");
+            secretaryMini.querySelector("[data-company-secretary-mini-talk]").hidden = !selectedSecretary.querySelector(".company-secretary-talk-choices");
         }
         dashboard.dataset.selectedCompanyKey = key;
         writeStorage(window.sessionStorage, selectionStorageKey, key);
@@ -3306,6 +3316,16 @@ function setupCompanyDashboard() {
     operationButtons.forEach((button) => {
         button.addEventListener("click", () => selectCompanyItem(button.dataset.companyOperationKey));
     });
+    secretaryMini?.addEventListener("click", () => {
+        secretaryDialog.showModal();
+        syncGamePauseState();
+    });
+    secretaryDialog?.querySelector("[data-company-secretary-close]").addEventListener("click", () => secretaryDialog.close());
+    secretaryDialog?.addEventListener("click", (event) => {
+        if (event.target === secretaryDialog) secretaryDialog.close();
+    });
+    secretaryDialog?.addEventListener("close", syncGamePauseState);
+
     function openCompanyDeskModal(tabKey = "issues") {
         const deskModal = document.querySelector("[data-company-desk-modal]");
         if (!deskModal) return false;
@@ -3349,18 +3369,22 @@ function setupCompanyDashboard() {
             if (openCompanyDeskModal(deskTab)) return;
         }
         if (rawTargetKey === "dilemma") {
-            document.querySelector(".company-dilemma-open-btn")?.click();
+            document.querySelector("[data-company-dilemma-open]")?.click();
             return;
         }
+        // 구역을 먼저 열고, 그 안에서 부서와 항목을 찾아간다.
         if (rawTargetKey === "work-queue") {
+            showCompanyTab("records");
             const queue = dashboard.querySelector(".company-records");
-            if (queue?.classList.contains("is-folded")) {
-                queue.querySelector("[data-fold-toggle]")?.click();
-            }
             queue?.scrollIntoView({ block: "nearest", behavior: "smooth" });
             pulseFocusElement(queue);
             return;
         }
+        if (["delegate", "growth", "records"].includes(rawTargetKey)) {
+            showCompanyTab(rawTargetKey);
+            return;
+        }
+        showCompanyTab("run");
         if (rawTargetKey.startsWith("department:")) {
             const deptType = rawTargetKey.slice("department:".length);
             const launchRow = dashboard.querySelector(`[data-department-launch-key="${deptType}"]`);
@@ -3467,9 +3491,12 @@ function setupCompanyDashboard() {
             if (button.hasAttribute("data-company-close-report")) {
                 button.closest("dialog")?.close();
             }
+            if (secretaryDialog?.contains(button)) secretaryDialog.close();
             navigateToCompanyTarget(button.dataset.companyNavTarget, button.textContent || "");
         });
     });
+    // 휴대폰처럼 화면 밖에서 오는 이동 요청.
+    document.addEventListener("company-navigate", (event) => navigateToCompanyTarget(event.detail));
     // 고객사 창의 내용은 나중에 불러오므로 창에서 한꺼번에 받는다.
     document.getElementById("company-client-dialog")?.addEventListener("click", (event) => {
         const button = event.target.closest("[data-company-nav-target]");
@@ -4039,6 +4066,8 @@ function setupCompanyCommandConfirmation() {
     document.querySelectorAll('form[method="post"][action^="/companies"]').forEach((form) => {
         const action = form.getAttribute("action") || "";
         const customMessage = form.dataset.companyConfirm;
+        // 비용이 없고 바로 되돌릴 수 있는 선택은 되묻지 않는다.
+        if (action === "/companies/departments/autonomous") return;
         if (!customMessage && !importantActions.some((prefix) => action.startsWith(prefix))) {
             return;
         }
@@ -4117,11 +4146,7 @@ function setupCompanySoftForms() {
             const data = await res.json();
             const path = new URL(form.action, window.location.origin).pathname;
             if (data.ok) {
-                if (path === "/companies/departments/autonomous" && submitter) {
-                    const turnedOn = String(data.message || "").includes("활성화");
-                    submitter.classList.toggle("is-on", turnedOn);
-                    submitter.textContent = turnedOn ? "자율 운영 ON" : "자율 운영 OFF";
-                } else if (submitter && buttons.length > 1) {
+                if (submitter && buttons.length > 1) {
                     buttons.forEach((b) => b.classList.toggle("active", b === submitter));
                 } else if (/^\/companies\/news\/\d+\/read$/.test(path)) {
                     const row = form.closest("article, li, .company-news-item, tr");
@@ -4262,6 +4287,9 @@ if (document.body.classList.contains("view-company")) {
     // 비서 전략 대화 완료 인라인 반응 배너 포커스 & 사운드
     const secReplyBanner = document.querySelector("[data-company-secretary-reply-banner]");
     if (secReplyBanner) {
+        const dialog = secReplyBanner.closest("dialog");
+        dialog.showModal();
+        syncGamePauseState();
         window.requestAnimationFrame(() => {
             secReplyBanner.scrollIntoView({ block: "nearest", behavior: "smooth" });
             pulseFocusElement(secReplyBanner);
@@ -6103,23 +6131,9 @@ if (document.body.classList.contains("view-company")) {
             return;
         }
         if (document.querySelector(".company-workspace")) {
-            if (target.startsWith("desk:")) {
-                const deskTab = target.slice(5);
-                const deskBtn = document.querySelector(`[data-company-desk-open="${deskTab}"]`)
-                    || document.querySelector("[data-company-desk-open]");
-                if (deskBtn) {
-                    closePhone();
-                    deskBtn.click();
-                    return;
-                }
-            }
-            const existingBtn = document.querySelector(`.company-workspace [data-company-nav-target="${target}"]`)
-                || document.querySelector(`.company-workspace [data-company-operation-key="${target}"]`);
-            if (existingBtn) {
-                closePhone();
-                existingBtn.click();
-                return;
-            }
+            closePhone();
+            document.dispatchEvent(new CustomEvent("company-navigate", { detail: target }));
+            return;
         }
         try { window.sessionStorage.setItem("buildingStory.pendingCompanyNavTarget", target); } catch {}
         moveToView("/main?view=company");
@@ -6310,11 +6324,11 @@ if (document.body.classList.contains("view-company")) {
             else if (seg.startsWith("hold:")) seg.slice(5).split(",").filter(Boolean).forEach((k) => autoHoldSet.add(k));
         });
         const autoNote = autoReadySet.has(deptNav)
-            ? " 자율 운영이 켜져 있어 매월 1일 정산 시 월간 고유업무를 자동 집행할 예정입니다."
+            ? " 맡겨 주신 월간 업무는 다음 1일에 제가 진행할 예정입니다."
             : (autoQueuedSet.has(deptNav)
-                ? " 자율 운영이 켜져 있지만 전사 월 2건 한도 우선순위에 따라 이번 정산은 대기할 수 있으니, 먼저 필요하시면 결재 데스크에서 수동 실행해 주세요."
+                ? " 월간 업무를 맡겨 주셨지만 회사 전체 월 2건까지라 이번에는 쉴 수 있습니다. 급하시면 [부서 업무 직접 하기]에서 실행해 주세요."
                 : (autoHoldSet.has(deptNav)
-                    ? " 자율 운영이 켜져 있지만 안전 현금선 미달로 이번 정산 자동 집행이 보류될 수 있으니, 급하시면 결재 데스크에서 수동 실행해 주세요."
+                    ? " 월간 업무를 맡겨 주셨지만 남겨 둘 현금이 부족해 이번에는 쉴 수 있습니다. 급하시면 [부서 업무 직접 하기]에서 실행해 주세요."
                     : ""));
         const extraTalkAction = talkReady ? [{ label: "공식 전략 대화 →", kind: "companyNav", value: deptNav }] : [];
         const talkNote = autoNote + (talkReady ? " 이번 달 공식 전략 대화도 열려 있어요!" : "") + diagNote;

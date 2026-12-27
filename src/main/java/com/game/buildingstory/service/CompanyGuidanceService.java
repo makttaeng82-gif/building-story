@@ -16,7 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** "지금 할 일"과 이용자 흐름을 실제 정산 계산으로 만든다. */
+/** "대표가 결정할 일"과 이용자 흐름을 실제 정산 계산으로 만든다. */
 @Service
 public class CompanyGuidanceService {
     private final CompanyInfrastructureService infrastructureService;

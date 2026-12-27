@@ -1,3 +1,5 @@
+import { showCompanyTab } from "./company-tabs.js?v=1";
+
 const FX_PREF_KEY = "buildingStory.pref.settlementFx";
 
 function isFxEnabled() {
@@ -72,6 +74,7 @@ export async function setupCompanyPromotion({ hasBlockingOverlay, syncGamePauseS
             }
             const bar = document.querySelector("[data-company-settlement]");
             if (bar) {
+                showCompanyTab("records");
                 bar.open = true;
                 bar.scrollIntoView({
                     behavior: prefersReducedMotion() ? "auto" : "smooth",

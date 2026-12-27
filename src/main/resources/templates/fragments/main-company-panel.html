@@ -237,127 +237,134 @@
             <button class="company-foundation-submit" type="submit">유상증자 및 재가동</button>
         </form>
     </section>
-    <section class="company-summary-band" aria-label="법인 요약">
-        <img class="company-hq-photo" th:src="${companyHeadquarters.imagePath}" alt="">
-        <header class="company-identity">
+    <section class="company-band" aria-label="법인 요약">
+        <img class="company-band-photo" th:src="${companyHeadquarters.imagePath}" alt="">
+        <header class="company-band-name">
             <div class="company-name-row">
                 <h2 th:text="${companyDashboard.identity.companyName}">회사명</h2>
                 <span class="company-stage" th:text="${companyDashboard.identity.stage}">설립기업</span>
             </div>
-            <p>
-                <span th:text="'서비스 ' + ${companyDashboard.identity.industry}">서비스 이름</span>
-                <i aria-hidden="true"></i>
-                <span th:text="${companyDashboard.identity.foundedText}">설립기간</span>
-                <i aria-hidden="true"></i>
-                <span th:text="'본사 ' + ${companyDashboard.identity.headquarters}">본사</span>
-            </p>
-            <a class="company-hq-link" href="/main?view=headquarters" th:if="${companyGlobalExpansion != null}"
+            <a class="company-band-link" href="/main?view=headquarters" th:if="${companyGlobalExpansion != null}"
                th:text="${companyHeadquarters.displayName} + ' · 해외 ' + ${companyGlobalExpansion.openedCount} + '/' + ${companyGlobalExpansion.maxCount} + ' 관리'">사옥 관리</a>
         </header>
-        <dl class="company-summary-metrics">
-            <div th:each="metric : ${companyDashboard.summaryMetrics}"
-                 th:classappend="${#strings.listSplit('전체인력,AI 벤치마크,기술부채', ',').contains(metric.label)} ? 'is-minor'">
+        <dl class="company-band-metrics">
+            <div th:each="metric : ${companyDashboard.summaryMetrics}" th:title="${metric.note}">
                 <dt th:text="${metric.label}">지표</dt>
-                <dd th:classappend="${metric.tone}" th:attr="data-company-metric-label=${metric.label}" th:text="${metric.value}" th:title="${metric.value}">값</dd>
-                <small th:classappend="${metric.tone}" th:text="${metric.note}" th:title="${metric.note}">설명</small>
+                <dd th:classappend="${metric.tone}" th:attr="data-company-metric-label=${metric.label}" th:text="${metric.value}">값</dd>
             </div>
         </dl>
     </section>
 
-    <button type="button" class="company-fold-all" data-fold-all hidden>모두 접기</button>
+    <nav class="company-tabs" role="tablist" aria-label="기업 화면 구역" data-company-tabs>
+        <button type="button" role="tab" id="companyTabRun" data-company-tab="run" aria-controls="companyPanelRun" aria-selected="true">운영</button>
+        <button type="button" role="tab" id="companyTabDelegate" data-company-tab="delegate" aria-controls="companyPanelDelegate" aria-selected="false">비서에게 맡기기<span th:if="${companyDelegation != null and companyDelegation.delegatedCount > 0}" th:text="${companyDelegation.delegatedCount + '부서'}">0부서</span></button>
+        <button type="button" role="tab" id="companyTabGrowth" data-company-tab="growth" aria-controls="companyPanelGrowth" aria-selected="false">성장 · 경쟁<span th:if="${companyRivalRace != null}" th:text="${companyRivalRace.shareRank + '위'}">1위</span></button>
+        <button type="button" role="tab" id="companyTabRecords" data-company-tab="records" aria-controls="companyPanelRecords" aria-selected="false">기록<span data-cs-tab-new hidden>새 정산</span></button>
+    </nav>
+    <p class="company-urgent-line" data-company-urgent-line hidden th:if="${companyDecisions != null and companyDecisions.urgentCount > 0}">
+        <b th:text="'긴급 ' + ${companyDecisions.urgentCount}">긴급 1</b><span th:text="${companyDecisions.items[0].title + (companyDecisions.urgentCount > 1 ? ' 외 ' + (companyDecisions.urgentCount - 1) + '건' : '')}">가장 급한 일</span>
+        <button type="button" data-company-tab-go="run">운영에서 보기</button>
+    </p>
 
-    <th:block th:replace="~{fragments/company-guidance :: card}"></th:block>
-
-    <section class="company-dilemma-banner"
-             th:if="${companyDilemma != null}"
-             th:with="dilemma=${companyDilemma}">
-        <div class="company-dilemma-banner-copy">
-            <span class="company-dilemma-chip" th:text="'CEO 결재 · ' + ${dilemma.category}">CEO 결재</span>
-            <strong th:text="${dilemma.title}">경영 딜레마 안건</strong>
-            <small th:text="${dilemma.deadlineText}">기한</small>
-        </div>
-        <button type="button" class="company-dilemma-open-btn" data-company-dilemma-open>결재 안건 열기</button>
-    </section>
-
-    <th:block th:replace="~{fragments/company-rival :: race}"></th:block>
-
-    <section class="company-desk-quickbar" th:if="${companyDeskCounts != null}">
-        <div class="company-desk-quickbar-title">
-            <strong>오늘의 결재 데스크</strong>
-        </div>
-        <div class="company-desk-quickbar-actions">
-            <button type="button" class="company-desk-pill"
-                    th:classappend="${companyDeskCounts.issues > 0} ? ' has-pending' : ''"
-                    data-company-desk-open="issues">
-                <span>실시간 시장 이슈</span>
-                <b th:text="${companyDeskCounts.issues}">0</b>
-            </button>
-            <button type="button" class="company-desk-pill"
-                    th:classappend="${companyDeskCounts.conflict > 0} ? ' has-pending' : ''"
-                    data-company-desk-open="conflict">
-                <span>부서 의견 충돌</span>
-                <b th:text="${companyDeskCounts.conflict}">0</b>
-            </button>
-            <button type="button" class="company-desk-pill"
-                    th:classappend="${companyDeskCounts.actions > 0} ? ' has-pending' : ''"
-                    data-company-desk-open="actions">
-                <span>부서 고유업무</span>
-                <b th:text="${companyDeskCounts.actionDepts + '부서 · 후보 ' + companyDeskCounts.actions}">0</b>
-            </button>
-        </div>
-    </section>
-
-    <section class="company-growth-progress" data-fold="growth" data-fold-name="성장단계" th:if="${companyGrowthProgress != null}" aria-label="기업 성장단계">
-        <header>
-            <strong th:text="${companyGrowthProgress.currentStage} + ' → ' + ${companyGrowthProgress.nextStage}">다음 성장단계</strong>
-            <small th:text="${companyGrowthProgress.maximumStage ? companyGrowthProgress.basisText : companyGrowthProgress.basisText + ' · 조건 충족 ' + companyGrowthProgress.qualifiedQuarters + ' / 2'}">충족 분기</small>
-            <small class="company-fold-note" th:unless="${companyGrowthProgress.maximumStage}" th:text="'월 반복매출 ' + ${companyGrowthProgress.recurringRevenuePercent} + '% · 유료 이용자 ' + ${companyGrowthProgress.paidUsersPercent} + '%'">조건 진행률</small>
-            <button type="button" class="company-fold-btn" data-fold-toggle aria-expanded="true">접기 ▴</button>
-        </header>
-        <div th:unless="${companyGrowthProgress.maximumStage}">
-            <span>승급 조건 1 · 월 반복매출</span>
-            <b th:text="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}"
-               th:title="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}">반복매출</b>
-            <i><em th:style="'width:' + ${companyGrowthProgress.recurringRevenuePercent} + '%'"></em></i>
-            <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingRecurringRevenue}">남은 매출</small>
-            <button type="button" class="company-inline-nav-btn" data-company-nav-target="core-product:market">제품·매출 확인</button>
-        </div>
-        <div th:unless="${companyGrowthProgress.maximumStage}">
-            <span>승급 조건 2 · 유료 이용자</span>
-            <b th:text="${companyGrowthProgress.paidUsers} + ' / ' + ${companyGrowthProgress.requiredPaidUsers}"
-               th:title="${companyGrowthProgress.paidUsers} + ' / ' + ${companyGrowthProgress.requiredPaidUsers}">유료 이용자</b>
-            <i><em th:style="'width:' + ${companyGrowthProgress.paidUsersPercent} + '%'"></em></i>
-            <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingPaidUsers}">남은 이용자</small>
-            <button type="button" class="company-inline-nav-btn" th:attr="data-company-nav-target=${companyGrowthProgress.usersActionTarget}" th:text="${companyGrowthProgress.usersActionLabel}">영업·마케팅 확인</button>
-        </div>
-        <div class="company-growth-unlock">
-            <span th:text="${companyGrowthProgress.maximumStage ? '최종 단계 혜택' : companyGrowthProgress.nextStage + ' 승급 시 해금 혜택'}">승급 시 해금 혜택</span>
-            <p th:text="${companyGrowthProgress.unlockText}" th:title="${companyGrowthProgress.unlockText}">다음 단계 개방 기능</p>
-        </div>
-    </section>
-
-    <section class="company-secretary-strip" data-fold="secretary" data-fold-name="임원 비서 기여도"
-             th:if="${companySecretaryOverview != null && !companySecretaryOverview.items.isEmpty()}"
-             th:with="secOverview=${companySecretaryOverview}"
-             th:classappend="${secOverview.unpaidCount > 0} ? ' has-unpaid'">
-        <div class="company-sec-strip-head">
-            <strong th:if="${secOverview.unpaidCount == 0}">임원 비서 실시간 기여도</strong>
-            <strong th:if="${secOverview.unpaidCount > 0}" class="is-danger"
-                    th:text="'비서 급여 체불 (' + ${secOverview.unpaidCount} + '명) · 해당 비서 효과 중단, 역할별 불이익 적용'">비서 급여 체불 경고</strong>
-            <span class="company-sec-residence-pill" th:if="${secOverview.chiefResidenceActive && secOverview.chiefResidenceBonusPercent > 0}">
-                서울 사택 특전 적용 중 (총괄 효율 +5%)
-            </span>
-            <button type="button" class="company-fold-btn" data-fold-toggle aria-expanded="true">접기 ▴</button>
-        </div>
-        <div class="company-sec-contrib-grid">
-            <span class="company-sec-chip" th:each="item : ${secOverview.items}" th:classappend="${item.unpaid} ? ' is-unpaid'">
-                <b th:text="${item.role} + ' · ' + ${@secretaryDisplay.profile(player, item.key).name()} + ' Lv.' + ${item.level}">역할</b>
-                <em th:text="${item.effectText}">효과</em>
-            </span>
-        </div>
-    </section>
+    <div class="company-tab-panel" id="companyPanelRun" role="tabpanel" aria-labelledby="companyTabRun" data-company-tab-panel="run">
+    <th:block th:replace="~{fragments/company-guidance :: decisions}"></th:block>
 
     <section class="company-workspace">
+        <article class="company-panel company-operations-panel">
+            <header class="company-panel-head operations-head">
+                <div>
+                    <h2>조직 및 사업 현황</h2>
+                </div>
+                <dl>
+                    <div><dt>진행 업무</dt><dd th:text="${companyActiveMajorWorkCount} + ' / ' + ${companyMajorWorkSlotLimit} + '건'">0 / 1건</dd></div>
+                    <div><dt>가장 바쁜 부서</dt><dd th:classappend="${companyOverallUtilizationTone}" th:text="${companyOverallUtilizationText}">업무량</dd></div>
+                </dl>
+                <button type="button" class="company-work-open" data-company-desk-open="actions" th:if="${companyDeskCounts.actionDepts > 0}"
+                        th:text="'부서 업무 직접 하기 · ' + ${companyDeskCounts.actionDepts} + '부서 가능'">부서 업무 직접 하기</button>
+            </header>
+
+            <section class="company-operation-group">
+                <header>
+                    <strong>부서</strong>
+                    <span>슬롯</span>
+                    <span>상태</span>
+                    <span>팀장 / 월간 업무</span>
+                    <span>인력</span>
+                    <span>주요 성과</span>
+                    <span>업무량</span>
+                </header>
+                <button class="company-operation-row company-executive-row" type="button"
+                        th:if="${companyExecutiveOffice != null}"
+                        th:with="item=${companyExecutiveOffice.operation}"
+                        th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
+                        th:attr="data-company-operation-key=${item.key},data-company-operation-status=${item.status},data-company-operation-tone=${item.tone},aria-pressed=${item.key == companyDashboard.selectedKey}">
+                    <span class="company-operation-name"><strong th:text="${item.name}">대표실·총괄</strong><small th:text="${item.description}">전사 업무 지시</small></span>
+                    <span>-</span>
+                    <span class="company-operation-status" th:classappend="${item.tone}"><i aria-hidden="true"></i><b th:text="${item.status}">상태</b></span>
+                    <span th:text="${item.leader}">플레이어 / 총괄비서</span>
+                    <span th:text="${item.workforce}">총괄 비서 1명</span>
+                    <span class="company-operation-result" th:text="${item.result}">전체 처리능력</span>
+                    <span class="company-progress"><i><b th:style="'width:min(' + ${item.progressPercent} + '%, 100%)'"></b></i><em th:text="${item.progressPercent} + '%'">0%</em></span>
+                </button>
+                <button class="company-operation-row" type="button" th:each="item : ${companyDashboard.departments}"
+                        th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
+                        th:attr="data-company-operation-key=${item.key},data-company-operation-status=${item.status},data-company-operation-tone=${item.tone},aria-pressed=${item.key == companyDashboard.selectedKey}">
+                    <span class="company-operation-name"><strong th:text="${item.name}">부서</strong><small th:text="${item.description}">역할</small></span>
+                    <span class="company-operation-slots" th:text="${companyDepartmentSlots[item.key] ?: '-'}">0/1</span>
+                    <span class="company-operation-status" th:classappend="${item.tone}"><i aria-hidden="true"></i><b th:text="${item.status}">상태</b></span>
+                    <span class="company-operation-lead" th:with="work=${companyDelegation == null ? null : companyDelegation.rows[item.key]}"><b th:text="${item.leader}">팀장</b><small th:if="${work != null}" th:classappend="${work.delegated} ? 'is-on'" th:text="${'월간 업무 ' + (!work.delegated ? '직접' : work.worker.isEmpty() ? '부서' : work.worker)}">월간 업무 직접</small></span>
+                    <span th:text="${item.workforce}">인력</span>
+                    <span class="company-operation-result" th:text="${item.result}">성과</span>
+                    <span class="company-progress"><i><b th:style="'width:min(' + ${item.progressPercent} + '%, 100%)'" style="width: 0"></b></i><em th:text="${item.progressPercent} + '%'">0%</em></span>
+                </button>
+                <div class="company-operation-row company-department-locked"
+                     th:each="opportunity : ${companyDepartmentOpportunities}"
+                     th:attr="data-department-launch-key=${opportunity.type.name()}">
+                    <span class="company-operation-name">
+                        <strong th:text="${opportunity.type.displayName}">지원 부서</strong>
+                        <small th:text="${opportunity.requirement}">출범 조건</small>
+                    </span>
+                    <span>-</span>
+                    <span class="company-operation-status warn"><i aria-hidden="true"></i><b th:text="${opportunity.status}">잠김</b></span>
+                    <span>출범 전</span>
+                    <span>출범 시 일반 5명</span>
+                    <form method="post" action="/companies/departments"
+                          data-company-period="즉시 출범"
+                          data-company-cost="즉시 비용 없음"
+                          data-company-monthly-cost="일반인력 5명 배치"
+                          th:attr="data-company-departments=${opportunity.type.displayName},
+                              data-company-risk=${opportunity.type.displayName + '을 출범하고 일반인력 5명을 배치합니다.'},
+                              data-company-confirm=${opportunity.type.displayName + '을 출범합니다.'}">
+                        <input type="hidden" name="departmentType" th:value="${opportunity.type.name()}">
+                        <button type="submit" th:disabled="${!opportunity.available}">부서 출범</button>
+                    </form>
+                    <span class="company-progress"><i><b th:style="'width:min(' + ${opportunity.progressPercent} + '%, 100%)'"></b></i><em th:text="${opportunity.progressPercent} + '%'">0%</em></span>
+                </div>
+            </section>
+
+            <section class="company-operation-group business-group">
+                <header>
+                    <strong>사업·설비</strong>
+                    <span>상태</span>
+                    <span>담당</span>
+                    <span>투입 인력</span>
+                    <span>주요 성과</span>
+                    <span>진행도</span>
+                </header>
+                <button class="company-operation-row" type="button" th:each="item : ${companyDashboard.businesses}"
+                        th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
+                        th:attr="data-company-operation-key=${item.key},data-company-operation-status=${item.status},data-company-operation-tone=${item.tone},aria-pressed=${item.key == companyDashboard.selectedKey}">
+                    <span class="company-operation-name"><strong th:text="${item.name}">사업</strong><small th:text="${item.description}">설명</small></span>
+                    <span class="company-operation-status" th:classappend="${item.tone}"><i aria-hidden="true"></i><b th:text="${item.status}">상태</b></span>
+                    <span th:text="${item.leader}"
+                          title="담당 부서와 연동된 비서가 사업 효과를 보조합니다.">담당</span>
+                    <span th:text="${item.workforce}">인력</span>
+                    <span class="company-operation-result" th:text="${item.result}">성과</span>
+                    <span class="company-progress"><i><b th:style="'width:min(' + ${item.progressPercent} + '%, 100%)'" style="width: 0"></b></i><em th:text="${item.progressPercent} + '%'">0%</em></span>
+                </button>
+            </section>
+        </article>
+
         <article class="company-panel company-detail-panel">
             <header class="company-panel-head">
                 <div>
@@ -365,6 +372,11 @@
                 </div>
                 <span class="company-preview-status" data-company-selected-status>준비 중</span>
             </header>
+            <button type="button" class="company-sec-mini" data-company-secretary-open aria-haspopup="dialog">
+                <img src="data:," alt="" data-company-secretary-face>
+                <span><strong data-company-secretary-mini-name>담당 비서</strong><small data-company-secretary-mini-work></small><small data-company-secretary-mini-effect></small></span>
+                <em data-company-secretary-mini-talk hidden>대화할 수 있음</em>
+            </button>
 
             <section class="company-detail-view company-executive-detail"
                      th:if="${companyExecutiveOffice != null}"
@@ -391,29 +403,9 @@
                         <div class="company-board-digest-list">
                             <div class="company-board-digest-row" th:each="r : ${bd.reports}">
                                 <strong th:text="${r.deptName}">부서</strong>
-                                <span class="company-auto-pill" th:if="${r.autonomous}">자율</span>
+                                <span class="company-auto-pill" th:if="${r.autonomous}">맡김</span>
                                 <p th:text="${r.line}">보고</p>
                             </div>
-                        </div>
-                        <p class="company-board-auto-log" th:if="${!#strings.isEmpty(bd.autonomousLog)}"
-                           th:text="${'최근 자율 집행: ' + bd.autonomousLog}">자율 집행 로그</p>
-                        <div class="company-board-mediation" th:if="${bd.mediation != null}">
-                            <div class="company-board-mediation-head">
-                                <span>부서 간 의견 충돌 · CEO 중재 (월 1회)</span>
-                                <strong th:text="${bd.mediation.title}">충돌 제목</strong>
-                            </div>
-                            <p th:text="${bd.mediation.summary}">충돌 요약</p>
-                            <div class="company-board-mediation-actions" th:if="${bd.mediation.available}">
-                                <form method="post" action="/companies/board-digest/mediate" th:each="ch : ${bd.mediation.choices}">
-                                    <input type="hidden" name="conflictKey" th:value="${bd.mediation.conflictKey}">
-                                    <input type="hidden" name="choiceKey" th:value="${ch.key}">
-                                    <button type="submit" th:disabled="${playerCompany.operationsSuspended}">
-                                        <b th:text="${ch.label}">선택</b>
-                                        <small th:text="${ch.effectHint}">효과</small>
-                                    </button>
-                                </form>
-                            </div>
-                            <small class="company-control-note" th:unless="${bd.mediation.available}">이번 달 부서 간 의견 충돌 중재를 완료했습니다. 다음 달 새 안건이 올라옵니다.</small>
                         </div>
                     </section>
                     <section class="company-executive-company-profile" th:with="profile=${companyExecutiveOffice.companyProfile}">
@@ -436,34 +428,6 @@
                             <div><dt>공모가</dt><dd th:text="${profile.offerPrice}">-</dd></div>
                         </dl>
                         <a th:if="${profile.listed}" href="/main?view=stocks&amp;stockKey=player-company">주식시장에서 상세 보기</a>
-                    </section>
-                    <section class="company-market-pulse"
-                             th:if="${companyExternalEventResponses != null and !companyExternalEventResponses.isEmpty()}">
-                        <header>
-                            <div><strong>실시간 시장 이슈 · 긴급 대응</strong></div>
-                            <small>활성 이슈당 1회 전략 대응</small>
-                        </header>
-                        <div class="company-market-pulse-list">
-                            <form method="post"
-                                  th:each="ev : ${companyExternalEventResponses}"
-                                  th:action="@{'/companies/external-events/' + ${ev.eventId} + '/respond'}"
-                                  class="company-market-pulse-card"
-                                  th:attr="data-company-confirm=${ev.actionTitle} + ' · ' + ${ev.effectSummary},data-company-cost=${ev.costText}"
-                                  data-company-period="즉시 반영 (이슈당 1회)"
-                                  data-company-monthly-cost="월 고정비 변동 없음"
-                                  data-company-departments="대표실 · 전사 대응">
-                                <div class="company-market-pulse-head">
-                                    <span class="company-market-pulse-tag" th:text="${ev.categoryLabel}">시장</span>
-                                    <small th:text="${ev.remainingText}">2개월 지속</small>
-                                </div>
-                                <strong th:text="${ev.eventTitle}">시장 이슈 제목</strong>
-                                <p th:text="${ev.actionTitle} + ' · ' + ${ev.costText}">대응안</p>
-                                <small class="company-market-pulse-effect" th:text="${ev.effectSummary}">효과</small>
-                                <button type="submit"
-                                        th:disabled="${!ev.available}"
-                                        th:text="${ev.available ? '긴급 대응 실행' : ev.statusText}">긴급 대응 실행</button>
-                            </form>
-                        </div>
                     </section>
                 </div>
                 <div class="company-exec-tab-group" data-company-detail-section="자금·손익"
@@ -655,7 +619,7 @@
                         <button type="button" th:if="${item.key == 'sales'}" data-company-nav-target="contracts">고객계약 바로가기 →</button>
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="compute">연산 인프라 바로가기 →</button>
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="core-product">서비스 장애대응 바로가기 →</button>
-                        <a class="cg-jump" th:if="${item.key == 'operations' and companyGuidance != null}" href="#companyGuidance">이용자 흐름·지금 할 일 ↑</a>
+                        <a class="cg-jump" th:if="${item.key == 'operations' and companyGuidance != null}" href="#companyGuidance">이용자 흐름 보기 ↑</a>
                     </div>
                     <dl class="company-detail-metrics">
                         <div th:each="metric : ${item.detailMetrics}">
@@ -716,31 +680,9 @@
                             현재 승인 가능한 인원이 없습니다.
                         </p>
                         <p th:text="'1인 채용비 ' + ${workforce.hiringFeePerPerson} + ' · 다음 월 정산 입사 · 첫 달 처리능력 70% · 지난달 퇴사율 ' + ${workforce.lastResignationRate} + ' (' + ${workforce.lastResignations} + '명)'">채용 안내</p>
-                        <div class="company-autonomous-bar"
-                             th:classappend="${workforce.autonomousMode ? ' is-on' : ' is-off'}">
-                            <div>
-                                <div class="company-autonomous-head">
-                                    <strong>부서 자율 운영 위임</strong>
-                                    <span class="company-auto-status-pill"
-                                          th:classappend="${workforce.autonomousMode ? ' is-on' : ' is-off'}"
-                                          th:text="${workforce.autonomousMode ? '● ON · 자동 집행 중' : '○ OFF · 직접 지시'}">○ OFF</span>
-                                </div>
-                                <small th:text="${workforce.autonomousMode ? '[적용 범위] 매월 1일 안전 현금선(총지출·필수비·100억 중 최댓값 × 3) 초과 시 이 부서의 월간 고유업무만 자동 집행합니다(전사 월 최대 2건 · 채용·클라우드·공사·계약 제외)' : '직접 지시 모드 · 켜면 매월 1일 안전 현금선 초과 시 이 부서의 월간 고유업무만 전역 긴급도 순으로 자동 집행합니다(전사 월 최대 2건 · 채용·클라우드·공사·계약 제외)'}">자율 운영 안내</small>
-                            </div>
-                            <form method="post" action="/companies/departments/autonomous"
-                                  data-company-period="매월 정산 시 적용 (전사 월 최대 2건)"
-                                  data-company-cost="즉시 비용 없음"
-                                  data-company-monthly-cost="총지출(필수비·세금·채권 포함) 3개월 안전선 초과 시 자동 집행"
-                                  th:attr="data-company-departments=${item.name},
-                                           data-company-risk=${workforce.autonomousMode ? '자율 운영을 끄고 CEO 직접 지시 모드로 전환합니다.' : '안전 현금선(총지출·필수비·100억 중 최댓값 × 3) 초과 시 전역 긴급도 순으로 전사 월 최대 2건 자동 집행합니다(우선순위가 낮으면 대기).'},
-                                           data-company-confirm=${workforce.autonomousMode ? item.name + '의 자율 운영을 끄시겠습니까(OFF)? 다음 달부터 자동 집행이 중단됩니다.' : item.name + '에 자율 운영을 위임하시겠습니까(ON)? 총지출 3개월 안전 현금선 초과 시 전역 긴급도 순으로 전사 월 최대 2건 자동 집행합니다.'}">
-                                <input type="hidden" name="departmentType" th:value="${workforce.departmentType}">
-                                <button type="submit"
-                                        class="company-auto-toggle-btn"
-                                        th:classappend="${workforce.autonomousMode ? ' is-on' : ' is-off'}"
-                                        th:disabled="${playerCompany.operationsSuspended}"
-                                        th:text="${workforce.autonomousMode ? '자율 운영 끄기 (OFF)' : '자율 운영 켜기 (ON)'}">자율 운영 켜기</button>
-                            </form>
+                        <div class="company-delegate-link" th:with="work=${companyDelegation.rows[item.key]}">
+                            <span th:text="${work.delegated ? '월간 업무는 ' + (work.worker.isEmpty() ? '부서가' : work.worker + ' 비서가') + ' 대신 합니다' : '월간 업무는 대표가 직접 합니다'}">월간 업무</span>
+                            <button type="button" data-company-nav-target="delegate">맡기기 설정 →</button>
                         </div>
                         <div class="company-leader-directive" th:if="${workforce.hasTeamLeader}">
                             <div class="company-leader-directive-head">
@@ -1331,7 +1273,7 @@
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="compute">연산 인프라 바로가기 →</button>
                         <button type="button" th:if="${item.key == 'operations'}" data-company-nav-target="core-product">서비스 장애대응 바로가기 →</button>
                     </div>
-                    <a class="cg-jump" th:if="${(item.key == 'core-product' or item.key == 'compute') and companyGuidance != null}" href="#companyGuidance">이용자 흐름·지금 할 일 ↑</a>
+                    <a class="cg-jump" th:if="${(item.key == 'core-product' or item.key == 'compute') and companyGuidance != null}" href="#companyGuidance">이용자 흐름 보기 ↑</a>
                     <dl class="company-detail-metrics">
                         <div th:each="metric : ${item.detailMetrics}">
                             <dt th:text="${metric.label}">지표</dt>
@@ -1763,116 +1705,153 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
             </div>
         </article>
 
-        <article class="company-panel company-operations-panel">
-            <header class="company-panel-head operations-head">
-                <div>
-                    <h2>조직 및 사업 현황</h2>
-                </div>
-                <dl>
-                    <div><dt>진행 업무</dt><dd th:text="${companyActiveMajorWorkCount} + ' / ' + ${companyMajorWorkSlotLimit} + '건'">0 / 1건</dd></div>
-                    <div><dt>조직 가동률</dt><dd th:classappend="${companyOverallUtilizationTone}" th:text="${companyOverallUtilizationText}">업무량</dd></div>
-                </dl>
-            </header>
 
-            <section class="company-operation-group">
-                <header>
-                    <strong>부서</strong>
-                    <span>슬롯</span>
-                    <span>상태</span>
-                    <span>팀장 / 비서</span>
-                    <span>인력</span>
-                    <span>주요 성과</span>
-                    <span>가동률</span>
-                </header>
-                <button class="company-operation-row company-executive-row" type="button"
-                        th:if="${companyExecutiveOffice != null}"
-                        th:with="item=${companyExecutiveOffice.operation}"
-                        th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
-                        th:attr="data-company-operation-key=${item.key},data-company-operation-status=${item.status},data-company-operation-tone=${item.tone},aria-pressed=${item.key == companyDashboard.selectedKey}">
-                    <span class="company-operation-name"><strong th:text="${item.name}">대표실·총괄</strong><small th:text="${item.description}">전사 업무 지시</small></span>
-                    <span>-</span>
-                    <span class="company-operation-status" th:classappend="${item.tone}"><i aria-hidden="true"></i><b th:text="${item.status}">상태</b></span>
-                    <span th:text="${item.leader}">플레이어 / 총괄비서</span>
-                    <span th:text="${item.workforce}">총괄 비서 1명</span>
-                    <span class="company-operation-result" th:text="${item.result}">전체 처리능력</span>
-                    <span class="company-progress"><i><b th:style="'width:min(' + ${item.progressPercent} + '%, 100%)'"></b></i><em th:text="${item.progressPercent} + '%'">0%</em></span>
-                </button>
-                <button class="company-operation-row" type="button" th:each="item : ${companyDashboard.departments}"
-                        th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
-                        th:attr="data-company-operation-key=${item.key},data-company-operation-status=${item.status},data-company-operation-tone=${item.tone},aria-pressed=${item.key == companyDashboard.selectedKey}">
-                    <span class="company-operation-name"><strong th:text="${item.name}">부서</strong><small th:text="${item.description}">역할</small></span>
-                    <span class="company-operation-slots" th:text="${companyDepartmentSlots[item.key] ?: '-'}">0/1</span>
-                    <span class="company-operation-status" th:classappend="${item.tone}"><i aria-hidden="true"></i><b th:text="${item.status}">상태</b></span>
-                    <span th:text="${item.leader}"
-                          title="팀장은 5등급 핵심인재를 임명하며, 비서는 부서별 역할 효과를 제공합니다.">담당</span>
-                    <span th:text="${item.workforce}">인력</span>
-                    <span class="company-operation-result" th:text="${item.result}">성과</span>
-                    <span class="company-progress"><i><b th:style="'width:min(' + ${item.progressPercent} + '%, 100%)'" style="width: 0"></b></i><em th:text="${item.progressPercent} + '%'">0%</em></span>
-                </button>
-                <div class="company-operation-row company-department-locked"
-                     th:each="opportunity : ${companyDepartmentOpportunities}"
-                     th:attr="data-department-launch-key=${opportunity.type.name()}">
-                    <span class="company-operation-name">
-                        <strong th:text="${opportunity.type.displayName}">지원 부서</strong>
-                        <small th:text="${opportunity.requirement}">출범 조건</small>
-                    </span>
-                    <span>-</span>
-                    <span class="company-operation-status warn"><i aria-hidden="true"></i><b th:text="${opportunity.status}">잠김</b></span>
-                    <span>담당 비서 대기</span>
-                    <span>출범 시 일반 5명</span>
-                    <form method="post" action="/companies/departments"
-                          data-company-period="즉시 출범"
-                          data-company-cost="즉시 비용 없음"
-                          data-company-monthly-cost="일반인력 5명 배치"
-                          th:attr="data-company-departments=${opportunity.type.displayName},
-                              data-company-risk=${opportunity.type.displayName + '을 출범하고 일반인력 5명을 배치합니다.'},
-                              data-company-confirm=${opportunity.type.displayName + '을 출범합니다.'}">
-                        <input type="hidden" name="departmentType" th:value="${opportunity.type.name()}">
-                        <button type="submit" th:disabled="${!opportunity.available}">부서 출범</button>
+    </section>
+    </div>
+
+    <div class="company-tab-panel" id="companyPanelDelegate" role="tabpanel" aria-labelledby="companyTabDelegate" data-company-tab-panel="delegate" hidden>
+    <th:block th:replace="~{fragments/company-delegation :: page}"></th:block>
+
+    <section class="company-secretary-strip"
+             th:if="${companySecretaryOverview != null && !companySecretaryOverview.items.isEmpty()}"
+             th:with="secOverview=${companySecretaryOverview}"
+             th:classappend="${secOverview.unpaidCount > 0} ? ' has-unpaid'">
+        <div class="company-sec-strip-head">
+            <strong th:if="${secOverview.unpaidCount == 0}">비서가 지금 주는 효과</strong>
+            <strong th:if="${secOverview.unpaidCount > 0}" class="is-danger"
+                    th:text="'비서 급여 체불 (' + ${secOverview.unpaidCount} + '명) · 해당 비서 효과 중단, 역할별 불이익 적용'">비서 급여 체불 경고</strong>
+            <span class="company-sec-residence-pill" th:if="${secOverview.chiefResidenceActive && secOverview.chiefResidenceBonusPercent > 0}">
+                서울 사택 특전 적용 중 (총괄 효율 +5%)
+            </span>
+        </div>
+        <div class="company-sec-contrib-grid">
+            <span class="company-sec-chip" th:each="item : ${secOverview.items}" th:classappend="${item.unpaid} ? ' is-unpaid'">
+                <b th:text="${item.role} + ' · ' + ${@secretaryDisplay.profile(player, item.key).name()} + ' Lv.' + ${item.level}">역할</b>
+                <em th:text="${item.effectText}">효과</em>
+            </span>
+        </div>
+    </section>
+    </div>
+
+    <div class="company-tab-panel" id="companyPanelGrowth" role="tabpanel" aria-labelledby="companyTabGrowth" data-company-tab-panel="growth" hidden>
+    <section class="company-growth-progress" th:if="${companyGrowthProgress != null}" aria-label="기업 성장단계">
+        <header>
+            <strong th:text="${companyGrowthProgress.currentStage} + ' → ' + ${companyGrowthProgress.nextStage}">다음 성장단계</strong>
+            <small th:text="${companyGrowthProgress.maximumStage ? companyGrowthProgress.basisText : companyGrowthProgress.basisText + ' · 조건 충족 ' + companyGrowthProgress.qualifiedQuarters + ' / 2'}">충족 분기</small>
+        </header>
+        <div th:unless="${companyGrowthProgress.maximumStage}">
+            <span>승급 조건 1 · 월 반복매출</span>
+            <b th:text="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}"
+               th:title="${companyGrowthProgress.recurringRevenue} + ' / ' + ${companyGrowthProgress.requiredRecurringRevenue}">반복매출</b>
+            <i><em th:style="'width:' + ${companyGrowthProgress.recurringRevenuePercent} + '%'"></em></i>
+            <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingRecurringRevenue}">남은 매출</small>
+            <button type="button" class="company-inline-nav-btn" data-company-nav-target="core-product:market">제품·매출 확인</button>
+        </div>
+        <div th:unless="${companyGrowthProgress.maximumStage}">
+            <span>승급 조건 2 · 유료 이용자</span>
+            <b th:text="${companyGrowthProgress.paidUsers} + ' / ' + ${companyGrowthProgress.requiredPaidUsers}"
+               th:title="${companyGrowthProgress.paidUsers} + ' / ' + ${companyGrowthProgress.requiredPaidUsers}">유료 이용자</b>
+            <i><em th:style="'width:' + ${companyGrowthProgress.paidUsersPercent} + '%'"></em></i>
+            <small th:text="'다음 단계까지 ' + ${companyGrowthProgress.remainingPaidUsers}">남은 이용자</small>
+            <button type="button" class="company-inline-nav-btn" th:attr="data-company-nav-target=${companyGrowthProgress.usersActionTarget}" th:text="${companyGrowthProgress.usersActionLabel}">영업·마케팅 확인</button>
+        </div>
+        <div class="company-growth-unlock">
+            <span th:text="${companyGrowthProgress.maximumStage ? '최종 단계 혜택' : companyGrowthProgress.nextStage + ' 승급 시 해금 혜택'}">승급 시 해금 혜택</span>
+            <p th:text="${companyGrowthProgress.unlockText}" th:title="${companyGrowthProgress.unlockText}">다음 단계 개방 기능</p>
+        </div>
+    </section>
+
+    <th:block th:replace="~{fragments/company-rival :: race}"></th:block>
+    </div>
+
+    <div class="company-tab-panel" id="companyPanelRecords" role="tabpanel" aria-labelledby="companyTabRecords" data-company-tab-panel="records" hidden>
+    <th:block th:replace="~{fragments/company-settlement :: bar}"></th:block>
+    <th:block th:replace="~{fragments/main-company-reporting :: companyReporting}"></th:block>
+    </div>
+
+    <dialog class="company-secretary-dialog" data-company-secretary-dialog aria-label="담당 비서">
+        <header class="company-panel-head">
+            <div>
+                <span><b data-company-secretary-department>담당 부서</b></span>
+                <h2 data-company-secretary-name>담당 비서</h2>
+            </div>
+            <button type="button" class="company-dilemma-close-btn" data-company-secretary-close aria-label="닫기">×</button>
+        </header>
+
+        <section class="company-secretary-view"
+                 th:if="${companyExecutiveOffice != null}"
+                 th:with="item=${companyExecutiveOffice.operation}, bubbles=${companySecretaryBubblesByKey == null ? null : companySecretaryBubblesByKey[item.key]}, talk=${companySecretaryTalkByKey == null ? null : companySecretaryTalkByKey[item.key]}"
+                 th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
+                 th:attr="data-company-secretary-key=${item.key},
+                          data-company-secretary-department=${item.secretary.role},
+                          data-company-secretary-name=${item.secretary.name}">
+            <div class="company-secretary-profile">
+                <img th:src="${item.secretary.imagePath}" th:alt="${item.secretary.name} + ' 비서 이미지'">
+            </div>
+            <div class="company-secretary-bubble-deck" data-secretary-bubble-deck th:if="${bubbles != null and !bubbles.isEmpty()}">
+                <div class="company-secretary-bubble" th:each="b, stat : ${bubbles}"
+                     th:classappend="${' is-' + b.tone}"
+                     th:hidden="${stat.index != 0}"
+                     data-secretary-bubble-slide>
+                    <div class="company-secretary-bubble-top">
+                        <span class="company-secretary-bubble-badge" th:text="${b.badge}">브리핑</span>
+                        <button type="button" class="company-secretary-bubble-next"
+                                th:if="${bubbles.size() > 1}"
+                                data-secretary-bubble-next
+                                th:text="${(stat.index + 1) + '/' + bubbles.size() + ' 다른 이야기 →'}">다른 이야기 →</button>
+                    </div>
+                    <p th:text="${'“' + b.message + '”'}">비서 제안</p>
+                    <button type="button" class="company-secretary-bubble-act"
+                            th:if="${b.actionLabel != null and b.actionType == 'nav'}"
+                            th:attr="data-company-nav-target=${b.actionTarget}"
+                            th:text="${b.actionLabel + ' →'}">바로 이동</button>
+                    <button type="button" class="company-secretary-bubble-act"
+                            th:if="${b.actionLabel != null and b.actionType == 'dilemma'}"
+                            data-company-dilemma-open
+                            th:text="${b.actionLabel + ' →'}">결재 열기</button>
+                </div>
+            </div>
+            <div class="company-secretary-talk" th:if="${talk != null}">
+                <div class="company-secretary-talk-head">
+                    <span>비서 전략 대화 (2개월 1회)</span>
+                    <b th:text="${talk.trustLabel}">신뢰 50</b>
+                </div>
+                <p th:text="${'“' + talk.question + '”'}">비서 질문</p>
+                <div class="company-secretary-talk-choices" th:if="${talk.canTalk}">
+                    <form method="post" action="/companies/secretary/reply" th:each="ch : ${talk.choices}">
+                        <input type="hidden" name="secretaryKey" th:value="${talk.secretaryKey}">
+                        <input type="hidden" name="choiceKey" th:value="${ch.key}">
+                        <button type="submit" th:disabled="${playerCompany.operationsSuspended}">
+                            <strong th:text="${ch.label}">답변</strong>
+                            <small th:text="${ch.effectHint}">효과</small>
+                        </button>
                     </form>
-                    <span class="company-progress"><i><b th:style="'width:min(' + ${opportunity.progressPercent} + '%, 100%)'"></b></i><em th:text="${opportunity.progressPercent} + '%'">0%</em></span>
                 </div>
-            </section>
-
-            <section class="company-operation-group business-group">
-                <header>
-                    <strong>사업·설비</strong>
-                    <span>상태</span>
-                    <span>담당 / 비서</span>
-                    <span>투입 인력</span>
-                    <span>주요 성과</span>
-                    <span>진행도</span>
-                </header>
-                <button class="company-operation-row" type="button" th:each="item : ${companyDashboard.businesses}"
-                        th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
-                        th:attr="data-company-operation-key=${item.key},data-company-operation-status=${item.status},data-company-operation-tone=${item.tone},aria-pressed=${item.key == companyDashboard.selectedKey}">
-                    <span class="company-operation-name"><strong th:text="${item.name}">사업</strong><small th:text="${item.description}">설명</small></span>
-                    <span class="company-operation-status" th:classappend="${item.tone}"><i aria-hidden="true"></i><b th:text="${item.status}">상태</b></span>
-                    <span th:text="${item.leader}"
-                          title="담당 부서와 연동된 비서가 사업 효과를 보조합니다.">담당</span>
-                    <span th:text="${item.workforce}">인력</span>
-                    <span class="company-operation-result" th:text="${item.result}">성과</span>
-                    <span class="company-progress"><i><b th:style="'width:min(' + ${item.progressPercent} + '%, 100%)'" style="width: 0"></b></i><em th:text="${item.progressPercent} + '%'">0%</em></span>
-                </button>
-            </section>
-        </article>
-
-        <aside class="company-panel company-secretary-panel">
-            <header class="company-panel-head">
-                <div>
-                    <span><b data-company-secretary-department>담당 부서</b></span>
-                    <h2 data-company-secretary-name>담당 비서</h2>
+                <div class="company-secretary-reply-banner"
+                     data-company-secretary-reply-banner
+                     th:if="${companySecretaryReply != null and companySecretaryReply.secretaryKey == talk.secretaryKey}"
+                     th:classappend="${!companySecretaryReply.succeeded} ? ' is-warn' : ''">
+                    <div class="company-secretary-reply-head"
+                         th:text="${companySecretaryReply.succeeded ? '결재 완료 · 전략 대화 반영' : '확인 필요'}">결재 완료</div>
+                    <p th:text="${companySecretaryReply.message}">전략 대화 결과</p>
                 </div>
-                <span class="company-preview-status">역할 연동</span>
-            </header>
+                <small class="company-control-note" th:unless="${talk.canTalk}">최근 전략 대화를 마쳤습니다. 마지막 대화로부터 2개월 뒤 새 질문이 도착합니다.</small>
+            </div>
+            <div class="company-secretary-details">
+                <dl class="company-secretary-stats">
+                    <div><dt>기업 숙련도</dt><dd th:text="${item.secretary.proficiency}">숙련도</dd></div>
+                    <div><dt>현재 배치</dt><dd>대표실·총괄</dd></div>
+                </dl>
+                <div class="company-secretary-effect"><span>전사 역할 효과</span><strong th:text="${item.secretary.effect}">효과</strong></div>
+                <div class="company-secretary-advice"><p th:text="${item.secretary.advice}">조언</p></div>
+            </div>
+        </section>
 
+        <th:block th:each="item : ${companyDashboard.departments}">
             <section class="company-secretary-view"
-                     th:if="${companyExecutiveOffice != null}"
-                     th:with="item=${companyExecutiveOffice.operation}, bubbles=${companySecretaryBubblesByKey == null ? null : companySecretaryBubblesByKey[item.key]}, talk=${companySecretaryTalkByKey == null ? null : companySecretaryTalkByKey[item.key]}"
+                     th:with="bubbles=${companySecretaryBubblesByKey == null ? null : companySecretaryBubblesByKey[item.key]}, talk=${companySecretaryTalkByKey == null ? null : companySecretaryTalkByKey[item.key]}"
                      th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
-                     th:attr="data-company-secretary-key=${item.key},
-                              data-company-secretary-department=${item.secretary.role},
-                              data-company-secretary-name=${item.secretary.name}">
+                     th:attr="data-company-secretary-key=${item.key},data-company-secretary-department=${item.secretary.role},data-company-secretary-name=${item.secretary.name}">
                 <div class="company-secretary-profile">
                     <img th:src="${item.secretary.imagePath}" th:alt="${item.secretary.name} + ' 비서 이미지'">
                 </div>
@@ -1893,10 +1872,6 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                                 th:if="${b.actionLabel != null and b.actionType == 'nav'}"
                                 th:attr="data-company-nav-target=${b.actionTarget}"
                                 th:text="${b.actionLabel + ' →'}">바로 이동</button>
-                        <button type="button" class="company-secretary-bubble-act"
-                                th:if="${b.actionLabel != null and b.actionType == 'dilemma'}"
-                                data-company-dilemma-open
-                                th:text="${b.actionLabel + ' →'}">결재 열기</button>
                     </div>
                 </div>
                 <div class="company-secretary-talk" th:if="${talk != null}">
@@ -1928,117 +1903,51 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                 <div class="company-secretary-details">
                     <dl class="company-secretary-stats">
                         <div><dt>기업 숙련도</dt><dd th:text="${item.secretary.proficiency}">숙련도</dd></div>
-                        <div><dt>현재 배치</dt><dd>대표실·총괄</dd></div>
+                        <div><dt>현재 배치</dt><dd th:text="${item.name}">부서</dd></div>
                     </dl>
-                    <div class="company-secretary-effect"><span>전사 역할 효과</span><strong th:text="${item.secretary.effect}">효과</strong></div>
+                    <div class="company-secretary-effect"><span>역할 효과</span><strong th:text="${item.secretary.effect}">효과</strong></div>
                     <div class="company-secretary-advice"><p th:text="${item.secretary.advice}">조언</p></div>
                 </div>
             </section>
-
-            <th:block th:each="item : ${companyDashboard.departments}">
-                <section class="company-secretary-view"
-                         th:with="bubbles=${companySecretaryBubblesByKey == null ? null : companySecretaryBubblesByKey[item.key]}, talk=${companySecretaryTalkByKey == null ? null : companySecretaryTalkByKey[item.key]}"
-                         th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
-                         th:attr="data-company-secretary-key=${item.key},data-company-secretary-department=${item.secretary.role},data-company-secretary-name=${item.secretary.name}">
-                    <div class="company-secretary-profile">
-                        <img th:src="${item.secretary.imagePath}" th:alt="${item.secretary.name} + ' 비서 이미지'">
-                    </div>
-                    <div class="company-secretary-bubble-deck" data-secretary-bubble-deck th:if="${bubbles != null and !bubbles.isEmpty()}">
-                        <div class="company-secretary-bubble" th:each="b, stat : ${bubbles}"
-                             th:classappend="${' is-' + b.tone}"
-                             th:hidden="${stat.index != 0}"
-                             data-secretary-bubble-slide>
-                            <div class="company-secretary-bubble-top">
-                                <span class="company-secretary-bubble-badge" th:text="${b.badge}">브리핑</span>
-                                <button type="button" class="company-secretary-bubble-next"
-                                        th:if="${bubbles.size() > 1}"
-                                        data-secretary-bubble-next
-                                        th:text="${(stat.index + 1) + '/' + bubbles.size() + ' 다른 이야기 →'}">다른 이야기 →</button>
-                            </div>
-                            <p th:text="${'“' + b.message + '”'}">비서 제안</p>
-                            <button type="button" class="company-secretary-bubble-act"
-                                    th:if="${b.actionLabel != null and b.actionType == 'nav'}"
-                                    th:attr="data-company-nav-target=${b.actionTarget}"
-                                    th:text="${b.actionLabel + ' →'}">바로 이동</button>
+        </th:block>
+        <th:block th:each="item : ${companyDashboard.businesses}">
+            <section class="company-secretary-view"
+                     th:with="bubbles=${companySecretaryBubblesByKey == null ? null : companySecretaryBubblesByKey[item.key]}"
+                     th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
+                     th:attr="data-company-secretary-key=${item.key},data-company-secretary-department=${item.secretary.role},data-company-secretary-name=${item.secretary.name}">
+                <div class="company-secretary-profile">
+                    <img th:src="${item.secretary.imagePath}" th:alt="${item.secretary.name} + ' 비서 이미지'">
+                </div>
+                <div class="company-secretary-bubble-deck" data-secretary-bubble-deck th:if="${bubbles != null and !bubbles.isEmpty()}">
+                    <div class="company-secretary-bubble" th:each="b, stat : ${bubbles}"
+                         th:classappend="${' is-' + b.tone}"
+                         th:hidden="${stat.index != 0}"
+                         data-secretary-bubble-slide>
+                        <div class="company-secretary-bubble-top">
+                            <span class="company-secretary-bubble-badge" th:text="${b.badge}">브리핑</span>
+                            <button type="button" class="company-secretary-bubble-next"
+                                    th:if="${bubbles.size() > 1}"
+                                    data-secretary-bubble-next
+                                    th:text="${(stat.index + 1) + '/' + bubbles.size() + ' 다른 이야기 →'}">다른 이야기 →</button>
                         </div>
+                        <p th:text="${'“' + b.message + '”'}">비서 제안</p>
+                        <button type="button" class="company-secretary-bubble-act"
+                                th:if="${b.actionLabel != null and b.actionType == 'nav'}"
+                                th:attr="data-company-nav-target=${b.actionTarget}"
+                                th:text="${b.actionLabel + ' →'}">바로 이동</button>
                     </div>
-                    <div class="company-secretary-talk" th:if="${talk != null}">
-                        <div class="company-secretary-talk-head">
-                            <span>비서 전략 대화 (2개월 1회)</span>
-                            <b th:text="${talk.trustLabel}">신뢰 50</b>
-                        </div>
-                        <p th:text="${'“' + talk.question + '”'}">비서 질문</p>
-                        <div class="company-secretary-talk-choices" th:if="${talk.canTalk}">
-                            <form method="post" action="/companies/secretary/reply" th:each="ch : ${talk.choices}">
-                                <input type="hidden" name="secretaryKey" th:value="${talk.secretaryKey}">
-                                <input type="hidden" name="choiceKey" th:value="${ch.key}">
-                                <button type="submit" th:disabled="${playerCompany.operationsSuspended}">
-                                    <strong th:text="${ch.label}">답변</strong>
-                                    <small th:text="${ch.effectHint}">효과</small>
-                                </button>
-                            </form>
-                        </div>
-                        <div class="company-secretary-reply-banner"
-                             data-company-secretary-reply-banner
-                             th:if="${companySecretaryReply != null and companySecretaryReply.secretaryKey == talk.secretaryKey}"
-                             th:classappend="${!companySecretaryReply.succeeded} ? ' is-warn' : ''">
-                            <div class="company-secretary-reply-head"
-                                 th:text="${companySecretaryReply.succeeded ? '결재 완료 · 전략 대화 반영' : '확인 필요'}">결재 완료</div>
-                            <p th:text="${companySecretaryReply.message}">전략 대화 결과</p>
-                        </div>
-                        <small class="company-control-note" th:unless="${talk.canTalk}">최근 전략 대화를 마쳤습니다. 마지막 대화로부터 2개월 뒤 새 질문이 도착합니다.</small>
-                    </div>
-                    <div class="company-secretary-details">
-                        <dl class="company-secretary-stats">
-                            <div><dt>기업 숙련도</dt><dd th:text="${item.secretary.proficiency}">숙련도</dd></div>
-                            <div><dt>현재 배치</dt><dd th:text="${item.name}">부서</dd></div>
-                        </dl>
-                        <div class="company-secretary-effect"><span>역할 효과</span><strong th:text="${item.secretary.effect}">효과</strong></div>
-                        <div class="company-secretary-advice"><p th:text="${item.secretary.advice}">조언</p></div>
-                    </div>
-                </section>
-            </th:block>
-            <th:block th:each="item : ${companyDashboard.businesses}">
-                <section class="company-secretary-view"
-                         th:with="bubbles=${companySecretaryBubblesByKey == null ? null : companySecretaryBubblesByKey[item.key]}"
-                         th:classappend="${item.key == companyDashboard.selectedKey} ? ' active'"
-                         th:attr="data-company-secretary-key=${item.key},data-company-secretary-department=${item.secretary.role},data-company-secretary-name=${item.secretary.name}">
-                    <div class="company-secretary-profile">
-                        <img th:src="${item.secretary.imagePath}" th:alt="${item.secretary.name} + ' 비서 이미지'">
-                    </div>
-                    <div class="company-secretary-bubble-deck" data-secretary-bubble-deck th:if="${bubbles != null and !bubbles.isEmpty()}">
-                        <div class="company-secretary-bubble" th:each="b, stat : ${bubbles}"
-                             th:classappend="${' is-' + b.tone}"
-                             th:hidden="${stat.index != 0}"
-                             data-secretary-bubble-slide>
-                            <div class="company-secretary-bubble-top">
-                                <span class="company-secretary-bubble-badge" th:text="${b.badge}">브리핑</span>
-                                <button type="button" class="company-secretary-bubble-next"
-                                        th:if="${bubbles.size() > 1}"
-                                        data-secretary-bubble-next
-                                        th:text="${(stat.index + 1) + '/' + bubbles.size() + ' 다른 이야기 →'}">다른 이야기 →</button>
-                            </div>
-                            <p th:text="${'“' + b.message + '”'}">비서 제안</p>
-                            <button type="button" class="company-secretary-bubble-act"
-                                    th:if="${b.actionLabel != null and b.actionType == 'nav'}"
-                                    th:attr="data-company-nav-target=${b.actionTarget}"
-                                    th:text="${b.actionLabel + ' →'}">바로 이동</button>
-                        </div>
-                    </div>
-                    <div class="company-secretary-details">
-                        <dl class="company-secretary-stats">
-                            <div><dt>기업 숙련도</dt><dd th:text="${item.secretary.proficiency}">숙련도</dd></div>
-                            <div><dt>현재 배치</dt><dd th:text="${item.name}">부서</dd></div>
-                        </dl>
-                        <div class="company-secretary-effect"><span>역할 효과</span><strong th:text="${item.secretary.effect}">효과</strong></div>
-                        <div class="company-secretary-advice"><p th:text="${item.secretary.advice}">조언</p></div>
-                    </div>
-                </section>
-            </th:block>
-        </aside>
-    </section>
-
-    <th:block th:replace="~{fragments/main-company-reporting :: companyReporting}"></th:block>
+                </div>
+                <div class="company-secretary-details">
+                    <dl class="company-secretary-stats">
+                        <div><dt>기업 숙련도</dt><dd th:text="${item.secretary.proficiency}">숙련도</dd></div>
+                        <div><dt>현재 배치</dt><dd th:text="${item.name}">부서</dd></div>
+                    </dl>
+                    <div class="company-secretary-effect"><span>역할 효과</span><strong th:text="${item.secretary.effect}">효과</strong></div>
+                    <div class="company-secretary-advice"><p th:text="${item.secretary.advice}">조언</p></div>
+                </div>
+            </section>
+        </th:block>
+    </dialog>
     <th:block th:replace="~{fragments/main-company-reporting :: companyDialogs}"></th:block>
 
     <th:block th:replace="~{fragments/company-rival :: card}"></th:block>
@@ -2345,7 +2254,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                     <p class="company-desk-auto-banner"
                        th:if="${companyDeskAutonomousSummary != null}"
                        th:classappend="' is-' + ${companyDeskAutonomousSummary.tone}"
-                       th:text="${companyDeskAutonomousSummary.text}">자율운영 현황</p>
+                       th:text="${companyDeskAutonomousSummary.text}">맡긴 업무 현황</p>
                     <p class="company-desk-hint" th:if="${companyDeskDeptActions != null and !companyDeskDeptActions.isEmpty()}"
                        th:text="'이번 달 실행 가능 ' + ${companyDeskCounts.actionDepts} + ' / ' + ${companyDeskCounts.launchedDepts} + '개 부서 (부서당 월 1회 · 전체 후보 ' + ${companyDeskCounts.actions} + '건)'">안내</p>
                     <div class="company-desk-action-grid" th:if="${companyDeskDeptActions != null and !companyDeskDeptActions.isEmpty()}">

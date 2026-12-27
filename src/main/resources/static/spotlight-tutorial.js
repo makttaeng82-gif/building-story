@@ -1,3 +1,5 @@
+import { showCompanyTab } from "./company-tabs.js?v=1";
+
 const TUTORIAL_NO_AUTO_KEY = "buildingStory.spotlightTutorialNoAuto";
 const TUTORIAL_FEATURE_TIPS_KEY = "buildingStory.spotlightFeatureTips";
 const TUTORIAL_SEEN_KEY_PREFIX = "buildingStory.spotlightTutorialSeen.";
@@ -62,7 +64,7 @@ const FEATURE_TIP_STEPS = {
     ],
     company: [
         {
-            selector: ".company-summary-band, .company-preparation-hero",
+            selector: ".company-band, .company-preparation-hero",
             title: "법인 자금과 현재 단계",
             desc: "설립할 때 개인 현금을 법인 자본금으로 옮깁니다. 설립 이후에는 개인 현금이 아닌 법인 현금으로 운영비를 냅니다. 상단에서 현재 기업 단계와 운영 중인 법인의 현금·매출·영업이익을 확인하세요.",
             rows: [
@@ -73,18 +75,18 @@ const FEATURE_TIP_STEPS = {
         {
             selector: ".company-operations-panel .company-panel-head, .company-tutorial-panel, .company-foundation-form",
             title: "창업부터 부서 운영까지",
-            desc: "설립 후 창업팀을 꾸리고 첫 제품을 출시하세요. 출시 후에는 조직 및 사업 현황의 부서나 사업을 선택하면 왼쪽에 상세 정보와 가능한 업무가 열립니다.",
+            desc: "설립 후 창업팀을 꾸리고 첫 제품을 출시하세요. 출시 후에는 조직 및 사업 현황의 부서나 사업을 선택하면 오른쪽에 상세 정보와 가능한 업무가 열립니다.",
             rows: [
                 ["핵심제품", "구독 매출과 제품 개선"],
                 ["업무 슬롯", "동시에 진행할 수 있는 주요 업무 수"]
             ]
         },
         {
-            selector: ".company-records-head, .company-preparation-hero",
+            selector: "[data-company-tabs], .company-preparation-hero",
             title: "업무 진행과 경영 실적 확인하기",
-            desc: "제품을 출시하면 하단에서 진행 중인 업무, 기업 뉴스, 경영 보고를 확인할 수 있습니다. 월간 정산과 분기 보고에서 수입·지출을 비교하고 다음 투자나 채용을 결정하세요.",
+            desc: "제품을 출시하면 [기록] 탭에서 진행 중인 업무, 기업 뉴스, 경영 보고를 확인할 수 있습니다. 월간 정산과 분기 보고에서 수입·지출을 비교하고 다음 투자나 채용을 결정하세요.",
             rows: [
-                ["업무 현황", "담당과 남은 기간 확인"],
+                ["진행 중인 업무", "담당과 남은 기간 확인"],
                 ["경영 보고", "실적과 현금 변동 확인"]
             ]
         }
@@ -349,6 +351,8 @@ export function setupSpotlightTutorial({ syncGamePauseState }) {
     function open(startIndex = 0) {
         // 튜토리얼 창과 직장 업무 창이 겹치지 않도록 열린 업무 창을 먼저 닫는다.
         document.querySelector("[data-job-work-dialog][open]")?.close();
+        // 강조할 조직표가 있는 탭에서 시작한다.
+        if (viewMode === "company") showCompanyTab("run");
         resolveActiveSteps();
         stepIndex = Math.max(0, Math.min(activeSteps.length - 1, startIndex));
         opsTabBefore = document.querySelector("[data-ops-tab].active")?.dataset.opsTab;

@@ -120,6 +120,8 @@ public class PlayerCompany {
     private Integer incidentFreeStreak;
     @Column(length = 1000)
     private String lastBoardDigest;
+    @Column(length = 1000)
+    private String lastDelegationResult;
     private Integer lastCrossDeptMediationMonth;
     @Column(length = 40)
     private String lastMediationChoice;
@@ -1133,6 +1135,14 @@ public class PlayerCompany {
 
     public void resetIncidentFreeStreak() {
         this.incidentFreeStreak = 0;
+    }
+
+    public String getLastDelegationResult() {
+        return lastDelegationResult;
+    }
+
+    public void updateLastDelegationResult(String result) {
+        this.lastDelegationResult = result;
     }
 
     public String getLastBoardDigest() {

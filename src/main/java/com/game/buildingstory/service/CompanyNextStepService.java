@@ -9,6 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 /** 급한 문제가 없을 때 바로 할 수 있는 일 하나를 고른다. */
 @Service
 public class CompanyNextStepService {
+    /** 지금 정할 일이 없을 때의 제목. */
+    public static final String WAITING = "지금은 기다리면 됩니다";
+
     private final CompanyProductProjectService productProjectService;
     private final CompanyCustomerContractService contractService;
     private final CompanyShortTermProjectService shortTermProjectService;
@@ -47,11 +50,11 @@ public class CompanyNextStepService {
                     "급한 문제가 없습니다. 조건을 보고 수락할지 정하세요.", "제안 보기", "projects");
         }
         if (productProjectService.activeProject(company).isPresent()) {
-            return new ContractStep("지금은 기다리면 됩니다",
+            return new ContractStep(WAITING,
                     "제품을 개선하는 중입니다. 매달 정산할 때 작업이 진행됩니다.", "진행 상황 보기", "core-product:product");
         }
         boolean shortTermRunning = shortTermProjectService.activeProject(company).isPresent();
-        return new ContractStep("지금은 기다리면 됩니다", "진행 중인 일이 끝나면 새 일을 시작할 수 있습니다.",
+        return new ContractStep(WAITING, "진행 중인 일이 끝나면 새 일을 시작할 수 있습니다.",
                 shortTermRunning ? "단기사업 보기" : "기업계약 보기", shortTermRunning ? "projects" : "contracts");
     }
 

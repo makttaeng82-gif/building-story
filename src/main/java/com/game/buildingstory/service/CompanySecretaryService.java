@@ -157,7 +157,7 @@ public class CompanySecretaryService {
         return 0;
     }
 
-    /** 비서 신뢰도 구간에 따른 자율 운영 집행 비용 할인율(%). */
+    /** 비서 신뢰도 구간에 따른 맡긴 월간 업무 비용 할인율(%). */
     public static int autonomousDiscountPercent(OwnedSecretary secretary) {
         if (secretary == null || secretary.getUnpaidSalaryMonths() > 0) return 0;
         int trust = secretary.getCompanyTrust();

@@ -266,6 +266,7 @@ public class CompanyDilemmaService {
                 spec.title(),
                 spec.description(),
                 remainingMonths + "개월 내 결재",
+                remainingMonths,
                 options
         ));
     }
@@ -792,6 +793,7 @@ public class CompanyDilemmaService {
             String title,
             String description,
             String deadlineText,
+            int remainingMonths,
             List<OptionView> options
     ) {}
 

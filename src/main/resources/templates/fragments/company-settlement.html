@@ -36,4 +36,5 @@
 </div>
 </div>
 </details>
+<button type="button" class="cs-delegation" data-company-nav-target="delegate" th:if="${companySettlementResult != null and companyDelegation != null and !companyDelegation.resultText.isEmpty()}" th:text="${companyDelegation.resultText + ' →'}">비서가 맡은 업무</button>
 </th:block>

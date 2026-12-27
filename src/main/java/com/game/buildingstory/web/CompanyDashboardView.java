@@ -15,6 +15,7 @@ public record CompanyDashboardView(
         List<OperationItem> departments,
         List<OperationItem> businesses,
         List<WorkItem> workQueue,
+        List<CompanyDecisionView.Item> decisions,
         List<NewsItem> news,
         List<ReportItem> reports
 ) {

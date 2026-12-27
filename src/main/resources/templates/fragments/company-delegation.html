@@ -1,0 +1,24 @@
+<!-- 비서에게 맡기기: 부서마다 누가 월간 업무를 하는지 고르고 지난 결과를 본다 -->
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="page">
+<section class="dg-card" th:if="${companyDelegation != null}" th:with="d=${companyDelegation}" aria-labelledby="companyDelegationTitle">
+<header>
+<h2 id="companyDelegationTitle">비서에게 맡기기</h2>
+<p>부서마다 하는 월간 업무를 비서가 대신합니다. 매월 1일, 급한 순으로 회사 전체 2건까지 합니다.</p>
+</header>
+<article class="dg-row" th:each="row : ${d.rows.values()}" th:classappend="' is-' + ${row.tone}">
+<img th:src="${row.imagePath}" alt="" loading="lazy" th:classappend="${row.worker.isEmpty()} ? 'is-empty'">
+<div class="dg-who"><strong th:text="${row.worker.isEmpty() ? '담당 비서 없음' : row.worker}">비서</strong><small th:text="${row.department}">부서</small></div>
+<div class="dg-result"><strong th:text="${row.result}">지난 결과</strong><small th:unless="${row.detail.isEmpty()}" th:text="${row.detail}">바뀐 수치</small><small th:if="${row.delegated and row.worker.isEmpty()}">비서가 없어 부서가 대신 처리합니다</small></div>
+<div class="dg-duty"><small>맡는 일</small><span th:text="${row.duties}">월간 업무</span></div>
+<form method="post" action="/companies/departments/autonomous" class="dg-switch" role="group" th:attr="aria-label=${row.department + ' 월간 업무'}">
+<input type="hidden" name="departmentType" th:value="${row.type}">
+<button name="delegated" value="false" th:attr="aria-pressed=${!row.delegated}" th:type="${row.delegated ? 'submit' : 'button'}" th:disabled="${row.delegated and playerCompany.operationsSuspended}">직접</button>
+<button name="delegated" value="true" th:attr="aria-pressed=${row.delegated}" th:type="${row.delegated ? 'button' : 'submit'}" th:disabled="${!row.delegated and playerCompany.operationsSuspended}">맡기기</button>
+</form>
+</article>
+<footer>
+<span>채용 · 인프라 · 계약 · 자금 · 장애 대응은 대표가 정합니다</span>
+<span>남겨 둘 현금 <b th:text="${d.cashText}">300억원</b> <em th:classappend="${d.cashReady} ? 'is-good' : 'is-warn'" th:text="${playerCompany.operationsSuspended ? '운영이 멈춰 쉽니다' : (d.cashReady ? '충분합니다' : '부족해서 다음 업무를 쉽니다')}">충분합니다</em></span>
+</footer>
+</section>
+</th:block>

@@ -183,6 +183,10 @@ class CompanyDepartmentActionTradeoffTests {
         actionService.processAutonomousMonthlyActions(company, MONTHLY_COST, false);
 
         assertThat(company.getLastBoardDigest()).contains("유료전환 집중 프로모션 완료").doesNotContain("스위칭");
+        var result = CompanyDelegationResult.decode(company.getLastDelegationResult());
+        assertThat(result.month()).isEqualTo(company.getPlayer().getMonth());
+        assertThat(result.entries().get(CompanyDepartmentType.SALES_MARKETING).title()).isEqualTo("유료전환 집중 프로모션");
+        assertThat(result.entries().get(CompanyDepartmentType.SALES_MARKETING).detail()).isNotBlank().doesNotContain("완료");
         assertThat(company.getProductSecurity()).isEqualTo(31);
     }
 
@@ -195,6 +199,8 @@ class CompanyDepartmentActionTradeoffTests {
         actionService.processAutonomousMonthlyActions(company, MONTHLY_COST, false);
 
         assertThat(company.getLastBoardDigest()).contains("대가로 낼 수치가 부족해 보류");
+        assertThat(CompanyDelegationResult.decode(company.getLastDelegationResult()).entries().get(CompanyDepartmentType.SALES_MARKETING).outcome())
+                .isEqualTo(CompanyDelegationResult.Outcome.TRADEOFF);
         assertThat(company.getBrandScore()).isEqualTo(50.0);
     }
 

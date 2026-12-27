@@ -1231,8 +1231,9 @@ public class CompanyController {
     }
 
     @PostMapping("/companies/departments/autonomous")
-    public String toggleCompanyDepartmentAutonomous(
+    public String setCompanyDepartmentAutonomous(
             @RequestParam CompanyDepartmentType departmentType,
+            @RequestParam boolean delegated,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
@@ -1240,10 +1241,10 @@ public class CompanyController {
         if (playerId == null) {
             return "redirect:/login";
         }
-        if (rejectDuplicateCompanyCommand(session, "dept-auto:" + departmentType.name(), redirectAttributes)) {
+        if (rejectDuplicateCompanyCommand(session, "dept-auto:" + departmentType.name() + ":" + delegated, redirectAttributes)) {
             return "redirect:/main?view=company";
         }
-        var result = companyDepartmentActionService.toggleDepartmentAutonomousMode(playerId, departmentType);
+        var result = companyDepartmentActionService.setDepartmentAutonomousMode(playerId, departmentType, delegated);
         redirectAttributes.addFlashAttribute("notice", result.message());
         return "redirect:/main?view=company";
     }
@@ -1368,21 +1369,6 @@ public class CompanyController {
     private org.springframework.http.ResponseEntity<java.util.Map<String, Object>> softUnauthorized() {
         return org.springframework.http.ResponseEntity.status(401)
                 .body(java.util.Map.of("ok", false, "message", "로그인이 필요합니다."));
-    }
-
-    @PostMapping(value = "/companies/departments/autonomous", headers = "X-Requested-With=fetch-company-soft")
-    @org.springframework.web.bind.annotation.ResponseBody
-    public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> toggleCompanyDepartmentAutonomousSoft(
-            @RequestParam CompanyDepartmentType departmentType,
-            HttpSession session
-    ) {
-        Long playerId = currentPlayerId(session);
-        if (playerId == null) return softUnauthorized();
-        if (isDuplicateCompanyCommand(session, "dept-auto:" + departmentType.name())) {
-            return softJson(false, DUPLICATE_COMMAND);
-        }
-        var result = companyDepartmentActionService.toggleDepartmentAutonomousMode(playerId, departmentType);
-        return softJson(result.succeeded(), result.message());
     }
 
     @PostMapping(value = "/companies/pricing-strategy", headers = "X-Requested-With=fetch-company-soft")

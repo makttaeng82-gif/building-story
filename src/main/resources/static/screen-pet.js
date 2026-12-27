@@ -737,7 +737,12 @@ export async function setupScreenPet() {
 
     // 뒤에서 미리 받은 화면이 앞으로 나올 때, 그 사이 앞 화면에서 바뀐 펫 기록과 자리를 다시 읽는다.
     window.addEventListener("buildingStory:shown", () => {
-        Object.assign(allStates, loadAllPetStates(null));
+        let hasLocal = false;
+        try {
+            hasLocal = window.localStorage.getItem(petStorageKey()) !== null;
+        } catch {}
+        // 브라우저 기록을 읽지 못하면 이 화면이 서버에서 받아 둔 기록을 그대로 쓴다.
+        if (hasLocal) Object.assign(allStates, loadAllPetStates(null));
         const saved = restorePose();
         if (stage.hidden === isPetEnabled() || currentPetType() !== speciesKey) syncVisibility();
         syncPetMeta();

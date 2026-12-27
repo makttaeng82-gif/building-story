@@ -37,8 +37,10 @@ import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 두 창에서 동시에 처리해도 현금·예수금·보유 주식이 옛 값으로 덮이지 않는지 확인한다. */
@@ -184,6 +186,8 @@ class PlayerMoneyConcurrencyTests {
         long price = gameService.selectedStockQuote(player, "bytecore").currentPrice();
         var takeProfit = limitOrderRepository.save(order(player, StockLimitOrder.TYPE_TAKE_PROFIT, price * 2));
         var seenStopLoss = limitOrderRepository.save(order(player, StockLimitOrder.TYPE_STOP_LOSS, price / 2));
+        // 더 나중에 건 저점 매수는 반대 예약으로 고르지 않아야 한다.
+        limitOrderRepository.save(order(player, StockLimitOrder.TYPE_BUY_LIMIT, price / 2));
         var session = new MockHttpSession();
         session.setAttribute(SessionKeys.PLAYER_ID, id);
         String page = mockMvc.perform(get("/main").param("view", "stocks").param("stockKey", "bytecore").session(session))
@@ -195,7 +199,8 @@ class PlayerMoneyConcurrencyTests {
         var newStopLoss = limitOrderRepository.save(order(player, StockLimitOrder.TYPE_STOP_LOSS, price / 3));
         mockMvc.perform(post("/stocks/limit-orders/{id}/cancel-linked", takeProfit.getId())
                         .param("stockKey", "bytecore").param("oppositeOrderId", seenStopLoss.getId().toString()).session(session))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("notice", containsString("연동 취소 보류")));
 
         assertThat(limitOrderRepository.findById(takeProfit.getId())).isPresent();
         assertThat(limitOrderRepository.findById(newStopLoss.getId())).isPresent();

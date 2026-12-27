@@ -144,7 +144,7 @@ public class GameService {
 
     @Transactional
     public String tick(long playerId, boolean deferCityEvents) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         return processTick(player, deferCityEvents).legacyMessage();
     }
 
@@ -680,8 +680,8 @@ public class GameService {
     public void ensureStockMarketInitialized(Player player) {
         if (stockService.isUnlocked(player)) {
             // 화면을 여는 동안 체결된 거래 수량을 옛 값으로 덮지 않게 한다.
-            playerRepository.findByIdForUpdate(player.getId());
-            stockService.ensureMarketInitialized(player);
+            Player managed = playerRepository.findByIdForUpdate(player.getId()).orElseThrow();
+            stockService.ensureMarketInitialized(managed);
         }
     }
 

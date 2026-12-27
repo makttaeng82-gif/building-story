@@ -3,8 +3,7 @@ import { waitForUnblocked } from "./effect-gate.js?v=1";
 import { isFrontPage } from "./front-page.js?v=1";
 import {
     parseJsonData,
-    playCompanyRecordMoment,
-    playCompanySettlementDay,
+    playCompanySettlementStage,
     waitForFrontScreen
 } from "./company-settlement-fx.js";
 
@@ -192,8 +191,10 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
     const decisionUsers = Number(bar.dataset.decisionUsers || 0);
     const usersFrom = Number(bar.dataset.usersFrom || 0);
     const usersTo = Number(bar.dataset.usersTo || 0);
-    const flow = parseJsonData(bar.dataset.flow || "");
-    const record = parseJsonData(bar.dataset.record || "");
+    const flowRaw = bar.querySelector("script[data-cs-flow]")?.textContent || bar.dataset.flow || "";
+    const recordRaw = bar.querySelector("script[data-cs-record]")?.textContent || bar.dataset.record || "";
+    const flow = parseJsonData(flowRaw);
+    const record = parseJsonData(recordRaw);
     const newBadges = [bar.querySelector("[data-cs-new]"), document.querySelector("[data-cs-tab-new]")].filter(Boolean);
 
     const isNew = key !== "" && readLocal(seenKeyName()) !== key;
@@ -228,19 +229,16 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
         }
     });
 
-    if (!isSettlementFxEnabled()) {
-        return;
-    }
-
     const isAborted = () => !bar.isConnected || !isFrontPage();
     const isBlocked = () => typeof hasBlockingOverlay === "function" && hasBlockingOverlay();
+    const settlementFxOn = isSettlementFxEnabled();
 
     (async () => {
         await waitForFrontScreen();
         if (isAborted()) return;
 
         // 1) 첫 정산 안내 창이 필요하면 다른 차단 창이 닫힌 뒤 열고, 사용자가 닫을 때까지 기다린다.
-        if (isFirst && isNew && readLocal(firstShownKeyName()) !== key) {
+        if (settlementFxOn && isFirst && isNew && readLocal(firstShownKeyName()) !== key) {
             const ok = await waitForUnblocked({ isBlocked, isAborted });
             if (!ok || isAborted()) return;
             await new Promise((resolve) => {
@@ -256,26 +254,20 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
             if (isAborted()) return;
         }
 
-        // 2) 다른 창이나 장면(시상식·승급·상장·분기 보고·패치노트 등)이 닫힌 뒤 연출을 순서대로 재생한다.
+        // 2) 다른 창이나 장면(시상식·승급·상장·분기 보고·패치노트 등)이 닫힌 뒤 무대를 재생한다.
         const ready = await waitForUnblocked({ isBlocked, isAborted });
         if (!ready || isAborted()) return;
 
-        // 2-1) 기업 정산일 연출
+        // 2-1) 기업 정산일 + 신기록 통합 무대 ("장면 연출" 설정으로 제어)
         if (flow) {
-            await playCompanySettlementDay(flow, { playerKey: playerId(), playSfx, isAborted });
+            await playCompanySettlementStage(flow, record, { playerKey: playerId(), playSfx, isAborted });
             if (isAborted()) return;
         }
 
-        // 2-2) 기존 유료 이용자 숫자 상승 (정산일 연출과 겹치지 않게 이어서)
-        if (decisionUsers > 0 && isNew && readLocal(fxPlayedKeyName()) !== key && !prefersReducedMotion()) {
+        // 2-2) 기존 유료 이용자 숫자 상승 (무대와 겹치지 않게 이어서)
+        if (settlementFxOn && decisionUsers > 0 && isNew && readLocal(fxPlayedKeyName()) !== key && !prefersReducedMotion()) {
             writeLocal(fxPlayedKeyName(), key);
             await animatePaidUsers(usersFrom, usersTo, playGainSound);
-            if (isAborted()) return;
-        }
-
-        // 2-3) 신기록 순간 연출 (정산일 연출이 끝난 뒤 이어서)
-        if (record) {
-            await playCompanyRecordMoment(record, { playerKey: playerId(), playSfx, isAborted });
         }
     })();
 }

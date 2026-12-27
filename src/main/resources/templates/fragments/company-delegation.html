@@ -1,79 +1,22 @@
-<!-- 비서에게 맡기기: 맨 위에 지난 달 결과 카드, 그 아래 부서별 직접/맡기기 목록 -->
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="page">
 <th:block th:if="${companyDelegation != null}" th:with="d=${companyDelegation}, off=${companyDelegation.unpaid or playerCompany.operationsSuspended}">
-<p class="dg-off" th:if="${d.unpaid}"><strong>비서 월급이 밀려 맡기기를 쓸 수 없습니다</strong><span th:text="${playerCompany.operationsSuspended ? '유상증자로 운영을 재개하면 밀린 월급도 함께 주고, 고른 그대로 다시 맡습니다.' : '다음 정산에서 월급을 주면 고른 그대로 다시 맡습니다. 그때까지 [운영] 탭의 [부서 업무 직접 하기]를 쓰세요.'}">다음 정산에서 월급을 주면 고른 그대로 다시 맡습니다. 그때까지 [운영] 탭의 [부서 업무 직접 하기]를 쓰세요.</span></p>
-<section class="dg-report" th:if="${d.report != null}" th:with="r=${d.report}"
-         data-dg-report
-         th:attr="data-report-key=${r.key},data-total-spent=${r.totalSpent},data-play-enabled=${!off}"
-         aria-labelledby="dgReportTitle">
-<canvas class="dg-report-fx" data-dg-canvas aria-hidden="true"></canvas>
-<header class="dg-report-head">
-<h2 id="dgReportTitle" th:text="${r.title}">비서에게 맡긴 결과</h2>
-<div class="dg-report-sub">
-<span th:text="${r.badge}">처리</span>
-<span class="dg-skip-hint">누르면 바로 보기</span>
-</div>
-</header>
+<p class="dg-off-banner" th:if="${d.unpaid}"><strong>비서 월급이 밀려 맡기기를 쓸 수 없습니다</strong><span th:text="${playerCompany.operationsSuspended ? '유상증자로 운영을 재개하면 밀린 월급도 함께 주고, 고른 그대로 다시 맡습니다.' : '다음 정산에서 월급을 주면 고른 그대로 다시 맡습니다. 그때까지 [운영] 탭의 [부서 업무 직접 하기]를 쓰세요.'}"></span></p>
+<section class="dg-report" th:if="${d.report != null}" th:with="r=${d.report}" data-dg-report th:attr="data-report-key=${r.key},data-total-spent=${r.totalSpent},data-play-enabled=${!off}" aria-labelledby="dgReportTitle">
+<header class="dg-report-head"><h2 id="dgReportTitle" th:text="${r.title}"></h2><div class="dg-report-sub"><span th:text="${r.badge}"></span><span class="dg-skip-hint">누르면 바로 보기</span></div></header>
 <ul class="dg-report-list">
-<li th:each="item : ${r.items}" class="dg-item" th:classappend="${item.ran} ? ' is-ran is-checked' : ' is-held'">
-<span class="dg-mark" th:attr="aria-label=${item.ran ? '처리 완료' : '보류'}">
-<svg th:if="${item.ran}" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path class="dg-check-path" d="M3.2 8.4L6.6 11.6L12.8 4.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
-<svg th:unless="${item.ran}" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 7H10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-</span>
-<img class="dg-avatar" th:src="${item.imagePath}" alt="" loading="lazy" th:classappend="${item.noSecretary} ? ' is-empty'">
-<div class="dg-actor">
-<strong th:text="${item.actor}">비서</strong>
-<small th:if="${!item.noSecretary}" th:text="${item.department}">부서</small>
-<small th:if="${item.noSecretary}">부서 직접 처리</small>
-</div>
-<div class="dg-work" th:if="${item.ran}">
-<strong th:text="${item.title}">업무</strong>
-<span class="dg-detail" th:unless="${item.detail.isEmpty()}" th:text="${item.detail}">바뀐 수치</span>
-</div>
-<div class="dg-cost" th:if="${item.ran and !item.spentText.isEmpty()}">
-<strong th:text="${item.spentText}">-12억원</strong>
-<small th:unless="${item.discountText.isEmpty()}" th:text="${item.discountText}">10% 할인</small>
-</div>
-<div class="dg-work" th:unless="${item.ran}">
-<span class="dg-why" th:text="${'보류 · ' + item.reason}">보류 이유</span>
-</div>
-</li>
+<li th:each="item : ${r.items}" class="dg-item" th:classappend="${item.ran} ? ' is-ran is-checked' : ' is-held'"><span class="dg-mark" th:attr="aria-label=${item.ran ? '처리 완료' : '보류'}"><svg th:if="${item.ran}" viewBox="0 0 16 16"><path class="dg-check-path" d="M3.2 8.4L6.6 11.6L12.8 4.6"/></svg></span><img class="dg-avatar" th:src="${item.imagePath}" alt="" th:classappend="${item.noSecretary} ? ' is-empty'"><div class="dg-actor"><strong th:text="${item.actor}"></strong><small th:text="${item.noSecretary ? '부서 직접 처리' : item.department}"></small></div><div class="dg-work" th:if="${item.ran}"><strong th:text="${item.title}"></strong><div class="dg-delta" th:if="${!item.deltas.isEmpty()}"><span th:each="chip : ${item.deltas}" th:classappend="'is-' + ${chip.tone}" th:text="${chip.text}"></span></div></div><div class="dg-cost" th:if="${item.ran and !item.spentText.isEmpty()}"><strong th:text="${item.spentText}"></strong><small th:unless="${item.discountText.isEmpty()}" th:text="${item.discountText}"></small></div><div class="dg-work" th:unless="${item.ran}"><span class="dg-why" th:text="${'보류 · ' + item.reason}"></span></div></li>
 </ul>
-<footer class="dg-report-foot is-shown">
-<div class="dg-foot-summary">
-<strong th:text="${r.footTitle}">비서가 맡은 업무를 마쳤습니다</strong>
-<small th:text="${r.footSub}">설명</small>
-</div>
-<div class="dg-foot-total" th:if="${r.showTotal}" th:classappend="${r.totalSpent == 0} ? ' is-zero'">
-<span>이번 달 쓴 돈</span>
-<strong data-dg-total th:text="${r.totalSpentText}">0원</strong>
-</div>
-</footer>
+<footer class="dg-report-foot is-shown"><div class="dg-foot-summary"><strong th:text="${r.footTitle}"></strong><small th:text="${r.footSub}"></small></div><div class="dg-foot-total" th:if="${r.showTotal}" th:classappend="${r.totalSpent == 0} ? ' is-zero'"><span>이번 달 쓴 돈</span><strong data-dg-total th:text="${r.totalSpentText}"></strong></div></footer>
 </section>
-<section class="dg-card" th:classappend="${d.unpaid} ? ' is-off'" aria-labelledby="companyDelegationTitle">
-<header>
-<h2 id="companyDelegationTitle">비서에게 맡기기</h2>
-<p>부서마다 하는 월간 업무를 비서가 대신합니다. 매월 1일 회사 전체 2건까지, 급한 일 먼저 하고 나머지는 오래 쉰 부서부터 돌아가며 합니다.</p>
-</header>
-<article class="dg-row" th:each="row : ${d.rows.values()}" th:classappend="' is-' + ${row.tone}">
-<img th:src="${row.imagePath}" alt="" loading="lazy" th:classappend="${row.worker.isEmpty()} ? 'is-empty'">
-<div class="dg-who"><strong th:text="${row.worker.isEmpty() ? '담당 비서 없음' : row.worker}">비서</strong><small th:text="${row.department}">부서</small></div>
-<div class="dg-result">
-<strong th:unless="${row.result.isEmpty()}" th:text="${row.result}">안내</strong>
-<small th:unless="${row.detail.isEmpty()}" th:text="${row.detail}">상세</small>
-<small th:if="${row.delegated and row.worker.isEmpty() and !off}">비서가 없어 부서가 대신 처리합니다</small>
-</div>
-<div class="dg-duty"><small>맡는 일</small><span th:text="${row.duties}">월간 업무</span></div>
-<form method="post" action="/companies/departments/autonomous" class="dg-switch" role="group" th:attr="aria-label=${row.department + ' 월간 업무'}">
-<input type="hidden" name="departmentType" th:value="${row.type}">
-<button name="delegated" value="false" th:attr="aria-pressed=${!row.delegated}" th:type="${row.delegated ? 'submit' : 'button'}" th:disabled="${off}">직접</button>
-<button name="delegated" value="true" th:attr="aria-pressed=${row.delegated}" th:type="${row.delegated ? 'button' : 'submit'}" th:disabled="${off}">맡기기</button>
-</form>
-</article>
-<footer>
-<span>채용 · 인프라 · 계약 · 자금 · 장애 대응은 대표가 정합니다</span>
-<span>남겨 둘 현금 약 <b th:text="${d.cashText}">300억원</b> <em th:unless="${d.unpaid}" th:classappend="${d.cashReady} ? 'is-good' : 'is-warn'" th:text="${playerCompany.operationsSuspended ? '운영이 멈춰 쉽니다' : (d.cashReady ? '업무비로 쓸 여유 ' + d.spendableText : '지금은 부족해서 다음 업무를 쉽니다')}">업무비로 쓸 수 있는 돈</em></span>
-</footer>
+<section class="dg-next" th:if="${d.nextPlan != null}" th:with="p=${d.nextPlan}" aria-labelledby="dgNextTitle">
+<header class="dg-next-head"><h3 id="dgNextTitle">다음 달 1일에 할 일</h3><small>지금 상태로 본 예상이라 바뀔 수 있어요</small></header>
+<div class="dg-next-grid" th:if="${!p.items.isEmpty()}"><div class="dg-next-item" th:each="item : ${p.items}"><i th:text="${item.order}"></i><strong th:text="${item.actor + ' · ' + item.title}"></strong><small th:text="${item.reason + ' · ' + item.costText}"></small></div></div>
+<p class="dg-next-empty" th:if="${p.items.isEmpty()}" th:text="${p.emptyReason}"></p>
+</section>
+<section class="dg-card dg-sec-card" th:classappend="${d.unpaid} ? ' is-off'" aria-labelledby="companyDelegationTitle">
+<header class="dg-sec-head"><div><h2 id="companyDelegationTitle">부서별 담당 비서</h2><p>신뢰가 쌓일수록 맡긴 일의 비용이 줄어요. 매월 1일 회사 전체 2건까지 처리합니다.</p></div></header>
+<article class="dg-sec-row" th:each="row : ${d.rows.values()}" th:classappend="${row.plannedOrder > 0} ? ' is-next'"><img class="dg-sec-avatar" th:src="${row.imagePath}" alt="" th:classappend="${row.worker.isEmpty()} ? ' is-empty'"><div class="dg-sec-who"><strong th:text="${row.worker.isEmpty() ? '담당 비서 없음' : row.worker}"></strong><small th:text="${row.department}"></small></div><div class="dg-sec-mid"><p class="dg-speech" th:if="${!row.speech.isEmpty()}" th:text="${row.speech}"></p><div class="dg-sec-fallback" th:if="${row.speech.isEmpty()}"><strong th:unless="${row.result.isEmpty()}" th:text="${row.result}"></strong><small th:if="${row.delegated and !off}">비서가 없어 부서가 대신 처리합니다</small><small th:if="${!row.delegated and row.result.isEmpty()}">대표가 직접 합니다</small></div><div class="dg-sec-meta" th:if="${row.plannedOrder > 0 or row.canPrioritize}"><em class="dg-order-badge" th:if="${row.plannedOrder > 0}" th:text="${'다음 달 ' + row.plannedOrder + '번째'}"></em><form method="post" action="/companies/departments/delegation-priority" class="dg-prio-form" th:if="${row.canPrioritize}"><button name="departmentType" th:value="${row.type}" class="dg-prio-btn" th:classappend="${row.prioritized} ? ' is-active'" th:text="${row.prioritized ? '먼저 부탁함' : '먼저 부탁하기'}"></button></form></div><details class="dg-duties-fold"><summary>맡는 일</summary><p th:text="${row.duties}"></p></details></div><div class="dg-trust" th:if="${row.trustInfo != null}" th:with="t=${row.trustInfo}"><div class="dg-trust-top"><span>신뢰 <b th:text="${t.trust}"></b></span><strong th:classappend="${!t.unpaid and t.discountPercent > 0} ? 'is-good' : 'is-muted'" th:text="${!t.unpaid and t.discountPercent > 0 ? t.discountPercent + '% 할인' : '할인 없음'}"></strong></div><div class="dg-trust-bar"><i th:style="'width:' + ${t.trust} + '%'"></i></div><small th:text="${t.unpaid ? '월급이 밀려 할인이 쉬고 있어요' : (t.maxTier ? '가장 큰 할인을 받고 있어요' : t.nextTrustNeeded + ' 더 쌓으면 ' + t.nextDiscountPercent + '% 할인')}"></small></div><form method="post" action="/companies/departments/autonomous" class="dg-switch"><input type="hidden" name="departmentType" th:value="${row.type}"><button name="delegated" value="false" th:attr="aria-pressed=${!row.delegated}" th:type="${row.delegated ? 'submit' : 'button'}" th:disabled="${off}">직접</button><button name="delegated" value="true" th:attr="aria-pressed=${row.delegated}" th:type="${row.delegated ? 'button' : 'submit'}" th:disabled="${off}">맡기기</button></form></article>
+<footer><span>채용 · 인프라 · 계약 · 자금 · 장애 대응은 대표가 정합니다</span><span>남겨 둘 현금 약 <b th:text="${d.cashText}"></b> <em th:unless="${d.unpaid}" th:classappend="${d.cashReady} ? 'is-good' : 'is-warn'" th:text="${playerCompany.operationsSuspended ? '운영이 멈춰 쉽니다' : (d.cashReady ? '업무비로 쓸 여유 ' + d.spendableText : '지금은 부족해서 다음 업무를 쉽니다')}"></em></span></footer>
 </section>
 </th:block>
 </th:block>

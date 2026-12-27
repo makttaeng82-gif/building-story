@@ -54,6 +54,9 @@ public class CompanyMonthlySettlement {
     private Long wantedUsers;
     private Long usableCapacity;
     private Long decisionUsers;
+    private Long settlementStartTxId;
+    private Long settlementEndTxId;
+    private Long postMonthlyCash;
     @Column(length = 2000)
     private String changeNotes;
 
@@ -175,6 +178,15 @@ public class CompanyMonthlySettlement {
     public Long getUsableCapacity() { return usableCapacity; }
     /** 처리한도를 바꾼 결정 덕분에 더 받은 이용자. 시장 변화는 넣지 않는다. */
     public long getDecisionUsers() { return decisionUsers == null ? 0 : decisionUsers; }
+    public Long getSettlementStartTxId() { return settlementStartTxId; }
+    public Long getSettlementEndTxId() { return settlementEndTxId; }
+    public Long getPostMonthlyCash() { return postMonthlyCash; }
+
+    public void recordLedgerTxRange(long startExclusiveId, long endInclusiveId, long postMonthlyCash) {
+        this.settlementStartTxId = startExclusiveId;
+        this.settlementEndTxId = endInclusiveId;
+        this.postMonthlyCash = postMonthlyCash;
+    }
 
     public void recordUsers(long paidUsers, long wantedUsers, long usableCapacity, long decisionUsers) {
         this.paidUsers = paidUsers;

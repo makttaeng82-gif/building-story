@@ -17,4 +17,9 @@ public interface CompanyCashTransactionRepository extends JpaRepository<CompanyC
             PlayerCompany company, String eventKeyPrefix);
 
     List<CompanyCashTransaction> findTop20ByCompanyOrderByIdDesc(PlayerCompany company);
+
+    Optional<CompanyCashTransaction> findTopByCompanyOrderByIdDesc(PlayerCompany company);
+
+    List<CompanyCashTransaction> findByCompanyAndIdGreaterThanAndIdLessThanEqualOrderByIdAsc(
+            PlayerCompany company, Long startExclusiveId, Long endInclusiveId);
 }

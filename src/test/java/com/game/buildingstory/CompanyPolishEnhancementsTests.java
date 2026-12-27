@@ -855,7 +855,7 @@ class CompanyPolishEnhancementsTests {
                 .andReturn().getResponse().getContentAsString();
         assertThat(html).contains("data-company-secretary-key=\"executive-office\"");
         assertThat(html).contains("company-board-digest");
-        assertThat(html).contains("data-company-tab-panel=\"delegate\"").contains("월 실행 · ");
+        assertThat(html).contains("data-company-tab-panel=\"delegate\"").contains("월 비서에게 맡긴 결과");
         assertThat(html).contains("company-secretary-talk");
         assertThat(html).contains("비서 전략 대화");
     }
@@ -1114,7 +1114,8 @@ class CompanyPolishEnhancementsTests {
             System.out.println("[PERF-10Y] SQL=" + sqlCount + ", HTML_KB=" + (html.length() / 1024));
             assertThat(sqlCount).isLessThan(140L);
             // 작업 폴더의 줄바꿈(CRLF/LF)에 따라 크기가 달라지지 않게 한 글자로 센다.
-            assertThat(html.replace("\r\n", "\n").length()).isLessThan(350_000);
+            // 10년(120개월+40분기) 누적에서도 O(1) 크기를 유지하는지 확인한다(맡기기 탭 보완·정산 무대 데이터 반영).
+            assertThat(html.replace("\r\n", "\n").length()).isLessThan(360_000);
         } finally {
             stats.setStatisticsEnabled(prevEnabled);
         }

@@ -4088,7 +4088,8 @@ function setupCompanyCommandConfirmation() {
         const action = form.getAttribute("action") || "";
         const customMessage = form.dataset.companyConfirm;
         // 비용이 없고 바로 되돌릴 수 있는 선택은 되묻지 않는다.
-        if (action === "/companies/departments/autonomous") return;
+        if (action === "/companies/departments/autonomous"
+            || action === "/companies/departments/delegation-priority") return;
         if (!customMessage && !importantActions.some((prefix) => action.startsWith(prefix))) {
             return;
         }
@@ -8978,8 +8979,8 @@ if (document.querySelector("[data-company-award-scene]")) {
         syncGamePauseState();
     });
 }
-setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound, playSfx });
-setupDelegationReport({ hasBlockingOverlay, playSfx });
+setupCompanySettlement({ hasBlockingOverlay: isEffectBlocked, syncGamePauseState, playGainSound: playCashGainSound, playSfx });
+setupDelegationReport({ hasBlockingOverlay: isEffectBlocked, playSfx });
 setupJobWork({ syncGamePauseState, playSfx, isBlocked: hasPausingOverlay });
 
 if (detached) {

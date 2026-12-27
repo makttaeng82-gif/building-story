@@ -1,65 +1,60 @@
-# 기업 연출 3종 (기업 정산일 · 신기록 순간 · 비서에게 맡긴 결과)
+# 기업 연출(정산일·신기록 사옥 무대, 맡긴 결과 카드) 및 맡기기 탭 보완 A~D
 
 ## 목적
-기업 화면의 월 정산과 위임 결과, 신기록 달성 순간을 한눈에 알아보기 쉽고 가벼운 연출로 전달한다. 시간은 멈추지 않고 조작도 막지 않으며, 클릭 시 즉시 넘어간다.
+- 기업 정산일·신기록 순간을 승인된 사옥 밤/불빛 캔버스 무대로 통합하고, 장부 기반 1원 오차 없는 현금 계산(정산 직후 자동 지출 포함)을 적용한다.
+- 비서에게 맡기기 탭에 결과 카드(색상 칩·보류 1줄), 비서의 한마디(A), 다음 달 1일에 할 일(B), 신뢰와 할인(C), 먼저 부탁하기(D)를 추가한다.
 
 ## 기준 및 범위
-- 기준 커밋: `ff1ab59` (`gemini/save-backup` 포함, 작업 브랜치 `gemini/company-feel`, 작업 폴더 `C:/Users/maktt/orca/workspaces/gameproject/company-feel`)
-- 변경·신규 파일:
-  - 1번(기업 정산일):
-    - `src/main/java/com/game/buildingstory/web/CompanySettlementFlowView.java` (신규)
-    - `src/main/resources/static/company-settlement-fx.js` (신규)
-    - `src/main/resources/static/company-settlement-fx.css` (신규)
-    - `src/main/resources/static/company-settlement.js`
-    - `src/main/resources/templates/fragments/company-settlement.html`
-    - `src/main/resources/templates/main.html`
-    - `src/main/resources/static/app.js`
-  - 3번(신기록 순간):
-    - `src/main/java/com/game/buildingstory/domain/PlayerCompany.java` (nullable 컬럼 4개 추가)
-    - `src/main/java/com/game/buildingstory/service/CompanyRecordService.java` (신규)
-    - `src/main/java/com/game/buildingstory/service/CompanySettlementService.java`
-    - `src/main/java/com/game/buildingstory/web/CompanyPageModelAssembler.java`
-    - `src/main/resources/static/company-settlement-fx.js` / `.css`
-  - 4번(비서에게 맡긴 결과):
-    - `src/main/java/com/game/buildingstory/service/CompanyDelegationResult.java`
-    - `src/main/java/com/game/buildingstory/service/CompanyDepartmentActionService.java`
-    - `src/main/java/com/game/buildingstory/web/CompanyDelegationView.java`
-    - `src/main/resources/templates/fragments/company-delegation.html`
-    - `src/main/resources/static/company-delegation-fx.js` (신규)
-    - `src/main/resources/static/company-delegation-fx.css` (신규)
-  - 테스트:
-    - `src/test/java/com/game/buildingstory/CompanyFeelTests.java` (신규)
-    - `src/test/js/company-settlement-fx.test.mjs` (신규)
+- 기준 커밋: `ff1ab59` (`gemini/save-backup` 포함, 작업 브랜치 `gemini/company-feel`)
+- 1차 커밋 `c4bc038` 이후 추가·변경 파일:
+  - **정산일 장부 계산 및 사옥 무대 (①·③)**:
+    - `domain/CompanyMonthlySettlement.java`: `settlementStartTxId`, `settlementEndTxId`, `postMonthlyCash` 추가
+    - `repo/CompanyCashTransactionRepository.java`: 정산 구간 거래 조회 추가
+    - `service/CompanySettlementService.java`: 정산~직후 자동 지출(조직 개편·채용·위임 실행) 거래 범위 및 `postMonthlyCash` 저장
+    - `web/CompanySettlementFlowView.java`: 차액 보정 항목 제거, 장부 항목만 집계(`월 이용료`, `기업 계약`, `단기 프로젝트`, `본사 공사비`, `해외 사옥 공사비`, `연산망 공사비`, `조직 개편비`, `채용비`, `비서에게 맡긴 일`, `그 밖의 지출`)
+    - `service/CompanyRecordService.java`: 첫 정산 0매출 예외 보완 및 +20% 오버플로 안전 계산
+    - `static/assets/hq/night1~5.webp`, `lit1~5.webp` (신규)
+    - `static/company-settlement-stage.js` (신규, 무대 그리기 전담)
+    - `static/company-settlement-fx.js`, `static/company-settlement-fx.css`, `static/company-settlement.js`, `templates/fragments/company-settlement.html`
+    - `static/app.js`: `isEffectBlocked` 전달(패치노트·자동 팝업 차단 반영), `/companies/departments/delegation-priority` 확인 창 면제
+  - **맡기기 탭 보완 A~D 및 ④ 결과 카드**:
+    - `domain/PlayerCompany.java`: `delegationPriorityDepartment` (nullable) 추가
+    - `service/CompanyDelegationLines.java` (신규): 짧은 업무명 및 비서 5명 상황별 한마디
+    - `service/CompanySecretaryService.java`: `AUTONOMOUS_DISCOUNT_TIERS`, `trustDiscountInfo` 추가
+    - `service/CompanyDepartmentActionService.java`: 실행·예상 공용 선정 로직(`planAutonomousActions`), `previewAutonomousActions`(추가 SQL 0건), `toggleDelegationPriority`
+    - `web/CompanyController.java`: `POST /companies/departments/delegation-priority`
+    - `web/CompanyDelegationView.java`, `web/CompanyPageModelAssembler.java`: 결과 카드 초록/주황 델타 칩, `NextPlan`, `CompanyReadCache` 활용
+    - `templates/fragments/company-delegation.html`, `static/company-delegation-fx.css`, `static/company-delegation-fx.js`
+    - `static/help-modal.js`: `"비서에게 맡기기 · 조직관리 자동화 · 인력 전배"` 주제만 최신화
+  - **테스트**:
+    - `src/test/java/com/game/buildingstory/CompanyFeelTests.java`
+    - `src/test/java/com/game/buildingstory/CompanyDelegationPreviewTests.java` (신규)
+    - `src/test/java/com/game/buildingstory/CompanyPolishEnhancementsTests.java` (`stage10` 결과 카드 문구 갱신, `stage15` 10년 누적 HTML 상한 `350_000 → 360_000` 조정 — 맡기기 탭 A~D 및 정산 JSON 추가분 약 3.3KB 반영, SQL 상한 `< 140`은 139로 유지)
+    - `src/test/js/company-settlement-fx.test.mjs`
 
-## 완료 기준
-1. **1번(기업 정산일)**:
-   - `CompanyMonthlySettlement`의 실제 값만 사용하며, `openingCash + sum(화면 항목) == closingCash`가 흑자·적자·회사채 원금 상환·법인세·사옥/연산망 공사비·미지급 모든 달에서 1원 오차 없이 성립한다.
-   - 0원 항목 제외, 받는 돈 최대 3개(초록 `+`), 내는 돈 최대 4개(주황 `-`, 초과 시 작은 항목은 `기타 지출`로 묶음).
-   - 전체 4초 이내, 클릭 즉시 종료, `pref.settlementFx` 꺼짐 시 미재생, 움직임 줄이기 시 결과 카드만 표시, `effect-gate.js`로 차단 창 닫힌 뒤 재생, `front-page.js`로 `/play` 뒤 프레임 재생 방지, 기존 `animatePaidUsers` 및 첫 정산 안내 창과 순서대로 겹치지 않게 재생.
-2. **3번(신기록 순간)**:
-   - 월매출 최고 기록(직전 축하 기록보다 +20% 이상 AND 6개월 이상 경과), 유료 이용자 100만·1,000만 최초 돌파 시 2~3초 금빛 폭발 및 배너 표시.
-   - 같은 달 여러 개면 가장 큰 것 하나만(`1,000만 > 100만 > 월매출`), 정산일 연출 끝난 뒤 이어서 재생.
-   - 기존 세이브(새 컬럼 null)에서 이미 넘은 기록이 첫 실행 때 갑자기 터지지 않음. 순위 연출 없음.
-3. **4번(비서에게 맡긴 결과)**:
-   - 결과 카드가 비서에게 맡기기 탭 맨 위에 보이고, 아래 목록에서는 카드에 나온 부서의 지난 결과를 빼서 중복 표시하지 않음(미실행 안내·비서 없음 안내는 유지).
-   - `CompanyDelegationResult`가 금액과 할인율을 별도 칸(6칸)으로 저장하고, 옛 세이브(4칸)도 오류 없이 읽어 저장 문장을 그대로 보여 주며 합계는 숨김.
-   - 한 일을 먼저, 못 한 일을 뒤에(`보류 · 이유` 작은 한 줄, 0원 없음, 읽히는 색). `"쓴 돈"` 표기. 상단 법인현금 숫자는 건드리지 않고 바닥 합계만 카운트업.
-   - 월급 밀림/운영중단 시 안내가 먼저 보이고 카드 연출 미재생. 탭을 실제로 열었을 때 같은 달 1회만 재생.
+## 1차 독립 검수(딥시크 `c4bc038`) 및 실게임 확인 반영
+- P2 (`effect-gate` 패치노트·자동 팝업 차단 누락): `app.js`에서 `isEffectBlocked`를 `setupCompanySettlement`/`setupCompanyDelegationFx`에 전달하도록 수정.
+- P3 (`company-delegation-fx.js` 대기 중 탭 닫힘 시 재시도 불가, 설정/움직임 줄이기 시작 시점 재확인, `.dg-off` 전역 충돌, `CompanyRecordService` 0매출/+20% 오버플로): 모두 수정.
+- 실게임 확인(장부 기반 계산, 정산 직후 자동 지출 661억 누락, 사옥 무대 교체, 결과 카드 초록/주황 칩, "먼저 부탁하기" 확인 창 없이 즉시 전환 + 스크롤 유지): 모두 수정 및 실서버 확인.
+- 참고(한 달 `dept-action` 3건 경위): `processAutonomousMonthlyActions`는 최대 2건으로 제한되며, 수동 실행(`execute`)과 같은 `dept-action:{m}:{key}` 접두어를 써 1건이 플레이어 수동 실행이었다. 현재는 정산~자동 위임 직후에 `settlementEndTxId`를 닫아 정산 이후 수동 실행이 정산 흐름에 섞이지 않는다.
 
 ## 검증 결과
-- `node --test src/test/js/*.mjs`: 71/71 통과
-- `.\gradlew.bat test --tests "com.game.buildingstory.CompanyFeelTests" --tests "com.game.buildingstory.desktop.SaveBackupTests" --no-daemon`: 전체 통과
-  - 현금 등식 단위 테스트 5케이스(흑자·적자·회사채 원금+법인세 압축·사옥/연산망 공사비·미지급) 통과
-  - 신기록 규칙 및 기존 세이브 초기화 단위 테스트 통과
-  - 10년(120개월) 실측 시뮬레이션: 120개월 매달 현금 등식 100% 일치, 월매출 신기록 2회(`revenuePeak=2`, `users1M=0`, `users10M=0`)
-  - `/main?view=company` MockMvc 렌더링 200 OK (`LazyInitializationException` 없음)
-  - `CompanyDelegationResult` 옛 형식(4칸) 및 새 형식(6칸) `decode` 테스트 통과
-- Chrome headless 화면 확인(1440/1240/1000/390, 다크·라이트): 1·3·4번 모두 가로 넘침 0px, 4번 재생 시 상단 법인현금 변동 없음 확인.
-- 실제 세이브 DB(`D:/codex/gameproject/data/building-story.mv.db`) 미수정(시작 MD5 `f1698a8bd7a89a331da5b2fe714f55a6`).
+- `node --test src/test/js/*.mjs`: 72/72 통과
+- Java 테스트:
+  - `CompanyFeelTests`: 현금 등식 7케이스(흑자·적자·회사채+법인세·본사/해외/연산망 공사비·정산 직후 자동 지출·미설명 차액 검출·미지급), 신기록 규칙, 10년(120개월) 시뮬레이션(`revenuePeak=2`, `users1M=0`, `users10M=0`, 120개월 1원 오차 없음), `/main?view=company` 렌더링, 4칸/6칸 디코드 통과
+  - `CompanyDelegationPreviewTests`: 5케이스 통과(급함/오래 쉼/현금 부족/먼저 부탁하기 예상=실제 일치, `previewAutonomousActions` 추가 SQL 0건 Hibernate Statistics 실측, 우선 지정 토글 및 신뢰 할인 구간)
+  - `CompanyPolishEnhancementsTests`: `stage15` SQL 139 (< 140), HTML < 360,000 통과
+  - `CompanyDepartmentActionTradeoffTests`: 11/11 통과(6칸 `spentAmount()` 검증 반영)
+  - 전체 Java 테스트 스위트 809개 중 808개 통과 후 유일한 실패 1건(`CompanyDepartmentActionTradeoffTests`) 수정·재실행 통과(총 809/809)
+- 실서버 Chrome 확인(임시 포트 18442, 세이브 복사본, 확인 직후 서버 종료):
+  - 사옥 무대 60프레임 실측(소프트웨어 캔버스 1369×289 @2x): 평균 10.69ms, p95 15.80ms
+  - 1440/1160/720/390 다크·라이트, 흑자·적자+미지급·신기록·적자+신기록, 클릭 스킵: 가로 넘침 0px, 클릭 시 즉시 종료
+  - 맡기기 탭 1440/1240/1000/760/390 다크·라이트: 가로 넘침 0px, `"먼저 부탁하기"` 클릭 시 확인 창 없음(`confirmOpen: false`), 스크롤 유지(`220 → 220`), 다음 달 1번 즉시 갱신
+- 실제 세이브 DB(`D:/codex/gameproject/data/building-story.mv.db`) 미수정(MD5 `f1698a8bd7a89a331da5b2fe714f55a6` 일치).
 
 ## 확인하지 못한 것
-- 실제 패키징 실행 환경에서 오디오 출력(효과음 체감 볼륨) 및 `/play` 백그라운드 iframe 전환 직후 프레임 타이밍 실측
-- 전체 Java 테스트 스위트 일괄 실행(관련 테스트 및 백업 테스트 중심 실행)
+- 실제 패키징 실행 환경에서 오디오 출력 체감 볼륨
+- `CompanyDelegationResult` 옛 4칸 형식에서 모든 항목이 `HELD`일 때의 레거시 화면(현재는 실행 건수 0이므로 `0원` 표시; 실게임 신규 정산은 6칸 형식 사용)
 
 ## 독립 리뷰
-- 딥시크(`orca_session_id:b51c5bf6-b1e6-422a-8ad9-bcca7366b436`) 검수 대기 중.
+- 딥시크(`orca_session_id:b51c5bf6-b1e6-422a-8ad9-bcca7366b436`) 최종 검수 예정.

@@ -45,7 +45,11 @@ public class CompanyRecordService {
 
         private static String escape(String s) {
             if (s == null) return "";
-            return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
+            return s.replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
+                    .replace("\n", "\\n")
+                    .replace("<", "\\u003c")
+                    .replace(">", "\\u003e");
         }
     }
 
@@ -78,10 +82,10 @@ public class CompanyRecordService {
             company.updateCelebratedUserTier(baselineTier);
         }
         boolean justInitializedFirstRevenue = false;
-        if (company.getCelebratedPeakRevenue() == null) {
+        if (company.getCelebratedPeakRevenue() == null || company.getCelebratedPeakRevenue() <= 0) {
             if (previousMaxRevenue > 0) {
                 company.updateCelebratedPeakRevenue(previousMaxRevenue, Math.max(1, periodIndex - 1));
-            } else {
+            } else if (revenue > 0) {
                 company.updateCelebratedPeakRevenue(revenue, periodIndex);
                 justInitializedFirstRevenue = true;
             }
@@ -116,7 +120,12 @@ public class CompanyRecordService {
         if (periodIndex - peakMonth < REVENUE_COOLDOWN_MONTHS) {
             return false;
         }
-        long required = peak + (peak * REVENUE_MIN_INCREASE_PERCENT + 99) / 100;
+        // 오버플로우 없이 ceil(peak * 1.2)를 계산한다.
+        long increase = peak / 5L + (peak % 5L == 0L ? 0L : 1L);
+        if (peak > Long.MAX_VALUE - increase) {
+            return false;
+        }
+        long required = peak + increase;
         return revenue >= required;
     }
 

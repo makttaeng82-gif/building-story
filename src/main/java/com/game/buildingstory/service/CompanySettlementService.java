@@ -177,6 +177,9 @@ public class CompanySettlementService {
         long tax = quarterlyTaxIfDue(company, operatingProfit - bondObligation.interest());
         long operatingCashOut = Math.addExact(operatingExpenses, tax);
         long openingCash = company.getCorporateCash();
+        long settlementStartTxId = cashTransactionRepository.findTopByCompanyOrderByIdDesc(company)
+                .map(com.game.buildingstory.domain.CompanyCashTransaction::getId)
+                .orElse(0L);
 
         cashLedgerService.deposit(
                 company,
@@ -235,6 +238,9 @@ public class CompanySettlementService {
                 ? new CompanyComputeConstructionService.ConstructionMonthResult(false, false, "")
                 : constructionService.processMonth(company);
         companyHeadquartersService.processMonth(company, rawCloudCost, recentAvgRevenue, rawEmployeePayroll);
+        long midEndTxId = cashTransactionRepository.findTopByCompanyOrderByIdDesc(company)
+                .map(com.game.buildingstory.domain.CompanyCashTransaction::getId)
+                .orElse(settlementStartTxId);
 
         CompanyMonthlySettlement draftSettlement = new CompanyMonthlySettlement(
                 company,
@@ -262,6 +268,7 @@ public class CompanySettlementService {
                 unpaidAmount
         );
         draftSettlement.recordGlobalBranchCost(globalBranchCost);
+        draftSettlement.recordLedgerTxRange(settlementStartTxId, midEndTxId, company.getCorporateCash());
         draftSettlement.recordUsers(marketEffect.paidUsers(), marketEffect.wantedUsers(),
                 marketEffect.usableCapacity(), marketEffect.decisionUsers());
         draftSettlement.recordChanges(marketEffect.changes());
@@ -324,6 +331,10 @@ public class CompanySettlementService {
         );
         companyDepartmentActionService.processAutonomousMonthlyActions(
                 company, essentialCost, totalMonthlyOutflow, incidentResult.blocksIncidentFreeStreak());
+        long finalEndTxId = cashTransactionRepository.findTopByCompanyOrderByIdDesc(company)
+                .map(com.game.buildingstory.domain.CompanyCashTransaction::getId)
+                .orElse(midEndTxId);
+        settlement.recordLedgerTxRange(settlementStartTxId, finalEndTxId, company.getCorporateCash());
         newsService.recordMonthlyEvents(
                 company,
                 marketResult,

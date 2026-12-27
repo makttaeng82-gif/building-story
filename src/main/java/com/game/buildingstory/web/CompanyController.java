@@ -1256,6 +1256,24 @@ public class CompanyController {
         return "redirect:/main?view=company";
     }
 
+    @PostMapping("/companies/departments/delegation-priority")
+    public String toggleCompanyDelegationPriority(
+            @RequestParam CompanyDepartmentType departmentType,
+            HttpSession session,
+            RedirectAttributes redirectAttributes
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            return "redirect:/login";
+        }
+        if (rejectDuplicateCompanyCommand(session, "dept-prio:" + departmentType.name(), redirectAttributes)) {
+            return "redirect:/main?view=company";
+        }
+        var result = companyDepartmentActionService.toggleDelegationPriority(playerId, departmentType);
+        redirectAttributes.addFlashAttribute("notice", result.message());
+        return "redirect:/main?view=company";
+    }
+
     @PostMapping("/companies/board-digest/mediate")
     public String mediateCompanyCrossDeptConflict(
             @RequestParam String conflictKey,

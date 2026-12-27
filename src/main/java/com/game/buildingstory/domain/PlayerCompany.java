@@ -139,6 +139,10 @@ public class PlayerCompany {
     private Integer celebratedUserTier;
     @Column(length = 120)
     private String latestRecordEvent;
+    /** 비서에게 맡기기 "먼저 부탁하기"로 지정한 부서(1회성). 기존 세이브는 null 허용. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private CompanyDepartmentType delegationPriorityDepartment;
 
     protected PlayerCompany() {
     }
@@ -365,6 +369,18 @@ public class PlayerCompany {
 
     public void updateLatestRecordEvent(String encoded) {
         this.latestRecordEvent = encoded;
+    }
+
+    public CompanyDepartmentType getDelegationPriorityDepartment() {
+        return delegationPriorityDepartment;
+    }
+
+    public void updateDelegationPriorityDepartment(CompanyDepartmentType type) {
+        this.delegationPriorityDepartment = type;
+    }
+
+    public void clearDelegationPriorityDepartment() {
+        this.delegationPriorityDepartment = null;
     }
 
     public void recordOpening(String site, int level) {

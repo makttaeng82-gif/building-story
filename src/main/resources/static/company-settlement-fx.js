@@ -1,15 +1,17 @@
-import { clamp, easeIn, easeInOut, easeOut, mix, reducedMotion, sceneMoney, span } from "./scene-kit.js?v=1";
+import { isSceneEnabled, reducedMotion } from "./scene-kit.js?v=1";
 import { isFrontPage } from "./front-page.js?v=1";
+import { formatStageMoney, HQ_STAGE_LAYOUT, makeSettlementStage } from "./company-settlement-stage.js";
 
 /*
- * 기업 정산일(1번)과 신기록 순간(3번) 연출.
- * - 월세 받는 날(rent-day.js)과 같은 캔버스 빛줄기 + scene-kit.js 곡선을 사용한다.
- * - 시간을 멈추지 않고, 조작을 막지 않으며, 화면을 누르면 즉시 마무리된다.
- * - 움직임 줄이기에서는 빛 비행·입자 폭발 없이 결과 카드만 짧게 보여 준다.
+ * 기업 정산일·신기록 무대 띄우기(오케스트레이션).
+ * - 기업 화면 본문 폭 그대로, 중요 일정 위쪽부터 탭 줄 아래까지 배치를 밀지 않고 덮는다.
+ * - 무대를 누르면 즉시 끝나고, 가려진 버튼은 눌리지 않으며 무대 밖 버튼은 평소처럼 눌린다.
+ * - 진행 중 날짜가 바뀌어 화면이 새로 고쳐져도 sessionStorage의 시작 시각으로 끊기지 않고 이어진다.
+ * - "장면 연출" 설정(pref.dealFx)이 꺼져 있으면 재생하지 않고, 움직임 줄이기에서는 마지막 모습만 2초간 보여 준다.
  */
 
 const DAY_SEEN_PREFIX = "buildingStory.companySettlementDaySeen.";
-const RECORD_SEEN_PREFIX = "buildingStory.companyRecordSeen.";
+const STAGE_RUN_PREFIX = "buildingStory.companySettlementStageRun.";
 
 export function parseJsonData(raw) {
     if (!raw || typeof raw !== "string") return null;
@@ -41,7 +43,7 @@ export function formatCompanyCash(amount) {
     if (!Number.isFinite(amount)) return "0원";
     const rounded = Math.round(amount);
     if (rounded === 0) return "0원";
-    return `${rounded < 0 ? "-" : ""}${sceneMoney(Math.abs(rounded))}`;
+    return `${rounded < 0 ? "-" : ""}${formatStageMoney(Math.abs(rounded))}`;
 }
 
 export function waitForFrontScreen() {
@@ -51,550 +53,251 @@ export function waitForFrontScreen() {
     });
 }
 
-function isLightTheme() {
-    return document.documentElement?.dataset?.companyTheme === "light";
+function loadImage(src) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error(`failed to load ${src}`));
+        img.src = src;
+    });
 }
 
-function glowSprite(core, edge) {
-    const sprite = document.createElement("canvas");
-    sprite.width = sprite.height = 64;
-    const ctx = sprite.getContext("2d");
-    const fill = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    fill.addColorStop(0, core);
-    fill.addColorStop(0.22, core);
-    fill.addColorStop(0.5, `${edge}66`);
-    fill.addColorStop(1, `${edge}00`);
-    ctx.fillStyle = fill;
-    ctx.fillRect(0, 0, 64, 64);
-    return sprite;
-}
-
-function findMetricElement(label) {
-    if (!label) return null;
-    const exact = document.querySelector(`[data-company-metric-label="${label}"]`);
-    if (exact) return exact;
-    if (label === "최근 월매출") {
-        return document.querySelector('[data-company-metric-label="월 반복매출"]');
+function readRunState(playerKey) {
+    try {
+        const raw = window.sessionStorage.getItem(`${STAGE_RUN_PREFIX}${playerKey}`);
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
     }
-    return null;
 }
 
-function createOverlayCanvas() {
-    const canvas = document.createElement("canvas");
-    canvas.className = "cs-fx-canvas";
-    canvas.setAttribute("aria-hidden", "true");
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(1, Math.round(window.innerWidth * ratio));
-    canvas.height = Math.max(1, Math.round(window.innerHeight * ratio));
-    document.body.append(canvas);
-    return { canvas, ctx: canvas.getContext("2d"), ratio };
+function writeRunState(playerKey, state) {
+    try {
+        const k = `${STAGE_RUN_PREFIX}${playerKey}`;
+        if (state == null) window.sessionStorage.removeItem(k);
+        else window.sessionStorage.setItem(k, JSON.stringify(state));
+    } catch {}
 }
 
-function buildSummaryCard(flow) {
-    const card = document.createElement("aside");
-    const isSurplus = flow.cashDelta > 0 && flow.unpaidAmount === 0;
-    const isDeficit = flow.cashDelta < 0 || flow.unpaidAmount > 0;
-    card.className = `cs-fx-summary ${isSurplus ? "is-good" : isDeficit ? "is-down" : "is-flat"}`;
-    card.setAttribute("role", "status");
-    card.setAttribute("aria-live", "polite");
-
-    const kicker = document.createElement("span");
-    kicker.className = "cs-fx-kicker";
-    kicker.textContent = flow.unpaidAmount > 0 ? `${flow.period} · 미지급 발생` : `${flow.period} · 이번 달 남은 돈`;
-
-    const amount = document.createElement("strong");
-    amount.className = "cs-fx-amount";
-    amount.textContent = flow.cashDeltaText || "0원";
-
-    const detail = document.createElement("div");
-    detail.className = "cs-fx-breakdown";
-    const parts = [];
-    const totalIn = (flow.inflows || []).reduce((s, it) => s + (it.signedAmount || 0), 0);
-    const totalOut = (flow.outflows || []).reduce((s, it) => s + Math.abs(it.signedAmount || 0), 0);
-    if (totalIn > 0) {
-        const spanIn = document.createElement("span");
-        spanIn.className = "is-in";
-        spanIn.textContent = `받는 돈 +${sceneMoney(totalIn)}`;
-        parts.push(spanIn);
-    }
-    if (totalOut > 0) {
-        const spanOut = document.createElement("span");
-        spanOut.className = "is-out";
-        spanOut.textContent = `내는 돈 -${sceneMoney(totalOut)}`;
-        parts.push(spanOut);
-    }
+export function buildStageData(flow, record) {
+    const lv = Math.max(1, Math.min(5, Number(flow.hqLevel || 1)));
+    const layout = HQ_STAGE_LAYOUT[lv] || HQ_STAGE_LAYOUT[1];
+    const inRows = (flow.inflows || []).slice(0, 3).map((it) => ({
+        n: it.label,
+        v: Math.abs(Number(it.signedAmount || 0))
+    }));
+    const outRows = (flow.outflows || []).slice(0, 4).map((it) => ({
+        n: it.label,
+        v: Math.abs(Number(it.signedAmount || 0)),
+        unpaid: false
+    }));
     if (flow.unpaidAmount > 0) {
-        const spanUnpaid = document.createElement("span");
-        spanUnpaid.className = "is-unpaid";
-        spanUnpaid.textContent = `미지급 ${sceneMoney(flow.unpaidAmount)}`;
-        parts.push(spanUnpaid);
+        // 못 낸 돈이 있는 달은 낸 돈 자리에 붉은색으로 표시한다.
+        const unpaidRow = { n: "못 낸 돈", v: Number(flow.unpaidAmount), unpaid: true };
+        if (outRows.length >= 4) {
+            outRows[3] = unpaidRow;
+        } else {
+            outRows.push(unpaidRow);
+        }
     }
-    detail.append(...parts);
+    const inSum = inRows.reduce((s, it) => s + it.v, 0);
+    const outSum = outRows.reduce((s, it) => s + (it.unpaid ? 0 : it.v), 0);
+    const rec = record && record.title
+        ? { title: record.title, value: record.valueText || "", sub: record.subText || "" }
+        : null;
 
-    const hint = document.createElement("small");
-    hint.className = "cs-fx-hint";
-    hint.textContent = "누르면 바로 넘어갑니다";
+    return {
+        ...layout,
+        name: flow.companyName || document.querySelector(".company-band-name h2")?.textContent?.trim() || "내 기업",
+        period: flow.period || "",
+        open: Number(flow.openingCash || 0),
+        net: Number(flow.cashDelta || 0),
+        unpaidAmount: Number(flow.unpaidAmount || 0),
+        in: inRows,
+        out: outRows,
+        inSum,
+        outSum,
+        rec
+    };
+}
 
-    card.append(kicker, amount, detail, hint);
-    return card;
+function computeStageBox() {
+    const appEl = document.querySelector(".app");
+    const dashEl = document.querySelector(".company-dashboard");
+    if (!appEl || !dashEl) return null;
+    const appRect = appEl.getBoundingClientRect();
+    const dashRect = dashEl.getBoundingClientRect();
+    if (dashRect.width < 120) return null;
+
+    const scheduleEl = document.querySelector(".important-schedule, [data-important-schedule]");
+    const bandEl = dashEl.querySelector(".company-band");
+    const anchorTopRect = (scheduleEl && scheduleEl.getBoundingClientRect().height > 0)
+        ? scheduleEl.getBoundingClientRect()
+        : (bandEl ? bandEl.getBoundingClientRect() : dashRect);
+
+    const width = Math.round(dashRect.width);
+    const height = width < 1120 ? 330 : 289;
+    const viewportTop = anchorTopRect.top;
+    const viewportBottom = viewportTop + height;
+
+    // 아래로 내려 무대 자리가 보이지 않으면 재생하지 않고, 화면을 억지로 올리지 않는다.
+    if (viewportBottom <= 0 || viewportTop >= window.innerHeight) {
+        return null;
+    }
+
+    return {
+        host: appEl,
+        left: Math.round(dashRect.left - appRect.left),
+        top: Math.round(anchorTopRect.top - appRect.top),
+        width,
+        height
+    };
 }
 
 /**
- * 1번: 기업 정산일 연출.
+ * 1번(기업 정산일) + 3번(신기록 순간) 통합 무대 재생.
  * @returns {Promise<boolean>} 재생되었으면 true
  */
-export async function playCompanySettlementDay(flow, { playerKey = "default", playSfx, isAborted = () => false } = {}) {
+export async function playCompanySettlementStage(flow, record, { playerKey = "default", playSfx, isAborted = () => false } = {}) {
     if (!flow || !flow.key || document.hidden || isAborted()) return false;
-    const storageKey = `${DAY_SEEN_PREFIX}${playerKey}`;
-    if (!shouldPlayOnce(window.localStorage, storageKey, flow.key)) return false;
+    if (!isSceneEnabled()) return false;
+
+    const seenKey = `${DAY_SEEN_PREFIX}${playerKey}`;
+    const flowToken = String(flow.key);
+    const runState = readRunState(playerKey);
+    const resuming = Boolean(runState && runState.key === flowToken && !runState.finished && Number.isFinite(runState.startedAt));
+
+    if (!resuming && !shouldPlayOnce(window.localStorage, seenKey, flowToken)) {
+        return false;
+    }
 
     await waitForFrontScreen();
     if (document.hidden || isAborted()) return false;
-    markPlayedOnce(window.localStorage, storageKey, flow.key);
 
-    // 움직임 줄이기: 결과 카드만 바로 보여 주고 클릭 또는 2.2초 뒤 닫는다.
+    const box = computeStageBox();
+    if (!box) return false;
+
+    const lv = Math.max(1, Math.min(5, Number(flow.hqLevel || 1)));
+    let nightImg;
+    let litImg;
+    try {
+        [nightImg, litImg] = await Promise.all([
+            loadImage(`/assets/hq/night${lv}.webp`),
+            loadImage(`/assets/hq/lit${lv}.webp`)
+        ]);
+    } catch {
+        // 그림을 못 불러오면 조용히 넘어간다.
+        return false;
+    }
+    if (document.hidden || isAborted()) return false;
+
+    const liveBox = computeStageBox();
+    if (!liveBox) return false;
+
+    const data = buildStageData(flow, record);
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+
+    const wrap = document.createElement("div");
+    wrap.className = "cs-stage-wrap";
+    wrap.setAttribute("role", "status");
+    wrap.setAttribute("aria-label", `${data.period} 결과 무대 · 누르면 닫힙니다`);
+    wrap.style.left = `${liveBox.left}px`;
+    wrap.style.top = `${liveBox.top}px`;
+    wrap.style.width = `${liveBox.width}px`;
+    wrap.style.height = `${liveBox.height}px`;
+
+    const canvas = document.createElement("canvas");
+    canvas.className = "cs-stage-canvas";
+    canvas._w = liveBox.width;
+    canvas._h = liveBox.height;
+    canvas.width = Math.round(liveBox.width * ratio);
+    canvas.height = Math.round(liveBox.height * ratio);
+    canvas.style.width = `${liveBox.width}px`;
+    canvas.style.height = `${liveBox.height}px`;
+    wrap.append(canvas);
+
+    const stage = makeSettlementStage(canvas, { night: nightImg, lit: litImg }, data, ratio);
+    const startedAt = resuming ? runState.startedAt : Date.now();
+    const initialElapsed = (Date.now() - startedAt) / 1000;
+    if (resuming && initialElapsed >= stage.T.close) {
+        writeRunState(playerKey, null);
+        markPlayedOnce(window.localStorage, seenKey, flowToken);
+        return false;
+    }
+
+    if (!resuming) {
+        writeRunState(playerKey, { key: flowToken, startedAt, finished: false });
+        markPlayedOnce(window.localStorage, seenKey, flowToken);
+    }
+
+    liveBox.host.classList.add("has-cs-stage-host");
+    liveBox.host.append(wrap);
+
+    // 무대를 누르면 즉시 끝나고 가려진 아래 버튼이 눌리지 않게 한다.
+    let closed = false;
+    let rafId = 0;
+    let reduceTimer = 0;
+    let resolveDone;
+    const donePromise = new Promise((res) => { resolveDone = res; });
+
+    const finish = (markComplete) => {
+        if (closed) return;
+        closed = true;
+        if (rafId) window.cancelAnimationFrame(rafId);
+        if (reduceTimer) window.clearTimeout(reduceTimer);
+        if (markComplete) {
+            writeRunState(playerKey, { key: flowToken, startedAt, finished: true });
+        }
+        wrap.remove();
+        resolveDone(true);
+    };
+
+    const onStageClick = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        finish(true);
+    };
+    wrap.addEventListener("pointerdown", onStageClick);
+    wrap.addEventListener("click", onStageClick);
+
+    // 움직임 줄이기: 마지막 모습만 약 2초간 보여 준다.
     if (reducedMotion()) {
-        return await showCardOnly(buildSummaryCard(flow), 2200, isAborted);
+        stage.draw(Math.max(0, stage.T.end - 0.05));
+        reduceTimer = window.setTimeout(() => finish(true), 2000);
+        return await donePromise;
     }
 
-    const cashEl = findMetricElement("법인현금");
-    const finalCashText = cashEl ? cashEl.textContent : null;
-    const goalRect = cashEl?.getBoundingClientRect();
-    const hasGoal = Boolean(goalRect && goalRect.width > 0);
-    const goalX = hasGoal ? goalRect.left + goalRect.width * 0.5 : window.innerWidth * 0.5;
-    const goalY = hasGoal ? Math.max(24, Math.min(window.innerHeight - 24, goalRect.top + goalRect.height * 0.5)) : 120;
+    let inSfx = initialElapsed > stage.T.in0;
+    let outSfx = initialElapsed > stage.T.out0;
+    let sumSfx = initialElapsed > stage.T.sum;
+    let recSfx = initialElapsed > stage.T.rec;
 
-    const inflows = Array.isArray(flow.inflows) ? flow.inflows : [];
-    const outflows = Array.isArray(flow.outflows) ? flow.outflows : [];
-    const unpaidItem = flow.unpaidItem || null;
-    const totalIn = inflows.reduce((s, it) => s + (it.signedAmount || 0), 0);
-    const midCash = flow.openingCash + totalIn;
-
-    const hasIn = inflows.length > 0;
-    const hasOut = outflows.length > 0 || Boolean(unpaidItem);
-
-    const IN_START = 0.05;
-    const IN_END = hasIn ? 1.45 : 0.1;
-    const OUT_START = hasIn ? 1.48 : 0.12;
-    const OUT_END = hasOut ? OUT_START + 1.15 : OUT_START + 0.05;
-    const SUMMARY_AT = OUT_END + 0.06;
-    const TOTAL_DURATION = Math.min(3.9, SUMMARY_AT + 1.15);
-
-    const light = isLightTheme();
-    const greenSprite = light ? glowSprite("#1a7349", "#289b63") : glowSprite("#c9f7de", "#52c78a");
-    const orangeSprite = light ? glowSprite("#a4460f", "#d46a28") : glowSprite("#ffe0c2", "#f39a5b");
-    const sinkSprite = light ? glowSprite("#8c3b2b", "#b84a39") : glowSprite("#ffb3a7", "#e06d5b");
-
-    const stageW = Math.min(window.innerWidth - 32, 760);
-    const stageLeft = (window.innerWidth - stageW) / 2;
-    const laneY = Math.min(window.innerHeight * 0.44, Math.max(goalY + 120, 220));
-
-    const inSources = inflows.map((item, idx) => {
-        const count = inflows.length;
-        const x = stageLeft + stageW * ((idx + 1) / (count + 1));
-        const y = laneY + (idx % 2 === 0 ? 0 : 20);
-        const at = IN_START + idx * Math.min(0.16, 0.42 / Math.max(1, count));
-        return {
-            item, x, y, at,
-            motes: Array.from({ length: 8 }, () => ({
-                x: x + (Math.random() * 2 - 1) * 44,
-                y: y + (Math.random() * 2 - 1) * 10,
-                bend: (Math.random() - 0.5) * 0.28,
-                late: Math.random() * 0.16,
-                size: mix(8, 17, Math.random() ** 2)
-            }))
-        };
-    });
-
-    const outItems = unpaidItem ? [...outflows, unpaidItem] : outflows;
-    const outTargets = outItems.map((item, idx) => {
-        const count = outItems.length;
-        const x = stageLeft + stageW * ((idx + 1) / (count + 1));
-        const y = laneY + 24 + (idx % 2 === 0 ? 0 : 18);
-        const at = OUT_START + idx * Math.min(0.14, 0.36 / Math.max(1, count));
-        return {
-            item, x, y, at,
-            motes: Array.from({ length: 7 }, () => ({
-                x: goalX + (Math.random() * 2 - 1) * 24,
-                y: goalY + (Math.random() * 2 - 1) * 8,
-                bend: (Math.random() - 0.5) * 0.25,
-                late: Math.random() * 0.14,
-                size: mix(8, 15, Math.random() ** 2)
-            }))
-        };
-    });
-
-    const { canvas, ctx, ratio } = createOverlayCanvas();
-    const card = buildSummaryCard(flow);
-    let cardShown = false;
-    let inSoundPlayed = false;
-    let outSoundPlayed = false;
-    let endSoundPlayed = false;
-    let skipped = false;
-
-    const onSkip = () => { skipped = true; };
-    window.addEventListener("pointerdown", onSkip, { passive: true });
-    window.addEventListener("keydown", onSkip, { passive: true });
-
-    if (cashEl) {
-        cashEl.textContent = formatCompanyCash(flow.openingCash);
-    }
-
-    const fontFamily = getComputedStyle(document.body).fontFamily;
-    const isNarrow = window.innerWidth < 520;
-    const labelFont = `600 ${isNarrow ? 12 : 14}px ${fontFamily}`;
-    const amountFont = `800 ${isNarrow ? 15 : 19}px ${fontFamily}`;
-
-    const drawCurve = (sx, sy, tx, ty, bend, p) => {
-        const k = easeInOut(p) * 0.6 + easeIn(p) * 0.4;
-        const dx = tx - sx;
-        const dy = ty - sy;
-        const cx = sx + dx * 0.4 - dy * bend;
-        const cy = sy + dy * 0.4 + dx * bend;
-        return [
-            (1 - k) ** 2 * sx + 2 * k * (1 - k) * cx + k * k * tx,
-            (1 - k) ** 2 * sy + 2 * k * (1 - k) * cy + k * k * ty
-        ];
-    };
-
-    const drawFloatingPill = (x, y, label, amountText, color, alpha) => {
-        if (alpha <= 0.01) return;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        const padX = isNarrow ? 10 : 14;
-        ctx.font = amountFont;
-        const amtW = ctx.measureText(amountText).width;
-        ctx.font = labelFont;
-        const lblW = ctx.measureText(label).width;
-        const boxW = Math.max(amtW, lblW) + padX * 2;
-        const boxH = isNarrow ? 44 : 52;
-        const bx = clamp(x - boxW / 2, 10, window.innerWidth - boxW - 10);
-        const by = clamp(y - boxH / 2, 10, window.innerHeight - boxH - 10);
-
-        ctx.fillStyle = light ? "rgba(255, 253, 249, 0.94)" : "rgba(16, 24, 40, 0.92)";
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.roundRect(bx, by, boxW, boxH, 8);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = light ? "#565c69" : "#aeb4c0";
-        ctx.font = labelFont;
-        ctx.fillText(label, bx + boxW / 2, by + (isNarrow ? 14 : 17));
-
-        ctx.fillStyle = color;
-        ctx.font = amountFont;
-        ctx.fillText(amountText, bx + boxW / 2, by + (isNarrow ? 31 : 36));
-        ctx.restore();
-    };
-
-    const drawMoteStream = (motes, tx, ty, t, flight, sprite, strokeColor) => {
-        ctx.save();
-        ctx.globalCompositeOperation = light ? "source-over" : "lighter";
-        for (const m of motes) {
-            const p = span(t, m.late, m.late + flight);
-            if (p <= 0 || p >= 1) continue;
-            const size = m.size * mix(1, 0.65, p);
-            const shown = Math.min(1, p * 6);
-            ctx.strokeStyle = strokeColor;
-            let from = drawCurve(m.x, m.y, tx, ty, m.bend, Math.max(0, p - 0.16));
-            for (let i = 1; i <= 8; i++) {
-                const to = drawCurve(m.x, m.y, tx, ty, m.bend, Math.max(0, p - 0.16 * (1 - i / 8)));
-                ctx.globalAlpha = shown * 0.55 * (i / 8) ** 2;
-                ctx.lineWidth = size * 0.16 * (i / 8);
-                ctx.beginPath();
-                ctx.moveTo(from[0], from[1]);
-                ctx.lineTo(to[0], to[1]);
-                ctx.stroke();
-                from = to;
+    const frame = () => {
+        if (closed) return;
+        if (document.hidden || isAborted() || !wrap.isConnected) {
+            // 다른 화면으로 넘어가거나 백그라운드로 물러나면 즉시 정리(진행 중 리로드면 startedAt 유지)
+            const awayView = document.body?.dataset?.viewMode && document.body.dataset.viewMode !== "company";
+            finish(Boolean(awayView));
+            return;
+        }
+        const t = (Date.now() - startedAt) / 1000;
+        if (typeof playSfx === "function") {
+            if (!inSfx && t >= stage.T.in0) { inSfx = true; playSfx("cash-mid"); }
+            if (!outSfx && t >= stage.T.out0) { outSfx = true; playSfx("cash-small"); }
+            if (!sumSfx && t >= stage.T.sum) {
+                sumSfx = true;
+                playSfx(data.net >= 0 && !(data.unpaidAmount > 0) ? "deal-profit" : "deal-loss");
             }
-            ctx.globalAlpha = shown;
-            ctx.drawImage(sprite, from[0] - size / 2, from[1] - size / 2, size, size);
+            if (data.rec && !recSfx && t >= stage.T.rec) { recSfx = true; playSfx("achieve"); }
         }
-        ctx.restore();
+        stage.draw(t);
+        if (t >= stage.T.close) {
+            finish(true);
+            return;
+        }
+        rafId = window.requestAnimationFrame(frame);
     };
+    rafId = window.requestAnimationFrame(frame);
 
-    const greenInk = light ? "#1a7349" : "#7fd1a5";
-    const orangeInk = light ? "#a4460f" : "#f39a5b";
-    const unpaidInk = light ? "#c23b34" : "#ff8a80";
-
-    try {
-        await new Promise((resolve) => {
-            let start = null;
-            const frame = (now) => {
-                if (skipped || isAborted() || document.hidden) {
-                    resolve();
-                    return;
-                }
-                start ??= now;
-                const t = (now - start) / 1000;
-                ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-                ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
-                // 1단계: 받는 돈(+) 초록빛
-                if (hasIn && t >= IN_START) {
-                    if (!inSoundPlayed && typeof playSfx === "function") {
-                        inSoundPlayed = true;
-                        playSfx("cash-mid");
-                    }
-                    for (const src of inSources) {
-                        const dt = t - src.at;
-                        if (dt < 0) continue;
-                        const born = easeOut(span(dt, 0, 0.24));
-                        const gone = easeIn(span(dt, 0.72, 1.02));
-                        const alpha = born * (1 - gone);
-                        drawFloatingPill(src.x, src.y + 16 * (1 - born) - 10 * gone, src.item.label, src.item.formattedAmount, greenInk, alpha);
-                        drawMoteStream(src.motes, goalX, goalY, dt - 0.18, 0.58, greenSprite, greenInk);
-                    }
-                    const pIn = easeOut(span(t, IN_START + 0.35, IN_END));
-                    if (cashEl && t < OUT_START) {
-                        cashEl.textContent = formatCompanyCash(mix(flow.openingCash, midCash, pIn));
-                    }
-                    if (hasGoal && pIn > 0.05 && t < OUT_START + 0.15) {
-                        const glow = Math.sin(pIn * Math.PI);
-                        ctx.save();
-                        ctx.globalAlpha = glow * (light ? 0.24 : 0.36);
-                        ctx.drawImage(greenSprite, goalRect.left - 24, goalY - 38, goalRect.width + 48, 76);
-                        ctx.restore();
-                    }
-                }
-
-                // 2단계: 내는 돈(-) 주황빛
-                if (hasOut && t >= OUT_START) {
-                    if (!outSoundPlayed && typeof playSfx === "function") {
-                        outSoundPlayed = true;
-                        playSfx("cash-small");
-                    }
-                    for (const dst of outTargets) {
-                        const dt = t - dst.at;
-                        if (dt < 0) continue;
-                        const born = easeOut(span(dt, 0.12, 0.36));
-                        const gone = easeIn(span(dt, 0.74, 1.02));
-                        const alpha = born * (1 - gone);
-                        const ink = dst.item.kind === "unpaid" ? unpaidInk : orangeInk;
-                        const spr = dst.item.kind === "unpaid" ? sinkSprite : orangeSprite;
-                        drawMoteStream(dst.motes, dst.x, dst.y, dt, 0.48, spr, ink);
-                        drawFloatingPill(dst.x, dst.y - 10 * (1 - born) + 8 * gone, dst.item.label, dst.item.formattedAmount, ink, alpha);
-                    }
-                    const pOut = easeOut(span(t, OUT_START + 0.15, OUT_END));
-                    if (cashEl) {
-                        cashEl.textContent = formatCompanyCash(mix(midCash, flow.closingCash, pOut));
-                    }
-                    if (hasGoal && pOut > 0.05 && t < SUMMARY_AT + 0.2) {
-                        const glow = Math.sin(pOut * Math.PI);
-                        ctx.save();
-                        ctx.globalAlpha = glow * (light ? 0.22 : 0.32);
-                        ctx.drawImage(orangeSprite, goalRect.left - 24, goalY - 38, goalRect.width + 48, 76);
-                        ctx.restore();
-                    }
-                }
-
-                // 3단계: 이번 달 남은 돈 카드 + 적자 시 가라앉는 빛
-                if (t >= SUMMARY_AT) {
-                    if (!cardShown) {
-                        cardShown = true;
-                        document.body.append(card);
-                        window.requestAnimationFrame(() => card.classList.add("is-visible"));
-                    }
-                    if (!endSoundPlayed && typeof playSfx === "function") {
-                        endSoundPlayed = true;
-                        if (flow.cashDelta > 0 && flow.unpaidAmount === 0) {
-                            playSfx("deal-profit");
-                        } else if (flow.cashDelta < 0 || flow.unpaidAmount > 0) {
-                            playSfx("deal-loss");
-                        }
-                    }
-                    if (flow.cashDelta < 0 || flow.unpaidAmount > 0) {
-                        const sinkP = span(t, SUMMARY_AT, TOTAL_DURATION);
-                        const sinkY = mix(goalY, goalY + 95, easeOut(sinkP));
-                        ctx.save();
-                        ctx.globalAlpha = (1 - sinkP) * (light ? 0.2 : 0.32);
-                        ctx.drawImage(sinkSprite, window.innerWidth * 0.5 - 160, sinkY - 40, 320, 90);
-                        ctx.restore();
-                    }
-                }
-
-                if (t >= TOTAL_DURATION) {
-                    resolve();
-                    return;
-                }
-                window.requestAnimationFrame(frame);
-            };
-            window.requestAnimationFrame(frame);
-        });
-    } finally {
-        window.removeEventListener("pointerdown", onSkip);
-        window.removeEventListener("keydown", onSkip);
-        if (cashEl && finalCashText !== null) {
-            cashEl.textContent = finalCashText;
-        }
-        canvas.remove();
-        card.remove();
-    }
-    return true;
-}
-
-/**
- * 3번: 신기록 순간 연출 (월매출 최고 기록, 유료 이용자 100만·1,000만 돌파).
- * @returns {Promise<boolean>} 재생되었으면 true
- */
-export async function playCompanyRecordMoment(record, { playerKey = "default", playSfx, isAborted = () => false } = {}) {
-    if (!record || !record.periodIndex || document.hidden || isAborted()) return false;
-    const storageKey = `${RECORD_SEEN_PREFIX}${playerKey}`;
-    if (!shouldPlayOnce(window.localStorage, storageKey, record.periodIndex)) return false;
-
-    await waitForFrontScreen();
-    if (document.hidden || isAborted()) return false;
-    markPlayedOnce(window.localStorage, storageKey, record.periodIndex);
-
-    const targetEl = findMetricElement(record.metricLabel);
-    const banner = document.createElement("aside");
-    banner.className = "cr-fx-banner";
-    banner.setAttribute("role", "status");
-    banner.setAttribute("aria-live", "polite");
-
-    const kicker = document.createElement("span");
-    kicker.className = "cr-fx-kicker";
-    kicker.textContent = "신기록 달성";
-
-    const title = document.createElement("strong");
-    title.className = "cr-fx-title";
-    title.textContent = record.title || "신기록";
-
-    const value = document.createElement("b");
-    value.className = "cr-fx-value";
-    value.textContent = record.valueText || "";
-
-    const sub = document.createElement("p");
-    sub.className = "cr-fx-sub";
-    sub.textContent = record.subText || "";
-
-    banner.append(kicker, title, value, sub);
-
-    if (typeof playSfx === "function") {
-        playSfx("achieve");
-    }
-
-    if (reducedMotion()) {
-        targetEl?.classList.add("cr-fx-target-glow");
-        try {
-            return await showCardOnly(banner, 2200, isAborted);
-        } finally {
-            targetEl?.classList.remove("cr-fx-target-glow");
-        }
-    }
-
-    const rect = targetEl?.getBoundingClientRect();
-    const hasTarget = Boolean(rect && rect.width > 0);
-    const cx = hasTarget ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5;
-    const cy = hasTarget ? Math.max(28, Math.min(window.innerHeight - 28, rect.top + rect.height * 0.5)) : 120;
-
-    const light = isLightTheme();
-    const goldCore = light ? glowSprite("#b87914", "#85560f") : glowSprite("#fff6d6", "#e2b766");
-    const goldWarm = light ? glowSprite("#d49320", "#a66c12") : glowSprite("#ffe099", "#f0b44c");
-
-    const sparks = Array.from({ length: 34 }, (_, i) => {
-        const angle = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.25;
-        const speed = mix(70, 210, Math.random());
-        return {
-            angle,
-            speed,
-            size: mix(7, 18, Math.random() ** 1.6),
-            delay: Math.random() * 0.12,
-            life: mix(0.85, 1.45, Math.random()),
-            gravity: mix(26, 64, Math.random())
-        };
-    });
-
-    const { canvas, ctx, ratio } = createOverlayCanvas();
-    targetEl?.classList.add("cr-fx-target-glow");
-    document.body.append(banner);
-    window.requestAnimationFrame(() => banner.classList.add("is-visible"));
-
-    let skipped = false;
-    const onSkip = () => { skipped = true; };
-    window.addEventListener("pointerdown", onSkip, { passive: true });
-    window.addEventListener("keydown", onSkip, { passive: true });
-
-    const DURATION = 2.55;
-    try {
-        await new Promise((resolve) => {
-            let start = null;
-            const frame = (now) => {
-                if (skipped || isAborted() || document.hidden) {
-                    resolve();
-                    return;
-                }
-                start ??= now;
-                const t = (now - start) / 1000;
-                ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-                ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
-                // 중심 금빛 섬광
-                const flash = Math.exp(-t * 3.8);
-                if (flash > 0.02) {
-                    ctx.save();
-                    ctx.globalCompositeOperation = light ? "source-over" : "lighter";
-                    ctx.globalAlpha = flash * (light ? 0.35 : 0.65);
-                    const r = mix(42, 165, easeOut(span(t, 0, 0.55)));
-                    ctx.drawImage(goldCore, cx - r, cy - r * 0.65, r * 2, r * 1.3);
-                    ctx.restore();
-                }
-
-                // 방사형 금빛 입자 폭발
-                ctx.save();
-                ctx.globalCompositeOperation = light ? "source-over" : "lighter";
-                for (const s of sparks) {
-                    const dt = t - s.delay;
-                    if (dt <= 0 || dt >= s.life) continue;
-                    const p = dt / s.life;
-                    const dist = s.speed * easeOut(p) * 0.85;
-                    const x = cx + Math.cos(s.angle) * dist;
-                    const y = cy + Math.sin(s.angle) * dist + 0.5 * s.gravity * dt * dt;
-                    const size = s.size * (1 - p * 0.55);
-                    ctx.globalAlpha = Math.min(1, dt * 10) * (1 - p) ** 1.3;
-                    ctx.drawImage(s.size > 12 ? goldCore : goldWarm, x - size / 2, y - size / 2, size, size);
-                }
-                ctx.restore();
-
-                if (t >= DURATION) {
-                    resolve();
-                    return;
-                }
-                window.requestAnimationFrame(frame);
-            };
-            window.requestAnimationFrame(frame);
-        });
-    } finally {
-        window.removeEventListener("pointerdown", onSkip);
-        window.removeEventListener("keydown", onSkip);
-        targetEl?.classList.remove("cr-fx-target-glow");
-        canvas.remove();
-        banner.remove();
-    }
-    return true;
-}
-
-function showCardOnly(el, durationMs, isAborted) {
-    return new Promise((resolve) => {
-        document.body.append(el);
-        window.requestAnimationFrame(() => el.classList.add("is-visible"));
-        let done = false;
-        const finish = () => {
-            if (done) return;
-            done = true;
-            window.removeEventListener("pointerdown", finish);
-            window.removeEventListener("keydown", finish);
-            clearTimeout(timer);
-            el.remove();
-            resolve(true);
-        };
-        const timer = window.setTimeout(finish, durationMs);
-        window.addEventListener("pointerdown", finish, { passive: true });
-        window.addEventListener("keydown", finish, { passive: true });
-        if (isAborted()) finish();
-    });
+    return await donePromise;
 }

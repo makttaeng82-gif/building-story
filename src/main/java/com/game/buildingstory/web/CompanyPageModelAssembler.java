@@ -99,6 +99,7 @@ public class CompanyPageModelAssembler {
     private final CompanySecretaryAdvisorService companySecretaryAdvisorService;
     private final CompanyPhoneService companyPhoneService;
     private final CompanyCashLedgerService companyCashLedgerService;
+    private final com.game.buildingstory.repo.CompanyCashTransactionRepository companyCashTransactionRepository;
     private final OwnedSecretaryRepository ownedSecretaryRepository;
     private final CompanyFoundationEligibilityService foundationEligibilityService;
     private final SecretaryDisplay secretaryDisplay;
@@ -136,6 +137,7 @@ public class CompanyPageModelAssembler {
             CompanySecretaryAdvisorService companySecretaryAdvisorService,
             CompanyPhoneService companyPhoneService,
             CompanyCashLedgerService companyCashLedgerService,
+            com.game.buildingstory.repo.CompanyCashTransactionRepository companyCashTransactionRepository,
             OwnedSecretaryRepository ownedSecretaryRepository,
             CompanyFoundationEligibilityService foundationEligibilityService,
             SecretaryDisplay secretaryDisplay,
@@ -172,6 +174,7 @@ public class CompanyPageModelAssembler {
         this.companySecretaryAdvisorService = companySecretaryAdvisorService;
         this.companyPhoneService = companyPhoneService;
         this.companyCashLedgerService = companyCashLedgerService;
+        this.companyCashTransactionRepository = companyCashTransactionRepository;
         this.ownedSecretaryRepository = ownedSecretaryRepository;
         this.foundationEligibilityService = foundationEligibilityService;
         this.secretaryDisplay = secretaryDisplay;
@@ -338,7 +341,8 @@ public class CompanyPageModelAssembler {
                 operational ? buildMilestones(company, hasEverMadeProfit, ipoOverview) : List.of());
         model.addAttribute("companySeriesFunding",
                 operational ? companyFinanceService.seriesFundingView(company) : null);
-        model.addAttribute("companyHeadquarters", companyHeadquartersService.headquartersTier(company));
+        var hqTier = companyHeadquartersService.headquartersTier(company);
+        model.addAttribute("companyHeadquarters", hqTier);
         model.addAttribute("companyGlobalExpansion",
                 operational ? companyHeadquartersService.globalExpansionSummaryView(company) : null);
         model.addAttribute("companyAgm",
@@ -442,7 +446,45 @@ public class CompanyPageModelAssembler {
             var settlementResult = CompanySettlementResultView.from(company, recentSettlements, departments, moneyText);
             model.addAttribute("companySettlementResult", settlementResult);
             var latestForFlow = recentSettlements.isEmpty() ? null : recentSettlements.getFirst();
-            var settlementFlow = CompanySettlementFlowView.from(latestForFlow, moneyText);
+            List<com.game.buildingstory.domain.CompanyCashTransaction> settlementTxs = List.of();
+            if (latestForFlow != null && latestForFlow.getSettlementStartTxId() != null && latestForFlow.getSettlementEndTxId() != null) {
+                long startId = latestForFlow.getSettlementStartTxId();
+                long endId = latestForFlow.getSettlementEndTxId();
+                if (endId > startId) {
+                    var cachedRecent = CompanyReadCache.forCompany(company.getId(), "recentCashTransactions",
+                            () -> companyCashLedgerService.recentTransactions(company));
+                    boolean covered = !cachedRecent.isEmpty()
+                            && cachedRecent.getLast().getId() != null
+                            && cachedRecent.getLast().getId() <= startId + 1;
+                    settlementTxs = covered
+                            ? cachedRecent.stream()
+                                    .filter(tx -> tx.getId() != null && tx.getId() > startId && tx.getId() <= endId)
+                                    .sorted(java.util.Comparator.comparingLong(com.game.buildingstory.domain.CompanyCashTransaction::getId))
+                                    .toList()
+                            : companyCashTransactionRepository
+                                    .findByCompanyAndIdGreaterThanAndIdLessThanEqualOrderByIdAsc(company, startId, endId);
+                }
+            } else if (latestForFlow != null) {
+                // 옛 세이브(tx 범위 미기록): 이미 캐시된 최근 장부(20건)에서 같은 periodIndex의 정산 당일 거래만 추출 (추가 SQL 0건)
+                var cachedRecent = CompanyReadCache.forCompany(company.getId(), "recentCashTransactions",
+                        () -> companyCashLedgerService.recentTransactions(company));
+                var samePeriod = cachedRecent.stream()
+                        .filter(tx -> tx.getPeriodIndex() == latestForFlow.getPeriodIndex())
+                        .toList();
+                Integer revDay = samePeriod.stream()
+                        .filter(tx -> ("monthly:" + latestForFlow.getPeriodIndex() + ":revenue").equals(tx.getEventKey()))
+                        .map(com.game.buildingstory.domain.CompanyCashTransaction::getElapsedDay)
+                        .findFirst().orElse(null);
+                if (revDay != null) {
+                    settlementTxs = samePeriod.stream()
+                            .filter(tx -> tx.getElapsedDay() == revDay)
+                            .sorted(java.util.Comparator.comparingLong(com.game.buildingstory.domain.CompanyCashTransaction::getId))
+                            .toList();
+                }
+            }
+            int hqLevel = hqTier.getLevel();
+            var settlementFlow = CompanySettlementFlowView.from(
+                    latestForFlow, settlementTxs, company.getCompanyName(), hqLevel, moneyText);
             model.addAttribute("companySettlementFlowJson", settlementFlow == null ? "" : settlementFlow.toJson());
             var recordEvent = com.game.buildingstory.service.CompanyRecordService.viewFor(company, latestForFlow, moneyText);
             model.addAttribute("companyRecordEventJson", recordEvent == null ? "" : recordEvent.toJson());
@@ -523,7 +565,8 @@ public class CompanyPageModelAssembler {
             boolean secretaryUnpaid = secretaryOverview.unpaidCount() > 0;
             boolean autoCashReady = autoSpendable >= 100_000_000L && !company.isOperationsSuspended();
             model.addAttribute("companyDelegation", delegation(player, company, departments, deptActionsByKey, coreEmployees,
-                    secMap.keySet(), secretaryUnpaid, autoCashReady, moneyText.format(autoSafetyCash),
+                    secMap, secretaryUnpaid, autoCashReady, essentialMonthlyCost, autoSafetyCash,
+                    ipoOverview != null && ipoOverview.isListed(), moneyText.format(autoSafetyCash),
                     moneyText.format(Math.max(0L, autoSpendable))));
 
             long autoEnabled = deptAutoByKey.values().stream().filter(Boolean.TRUE::equals).count();
@@ -2045,7 +2088,8 @@ public class CompanyPageModelAssembler {
             PlayerCompany company,
             List<com.game.buildingstory.domain.CompanyMonthlySettlement> monthlySettlements
     ) {
-        var recentTx = companyCashLedgerService.recentTransactions(company);
+        var recentTx = CompanyReadCache.forCompany(company.getId(), "recentCashTransactions",
+                () -> companyCashLedgerService.recentTransactions(company));
         List<CompanyCashFlowSummaryView.LedgerRow> ledgerRows = recentTx.stream()
                 .limit(15)
                 .map(tx -> {
@@ -2397,30 +2441,75 @@ public class CompanyPageModelAssembler {
             List<CompanyDepartment> departments,
             Map<String, List<CompanyDepartmentActionService.DepartmentActionView>> actionsByKey,
             List<CompanyCoreEmployee> coreEmployees,
-            java.util.Set<String> ownedSecretaryKeys,
+            Map<String, com.game.buildingstory.domain.OwnedSecretary> secMap,
             boolean unpaid,
             boolean cashReady,
+            long essentialMonthlyCost,
+            long safetyCash,
+            boolean listed,
             String cashText,
             String spendableText
     ) {
         var last = com.game.buildingstory.service.CompanyDelegationResult.decode(company.getLastDelegationResult());
         boolean hasHighRiskCore = coreEmployees.stream()
                 .anyMatch(employee -> !employee.isResigned() && employee.getResignationRisk() >= 35);
+        var preview = (!unpaid && !company.isOperationsSuspended())
+                ? companyDepartmentActionService.previewAutonomousActions(
+                        company, departments, secMap, hasHighRiskCore, essentialMonthlyCost, safetyCash, listed)
+                : null;
+        CompanyDepartmentType priorityDept = company.getDelegationPriorityDepartment();
+        int monthSeed = company.getMarketMonthsProcessed() + player.getMonth();
+
         Map<String, CompanyDelegationView.Row> rows = new LinkedHashMap<>();
         for (CompanyDepartment department : departments) {
             CompanyDepartmentType type = department.getDepartmentType();
             String key = departmentKey(type);
             String secretaryKey = companySecretaryService.secretaryKey(type);
+            com.game.buildingstory.domain.OwnedSecretary ownedSec = secMap.get(secretaryKey);
             var profile = secretaryDisplay.profile(player, secretaryKey);
-            Map<String, String> titles = new java.util.HashMap<>();
-            actionsByKey.getOrDefault(key, List.of()).forEach(action -> titles.put(action.key(), action.title()));
-            rows.put(key, CompanyDelegationView.Row.of(type.name(), type.displayName(),
-                    ownedSecretaryKeys.contains(secretaryKey) ? profile.name() : "", profile.imagePath(),
+            boolean hasSecretary = ownedSec != null;
+            var trustInfo = CompanySecretaryService.trustDiscountInfo(ownedSec);
+            var planState = preview == null ? null : preview.states().get(type);
+            int plannedOrder = (planState != null && planState.planned()) ? planState.plannedOrder() : 0;
+            boolean prioritized = department.isAutonomousMode() && priorityDept == type && hasSecretary && !unpaid;
+            boolean canPrioritize = department.isAutonomousMode() && hasSecretary && !unpaid && !company.isOperationsSuspended();
+
+            String speech = "";
+            if (hasSecretary) {
+                com.game.buildingstory.service.CompanyDelegationLines.SpeechSituation sit;
+                if (unpaid) {
+                    sit = com.game.buildingstory.service.CompanyDelegationLines.SpeechSituation.UNPAID;
+                } else if (!department.isAutonomousMode()) {
+                    sit = com.game.buildingstory.service.CompanyDelegationLines.SpeechSituation.MANUAL;
+                } else if (prioritized) {
+                    sit = com.game.buildingstory.service.CompanyDelegationLines.SpeechSituation.PRIORITIZED;
+                } else if (planState != null && planState.holdOutcome() == com.game.buildingstory.service.CompanyDelegationResult.Outcome.CASH) {
+                    sit = com.game.buildingstory.service.CompanyDelegationLines.SpeechSituation.CASH_SHORT;
+                } else if (planState != null && (planState.holdOutcome() == com.game.buildingstory.service.CompanyDelegationResult.Outcome.MAXED
+                        || planState.holdOutcome() == com.game.buildingstory.service.CompanyDelegationResult.Outcome.TRADEOFF)) {
+                    sit = com.game.buildingstory.service.CompanyDelegationLines.SpeechSituation.MAXED;
+                } else if (planState != null && planState.urgent()) {
+                    sit = com.game.buildingstory.service.CompanyDelegationLines.SpeechSituation.URGENT;
+                } else {
+                    sit = com.game.buildingstory.service.CompanyDelegationLines.SpeechSituation.WAITING;
+                }
+                String actionKey = planState != null ? planState.actionKey() : "";
+                speech = com.game.buildingstory.service.CompanyDelegationLines.speech(
+                        type, sit, company, actionKey, hasHighRiskCore, monthSeed + type.ordinal());
+            }
+
+            List<String> dutyNames = CompanyDepartmentActionService.autonomousActionKeys(company, type, hasHighRiskCore).stream()
+                    .map(k -> com.game.buildingstory.service.CompanyDelegationLines.shortTitleByKey(k, k))
+                    .toList();
+
+            rows.put(key, CompanyDelegationView.Row.of(
+                    type.name(), type.displayName(),
+                    hasSecretary ? profile.name() : "", profile.imagePath(),
                     department.isAutonomousMode(), last, last == null ? null : last.entries().get(type),
-                    CompanyDepartmentActionService.autonomousActionKeys(company, type, hasHighRiskCore).stream()
-                            .map(titles::get).filter(java.util.Objects::nonNull).toList()));
+                    dutyNames, speech, plannedOrder, prioritized, canPrioritize, trustInfo));
         }
-        return CompanyDelegationView.of(rows, last, company.getMarketMonthsProcessed(), unpaid, cashReady, cashText, spendableText, moneyText);
+        return CompanyDelegationView.of(rows, last, company.getMarketMonthsProcessed(), unpaid,
+                company.isOperationsSuspended(), cashReady, cashText, spendableText, preview, moneyText);
     }
 
     private CompanyExecutiveOfficeView executiveOffice(

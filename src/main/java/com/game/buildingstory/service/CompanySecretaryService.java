@@ -157,14 +157,43 @@ public class CompanySecretaryService {
         return 0;
     }
 
+    /** 비서 신뢰도 구간과 맡긴 월간 업무 비용 할인율(%): {필요 신뢰도, 할인율(%)}. */
+    public static final int[][] AUTONOMOUS_DISCOUNT_TIERS = {{65, 10}, {80, 15}, {95, 20}};
+
+    public record TrustDiscountInfo(
+            int trust,
+            int discountPercent,
+            boolean unpaid,
+            boolean maxTier,
+            int nextTrustNeeded,
+            int nextDiscountPercent
+    ) {}
+
     /** 비서 신뢰도 구간에 따른 맡긴 월간 업무 비용 할인율(%). */
     public static int autonomousDiscountPercent(OwnedSecretary secretary) {
         if (secretary == null || secretary.getUnpaidSalaryMonths() > 0) return 0;
         int trust = secretary.getCompanyTrust();
-        if (trust >= 95) return 20;
-        if (trust >= 80) return 15;
-        if (trust >= 65) return 10;
-        return 0;
+        int pct = 0;
+        for (int[] tier : AUTONOMOUS_DISCOUNT_TIERS) {
+            if (trust >= tier[0]) {
+                pct = tier[1];
+            }
+        }
+        return pct;
+    }
+
+    /** 화면 표시용 신뢰도·할인 단계 정보. 비서가 없으면 null. */
+    public static TrustDiscountInfo trustDiscountInfo(OwnedSecretary secretary) {
+        if (secretary == null) return null;
+        int trust = Math.max(0, Math.min(100, secretary.getCompanyTrust()));
+        boolean unpaid = secretary.getUnpaidSalaryMonths() > 0;
+        int pct = autonomousDiscountPercent(secretary);
+        for (int[] tier : AUTONOMOUS_DISCOUNT_TIERS) {
+            if (trust < tier[0]) {
+                return new TrustDiscountInfo(trust, pct, unpaid, false, tier[0] - trust, tier[1]);
+            }
+        }
+        return new TrustDiscountInfo(trust, pct, unpaid, true, 0, pct);
     }
 
     @Transactional(readOnly = true)

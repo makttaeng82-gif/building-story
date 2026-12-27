@@ -1,10 +1,13 @@
 package com.game.buildingstory;
 
+import com.game.buildingstory.domain.CompanyCashFlowType;
+import com.game.buildingstory.domain.CompanyCashTransaction;
 import com.game.buildingstory.domain.CompanyCloudPlan;
 import com.game.buildingstory.domain.CompanyDepartmentType;
 import com.game.buildingstory.domain.CompanyMonthlySettlement;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.repo.CompanyCashTransactionRepository;
 import com.game.buildingstory.repo.CompanyDepartmentRepository;
 import com.game.buildingstory.repo.CompanyMonthlySettlementRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
@@ -51,6 +54,7 @@ class CompanyFeelTests {
     @Autowired private PlayerCompanyRepository companyRepository;
     @Autowired private CompanyDepartmentRepository departmentRepository;
     @Autowired private CompanyMonthlySettlementRepository monthlyRepository;
+    @Autowired private CompanyCashTransactionRepository cashTransactionRepository;
     @Autowired private CompanyTutorialService tutorialService;
     @Autowired private CompanySettlementService settlementService;
     @Autowired private CompanyInfrastructureService infrastructureService;
@@ -73,9 +77,11 @@ class CompanyFeelTests {
                 55 * UK, 0, 0, 0, 55 * UK,
                 100 * UK, 155 * UK, 0
         );
-        CompanySettlementFlowView f1 = CompanySettlementFlowView.from(surplus, moneyText);
+        CompanySettlementFlowView f1 = CompanySettlementFlowView.from(surplus, List.of(), moneyText);
         assertThat(f1.openingCash() + f1.totalSignedDelta()).isEqualTo(f1.closingCash());
         assertThat(f1.inflows()).hasSize(3);
+        assertThat(f1.inflows().stream().map(CompanySettlementFlowView.Item::label))
+                .containsExactlyInAnyOrder("월 이용료", "기업 계약", "단기 프로젝트");
         assertThat(f1.outflows()).hasSize(3);
         assertThat(f1.unpaidItem()).isNull();
 
@@ -87,7 +93,7 @@ class CompanyFeelTests {
                 -20 * UK, 0, 0, 0, -20 * UK,
                 100 * UK, 80 * UK, 0
         );
-        CompanySettlementFlowView f2 = CompanySettlementFlowView.from(deficit, moneyText);
+        CompanySettlementFlowView f2 = CompanySettlementFlowView.from(deficit, List.of(), moneyText);
         assertThat(f2.openingCash() + f2.totalSignedDelta()).isEqualTo(f2.closingCash());
         assertThat(f2.inflows()).hasSize(1);
         assertThat(f2.outflows()).hasSize(2);
@@ -101,35 +107,74 @@ class CompanyFeelTests {
                 75 * UK, 15 * UK, 6 * UK, 50 * UK, 54 * UK,
                 200 * UK, 204 * UK, 0
         );
-        CompanySettlementFlowView f3 = CompanySettlementFlowView.from(bondAndTax, moneyText);
+        CompanySettlementFlowView f3 = CompanySettlementFlowView.from(bondAndTax, List.of(), moneyText);
         assertThat(f3.openingCash() + f3.totalSignedDelta()).isEqualTo(f3.closingCash());
         assertThat(f3.outflows()).hasSize(4);
-        assertThat(f3.outflows().stream().map(CompanySettlementFlowView.Item::label)).contains("기타 지출");
+        assertThat(f3.outflows().stream().map(CompanySettlementFlowView.Item::label)).contains("그 밖의 지출");
 
-        // 4) 정산일에 사옥·연산망 공사비(투자 지출 40억)가 함께 빠져나간 달
+        // 4) 실제 장부 거래: 본사 증축, 해외 사옥 건설, 연산망 완공이 있는 달
         CompanyMonthlySettlement withConstruction = new CompanyMonthlySettlement(
                 c, 4, 1, 5,
+                200 * UK, 0, 0,
+                30 * UK, 10 * UK, 0, 0, 0, 0, 0, 0,
+                160 * UK, 0, 0, 0, 160 * UK,
+                500 * UK, 570 * UK, 0 // +160억 - 본사40억 - 해외30억 - 연산망20억 = +70억
+        );
+        List<CompanyCashTransaction> buildTxs = List.of(
+                new CompanyCashTransaction(c, "hq:installment:m4:lv2", CompanyCashFlowType.INVESTING, "본사 증축 분납금", -40 * UK, 120, 4),
+                new CompanyCashTransaction(c, "branch:installment:TOKYO:m4", CompanyCashFlowType.INVESTING, "도쿄 사옥 건설 분납금", -30 * UK, 120, 4),
+                new CompanyCashTransaction(c, "compute:complete:1", CompanyCashFlowType.INVESTING, "자체 연산망 완공금", -20 * UK, 120, 4)
+        );
+        CompanySettlementFlowView f4 = CompanySettlementFlowView.from(withConstruction, buildTxs, moneyText);
+        assertThat(f4.openingCash() + f4.totalSignedDelta()).isEqualTo(f4.closingCash());
+        assertThat(f4.outflows().stream().map(CompanySettlementFlowView.Item::label))
+                .contains("본사 공사비", "해외 사옥 공사비");
+
+        // 5) 정산 직후 자동 지출 3종(조직 개편비, 채용비, 비서에게 맡긴 일 - 신뢰 할인 포함)이 있는 달
+        CompanyMonthlySettlement withAutoPost = new CompanyMonthlySettlement(
+                c, 5, 1, 6,
+                200 * UK, 0, 0,
+                30 * UK, 10 * UK, 0, 0, 0, 0, 0, 0,
+                160 * UK, 0, 0, 0, 160 * UK,
+                500 * UK, 660 * UK, 0
+        );
+        // 조직 개편 560억, 채용 1억, 비서 맡긴 일 50억 - 할인 환급 5억 = 순 606억 추가 지출 -> 최종 현금 54억
+        withAutoPost.recordLedgerTxRange(10L, 15L, 54 * UK);
+        List<CompanyCashTransaction> autoPostTxs = List.of(
+                new CompanyCashTransaction(c, "organization-upgrade:month:REGIONAL:2", CompanyCashFlowType.OPERATING, "조직 개편", -560 * UK, 150, 5),
+                new CompanyCashTransaction(c, "general-hire:SERVICE_OPERATIONS:150", CompanyCashFlowType.OPERATING, "자동 채용", -1 * UK, 150, 5),
+                new CompanyCashTransaction(c, "dept-action:5:OPS_CHAOS_DRILL", CompanyCashFlowType.OPERATING, "비서 업무", -50 * UK, 150, 5),
+                new CompanyCashTransaction(c, "dept-auto-rebate:5:OPS_CHAOS_DRILL", CompanyCashFlowType.OPERATING, "신뢰 할인", 5 * UK, 150, 5)
+        );
+        CompanySettlementFlowView f5 = CompanySettlementFlowView.from(withAutoPost, autoPostTxs, moneyText);
+        assertThat(f5.closingCash()).isEqualTo(54 * UK);
+        assertThat(f5.openingCash() + f5.totalSignedDelta()).isEqualTo(54 * UK);
+        assertThat(f5.outflows().stream().map(CompanySettlementFlowView.Item::label))
+                .contains("조직 개편비", "비서에게 맡긴 일");
+
+        // 6) 설명되지 않는 차액이 있으면 임의 항목으로 숨기지 않고 등식이 어긋나야 한다
+        CompanyMonthlySettlement unexplained = new CompanyMonthlySettlement(
+                c, 6, 1, 7,
                 100 * UK, 0, 0,
                 30 * UK, 10 * UK, 0, 0, 0, 0, 0, 0,
                 60 * UK, 0, 0, 0, 60 * UK,
-                200 * UK, 220 * UK, 0 // 순현금 +60억이어야 하는데 공사비 40억 빠져 +20억
+                200 * UK, 250 * UK, 0 // 장부 없이 10억이 사라진 상황
         );
-        CompanySettlementFlowView f4 = CompanySettlementFlowView.from(withConstruction, moneyText);
-        assertThat(f4.openingCash() + f4.totalSignedDelta()).isEqualTo(f4.closingCash());
-        assertThat(f4.outflows().stream().map(CompanySettlementFlowView.Item::label)).contains("사옥·연산망 공사비");
+        CompanySettlementFlowView fUnexplained = CompanySettlementFlowView.from(unexplained, List.of(), moneyText);
+        assertThat(fUnexplained.openingCash() + fUnexplained.totalSignedDelta()).isNotEqualTo(fUnexplained.closingCash());
 
-        // 5) 미지급이 있는 달 (현금 바닥)
+        // 7) 월급·운영비를 못 낸 달(미지급)
         CompanyMonthlySettlement unpaid = new CompanyMonthlySettlement(
-                c, 5, 1, 6,
+                c, 7, 1, 8,
                 40 * UK, 0, 0,
                 60 * UK, 40 * UK, 0, 0, 0, 0, 0, 0,
                 -60 * UK, 0, 0, 30 * UK, -60 * UK,
                 50 * UK, 0, 40 * UK
         );
-        CompanySettlementFlowView f5 = CompanySettlementFlowView.from(unpaid, moneyText);
-        assertThat(f5.openingCash() + f5.totalSignedDelta()).isEqualTo(f5.closingCash());
-        assertThat(f5.unpaidItem()).isNotNull();
-        assertThat(f5.unpaidItem().signedAmount()).isEqualTo(40 * UK);
+        CompanySettlementFlowView f7 = CompanySettlementFlowView.from(unpaid, List.of(), moneyText);
+        assertThat(f7.openingCash() + f7.totalSignedDelta()).isEqualTo(f7.closingCash());
+        assertThat(f7.unpaidItem()).isNotNull();
+        assertThat(f7.unpaidItem().signedAmount()).isEqualTo(40 * UK);
     }
 
     @Test
@@ -254,7 +299,13 @@ class CompanyFeelTests {
                 List<CompanyMonthlySettlement> recent = monthlyRepository.findTop2ByCompanyOrderByPeriodIndexDesc(updated);
                 if (!recent.isEmpty()) {
                     CompanyMonthlySettlement latest = recent.getFirst();
-                    CompanySettlementFlowView flow = CompanySettlementFlowView.from(latest, moneyText);
+                    List<CompanyCashTransaction> txs = (latest.getSettlementStartTxId() != null && latest.getSettlementEndTxId() != null)
+                            ? cashTransactionRepository.findByCompanyAndIdGreaterThanAndIdLessThanEqualOrderByIdAsc(
+                                    updated, latest.getSettlementStartTxId(), latest.getSettlementEndTxId())
+                            : List.of();
+                    CompanySettlementFlowView flow = CompanySettlementFlowView.from(latest, txs, moneyText);
+                    assertThat(flow.closingCash()).as("month=%d postMonthlyCash == corporateCash", m)
+                            .isEqualTo(updated.getCorporateCash());
                     assertThat(flow.openingCash() + flow.totalSignedDelta())
                             .as("month=%d cash equation", m)
                             .isEqualTo(flow.closingCash());
@@ -288,7 +339,7 @@ class CompanyFeelTests {
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
             assertThat(html).contains("data-company-settlement");
-            assertThat(html).contains("data-flow=");
+            assertThat(html).contains("data-cs-flow");
             assertThat(html).contains("/company-settlement-fx.css");
         } catch (Exception e) {
             throw new RuntimeException(e);

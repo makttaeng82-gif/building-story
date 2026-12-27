@@ -1,7 +1,7 @@
-import { reducedMotion, sceneMoney } from "./scene-kit.js?v=1";
+import { reducedMotion } from "./scene-kit.js?v=1";
 import { waitForUnblocked } from "./effect-gate.js?v=1";
 import { isFrontPage } from "./front-page.js?v=1";
-import { markPlayedOnce, shouldPlayOnce, waitForFrontScreen } from "./company-settlement-fx.js";
+import { formatCompanyCash, markPlayedOnce, shouldPlayOnce, waitForFrontScreen } from "./company-settlement-fx.js";
 
 /*
  * 4번: 비서에게 맡긴 결과 카드 연출.
@@ -12,6 +12,33 @@ import { markPlayedOnce, shouldPlayOnce, waitForFrontScreen } from "./company-se
 
 const FX_PREF_KEY = "buildingStory.pref.settlementFx";
 const SEEN_PREFIX = "buildingStory.companyDelegationSeen.";
+const SCROLL_KEY = "buildingStory.delegateScrollY";
+
+function setupDelegationScrollPreserve() {
+    try {
+        const saved = window.sessionStorage.getItem(SCROLL_KEY);
+        if (saved !== null) {
+            window.sessionStorage.removeItem(SCROLL_KEY);
+            const y = Number(saved);
+            if (Number.isFinite(y) && y > 0) {
+                window.requestAnimationFrame(() => window.scrollTo(0, y));
+            }
+        }
+    } catch {}
+
+    const forms = document.querySelectorAll(
+        'form[action="/companies/departments/autonomous"], form[action="/companies/departments/delegation-priority"]'
+    );
+    forms.forEach((form) => {
+        if (form.dataset.dgScrollBound === "1") return;
+        form.dataset.dgScrollBound = "1";
+        form.addEventListener("submit", () => {
+            try {
+                window.sessionStorage.setItem(SCROLL_KEY, String(window.scrollY || 0));
+            } catch {}
+        });
+    });
+}
 
 function playerKey() {
     return document.body?.dataset?.shortcutPlayer || document.body?.dataset?.achievementPlayer || "default";
@@ -36,10 +63,10 @@ function isReportVisible(reportEl) {
 }
 
 export function setupDelegationReport({ hasBlockingOverlay, playSfx } = {}) {
+    setupDelegationScrollPreserve();
     const reportEl = document.querySelector("[data-dg-report]");
     if (!reportEl) return;
     if (reportEl.dataset.playEnabled !== "true") return;
-    if (!isFxEnabled() || reducedMotion()) return;
 
     const reportKey = reportEl.dataset.reportKey || "";
     const storageKey = `${SEEN_PREFIX}${playerKey()}`;
@@ -47,9 +74,22 @@ export function setupDelegationReport({ hasBlockingOverlay, playSfx } = {}) {
 
     let started = false;
     let observer = null;
+    const panel = reportEl.closest("[data-company-panel]") || reportEl.parentElement;
+
+    const attachObserver = () => {
+        if (observer || !panel || typeof MutationObserver !== "function") return;
+        observer = new MutationObserver(() => {
+            if (isReportVisible(reportEl)) {
+                tryStart();
+            }
+        });
+        observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+    };
 
     const tryStart = async () => {
         if (started || !isReportVisible(reportEl)) return;
+        // 설정이나 움직임 줄이기가 중간에 바뀌었을 수 있으므로 시작 시점에 다시 확인한다.
+        if (!isFxEnabled() || reducedMotion()) return;
         started = true;
         observer?.disconnect();
         observer = null;
@@ -58,7 +98,14 @@ export function setupDelegationReport({ hasBlockingOverlay, playSfx } = {}) {
         const isAborted = () => !reportEl.isConnected || !isFrontPage();
         const isBlocked = () => typeof hasBlockingOverlay === "function" && hasBlockingOverlay();
         const ready = await waitForUnblocked({ isBlocked, isAborted });
-        if (!ready || isAborted() || !isReportVisible(reportEl)) return;
+        if (!ready || isAborted() || !isReportVisible(reportEl) || !isFxEnabled() || reducedMotion()) {
+            // 대기 중 탭이 닫히거나 프레임이 물러난 경우, 다음 번 탭을 열 때 다시 시도할 수 있게 복원한다.
+            started = false;
+            if (reportEl.isConnected && shouldPlayOnce(window.localStorage, storageKey, reportKey)) {
+                attachObserver();
+            }
+            return;
+        }
         if (!shouldPlayOnce(window.localStorage, storageKey, reportKey)) return;
 
         markPlayedOnce(window.localStorage, storageKey, reportKey);
@@ -70,19 +117,18 @@ export function setupDelegationReport({ hasBlockingOverlay, playSfx } = {}) {
         return;
     }
 
-    const panel = reportEl.closest("[data-company-panel]") || reportEl.parentElement;
-    if (panel && typeof MutationObserver === "function") {
-        observer = new MutationObserver(() => {
-            if (isReportVisible(reportEl)) {
-                tryStart();
-            }
-        });
-        observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
-    }
+    attachObserver();
 }
 
 function playReport(reportEl, playSfx) {
-    const canvas = reportEl.querySelector("[data-dg-canvas]");
+    let canvas = reportEl.querySelector("[data-dg-canvas]");
+    if (!canvas) {
+        canvas = document.createElement("canvas");
+        canvas.className = "dg-report-fx";
+        canvas.setAttribute("data-dg-canvas", "");
+        canvas.setAttribute("aria-hidden", "true");
+        reportEl.prepend(canvas);
+    }
     const ctx = canvas?.getContext("2d");
     const items = [...reportEl.querySelectorAll(".dg-item")];
     const footEl = reportEl.querySelector(".dg-report-foot");
@@ -235,7 +281,7 @@ function playReport(reportEl, playSfx) {
                 const t = Math.min(1, (now - start) / dur);
                 const eased = 1 - Math.pow(1 - t, 3);
                 const val = Math.round(totalAmount * eased);
-                totalEl.textContent = t >= 1 ? finalTotalText : (val > 0 ? `-${sceneMoney(val)}` : "0원");
+                totalEl.textContent = t >= 1 ? finalTotalText : (val > 0 ? `-${formatCompanyCash(val)}` : "0원");
                 if (t < 1) window.requestAnimationFrame(step);
             };
             window.requestAnimationFrame(step);

@@ -218,7 +218,7 @@ class CompanyDepartmentActionTradeoffTests {
 
         var entry = CompanyDelegationResult.decode(company.getLastDelegationResult()).entries().get(CompanyDepartmentType.HR_ORGANIZATION);
         assertThat(entry.title()).isEqualTo("핵심인재 처우·문화 리프레시");
-        assertThat(entry.detail()).contains("쓴 돈 5억원");
+        assertThat(entry.spentAmount()).isEqualTo(retention);
     }
 
     @Test

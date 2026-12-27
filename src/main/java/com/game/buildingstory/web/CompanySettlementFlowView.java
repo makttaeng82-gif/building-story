@@ -1,5 +1,6 @@
 package com.game.buildingstory.web;
 
+import com.game.buildingstory.domain.CompanyCashTransaction;
 import com.game.buildingstory.domain.CompanyMonthlySettlement;
 
 import java.util.ArrayList;
@@ -8,11 +9,15 @@ import java.util.List;
 
 /**
  * 기업 월 정산일 연출용 현금 흐름 뷰.
- * CompanyMonthlySettlement에 저장된 실제 값만 사용하며,
- * openingCash + sum(inflows) + sum(outflows) + (unpaidItem) == closingCash 를 항상 만족한다.
+ * CompanyMonthlySettlement와 그 달 월 처리(정산 + 직후 자동 지출)에서 실제로 기록된
+ * CompanyCashTransaction만 사용한다.
+ * 설명되지 않는 차액을 임의 항목으로 메우지 않으므로, 항목 누락이 있으면
+ * openingCash + totalSignedDelta() != closingCash 로 드러난다.
  */
 public record CompanySettlementFlowView(
         long key,
+        String companyName,
+        int hqLevel,
         String period,
         long openingCash,
         long closingCash,
@@ -29,20 +34,36 @@ public record CompanySettlementFlowView(
     /** kind: "in" (받는 돈 +), "out" (내는 돈 -), "unpaid" (못 낸 돈 보정 +) */
     public record Item(String label, long signedAmount, String formattedAmount, String kind) {}
 
-    public static CompanySettlementFlowView from(CompanyMonthlySettlement s, MoneyText moneyText) {
+    public static CompanySettlementFlowView from(
+            CompanyMonthlySettlement s,
+            List<CompanyCashTransaction> settlementTxs,
+            MoneyText moneyText
+    ) {
+        return from(s, settlementTxs, "", 1, moneyText);
+    }
+
+    public static CompanySettlementFlowView from(
+            CompanyMonthlySettlement s,
+            List<CompanyCashTransaction> settlementTxs,
+            String companyName,
+            int hqLevel,
+            MoneyText moneyText
+    ) {
         if (s == null) {
             return null;
         }
         long opening = s.getOpeningCash();
-        long closing = s.getClosingCash();
-        long delta = closing - opening;
+        long closing = s.getPostMonthlyCash() != null ? s.getPostMonthlyCash() : s.getClosingCash();
+        long delta = Math.subtractExact(closing, opening);
         long unpaid = Math.max(0L, s.getUnpaidAmount());
 
+        // 받는 돈: 도움말(help-modal.js 돈 이름 항목) 및 기업 화면 명칭과 일치
         List<RawItem> rawIn = new ArrayList<>();
         addPositive(rawIn, "월 이용료", s.getSubscriptionRevenue());
-        addPositive(rawIn, "기업 계약 대금", s.getContractRevenue());
-        addPositive(rawIn, "납품 대금", s.getProjectRevenue());
+        addPositive(rawIn, "기업 계약", s.getContractRevenue());
+        addPositive(rawIn, "단기 프로젝트", s.getProjectRevenue());
 
+        // 내는 돈: 월 정산 기본 항목
         long payroll = Math.max(0L, s.getPayrollCost());
         long operating = Math.max(0L, s.getCloudCost())
                 + Math.max(0L, s.getPlatformCost())
@@ -56,6 +77,40 @@ public record CompanySettlementFlowView(
         long interest = Math.max(0L, s.getFinancingCost());
         long principal = Math.max(0L, s.getDebtPrincipalPayment());
 
+        // 월 처리 중 실제 장부(CompanyCashTransaction)에 기록된 투자·자동 지출
+        long hqBuildCost = 0L;
+        long branchBuildCost = 0L;
+        long computeBuildCost = 0L;
+        long orgUpgradeCost = 0L;
+        long hireCost = 0L;
+        long delegationNetCost = 0L;
+
+        if (settlementTxs != null) {
+            for (CompanyCashTransaction tx : settlementTxs) {
+                if (tx == null) continue;
+                String key = tx.getEventKey() == null ? "" : tx.getEventKey();
+                long amt = tx.getAmount();
+                if (key.startsWith("monthly:")) {
+                    continue;
+                }
+                if (key.startsWith("hq:installment:") && amt < 0) {
+                    hqBuildCost += -amt;
+                } else if ((key.startsWith("branch:installment:") || key.startsWith("branch:upgrade-inst:")) && amt < 0) {
+                    branchBuildCost += -amt;
+                } else if (key.startsWith("compute:complete:") && amt < 0) {
+                    computeBuildCost += -amt;
+                } else if (key.startsWith("organization-upgrade:") && amt < 0) {
+                    orgUpgradeCost += -amt;
+                } else if (key.startsWith("general-hire:") && amt < 0) {
+                    hireCost += -amt;
+                } else if (key.startsWith("dept-action:") && amt < 0) {
+                    delegationNetCost += -amt;
+                } else if (key.startsWith("dept-auto-rebate:") && amt > 0) {
+                    delegationNetCost -= amt;
+                }
+            }
+        }
+
         List<RawItem> rawOut = new ArrayList<>();
         addPositive(rawOut, "월급", payroll);
         addPositive(rawOut, "운영비", operating);
@@ -63,22 +118,18 @@ public record CompanySettlementFlowView(
         addPositive(rawOut, "법인세", tax);
         addPositive(rawOut, "회사채 이자", interest);
         addPositive(rawOut, "회사채 원금 상환", principal);
+        addPositive(rawOut, "본사 공사비", hqBuildCost);
+        addPositive(rawOut, "해외 사옥 공사비", branchBuildCost);
+        addPositive(rawOut, "연산망 공사비", computeBuildCost);
+        addPositive(rawOut, "조직 개편비", orgUpgradeCost);
+        addPositive(rawOut, "채용비", hireCost);
+        addPositive(rawOut, "비서에게 맡긴 일", delegationNetCost);
 
-        long totalIn = rawIn.stream().mapToLong(RawItem::amount).sum();
-        long billedOut = rawOut.stream().mapToLong(RawItem::amount).sum();
-        // 정산일 처리 중 사옥 분납금·자체 연산망 완공금 등 투자 지출이 함께 출금된 차액을 찾아 표시한다.
-        long residualOut = opening + totalIn - billedOut + unpaid - closing;
-        if (residualOut > 0) {
-            rawOut.add(new RawItem("사옥·연산망 공사비", residualOut));
-        } else if (residualOut < 0) {
-            rawIn.add(new RawItem("기타 입금", -residualOut));
-        }
-
-        List<Item> inflows = compress(rawIn, MAX_INFLOWS, "기타 수입").stream()
+        List<Item> inflows = compress(rawIn, MAX_INFLOWS, "그 밖의 수입").stream()
                 .map(r -> new Item(r.label(), r.amount(), "+" + moneyText.format(r.amount()), "in"))
                 .toList();
 
-        List<Item> outflows = compress(rawOut, MAX_OUTFLOWS, "기타 지출").stream()
+        List<Item> outflows = compress(rawOut, MAX_OUTFLOWS, "그 밖의 지출").stream()
                 .map(r -> new Item(r.label(), -r.amount(), "-" + moneyText.format(r.amount()), "out"))
                 .toList();
 
@@ -90,8 +141,11 @@ public record CompanySettlementFlowView(
                 ? "+" + moneyText.format(delta)
                 : delta < 0 ? "-" + moneyText.format(-delta) : "0원";
 
+        int clampedLevel = Math.max(1, Math.min(5, hqLevel));
         return new CompanySettlementFlowView(
                 s.getId() == null ? s.getPeriodIndex() : s.getId(),
+                companyName == null ? "" : companyName,
+                clampedLevel,
                 s.getGameYear() + "년 " + s.getGameMonth() + "월 정산",
                 opening,
                 closing,
@@ -107,29 +161,28 @@ public record CompanySettlementFlowView(
     /** 화면 항목의 부호 있는 합계. openingCash + totalSignedDelta() == closingCash 여야 한다. */
     public long totalSignedDelta() {
         long sum = 0L;
-        for (Item item : inflows) sum += item.signedAmount();
-        for (Item item : outflows) sum += item.signedAmount();
-        if (unpaidItem != null) sum += unpaidItem.signedAmount();
+        for (Item item : inflows) sum = Math.addExact(sum, item.signedAmount());
+        for (Item item : outflows) sum = Math.addExact(sum, item.signedAmount());
+        if (unpaidItem != null) sum = Math.addExact(sum, unpaidItem.signedAmount());
         return sum;
     }
 
     public String toJson() {
-        StringBuilder sb = new StringBuilder(320);
+        StringBuilder sb = new StringBuilder(360);
         sb.append("{\"key\":").append(key)
+                .append(",\"companyName\":\"").append(escapeJson(companyName)).append('"')
+                .append(",\"hqLevel\":").append(hqLevel)
                 .append(",\"period\":\"").append(escapeJson(period)).append('"')
                 .append(",\"openingCash\":").append(openingCash)
                 .append(",\"closingCash\":").append(closingCash)
-                .append(",\"cashDelta\":").append(cashDelta)
-                .append(",\"cashDeltaText\":\"").append(escapeJson(cashDeltaText)).append('"')
-                .append(",\"unpaidAmount\":").append(unpaidAmount)
-                .append(",\"inflows\":");
+                .append(",\"cashDelta\":").append(cashDelta);
+        if (unpaidAmount > 0) sb.append(",\"unpaidAmount\":").append(unpaidAmount);
+        sb.append(",\"inflows\":");
         appendItemsJson(sb, inflows);
         sb.append(",\"outflows\":");
         appendItemsJson(sb, outflows);
-        sb.append(",\"unpaidItem\":");
-        if (unpaidItem == null) {
-            sb.append("null");
-        } else {
+        if (unpaidItem != null) {
+            sb.append(",\"unpaidItem\":");
             appendItemJson(sb, unpaidItem);
         }
         sb.append('}');
@@ -172,9 +225,7 @@ public record CompanySettlementFlowView(
 
     private static void appendItemJson(StringBuilder sb, Item item) {
         sb.append("{\"label\":\"").append(escapeJson(item.label())).append('"')
-                .append(",\"signedAmount\":").append(item.signedAmount())
-                .append(",\"formattedAmount\":\"").append(escapeJson(item.formattedAmount())).append('"')
-                .append(",\"kind\":\"").append(escapeJson(item.kind())).append("\"}");
+                .append(",\"signedAmount\":").append(item.signedAmount()).append('}');
     }
 
     static String escapeJson(String s) {
@@ -188,6 +239,8 @@ public record CompanySettlementFlowView(
                 case '\n' -> out.append("\\n");
                 case '\r' -> out.append("\\r");
                 case '\t' -> out.append("\\t");
+                case '<' -> out.append("\\u003c");
+                case '>' -> out.append("\\u003e");
                 default -> out.append(c);
             }
         }

@@ -369,8 +369,9 @@ public class CompanySettlementService {
                 "플레이어 유상증자",
                 amount
         );
+        String ownership = String.format(" · 내 지분 %.1f%%", company.getPlayerOwnershipPercent());
         if (!wasSuspended) {
-            return String.format("개인 유상증자 완료 · 신주 %,d주 · 내 지분 %.1f%%", issuedPlayerShares, company.getPlayerOwnershipPercent());
+            return String.format("개인 유상증자 완료 · 신주 %,d주", issuedPlayerShares) + ownership;
         }
         long unpaidOperating = company.getUnpaidOperatingAmount();
         long unpaidBondInterest = company.getUnpaidBondInterestAmount();
@@ -385,9 +386,9 @@ public class CompanySettlementService {
             recordResumedPayment(company, player.getElapsedDays(), "bond-principal",
                     CompanyCashFlowType.FINANCING, "만기 회사채 원금 변제", unpaidBondPrincipal);
             disclosureService.resumed(company, amount);
-            return "유상증자 완료 · 기업 운영 재개";
+            return "유상증자 완료 · 기업 운영 재개" + ownership;
         }
-        return "유상증자 완료 · 재가동 필요금액 미달";
+        return "유상증자 완료 · 재가동 필요금액 미달" + ownership;
     }
 
     private void recordResumedPayment(

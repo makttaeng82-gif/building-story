@@ -4,7 +4,7 @@
 <!--/* 대표실·총괄 > 자금·손익. 지분을 늘리는 두 방법과 실행 뒤 지분을 함께 보여 준다. */-->
 <section th:fragment="ownership" class="company-cashflow-summary company-ownership" data-company-ownership
          th:with="own=${companyOwnership}"
-         th:attr="data-issued-shares=${own.issuedShares},data-player-shares=${own.playerShares},data-share-price=${own.pricePerShare},data-personal-cash=${player.cash},data-governance-steps=${own.governanceSteps}">
+         th:attr="data-issued-shares=${own.issuedShares},data-player-shares=${own.playerShares},data-share-price=${own.pricePerShare},data-governance-steps=${own.governanceSteps}">
     <header>
         <div><strong th:text="${own.whole() ? '개인 유상증자 (추가 출자)' : '내 지분 늘리기'}">내 지분 늘리기</strong></div>
         <small>지금 <b th:text="${#numbers.formatDecimal(own.percent, 1, 1) + '%'}">67.5%</b><span th:text="${own.governanceImpact}">경영 제약 없음</span></small>

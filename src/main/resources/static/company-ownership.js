@@ -24,14 +24,16 @@ export function setupCompanyOwnership(root = document) {
     const input = form.elements.amount;
     const result = panel.querySelector("[data-ownership-preview]");
     const shares = { issued: BigInt(panel.dataset.issuedShares), player: BigInt(panel.dataset.playerShares), price: BigInt(panel.dataset.sharePrice) };
-    const cash = BigInt(panel.dataset.personalCash);
     const steps = panel.dataset.governanceSteps.split("|");
     const update = () => {
+        // 주식창에서 입출금하면 화면을 다시 열지 않고 현금만 바뀐다.
+        const cash = BigInt(root.querySelector("#cashValue").dataset.cashRaw);
         const amount = /^\d+$/.test(input.value) ? BigInt(input.value) : 0n;
         const { shares: bought, before, after } = contributionResult(shares, amount);
         let message = "";
         if (amount > cash) message = "개인 현금이 " + moneyText(amount - cash) + " 부족합니다";
-        else if (bought < 1n) message = "1주 가격 " + moneyText(shares.price) + "보다 많이 넣어야 합니다";
+        else if (bought < 1n) message = "1주 가격 " + shares.price.toLocaleString("ko-KR") + "원 이상 넣어야 합니다";
+        input.setCustomValidity(message);
         result.classList.toggle("is-short", !!message);
         result.replaceChildren();
         if (message) {

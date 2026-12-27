@@ -4381,6 +4381,7 @@ async function applySoftTick(result) {
                 if (headingCash && result.cash) headingCash.textContent = `보유 현금 ${result.cash}`;
                 companyPrep.querySelector("#companyInvestmentAmount")?.dispatchEvent(new Event("input"));
             }
+            document.querySelector("[data-ownership-funding] [name=amount]")?.dispatchEvent(new Event("input"));
         }
     }
     const securitiesCash = document.querySelector("#securitiesCashValue");
@@ -8919,8 +8920,10 @@ if (detached) {
             if (!response.ok) return;
             const balances = await response.json();
             // 읽는 사이 거래나 날짜가 더 진행됐으면 그 결과가 더 새것이다.
-            if (read !== accountRead || day !== document.body.dataset.elapsedDays || stockHost()?.current() !== window) return;
+            const outdated = () => read !== accountRead || day !== document.body.dataset.elapsedDays || stockHost()?.current() !== window;
+            if (outdated()) return;
             await applySoftTick({ ...balances, balancesOnly: true });
+            if (outdated()) return;
             stockHost()?.changed(window, balances);
         } catch (error) { console.debug("[stock-account]", error); }
     };

@@ -496,10 +496,12 @@ public class CompanyPageModelAssembler {
                             + recentSettlements.getFirst().getDebtPrincipalPayment();
             long autoSafetyBase = Math.max(essentialMonthlyCost, latestOutflow);
             long autoSafetyCash = Math.multiplyExact(Math.max(10_000_000_000L, autoSafetyBase), 3L);
-            boolean autoCashReady = company.getCorporateCash() > autoSafetyCash && !company.isOperationsSuspended();
-            long autoCashShortfall = Math.max(0L, autoSafetyCash - company.getCorporateCash());
+            // 비서는 업무비를 내고도 남겨 둘 현금이 지켜질 때만 실행한다. 업무비는 최소 1억원이다.
+            long autoSpendable = company.getCorporateCash() - autoSafetyCash;
+            boolean autoCashReady = autoSpendable >= 100_000_000L && !company.isOperationsSuspended();
             model.addAttribute("companyDelegation", delegation(player, company, departments, deptActionsByKey, coreEmployees,
-                    secMap.keySet(), autoCashReady, moneyText.format(autoSafetyCash)));
+                    secMap.keySet(), autoCashReady, moneyText.format(autoSafetyCash),
+                    moneyText.format(Math.max(0L, autoSpendable))));
 
             long autoEnabled = deptAutoByKey.values().stream().filter(Boolean.TRUE::equals).count();
             String autoSummaryText;
@@ -509,11 +511,11 @@ public class CompanyPageModelAssembler {
                 autoSummaryTone = "muted";
             } else if (!autoCashReady) {
                 autoSummaryText = company.isOperationsSuspended() ? "회사 운영이 멈춰 비서에게 맡긴 업무도 쉽니다."
-                        : "비서에게 맡긴 업무는 현금이 " + moneyText.format(autoCashShortfall)
+                        : "비서에게 맡긴 업무는 현금이 " + moneyText.format(100_000_000L - autoSpendable)
                         + " 부족해 이번 정산에 쉽니다. 급한 업무는 여기서 직접 하세요.";
                 autoSummaryTone = "warn";
             } else {
-                autoSummaryText = "맡긴 " + autoEnabled + "부서 가운데 급한 순으로 2건까지 다음 1일에 비서가 합니다. 이번 달 업무는 여기서 직접 할 수 있습니다.";
+                autoSummaryText = "맡긴 " + autoEnabled + "부서 가운데 급한 순으로 2건까지, 남겨 둘 현금이 지켜지면 다음 1일에 비서가 합니다. 이번 달 업무는 여기서 직접 할 수 있습니다.";
                 autoSummaryTone = "good";
             }
             model.addAttribute("companyDeskAutonomousSummary", Map.of("text", autoSummaryText, "tone", autoSummaryTone));
@@ -2315,7 +2317,8 @@ public class CompanyPageModelAssembler {
             List<CompanyCoreEmployee> coreEmployees,
             java.util.Set<String> ownedSecretaryKeys,
             boolean cashReady,
-            String cashText
+            String cashText,
+            String spendableText
     ) {
         var last = com.game.buildingstory.service.CompanyDelegationResult.decode(company.getLastDelegationResult());
         boolean hasHighRiskCore = coreEmployees.stream()
@@ -2334,7 +2337,7 @@ public class CompanyPageModelAssembler {
                     CompanyDepartmentActionService.autonomousActionKeys(company, type, hasHighRiskCore).stream()
                             .map(titles::get).filter(java.util.Objects::nonNull).toList()));
         }
-        return CompanyDelegationView.of(rows, last, cashReady, cashText);
+        return CompanyDelegationView.of(rows, last, cashReady, cashText, spendableText);
     }
 
     private CompanyExecutiveOfficeView executiveOffice(

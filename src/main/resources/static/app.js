@@ -535,7 +535,7 @@ function saveScrollPosition() {
 // 확인 창이나 화면 안에서 처리하는 폼은 앞에서 막으므로 실제로 보내는 것만 여기까지 온다.
 window.addEventListener("submit", (event) => {
     const path = event.target.getAttribute?.("action") || "";
-    if (event.defaultPrevented || !path.startsWith("/companies")) return;
+    if (event.defaultPrevented || !path.startsWith("/companies") || !document.body.classList.contains("view-company")) return;
     saveScrollPosition();
 });
 
@@ -6333,12 +6333,8 @@ if (document.body.classList.contains("view-company")) {
         const refiAlert = snap.co.approvals.find((a) => a.badge === "차환");
         const dilemmaAlert = snap.co.approvals.find((a) => a.badge === "결재");
         const urgentCnt = snap.co.urgentApprovalsCount;
-        const autoRaw = (phoneShell.dataset.phoneAutoDepts || "").trim();
-        const [autoState, autoKeys = ""] = autoRaw.split(":");
-        const autoNote = !autoKeys.split(",").includes(deptNav) ? ""
-            : autoState === "ready"
-                ? " 맡겨 주신 월간 업무는 다음 1일에 급한 부서부터 회사 전체 2건까지 합니다."
-                : " 월간 업무를 맡겨 주셨지만 남겨 둘 현금이 부족해 이번에는 쉴 수 있습니다. 급하시면 [부서 업무 직접 하기]에서 실행해 주세요.";
+        const autoNote = (phoneShell.dataset.phoneAutoDepts || "").split(",").includes(deptNav)
+            ? " 맡겨 주신 월간 업무는 남겨 둘 현금이 지켜지면 다음 1일에 급한 부서부터 회사 전체 2건까지 합니다." : "";
         const extraTalkAction = talkReady ? [{ label: "공식 전략 대화 →", kind: "companyNav", value: deptNav }] : [];
         const talkNote = autoNote + (talkReady ? " 이번 달 공식 전략 대화도 열려 있어요!" : "") + diagNote;
 

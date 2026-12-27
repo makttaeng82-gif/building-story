@@ -680,7 +680,8 @@ public class CompanyPhoneService {
     }
 
     private String buildAutonomousSummaryCsv(boolean companyOp, CompanySecretaryAdvisorService.Context ctx) {
-        if (!companyOp || ctx == null || ctx.company() == null || ctx.departments() == null) {
+        if (!companyOp || ctx == null || ctx.company() == null || ctx.departments() == null
+                || ctx.company().isOperationsSuspended()) {
             return "";
         }
         List<String> delegated = new java.util.ArrayList<>();
@@ -695,12 +696,7 @@ public class CompanyPhoneService {
             };
             delegated.add(dk);
         }
-        if (delegated.isEmpty()) {
-            return "";
-        }
-        long safetyCash = Math.multiplyExact(Math.max(10_000_000_000L, ctx.essentialMonthlyCost()), 3L);
-        boolean ready = !ctx.company().isOperationsSuspended() && ctx.company().getCorporateCash() >= safetyCash;
-        return (ready ? "ready:" : "hold:") + String.join(",", delegated);
+        return String.join(",", delegated);
     }
 
     private String buildHqSummaryText(boolean companyOp, PlayerCompany company, CompanyHeadquartersService.PhoneHqSnapshot hqSnap) {

@@ -224,6 +224,17 @@ function abortSwap() {
     activeFrame.contentWindow?.postMessage({ type: "buildingStory:softReloadFailed" }, window.location.origin);
 }
 
+/** 미뤄 둔 교체를 최신 화면으로 다시 한다. 앞서 불러 둔 화면이 스크롤 값을 이미 썼으므로 지금 위치를 다시 맡긴다. */
+function reloadLatest() {
+    swapInProgress = false;
+    if (swapFromTick) {
+        try {
+            window.sessionStorage.setItem("buildingStory.scrollY", String(activeFrame.contentWindow.scrollY));
+        } catch {}
+    }
+    startSoftReload(swapTarget, swapFromTick);
+}
+
 /** 지금 화면이 요청을 보냈으면 그 전에 부른 뒤쪽 화면을 버린다. 옛 화면이 앞에 나와 요청 결과(매매 장면 등)를 지우지 않게 한다. */
 function cancelSwap() {
     if (!swapInProgress) return;
@@ -249,8 +260,7 @@ function commitSwap() {
             window.clearInterval(phoneWaitTimer);
             phoneWaitTimer = window.setInterval(() => {
                 if (phoneBusy()) return;
-                swapInProgress = false;
-                startSoftReload(swapTarget, swapFromTick);
+                reloadLatest();
             }, 150);
             return;
         }
@@ -394,8 +404,7 @@ window.addEventListener("message", (event) => {
         cancelSwap();
     } else if (data.type === "buildingStory:reportClosed" && event.source === activeFrame.contentWindow && swapFromTick && swapInProgress) {
         // 창에서 협상 등을 했을 수 있으므로 기다리던 화면 대신 최신 화면을 다시 부른다.
-        swapInProgress = false;
-        startSoftReload(swapTarget, true);
+        reloadLatest();
     } else if (data.type === "buildingStory:frameReady") {
         if (swapInProgress && event.source === backFrame.contentWindow && data.frameName === backFrame.name) {
             window.requestAnimationFrame(commitSwap);

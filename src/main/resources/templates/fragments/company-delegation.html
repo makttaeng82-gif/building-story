@@ -18,7 +18,7 @@
 </article>
 <footer>
 <span>채용 · 인프라 · 계약 · 자금 · 장애 대응은 대표가 정합니다</span>
-<span>남겨 둘 현금 약 <b th:text="${d.cashText}">300억원</b> <em th:classappend="${d.cashReady} ? 'is-good' : 'is-warn'" th:text="${playerCompany.operationsSuspended ? '운영이 멈춰 쉽니다' : (d.cashReady ? '지금은 충분합니다' : '지금은 부족해서 다음 업무를 쉽니다')}">충분합니다</em></span>
+<span>남겨 둘 현금 약 <b th:text="${d.cashText}">300억원</b> <em th:classappend="${d.cashReady} ? 'is-good' : 'is-warn'" th:text="${playerCompany.operationsSuspended ? '운영이 멈춰 쉽니다' : (d.cashReady ? '업무비로 쓸 여유 ' + d.spendableText : '지금은 부족해서 다음 업무를 쉽니다')}">업무비로 쓸 수 있는 돈</em></span>
 </footer>
 </section>
 </th:block>

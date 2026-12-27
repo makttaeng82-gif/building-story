@@ -6,7 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 /** "비서에게 맡기기" 탭. 부서마다 누가 월간 업무를 하는지와 지난 결과를 한 줄로 보여 준다. */
-public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, boolean cashReady, String cashText, String resultText) {
+public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, boolean cashReady, String cashText,
+                                    String spendableText, String resultText) {
 
     /**
      * @param worker    일을 맡는 비서 이름. 비서가 없으면 빈 문자열이고 부서가 대신 처리한다.
@@ -33,13 +34,15 @@ public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, b
         }
     }
 
-    static CompanyDelegationView of(Map<String, Row> rows, CompanyDelegationResult last, boolean cashReady, String cashText) {
+    static CompanyDelegationView of(Map<String, Row> rows, CompanyDelegationResult last, boolean cashReady, String cashText,
+                                    String spendableText) {
         String resultText = "";
         if (last != null && !last.entries().isEmpty()) {
             long ran = last.entries().values().stream().filter(CompanyDelegationResult.Entry::ran).count();
             long held = last.entries().size() - ran;
             resultText = "비서가 맡은 업무 " + ran + "건 실행" + (held > 0 ? " · " + held + "건 보류" : "");
         }
-        return new CompanyDelegationView(rows, (int) rows.values().stream().filter(Row::delegated).count(), cashReady, cashText, resultText);
+        return new CompanyDelegationView(rows, (int) rows.values().stream().filter(Row::delegated).count(), cashReady, cashText,
+                spendableText, resultText);
     }
 }

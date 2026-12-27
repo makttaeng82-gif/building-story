@@ -1,3 +1,4 @@
+import { setupStockHost } from "./stock-window-host.js?v=1";
 import {
     BGM_CATALOG,
     PREF_BGM,
@@ -277,6 +278,7 @@ function commitSwap() {
 
     activeFrame = next;
     backFrame = prev;
+    window.stockHost.update();
     reloadFailure.hidden = true;
     syncUrlFromFrame(activeFrame);
     syncSoundFromFrame(activeFrame);
@@ -375,6 +377,7 @@ reloadFailure.querySelector("[data-game-return-city]").addEventListener("click",
 // 초기 타겟 로드
 const params = new URLSearchParams(window.location.search);
 swapTarget = sanitizeTarget(params.get("target"));
+setupStockHost(() => activeFrame, startSoftReload);
 activeFrame.src = swapTarget;
 
 // iframe 내부 메시지 수신

@@ -33,6 +33,8 @@
             <a class="info-tab" th:if="${stockContentUnlocked}" href="/main?view=stocks" data-shortcut-id="stocks"
                data-shortcut-label="주식" data-shortcut-default="Digit7"
                th:classappend="${mode == 'stocks' ? 'active' : ''}" th:attr="aria-current=${mode == 'stocks' ? 'page' : null}">주식</a>
+            <button type="button" class="info-tab stock-detach" th:if="${stockContentUnlocked}" data-stock-detach
+                    aria-label="주식창 분리" title="주식창 분리" th:text="${mode == 'stocks' ? '주식창 분리 ↗' : '↗'}"></button>
             <span class="info-tab locked" th:if="${!stockContentUnlocked}" aria-disabled="true"
                   data-shortcut-id="stocks" data-shortcut-label="주식" data-shortcut-default="Digit7"
                   th:title="${stockContentStatus}" th:attr="aria-label='주식 잠김 · ' + ${stockContentStatus}">주식 <svg class="nav-lock-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>

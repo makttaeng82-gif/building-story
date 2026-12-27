@@ -95,6 +95,7 @@
     <link rel="stylesheet" href="/game-windows.css?v=7">
     <link rel="stylesheet" th:if="${viewMode != 'company' && viewMode != 'headquarters' && player.employed}" href="/job-work.css?v=4">
     <link rel="stylesheet" href="/phone.css?v=premium-v8">
+    <link rel="stylesheet" href="/stock-window.css?v=1">
 </head>
 <body th:class="${(screenPaused ? 'game-paused ' : '') + (viewMode == 'stocks' ? 'view-stocks' : (viewMode == 'company' || viewMode == 'headquarters' ? 'view-company' : 'view-city'))}"
       th:attr="data-player-paused=${screenPaused},data-elapsed-days=${player.elapsedDays},data-game-month=${player.month},data-view-mode=${viewMode},
@@ -238,41 +239,7 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
         </section>
     </th:block>
     <th:block th:if="${viewMode == 'stocks'}">
-        <section class="stock-market-overview" data-stock-market-overview aria-label="시장 요약">
-            <dl>
-                <div>
-                    <dt data-stock-index-label th:text="'종합지수 · ' + ${stockMarketStatus.indexConstituentCount()} + '종목'">종합지수 · 15종목</dt>
-                    <dd data-stock-index-value th:class="${stockMarketStatus.indexDirection()}"
-                        th:text="${stockMarketStatus.indexValueText()} + ' · ' + ${stockMarketStatus.indexChangeText()}">1,000.00 · +0.00%</dd>
-                </div>
-                <div>
-                    <dt>경기 지표 · 지난 분기</dt>
-                    <dd data-stock-indicator th:text="${stockMarketStatus.indicatorText()}">집계 전</dd>
-                </div>
-                <div>
-                    <dt>상승 / 하락 / 보합</dt>
-                    <dd class="stock-market-breadth"><span class="up" th:text="${stockRisingCount}">0</span> / <span class="down" th:text="${stockFallingCount}">0</span> / <span class="flat" th:text="${stockFlatCount}">0</span></dd>
-                </div>
-                <div>
-                    <dt>최근 시장 소식</dt>
-                    <dd data-stock-issue th:text="${stockMarketStatus.issueText()}">없음</dd>
-                </div>
-                <div class="stock-market-mover" data-stock-mover th:with="mover=${stockMarketStatus.mover()}" th:hidden="${mover == null}">
-                    <dt>가장 크게 움직인 종목</dt>
-                    <dd><a th:href="${mover == null} ? '#' : @{/main(view='stocks',stockKey=${mover.stockKey()})}"
-                           th:text="${mover?.name()}">넥스켐</a> <b th:class="${mover?.direction()}" th:text="${mover?.changeText()}">+14.20%</b> <span th:text="${mover?.reason()}">신제품 대호황</span></dd>
-                </div>
-            </dl>
-            <div class="stock-update-status">
-                <button th:replace="~{fragments/main-stock-panel :: digestButton}"></button>
-                <small th:text="'주가 갱신 ' + ${stockMarketStatus.nextUpdateDateText()} + ' · D-' + ${stockMarketStatus.daysUntilNextUpdate()} + ' · 실적 발표 D-' + ${stockMarketStatus.daysUntilEarnings()}">주가 갱신 D-5</small>
-                <i aria-hidden="true"><b th:style="'width:' + ${stockMarketStatus.progressPercent()} + '%'" style="width: 0"></b></i>
-            </div>
-        </section>
-        <main class="stock-layout">
-            <section th:replace="~{fragments/main-stock-panel :: stockPanel}"></section>
-            <aside th:replace="~{fragments/main-stock-panel :: stockSidePanel}"></aside>
-        </main>
+        <th:block th:replace="~{fragments/stock-desk :: desk}"></th:block>
     </th:block>
     <th:block th:if="${viewMode == 'company'}">
         <main th:replace="~{fragments/main-company-panel :: companyPanel}"></main>
@@ -360,6 +327,6 @@ MainPageModelAssembler가 Model에 담은 값들을 Thymeleaf 표현식(${...})�
 </div>
 
 <span hidden data-game-page-complete></span>
-<script type="module" src="/app.js?v=premium-v44"></script>
+<script type="module" src="/app.js?v=premium-v44-stock"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { detached, stockHost, setupStockButton, startStockWindow, stockLink } from "./stock-window.js?v=1";
 import { setupStockChart } from "./stock-chart.js?v=23";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
@@ -413,6 +414,7 @@ if (pauseForm) {
 /** 게임 화면(/main)으로 옮긴다. /play 안에서는 다음 화면을 뒤에 다 그린 뒤 바꾼다. */
 function moveToView(href) {
     const url = new URL(href, window.location.href);
+    if (stockLink(url)) return;
     if (window.top === window || url.pathname !== "/main") {
         window.location.assign(url);
         return;
@@ -1040,7 +1042,7 @@ document.querySelector("[data-stock-detail]")?.addEventListener("click", (event)
     const stockKey = event.currentTarget.dataset.stockDetail;
     const url = new URL("/stocks/chart-window", window.location.origin);
     url.searchParams.set("stockKey", stockKey);
-    const popup = window.open(url, `stockChart-${document.body.dataset.shortcutPlayer}`, "popup,width=940,height=670");
+    const popup = window.top.open(url, `stockChart-${detached ? "window-" : ""}${document.body.dataset.shortcutPlayer}`, "popup,width=940,height=670");
     if (popup) popup.focus();
     else gameToasts.push("팝업을 허용하면 차트를 분리할 수 있습니다.");
 });
@@ -2480,7 +2482,7 @@ buildingDealShown.then(async (shown) => {
         waitReady: waitForClearStage
     });
 });
-setupBackgroundMusic();
+if (!detached) setupBackgroundMusic();
 syncGamePauseState();
 if (document.querySelector("[data-city-opening]")) {
     buildingDealShown.then(() => import("./city-opening.js?v=2")).then(({ showCityOpening }) => showCityOpening({ playSfx, syncGamePauseState })).catch(() => {
@@ -2541,7 +2543,7 @@ buildingDealShown.then(() => {
     if (annualReport) void openAnnualReport(annualReport);
     if (document.querySelector(".auction-modal")) playAuctionSound();
 });
-setupScreenPet();
+if (!detached) setupScreenPet();
 setupStockEnhancements();
 if (document.body.classList.contains("view-stocks")) {
     // 주주 등급이 올랐으면 명패를 먼저 달고, 이어서 체결 전표와 분기 배당 전표를 순서대로 보여 준다.
@@ -2565,7 +2567,7 @@ if (document.body.classList.contains("view-stocks")) {
         }))
         .catch(() => {});
 }
-setupLocalUpdateNotifier();
+if (!detached) setupLocalUpdateNotifier();
 const spotlightTutorial = setupSpotlightTutorial({ syncGamePauseState });
 setupHelpModal({
     onStartTutorial: (startIndex) => spotlightTutorial.open(startIndex),
@@ -2905,7 +2907,7 @@ function syncGamePauseState() {
 }
 
 setupUiInteractions({ syncGamePauseState });
-buildingDealShown.then(() => setupAchievements({ playSfx }));
+if (!detached) buildingDealShown.then(() => setupAchievements({ playSfx }));
 setupNavigationShortcuts({
     isBlocked: hasBlockingOverlay,
     syncGamePauseState,
@@ -4551,11 +4553,13 @@ async function advanceDay() {
     try {
         const view = document.body.dataset.viewMode || "city";
         const expectedElapsedDays = Number(document.body.dataset.elapsedDays);
-        const response = await fetch(`/tick?view=${view}&expectedElapsedDays=${expectedElapsedDays}`, { method: "POST" });
+        const hasDesk = stockHost()?.connected(STOCK_PLAYER_ID);
+        const response = await fetch(`/tick?view=${view}&expectedElapsedDays=${expectedElapsedDays}${hasDesk ? "&stockWindow=true" : ""}`, { method: "POST" });
         if (!response.ok) {
             throw new Error(`tick HTTP ${response.status}`);
         }
         const result = await response.json();
+        if (result.stockWindow) stockHost()?.tick(result);
         handleCompanySettlementTickNotice(result.notice);
         gameToasts.push(result.notice, { defer: true });
         gameToasts.push(result.secretaryPayrollNotice, { defer: true, type: "staff-salary", customOnly: true });
@@ -4698,9 +4702,9 @@ function startDayProgressLoop() {
 }
 
 if (document.querySelector(".city-panel") || document.querySelector(".stock-panel") || document.body.classList.contains("view-company")) {
-    startDayProgressLoop();
-    window.addEventListener("pagehide", () => persistTickProgress());
-    setupPatchNotesModal();
+    if (!detached) startDayProgressLoop();
+    if (!detached) window.addEventListener("pagehide", () => persistTickProgress());
+    if (!detached) setupPatchNotesModal();
 }
 
 // 경매 기록 다이얼로그
@@ -4749,7 +4753,7 @@ document.addEventListener("click", (event) => {
             return;
         }
     }
-    playUiClickSound();
+    if (!detached) playUiClickSound();
 }, true);
 // 칭호 도감 다이얼로그와 승급 배너
 const titleDialog = document.getElementById("title-dialog");
@@ -8834,3 +8838,16 @@ if (document.querySelector("[data-company-listing-scene]")) {
 }
 setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound });
 setupJobWork({ syncGamePauseState, playSfx, isBlocked: hasPausingOverlay });
+
+if (detached) {
+    startStockWindow(applySoftTick, () => stockOrderSubmitting || navigating, text => gameToasts.push(text));
+} else {
+    window.stockPauseReason = () => {
+        if (document.querySelector(".auction-modal:not([hidden])")) return "경매";
+        if (document.querySelector("[data-annual-report-modal]:not([hidden]),[data-main-report][open]")) return "결산";
+        if (document.querySelector("#confirmModal:not([hidden]),[data-company-command-dialog][open]")) return "계약";
+        if (document.querySelector("[data-company-dilemma-modal][open],[data-company-agm-modal][open]")) return "결재";
+        return hasBlockingOverlay() ? "이벤트" : "";
+    };
+    setupStockButton(gameToasts);
+}

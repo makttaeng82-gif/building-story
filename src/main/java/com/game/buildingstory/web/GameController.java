@@ -181,6 +181,26 @@ public class GameController {
         return "main";
     }
 
+    @GetMapping("/stocks/window")
+    public String stockWindow(@RequestParam(required = false) String stockKey, Model model,
+                              HttpSession session, HttpServletResponse response) {
+        Long id = currentPlayerId(session);
+        model.addAttribute("expired", id == null);
+        model.addAttribute("appVersion", APP_VERSION);
+        response.setHeader("Cache-Control", "no-store");
+        if (id == null) {
+            response.setStatus(401);
+        } else {
+            var player = gameService.player(id);
+            if (gameService.stockContentUnlocked(player)) {
+                model.addAttribute("player", player);
+                model.addAttribute("viewMode", "stocks");
+                mainPageModelAssembler.addStockAttributes(player, model, true, stockKey);
+            }
+        }
+        return "stock-window";
+    }
+
     @GetMapping("/stocks/chart-window")
     public String stockChartWindow(@RequestParam String stockKey,
                                    @RequestParam(required = false) Integer knownMarketDay,
@@ -1084,6 +1104,7 @@ public class GameController {
     public java.util.Map<String, Object> tick(
             @RequestParam(defaultValue = "city") String view,
             @RequestParam int expectedElapsedDays,
+            @RequestParam(defaultValue = "false") boolean stockWindow,
             HttpSession session
     ) {
         // 프론트의 공통 시간 루프가 호출한다. 도시 외 화면은 도시 이벤트 표시를 지연시키는 모드로 하루를 진행한다.
@@ -1155,6 +1176,15 @@ public class GameController {
                     ));
                 }
             });
+        }
+        if (stockWindow && player.isStockContentUnlocked()) {
+            body.put("stockWindow", Map.of(
+                    "stockStatus", body.containsKey("stockStatus") ? body.get("stockStatus") : gameService.stockMarketStatus(player),
+                    "stockPriceRefresh", stockPriceUpdated,
+                    "stockNewsRefresh", stockPriceUpdated || (stockView && !refresh
+                            ? Boolean.TRUE.equals(body.get("stockNewsRefresh")) : gameService.hasStockNewsPublishedToday(player)),
+                    "month", player.getMonth(),
+                    "quarterChanged", beforeQuarter != com.game.buildingstory.service.FiscalQuarter.currentPeriodIndex(player)));
         }
         String terminal = result.terminalSignal();
         if (terminal.startsWith("EVENT:")) {

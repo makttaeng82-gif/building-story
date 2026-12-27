@@ -1,0 +1,31 @@
+.stock-detach { display: none; }
+@media (min-width: 900px) {
+    .workspace-sections .stock-detach:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding-inline: 6px; cursor: pointer; }
+    .stock-detach[data-open=true]::after { content: " 열림"; font-size: 11px; margin-left: 3px; }
+}
+@media (max-width: 899px) { .workspace-sections .stock-detach { display: none; } }
+.stock-window .app { padding-top: 10px; }
+.stock-window-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--stock-muted); font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--stock-line); padding: 0 0 8px; margin-bottom: 8px; }
+.stock-window-bar b, .stock-window-bar strong { color: var(--stock-text); }
+.stock-window-bar button { min-height: 28px; padding: 4px 10px; font-size: 13px; border: 1px solid var(--stock-line); background: var(--stock-surface-2); color: var(--stock-text); }
+.stock-window-bar [data-stock-state] { margin-right: auto; color: var(--stock-accent); }
+.stock-window-bar [data-blocked=true] { color: var(--stock-text); border-color: var(--stock-accent); }
+.stock-window-bar .date-card { padding: 0; border: none; background: none; min-height: 0; }
+@media (max-width:1240px), (max-height:700px) {
+    .stock-window .stock-market-overview { margin: 0 0 8px; padding-block: 4px; }
+    .stock-window .stock-window-bar { gap: 6px 10px; font-size: 13px; }
+    .view-stocks.stock-window:not(.stock-chart-window) .stock-candle-chart { height: clamp(145px, 26vh, 235px); }
+}
+@media (max-width:1240px), (max-height:700px) {
+    .stock-window .stock-detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; padding-bottom: 0; }
+    .stock-window .stock-detail-company-title h2 { font-size: 21px; }
+    .stock-window .stock-quote-heading strong { font-size: 25px; }
+    .stock-window .stock-quote-heading { margin: 0; }
+    .stock-window .stock-side-detail.active { display: flex; flex-direction: column; padding-top: 10px; }
+    .stock-window .stock-order-tabs, .stock-window .stock-order-panels { order: -1; margin-top: 0; }
+    .stock-window .stock-order-tabs { margin-bottom: 6px; }
+    .stock-window .stock-order-form.active { gap: 6px; }
+    .stock-window .stock-order-form.active .stock-avg-preview { order: 2; }
+}
+
+.stock-window.stock-writes-blocked :is(form button[type=submit], [data-price-ok]) { opacity: .6; cursor: not-allowed; }

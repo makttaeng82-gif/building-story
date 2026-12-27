@@ -227,101 +227,7 @@ public class MainPageModelAssembler {
         model.addAttribute("stockContentStatus", gameService.stockContentStatusText(player));
         model.addAttribute("companyContentUnlocked", companyUnlocked);
         model.addAttribute("companyContentStatus", gameService.companyContentStatusText(player));
-        List<com.game.buildingstory.service.StockListQuoteView> sharedStockQuotes = null;
-        List<com.game.buildingstory.service.StockNewsArticleView> sharedStockNews = null;
-        com.game.buildingstory.service.NpcIpoSubscriptionView sharedActiveNpcIpo = null;
-        List<com.game.buildingstory.domain.StockLimitOrder> sharedLimitOrders = null;
-        if (stockView) {
-            gameService.ensureStockMarketInitialized(player);
-            var stockQuotes = gameService.stockListQuotes(player);
-            sharedStockQuotes = stockQuotes;
-            String selectedStockKey = stockQuotes.stream()
-                    .map(quote -> quote.stock().key())
-                    .filter(key -> key.equals(requestedStockKey))
-                    .findFirst()
-                    .orElseGet(() -> stockQuotes.get(0).stock().key());
-            var selectedStockQuote = gameService.selectedStockQuote(player, selectedStockKey);
-            sharedStockNews = gameService.stockNewsArticles(player);
-            sharedActiveNpcIpo = gameService.activeNpcIpoSubscription(player).orElse(null);
-            addStockNews(selectedStockQuote, sharedStockNews, gameService.latestStockDigest(player).orElse(null), sharedActiveNpcIpo, model);
-            Set<String> newListingKeys = gameService.newNpcListingKeys(player);
-            model.addAttribute("stockSpecs", sharedStockQuotes.stream().map(com.game.buildingstory.service.StockListQuoteView::stock).toList());
-            model.addAttribute("stockQuotes", sharedStockQuotes);
-            model.addAttribute("newListingKeys", newListingKeys);
-            model.addAttribute("stockSignals", stockSignalService.signals(player));
-            model.addAttribute("selectedStockKey", selectedStockKey);
-            model.addAttribute("selectedStockQuote", selectedStockQuote);
-            model.addAttribute("shareholderStanding", com.game.buildingstory.service.StockShareholderService.standing(
-                    selectedStockQuote.quantity(), selectedStockQuote.stock().issuedShares()));
-            model.addAttribute("openMeetingCount", stockShareholderService.openMeetingNames(player).size());
-            companyMilestoneService.ensureHistory(player, selectedStockKey);
-            model.addAttribute("companyActivities", companyActivityService.recent(player, selectedStockKey));
-            model.addAttribute("companyTimeline", companyActivityService.timeline(player, selectedStockKey));
-            String companyChainStage = companyEventChainService.stageText(player, selectedStockKey);
-            var companyProducts = productLifecycleService.products(player, selectedStockKey);
-            long growthProducts = companyProducts.stream().filter(product -> "성장".equals(product.stageLabel())).count();
-            long matureProducts = companyProducts.stream().filter(product -> "성숙".equals(product.stageLabel())).count();
-            long decliningProducts = companyProducts.stream().filter(product -> "단종 수순".equals(product.stageLabel())).count();
-            String productSummary = companyProducts.isEmpty()
-                    ? "제품 없음"
-                    : "제품 " + companyProducts.size() + " · 성장 " + growthProducts + " · 성숙 " + matureProducts
-                    + (decliningProducts > 0 ? " · 단종 " + decliningProducts : "");
-            if (companyChainStage != null) {
-                productSummary += " · 사건 " + companyChainStage;
-            }
-            model.addAttribute("companyChainStage", companyChainStage);
-            model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, selectedStockKey));
-            model.addAttribute("companyProducts", companyProducts);
-            model.addAttribute("companyProductSummary", productSummary);
-            model.addAttribute("stockRisingCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() > 0).count());
-            model.addAttribute("stockFallingCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() < 0).count());
-            model.addAttribute("stockFlatCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() == 0).count());
-            model.addAttribute("stockMarketStatus", gameService.stockMarketStatus(player));
-            model.addAttribute("stockChartMonth", GameCalendar.monthIndex(player.getElapsedDays()));
-            var stockTradeHistories = gameService.stockTradeHistories(player);
-            model.addAttribute("stockTradeHistories", stockTradeHistories);
-            StockDividendSlipView.fromHistories(stockTradeHistories, player.getId())
-                    .ifPresent(slip -> model.addAttribute("stockDividendSlipJson", slip.toJson()));
-            model.addAttribute("stockHoldingSummary", gameService.stockHoldingSummary(player, sharedStockQuotes));
-            sharedLimitOrders = stockLimitOrderService.ordersForPlayer(player);
-            model.addAttribute("stockLimitOrders", sharedLimitOrders);
-            model.addAttribute("stockSellReservedQuantityByKey", sharedLimitOrders.stream()
-                    .filter(order -> !StockLimitOrder.TYPE_BUY_LIMIT.equals(order.getOrderType()))
-                    .collect(Collectors.groupingBy(StockLimitOrder::getStockKey,
-                            Collectors.summingLong(StockLimitOrder::getQuantity))));
-            model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
-            model.addAttribute("stockPortfolioStats", gameService.stockPortfolioStats(player));
-            model.addAttribute("stockInvestmentPerformance", gameService.stockInvestmentPerformance(player));
-            java.util.Set<String> linkedSellOrderIds = new java.util.HashSet<>();
-            sharedLimitOrders.stream()
-                    .filter(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType())
-                            || StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()))
-                    .collect(Collectors.groupingBy(StockLimitOrder::getStockKey))
-                    .values().forEach(orders -> {
-                        boolean hasTakeProfit = orders.stream()
-                                .anyMatch(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType()));
-                        boolean hasStopLoss = orders.stream()
-                                .anyMatch(order -> StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()));
-                        if (hasTakeProfit && hasStopLoss && orders.stream().allMatch(order -> order.getId() != null)) {
-                            orders.forEach(order -> linkedSellOrderIds.add(String.valueOf(order.getId())));
-                        }
-                    });
-            model.addAttribute("stockLimitLinkedOrderIds", linkedSellOrderIds);
-            model.addAttribute("selectedStockLimitOrders", sharedLimitOrders.stream()
-                    .filter(order -> selectedStockKey.equals(order.getStockKey()))
-                    .toList());
-        } else {
-            model.addAttribute("stockSpecs", List.of());
-            model.addAttribute("stockQuotes", List.of());
-            model.addAttribute("stockLimitOrders", List.of());
-            model.addAttribute("stockSellReservedQuantityByKey", java.util.Map.of());
-            model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
-            model.addAttribute("stockPortfolioStats", java.util.Map.of());
-            model.addAttribute("stockInvestmentPerformance",
-                    com.game.buildingstory.service.StockInvestmentPerformanceView.empty());
-            model.addAttribute("stockLimitLinkedOrderIds", java.util.Set.of());
-            model.addAttribute("selectedStockLimitOrders", List.of());
-        }
+        var stockData = addStockAttributes(player, model, stockView, requestedStockKey);
         if (companyView) {
             companyPageModelAssembler.addCompanyPageAttributes(player, model);
         } else if (headquartersView) {
@@ -415,7 +321,7 @@ public class MainPageModelAssembler {
         model.addAttribute("annualReport", gameService.annualReportView(player));
         var tickerItems = buildNewsTickerItems(
                 player, stockUnlocked, allOffers, purchaseCooldownsByKey, allOwnedBuildings, cityUnlocks,
-                sharedStockQuotes, sharedStockNews, sharedActiveNpcIpo, sharedLimitOrders);
+                stockData.sharedStockQuotes(), stockData.sharedStockNews(), stockData.sharedActiveNpcIpo(), stockData.sharedLimitOrders());
         model.addAttribute("newsTickerItems", tickerItems);
 
         // 부동산·주식·기업 전 화면 공통 스마트폰 데이터 조립
@@ -660,5 +566,110 @@ public class MainPageModelAssembler {
             return null;
         }
         return "/main?view=stocks&stockKey=" + stockKey;
+    }
+
+    record StockData(
+        List<com.game.buildingstory.service.StockListQuoteView> sharedStockQuotes,
+        List<com.game.buildingstory.service.StockNewsArticleView> sharedStockNews,
+        com.game.buildingstory.service.NpcIpoSubscriptionView sharedActiveNpcIpo,
+        List<com.game.buildingstory.domain.StockLimitOrder> sharedLimitOrders) {}
+
+    StockData addStockAttributes(Player player, Model model, boolean stockView, String requestedStockKey) {
+        List<com.game.buildingstory.service.StockListQuoteView> sharedStockQuotes = null;
+        List<com.game.buildingstory.service.StockNewsArticleView> sharedStockNews = null;
+        com.game.buildingstory.service.NpcIpoSubscriptionView sharedActiveNpcIpo = null;
+        List<com.game.buildingstory.domain.StockLimitOrder> sharedLimitOrders = null;
+        if (stockView) {
+            gameService.ensureStockMarketInitialized(player);
+            var stockQuotes = gameService.stockListQuotes(player);
+            sharedStockQuotes = stockQuotes;
+            String selectedStockKey = stockQuotes.stream()
+                    .map(quote -> quote.stock().key())
+                    .filter(key -> key.equals(requestedStockKey))
+                    .findFirst()
+                    .orElseGet(() -> stockQuotes.get(0).stock().key());
+            var selectedStockQuote = gameService.selectedStockQuote(player, selectedStockKey);
+            sharedStockNews = gameService.stockNewsArticles(player);
+            sharedActiveNpcIpo = gameService.activeNpcIpoSubscription(player).orElse(null);
+            addStockNews(selectedStockQuote, sharedStockNews, gameService.latestStockDigest(player).orElse(null), sharedActiveNpcIpo, model);
+            Set<String> newListingKeys = gameService.newNpcListingKeys(player);
+            model.addAttribute("stockSpecs", sharedStockQuotes.stream().map(com.game.buildingstory.service.StockListQuoteView::stock).toList());
+            model.addAttribute("stockQuotes", sharedStockQuotes);
+            model.addAttribute("newListingKeys", newListingKeys);
+            model.addAttribute("stockSignals", stockSignalService.signals(player));
+            model.addAttribute("selectedStockKey", selectedStockKey);
+            model.addAttribute("selectedStockQuote", selectedStockQuote);
+            model.addAttribute("shareholderStanding", com.game.buildingstory.service.StockShareholderService.standing(
+                    selectedStockQuote.quantity(), selectedStockQuote.stock().issuedShares()));
+            model.addAttribute("openMeetingCount", stockShareholderService.openMeetingNames(player).size());
+            companyMilestoneService.ensureHistory(player, selectedStockKey);
+            model.addAttribute("companyActivities", companyActivityService.recent(player, selectedStockKey));
+            model.addAttribute("companyTimeline", companyActivityService.timeline(player, selectedStockKey));
+            String companyChainStage = companyEventChainService.stageText(player, selectedStockKey);
+            var companyProducts = productLifecycleService.products(player, selectedStockKey);
+            long growthProducts = companyProducts.stream().filter(product -> "성장".equals(product.stageLabel())).count();
+            long matureProducts = companyProducts.stream().filter(product -> "성숙".equals(product.stageLabel())).count();
+            long decliningProducts = companyProducts.stream().filter(product -> "단종 수순".equals(product.stageLabel())).count();
+            String productSummary = companyProducts.isEmpty()
+                    ? "제품 없음"
+                    : "제품 " + companyProducts.size() + " · 성장 " + growthProducts + " · 성숙 " + matureProducts
+                    + (decliningProducts > 0 ? " · 단종 " + decliningProducts : "");
+            if (companyChainStage != null) {
+                productSummary += " · 사건 " + companyChainStage;
+            }
+            model.addAttribute("companyChainStage", companyChainStage);
+            model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, selectedStockKey));
+            model.addAttribute("companyProducts", companyProducts);
+            model.addAttribute("companyProductSummary", productSummary);
+            model.addAttribute("stockRisingCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() > 0).count());
+            model.addAttribute("stockFallingCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() < 0).count());
+            model.addAttribute("stockFlatCount", sharedStockQuotes.stream().filter(quote -> quote.changePercent() == 0).count());
+            model.addAttribute("stockMarketStatus", gameService.stockMarketStatus(player));
+            model.addAttribute("stockChartMonth", GameCalendar.monthIndex(player.getElapsedDays()));
+            var stockTradeHistories = gameService.stockTradeHistories(player);
+            model.addAttribute("stockTradeHistories", stockTradeHistories);
+            StockDividendSlipView.fromHistories(stockTradeHistories, player.getId())
+                    .ifPresent(slip -> model.addAttribute("stockDividendSlipJson", slip.toJson()));
+            model.addAttribute("stockHoldingSummary", gameService.stockHoldingSummary(player, sharedStockQuotes));
+            sharedLimitOrders = stockLimitOrderService.ordersForPlayer(player);
+            model.addAttribute("stockLimitOrders", sharedLimitOrders);
+            model.addAttribute("stockSellReservedQuantityByKey", sharedLimitOrders.stream()
+                    .filter(order -> !StockLimitOrder.TYPE_BUY_LIMIT.equals(order.getOrderType()))
+                    .collect(Collectors.groupingBy(StockLimitOrder::getStockKey,
+                            Collectors.summingLong(StockLimitOrder::getQuantity))));
+            model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
+            model.addAttribute("stockPortfolioStats", gameService.stockPortfolioStats(player));
+            model.addAttribute("stockInvestmentPerformance", gameService.stockInvestmentPerformance(player));
+            java.util.Set<String> linkedSellOrderIds = new java.util.HashSet<>();
+            sharedLimitOrders.stream()
+                    .filter(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType())
+                            || StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()))
+                    .collect(Collectors.groupingBy(StockLimitOrder::getStockKey))
+                    .values().forEach(orders -> {
+                        boolean hasTakeProfit = orders.stream()
+                                .anyMatch(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType()));
+                        boolean hasStopLoss = orders.stream()
+                                .anyMatch(order -> StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()));
+                        if (hasTakeProfit && hasStopLoss && orders.stream().allMatch(order -> order.getId() != null)) {
+                            orders.forEach(order -> linkedSellOrderIds.add(String.valueOf(order.getId())));
+                        }
+                    });
+            model.addAttribute("stockLimitLinkedOrderIds", linkedSellOrderIds);
+            model.addAttribute("selectedStockLimitOrders", sharedLimitOrders.stream()
+                    .filter(order -> selectedStockKey.equals(order.getStockKey()))
+                    .toList());
+        } else {
+            model.addAttribute("stockSpecs", List.of());
+            model.addAttribute("stockQuotes", List.of());
+            model.addAttribute("stockLimitOrders", List.of());
+            model.addAttribute("stockSellReservedQuantityByKey", java.util.Map.of());
+            model.addAttribute("stockLimitOrderLimit", stockLimitOrderService.maxOrdersPerPlayer());
+            model.addAttribute("stockPortfolioStats", java.util.Map.of());
+            model.addAttribute("stockInvestmentPerformance",
+                    com.game.buildingstory.service.StockInvestmentPerformanceView.empty());
+            model.addAttribute("stockLimitLinkedOrderIds", java.util.Set.of());
+            model.addAttribute("selectedStockLimitOrders", List.of());
+        }
+        return new StockData(sharedStockQuotes, sharedStockNews, sharedActiveNpcIpo, sharedLimitOrders);
     }
 }

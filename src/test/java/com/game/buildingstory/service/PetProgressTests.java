@@ -55,6 +55,15 @@ class PetProgressTests {
     }
 
     @Test
+    void laterSaveFromAnotherAddressNeverLowersExperience() throws Exception {
+        send(player, "{\"savedAt\":100,\"type\":\"ragdoll\",\"ragdoll\":{\"exp\":300},\"piglet\":{\"exp\":0}}").andExpect(status().isNoContent());
+        send(player, "{\"savedAt\":200,\"type\":\"piglet\",\"ragdoll\":{\"exp\":100},\"piglet\":{\"exp\":5}}").andExpect(status().isNoContent());
+
+        mvc.perform(get("/pet-state").session(session(player))).andExpect(content().json(
+                "{\"savedAt\":200,\"type\":\"piglet\",\"ragdoll\":{\"exp\":300},\"piglet\":{\"exp\":5}}", true));
+    }
+
+    @Test
     void petsAreKeptPerPlayer() throws Exception {
         Player other = players.save(new Player("pet-other-" + System.nanoTime(), "hash"));
         send(player, "{\"savedAt\":10}").andExpect(status().isNoContent());

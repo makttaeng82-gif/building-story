@@ -31,6 +31,7 @@ let activeFrame = frameA;
 let backFrame = frameB;
 let swapInProgress = false;
 let swapFallbackTimer = 0;
+let phoneWaitTimer = 0;
 let swapTarget = "";
 let swapFromTick = false;
 
@@ -215,6 +216,7 @@ function showReloadFailure() {
 function abortSwap() {
     if (!swapInProgress) return;
     swapInProgress = false;
+    window.clearInterval(phoneWaitTimer);
     window.clearTimeout(swapFallbackTimer);
     backFrame.src = "about:blank";
     showReloadFailure();
@@ -225,6 +227,7 @@ function abortSwap() {
 function cancelSwap() {
     if (!swapInProgress) return;
     swapInProgress = false;
+    window.clearInterval(phoneWaitTimer);
     window.clearTimeout(swapFallbackTimer);
     backFrame.src = "about:blank";
 }
@@ -237,15 +240,14 @@ function commitSwap() {
             window.setTimeout(commitSwap, 50);
             return;
         }
-        // 뒤 화면을 부르는 사이 문자를 보냈거나 선물을 고르고 있으면, 끝난 뒤 최신 화면을 다시 불러 바꾼다.
-        const phoneBusy = () => !!activeFrame.contentDocument?.querySelector('[data-phone-dm-streaming="1"]')
+        // 뒤 화면을 부르는 사이 문자를 보냈거나, 선물을 고르거나, 휴대폰을 옮기고 있으면 끝난 뒤 최신 화면을 다시 불러 바꾼다.
+        const phoneBusy = () => !!activeFrame.contentDocument?.querySelector('[data-phone-dm-streaming="1"], [data-company-phone-shell].is-dragging')
             || (swapFromTick && !!activeFrame.contentDocument?.querySelector("[data-phone-gift-drawer]:not([hidden])"));
         if (phoneBusy()) {
             window.clearTimeout(swapFallbackTimer);
-            const waiting = window.setInterval(() => {
-                if (swapInProgress && phoneBusy()) return;
-                window.clearInterval(waiting);
-                if (!swapInProgress) return;
+            window.clearInterval(phoneWaitTimer);
+            phoneWaitTimer = window.setInterval(() => {
+                if (phoneBusy()) return;
                 swapInProgress = false;
                 startSoftReload(swapTarget, swapFromTick);
             }, 150);
@@ -261,6 +263,7 @@ function commitSwap() {
     }
     swapInProgress = false;
     window.clearTimeout(swapFallbackTimer);
+    window.clearInterval(phoneWaitTimer);
 
     const prev = activeFrame;
     const next = backFrame;
@@ -298,6 +301,7 @@ function startSoftReload(targetUrl, fromTick = false) {
     swapTarget = safeUrl;
     swapInProgress = true;
     swapFromTick = fromTick;
+    window.clearInterval(phoneWaitTimer);
     reloadFailure.hidden = true;
     window.clearTimeout(swapFallbackTimer);
     swapFallbackTimer = window.setTimeout(abortSwap, 8000);

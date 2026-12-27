@@ -7641,6 +7641,11 @@ if (document.body.classList.contains("view-company")) {
             scheduleReply(() => {
                 takeFromGroupQueue(item);
                 hideTypingIndicator();
+                if (item.reactions) {
+                    const mine = [...liveReplies.querySelectorAll(".is-ceo .company-phone-msg-body")].pop();
+                    appendReactions(mine, item.reactions.replyKey, item.reactions.activeCount);
+                    safeTick();
+                }
                 appendLiveReply(item);
                 scheduleReply(step, 360);
             }, 1400);
@@ -7927,6 +7932,7 @@ if (document.body.classList.contains("view-company")) {
             if (list.length > 0) {
                 scheduleReply(() => showTypingIndicator(speakerNameOf(list[0])), 620);
             }
+            if (list.length > 0) list[0].reactions = { replyKey, activeCount };
             groupQueue.push(...list);
             list.forEach((item, idx) => {
                 const arriveAt = 2150 + idx * 1850;

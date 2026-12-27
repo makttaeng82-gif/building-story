@@ -2183,6 +2183,7 @@ function hasPausingOverlay() {
         || !!document.querySelector("[data-founding-story-scene]")
         || !!document.querySelector("[data-resign-scene]")
         || !!document.querySelector("[data-company-listing-scene]")
+        || !!document.querySelector("[data-company-award-scene]")
         || !!document.querySelector("[data-main-report][open]")
         || !!document.querySelector("[data-shortcut-dialog][open]")
         || !!document.querySelector("[data-stock-account-dialog][open]")
@@ -2220,7 +2221,7 @@ function hasPausingOverlay() {
 /** 배경음악과 현장 소리를 낮추는 전체 화면 연출 장면이 열려 있는지 판정한다. 일반 대화창·직장 업무는 포함하지 않는다. */
 function hasFullscreenScene() {
     return !!document.querySelector(
-        "[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene], [data-city-opening], [data-stock-opening], [data-chief-residence-scene], [data-redevelopment-scene], [data-founding-story-scene], [data-resign-scene], [data-company-listing-scene], [data-company-promotion-dialog][open]"
+        "[data-building-deal], [data-cp-opening], [data-company-launch-scene], [data-plaque-scene], [data-city-opening], [data-stock-opening], [data-chief-residence-scene], [data-redevelopment-scene], [data-founding-story-scene], [data-resign-scene], [data-company-listing-scene], [data-company-award-scene], [data-company-promotion-dialog][open]"
     );
 }
 
@@ -8967,6 +8968,12 @@ void setupLaunchScene({ playSfx, syncGamePauseState });
 if (document.querySelector("[data-company-listing-scene]")) {
     buildingDealShown.then(() => import("./company-listing-scene.js?v=1")).then(({ setupListingScene }) => setupListingScene({ playSfx, syncGamePauseState })).catch(() => {
         document.querySelector("[data-company-listing-scene]")?.remove();
+        syncGamePauseState();
+    });
+}
+if (document.querySelector("[data-company-award-scene]")) {
+    buildingDealShown.then(() => import("./company-award-scene.js?v=1")).then(({ setupAwardScene }) => setupAwardScene({ playSfx, syncGamePauseState })).catch(() => {
+        document.querySelector("[data-company-award-scene]")?.remove();
         syncGamePauseState();
     });
 }

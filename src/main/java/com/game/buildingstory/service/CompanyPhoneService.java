@@ -494,7 +494,7 @@ public class CompanyPhoneService {
 
         // 4) 시점별 단체방 대화 (기업 개방 전: 배치 비서 기반 부동산/주식, 개방 후: 전 비서실)
         List<ChatThread> chatThreads = companyOp
-                ? buildCompanyChatThreads(in.companyCtx(), hqSnap, interview.available(), av, nm, seed)
+                ? buildCompanyChatThreads(p, in.companyCtx(), hqSnap, interview.available(), av, nm, seed)
                 : buildPreCompanyChatThreads(in, working, av, nm, seed);
 
         long personalNetWorth;
@@ -2042,6 +2042,7 @@ public class CompanyPhoneService {
 
     /** 기업 개방 후: 6명 전 비서실 단체방 (기업 21+ 시나리오 + 부동산/주식/사옥 토크 통합) */
     private List<ChatThread> buildCompanyChatThreads(
+            Player player,
             CompanySecretaryAdvisorService.Context ctx,
             CompanyHeadquartersService.PhoneHqSnapshot hqSnap,
             boolean interviewAvailable,
@@ -2058,6 +2059,13 @@ public class CompanyPhoneService {
         if (!rankNews.isEmpty()) {
             pool.add(new ChatThread(record.isRankUp() ? "🎉 순위가 올랐어요" : "😤 순위를 내줬어요",
                     CompanyRivalLines.rankChat(record.isRankUp(), rankNews, record.getRankNewsMonth()).stream()
+                            .map(line -> msg(line[0], RANK_CHAT_ROLES.get(line[0]), line[1], "방금", av, nm)).toList()));
+        }
+        if (player.getMonth() == CompanyAward.MONTH && !record.awards().isEmpty()
+                && record.awards().getLast().year() == player.getYear()) {
+            boolean won = CompanyAward.OURS.equals(record.awards().getLast().winner());
+            pool.add(new ChatThread("🏆 올해의 AI 기업",
+                    CompanyAwardLines.chat(won, CompanyAward.name(record.awards().getLast().winner(), c), c.getCompanyName()).stream()
                             .map(line -> msg(line[0], RANK_CHAT_ROLES.get(line[0]), line[1], "방금", av, nm)).toList()));
         }
         if (ctx.operationsBottlenecked()) {

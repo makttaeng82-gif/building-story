@@ -1,0 +1,49 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="standings">
+<section class="aw" th:if="${companyAward != null}" th:with="a=${companyAward}" aria-labelledby="company-award-title">
+<header class="aw-head"><h2 id="company-award-title">올해의 AI 기업</h2><span th:text="${a.schedule}">매년 12월 1일 발표 · 3개월 남음</span></header>
+<p class="aw-lead">지금 발표하면 <strong th:text="${a.rank + '위'}">2위</strong> <span th:text="${a.gap}">프론티어AI에 5점 뒤짐</span></p>
+<div class="aw-body">
+<div>
+<table class="aw-table">
+<thead><tr><th scope="col">순위</th><th scope="col">회사</th><th scope="col">제품<small>/40</small></th><th scope="col">성장<small>/40</small></th><th scope="col">신뢰<small>/20</small></th><th scope="col">합계</th></tr></thead>
+<tbody><tr th:each="r : ${a.rows}" th:classappend="${r.mine} ? 'is-mine'"><td th:text="${r.rank}">1</td><th scope="row" th:text="${r.name}">프론티어AI</th><td th:each="c : ${ {r.product, r.growth, r.trust} }" th:classappend="${c.best} ? 'is-best'" th:text="${c.value}">33</td><td th:text="${r.total}">65</td></tr></tbody>
+</table>
+</div>
+<div>
+<h3 class="aw-sub">점수 올리는 법</h3>
+<ul class="aw-guides">
+<li th:each="g : ${a.guides}" th:classappend="${g.focus} ? 'is-focus'">
+<div><strong><span th:text="${g.title}">제품</span><em th:if="${g.focus}">먼저 올리면 좋아요</em></strong><small th:text="${g.standing}">1위 프론티어AI에 7점 뒤짐</small></div>
+<button type="button" th:attr="data-company-nav-target=${g.target}" th:text="${g.button}">개발팀으로</button>
+<p th:text="${g.text}">설명</p>
+</li>
+</ul>
+</div>
+</div>
+<p class="aw-past" th:unless="${#lists.isEmpty(a.past)}"><b>역대 대상</b><span th:each="p : ${a.past}" th:classappend="${p.mine} ? 'is-mine'" th:text="${p.year + '년 차 ' + p.winner}">8년 차 프론티어AI</span><span th:if="${a.wins > 0}" th:text="${'우리 수상 ' + a.wins + '번'}">우리 수상 1번</span></p>
+</section>
+</th:block>
+
+<!-- 12월 1일 정산 뒤 한 번 뜨는 시상식. 움직임은 company-award-scene.js가 맡고, 움직임이 꺼져 있으면 이 모습 그대로 보인다. -->
+<dialog xmlns:th="http://www.thymeleaf.org" th:fragment="scene" class="award-scene" data-company-award-scene th:with="s=${companyAwardScene}"
+        th:attr="data-won=${s.won}" th:classappend="${s.won} ? 'is-won'" aria-labelledby="award-scene-winner">
+<canvas class="award-light" data-award="light" aria-hidden="true"></canvas>
+<canvas class="award-paper" data-award="paper" aria-hidden="true"></canvas>
+<div class="award-stage">
+<p class="award-title" th:text="${s.year + '년 차 올해의 AI 기업'}">9년 차 올해의 AI 기업</p>
+<div class="award-center">
+<p class="award-call" data-award="call" hidden><small>대상은…</small><strong th:text="${s.finalists}">테스트AI · 프론티어AI</strong></p>
+<div class="award-result" data-award="result">
+<canvas class="award-trophy" data-award="trophy" width="600" height="600" aria-hidden="true"></canvas>
+<h2 id="award-scene-winner" th:text="${s.winner}">프론티어AI</h2>
+<p class="award-score"><b th:text="${s.score + '점'}">70점</b> <span th:text="${s.result}">우리는 2위 · 3점 차이</span></p>
+</div>
+</div>
+<div class="award-words" data-award="words">
+<p th:unless="${s.speech.isEmpty()}"><small th:text="${s.winner + ' 대표'}">프론티어AI 대표</small> <span th:text="${'“' + s.speech + '”'}">“소감”</span></p>
+<p><small>신수아</small> <span th:text="${'“' + s.reaction + '”'}">“한마디”</span></p>
+</div>
+<ol class="award-ranks"><li th:each="r : ${s.others}" th:attr="data-award-rank=${r.rank}" th:classappend="${r.mine} ? 'is-mine'"><span th:text="${r.rank + '위'}">2위</span><strong th:text="${r.name}">테스트AI</strong><b th:text="${r.score + '점'}">67점</b></li></ol>
+<button type="button" data-award="close">확인</button>
+</div>
+</dialog>

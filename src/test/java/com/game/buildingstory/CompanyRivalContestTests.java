@@ -16,6 +16,7 @@ import com.game.buildingstory.repo.CompanyDepartmentRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
+import com.game.buildingstory.service.CompanyAward;
 import com.game.buildingstory.service.CompanyDepartmentActionService;
 import com.game.buildingstory.service.CompanyMarketService;
 import com.game.buildingstory.service.CompanyRivalCardService;
@@ -31,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -318,6 +320,60 @@ class CompanyRivalContestTests {
         setShares(company, 10.0, 36.0, 28.0, 26.0);
         dynamics.processMonth(company, null);
         assertThat(record.headlineWithin(company.getMarketMonthsProcessed(), 0)).doesNotContain("모두AI, 트러스트랩 제치고");
+    }
+
+    @Test
+    void theAwardIsGivenOnceEveryDecemberAndShownUntilSeen() throws Exception {
+        PlayerCompany company = operatingCompany("award");
+        Player player = company.getPlayer();
+        for (int month = 0; month < 5; month++) settleNextMonth(company);
+        int now = player.getMonth();
+        ReflectionTestUtils.setField(player, "month", 12);
+        dynamics.processMonth(company, null);
+        assertThat(company.getRivalRecord().awards()).isEmpty();
+
+        ReflectionTestUtils.setField(player, "month", now);
+        company.applyDilemmaOutcome(2_000, 100, 100, 100, 0, 0, 30.0, 80.0);
+        settleNextMonth(company);
+        ReflectionTestUtils.setField(player, "month", 12);
+        double brand = company.getBrandScore();
+        dynamics.processMonth(company, null);
+
+        var record = company.getRivalRecord();
+        assertThat(record.awards()).hasSize(1);
+        assertThat(record.awards().getFirst().scores()).hasSize(4);
+        assertThat(record.awards().getFirst().winner()).isEqualTo(CompanyAward.OURS);
+        assertThat(record.getAwardWins()).isEqualTo(1);
+        assertThat(company.getBrandScore()).isEqualTo(brand + 3);
+        assertThat(dynamics.settlementChanges(company)).anySatisfy(change -> assertThat(change.detail()).contains("올해의 AI 기업 대상"));
+        dynamics.processMonth(company, null);
+        assertThat(record.awards()).hasSize(1);
+
+        companies.saveAndFlush(company);
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+        assertThat(companyPage(session)).doesNotContain("data-company-award-scene");
+        company.markPromotionSeen();
+        companies.saveAndFlush(company);
+        assertThat(companyPage(session)).contains("data-company-award-scene", "첫 수상 · 브랜드 +3");
+        mockMvc.perform(post("/companies/award/read").session(session)).andExpect(status().isOk());
+        assertThat(companies.findById(company.getId()).orElseThrow().getRivalRecord().isAwardUnseen()).isFalse();
+    }
+
+    @Test
+    void awardGrowthScoreFollowsTheShareGainedSinceTheLastAward() {
+        PlayerCompany company = operatingCompany("award-growth");
+        for (double share : new double[]{20, 21, 24}) {
+            setShares(company, share, 50 - share, 26.0, 24.0);
+            dynamics.processMonth(company, null);
+        }
+        List<CompanyCompetitor> rivals = competitors.findByCompanyOrderById(company);
+
+        var growth = CompanyAward.standings(company, rivals, 2).stream()
+                .collect(java.util.stream.Collectors.toMap(CompanyAward.Entry::key, CompanyAward.Entry::growth));
+        assertThat(growth).containsEntry(CompanyAward.OURS, 32).containsEntry("frontier", 8).containsEntry("popular", 20);
+        assertThat(CompanyAward.standings(company, rivals, 0)).allMatch(entry -> entry.growth() == 20);
+        assertThat(CompanyAward.standings(company, rivals, 1).stream().filter(CompanyAward.Entry::ours).findFirst().orElseThrow().growth()).isEqualTo(29);
     }
 
     private void setShares(PlayerCompany company, double ours, double... rivalShares) {

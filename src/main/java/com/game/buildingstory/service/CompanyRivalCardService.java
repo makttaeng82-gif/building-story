@@ -84,6 +84,15 @@ public class CompanyRivalCardService {
     }
 
     @Transactional
+    public boolean markAwardSeen(long playerId) {
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
+        return companyRepository.findByPlayer(player).map(company -> {
+            company.getRivalRecord().markAwardSeen();
+            return true;
+        }).orElse(false);
+    }
+
+    @Transactional
     public ActionResult choose(long playerId, long rivalId, String optionKey, long essentialMonthlyCost) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElse(null);
         PlayerCompany company = player == null ? null : companyRepository.findByPlayer(player).orElse(null);

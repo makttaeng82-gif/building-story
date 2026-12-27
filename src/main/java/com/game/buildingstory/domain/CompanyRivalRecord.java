@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 @Embeddable
 public class CompanyRivalRecord {
     private static final int HISTORY_MONTHS = 24;
+    private static final int AWARD_YEARS = 10;
 
     @Column(name = "rival_share_streak")
     private Integer shareStreak;
@@ -57,6 +58,42 @@ public class CompanyRivalRecord {
     private String pressRivalKey;
     @Column(name = "rival_press_line", length = 200)
     private String pressLine;
+    /** 역대 올해의 AI 기업. 한 해가 "연차/회사-점수/…"이고 높은 순서다. 오래된 해부터 쉼표로 잇는다. */
+    @Column(name = "rival_award_history", length = 1000)
+    private String awardHistory;
+    @Column(name = "rival_award_wins")
+    private Integer awardWins;
+    /** 아직 보지 않은 시상식이 있다. */
+    @Column(name = "rival_award_unseen")
+    private Boolean awardUnseen;
+
+    public int getAwardWins() { return awardWins == null ? 0 : awardWins; }
+    public boolean isAwardUnseen() { return Boolean.TRUE.equals(awardUnseen); }
+    public void markAwardSeen() { awardUnseen = false; }
+
+    public void recordAward(int year, List<AwardScore> scores, boolean won) {
+        List<String> years = new ArrayList<>(awardHistory == null ? List.of() : List.of(awardHistory.split(",")));
+        years.add(year + scores.stream().map(score -> "/" + score.key() + "-" + score.total()).collect(Collectors.joining()));
+        awardHistory = String.join(",", years.subList(Math.max(0, years.size() - AWARD_YEARS), years.size()));
+        if (won) awardWins = getAwardWins() + 1;
+        awardUnseen = true;
+    }
+
+    /** 오래된 해부터. */
+    public List<Award> awards() {
+        return awardHistory == null ? List.of() : Stream.of(awardHistory.split(",")).map(text -> {
+            String[] parts = text.split("/");
+            return new Award(Integer.parseInt(parts[0]), Stream.of(parts).skip(1).map(part -> part.split("-"))
+                    .map(part -> new AwardScore(part[0], Integer.parseInt(part[1]))).toList());
+        }).toList();
+    }
+
+    public record AwardScore(String key, int total) {}
+
+    /** scores는 높은 순서라 첫 회사가 대상이다. */
+    public record Award(int year, List<AwardScore> scores) {
+        public String winner() { return scores.getFirst().key(); }
+    }
 
     public String getPressRivalKey() { return pressRivalKey; }
     public String getPressLine() { return pressLine; }

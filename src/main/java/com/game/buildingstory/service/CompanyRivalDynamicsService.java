@@ -6,6 +6,7 @@ import com.game.buildingstory.domain.CompanyMonthlySettlement.Change;
 import com.game.buildingstory.domain.CompanyMonthlySettlement.ChangeState;
 import com.game.buildingstory.domain.CompanyNewsCategory;
 import com.game.buildingstory.domain.CompanyOverseasRegion;
+import com.game.buildingstory.domain.CompanyRivalRecord;
 import com.game.buildingstory.domain.PlayerCompany;
 import com.game.buildingstory.repo.CompanyCompetitorRepository;
 import com.game.buildingstory.repo.CompanyHeadquartersRepository;
@@ -227,6 +228,10 @@ public class CompanyRivalDynamicsService {
         if (rank != null) {
             latestAlert = rank;
         }
+        String award = holdAward(company, rivals, months);
+        if (award != null) {
+            latestAlert = award;
+        }
         provoke(company, rivals, months);
 
         competitorRepository.saveAll(rivals);
@@ -234,6 +239,39 @@ public class CompanyRivalDynamicsService {
             hq.recordRivalAlert(latestAlert, months);
             hqRepository.save(hq);
         }
+    }
+
+    /** 12월에는 올해의 AI 기업을 뽑고, 11월에는 지금 순위를 미리 알린다. 그달의 다른 큰 소식은 11월 예고가 가리지 않는다. */
+    private String holdAward(PlayerCompany company, List<CompanyCompetitor> rivals, int months) {
+        int month = company.getPlayer().getMonth();
+        int year = company.getPlayer().getYear();
+        var record = company.getRivalRecord();
+        if (months < CompanyAward.READY_MONTHS) {
+            return null;
+        }
+        if (month == CompanyAward.MONTH - 1 && record.headlineWithin(months, 0).isEmpty()) {
+            var standings = CompanyAward.standings(company, rivals, month);
+            int rank = 1 + standings.indexOf(standings.stream().filter(CompanyAward.Entry::ours).findFirst().orElseThrow());
+            record.announce("다음 달 올해의 AI 기업 발표, 우리는 지금 " + rank + "위", months);
+            return null;
+        }
+        if (month != CompanyAward.MONTH || !record.awards().isEmpty() && record.awards().getLast().year() == year) {
+            return null;
+        }
+        var standings = CompanyAward.standings(company, rivals, CompanyAward.MONTH);
+        var winner = standings.getFirst();
+        record.recordAward(year, standings.stream().map(entry -> new CompanyRivalRecord.AwardScore(entry.key(), entry.total())).toList(), winner.ours());
+        if (winner.ours()) {
+            company.adjustBrandScore(CompanyAward.WIN_BRAND);
+        }
+        String title = winner.name() + ", " + year + "년 차 올해의 AI 기업 대상";
+        record.announce(title, months);
+        newsService.recordCustomCompanyNews(company, "ai-award-y" + year, CompanyNewsCategory.COMPETITOR, title,
+                standings.stream().map(entry -> entry.name() + " " + entry.total() + "점").collect(java.util.stream.Collectors.joining(", "))
+                        + (winner.ours() ? ". 수상 소식에 우리 브랜드가 " + (int) CompanyAward.WIN_BRAND + " 올랐습니다." : "."),
+                "올해의 AI 기업", StockNewsDirection.NEUTRAL, 0);
+        return winner.ours() ? "대표님! 우리가 올해의 AI 기업 대상을 받았어요!"
+                : "대표님, 올해의 AI 기업 대상은 " + winner.name() + "에 돌아갔어요.";
     }
 
     /** 이번 정산 카드에 적을 경쟁사 소식. 지난달에 고른 대응은 그 뒤의 점유율과 함께 한 번만 적는다. */

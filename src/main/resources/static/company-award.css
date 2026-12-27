@@ -1,0 +1,82 @@
+/* 올해의 AI 기업: 지금 순위와 점수 올리는 법 */
+.aw { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; padding: 22px 26px 24px; border-radius: 8px; background: var(--company-surface); color: var(--company-text); word-break: keep-all; }
+.aw p, .aw h2, .aw h3 { margin: 0; }
+.aw-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; }
+.aw-head h2 { font-size: 17px; font-weight: 650; }
+.aw-head span { color: var(--company-muted); font-size: 13px; }
+.aw-lead { font-size: 17px; }
+.aw-lead strong { margin-right: 8px; color: var(--shell-gold); font-size: 24px; font-weight: 700; }
+.aw-lead span { color: var(--company-muted); font-size: 14px; }
+.aw-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 20px 44px; align-items: start; }
+.aw-body > div { min-width: 0; }
+.aw-table { width: 100%; min-width: 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.aw-table :is(th, td) { padding: 8px 6px; border: 0; background: none; color: var(--company-text); font-size: 15px; font-weight: 500; text-align: right; }
+.aw-table thead th { padding-block: 0 4px; color: var(--company-muted); font-size: 13px; font-weight: 400; }
+.aw-table thead small { font-size: 11px; }
+.aw-table tr > :nth-child(-n+2) { text-align: left; }
+.aw-table tr > :first-child { width: 44px; }
+.aw-table tbody tr > * { border-top: 1px solid var(--company-line-soft); }
+.aw-table tbody tr > :last-child { font-size: 18px; font-weight: 700; }
+.aw-table tbody .is-best { color: var(--company-green); font-weight: 700; }
+.aw-table .is-mine > :is(th, :first-child, :last-child) { color: var(--shell-gold); font-weight: 700; }
+.aw .aw-sub { margin-bottom: 8px; font-size: 15px; font-weight: 650; line-height: 1.3; }
+.aw-guides { display: grid; margin: 0; padding: 0; list-style: none; }
+.aw-guides li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 20px; padding: 12px 0; border-top: 1px solid var(--company-line-soft); }
+.aw-guides strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 16px; font-weight: 650; }
+.aw-guides strong > span { color: var(--company-text); }
+.aw-guides em { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--shell-gold) 18%, transparent); color: var(--shell-gold); font-size: 12px; font-style: normal; font-weight: 600; }
+.aw-guides small { color: var(--company-muted); font-size: 13px; }
+.aw-guides p { grid-column: 1 / -1; color: var(--company-text); font-size: 14px; line-height: 1.55; }
+.aw-guides button { min-height: 36px; padding: 0 14px; border: 1px solid var(--company-line); border-radius: 6px; background: none; color: var(--company-text); font-size: 14px; white-space: nowrap; cursor: pointer; }
+.aw-guides button:hover { background: var(--company-surface-2); }
+.aw-guides .is-focus button { border-color: var(--shell-gold); color: var(--shell-gold); font-weight: 650; }
+.aw-past { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-top: 12px; border-top: 1px solid var(--company-line); color: var(--company-muted); font-size: 13px; }
+.aw-past b { color: var(--company-text); font-weight: 600; }
+.aw-past .is-mine { color: var(--shell-gold); font-weight: 600; }
+
+@media (max-width: 1120px) {
+    .aw-body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) { .aw { padding: 18px 16px 20px; } }
+@media (max-width: 480px) {
+    .aw-table :is(th, td) { padding-inline: 3px; font-size: 14px; }
+    .aw-table thead small { display: none; }
+    .aw-table tr > :first-child { width: 34px; }
+}
+
+/* 시상식 장면. 늘 어두운 무대이므로 화면 테마와 관계없이 같은 색을 쓴다. */
+.award-scene { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: auto; background: #07080d; color: #f3ecdc; outline: none; word-break: keep-all; }
+html:has(.award-scene[open]) { overflow: hidden; }
+.award-light, .award-paper { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.award-stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 2.2vh, 22px); min-height: 100%; box-sizing: border-box; padding: 24px 20px; text-align: center; }
+.award-scene :is(p, h2, ol) { margin: 0; padding: 0; }
+.award-scene [hidden] { display: none; }
+.award-scene .award-title { color: #d9b877; font-size: clamp(16px, 1.6vw, 21px); font-weight: 600; }
+.award-center { position: relative; display: grid; place-items: center; }
+.award-center > * { grid-area: 1 / 1; }
+.award-scene .award-call { display: grid; gap: 12px; }
+.award-scene .award-call small { color: #d9b877; font: 700 clamp(20px, 2vw, 28px)/1.4 var(--shell-serif); }
+.award-scene .award-call strong { color: #fff3d6; font: 700 clamp(26px, 4vw, 54px)/1.3 var(--shell-serif); }
+.award-result { display: grid; justify-items: center; }
+.award-trophy { width: clamp(150px, 34vh, 300px); height: clamp(150px, 34vh, 300px); }
+.award-scene h2 { color: #f3ecdc; font-size: clamp(32px, 4.6vw, 60px); font-weight: 800; line-height: 1.2; letter-spacing: -.02em; }
+.award-scene.is-won h2 { color: #ffd37a; }
+.award-scene .award-score { margin-top: 6px; color: #cfc4ae; font-size: 17px; }
+.award-score b { margin-right: 6px; color: #fff3d6; font-size: 20px; font-weight: 700; }
+.award-words { display: grid; gap: 6px; }
+.award-scene .award-words p { color: #fff3d6; font-size: clamp(16px, 1.4vw, 19px); line-height: 1.5; }
+.award-words span { color: inherit; }
+.award-words small { margin-right: 6px; color: #a9a08e; font-size: 14px; }
+.award-ranks { display: grid; width: min(420px, 100%); list-style: none; }
+.award-ranks li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding: 7px 4px; border-top: 1px solid rgb(246 236 216 / .16); color: #cfc4ae; font-size: 16px; text-align: left; font-variant-numeric: tabular-nums; }
+.award-ranks strong { overflow: hidden; color: #f3ecdc; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.award-ranks b { font-weight: 600; }
+.award-ranks .is-mine :is(strong, b, span) { color: #ffd37a; }
+.award-scene button { min-width: 168px; min-height: 48px; border: 1px solid #e2bd6d; border-radius: 4px; background: #e2bd6d; color: #221806; font-size: 16px; font-weight: 700; cursor: pointer; }
+.award-scene button:hover { filter: brightness(1.12); }
+.award-scene button:focus-visible { outline: 2px solid #fff3d6; outline-offset: 3px; }
+@media (max-height: 620px) {
+    .award-trophy { width: 120px; height: 120px; }
+    .award-ranks li { padding-block: 3px; }
+    .award-scene h2 { font-size: 30px; }
+}

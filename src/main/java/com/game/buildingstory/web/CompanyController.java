@@ -491,6 +491,13 @@ public class CompanyController {
                 && companyReportingService.markRead(playerId, quarterSequence));
     }
 
+    @PostMapping("/companies/award/read")
+    @ResponseBody
+    public Map<String, Boolean> readCompanyAward(HttpSession session) {
+        Long playerId = currentPlayerId(session);
+        return Map.of("read", playerId != null && companyRivalCardService.markAwardSeen(playerId));
+    }
+
     @PostMapping("/companies/promotion/read")
     @ResponseBody
     public Map<String, Boolean> readCompanyPromotion(HttpSession session) {

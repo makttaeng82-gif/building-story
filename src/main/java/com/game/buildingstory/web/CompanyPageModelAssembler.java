@@ -378,6 +378,8 @@ public class CompanyPageModelAssembler {
         var rivals = operational ? companyRivalCardService.rivals(company) : List.<com.game.buildingstory.domain.CompanyCompetitor>of();
         var ourValue = operational ? companyRivalInfoService.ourValue(company) : null;
         model.addAttribute("companyRivalRace", operational ? CompanyRivalRaceView.from(company, rivals, ourValue) : null);
+        model.addAttribute("companyAward", operational ? CompanyAwardView.from(company, rivals, player.getMonth()) : null);
+        model.addAttribute("companyAwardScene", operational ? CompanyAwardView.scene(company) : null);
         model.addAttribute("companyRivalInfos", CompanyRivalInfoView.list(company, rivals, ourValue, moneyText,
                 rival -> CompanyRivalDynamicsService.homeText(rival)));
         var deptActionsByKey = operational

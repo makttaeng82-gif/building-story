@@ -193,7 +193,7 @@
 
 ## 확인하지 못한 것 / 사용자 결정 대기
 
-- **보증금 버그**: 2개월 수리 방치 퇴거 경로(`J/service/SettlementService.java:738-746`)가 `heldDepositAmount`를 정산·반환하지 않는 것은 사용자 확인으로 **실제 버그**로 확인됐다. 지시대로 도움말(`deposit-mode`)은 그대로 두었고 사용자 결정을 기다린다.
+- **보증금 버그**: 2개월 수리 방치 퇴거 경로(`J/service/SettlementService.java:738-746`)가 `heldDepositAmount`를 정산·반환하지 않는 것은 실제 버그로 확인됐고, 사용자 승인 뒤 별도 수정했다(`docs/reviews/deposit-return-fix.md`). 도움말 `rent-repair`에도 반전세 15일 예고·보증금 반환을 반영했다.
 - `rent-repair`의 8채 이상 야경 밝기는 원래 문장으로 되돌렸으나, 0→8채 전환 장면을 이번에 화면으로 재현하지는 않았다.
 - 실제 화면 캡처는 새 QA 계정에서 연 기업 낱말 풀이 8장만 확인했다. 63개 기존 주제 전체를 브라우저로 다시 캡처하지는 않았고, 문구·숫자는 코드와 템플릿으로 대조했다.
 - 전체 Java 시험은 돌리지 않고 도움말 관련 `AuditV048RegressionTests`만 확인했다.

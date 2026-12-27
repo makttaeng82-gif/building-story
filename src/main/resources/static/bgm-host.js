@@ -237,6 +237,20 @@ function commitSwap() {
             window.setTimeout(commitSwap, 50);
             return;
         }
+        // 뒤 화면을 부르는 사이 문자를 보냈거나 선물을 고르고 있으면, 끝난 뒤 최신 화면을 다시 불러 바꾼다.
+        const phoneBusy = () => !!activeFrame.contentDocument?.querySelector('[data-phone-dm-streaming="1"]')
+            || (swapFromTick && !!activeFrame.contentDocument?.querySelector("[data-phone-gift-drawer]:not([hidden])"));
+        if (phoneBusy()) {
+            window.clearTimeout(swapFallbackTimer);
+            const waiting = window.setInterval(() => {
+                if (swapInProgress && phoneBusy()) return;
+                window.clearInterval(waiting);
+                if (!swapInProgress) return;
+                swapInProgress = false;
+                startSoftReload(swapTarget, swapFromTick);
+            }, 150);
+            return;
+        }
         if (swapFromTick && activeFrame.contentDocument?.querySelector("dialog[data-main-report][open]")) {
             window.clearTimeout(swapFallbackTimer);
             return;
@@ -251,10 +265,12 @@ function commitSwap() {
     const prev = activeFrame;
     const next = backFrame;
 
+    prev.contentWindow.dispatchEvent(new prev.contentWindow.Event("buildingStory:leaving"));
     next.classList.remove("is-back");
     next.classList.add("is-active");
     prev.classList.remove("is-active");
     prev.classList.add("is-back");
+    next.contentWindow.dispatchEvent(new next.contentWindow.Event("buildingStory:shown"));
 
     activeFrame = next;
     backFrame = prev;

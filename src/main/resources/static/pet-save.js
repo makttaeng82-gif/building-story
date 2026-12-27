@@ -11,21 +11,28 @@ function parseObject(text) {
     }
 }
 
-function totalExp(data) {
-    return Object.values(data).reduce((sum, pet) => sum + (Number(pet?.exp) || 0), 0);
-}
-
-/** 둘 중 나중에 저장한 기록을 고른다. 저장파일에 없거나 더 옛것이면 sendToServer가 참이다. */
+/**
+ * 저장파일과 브라우저의 기록을 합친다. 나중에 저장한 쪽을 따르되,
+ * 경험치는 줄지 않으므로 펫마다 더 많이 키운 기록을 남긴다. 저장파일을 고쳐야 하면 sendToServer가 참이다.
+ */
 export function choosePetSave(serverText, localText) {
-    const server = parseObject(serverText);
     const local = parseObject(localText);
+    // null은 이번 접속에서 이미 맞춰 봤거나 읽지 못했다는 뜻이다. 빈 글은 저장파일에 기록이 없다는 뜻이다.
+    if (serverText === null) return { data: local || {}, sendToServer: false };
+    const server = parseObject(serverText);
     if (!local) return { data: server || {}, sendToServer: false };
     if (!server) return { data: local, sendToServer: true };
-    // 저장 시각이 없던 예전 기록은 더 많이 키운 쪽을 남긴다.
-    const localIsNewer = local.savedAt
-        ? Number(local.savedAt) > Number(server.savedAt)
-        : totalExp(local) > totalExp(server);
-    return { data: localIsNewer ? local : server, sendToServer: localIsNewer };
+    const localIsLater = (Number(local.savedAt) || 0) > (Number(server.savedAt) || 0);
+    const [later, earlier] = localIsLater ? [local, server] : [server, local];
+    const data = { ...later };
+    let sendToServer = localIsLater;
+    Object.entries(earlier).forEach(([key, pet]) => {
+        if ((Number(pet?.exp) || 0) <= (Number(later[key]?.exp) || 0)) return;
+        data[key] = pet;
+        sendToServer = true;
+    });
+    data.savedAt = Math.max(Number(local.savedAt) || 0, Number(server.savedAt) || 0);
+    return { data, sendToServer };
 }
 
 /** 시계가 뒤로 가도 새 기록이 옛 기록으로 보이지 않게 한다. */

@@ -14,7 +14,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -33,17 +32,16 @@ class PetProgressTests {
     @BeforeEach
     void setUp() {
         player = players.save(new Player("pet-" + System.nanoTime(), "hash"));
-        player.completeStory();
     }
 
     @Test
-    void savedPetComesBackWithTheMainPageEscaped() throws Exception {
-        send(player, "{\"savedAt\":10,\"ragdoll\":{\"customName\":\"\\\"><b>\",\"exp\":300}}").andExpect(status().isNoContent());
+    void savedPetComesBack() throws Exception {
+        mvc.perform(get("/pet-state").session(session(player))).andExpect(status().isOk()).andExpect(content().string(""));
 
-        mvc.perform(get("/main").session(session(player)))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("data-pet-state=\"{&quot;savedAt&quot;:10,")))
-                .andExpect(content().string(containsString("&gt;&lt;b&gt;")));
+        String pet = "{\"savedAt\":10,\"ragdoll\":{\"customName\":\"냥이\",\"exp\":300}}";
+        send(player, pet).andExpect(status().isNoContent());
+
+        mvc.perform(get("/pet-state").session(session(player))).andExpect(status().isOk()).andExpect(content().json(pet));
     }
 
     @Test
@@ -71,6 +69,7 @@ class PetProgressTests {
         send(player, "{\"savedAt\":10,\"x\":\"" + "a".repeat(2000) + "\"}").andExpect(status().isBadRequest());
         mvc.perform(post("/pet-state").contentType(MediaType.APPLICATION_JSON).content("{\"savedAt\":10}"))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(get("/pet-state")).andExpect(status().isUnauthorized());
         assertThat(pets.state(player.getId())).isNull();
     }
 

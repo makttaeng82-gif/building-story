@@ -14,6 +14,7 @@ import { showOccupancyChanges } from "./building-lights.js?v=2";
 import { showCityLights } from "./city-lights.js?v=2";
 import { takePendingTitlePromotion, waitForUnblocked } from "./effect-gate.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=21";
+import { captureSurface, isAtBottom, restoreSurface, setupPhoneKeep } from "./phone-keep.js?v=1";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v9";
@@ -381,7 +382,6 @@ if (tickerTrack) {
 }
 
 const pauseForm = document.querySelector(".tab-pause-form");
-const pauseSubmitButton = pauseForm?.querySelector("button[type='submit']");
 if (pauseForm) {
     pauseForm.addEventListener("submit", async (event) => {
         // 서버가 일시정지 상태를 저장하고 화면을 다시 그리는 동안 자동 날짜 진행 요청이 끼어들지 못하게 한다.
@@ -2131,11 +2131,6 @@ function waitForClearStage() {
     });
 }
 
-/** 휴대폰을 보는 동안에도 시간이 멈춘다. 다른 창과 달리 뒤 화면을 함께 쓸 수 있어 단축키와 연출은 막지 않는다. */
-function isPhoneOpen() {
-    return !!document.querySelector("[data-company-phone-shell]:not([hidden])");
-}
-
 function hasPausingOverlay() {
     return !!document.querySelector(".event-modal-backdrop:not([hidden])")
         || !!document.querySelector("#secretaryModal:not([hidden])")
@@ -2899,11 +2894,7 @@ if (stockPriceConfirmDialog) {
 }
 
 function syncGamePauseState() {
-    const phoneOpen = isPhoneOpen();
-    if (pauseSubmitButton) {
-        pauseSubmitButton.textContent = document.body.dataset.playerPaused === "true" || phoneOpen ? "진행 재개" : "일시정지";
-    }
-    if (document.body.dataset.playerPaused === "true" || phoneOpen || hasPausingOverlay()) {
+    if (document.body.dataset.playerPaused === "true" || hasPausingOverlay()) {
         document.body.classList.add("game-paused");
     } else {
         document.body.classList.remove("game-paused");
@@ -4487,7 +4478,8 @@ async function applySoftTick(result) {
 
 /** 체결 전표나 결재서가 나와 있거나 업무 서류에 도장을 찍는 동안에는 화면을 새로 그리지 않아 도중에 끊기지 않게 한다. */
 function isPaperShowing() {
-    return !!document.querySelector(".trade-slip, .luxury-dark, .decision-scene, .plaque-scene, [data-job-work-dialog][open][data-busy]");
+    return !!document.querySelector(".trade-slip, .luxury-dark, .decision-scene, .plaque-scene, [data-job-work-dialog][open][data-busy]")
+        || !!document.querySelector('[data-phone-dm-streaming="1"], [data-phone-gift-drawer]:not([hidden]), [data-company-phone-shell].is-dragging');
 }
 
 function finishDayNavigation(result) {
@@ -5184,9 +5176,7 @@ if (document.body.classList.contains("view-company")) {
     const STORAGE_PROACTIVE_SENT = `buildingStory.phoneProactiveSent.${phonePlayerId}`;
     const STORAGE_DM_UNREAD = `buildingStory.phoneDmUnread.${phonePlayerId}`;
     const STORAGE_GROUP_SEEN = `buildingStory.phoneGroupSeen.${phonePlayerId}`;
-    const SESSION_PHONE_OPEN = `buildingStory.phoneOpen.${phonePlayerId}`;
-    const SESSION_PHONE_APP = `buildingStory.phoneApp.${phonePlayerId}`;
-    const SESSION_PHONE_DM_KEY = `buildingStory.phoneDmKey.${phonePlayerId}`;
+    const SESSION_PHONE_VIEW = `buildingStory.phoneView.${phonePlayerId}`;
     const SESSION_PENDING_BUILDING_JUMP = `buildingStory.phoneBuildingJump.${phonePlayerId}`;
 
     const appbar = phoneShell.querySelector("[data-phone-appbar]");
@@ -5347,7 +5337,6 @@ if (document.body.classList.contains("view-company")) {
         activePhoneApp = target;
         phoneShell.dataset.phoneScreen = target;
         if (target !== "chat") {
-            try { window.sessionStorage.removeItem(SESSION_PHONE_DM_KEY); } catch {}
             const headerAvatar = phoneShell.querySelector(".company-phone-header-avatar");
             const headerEmoji = phoneShell.querySelector(".company-phone-header-emoji");
             if (headerAvatar) headerAvatar.hidden = true;
@@ -5370,7 +5359,6 @@ if (document.body.classList.contains("view-company")) {
         if (appbar) appbar.hidden = target === "home";
         dockBtns.forEach((btn) => btn.classList.toggle("is-active", btn.dataset.phoneDockBtn === target));
         if (headerTitle && appTitles[target]) headerTitle.textContent = appTitles[target];
-        try { window.sessionStorage.setItem(SESSION_PHONE_APP, target); } catch {}
         if (target === "approvals") {
             if (optAlertTab) switchAlertTab(optAlertTab, true);
             else {
@@ -5388,10 +5376,8 @@ if (document.body.classList.contains("view-company")) {
 
     const openPhone = (appKey = "home", optAlertTab = "", silent = false) => {
         phoneShell.hidden = false;
-        syncGamePauseState();
         applySavedPos();
         switchPhoneApp(appKey, optAlertTab, silent);
-        try { window.sessionStorage.setItem(SESSION_PHONE_OPEN, "1"); } catch {}
         window.requestAnimationFrame(() => phoneShell.classList.add("is-open"));
         if (pushToast) {
             pushToast.classList.remove("is-show");
@@ -5411,37 +5397,9 @@ if (document.body.classList.contains("view-company")) {
                 continueBtn.textContent = chatContinueDefault;
             }
         }
-        try {
-            window.sessionStorage.setItem(SESSION_PHONE_OPEN, "0");
-            window.sessionStorage.removeItem(SESSION_PHONE_DM_KEY);
-        } catch {}
         phoneShell.classList.remove("is-open");
-        window.setTimeout(() => {
-            phoneShell.hidden = true;
-            syncGamePauseState();
-        }, 180);
+        window.setTimeout(() => { phoneShell.hidden = true; }, 180);
     };
-
-    // 휴대폰 때문에 멈춘 동안 "진행 재개"를 누르면 휴대폰을 접어 시간이 다시 흐르게 한다.
-    pauseForm?.addEventListener("submit", (event) => {
-        if (phoneShell.hidden) return;
-        closePhone();
-        if (document.body.dataset.playerPaused !== "true") {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-        }
-    }, true);
-
-    // 날짜 갱신 리로드 후에도 열려 있던 스마트폰과 현재 앱을 그대로 복원.
-    // 합류·이벤트 창이 떠 있으면 창을 가리지 않게 접어 두고, 창을 닫은 다음 화면에서 다시 연다.
-    try {
-        if (window.sessionStorage.getItem(SESSION_PHONE_OPEN) === "1"
-                && !document.querySelector(".event-modal-backdrop:not([hidden])")
-                && !hasFullscreenScene()) {
-            const savedApp = window.sessionStorage.getItem(SESSION_PHONE_APP) || "home";
-            openPhone(savedApp, "", true);
-        }
-    } catch {}
 
     phoneOpenBtn.addEventListener("click", () => {
         if (phoneShell.hidden) openPhone("home");
@@ -5511,6 +5469,8 @@ if (document.body.classList.contains("view-company")) {
     });
     document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || phoneShell.hidden) return;
+        // 이벤트 창이 휴대폰 위에 떠 있을 때 누른 Esc로 뒤의 휴대폰이 닫히지 않게 한다.
+        if (document.querySelector(".event-modal-backdrop:not([hidden])")) return;
         const openDrawer = phoneShell.querySelector("[data-phone-gift-drawer]:not([hidden])");
         if (openDrawer) {
             closeGiftDrawerFn();
@@ -5801,9 +5761,13 @@ if (document.body.classList.contains("view-company")) {
 
     // 5) 단체방 스레드 넘기기 + 실용 퀵 질문 · 감성 빠른 답장 (100% textContent · 읽음/입력중/리액션 손맛)
     let activeReplyTimers = [];
+    // 아직 오지 않은 단체방 답장. 화면을 새로 그려도 남은 답장을 마저 받는다.
+    let groupQueue = [];
+    const takeFromGroupQueue = (item) => { groupQueue = groupQueue.filter((queued) => queued !== item); };
     const clearReplyTimers = () => {
         activeReplyTimers.forEach((id) => window.clearTimeout(id));
         activeReplyTimers = [];
+        groupQueue = [];
         liveReplies?.querySelector("[data-phone-typing]")?.remove();
         welcomeArea?.querySelector("[data-phone-welcome-typing]")?.remove();
     };
@@ -5852,12 +5816,6 @@ if (document.body.classList.contains("view-company")) {
             chip.dataset.baseCount = String(baseCount);
             chip.dataset.emoji = emoji;
             chip.textContent = `${emoji} ${baseCount}`;
-            chip.addEventListener("click", () => {
-                const mine = chip.classList.toggle("is-mine");
-                const count = Number(chip.dataset.baseCount || "1") + (mine ? 1 : 0);
-                chip.textContent = `${chip.dataset.emoji} ${count}`;
-                safeTick();
-            });
             bar.append(chip);
         });
         bubbleBody.append(bar);
@@ -6979,7 +6937,9 @@ if (document.body.classList.contains("view-company")) {
             dmChatCache[key] = chat;
             updateContactPreviewFromChat(key, chat);
             if (!dmStreaming) {
+                const readingTop = silent && !isAtBottom(dmScroll) ? dmScroll.scrollTop : null;
                 renderDmHistory(key, chat);
+                if (readingTop !== null) dmScroll.scrollTop = readingTop;
             } else {
                 renderDmHead(key, chat);
                 renderDmQuick(key, chat);
@@ -7331,7 +7291,6 @@ if (document.body.classList.contains("view-company")) {
     };
     function showChatInbox() {
         if (!chatInbox || !chatConversation) return;
-        try { window.sessionStorage.removeItem(SESSION_PHONE_DM_KEY); } catch {}
         clearReplyTimers();
         closeGiftDrawer();
         hideDmNotice();
@@ -7373,7 +7332,6 @@ if (document.body.classList.contains("view-company")) {
         syncPhoneBadgesFn();
     }
     const openGroupChat = () => {
-        try { window.sessionStorage.removeItem(SESSION_PHONE_DM_KEY); } catch {}
         clearReplyTimers();
         closeGiftDrawer();
         markGroupUrgentSeen();
@@ -7401,7 +7359,6 @@ if (document.body.classList.contains("view-company")) {
             continueBtn.disabled = false;
             continueBtn.textContent = chatContinueDefault;
         }
-        try { window.sessionStorage.setItem(SESSION_PHONE_DM_KEY, key); } catch {}
         chatInbox.hidden = true;
         chatConversation.hidden = false;
         groupPane.hidden = true;
@@ -7452,15 +7409,6 @@ if (document.body.classList.contains("view-company")) {
         openDmChat(key);
     });
     chatUiReady = true;
-    if (activePhoneApp === "chat" && !phoneShell.hidden) {
-        let savedDmKey = "";
-        try { savedDmKey = window.sessionStorage.getItem(SESSION_PHONE_DM_KEY) || ""; } catch {}
-        if (savedDmKey && (secRoster[savedDmKey] || phoneContactMap[savedDmKey])) {
-            openDmChat(savedDmKey, { silent: true });
-        } else {
-            showChatInbox();
-        }
-    }
     const readServerThreadData = (el) => ({
         topic: el?.dataset?.phoneThreadTopic || "단체방",
         msgs: [...(el?.querySelectorAll(".company-phone-msg") || [])].map((msgEl) => ({
@@ -7544,7 +7492,11 @@ if (document.body.classList.contains("view-company")) {
             return;
         }
 
+        const divider = { topic: nextTopic, thread: true };
+        const queued = rawMsgs.map((m) => ({ secKey: m.secKey, role: m.role, text: m.text, name: m.name, avatar: m.avatar, thread: true }));
+        groupQueue.push(divider, ...queued);
         scheduleReply(() => {
+            takeFromGroupQueue(divider);
             if (topicLabel) topicLabel.textContent = nextTopic;
             appendChatDivider(nextTopic);
             showTypingIndicator(rawMsgs[0].name);
@@ -7553,6 +7505,7 @@ if (document.body.classList.contains("view-company")) {
         rawMsgs.forEach((m, idx) => {
             const arriveAt = 2100 + idx * 1750;
             scheduleReply(() => {
+                takeFromGroupQueue(queued[idx]);
                 hideTypingIndicator();
                 appendLiveBubble(false, m.secKey, m.role, m.text, 0, m.name, m.avatar);
                 if (idx === 0) safeTick();
@@ -7622,6 +7575,77 @@ if (document.body.classList.contains("view-company")) {
         liveReplies.append(art);
         if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
         return { art, body, unreadEl };
+    };
+
+    const appendLiveReply = (item) => {
+        const liveBubble = appendLiveBubble(false, item.secKey, item.role, item.text, 0, item.name, item.avatar);
+        if (!item.action || !liveBubble?.body) return;
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "phone-dm-action-chip";
+        chip.textContent = item.action.label;
+        chip.dataset.liveAction = JSON.stringify(item.action);
+        const actWrap = document.createElement("div");
+        actWrap.className = "phone-dm-actions";
+        actWrap.append(chip);
+        liveBubble.body.append(actWrap);
+    };
+    // 화면을 새로 그린 뒤 되살린 말풍선에서도 눌리도록 한곳에서 받는다.
+    liveReplies?.addEventListener("click", (event) => {
+        const reaction = event.target.closest(".phone-react-chip");
+        if (reaction) {
+            const mine = reaction.classList.toggle("is-mine");
+            reaction.textContent = `${reaction.dataset.emoji} ${Number(reaction.dataset.baseCount || "1") + (mine ? 1 : 0)}`;
+            safeTick();
+            return;
+        }
+        const chip = event.target.closest("[data-live-action]");
+        if (!chip) return;
+        const act = JSON.parse(chip.dataset.liveAction);
+        if (act.kind === "app") switchPhoneApp(act.value, act.tab || "");
+        else if (act.kind === "city") submitPhoneCityJump(act.value);
+        else if (act.kind === "companyNav") triggerCompanyNav(act.value);
+        else if (act.kind === "href" && isSafeDmHref(act.value)) moveToView(act.value);
+    });
+    /** 화면을 새로 그리는 바람에 못 받은 단체방 답장을 마저 받는다. */
+    const resumeGroupReplies = (items) => {
+        if (items.length === 0) return;
+        groupQueue = [...items];
+        const endThread = () => {
+            chatStreaming = false;
+            if (!continueBtn) return;
+            continueBtn.disabled = false;
+            continueBtn.textContent = chatContinueDefault;
+        };
+        if (items.some((item) => item.thread)) {
+            chatStreaming = true;
+            if (continueBtn) {
+                continueBtn.disabled = true;
+                continueBtn.textContent = "대화 이어지는 중...";
+            }
+        }
+        const step = () => {
+            const item = groupQueue[0];
+            if (!item) {
+                if (chatStreaming) endThread();
+                return;
+            }
+            if (item.topic) {
+                takeFromGroupQueue(item);
+                if (topicLabel) topicLabel.textContent = item.topic;
+                appendChatDivider(item.topic);
+                step();
+                return;
+            }
+            showTypingIndicator(item.name || secRoster[item.secKey]?.name || item.role);
+            scheduleReply(() => {
+                takeFromGroupQueue(item);
+                hideTypingIndicator();
+                appendLiveReply(item);
+                scheduleReply(step, 360);
+            }, 1400);
+        };
+        step();
     };
 
     const preCompanyQuickReactions = {
@@ -7903,28 +7927,13 @@ if (document.body.classList.contains("view-company")) {
             if (list.length > 0) {
                 scheduleReply(() => showTypingIndicator(speakerNameOf(list[0])), 620);
             }
+            groupQueue.push(...list);
             list.forEach((item, idx) => {
                 const arriveAt = 2150 + idx * 1850;
                 scheduleReply(() => {
+                    takeFromGroupQueue(item);
                     hideTypingIndicator();
-                    const liveBubble = appendLiveBubble(false, item.secKey, item.role, item.text);
-                    if (item.action && liveBubble?.body) {
-                        const chip = document.createElement("button");
-                        chip.type = "button";
-                        chip.className = "phone-dm-action-chip";
-                        chip.textContent = item.action.label;
-                        chip.addEventListener("click", () => {
-                            const act = item.action;
-                            if (act.kind === "app") switchPhoneApp(act.value, act.tab || "");
-                            else if (act.kind === "city") submitPhoneCityJump(act.value);
-                            else if (act.kind === "companyNav") triggerCompanyNav(act.value);
-                            else if (act.kind === "href" && isSafeDmHref(act.value)) moveToView(act.value);
-                        });
-                        const actWrap = document.createElement("div");
-                        actWrap.className = "phone-dm-actions";
-                        actWrap.append(chip);
-                        liveBubble.body.append(actWrap);
-                    }
+                    appendLiveReply(item);
                     if (idx === 0) {
                         safeTick();
                         appendReactions(ceoBubble?.body, replyKey, activeCount);
@@ -8316,7 +8325,7 @@ if (document.body.classList.contains("view-company")) {
         const select = phoneShell.querySelector("[data-phone-stock-select]");
         if (!list) return;
         securitiesLoading = true;
-        if (status) status.textContent = "최신 시세를 불러오는 중입니다...";
+        if (status && !list.querySelector("[data-watch-card]")) status.textContent = "최신 시세를 불러오는 중입니다...";
         try {
             const response = await fetch("/api/phone/stocks", { cache: "no-store" });
             if (response.status === 401) {
@@ -8339,25 +8348,31 @@ if (document.body.classList.contains("view-company")) {
             const watchAdd = phoneShell.querySelector(".phone-security-watch-add");
             if (watchAdd) watchAdd.hidden = false;
             if (status) status.textContent = "";
-            if (select) {
-                select.replaceChildren();
-                const placeholder = document.createElement("option");
-                placeholder.value = "";
-                placeholder.textContent = "관심종목 선택";
-                select.append(placeholder);
-                securitiesQuotes.forEach((q) => {
-                    const option = document.createElement("option");
-                    option.value = q.key;
-                    option.textContent = `${q.name} · ${q.priceText} (${q.changePercentText})`;
-                    select.append(option);
-                });
-            }
-            renderPhoneSecurities();
+            fillStockSelect(select);
+            // 이미 보고 있던 목록은 시세만 바꿔 입력하던 목표가를 지우지 않는다.
+            evaluateWatchlistHits(securitiesQuotes);
+            if (!updatePhoneSecuritiesPricesInPlace()) renderPhoneSecurities();
         } catch {
             if (status) status.textContent = "시세를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.";
         } finally {
             securitiesLoading = false;
         }
+    }
+    function fillStockSelect(select) {
+        if (!select) return;
+        const picked = select.value;
+        select.replaceChildren();
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "관심종목 선택";
+        select.append(placeholder);
+        securitiesQuotes.forEach((q) => {
+            const option = document.createElement("option");
+            option.value = q.key;
+            option.textContent = `${q.name} · ${q.priceText} (${q.changePercentText})`;
+            select.append(option);
+        });
+        select.value = picked;
     }
     function renderPhoneSecurities() {
         const status = phoneShell.querySelector("[data-phone-securities-status]");
@@ -8638,6 +8653,60 @@ if (document.body.classList.contains("view-company")) {
     document.addEventListener("stock-watchlist-updated", (event) => {
         if (event.detail?.source === "phone") return;
         if (securitiesLoaded) renderPhoneSecurities();
+    });
+
+    // 날짜가 바뀌어 화면을 새로 그려도 보던 앱, 대화, 스크롤, 입력을 그대로 이어 준다. 이벤트 창은 휴대폰 위에 뜬다.
+    const captureGroupChat = () => {
+        const bubbles = liveReplies.cloneNode(true);
+        bubbles.querySelectorAll("[data-phone-typing], .phone-msg-unread").forEach((el) => el.remove());
+        while (bubbles.childElementCount > 60) bubbles.firstElementChild.remove();
+        return { html: bubbles.innerHTML, queue: groupQueue, topic: topicLabel?.textContent || "", threadIdx: currentThreadIdx, starterSeq, replySeq };
+    };
+    setupPhoneKeep({
+        storageKey: SESSION_PHONE_VIEW,
+        capture: () => {
+            if (phoneShell.hidden || !phoneShell.classList.contains("is-open")) return null;
+            const inChat = activePhoneApp === "chat" && !chatConversation.hidden;
+            return {
+                app: activePhoneApp,
+                folder: !!folderPopover && !folderPopover.hidden,
+                urgentOnly: !!notifyRoot?.querySelector('[data-phone-notify-filter="urgent"].is-active'),
+                group: inChat && dmPane.hidden,
+                dm: inChat && !dmPane.hidden ? dmState.key : "",
+                dmChat: inChat && !dmPane.hidden ? dmChatCache[dmState.key] || null : null,
+                live: liveReplies ? captureGroupChat() : null,
+                quotes: activePhoneApp === "securities" && securitiesLoaded ? securitiesQuotes : [],
+                surface: captureSurface(phoneShell)
+            };
+        },
+        restore: (view) => {
+            if (view.quotes.length > 0) {
+                securitiesQuotes = view.quotes;
+                securitiesLoaded = true;
+                fillStockSelect(phoneShell.querySelector("[data-phone-stock-select]"));
+                renderPhoneSecurities();
+            }
+            openPhone(view.app, "", true);
+            // 닫혔다 열린 것처럼 보이지 않게 여는 움직임 없이 바로 보여 준다.
+            phoneShell.classList.add("is-open");
+            if (folderPopover) folderPopover.hidden = !view.folder;
+            if (view.urgentOnly) notifyRoot?.querySelector('[data-phone-notify-filter="urgent"]')?.click();
+            if (view.live) {
+                liveReplies.innerHTML = view.live.html;
+                currentThreadIdx = view.live.threadIdx % Math.max(1, groupThreadsAll.length);
+                starterSeq = view.live.starterSeq;
+                replySeq = view.live.replySeq;
+                if (topicLabel && view.live.topic) topicLabel.textContent = view.live.topic;
+            }
+            if (view.group) {
+                openGroupChat();
+            } else if (view.dm) {
+                if (view.dmChat) dmChatCache[view.dm] = view.dmChat;
+                openDmChat(view.dm, { silent: true });
+            }
+            restoreSurface(phoneShell, view.surface);
+            if (view.group && view.live) resumeGroupReplies(view.live.queue);
+        }
     });
 })();
 const titlePromotion = document.querySelector("[data-title-promotion]");

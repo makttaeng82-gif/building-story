@@ -143,6 +143,9 @@ html[data-company-theme="light"] body.view-company {
     pointer-events: none;
 }
 
+/* 이벤트 창(z-index 50)은 열어 둔 휴대폰 위에 뜬다. 창을 닫으면 보던 화면이 그대로 있다. */
+body:has(.event-modal-backdrop:not([hidden])) .company-phone-shell { z-index: 49; }
+
 @media (max-width: 480px) {
     .company-phone-shell {
         right: 10px;

@@ -174,13 +174,13 @@ function petStorageKey() {
     return `${STORAGE_PET_V2}.${playerId}`;
 }
 
-function loadAllPetStates() {
+function loadAllPetStates(serverText) {
     let localText = null;
     try {
         // 계정별 기록이 없으면 기존 단일 키(v2)에서 현재 계정으로 1회 자동 이관
         localText = window.localStorage.getItem(petStorageKey()) || window.localStorage.getItem(STORAGE_PET_V2);
     } catch {}
-    const { data, sendToServer } = choosePetSave(document.body.dataset.petState, localText);
+    const { data, sendToServer } = choosePetSave(serverText, localText);
     restorePetType(data.type);
     const today = currentElapsedDay();
     for (const key of Object.keys(PET_SPECIES)) {
@@ -211,10 +211,25 @@ function loadAllPetStates() {
     return data;
 }
 
-/** 다른 주소로 접속해 설정이 비어 있으면 키우던 펫을 다시 고른다. */
+/** 저장파일의 펫 기록은 접속할 때 한 번만 읽는다. 그 뒤에는 저장할 때마다 양쪽에 남으므로 브라우저 기록이면 충분하다. */
+async function readServerPetOnce() {
+    const syncedKey = `${petStorageKey()}.synced`;
+    try {
+        if (window.sessionStorage.getItem(syncedKey)) return null;
+        const response = await fetch("/pet-state", { cache: "no-store" });
+        if (!response.ok) return null;
+        const text = await response.text();
+        window.sessionStorage.setItem(syncedKey, "1");
+        return text;
+    } catch {
+        return null;
+    }
+}
+
+/** 다른 주소로 접속했거나 다른 주소에서 펫을 바꿨어도 마지막에 고른 펫이 나오게 한다. */
 function restorePetType(type) {
     try {
-        if (PET_SPECIES[type] && !window.localStorage.getItem(PREF_PET_TYPE)) {
+        if (PET_SPECIES[type]) {
             window.localStorage.setItem(PREF_PET_TYPE, type);
         }
     } catch {}
@@ -334,7 +349,8 @@ function pickSmartLine(speciesKey, state) {
     return spec.lines[Math.floor(Math.random() * spec.lines.length)];
 }
 
-export function setupScreenPet() {
+export async function setupScreenPet() {
+    const serverText = await readServerPetOnce();
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
         return;
     }
@@ -375,7 +391,7 @@ export function setupScreenPet() {
     stage.append(actor, card);
     document.body.append(stage);
 
-    const allStates = loadAllPetStates();
+    const allStates = loadAllPetStates(serverText);
     let speciesKey = currentPetType();
     let savedPos = null;
     try {
@@ -509,7 +525,7 @@ export function setupScreenPet() {
         card.innerHTML = `
             <header class="pet-card-head">
                 <div class="pet-card-title">
-                    <strong>${displayName()}</strong>
+                    <strong data-pet-name></strong>
                     <span class="pet-lv-pill">Lv.${lv}${lv >= MAX_LEVEL ? " 👑" : ""}</span>
                     <button type="button" class="pet-rename-btn" data-pet-rename title="이름 변경">✎</button>
                 </div>
@@ -550,6 +566,7 @@ export function setupScreenPet() {
             </div>
         `;
 
+        card.querySelector("[data-pet-name]").textContent = displayName();
         card.querySelector("[data-pet-close]")?.addEventListener("click", () => {
             card.hidden = true;
         });

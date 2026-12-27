@@ -43,10 +43,21 @@ export function setupStockHost(current, navigate) {
         },
         connected: player => !!alive() && state()?.shortcutPlayer === player,
         current: owner,
+        changed(source, balances) {
+            if (!alive() || popup.document.body?.dataset.shortcutPlayer !== state()?.shortcutPlayer) return;
+            const target = source === popup ? owner() : popup;
+            target.receiveStockChange?.(balances);
+        },
         tick(result) {
             if (!alive() || !result.stockWindow) return;
             this.lastTick = result;
+            const main = [], desk = [];
+            for (const part of (result.notice || "").split(" · ")) {
+                (/^예약\s*(일부|체결|취소|미체결)|배당/.test(part) ? desk : main).push(part);
+            }
+            if (desk.length) this.notices = [...(this.notices || []), desk.join(" · ")];
             popup.receiveStockDay?.(result);
+            return main.join(" · ");
         },
         company() { navigate("/main?view=company"); window.focus(); }
     };

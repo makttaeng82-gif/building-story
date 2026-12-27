@@ -4375,7 +4375,7 @@ async function applySoftTick(result) {
         stockPanel.dataset.playerCash = result.cashRaw;
         stockPanel.dataset.securitiesCash = result.securitiesCashRaw;
         const railCash = document.querySelector("#stockRailSecuritiesCash");
-        if (railCash) railCash.textContent = result.securitiesCashCompact;
+        if (railCash) railCash.textContent = result.securitiesCashCompact ?? result.securitiesCash;
         if (balancesChanged) {
             updateStockTradeEstimates();
             updateStockExchangeEstimates();
@@ -4497,7 +4497,7 @@ async function applySoftTick(result) {
         patchMetric(document.querySelector("[data-company-metric-label='최근 월매출']"), result.companyLive.mrr);
     }
     if (result.balancesOnly) {
-        if (cashChanged) await replaceMarketPanel();
+        if (cashChanged && !detached) await replaceMarketPanel();
         return;
     }
     const { cooldownExpired, needsFullReload } = updateMarketCountdown(result.marketCountdown, result.elapsedDays);

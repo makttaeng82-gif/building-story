@@ -48,6 +48,15 @@ export function startStockWindow(apply, busy, notify) {
     let lastDayAt = Date.now();
     let pending;
     let applying = false;
+    let lastOwnerBody;
+    window.receiveStockChange = balances => {
+        if (balances && !busy() && !applying && !pending) {
+            void apply({ ...balances, balancesOnly: true, securitiesCashCompact: balances.securitiesCash });
+        } else pending = { full: true, elapsedDays: pending?.elapsedDays ?? view.elapsedDays };
+    };
+    function deliverNotices() {
+        for (const notice of attached?.notices?.splice(0) || []) notify(notice, { defer: true });
+    }
     function finish() {
         if (ended) return;
         ended = true;
@@ -67,6 +76,17 @@ export function startStockWindow(apply, busy, notify) {
             if (attached === host && owner.stockPauseReason) {
                 document.documentElement.dataset.stockTheme = owner.document.documentElement.dataset.stockTheme || "dark";
                 const reason = owner.stockPauseReason();
+                if (lastOwnerBody && body.dataset.stockOwnerSerial !== lastOwnerBody && view.elapsedDays === body.dataset.elapsedDays) {
+                    const cash = body.querySelector("#cashValue");
+                    const own = document.querySelector("#cashValue");
+                    if (cash?.dataset.cashRaw && cash.dataset.cashRaw !== own.dataset.cashRaw) {
+                        void apply({ cash: cash.textContent, cashRaw: cash.dataset.cashRaw, balancesOnly: true,
+                            securitiesCash: document.querySelector("#securitiesCashValue").textContent,
+                            securitiesCashRaw: document.querySelector("[data-player-cash]")?.dataset.securitiesCash,
+                            securitiesCashCompact: document.querySelector("#stockRailSecuritiesCash")?.textContent });
+                    }
+                }
+                lastOwnerBody = body.dataset.stockOwnerSerial ||= String(owner.performance.timeOrigin);
                 blocked = !!reason || disconnected;
                 if (reason || body.classList.contains("game-paused")) lastDayAt = Date.now();
                 message = disconnected ? "게임 서버와 연결이 끊겼습니다" : reason ? "본 창 확인 필요 · " + reason
@@ -94,6 +114,7 @@ export function startStockWindow(apply, busy, notify) {
         }
     }, true);
     window.addEventListener("submit", event => {
+        if (event.target.method === "dialog") return;
         if (!check()) {
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -101,6 +122,7 @@ export function startStockWindow(apply, busy, notify) {
             return;
         }
         const url = new URL(event.target.action);
+        if (!url.pathname.startsWith("/stocks/")) return;
         url.searchParams.set("windowPlayer", player);
         url.searchParams.set("windowStock", selected);
         event.target.action = url;
@@ -109,6 +131,9 @@ export function startStockWindow(apply, busy, notify) {
     window.fetch = async (resource, init = {}) => {
         const url = new URL(resource.url || resource, location.href);
         if (url.origin !== location.origin || !url.pathname.startsWith("/stocks/")) return request(resource, init);
+        if (init.method === "POST" && !url.pathname.includes("/news/") && !check()) {
+            throw new Error(badge.textContent);
+        }
         const headers = new Headers(init.headers);
         headers.set("X-Stock-Window", player);
         let response;
@@ -123,7 +148,7 @@ export function startStockWindow(apply, busy, notify) {
         return response;
     };
     async function drain() {
-        if (applying || !pending || busy() || document.querySelector("dialog[open]") ||
+        if (applying || !pending || (pending.full && blocked) || busy() || document.querySelector("dialog[open]") ||
                 document.activeElement?.matches("input,textarea,select")) return;
         const day = pending;
         pending = null;
@@ -136,6 +161,7 @@ export function startStockWindow(apply, busy, notify) {
     window.receiveStockDay = result => {
         if (!result.stockWindow || ended) return;
         const meta = result.stockWindow;
+        deliverNotices();
         lastDayAt = Date.now();
         pending = { ...result, ...meta,
             stockPriceRefresh: meta.stockPriceRefresh || pending?.stockPriceRefresh,
@@ -147,6 +173,7 @@ export function startStockWindow(apply, busy, notify) {
     function sync() {
         check();
         if (!attached || attached !== stockHost() || applying || ended || !attached.connected(player)) return;
+        deliverNotices();
         const day = Number(attached.current().document.body?.dataset.elapsedDays);
         const known = Number(pending?.elapsedDays ?? view.elapsedDays);
         if (day > known) {
@@ -161,6 +188,7 @@ export function startStockWindow(apply, busy, notify) {
     reconnect();
     window.setInterval(reconnect, 500);
     window.addEventListener("pagehide", () => {
+        stockHost()?.current()?.stockDuck?.(false);
         if (outerWidth > 0) localStorage.setItem("buildingStory.stockWindowRect",
             JSON.stringify({ left: screenX, top: screenY, width: outerWidth, height: outerHeight }));
     });

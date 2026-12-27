@@ -358,9 +358,11 @@ public class SecretaryChatService {
     private GiftState giftState(Player player, SecretaryBond bond, OwnedSecretary secretary) {
         boolean joined = secretary != null;
         if (!joined && !bond.isMet()
-                || joined && secretary.getAffinity() >= MAX_AFFINITY
                 || playerCompanyRepository.findByPlayer(player).isPresent()) {
             return GiftState.HIDDEN;
+        }
+        if (joined && secretary.getAffinity() >= MAX_AFFINITY) {
+            return new GiftState(true, false, 0, "완료", List.of());
         }
         if (joined && secretary.isOnLeave()) {
             return new GiftState(true, false, 0, "휴직 중", List.of());

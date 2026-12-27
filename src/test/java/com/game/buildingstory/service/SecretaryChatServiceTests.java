@@ -187,7 +187,10 @@ class SecretaryChatServiceTests {
         secretary.recordSalaryPaid();
 
         secretary.startAffinityAt(30);
-        assertThat(chat("secretary-1").gift().visible()).isFalse();
+        assertThat(chat("secretary-1").gift().visible()).isTrue();
+        assertThat(chat("secretary-1").gift().available()).isFalse();
+        assertThat(chat("secretary-1").gift().reason()).isEqualTo("완료");
+        assertThat(chats.giveGift(player.getId(), "secretary-1", "incentive").ok()).isFalse();
         secretary.startAffinityAt(26);
         companies.save(new PlayerCompany(player, "테스트", "AI", 0L, 0L, 1_000_000L, player.getElapsedDays()));
         assertThat(chat("secretary-1").gift().visible()).isFalse();

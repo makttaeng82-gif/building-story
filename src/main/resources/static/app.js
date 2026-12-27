@@ -6,7 +6,7 @@ import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
-import { setupHelpModal } from "./help-modal.js?v=premium-v23";
+import { setupHelpModal } from "./help-modal.js?v=premium-v24";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v7";
 import { rememberFirstCash, setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
 import { showRentDay } from "./rent-day.js?v=4";
@@ -6595,7 +6595,10 @@ if (document.body.classList.contains("view-company")) {
             return;
         }
         if (chat.joined && chat.affinity >= 30) {
-            dmAffinity.hidden = true;
+            // 숙련도가 남은 동안에는 호감도가 다 찼다는 것도 함께 보여 준다.
+            dmAffinity.hidden = chat.proficiency >= 30;
+            dmAffinityText.textContent = "호감도 30/30";
+            dmAffinityFill.style.width = "100%";
             if (chat.proficiency < 30) {
                 dmStatusPill.textContent = `숙련도 ${chat.proficiency}/30`;
                 dmStatusPill.classList.remove("is-ready");
@@ -6694,7 +6697,7 @@ if (document.body.classList.contains("view-company")) {
         personalBtn.textContent = "개인 이야기";
         personalBtn.disabled = dmStreaming;
         dmQuick.append(briefBtn, workBtn, personalBtn);
-        if (chat?.gift?.visible && chat.affinity < 30) {
+        if (chat?.gift?.visible) {
             dmQuick.classList.add("is-3col");
             dmQuick.append(buildGiftButton(chat.gift));
         } else if (chat?.celebration) {

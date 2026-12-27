@@ -210,7 +210,11 @@ public class CompanyRivalDynamicsService {
 
         // 3) 끝난 공세의 결과, 새 공세, 순위 변화. 뒤에 적은 소식일수록 중요해 화면 한 줄을 차지한다.
         finished.forEach(text -> company.getRivalRecord().announce(text, months));
+        announceRivalSwap(company, rivals, months);
         String attack = attackLeader(company, rivals, months, currentQuarter);
+        if (attack == null) {
+            attack = checkOurGrowth(company, rivals, months, currentQuarter);
+        }
         if (attack != null) {
             latestAlert = attack;
         }
@@ -381,16 +385,39 @@ public class CompanyRivalDynamicsService {
             return null;
         }
         String key = rival.getCompetitorKey();
+        return startAttack(company, rival, CompanyRivalPolicy.attack(key), attackLabel(key), attackTitle(key),
+                CompanyRivalCardService.ATTACK, "따라잡으려는", months, currentQuarter);
+    }
+
+    /** 1위가 아니어도 우리가 빠르게 크면 바로 위에 있는 회사가 견제한다. 앞선 회사가 없으면 가장 큰 곳이 나선다. */
+    private String checkOurGrowth(PlayerCompany company, List<CompanyCompetitor> rivals, int months, int currentQuarter) {
+        var history = company.getRivalRecord().shareHistory();
+        if (months < CompanyRivalPolicy.CHECK_FROM_MONTH || history.size() < CompanyRivalPolicy.CHECK_GROWTH_MONTHS
+                || company.getMarketShare() - history.get(history.size() - CompanyRivalPolicy.CHECK_GROWTH_MONTHS).getFirst()
+                < CompanyRivalPolicy.CHECK_GROWTH) {
+            return null;
+        }
+        CompanyCompetitor rival = rivals.stream().filter(item -> item.getMarketShare() > company.getMarketShare())
+                .min(Comparator.comparingDouble(CompanyCompetitor::getMarketShare))
+                .orElseGet(() -> rivals.stream().max(Comparator.comparingDouble(CompanyCompetitor::getMarketShare)).orElseThrow());
+        if (rival.boostAt(months + 1) != 0 || currentQuarter < rival.getLastReactionQuarter() + 4 && rival.getLastReactionQuarter() > 0) {
+            return null;
+        }
+        return startAttack(company, rival, CompanyRivalPolicy.attack(rival.getCompetitorKey()).asCheck(), "우리 견제 중",
+                checkTitle(rival.getCompetitorKey()), CompanyRivalCardService.CHECK, "견제하려는", months, currentQuarter);
+    }
+
+    private String startAttack(PlayerCompany company, CompanyCompetitor rival, CompanyRivalPolicy.Attack attack, String label, String title,
+                               String cardKind, String purpose, int months, int currentQuarter) {
+        String key = rival.getCompetitorKey();
         rival.markReactedInQuarter(currentQuarter);
-        rival.startMove(attackLabel(key), CompanyRivalPolicy.ATTACK_SCORE,
-                months + CompanyRivalPolicy.ATTACK_MONTHS, company.getMarketShare());
-        boolean asked = offerCard(company, rival, CompanyRivalCardService.ATTACK, months);
-        String title = attackTitle(key);
+        rival.startMove(label, attack.score(), months + attack.months(), company.getMarketShare());
+        boolean asked = offerCard(company, rival, cardKind, months);
         company.getRivalRecord().announce(title, months);
         newsService.recordCustomCompanyNews(company, "rival-react-" + key + "-q" + currentQuarter,
                 CompanyNewsCategory.COMPETITOR, title,
-                CompanyRivalPolicy.josa(company.getCompanyName(), "을", "를") + " 따라잡으려는 움직임입니다. 앞으로 " + CompanyRivalPolicy.ATTACK_MONTHS
-                        + "개월 동안 " + rival.getName() + "의 경쟁력이 오릅니다.", "경쟁사 동향", StockNewsDirection.NEUTRAL, 0);
+                CompanyRivalPolicy.josa(company.getCompanyName(), "을", "를") + " " + purpose + " 움직임입니다. 앞으로 " + attack.months()
+                        + "개월 동안 " + attack.style() + " 밀어붙입니다.", "경쟁사 동향", StockNewsDirection.NEUTRAL, 0);
         return "대표님! " + title + " 소식입니다. "
                 + (asked ? "기업 화면에서 어떻게 맞설지 정해 주세요." : "점유율을 지켜봐 주세요.");
     }
@@ -401,6 +428,45 @@ public class CompanyRivalDynamicsService {
             case "popular" -> "모두AI, 점유율 되찾으려 전국 할인 공세";
             default -> "트러스트랩, 기업 고객에게 보안 진단 무료 제공";
         };
+    }
+
+    static String checkTitle(String key) {
+        return switch (key) {
+            case "frontier" -> "프론티어AI, 빠르게 크는 우리를 의식해 성능 비교 자료 공개";
+            case "popular" -> "모두AI, 빠르게 크는 우리를 견제하는 맞춤 할인 시작";
+            default -> "트러스트랩, 우리가 노리던 고객에게 먼저 보안 상담 제안";
+        };
+    }
+
+    /** 경쟁사끼리 순위가 바뀐 소식. 최근 여섯 달 안에 이미 앞선 적이 있으면 엎치락뒤치락으로 보고 넘긴다. */
+    private void announceRivalSwap(PlayerCompany company, List<CompanyCompetitor> rivals, int months) {
+        var history = company.getRivalRecord().shareHistory();
+        var recent = history.subList(Math.max(0, history.size() - 6), history.size());
+        if (recent.size() < 3) {
+            return;
+        }
+        List<CompanyCompetitor> ranked = rivals.stream()
+                .sorted(Comparator.comparingDouble(CompanyCompetitor::getMarketShare).reversed()).toList();
+        for (int i = 0; i + 1 < ranked.size(); i++) {
+            CompanyCompetitor up = ranked.get(i);
+            CompanyCompetitor down = ranked.get(i + 1);
+            int upIndex = rivals.indexOf(up) + 1;
+            int downIndex = rivals.indexOf(down) + 1;
+            if (up.getMarketShare() - down.getMarketShare() < 0.1
+                    || recent.stream().anyMatch(month -> month.get(upIndex) > month.get(downIndex))
+                    || recent.stream().noneMatch(month -> month.get(upIndex) < month.get(downIndex))) {
+                continue;
+            }
+            int rank = i + 1 + (company.getMarketShare() > up.getMarketShare() ? 1 : 0);
+            String title = up.getName() + ", " + down.getName() + " 제치고 점유율 " + rank + "위";
+            company.getRivalRecord().announce(title, months);
+            newsService.recordCustomCompanyNews(company, "rival-swap-" + up.getCompetitorKey() + "-" + down.getCompetitorKey() + "-m" + months,
+                    CompanyNewsCategory.COMPETITOR, title,
+                    String.format("%s %.1f%%, %s %.1f%%로 순위가 바뀌었습니다. 우리는 %.1f%%입니다.", up.getName(), up.getMarketShare(),
+                            down.getName(), down.getMarketShare(), company.getMarketShare()),
+                    "업계 순위", StockNewsDirection.NEUTRAL, 0);
+            return;
+        }
     }
 
     private static String attackLabel(String key) {

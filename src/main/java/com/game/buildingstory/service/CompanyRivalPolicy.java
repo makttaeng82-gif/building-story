@@ -9,8 +9,11 @@ import java.util.List;
 final class CompanyRivalPolicy {
     static final int GENERATION_MONTHS = 42;
     static final List<Integer> GENERATION_TRENDS = List.of(30, 0, -30);
-    static final int ATTACK_MONTHS = 4;
-    static final double ATTACK_SCORE = 10.0;
+    /** 1위가 아니어도 석 달 동안 점유율이 이만큼 오르면 바로 위 회사가 견제한다. */
+    static final int CHECK_FROM_MONTH = 6;
+    static final int CHECK_GROWTH_MONTHS = 3;
+    static final double CHECK_GROWTH = 2.0;
+    private static final double CHECK_RATIO = 0.6;
     static final int SETBACK_MONTHS = 3;
     static final double SETBACK_SCORE = -5.0;
     static final int CARD_MONTHS = 2;
@@ -18,6 +21,19 @@ final class CompanyRivalPolicy {
     /** 상대가 잘하는 분야에서 이만큼 앞서거나 뒤져야 우열이 갈린다. */
     static final double EDGE = 0.10;
     static final double DOMINANT_SHARE = 33.0;
+
+    /** 공세의 세기와 기간. 회사마다 모양은 다르고 세기 × 기간은 비슷하다. */
+    record Attack(double score, int months, String style) {
+        Attack asCheck() { return new Attack(score * CHECK_RATIO, months, style); }
+    }
+
+    static Attack attack(String key) {
+        return switch (key) {
+            case "frontier" -> new Attack(14.0, 3, "짧고 거세게");
+            case "popular" -> new Attack(7.0, 6, "길고 끈질기게");
+            default -> new Attack(10.0, 4, "빈틈없이");
+        };
+    }
 
     enum Quarter { BREAKTHROUGH, STEADY, DELAYED, SETBACK }
 
@@ -77,8 +93,8 @@ final class CompanyRivalPolicy {
         boolean ahead() { return ours >= theirs * (1 + EDGE); }
         boolean behind() { return ours <= theirs * (1 - EDGE); }
 
-        /** 역공 뒤 상대에게 남는 경쟁력. */
-        double counterScore() { return ahead() ? -8.0 : behind() ? 6.0 : -2.0; }
+        /** 역공 뒤 상대에게 남는 경쟁력. attackScore는 지금 받는 공세의 세기다. */
+        double counterScore(double attackScore) { return ahead() ? -8.0 : behind() ? attackScore * 0.6 : -2.0; }
     }
 
     /** 회사 이름 뒤의 조사. 영문은 읽는 소리에 맞춘다. */

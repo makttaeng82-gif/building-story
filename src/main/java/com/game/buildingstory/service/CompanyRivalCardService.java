@@ -23,6 +23,7 @@ import java.util.Optional;
 @Service
 public class CompanyRivalCardService {
     static final String ATTACK = "ATTACK";
+    static final String CHECK = "CHECK";
     static final String OPENING = "OPENING";
     private static final long MINIMUM_BASE = 10_000_000_000L;
     private static final long HUNDRED_MILLION = 100_000_000L;
@@ -63,14 +64,15 @@ public class CompanyRivalCardService {
     }
 
     private DilemmaView view(PlayerCompany company, CompanyCompetitor rival, long essentialMonthlyCost) {
-        boolean attack = ATTACK.equals(rival.getCardKind());
+        boolean attack = !OPENING.equals(rival.getCardKind());
+        String key = rival.getCompetitorKey();
         int remaining = rival.getCardDueMonth() - company.getMarketMonthsProcessed();
         return new DilemmaView(rival.getId(), attack ? "경쟁사의 공세" : "경쟁사의 빈틈",
-                attack ? CompanyRivalDynamicsService.attackTitle(rival.getCompetitorKey())
-                        : CompanyRivalDynamicsService.setbackTitle(rival.getCompetitorKey()),
+                CHECK.equals(rival.getCardKind()) ? CompanyRivalDynamicsService.checkTitle(key)
+                        : attack ? CompanyRivalDynamicsService.attackTitle(key) : CompanyRivalDynamicsService.setbackTitle(key),
                 String.format("지금 점유율은 우리 %.1f%%, %s %.1f%%입니다. ", company.getMarketShare(), rival.getName(), rival.getMarketShare())
-                        + (attack ? rival.getName() + "의 경쟁력이 " + remainingMoveMonths(company, rival)
-                        + "개월 동안 오릅니다. 어떻게 맞설까요?"
+                        + (attack ? CompanyRivalPolicy.josa(rival.getName(), "이", "가") + " " + remainingMoveMonths(company, rival)
+                        + "개월 동안 " + CompanyRivalPolicy.attack(key).style() + " 밀어붙입니다. 어떻게 맞설까요?"
                         : CompanyRivalPolicy.josa(rival.getName(), "이", "가") + " 수습하는 동안 이용자가 흔들립니다. 이 틈을 어떻게 쓸까요?"),
                 remaining + "개월 내 결정 · 넘기면 대응하지 않은 것으로 봅니다",
                 remaining,
@@ -131,17 +133,18 @@ public class CompanyRivalCardService {
                             0, null, 0, null, 0, -2, null, null, "밀린 정비를 끝냈습니다."));
         }
         var contest = CompanyRivalPolicy.contest(company, rival);
-        double score = contest.counterScore();
+        double score = contest.counterScore(rival.boostAt(company.getMarketMonthsProcessed() + 1));
         String compare = String.format("%s에서 우리 %.0f점, %s %.0f점입니다. ", contest.field(), contest.ours(), name, contest.theirs());
         int left = remainingMoveMonths(company, rival);
+        int counterMonths = Math.max(4, left);
         return List.of(
                 new Option("MATCH", "맞불", "같은 규모로 혜택을 내걸어 공세를 막습니다.",
                         cost(base, 0.10), 0.0, left, "맞불에 막힌 공세", 0, 0,
                         name + " 공세 효과 사라짐", "good", name + "의 공세가 힘을 잃었습니다."),
                 new Option("COUNTER", contest.field() + " 역공", compare + (contest.ahead() ? "앞서 있어 오히려 밀어붙일 수 있습니다."
                         : contest.behind() ? "밀리고 있어 공세를 조금 줄이는 데 그칩니다." : "비슷해서 공세를 막아 내는 정도입니다."),
-                        cost(base, 0.15), score, 4, score < 0 ? "역공에 밀리는 중" : "공세 이어 가는 중", 0, 3,
-                        contest.ahead() ? name + " 경쟁력 하락 · 4개월" : contest.behind() ? name + " 공세 일부 남음 · 4개월"
+                        cost(base, 0.15), score, counterMonths, score < 0 ? "역공에 밀리는 중" : "공세 이어 가는 중", 0, 3,
+                        contest.ahead() ? name + " 경쟁력 하락 · " + counterMonths + "개월" : contest.behind() ? name + " 공세 일부 남음 · " + counterMonths + "개월"
                                 : name + " 공세 효과 사라짐", contest.behind() ? "danger" : "good",
                         contest.ahead() ? CompanyRivalPolicy.josa(name, "을", "를") + " 되레 밀어붙였습니다." : contest.behind() ? name + "의 공세를 조금 줄였습니다."
                                 : name + "의 공세를 막아 냈습니다."),

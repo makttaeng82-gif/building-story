@@ -25,11 +25,22 @@ class CompanyRivalPolicyTests {
     }
 
     @Test
+    void eachRivalAttacksInItsOwnWayWithSimilarWeight() {
+        assertThat(java.util.List.of("frontier", "popular", "trust")).extracting(key -> CompanyRivalPolicy.attack(key).months())
+                .doesNotHaveDuplicates();
+        for (String key : java.util.List.of("frontier", "popular", "trust")) {
+            var attack = CompanyRivalPolicy.attack(key);
+            assertThat(attack.score() * attack.months()).isBetween(38.0, 44.0);
+            assertThat(attack.asCheck().score()).isLessThan(attack.score());
+        }
+    }
+
+    @Test
     void counterattackDependsOnWhoIsStrongerInTheRivalsField() {
-        assertThat(new CompanyRivalPolicy.Contest("기술", 120, 100).counterScore()).isNegative();
-        assertThat(new CompanyRivalPolicy.Contest("기술", 100, 100).counterScore())
-                .isGreaterThan(new CompanyRivalPolicy.Contest("기술", 120, 100).counterScore());
-        assertThat(new CompanyRivalPolicy.Contest("기술", 80, 100).counterScore())
-                .isPositive().isLessThan(CompanyRivalPolicy.ATTACK_SCORE);
+        assertThat(new CompanyRivalPolicy.Contest("기술", 120, 100).counterScore(10)).isNegative();
+        assertThat(new CompanyRivalPolicy.Contest("기술", 100, 100).counterScore(10))
+                .isGreaterThan(new CompanyRivalPolicy.Contest("기술", 120, 100).counterScore(10));
+        assertThat(new CompanyRivalPolicy.Contest("기술", 80, 100).counterScore(10))
+                .isPositive().isLessThan(10);
     }
 }

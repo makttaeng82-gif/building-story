@@ -276,6 +276,58 @@ class CompanyRivalContestTests {
     }
 
     @Test
+    void growingFastIsCheckedByTheRivalJustAboveUs() {
+        PlayerCompany company = operatingCompany("checked");
+        for (int month = 0; month < 5; month++) settleNextMonth(company);
+        assertThat(competitors.findByCompanyOrderById(company)).noneMatch(rival -> "우리 견제 중".equals(rival.moveLabelAt(6)));
+
+        double before = company.getMarketShare();
+        setShares(company, before, 34.0, 28.0, 10.0);
+        dynamics.processMonth(company, null);
+        assertThat(competitors.findByCompanyOrderById(company)).noneMatch(rival -> "우리 견제 중".equals(rival.moveLabelAt(company.getMarketMonthsProcessed() + 1)));
+
+        setShares(company, before + 3.0, 33.0, 26.0, 9.0);
+        dynamics.processMonth(company, null);
+        CompanyCompetitor popular = competitors.findByCompanyOrderById(company).get(1);
+        int next = company.getMarketMonthsProcessed() + 1;
+        assertThat(popular.moveLabelAt(next)).isEqualTo("우리 견제 중");
+        assertThat(popular.boostAt(next)).isPositive().isLessThan(7.0);
+        competitors.findByCompanyOrderById(company).forEach(CompanyCompetitor::closeCard);
+        popular.offerCard("CHECK", company.getMarketMonthsProcessed(), next);
+        competitors.saveAndFlush(popular);
+        assertThat(cards.activeView(company, MONTHLY_COST).orElseThrow().title()).contains("빠르게 크는 우리를 견제");
+
+        setShares(company, before + 6.0, 32.0, 25.0, 8.0);
+        dynamics.processMonth(company, null);
+        assertThat(competitors.findByCompanyOrderById(company).get(1).getLastReactionQuarter()).isEqualTo((company.getMarketMonthsProcessed() - 2) / 3 + 1);
+    }
+
+    @Test
+    void rivalsPassingEachOtherIsNewsOnce() {
+        PlayerCompany company = operatingCompany("swap");
+        for (int month = 0; month < 3; month++) {
+            setShares(company, 10.0, 36.0, 30.0, 24.0);
+            dynamics.processMonth(company, null);
+        }
+        var record = company.getRivalRecord();
+
+        setShares(company, 10.0, 36.0, 26.0, 28.0);
+        dynamics.processMonth(company, null);
+        assertThat(record.headlineWithin(company.getMarketMonthsProcessed(), 0)).isEqualTo("트러스트랩, 모두AI 제치고 점유율 2위");
+
+        setShares(company, 10.0, 36.0, 28.0, 26.0);
+        dynamics.processMonth(company, null);
+        assertThat(record.headlineWithin(company.getMarketMonthsProcessed(), 0)).doesNotContain("모두AI, 트러스트랩 제치고");
+    }
+
+    private void setShares(PlayerCompany company, double ours, double... rivalShares) {
+        company.updateMarketResult(company.getTotalMarketUsers(), ours, 900_000, 80_000, 20_000, 10_000_000_000L);
+        List<CompanyCompetitor> rivals = competitors.findByCompanyOrderById(company);
+        for (int i = 0; i < rivals.size(); i++) rivals.get(i).changeMarketShare(rivalShares[i]);
+        competitors.saveAllAndFlush(rivals);
+    }
+
+    @Test
     void passingARivalInMarketValueIsNewsOnlyWhenTheOldRankLasted() {
         PlayerCompany company = operatingCompany("value-rank");
         for (int month = 0; month < 3; month++) settleNextMonth(company);

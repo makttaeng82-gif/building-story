@@ -1,7 +1,7 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="bar">
 <details class="cs-bar" th:if="${companySettlementResult != null}" th:with="s=${companySettlementResult}"
          data-company-settlement
-         th:attr="data-key=${s.key},data-first=${s.first},data-period=${s.period},data-tone=${s.tone},data-headline=${s.headline},data-decision-users=${s.decisionUsers},data-users-from=${s.usersFrom},data-users-to=${s.usersTo}">
+         th:attr="data-key=${s.key},data-first=${s.first},data-period=${s.period},data-tone=${s.tone},data-headline=${s.headline},data-decision-users=${s.decisionUsers},data-users-from=${s.usersFrom},data-users-to=${s.usersTo},data-flow=${companySettlementFlowJson},data-record=${companyRecordEventJson}">
 <summary class="cs-sum">
 <span class="cs-kicker">최근 정산</span>
 <b class="cs-period" th:text="${s.period}">정산</b>

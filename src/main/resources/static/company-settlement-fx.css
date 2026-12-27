@@ -1,0 +1,165 @@
+/* 기업 정산일(1번) 및 신기록 순간(3번) 연출 전용 스타일. 선택자를 새 영역 안으로 한정한다. */
+.cs-fx-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 60;
+}
+
+.cs-fx-summary,
+.cr-fx-banner {
+    position: fixed;
+    left: 50%;
+    top: 136px;
+    transform: translate(-50%, 10px);
+    opacity: 0;
+    z-index: 61;
+    width: min(440px, calc(100vw - 24px));
+    padding: 16px 20px;
+    border-radius: 10px;
+    border: 1px solid var(--company-line, #2a354a);
+    background: var(--company-surface, #101828);
+    color: var(--company-text, #f4ecdc);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
+    display: grid;
+    gap: 5px;
+    text-align: center;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity 240ms ease, transform 240ms ease;
+    word-break: keep-all;
+}
+
+.cs-fx-summary.is-visible,
+.cr-fx-banner.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.cs-fx-summary.is-good {
+    border-color: var(--company-green, #7fd1a5);
+}
+
+.cs-fx-summary.is-down {
+    border-color: var(--company-orange, #f39a5b);
+}
+
+.cs-fx-summary .cs-fx-kicker {
+    color: var(--company-muted, #aeb4c0);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.cs-fx-summary .cs-fx-amount {
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--company-text, #f4ecdc);
+}
+
+.cs-fx-summary.is-good .cs-fx-amount {
+    color: var(--company-green, #7fd1a5);
+}
+
+.cs-fx-summary.is-down .cs-fx-amount {
+    color: var(--company-orange, #f39a5b);
+}
+
+.cs-fx-summary .cs-fx-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.cs-fx-summary .cs-fx-breakdown span.is-in {
+    color: var(--company-green, #7fd1a5);
+}
+
+.cs-fx-summary .cs-fx-breakdown span.is-out {
+    color: var(--company-orange, #f39a5b);
+}
+
+.cs-fx-summary .cs-fx-breakdown span.is-unpaid {
+    color: var(--company-red, #ff8a80);
+}
+
+.cs-fx-summary .cs-fx-hint {
+    color: var(--company-faint, #8b93a3);
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+/* 3번: 신기록 순간 금빛 배너 */
+.cr-fx-banner {
+    border-color: var(--shell-gold, #e2b766);
+    background: linear-gradient(180deg, var(--company-surface-2, #162033) 0%, var(--company-surface, #101828) 100%);
+}
+
+.cr-fx-banner .cr-fx-kicker {
+    color: var(--shell-gold, #e2b766);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.cr-fx-banner .cr-fx-title {
+    color: var(--company-text, #f4ecdc);
+    font-size: 18px;
+    font-weight: 750;
+}
+
+.cr-fx-banner .cr-fx-value {
+    color: var(--shell-gold, #e2b766);
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.cr-fx-banner .cr-fx-sub {
+    margin: 2px 0 0;
+    color: var(--company-muted, #aeb4c0);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.view-company .company-band-metrics dd.cr-fx-target-glow {
+    color: var(--shell-gold, #e2b766);
+    text-shadow: 0 0 14px color-mix(in srgb, var(--shell-gold, #e2b766) 55%, transparent);
+    transition: color 240ms ease, text-shadow 240ms ease;
+}
+
+html[data-company-theme="light"] .cs-fx-summary,
+html[data-company-theme="light"] .cr-fx-banner {
+    background: var(--company-surface, #fffdf9);
+    color: var(--company-text, #1b2130);
+    box-shadow: 0 12px 28px rgba(27, 33, 48, 0.14);
+}
+
+html[data-company-theme="light"] .cr-fx-banner {
+    background: linear-gradient(180deg, #fffaf0 0%, #fffdf9 100%);
+}
+
+@media (max-width: 760px) {
+    .cs-fx-summary,
+    .cr-fx-banner {
+        top: 108px;
+        padding: 14px 16px;
+    }
+    .cs-fx-summary .cs-fx-amount,
+    .cr-fx-banner .cr-fx-value {
+        font-size: 23px;
+    }
+    .cr-fx-banner .cr-fx-title {
+        font-size: 16px;
+    }
+}

@@ -21,6 +21,7 @@ import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
 import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v16";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=3";
+import { setupDelegationReport } from "./company-delegation-fx.js";
 import { setupCompanyPromotion } from "./company-promotion.js?v=5";
 import { setupCompanyTabs, showCompanyTab } from "./company-tabs.js?v=1";
 import { setupCompanyOwnership } from "./company-ownership.js?v=1";
@@ -8977,7 +8978,8 @@ if (document.querySelector("[data-company-award-scene]")) {
         syncGamePauseState();
     });
 }
-setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound });
+setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound: playCashGainSound, playSfx });
+setupDelegationReport({ hasBlockingOverlay, playSfx });
 setupJobWork({ syncGamePauseState, playSfx, isBlocked: hasPausingOverlay });
 
 if (detached) {

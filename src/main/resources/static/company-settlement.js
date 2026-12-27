@@ -1,4 +1,12 @@
 import { showCompanyTab } from "./company-tabs.js?v=1";
+import { waitForUnblocked } from "./effect-gate.js?v=1";
+import { isFrontPage } from "./front-page.js?v=1";
+import {
+    parseJsonData,
+    playCompanyRecordMoment,
+    playCompanySettlementDay,
+    waitForFrontScreen
+} from "./company-settlement-fx.js";
 
 const FX_PREF_KEY = "buildingStory.pref.settlementFx";
 
@@ -88,7 +96,7 @@ export function handleCompanySettlementTickNotice(notice) {
 function animatePaidUsers(from, to, playGainSound) {
     const target = document.querySelector("[data-cg-paid-users]");
     if (!target || !Number.isFinite(from) || !Number.isFinite(to) || to <= from) {
-        return;
+        return Promise.resolve();
     }
     const finalText = target.textContent;
     if (typeof playGainSound === "function") {
@@ -96,18 +104,21 @@ function animatePaidUsers(from, to, playGainSound) {
     }
     const duration = 900;
     const start = performance.now();
-    const step = (now) => {
-        const t = Math.min(1, (now - start) / duration);
-        const eased = 1 - Math.pow(1 - t, 3);
-        const current = Math.round(from + (to - from) * eased);
-        if (t < 1) {
-            target.textContent = `${current.toLocaleString("ko-KR")}명`;
-            window.requestAnimationFrame(step);
-        } else {
-            target.textContent = finalText;
-        }
-    };
-    window.requestAnimationFrame(step);
+    return new Promise((resolve) => {
+        const step = (now) => {
+            const t = Math.min(1, (now - start) / duration);
+            const eased = 1 - Math.pow(1 - t, 3);
+            const current = Math.round(from + (to - from) * eased);
+            if (t < 1) {
+                target.textContent = `${current.toLocaleString("ko-KR")}명`;
+                window.requestAnimationFrame(step);
+            } else {
+                target.textContent = finalText;
+                resolve();
+            }
+        };
+        window.requestAnimationFrame(step);
+    });
 }
 
 function openFirstSettlementDialog(bar, { syncGamePauseState, onDismiss }) {
@@ -170,7 +181,7 @@ function openFirstSettlementDialog(bar, { syncGamePauseState, onDismiss }) {
     closeBtn.focus();
 }
 
-export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound } = {}) {
+export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState, playGainSound, playSfx } = {}) {
     syncCompanyNavDot();
     const bar = document.querySelector("[data-company-settlement]");
     if (!bar) {
@@ -181,6 +192,8 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
     const decisionUsers = Number(bar.dataset.decisionUsers || 0);
     const usersFrom = Number(bar.dataset.usersFrom || 0);
     const usersTo = Number(bar.dataset.usersTo || 0);
+    const flow = parseJsonData(bar.dataset.flow || "");
+    const record = parseJsonData(bar.dataset.record || "");
     const newBadges = [bar.querySelector("[data-cs-new]"), document.querySelector("[data-cs-tab-new]")].filter(Boolean);
 
     const isNew = key !== "" && readLocal(seenKeyName()) !== key;
@@ -215,24 +228,54 @@ export function setupCompanySettlement({ hasBlockingOverlay, syncGamePauseState,
         }
     });
 
-    const fxOn = isSettlementFxEnabled();
-    if (fxOn && isFirst && isNew && readLocal(firstShownKeyName()) !== key) {
-        const blocked = typeof hasBlockingOverlay === "function" && hasBlockingOverlay();
-        if (!blocked) {
-            openFirstSettlementDialog(bar, {
-                syncGamePauseState,
-                onDismiss: () => {
-                    writeLocal(firstShownKeyName(), key);
-                    markSeen();
-                }
-            });
-        }
+    if (!isSettlementFxEnabled()) {
+        return;
     }
 
-    // 다른 창에 가려지면 재생하지 않고 다음에 화면을 열 때 보여준다.
-    const covered = typeof hasBlockingOverlay === "function" && hasBlockingOverlay();
-    if (fxOn && !covered && decisionUsers > 0 && isNew && readLocal(fxPlayedKeyName()) !== key && !prefersReducedMotion()) {
-        writeLocal(fxPlayedKeyName(), key);
-        animatePaidUsers(usersFrom, usersTo, playGainSound);
-    }
+    const isAborted = () => !bar.isConnected || !isFrontPage();
+    const isBlocked = () => typeof hasBlockingOverlay === "function" && hasBlockingOverlay();
+
+    (async () => {
+        await waitForFrontScreen();
+        if (isAborted()) return;
+
+        // 1) 첫 정산 안내 창이 필요하면 다른 차단 창이 닫힌 뒤 열고, 사용자가 닫을 때까지 기다린다.
+        if (isFirst && isNew && readLocal(firstShownKeyName()) !== key) {
+            const ok = await waitForUnblocked({ isBlocked, isAborted });
+            if (!ok || isAborted()) return;
+            await new Promise((resolve) => {
+                openFirstSettlementDialog(bar, {
+                    syncGamePauseState,
+                    onDismiss: () => {
+                        writeLocal(firstShownKeyName(), key);
+                        markSeen();
+                        resolve();
+                    }
+                });
+            });
+            if (isAborted()) return;
+        }
+
+        // 2) 다른 창이나 장면(시상식·승급·상장·분기 보고·패치노트 등)이 닫힌 뒤 연출을 순서대로 재생한다.
+        const ready = await waitForUnblocked({ isBlocked, isAborted });
+        if (!ready || isAborted()) return;
+
+        // 2-1) 기업 정산일 연출
+        if (flow) {
+            await playCompanySettlementDay(flow, { playerKey: playerId(), playSfx, isAborted });
+            if (isAborted()) return;
+        }
+
+        // 2-2) 기존 유료 이용자 숫자 상승 (정산일 연출과 겹치지 않게 이어서)
+        if (decisionUsers > 0 && isNew && readLocal(fxPlayedKeyName()) !== key && !prefersReducedMotion()) {
+            writeLocal(fxPlayedKeyName(), key);
+            await animatePaidUsers(usersFrom, usersTo, playGainSound);
+            if (isAborted()) return;
+        }
+
+        // 2-3) 신기록 순간 연출 (정산일 연출이 끝난 뒤 이어서)
+        if (record) {
+            await playCompanyRecordMoment(record, { playerKey: playerId(), playSfx, isAborted });
+        }
+    })();
 }

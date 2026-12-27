@@ -1678,8 +1678,10 @@ public class CompanyDepartmentActionService {
                 }
                 logs.add(deptName + " [비서"
                         + (discountPct > 0 ? "·신뢰할인 " + discountPct + "%" : "") + "]: " + res.message());
-                result.ran(type, chosen.title(), res.message().substring(res.message().indexOf(" 완료 · ") + " 완료 · ".length())
-                        + " · 쓴 돈 " + moneyText.format(paid) + (rebate > 0 ? " (" + discountPct + "% 할인)" : ""));
+                String marker = " 완료 · ";
+                int markerIdx = res.message().indexOf(marker);
+                String deltaText = markerIdx >= 0 ? res.message().substring(markerIdx + marker.length()) : res.message();
+                result.ran(type, chosen.title(), deltaText, paid, discountPct);
             } else {
                 logs.add(deptName + " [보류]: " + res.message());
                 result.held(type, CompanyDelegationResult.Outcome.BLOCKED);

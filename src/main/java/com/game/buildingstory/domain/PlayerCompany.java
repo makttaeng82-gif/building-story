@@ -133,6 +133,12 @@ public class PlayerCompany {
     private Integer launchedElapsedDay;
     private Integer listedElapsedDay;
     private Integer headquartersMovedElapsedDay;
+    /** 신기록 순간(월매출 최고 기록, 유료 이용자 100만·1,000만 돌파). 기존 세이브는 null 허용. */
+    private Long celebratedPeakRevenue;
+    private Integer celebratedPeakRevenueMonth;
+    private Integer celebratedUserTier;
+    @Column(length = 120)
+    private String latestRecordEvent;
 
     protected PlayerCompany() {
     }
@@ -342,6 +348,24 @@ public class PlayerCompany {
     public Integer getHeadquartersMovedElapsedDay() { return headquartersMovedElapsedDay; }
 
     public void recordHeadquartersMove(int day) { headquartersMovedElapsedDay = day; }
+
+    public Long getCelebratedPeakRevenue() { return celebratedPeakRevenue; }
+    public Integer getCelebratedPeakRevenueMonth() { return celebratedPeakRevenueMonth; }
+    public Integer getCelebratedUserTier() { return celebratedUserTier; }
+    public String getLatestRecordEvent() { return latestRecordEvent; }
+
+    public void updateCelebratedPeakRevenue(long revenue, int monthIndex) {
+        this.celebratedPeakRevenue = Math.max(0L, revenue);
+        this.celebratedPeakRevenueMonth = monthIndex;
+    }
+
+    public void updateCelebratedUserTier(int tier) {
+        this.celebratedUserTier = Math.max(0, tier);
+    }
+
+    public void updateLatestRecordEvent(String encoded) {
+        this.latestRecordEvent = encoded;
+    }
 
     public void recordOpening(String site, int level) {
         String opening = site + ":" + level;

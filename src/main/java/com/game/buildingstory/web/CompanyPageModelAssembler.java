@@ -441,6 +441,11 @@ public class CompanyPageModelAssembler {
                     guidance.primary() == null ? companyNextStepService.nextStep(company) : null);
             var settlementResult = CompanySettlementResultView.from(company, recentSettlements, departments, moneyText);
             model.addAttribute("companySettlementResult", settlementResult);
+            var latestForFlow = recentSettlements.isEmpty() ? null : recentSettlements.getFirst();
+            var settlementFlow = CompanySettlementFlowView.from(latestForFlow, moneyText);
+            model.addAttribute("companySettlementFlowJson", settlementFlow == null ? "" : settlementFlow.toJson());
+            var recordEvent = com.game.buildingstory.service.CompanyRecordService.viewFor(company, latestForFlow, moneyText);
+            model.addAttribute("companyRecordEventJson", recordEvent == null ? "" : recordEvent.toJson());
             model.addAttribute("companyOpening", CompanyOpeningView.of(company));
             model.addAttribute("companyPromotion", company.getUnseenPromotionStage() == null ? null
                     : CompanyPromotionView.of(company.getUnseenPromotionStage(),
@@ -2415,7 +2420,7 @@ public class CompanyPageModelAssembler {
                     CompanyDepartmentActionService.autonomousActionKeys(company, type, hasHighRiskCore).stream()
                             .map(titles::get).filter(java.util.Objects::nonNull).toList()));
         }
-        return CompanyDelegationView.of(rows, last, unpaid, cashReady, cashText, spendableText);
+        return CompanyDelegationView.of(rows, last, company.getMarketMonthsProcessed(), unpaid, cashReady, cashText, spendableText, moneyText);
     }
 
     private CompanyExecutiveOfficeView executiveOffice(

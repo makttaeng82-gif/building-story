@@ -57,6 +57,7 @@ public class CompanySettlementService {
     private final CompanyDepartmentActionService companyDepartmentActionService;
     private final CompanyHeadquartersService companyHeadquartersService;
     private final CompanySettlementReportService reportService;
+    private final CompanyRecordService companyRecordService;
     private final MoneyText moneyText;
 
     public CompanySettlementService(
@@ -88,6 +89,7 @@ public class CompanySettlementService {
             CompanyDepartmentActionService companyDepartmentActionService,
             CompanyHeadquartersService companyHeadquartersService,
             CompanySettlementReportService reportService,
+            CompanyRecordService companyRecordService,
             MoneyText moneyText
     ) {
         this.playerRepository = playerRepository;
@@ -118,6 +120,7 @@ public class CompanySettlementService {
         this.companyDepartmentActionService = companyDepartmentActionService;
         this.companyHeadquartersService = companyHeadquartersService;
         this.reportService = reportService;
+        this.companyRecordService = companyRecordService;
         this.moneyText = moneyText;
     }
 
@@ -133,6 +136,12 @@ public class CompanySettlementService {
             return "";
         }
         int preSettlementMarketMonth = company.getMarketMonthsProcessed();
+        long previousPaidUsers = company.getPaidUsers();
+        long previousMaxRevenue = company.getCelebratedPeakRevenue() == null
+                ? monthlyRepository.findByCompanyOrderByPeriodIndexDesc(company).stream()
+                        .mapToLong(CompanyMonthlySettlement::getTotalRevenue)
+                        .max().orElse(0L)
+                : 0L;
 
         var baseline = reportService.begin(company);
         company.applyPendingCloudPlan();
@@ -257,6 +266,7 @@ public class CompanySettlementService {
                 marketEffect.usableCapacity(), marketEffect.decisionUsers());
         draftSettlement.recordChanges(marketEffect.changes());
         CompanyMonthlySettlement settlement = monthlyRepository.save(draftSettlement);
+        companyRecordService.evaluateAfterSettlement(company, settlement, previousPaidUsers, previousMaxRevenue);
         company.recordFirstSettlement();
         var stageBefore = company.getGrowthStage();
         Optional<CompanyQuarterlyReport> quarterlyReport =

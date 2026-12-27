@@ -878,6 +878,10 @@ public class Player {
         stockUnlockNoticeShown = true;
     }
 
+    public int getCompanyUnlockAvailableDay() {
+        return companyUnlockAvailableDay == null ? getElapsedDays() : companyUnlockAvailableDay;
+    }
+
     public void scheduleCompanyUnlock(int availableDay) {
         if (companyUnlockAvailableDay == null) {
             companyUnlockAvailableDay = Math.max(getElapsedDays(), availableDay);

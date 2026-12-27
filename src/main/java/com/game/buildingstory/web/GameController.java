@@ -835,6 +835,7 @@ public class GameController {
     public String cancelStockLimitOrderLinked(
             @PathVariable long orderId,
             @RequestParam(required = false) String stockKey,
+            @RequestParam(required = false) Long oppositeOrderId,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
@@ -843,7 +844,7 @@ public class GameController {
             return "redirect:/login";
         }
         redirectAttributes.addFlashAttribute("notice",
-                stockLimitOrderService.cancelOrder(playerId, orderId, true));
+                stockLimitOrderService.cancelOrder(playerId, orderId, true, oppositeOrderId));
         return stockKey == null || stockKey.isBlank() ? "redirect:/main?view=stocks" : stockRedirect(stockKey);
     }
 

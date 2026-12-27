@@ -7,7 +7,6 @@ import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.repo.GameEventRepository;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
-import com.game.buildingstory.repo.PlayerRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,18 +20,15 @@ public class CompanyAccessService {
     private final OwnedBuildingRepository ownedBuildingRepository;
     private final PlayerCompanyRepository playerCompanyRepository;
     private final GameEventRepository gameEventRepository;
-    private final PlayerRepository playerRepository;
 
     public CompanyAccessService(
             OwnedBuildingRepository ownedBuildingRepository,
             PlayerCompanyRepository playerCompanyRepository,
-            GameEventRepository gameEventRepository,
-            PlayerRepository playerRepository
+            GameEventRepository gameEventRepository
     ) {
         this.ownedBuildingRepository = ownedBuildingRepository;
         this.playerCompanyRepository = playerCompanyRepository;
         this.gameEventRepository = gameEventRepository;
-        this.playerRepository = playerRepository;
     }
 
     public void ensureUnlockSchedule(Player player) {
@@ -43,10 +39,7 @@ public class CompanyAccessService {
                 .filter(this::isFinalSeoulBuilding)
                 .mapToInt(building -> building.getPurchaseDayCountForCalculation(player.getElapsedDays()))
                 .min()
-                .ifPresent(purchaseDay -> {
-                    player.scheduleCompanyUnlock(purchaseDay + PROPOSAL_DELAY_DAYS);
-                    playerRepository.save(player);
-                });
+                .ifPresent(purchaseDay -> player.scheduleCompanyUnlock(purchaseDay + PROPOSAL_DELAY_DAYS));
     }
 
     public boolean activateProposalIfDue(Player player) {

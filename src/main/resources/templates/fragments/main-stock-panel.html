@@ -742,6 +742,7 @@
                             <form th:if="${sell and linked}" method="post"
                                   th:action="@{/stocks/limit-orders/{id}/cancel-linked(id=${order.id})}">
                                 <input type="hidden" name="stockKey" th:value="${stock.key()}">
+                                <input type="hidden" name="oppositeOrderId" th:value="${stockLimitOppositeOrderIds.get(order.id)}">
                                 <button type="submit" class="limit-cancel-btn is-linked"
                                         title="같은 종목의 익절·손절 예약을 함께 취소">연동 취소</button>
                             </form>

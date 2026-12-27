@@ -80,8 +80,16 @@ public class CompanyPhoneService {
             String speakerRole,
             String avatarPath,
             String text,
-            String timeText
-    ) {}
+            String timeText,
+            List<ChatLink> links
+    ) {
+        ChatMessage withLinks(ChatLink... links) {
+            return new ChatMessage(speakerKey, speakerName, speakerRole, avatarPath, text, timeText, List.of(links));
+        }
+    }
+
+    /** 문자에서 말한 곳으로 바로 가는 버튼. 누르면 기업 화면으로 이동만 한다. */
+    public record ChatLink(String label, String navTarget) {}
 
     public record ChatThread(
             String topicTag,
@@ -1802,7 +1810,7 @@ public class CompanyPhoneService {
     ) {
         String name = names.getOrDefault(secKey, role);
         String avatar = avatars.getOrDefault(secKey, "/images/secretaries/" + secKey + ".png");
-        return new ChatMessage(secKey, name, role, avatar, text, time);
+        return new ChatMessage(secKey, name, role, avatar, text, time, List.of());
     }
 
     /** 비어 있는 서울 4호 가운데 먼저 산 곳은 총괄비서의 사택이다. 합류하기 전에는 비어 있어도 공실이 아니다. */
@@ -2062,6 +2070,7 @@ public class CompanyPhoneService {
                     msg("secretary-3", "영업마케팅", "헉 가입자가 몰리고 있는데 지금 클라우드만 올려도 소용없단 말씀이세요?!", "방금", av, nm),
                     msg("secretary-4", "인사조직", "맞아요! 서비스운영팀 인력을 증원하거나 조직 자동화를 승급해야 처리한도가 바로 열립니다!", "방금", av, nm),
                     msg("secretary-6", "총괄", "대표님, '서비스운영팀' 증원이나 '연산 인프라' 대안 비교표부터 확인 부탁드려요 🙏", "방금", av, nm)
+                            .withLinks(new ChatLink("운영팀 증원", "operations:workforce"), new ChatLink("대안 비교표", "compute:compare"))
             )));
         } else if (CompanyGuidance.capacityTight(ctx.cloudUtilizationPercent())) {
             pool.add(new ChatThread("🚨 클라우드 포화 긴급", List.of(
@@ -2071,6 +2080,7 @@ public class CompanyPhoneService {
                             ? "클라우드만 올리면 운영팀에서 다시 막혀요. 운영팀 채용 예산도 같이 보셔야 합니다!"
                             : "상위 클라우드나 자체망 증설을 검토해 주세요. 월 비용이 늘어나는 점은 함께 봐 주셔야 해요!", "방금", av, nm),
                     msg("secretary-6", "총괄", "대표님, 지금 '연산 인프라' 확인 한 번만 부탁드려요! 놓치면 유료 이용자 빠져나가요 🙏", "방금", av, nm)
+                            .withLinks(new ChatLink("클라우드 보기", "compute:cloud"), new ChatLink("대안 비교표", "compute:compare"))
             )));
         }
         if (hqSnap != null && hqSnap.upgrading()) {
@@ -2100,6 +2110,7 @@ public class CompanyPhoneService {
                     msg("secretary-1", "서비스운영", "저희 관제실도 배포할 때마다 심장이 쫄깃합니다 😭 이번 달엔 리팩토링 한 번 가시죠!", "10:13", av, nm),
                     msg("secretary-3", "영업마케팅", "아 신기능 조금만 더 내고 정리하면 안 될까요? 고객사들이 눈 빠지게 기다리는데…", "10:14", av, nm),
                     msg("secretary-6", "총괄", "두 분 또 시작이시네요 ㅎㅎ 대표님께서 판단해 주실 거예요!", "10:15", av, nm)
+                            .withLinks(new ChatLink("기술부채 정리 업무", "development:work:tech-debt"))
             )));
         }
         boolean noActiveIncident = incidentService == null || incidentService.activeIncident(c).isEmpty();
@@ -2114,7 +2125,8 @@ public class CompanyPhoneService {
         if (ctx.agmSchedule() != null && ctx.agmSchedule().daysUntilOpen() <= 45 && !ctx.agmSchedule().heldThisYear()) {
             pool.add(new ChatThread("🏛️ 정기 주주총회 준비", List.of(
                     msg("secretary-5", "전략재무", "대표님, 제" + ctx.agmSchedule().fiscalYear() + "기 정기 주주총회가 코앞입니다! 기관투자자 질문 리스트 정리했어요.", "14:20", av, nm),
-                    msg("secretary-6", "총괄", "대표이사 사전 안건 상정해 두셨나요? 올해 회사 운영 기조를 정하는 중요한 자리예요.", "14:21", av, nm),
+                    msg("secretary-6", "총괄", "대표이사 사전 안건 상정해 두셨나요? 올해 회사 운영 기조를 정하는 중요한 자리예요.", "14:21", av, nm)
+                            .withLinks(new ChatLink("주주총회 준비", "finance:agm")),
                     msg("secretary-3", "영업마케팅", "주주님들 앞에서 우리 " + svc + " 성장세 시원하게 브리핑하시죠! 🔥", "14:22", av, nm)
             )));
         }

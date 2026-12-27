@@ -158,7 +158,7 @@ class CompanyPolishEnhancementsTests {
     }
 
     @Test
-    void trackB1_listedBuybackAndBlockDealPreserveShareConservationAndMinOwnership() {
+    void trackB1_listedBuybackAndBlockDealPreserveShareConservationAndMinOwnership() throws Exception {
         Player player = createOperationalCompanyPlayer("listed_action_user");
         new TransactionTemplate(transactionManager).execute(status -> {
             Player p = playerRepository.findById(player.getId()).orElseThrow();
@@ -176,6 +176,11 @@ class CompanyPolishEnhancementsTests {
             return null;
         });
 
+        String page = mockMvc.perform(get("/main").param("view", "company").session(sessionFor(player)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("data-company-ownership", "80.0% → 81.6%", "80.0% → 84.2%",
+                "data-company-nav-target=\"executive-office:ownership\"");
+
         long cashBefore = playerCompanyRepository.findByPlayer(player).orElseThrow().getCorporateCash();
         String buybackMsg = companyIpoService.buybackShares(player.getId(), 2);
         assertThat(buybackMsg).contains("자사주");
@@ -186,6 +191,13 @@ class CompanyPolishEnhancementsTests {
         assertThat(afterBuyback.getIssuedShares()).isEqualTo(listedAfterBuyback.getIssuedShares());
         assertThat(listedAfterBuyback.hasConservedShares(0L)).isTrue();
         assertThat(afterBuyback.getPlayerOwnershipPercent()).isGreaterThan(80.0);
+        assertThat(String.format("%.1f", afterBuyback.getPlayerOwnershipPercent())).isEqualTo("81.6");
+
+        CompanyFinanceService.OwnershipView own = companyFinanceService.ownershipView(afterBuyback);
+        long bought = 10_000_000_000L / own.pricePerShare();
+        assertThat(companySettlementService.contributeAndResume(player.getId(), 10_000_000_000L)).contains("내 지분");
+        assertThat(playerCompanyRepository.findByPlayer(player).orElseThrow().getPlayerOwnershipPercent())
+                .isEqualTo((own.playerShares() + bought) * 100.0 / (own.issuedShares() + bought));
 
         long personalCashBefore = playerRepository.findById(player.getId()).orElseThrow().getCash();
         String blockMsg = companyIpoService.sellBlockDeal(player.getId(), 5);

@@ -350,6 +350,8 @@ public class CompanyPageModelAssembler {
         model.addAttribute("companyQuarterlyReportCount", quarterlyReportCount);
         model.addAttribute("companyFinance",
                 financeView);
+        model.addAttribute("companyOwnership",
+                operational ? companyFinanceService.ownershipView(company) : null);
         model.addAttribute("companyIpo",
                 operational ? ipoView(company, ipoOverview) : null);
         model.addAttribute("companyListedActions",

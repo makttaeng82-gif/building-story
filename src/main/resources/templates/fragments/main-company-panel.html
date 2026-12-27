@@ -469,25 +469,7 @@
                 <div class="company-exec-tab-group" data-company-detail-section="자금·손익"
                      th:if="${companyCashFlowSummary != null}"
                      th:with="cf=${companyCashFlowSummary}">
-                    <section class="company-cashflow-summary">
-                        <header>
-                            <div><strong>개인 유상증자 (추가 출자)</strong></div>
-                            <small th:text="'개인 현금 ' + ${@moneyText.format(player.cash)}">개인 현금</small>
-                        </header>
-                        <p class="company-control-note"
-                           th:text="${playerCompany.operationsSuspended}
-                                ? '운영중단 해제 필요 부족액: ' + ${@moneyText.format(companyResumeShortfall)} + ' · 개인 자금을 법인에 출자해 신주를 발행하고 운영을 재개합니다.'
-                                : '개인 자금을 법인에 추가 출자하면 최신 주당 기업가치 기준으로 플레이어 신주가 발행됩니다.'">
-                            개인 유상증자 안내
-                        </p>
-                        <form method="post" action="/companies/funding" class="company-funding-form">
-                            <input type="number" name="amount" min="1" step="1"
-                                   th:value="${playerCompany.operationsSuspended ? companyResumePrefill : 10000000000L}"
-                                   aria-label="개인 유상증자 금액" required>
-                            <button class="company-foundation-submit" type="submit"
-                                    th:text="${playerCompany.operationsSuspended} ? '유상증자 및 재가동' : '개인 유상증자'">개인 유상증자</button>
-                        </form>
-                    </section>
+                    <section th:replace="~{fragments/company-ownership :: ownership}"></section>
                     <section class="company-cashflow-summary">
                         <header>
                             <div><span>PROFIT &amp; LOSS OVERVIEW</span><strong>월간 매출 · 영업이익 · 비용 구조</strong></div>
@@ -1060,6 +1042,8 @@
                                 <div><dt>채권 잔여 한도</dt><dd th:text="${@moneyText.format(companyFinance.remainingBondCapacity)}">0원</dd></div>
                                 <div><dt>기업 신용등급</dt><dd th:text="${companyFinance.creditRating + ' (' + companyFinance.baseAnnualRateText + ')'}">A (연 6.6%)</dd></div>
                             </dl>
+                            <button type="button" class="company-inline-nav-btn" th:unless="${companyOwnership.whole()}"
+                                    data-company-nav-target="executive-office:ownership">내 지분 늘리기 →</button>
 
                             <p class="company-control-note" th:text="${'신용 평가: ' + companyFinance.creditSummary + ' · 단기(12개월) -0.6%p / 장기(36개월) +0.6%p'}">
                                 신용 평가 안내
@@ -1247,17 +1231,6 @@
                                 </dl>
                                 <a class="company-ipo-stock-link" href="/main?view=stocks&amp;stockKey=player-company">주식시장에서 내 기업 보기</a>
                                 <div class="company-organization-actions" th:if="${companyListedActions != null}">
-                                    <form method="post" action="/companies/ipo/buyback"
-                                          data-company-period="즉시 체결"
-                                          data-company-monthly-cost="월 추가 비용 없음"
-                                          data-company-departments="전략재무팀"
-                                          th:attr="data-company-cost=${'법인현금 유출 -' + @moneyText.format(companyListedActions.buyback2Cost)},
-                                              data-company-risk=${'현재가 ' + #numbers.formatInteger(companyListedActions.currentPrice, 1, 'COMMA') + '원 기준 시장 유통주 ' + #numbers.formatInteger(companyListedActions.buyback2Shares, 1, 'COMMA') + '주를 소각해 창업자 지분이 ' + #numbers.formatDecimal(companyListedActions.buyback2AfterOwnership, 1, 1) + '%로 상승합니다.'},
-                                              data-company-confirm=${'자사주 2%(' + #numbers.formatInteger(companyListedActions.buyback2Shares, 1, 'COMMA') + '주)를 매입·소각합니다.'}">
-                                        <input type="hidden" name="percent" value="2">
-                                        <button type="submit" th:disabled="${!companyListedActions.buyback2Available}"
-                                                th:text="'자사주 매입·소각 2% (' + ${@moneyText.format(companyListedActions.buyback2Cost)} + ')'">자사주 매입</button>
-                                    </form>
                                     <form method="post" action="/companies/ipo/block-deal"
                                           data-company-period="즉시 체결 (5% 블록딜 할인)"
                                           data-company-monthly-cost="월 추가 비용 없음"

@@ -116,16 +116,34 @@ public class CompanyIpoService {
 
     public record ListedCapitalActionSnapshot(
             long currentPrice,
-            long buyback2Shares,
-            long buyback2Cost,
-            double buyback2AfterOwnership,
-            boolean buyback2Available,
+            List<BuybackOption> buybacks,
             long blockDeal5Shares,
             long blockDeal5Price,
             long blockDeal5Proceeds,
             double blockDeal5AfterOwnership,
             boolean blockDeal5Available
     ) {
+    }
+
+    public record BuybackOption(
+            int percent, long shares, long cost, double afterOwnership, String governanceImpact, boolean available, String reason
+    ) {
+    }
+
+    /** 시장에서 거래되는 주식보다 많이 사들일 수는 없다. */
+    private static long buybackQuantity(PlayerCompany company, long marketShares, int percent) {
+        return Math.min(company.getIssuedShares() * percent / 100L, marketShares);
+    }
+
+    private static BuybackOption buybackOption(PlayerCompany company, long marketShares, long price, int percent) {
+        long shares = buybackQuantity(company, marketShares, percent);
+        long cost = Math.multiplyExact(shares, price);
+        double afterOwnership = company.getPlayerShares() * 100.0 / Math.max(1L, company.getIssuedShares() - shares);
+        String reason = company.isOperationsSuspended() ? "운영 재개 뒤 가능"
+                : shares <= 0 ? "시장에 남은 주식 없음"
+                : company.getCorporateCash() < cost ? "법인 현금 부족" : "";
+        return new BuybackOption(percent, shares, cost, afterOwnership,
+                CompanyFinanceService.governanceImpactText(afterOwnership), reason.isEmpty(), reason);
     }
 
     @Transactional(readOnly = true)
@@ -137,11 +155,6 @@ public class CompanyIpoService {
         long currentPrice = currentListedPrice(company.getPlayer(), listing);
         ListedCompany listed = listedCompanyRepository.findByPlayerAndStockKey(company.getPlayer(), listing.getStockKey()).orElse(null);
         long marketShares = listed == null ? Math.max(0L, company.getIssuedShares() - company.getPlayerShares()) : listed.getMarketParticipantShares();
-        long buybackShares = Math.min(company.getIssuedShares() * 2L / 100L, marketShares);
-        long buybackCost = buybackShares > 0 ? Math.multiplyExact(buybackShares, currentPrice) : 0L;
-        long issuedAfterBuyback = Math.max(1L, company.getIssuedShares() - buybackShares);
-        double buybackAfterOwnership = company.getPlayerShares() * 100.0 / issuedAfterBuyback;
-        boolean buybackAvailable = !company.isOperationsSuspended() && buybackShares > 0 && company.getCorporateCash() >= buybackCost;
 
         long blockShares = company.getIssuedShares() * 5L / 100L;
         long dealPrice = Math.max(1_000L, currentPrice * 95L / 100L);
@@ -156,10 +169,8 @@ public class CompanyIpoService {
 
         return new ListedCapitalActionSnapshot(
                 currentPrice,
-                buybackShares,
-                buybackCost,
-                buybackAfterOwnership,
-                buybackAvailable,
+                List.of(buybackOption(company, marketShares, currentPrice, 2),
+                        buybackOption(company, marketShares, currentPrice, 5)),
                 blockShares,
                 dealPrice,
                 blockProceeds,
@@ -186,7 +197,7 @@ public class CompanyIpoService {
         if (listed == null) {
             return "상장 주식 정보를 찾을 수 없습니다.";
         }
-        long shares = Math.min(company.getIssuedShares() * percent / 100L, listed.getMarketParticipantShares());
+        long shares = buybackQuantity(company, listed.getMarketParticipantShares(), percent);
         if (shares <= 0) {
             return "매입 가능한 시장 유통 주식이 없습니다.";
         }

@@ -370,7 +370,7 @@ public class CompanySettlementService {
                 amount
         );
         if (!wasSuspended) {
-            return "개인 유상증자 완료 · 신주 " + issuedPlayerShares + "주";
+            return String.format("개인 유상증자 완료 · 신주 %,d주 · 내 지분 %.1f%%", issuedPlayerShares, company.getPlayerOwnershipPercent());
         }
         long unpaidOperating = company.getUnpaidOperatingAmount();
         long unpaidBondInterest = company.getUnpaidBondInterestAmount();

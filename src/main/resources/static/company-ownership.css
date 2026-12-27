@@ -1,0 +1,60 @@
+.company-ownership > header small b { color: var(--company-text); }
+.company-ownership > header small span { letter-spacing: 0; white-space: nowrap; }
+.company-ownership .company-funding-form { margin: 0; padding: 0; }
+
+.company-own-way {
+    display: grid;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--company-line);
+}
+
+.company-own-way h4 {
+    margin: 0;
+    color: var(--company-text);
+    font-size: 14px;
+}
+
+.company-own-way h4 small {
+    display: block;
+    margin-top: 2px;
+    color: var(--company-muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.company-own-way .company-control-note { margin: 0; }
+
+.company-own-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    margin: 0;
+    color: var(--company-muted);
+    font-size: 12px;
+}
+
+.company-own-result b { color: var(--company-green); font-size: 16px; }
+.company-own-result em { flex-basis: 100%; color: var(--company-orange); font-style: normal; }
+.company-own-result.is-short { color: var(--company-red); }
+
+.company-own-buyback {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.company-own-buyback button {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--company-blue);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--company-blue);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.company-own-buyback button:disabled { border-color: var(--company-line); color: var(--company-muted); }

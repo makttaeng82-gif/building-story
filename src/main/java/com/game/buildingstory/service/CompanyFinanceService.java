@@ -680,11 +680,7 @@ public class CompanyFinanceService {
     /** 개인 추가 자금은 최신 주당 기업가치로 플레이어 신주를 발행하는 유상증자로 처리한다. */
     @Transactional
     public long applyPlayerContribution(PlayerCompany company, long amount) {
-        long referenceValue = valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company)
-                .map(CompanyValuationSnapshot::getEnterpriseValue)
-                .orElse(Math.max(company.getPaidInCapital(), company.getCorporateCash()));
-        long pricePerShare = Math.max(1, referenceValue / Math.max(1, company.getIssuedShares()));
-        long newShares = amount / pricePerShare;
+        long newShares = amount / contributionPricePerShare(company);
         if (newShares <= 0) {
             return 0;
         }
@@ -693,6 +689,31 @@ public class CompanyFinanceService {
                         company.getPlayer(), CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY)
                 .ifPresent(listedCompany -> listedCompany.issueFounderShares(newShares));
         return newShares;
+    }
+
+    private long contributionPricePerShare(PlayerCompany company) {
+        long referenceValue = valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company)
+                .map(CompanyValuationSnapshot::getEnterpriseValue)
+                .orElse(Math.max(company.getPaidInCapital(), company.getCorporateCash()));
+        return Math.max(1, referenceValue / Math.max(1, company.getIssuedShares()));
+    }
+
+    /** 내 지분 늘리기 칸에서 실행 뒤 지분을 미리 계산할 때 쓰는 값. */
+    @Transactional(readOnly = true)
+    public OwnershipView ownershipView(PlayerCompany company) {
+        return new OwnershipView(
+                company.getPlayerOwnershipPercent(), company.getIssuedShares(), company.getPlayerShares(),
+                contributionPricePerShare(company), governanceImpactText(company.getPlayerOwnershipPercent()),
+                governanceImpactText(51) + "|" + governanceImpactText(34) + "|" + governanceImpactText(20) + "|" + governanceImpactText(0));
+    }
+
+    public record OwnershipView(
+            double percent, long issuedShares, long playerShares, long pricePerShare,
+            String governanceImpact, String governanceSteps
+    ) {
+        public boolean whole() {
+            return playerShares >= issuedShares;
+        }
     }
 
     public int governanceWorkSlotPenalty(PlayerCompany company) {
@@ -726,7 +747,7 @@ public class CompanyFinanceService {
         };
     }
 
-    private String governanceImpactText(double ownershipPercent) {
+    static String governanceImpactText(double ownershipPercent) {
         if (ownershipPercent > 50) return "경영 제약 없음";
         if (ownershipPercent >= 33.4) return "이사회 승인 절차로 전사 주요 업무 슬롯 1개 감소";
         if (ownershipPercent >= 20) return "강화된 이사회 통제로 전사 주요 업무 슬롯 2개 감소";

@@ -7,7 +7,7 @@ import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
-import { setupHelpModal } from "./help-modal.js?v=premium-v25";
+import { setupHelpModal } from "./help-modal.js?v=premium-v26";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v7";
 import { rememberFirstCash, setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
 import { showRentDay } from "./rent-day.js?v=4";
@@ -19,10 +19,11 @@ import { isFrontPage } from "./front-page.js?v=1";
 import { captureSurface, isAtBottom, restoreSurface, setupPhoneKeep } from "./phone-keep.js?v=1";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v12";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v13";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=2";
 import { setupCompanyPromotion } from "./company-promotion.js?v=4";
 import { setupCompanyFold } from "./company-fold.js?v=1";
+import { setupCompanyOwnership } from "./company-ownership.js?v=1";
 import { setupJobWork } from "./job-work.js?v=2";
 import { keepFirstProductChoice, setupLaunchScene } from "./company-launch-scene.js?v=1";
 import { PHONE_GROUP_STARTERS, PHONE_GROUP_EXTRA, PHONE_DM_EXCHANGES, PHONE_DM_PERSONAL, PHONE_DM_PRECOMPANY } from "./phone-chat-data.js?v=5";
@@ -3412,6 +3413,15 @@ function setupCompanyDashboard() {
                 focusTarget = targetDetail.querySelector(".company-finance-control");
             } else if (subSection === "cloud") {
                 focusTarget = targetDetail.querySelector("[data-cloud-plan-form]") || targetDetail.querySelector(".company-infrastructure-control");
+            } else if (subSection === "compare") {
+                focusTarget = targetDetail.querySelector(".company-infra-compare");
+                if (focusTarget) focusTarget.open = true;
+                else {
+                    focusTarget = targetDetail.querySelector(".company-infrastructure-control");
+                    gameToasts.push("지금은 비교할 증설 대안이 없어 연산 인프라 현황을 열었습니다", { type: "company-nav" });
+                }
+            } else if (subSection === "ownership") {
+                focusTarget = targetDetail.querySelector(".company-ownership");
             } else if (subSection === "reserve") {
                 focusTarget = targetDetail.querySelector(".company-reserve-capacity") || targetDetail.querySelector(".company-infrastructure-control");
             } else if (subSection === "network") {
@@ -4133,6 +4143,7 @@ if (document.body.classList.contains("view-company")) {
     setupCompanyDashboard();
     setupCompanyPreparation();
     setupCompanyHiring();
+    setupCompanyOwnership();
     setupCompanyCommandConfirmation();
     setupCompanySoftForms();
 
@@ -7469,7 +7480,10 @@ if (document.body.classList.contains("view-company")) {
             name: msgEl.dataset.msgName || "비서",
             role: msgEl.dataset.msgRole || "비서",
             avatar: msgEl.dataset.msgAvatar || "",
-            text: msgEl.dataset.msgText || ""
+            text: msgEl.dataset.msgText || "",
+            actions: [...msgEl.querySelectorAll("[data-company-nav-target]")].map((btn) => ({
+                kind: "companyNav", value: btn.dataset.companyNavTarget, label: btn.textContent
+            }))
         })).filter((m) => m.text)
     });
     const buildGroupExtraThreads = () => {
@@ -7546,7 +7560,7 @@ if (document.body.classList.contains("view-company")) {
         }
 
         const divider = { topic: nextTopic, thread: true };
-        const queued = rawMsgs.map((m) => ({ secKey: m.secKey, role: m.role, text: m.text, name: m.name, avatar: m.avatar, thread: true }));
+        const queued = rawMsgs.map((m) => ({ secKey: m.secKey, role: m.role, text: m.text, name: m.name, avatar: m.avatar, actions: m.actions, thread: true }));
         groupQueue.push(divider, ...queued);
         scheduleReply(() => {
             takeFromGroupQueue(divider);
@@ -7560,7 +7574,7 @@ if (document.body.classList.contains("view-company")) {
             scheduleReply(() => {
                 takeFromGroupQueue(queued[idx]);
                 hideTypingIndicator();
-                appendLiveBubble(false, m.secKey, m.role, m.text, 0, m.name, m.avatar);
+                appendLiveReply(m);
                 if (idx === 0) safeTick();
                 if (idx + 1 < rawMsgs.length) {
                     scheduleReply(() => showTypingIndicator(rawMsgs[idx + 1].name), 360);
@@ -7631,15 +7645,18 @@ if (document.body.classList.contains("view-company")) {
 
     const appendLiveReply = (item) => {
         const liveBubble = appendLiveBubble(false, item.secKey, item.role, item.text, 0, item.name, item.avatar);
-        if (!item.action || !liveBubble?.body) return;
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "phone-dm-action-chip";
-        chip.textContent = item.action.label;
-        chip.dataset.liveAction = JSON.stringify(item.action);
+        const actions = item.actions || (item.action ? [item.action] : []);
+        if (actions.length === 0 || !liveBubble?.body) return;
         const actWrap = document.createElement("div");
         actWrap.className = "phone-dm-actions";
-        actWrap.append(chip);
+        actions.forEach((action) => {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "phone-dm-action-chip";
+            chip.textContent = action.label;
+            chip.dataset.liveAction = JSON.stringify(action);
+            actWrap.append(chip);
+        });
         liveBubble.body.append(actWrap);
     };
     // 화면을 새로 그린 뒤 되살린 말풍선에서도 눌리도록 한곳에서 받는다.

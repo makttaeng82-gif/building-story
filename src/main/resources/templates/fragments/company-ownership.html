@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* 대표실·총괄 > 자금·손익. 지분을 늘리는 두 방법과 실행 뒤 지분을 함께 보여 준다. */-->
+<section th:fragment="ownership" class="company-cashflow-summary company-ownership" data-company-ownership
+         th:with="own=${companyOwnership}"
+         th:attr="data-issued-shares=${own.issuedShares},data-player-shares=${own.playerShares},data-share-price=${own.pricePerShare},data-personal-cash=${player.cash},data-governance-steps=${own.governanceSteps}">
+    <header>
+        <div><strong th:text="${own.whole() ? '개인 유상증자 (추가 출자)' : '내 지분 늘리기'}">내 지분 늘리기</strong></div>
+        <small>지금 <b th:text="${#numbers.formatDecimal(own.percent, 1, 1) + '%'}">67.5%</b><span th:text="${own.governanceImpact}">경영 제약 없음</span></small>
+    </header>
+    <p class="company-control-note" th:if="${playerCompany.operationsSuspended}"
+       th:text="'운영중단 해제 필요 부족액: ' + ${@moneyText.format(companyResumeShortfall)} + ' · 개인 자금을 법인에 출자해 신주를 발행하고 운영을 재개합니다.'">운영중단 안내</p>
+    <p class="company-control-note" th:unless="${playerCompany.operationsSuspended}"
+       th:text="${own.whole() ? '개인 현금을 회사에 넣습니다. 빌려주는 돈이 아니라서 다시 꺼낼 수 없습니다.' : '투자받은 돈은 빚이 아니라서 갚아도 지분이 돌아오지 않습니다. 아래 방법으로 늘립니다.'}">지분 안내</p>
+    <article class="company-own-way">
+        <h4>개인 유상증자 <small>개인 현금으로 새 주식을 받음</small></h4>
+        <form method="post" action="/companies/funding" class="company-funding-form" data-ownership-funding
+              data-company-period="즉시 반영" data-company-monthly-cost="변동 없음" data-company-departments="대표실">
+            <input type="number" name="amount" min="1" step="1"
+                   th:value="${playerCompany.operationsSuspended ? companyResumePrefill : 10000000000L}"
+                   aria-label="개인 유상증자 금액" required>
+            <button class="company-foundation-submit" type="submit"
+                    th:text="${playerCompany.operationsSuspended} ? '유상증자 및 재가동' : '개인 유상증자'">개인 유상증자</button>
+        </form>
+        <p class="company-own-result" data-ownership-preview aria-live="polite"></p>
+    </article>
+    <article class="company-own-way" th:unless="${own.whole()}">
+        <h4>자사주 매입·소각 <small>법인 현금으로 시장 주식을 사서 없앰</small></h4>
+        <p class="company-control-note" th:if="${companyListedActions == null}">회사를 상장한 뒤에 쓸 수 있습니다.</p>
+        <th:block th:if="${companyListedActions != null}">
+            <form method="post" action="/companies/ipo/buyback" class="company-own-buyback"
+                  th:each="buyback : ${companyListedActions.buybacks}"
+                  th:with="after=${#numbers.formatDecimal(own.percent, 1, 1) + '% → ' + #numbers.formatDecimal(buyback.afterOwnership, 1, 1) + '%'}"
+                  data-company-period="즉시 체결" data-company-monthly-cost="변동 없음" data-company-departments="전략재무팀"
+                  th:attr="data-company-cost=${'법인 현금 지출 -' + @moneyText.format(buyback.cost)},
+                      data-company-risk=${'시장 주식 ' + #numbers.formatInteger(buyback.shares, 1, 'COMMA') + '주를 없애 내 지분이 ' + after + '로 늘어납니다. 남는 법인 현금 ' + @moneyText.format(playerCompany.corporateCash - buyback.cost) + '.'},
+                      data-company-confirm=${'자사주 ' + #numbers.formatInteger(buyback.shares, 1, 'COMMA') + '주를 매입·소각합니다.'}">
+                <input type="hidden" name="percent" th:value="${buyback.percent}">
+                <p class="company-own-result"><b th:text="${after}">67.5% → 68.9%</b><span
+                        th:text="${'법인 현금 ' + @moneyText.format(buyback.cost) + (buyback.available ? '' : ' · ' + buyback.reason)}">법인 현금 489억원</span><em
+                        th:if="${buyback.governanceImpact != own.governanceImpact}" th:text="${buyback.governanceImpact}">경영 제약 없음</em></p>
+                <button type="submit" th:disabled="${!buyback.available}" th:text="${buyback.percent + '% 매입·소각'}">2% 매입·소각</button>
+            </form>
+        </th:block>
+    </article>
+</section>
+</body>
+</html>

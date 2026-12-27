@@ -11,6 +11,8 @@ import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.repo.StockLimitOrderRepository;
 import com.game.buildingstory.repo.StockLiquidityStateRepository;
 import com.game.buildingstory.repo.StockTradeHistoryRepository;
+import com.game.buildingstory.service.CompanyActivityService;
+import com.game.buildingstory.service.CompanyMilestoneService;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.StockLimitOrderService;
 import com.game.buildingstory.web.SessionKeys;
@@ -63,6 +65,8 @@ class PlayerMoneyConcurrencyTests {
     @Autowired private StockTradeHistoryRepository tradeHistoryRepository;
     @Autowired private GameService gameService;
     @Autowired private StockLimitOrderService stockLimitOrderService;
+    @Autowired private CompanyMilestoneService milestoneService;
+    @Autowired private CompanyActivityService activityService;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private MockMvc mockMvc;
 
@@ -99,6 +103,19 @@ class PlayerMoneyConcurrencyTests {
         Player player = gameService.player(playerId);
         assertThat(player.getCash()).as("현금").isEqualTo(cash);
         assertThat(player.getSecuritiesCash()).as("예수금").isEqualTo(securitiesCash);
+    }
+
+    /** 처음 보는 종목을 두 번 누르면 상장 기록을 두 번 저장하려다 화면이 오류로 끝났다. */
+    @Test
+    void openingAnUnseenStockTwiceRecordsItsListingOnce() throws Exception {
+        long id = createPlayer("stock-first-view", true);
+        Player player = gameService.player(id);
+        overlap(() -> milestoneService.ensureHistory(player, "cloudnine"), () -> {
+            milestoneService.ensureHistory(player, "cloudnine");
+            return true;
+        });
+        assertThat(milestoneService.isNewListing(player, "cloudnine")).isFalse();
+        assertThat(activityService.recent(player, "cloudnine")).filteredOn(row -> row.toString().contains("상장")).hasSize(1);
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.game.buildingstory.service;
 import com.game.buildingstory.domain.CompanyMilestone;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.repo.CompanyMilestoneRepository;
+import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.repo.StockPriceHistoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,24 +21,28 @@ public class CompanyMilestoneService {
     private final CompanyMilestoneRepository milestoneRepository;
     private final StockPriceHistoryRepository priceHistoryRepository;
     private final CompanyActivityService activityService;
+    private final PlayerRepository playerRepository;
 
     public CompanyMilestoneService(
             CompanyMilestoneRepository milestoneRepository,
             StockPriceHistoryRepository priceHistoryRepository,
-            CompanyActivityService activityService
+            CompanyActivityService activityService,
+            PlayerRepository playerRepository
     ) {
         this.milestoneRepository = milestoneRepository;
         this.priceHistoryRepository = priceHistoryRepository;
         this.activityService = activityService;
+        this.playerRepository = playerRepository;
     }
 
     /** 기존 세이브의 상장 기록을 가격 이력 첫 캔들로 조용히 복원한다. */
     public void ensureHistory(Player player, String stockKey) {
-        if ("player-company".equals(stockKey)) {
+        if ("player-company".equals(stockKey) || hasListing(player, stockKey)) {
             return;
         }
-        if (milestoneRepository.existsByPlayerAndStockKeyAndKind(
-                player, stockKey, CompanyMilestone.KIND_LISTING)) {
+        // 같은 종목을 처음 여는 요청이 겹치면 두 번째는 기다렸다가 저장된 기록을 확인한다.
+        playerRepository.findByIdForUpdate(player.getId());
+        if (hasListing(player, stockKey)) {
             return;
         }
         var first = priceHistoryRepository.findFirstByPlayerAndStockKeyOrderByElapsedDaysAscIdAsc(player, stockKey);
@@ -55,6 +60,10 @@ public class CompanyMilestoneService {
             milestoneRepository.save(new CompanyMilestone(
                     player, stockKey, CompanyMilestone.KIND_LOCKUP, listingDay + LOCKUP_DAYS, false));
         }
+    }
+
+    private boolean hasListing(Player player, String stockKey) {
+        return milestoneRepository.existsByPlayerAndStockKeyAndKind(player, stockKey, CompanyMilestone.KIND_LISTING);
     }
 
     /** 상장 90일 이내인지. 종목 헤더의 NEW 배지에 쓴다. */

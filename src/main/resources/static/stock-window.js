@@ -45,7 +45,11 @@ export function startStockWindow(apply, busy, notify) {
     const badge = document.querySelector("[data-stock-state]");
     const view = document.body.dataset;
     const selected = document.querySelector("[data-selected-stock-key]").dataset.selectedStockKey;
-    badge.onclick = focusOwner;
+    badge.onclick = () => {
+        if (!stalled()) { focusOwner(); return; }
+        reloading = false;
+        reload();
+    };
     document.querySelector("[data-stock-owner]").onclick = focusOwner;
     let blocked = true;
     let ended = false;
@@ -55,6 +59,9 @@ export function startStockWindow(apply, busy, notify) {
     let pending;
     let applying = false;
     let reloading = false;
+    let reloadAt = 0;
+    /** 새 문서 요청이 취소되거나 너무 오래 걸리면 직접 다시 열게 한다. 그때까지 매매는 막는다. */
+    const stalled = () => reloading && Date.now() - reloadAt > 8000;
     let lastState;
     let lastOwnerBody;
     let lastInputAt = 0;
@@ -64,6 +71,7 @@ export function startStockWindow(apply, busy, notify) {
     function reload() {
         if (reloading) return;
         reloading = true;
+        reloadAt = Date.now();
         location.reload();
     }
     window.receiveStockChange = balances => {
@@ -96,7 +104,7 @@ export function startStockWindow(apply, busy, notify) {
             if (attached === host && owner.stockPauseReason) {
                 document.documentElement.dataset.stockTheme = owner.document.documentElement.dataset.stockTheme || "dark";
                 const reason = owner.stockPauseReason() || host.hold || (reloading ? "주식창 새로 여는 중" : "");
-                const swapping = reason === "화면 전환" || reloading;
+                const swapping = reason === "화면 전환" || (reloading && !stalled());
                 if (!host.stale && lastOwnerBody && body.dataset.stockOwnerSerial !== lastOwnerBody && view.elapsedDays === body.dataset.elapsedDays) {
                     const cash = body.querySelector("#cashValue");
                     const own = document.querySelector("#cashValue");
@@ -115,7 +123,7 @@ export function startStockWindow(apply, busy, notify) {
                 if (reason || paused) lastDayAt = Date.now();
                 const waiting = Date.now() - lastDayAt > 12000;
                 state = blocked && !swapping ? "blocked" : swapping || paused || waiting ? "paused" : "running";
-                message = disconnected ? "게임 서버와 연결이 끊겼습니다" : reloading ? "주식창 새로 여는 중" : swapping ? "본 창 화면 전환 중" : reason ? "본 창 확인 필요 · " + reason
+                message = disconnected ? "게임 서버와 연결이 끊겼습니다" : stalled() ? "주식창 다시 열기" : reloading ? "주식창 새로 여는 중" : swapping ? "본 창 화면 전환 중" : reason ? "본 창 확인 필요 · " + reason
                     : atOffice ? "일시정지 · 사옥 화면" : paused ? "일시정지"
                     : waiting ? "날짜 갱신 대기 · 본 창 보기" : "진행 중";
             }

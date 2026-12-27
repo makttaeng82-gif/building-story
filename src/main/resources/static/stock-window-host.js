@@ -75,16 +75,15 @@ export function setupStockHost(current, navigate, swapping) {
         hold: "",
         missMain() { missedMain = true; },
         missDesk() { missedDesk = true; },
-        /** 새 화면이 주식창의 변경보다 먼저 만들어져 금액이 옛 값인지 */
+        /** 화면 전환과 주식창의 변경이 겹쳐 새 화면의 금액이 최신인지 알 수 없는지 */
         stale: false,
         shown() {
             this.hold = "";
             update();
             this.stale = !!missedMain;
             if (missedMain) {
-                const balances = missedMain === true ? undefined : missedMain;
                 missedMain = false;
-                owner().receiveStockChange?.(balances);
+                owner().rereadStockAccount?.();
             }
         },
         takeNotices: () => notices.splice(0),
@@ -93,7 +92,7 @@ export function setupStockHost(current, navigate, swapping) {
         changed(source, balances) {
             if (!alive() || (deskPlayer && deskPlayer !== state()?.shortcutPlayer)) return;
             if (source === popup) {
-                if (swapping() || !owner().receiveStockChange) missedMain = missedMain === true || !balances || balances;
+                if (swapping() || !owner().receiveStockChange) missedMain = true;
                 else owner().receiveStockChange(balances);
             } else if (popup.receiveStockChange) popup.receiveStockChange(balances);
             else missedDesk = true;
@@ -108,13 +107,16 @@ export function setupStockHost(current, navigate, swapping) {
                 owner().receiveStockChange?.();
             }
             if (!alive() || !result.stockWindow || player !== keptFor) return;
-            this.lastTick = result;
+            const late = source !== owner() && Number(state()?.elapsedDays) > result.elapsedDays;
+            if (!late) this.lastTick = result;
             const main = [], desk = [];
             for (const part of (result.notice || "").split(/ · (?![^(]*\))/)) {
                 (/^예약\s*(일부|체결|취소|미체결)|^매도 예약 정리|배당/.test(part) ? desk : main).push(part);
             }
             if (desk.length) notices.push(desk.join(" · "));
-            popup.receiveStockDay?.(result);
+            // 지난 날짜의 늦은 응답은 알림만 전하고, 날짜와 금액은 되돌리지 않는다.
+            if (!late) popup.receiveStockDay?.(result);
+            else if (desk.length) popup.receiveStockChange?.();
             return main.join(" · ");
         },
         company() { navigate("/main?view=company"); }

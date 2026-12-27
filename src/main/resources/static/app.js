@@ -8892,7 +8892,23 @@ if (detached) {
         if (stockHost()) stockHost().ducked = flag;
         setSceneAudioDuck(flag || hasFullscreenScene());
     };
+    let accountRead = 0;
+    window.rereadStockAccount = async () => {
+        if (stockPanelRoot()) window.receiveStockChange();
+        const read = ++accountRead;
+        const day = document.body.dataset.elapsedDays;
+        try {
+            const response = await fetch("/stocks/account");
+            if (!response.ok) return;
+            const balances = await response.json();
+            // 읽는 사이 거래나 날짜가 더 진행됐으면 그 결과가 더 새것이다.
+            if (read !== accountRead || day !== document.body.dataset.elapsedDays || stockHost()?.current() !== window) return;
+            await applySoftTick({ ...balances, balancesOnly: true });
+            stockHost()?.changed(window, balances);
+        } catch (error) { console.debug("[stock-account]", error); }
+    };
     window.receiveStockChange = balances => {
+        if (balances) accountRead += 1;
         if (balances) void applySoftTick({ ...balances, balancesOnly: true });
         if (balances && !stockPanelRoot()) return;
         const refresh = () => {

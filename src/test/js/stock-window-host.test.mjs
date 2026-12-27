@@ -8,7 +8,8 @@ function setup() {
     const frame = {
         document: { body: { dataset: { viewMode: "city", get shortcutPlayer() { return main.player; } } }, querySelector: () => null },
         location: { pathname: "/main", search: "?view=city" },
-        receiveStockChange: () => { main.changes += 1; }
+        receiveStockChange: () => { main.changes += 1; },
+        rereadStockAccount: () => { main.changes += 1; }
     };
     let swapping = false;
     globalThis.screen = { availWidth: 1920, availHeight: 1080 };
@@ -63,22 +64,35 @@ test("본 창 화면이 바뀌는 중에 생긴 변경은 바뀐 뒤 한 번 전
     assert.equal(main.changes, 1);
 });
 
-test("화면이 바뀌는 중에 입출금하면 새 화면에 그 금액을 바로 전하고 옛 금액임을 알린다", () => {
+test("화면이 바뀌는 중의 거래는 금액을 넘기지 않고 현재 잔고를 다시 읽게 한다", () => {
     const { host, popup, frame, swap } = setup();
-    const received = [];
-    frame.receiveStockChange = (balances) => received.push(balances);
+    let reads = 0;
+    frame.rereadStockAccount = () => { reads += 1; };
+    frame.receiveStockChange = () => assert.fail("옛 금액을 새 화면에 넘김");
     host.attach(popup, "7");
     swap(true);
-    host.changed(popup, { cashRaw: "100" });
+    host.changed(popup, { cashRaw: "90" });
+    host.changed(popup);
     host.shown();
-    assert.deepEqual(received, [{ cashRaw: "100" }]);
+    assert.equal(reads, 1);
     assert.equal(host.stale, true);
     host.shown();
+    assert.equal(reads, 1);
     assert.equal(host.stale, false);
-    host.changed(popup);
-    host.changed(popup, { cashRaw: "200" });
-    host.shown();
-    assert.deepEqual(received, [{ cashRaw: "100" }, undefined]);
+});
+
+test("지난 날짜의 늦은 응답은 알림만 전하고 날짜를 되돌리지 않는다", () => {
+    const { host, popup, frame, received } = setup();
+    let changes = 0;
+    popup.receiveStockChange = () => { changes += 1; };
+    host.attach(popup, "7");
+    frame.document.body.dataset.elapsedDays = "15";
+    host.tick({ stockWindow: {}, refresh: false, elapsedDays: 15 }, frame, "7");
+    host.tick({ stockWindow: {}, refresh: false, elapsedDays: 14, notice: "예약 체결: 바이트코어 저점 매수 1주" }, {}, "7");
+    assert.deepEqual(received.map((day) => day.elapsedDays), [15]);
+    assert.equal(host.lastTick.elapsedDays, 15);
+    assert.deepEqual(host.takeNotices(), ["예약 체결: 바이트코어 저점 매수 1주"]);
+    assert.equal(changes, 1);
 });
 
 test("주식창이 열리는 중에 생긴 변경은 연결될 때 전한다", () => {

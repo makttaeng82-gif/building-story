@@ -677,6 +677,18 @@ public class GameController {
         return "redirect:/main";
     }
 
+    /** 화면 전환과 주식창의 거래가 겹쳐 어느 금액이 최신인지 모를 때 현재 잔고를 다시 읽는다. */
+    @GetMapping(value = "/stocks/account", produces = "application/json")
+    @ResponseBody
+    public Map<String, String> stockAccount(HttpSession session, HttpServletResponse response) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        response.setHeader("Cache-Control", "no-store");
+        return securitiesCashResponse(playerId, null, null, "");
+    }
+
     @PostMapping("/stocks/account/deposit")
     @ResponseBody
     public Map<String, String> depositSecuritiesCash(@RequestParam long amount, @RequestParam(required = false) String stockKey,

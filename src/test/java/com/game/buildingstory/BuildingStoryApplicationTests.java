@@ -436,6 +436,11 @@ class BuildingStoryApplicationTests {
 		assertThat(session.getAttribute("deskActionError")).isNotNull();
 		String html = mockMvc.perform(get("/stocks/window").param("stockKey", "neonsoft").param("windowPlayer", id).session(session))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		mockMvc.perform(get("/stocks/account")).andExpect(status().isUnauthorized());
+		String account = mockMvc.perform(get("/stocks/account").session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(account).contains("\"cashRaw\":\"" + player.getCash() + "\"",
+				"\"securitiesCashRaw\":\"" + player.getSecuritiesCash() + "\"");
 		assertThat(html).contains("data-stock-window", "data-desk-previews", "보유 수량 부족")
 				.doesNotContain("data-stock-detach", "data-company-phone-shell", "data-game-speed");
 	}

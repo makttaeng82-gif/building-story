@@ -102,6 +102,25 @@
 }
 .help-modal-list li strong { color: var(--shell-gold); font-weight: 650; word-break: keep-all; }
 .help-modal-list li span { color: var(--shell-ink); }
+.help-modal-list .help-modal-term-link {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 6px 0 0;
+    padding: 2px 0;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--shell-gold) 55%, transparent);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--shell-gold);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+}
+.help-modal-list .help-modal-term-link:hover { color: var(--shell-ink); border-color: var(--shell-ink); }
 .help-modal-content .help-modal-empty, .help-modal-empty { margin: 24px 16px; color: var(--shell-muted); font-size: 14px; text-align: center; }
 
 @media (max-width: 760px) {

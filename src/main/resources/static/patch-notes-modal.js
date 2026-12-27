@@ -7,7 +7,7 @@ const PENDING_WINDOWS = [
     "dialog[open]", "[data-spotlight-tutorial]:not([hidden])", ".event-modal-backdrop:not([hidden])",
     "[data-building-deal]:not([hidden])", "[data-city-opening]", "[data-stock-opening]",
     "[data-redevelopment-scene]", "[data-chief-residence-scene]", "[data-founding-story-scene]",
-    "[data-resign-scene]", ".trade-slip"
+    "[data-resign-scene]", "[data-company-award-scene]", ".trade-slip"
 ].join(",");
 const SEEN_VERSION_KEY = "buildingStory.seenPatchVersion";
 

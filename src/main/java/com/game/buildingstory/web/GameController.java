@@ -186,6 +186,7 @@ public class GameController {
                               HttpSession session, HttpServletResponse response) {
         Long id = currentPlayerId(session);
         model.addAttribute("expired", id == null);
+        model.addAttribute("stockWindowMode", true);
         model.addAttribute("appVersion", APP_VERSION);
         response.setHeader("Cache-Control", "no-store");
         if (id == null) {
@@ -718,23 +719,23 @@ public class GameController {
     @PostMapping("/stocks/{stockKey}/buy")
     public String buyStock(@PathVariable String stockKey, @RequestParam(defaultValue = "1") long quantity,
                            @RequestParam(defaultValue = "0") long expectedPrice,
-                           HttpSession session, RedirectAttributes redirectAttributes) {
+                           @RequestParam(required = false) String windowPlayer, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        InlineActionError.report(session, redirectAttributes, "stock", stockKey, "buy",
+        InlineActionError.report(session, redirectAttributes, windowPlayer == null ? "stock" : "desk", stockKey, "buy",
                 gameService.buyStockResult(playerId, stockKey, quantity, expectedPrice));
         return stockRedirect(stockKey);
     }
 
     @PostMapping("/stocks/{stockKey}/buy-max")
-    public String buyMaxStock(@PathVariable String stockKey, HttpSession session, RedirectAttributes redirectAttributes) {
+    public String buyMaxStock(@PathVariable String stockKey, @RequestParam(required = false) String windowPlayer, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        InlineActionError.report(session, redirectAttributes, "stock", stockKey, "buy",
+        InlineActionError.report(session, redirectAttributes, windowPlayer == null ? "stock" : "desk", stockKey, "buy",
                 gameService.buyMaxStockResult(playerId, stockKey));
         return stockRedirect(stockKey);
     }
@@ -776,23 +777,23 @@ public class GameController {
     @PostMapping("/stocks/{stockKey}/sell")
     public String sellStock(@PathVariable String stockKey, @RequestParam(defaultValue = "1") long quantity,
                            @RequestParam(defaultValue = "0") long expectedPrice,
-                           HttpSession session, RedirectAttributes redirectAttributes) {
+                           @RequestParam(required = false) String windowPlayer, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        InlineActionError.report(session, redirectAttributes, "stock", stockKey, "sell",
+        InlineActionError.report(session, redirectAttributes, windowPlayer == null ? "stock" : "desk", stockKey, "sell",
                 gameService.sellStockResult(playerId, stockKey, quantity, expectedPrice));
         return stockRedirect(stockKey);
     }
 
     @PostMapping("/stocks/{stockKey}/sell-all")
-    public String sellAllStock(@PathVariable String stockKey, HttpSession session, RedirectAttributes redirectAttributes) {
+    public String sellAllStock(@PathVariable String stockKey, @RequestParam(required = false) String windowPlayer, HttpSession session, RedirectAttributes redirectAttributes) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) {
             return "redirect:/login";
         }
-        InlineActionError.report(session, redirectAttributes, "stock", stockKey, "sell",
+        InlineActionError.report(session, redirectAttributes, windowPlayer == null ? "stock" : "desk", stockKey, "sell",
                 gameService.sellAllStockResult(playerId, stockKey));
         return stockRedirect(stockKey);
     }

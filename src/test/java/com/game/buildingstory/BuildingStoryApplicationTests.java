@@ -418,6 +418,29 @@ class BuildingStoryApplicationTests {
 
 	@Test
 	@Transactional
+	void detachedStockWindowSeparatesAccountAndOrderErrors() throws Exception {
+		Player player = playerRepository.save(new Player("desk-render-test", "hash"));
+		gameService.completeStory(player.getId());
+		player.unlockStockContent();
+		stockService.ensureMarketInitialized(player);
+		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(SessionKeys.PLAYER_ID, player.getId());
+		String id = player.getId().toString();
+		mockMvc.perform(get("/stocks/window").param("windowPlayer", "wrong").session(session))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/stocks/neonsoft/sell").param("windowPlayer", id).param("windowStock", "neonsoft").session(session))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/stocks/window?stockKey=neonsoft&windowPlayer=" + id));
+		assertThat(session.getAttribute("stockActionError")).isNull();
+		assertThat(session.getAttribute("deskActionError")).isNotNull();
+		String html = mockMvc.perform(get("/stocks/window").param("stockKey", "neonsoft").param("windowPlayer", id).session(session))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(html).contains("data-stock-window", "data-desk-previews", "보유 수량 부족")
+				.doesNotContain("data-stock-detach", "data-company-phone-shell", "data-game-speed");
+	}
+
+	@Test
+	@Transactional
 	void mainCityAndStockViewsRenderWithWonAccountAndMarketIndex() throws Exception {
 		Player player = playerRepository.save(new Player("main-render-test", "hash"));
 		gameService.completeStory(player.getId());

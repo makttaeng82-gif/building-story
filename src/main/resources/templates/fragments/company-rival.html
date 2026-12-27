@@ -21,7 +21,7 @@
 <svg class="cr-key" viewBox="0 0 24 4" aria-hidden="true"><line x1="0" y1="2" x2="24" y2="2" th:class="${'cr-line is-' + row.line}"/></svg>
 <span class="cr-name"><strong th:text="${row.name}">우리 회사</strong><small th:if="${!row.move.isEmpty()}" th:classappend="${row.weakened} ? 'is-weak'" th:text="${row.move}">전국 할인 공세 중</small></span>
 <span class="cr-share"><strong th:text="${row.share}">26.2%</strong><small th:if="${!row.change.isEmpty()}" th:class="${row.changeTone}" title="석 달 전보다" th:text="${row.change}">+0.8%p</small></span>
-<span class="cr-tech"><span>기술 <strong th:text="${#numbers.formatInteger(row.benchmark, 0, 'COMMA')}">812</strong></span><span th:text="${row.value}">시총 13.9조</span></span>
+<span class="cr-tech"><span>기술 <strong th:text="${#numbers.formatInteger(row.benchmark, 0, 'COMMA')}">812</strong></span><span th:text="${row.value}">시가총액 13.9조</span></span>
 <button type="button" class="cr-more" th:unless="${row.mine}" th:attr="aria-label=${row.name + ' 정보 보기'}">정보</button>
 </li>
 </ol>

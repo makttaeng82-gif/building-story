@@ -47,14 +47,14 @@ public record CompanyRivalRaceView(
         int month = company.getMarketMonthsProcessed();
         List<Entry> entries = new ArrayList<>();
         entries.add(new Entry("mine", company.getCompanyName(), true, company.getMarketShare(), company.getPrototypeBenchmark(), "", false, 0,
-                ours.amount() <= 0 ? "" : (ours.listed() ? "시총 " : "가치 ") + CompanyRivalInfoView.compact(ours.amount())));
+                ours.amount() <= 0 ? "" : (ours.listed() ? "시가총액 " : "기업가치 ") + CompanyRivalInfoView.compact(ours.amount())));
         for (int i = 0; i < rivals.size(); i++) {
             CompanyCompetitor rival = rivals.get(i);
             String move = rival.moveLabelAt(month + 1);
             entries.add(new Entry(rival.getCompetitorKey(), rival.getName(), false, rival.getMarketShare(), rival.getBenchmark(),
                     move.isEmpty() ? "" : move + " · " + (rival.getBoostUntilMonth() - month) + "개월 남음",
                     rival.boostAt(month + 1) <= 0, i + 1,
-                    "시총 " + CompanyRivalInfoView.compact(CompanyRivalInfoService.value(company, rivals, rival))));
+                    "시가총액 " + CompanyRivalInfoView.compact(CompanyRivalInfoService.value(company, rivals, rival))));
         }
         List<Entry> ranked = entries.stream().sorted(Comparator.comparingDouble(Entry::share).reversed()).toList();
         List<Row> rows = new ArrayList<>();

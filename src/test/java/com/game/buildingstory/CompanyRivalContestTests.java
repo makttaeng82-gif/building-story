@@ -1,6 +1,8 @@
 package com.game.buildingstory;
 
 import com.game.buildingstory.domain.CompanyCompetitor;
+import com.game.buildingstory.domain.CompanyExternalEvent;
+import com.game.buildingstory.domain.CompanyExternalEventCategory;
 import com.game.buildingstory.domain.CompanyListing;
 import com.game.buildingstory.domain.CompanyGrowthStage;
 import com.game.buildingstory.domain.CompanyMonthlySettlement.ChangeState;
@@ -62,6 +64,7 @@ class CompanyRivalContestTests {
     @Autowired private CompanyTutorialService tutorial;
     @Autowired private CompanySettlementService settlements;
     @Autowired private CompanyDepartmentActionService departmentActions;
+    @Autowired private com.game.buildingstory.repo.CompanyExternalEventRepository events;
     @Autowired private com.game.buildingstory.repo.CompanyListingRepository listings;
     @Autowired private com.game.buildingstory.repo.StockPriceHistoryRepository prices;
 
@@ -249,6 +252,27 @@ class CompanyRivalContestTests {
         int month = company.getMarketMonthsProcessed();
         assertThat(CompanyRivalLines.attitude(heard, CompanyRivalLines.Situation.CLOSE, month)).startsWith("우리 인터뷰");
         assertThat(CompanyRivalLines.attitude(heard, CompanyRivalLines.Situation.CLOSE, month + 4)).isEqualTo("슬슬 신경 쓰는 중");
+    }
+
+    @Test
+    void anAccidentLowersTheRivalValueThroughItsLastMonth() {
+        PlayerCompany company = operatingCompany("event-value");
+        for (int month = 0; month < 2; month++) settleNextMonth(company);
+        int month = company.getMarketMonthsProcessed();
+        events.deleteAll(events.findByCompanyOrderByStartMarketMonthDescIdDesc(company));
+        double calm = averageFrontierValue(company);
+
+        events.save(new CompanyExternalEvent(company, "outage-test", "competitor-outage", CompanyExternalEventCategory.COMPETITOR, month - 1, month, 0));
+
+        assertThat(averageFrontierValue(company)).isBetween(calm * 0.84, calm * 0.92);
+    }
+
+    /** 투자 심리가 무작위라 여러 번의 평균으로 견준다. */
+    private double averageFrontierValue(PlayerCompany company) {
+        return java.util.stream.IntStream.range(0, 40).mapToLong(i -> {
+            dynamics.processMonth(company, null);
+            return competitors.findByCompanyOrderById(company).getFirst().getMarketValue();
+        }).average().orElseThrow();
     }
 
     @Test

@@ -61,11 +61,12 @@ public class CompanyRivalInfoService {
     void settle(PlayerCompany company, List<CompanyCompetitor> rivals, Map<String, CompanyRivalPolicy.Quarter> quarters, int month) {
         double benchmark = CompanyRivalValuation.marketBenchmark(company, rivals);
         List<CompanyExternalEvent> events = eventRepository.findByCompanyOrderByStartMarketMonthDescIdDesc(company).stream()
-                .filter(event -> event.isActiveAt(month + 1)).toList();
+                .filter(event -> event.isActiveAt(month)).toList();
         var history = company.getRivalRecord().shareHistory();
         for (int i = 0; i < rivals.size(); i++) {
             CompanyCompetitor rival = rivals.get(i);
             double event = CompanyExternalEventService.competitorScoreModifier(events, rival.getCompetitorKey());
+            // 이번 정산에서 시작한 공세는 다음 달부터 작용한다. 화면의 움직임 표시와 같은 기준이다.
             double boost = rival.boostAt(month + 1);
             double momentum = (boost + event) / 100.0 + (random.nextDouble() * 2 - 1) * MOOD;
             long value = CompanyRivalValuation.marketValue(company, rival, CompanyRivalValuation.quality(rival, benchmark).score(), momentum);
@@ -83,10 +84,10 @@ public class CompanyRivalInfoService {
             if (quarter == CompanyRivalPolicy.Quarter.BREAKTHROUGH) return "새 제품이 큰 인기";
             if (event > 0) return "좋은 소식에 기대가 커짐";
             if (boost > 0) return "공세가 먹히는 중";
-            return share >= 0.1 ? "이용자가 늘어남" : "AI 시장이 커짐";
+            return share >= 0.1 ? "이용자가 늘어남" : "투자자의 기대가 커짐";
         }
-        if (quarter == CompanyRivalPolicy.Quarter.SETBACK) return "새 제품이 늦어짐";
-        if (event < 0) return "사고 소식에 투자자가 떠남";
+        if (quarter == CompanyRivalPolicy.Quarter.SETBACK) return "새 제품에 차질이 생김";
+        if (event < 0) return "나쁜 소식에 투자자가 떠남";
         if (boost < 0) return "약점을 드러내 투자자가 떠남";
         return share <= -0.1 ? "이용자가 빠져나감" : "투자자의 기대가 식음";
     }

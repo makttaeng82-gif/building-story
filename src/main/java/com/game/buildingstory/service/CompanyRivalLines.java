@@ -73,7 +73,7 @@ public final class CompanyRivalLines {
                 default -> "우리의 점잖은 답에 조금 놀람";
             };
             default -> switch (key) {
-                case "frontier" -> "우리 신기술이 궁금해 안달이 남";
+                case "frontier" -> "우리 신기술이 궁금해 안달하는 중";
                 case "popular" -> "우리 신기술 소식에 회의를 새로 잡음";
                 default -> "우리 신기술이 안전한지부터 따져 보는 중";
             };

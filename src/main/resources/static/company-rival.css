@@ -25,7 +25,7 @@
 .cr-line.is-mine { stroke: var(--shell-gold); stroke-width: 3; }
 
 .cr-rank { display: grid; margin: 0; padding: 0; list-style: none; }
-.cr-rank li { display: grid; grid-template-columns: 16px 24px minmax(0, 1fr) auto 88px 50px; align-items: center; gap: 0 12px; min-height: 42px; padding: 5px 0; border-top: 1px solid var(--company-line-soft); }
+.cr-rank li { display: grid; grid-template-columns: 16px 24px minmax(0, 1fr) auto 112px 50px; align-items: center; gap: 0 12px; min-height: 42px; padding: 5px 0; border-top: 1px solid var(--company-line-soft); }
 .cr-rank li:first-child { border-top: 0; }
 .cr-no { color: var(--company-muted); font-size: 14px; font-weight: 600; }
 .cr-key { width: 24px; height: 4px; overflow: visible; }
@@ -87,9 +87,12 @@
 .cr-goals li.is-done { color: var(--company-text); }
 .cr-goals li.is-done b { color: var(--shell-gold); }
 
+@media (max-width: 1120px) {
+    .cr-body { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 860px) {
     .cr-race { padding: 18px 16px 20px; }
-    .cr-body { grid-template-columns: minmax(0, 1fr); }
     .cr-plot { height: 140px; }
 }
 

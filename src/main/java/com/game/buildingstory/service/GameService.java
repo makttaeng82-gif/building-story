@@ -243,7 +243,8 @@ public class GameService {
     public BuildingDeal.Result buyOffer(long playerId, long offerId, boolean loanPurchase) {
         long monthlyNetRent = 0L;
         if (loanPurchase) {
-            Player player = playerRepository.findById(playerId).orElseThrow();
+            // 잠그기 전에 읽어 두면 나중에 잠가도 옛 잔액이 남아 그 사이의 입출금을 덮는다.
+            Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
             monthlyNetRent = settlementService.currentRentEstimate(player).net();
         }
         BuildingDeal.Result result = buildingTradeService.buyOffer(playerId, offerId, loanPurchase, monthlyNetRent);
@@ -678,6 +679,8 @@ public class GameService {
     @Transactional
     public void ensureStockMarketInitialized(Player player) {
         if (stockService.isUnlocked(player)) {
+            // 화면을 여는 동안 체결된 거래 수량을 옛 값으로 덮지 않게 한다.
+            playerRepository.findByIdForUpdate(player.getId());
             stockService.ensureMarketInitialized(player);
         }
     }
@@ -939,11 +942,10 @@ public class GameService {
             return;
         }
         if (player.getId() != null) {
-            Player managed = playerRepository.findById(player.getId()).orElse(null);
+            Player managed = playerRepository.findByIdForUpdate(player.getId()).orElse(null);
             if (managed != null) {
                 stockService.ensureUnlockSchedule(managed);
                 if (managed.hasStockUnlockSchedule()) {
-                    playerRepository.save(managed);
                     player.scheduleStockUnlock(managed.getStockUnlockAvailableDay());
                 }
                 return;
@@ -964,7 +966,15 @@ public class GameService {
 
     @Transactional
     public void ensureCompanyUnlockSchedule(Player player) {
-        companyAccessService.ensureUnlockSchedule(player);
+        if (companyAccessService.isUnlocked(player) || player.hasCompanyUnlockSchedule()) {
+            return;
+        }
+        // 화면이 들고 있던 옛 잔액이 아니라 잠근 뒤 새로 읽은 플레이어에 일정을 적는다.
+        Player managed = playerRepository.findByIdForUpdate(player.getId()).orElseThrow();
+        companyAccessService.ensureUnlockSchedule(managed);
+        if (managed.hasCompanyUnlockSchedule()) {
+            player.scheduleCompanyUnlock(managed.getCompanyUnlockAvailableDay());
+        }
     }
 
     @Transactional(readOnly = true)
@@ -1118,7 +1128,7 @@ public class GameService {
 
     @Transactional
     public String togglePause(long playerId) {
-        Player player = playerRepository.findById(playerId).orElseThrow();
+        Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         player.togglePause();
         return player.isPaused() ? "시간 일시정지" : "시간 진행";
     }

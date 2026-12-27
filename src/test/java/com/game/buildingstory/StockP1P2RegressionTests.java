@@ -104,7 +104,7 @@ class StockP1P2RegressionTests {
         StockLimitOrder buyLimit = limitOrderRepository.save(new StockLimitOrder(
                 player, "bytecore", "바이트코어", StockLimitOrder.TYPE_BUY_LIMIT, Math.max(1L, price - 2_000L), 3L));
 
-        String notice = stockLimitOrderService.cancelOrder(player.getId(), takeProfit.getId(), true);
+        String notice = stockLimitOrderService.cancelOrder(player.getId(), takeProfit.getId(), true, stopLoss.getId());
 
         assertThat(notice).contains("예약 연동 취소", "익절 매도", "손절 매도");
         assertThat(limitOrderRepository.findById(takeProfit.getId())).isEmpty();
@@ -254,6 +254,7 @@ class StockP1P2RegressionTests {
 
         mockMvc.perform(post("/stocks/limit-orders/{id}/cancel-linked", takeProfit.getId())
                         .param("stockKey", "bytecore")
+                        .param("oppositeOrderId", stopLoss.getId().toString())
                         .session(session))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/main?view=stocks&stockKey=bytecore"))

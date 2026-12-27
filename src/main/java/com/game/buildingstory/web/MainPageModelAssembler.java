@@ -293,6 +293,7 @@ public class MainPageModelAssembler {
             model.addAttribute("stockPortfolioStats", gameService.stockPortfolioStats(player));
             model.addAttribute("stockInvestmentPerformance", gameService.stockInvestmentPerformance(player));
             java.util.Set<String> linkedSellOrderIds = new java.util.HashSet<>();
+            java.util.Map<Long, Long> oppositeOrderIds = new java.util.HashMap<>();
             sharedLimitOrders.stream()
                     .filter(order -> StockLimitOrder.TYPE_TAKE_PROFIT.equals(order.getOrderType())
                             || StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()))
@@ -303,10 +304,16 @@ public class MainPageModelAssembler {
                         boolean hasStopLoss = orders.stream()
                                 .anyMatch(order -> StockLimitOrder.TYPE_STOP_LOSS.equals(order.getOrderType()));
                         if (hasTakeProfit && hasStopLoss && orders.stream().allMatch(order -> order.getId() != null)) {
-                            orders.forEach(order -> linkedSellOrderIds.add(String.valueOf(order.getId())));
+                            orders.forEach(order -> {
+                                linkedSellOrderIds.add(String.valueOf(order.getId()));
+                                orders.stream().filter(other -> !other.getOrderType().equals(order.getOrderType()))
+                                        .findFirst()
+                                        .ifPresent(other -> oppositeOrderIds.put(order.getId(), other.getId()));
+                            });
                         }
                     });
             model.addAttribute("stockLimitLinkedOrderIds", linkedSellOrderIds);
+            model.addAttribute("stockLimitOppositeOrderIds", oppositeOrderIds);
             model.addAttribute("selectedStockLimitOrders", sharedLimitOrders.stream()
                     .filter(order -> selectedStockKey.equals(order.getStockKey()))
                     .toList());

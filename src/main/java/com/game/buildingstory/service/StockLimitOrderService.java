@@ -125,13 +125,14 @@ public class StockLimitOrderService {
     }
 
     public String cancelOrder(long playerId, long orderId) {
-        return cancelOrder(playerId, orderId, false);
+        return cancelOrder(playerId, orderId, false, null);
     }
 
     /**
      * 예약 주문을 취소한다. linkedOpposite가 true이고 익절·손절 예약이면 같은 종목의 반대 매도 예약도 함께 취소한다.
+     * 반대 예약이 화면에서 본 oppositeOrderId와 다르면 다른 창에서 새로 건 예약이므로 아무것도 취소하지 않는다.
      */
-    public String cancelOrder(long playerId, long orderId, boolean linkedOpposite) {
+    public String cancelOrder(long playerId, long orderId, boolean linkedOpposite, Long oppositeOrderId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         Optional<StockLimitOrder> orderOpt = limitOrderRepository.findById(orderId);
         if (orderOpt.isEmpty() || !orderOpt.get().getPlayer().getId().equals(player.getId())) {
@@ -151,6 +152,9 @@ public class StockLimitOrderService {
                     .filter(candidate -> oppositeType.equals(candidate.getOrderType()))
                     .findFirst();
             if (opposite.isPresent()) {
+                if (!opposite.get().getId().equals(oppositeOrderId)) {
+                    return "연동 취소 보류 · 예약이 바뀌었습니다. 목록을 확인해 주세요";
+                }
                 String oppositeLabel = opposite.get().typeLabel();
                 limitOrderRepository.delete(order);
                 limitOrderRepository.delete(opposite.get());

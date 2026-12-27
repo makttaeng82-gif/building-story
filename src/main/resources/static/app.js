@@ -531,6 +531,14 @@ function saveScrollPosition() {
     writeStorage(window.sessionStorage, SCROLL_RESTORE_KEY, String(window.scrollY));
 }
 
+// 기업 명령을 보내면 보던 자리로 돌아오게 한다.
+// 확인 창이나 화면 안에서 처리하는 폼은 앞에서 막으므로 실제로 보내는 것만 여기까지 온다.
+window.addEventListener("submit", (event) => {
+    const path = event.target.getAttribute?.("action") || "";
+    if (event.defaultPrevented || !path.startsWith("/companies")) return;
+    saveScrollPosition();
+});
+
 function notifyShellFrameReady() {
     if (window.top !== window) {
         try {
@@ -4582,6 +4590,14 @@ function finishDayNavigation(result) {
     }
     if (stockOrderSubmitting || document.querySelector("dialog[data-main-report][open]")) {
         deferredDayNavigation = result;
+        return;
+    }
+    // 날짜를 넘기는 사이 연 기업 명령 확인 창은 답할 때까지 지우지 않는다.
+    const command = document.querySelector("[data-company-command-dialog][open]");
+    if (command) {
+        command.addEventListener("close", () => window.setTimeout(() => {
+            if (!navigating) finishDayNavigation(result);
+        }), { once: true });
         return;
     }
     const activeEl = document.activeElement;

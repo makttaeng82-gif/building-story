@@ -901,8 +901,10 @@ public class CompanyPageModelAssembler {
         String productTone = company.isOperationsSuspended()
                 ? "danger"
                 : activeProductProject.map(project -> "warn").orElse("good");
+        int productMonthsLeft = activeProductProject.map(project -> companyProductProjectService.estimateActiveMonths(
+                company, project.getRemainingWork(), project.getMonthlyAssignedWork())).orElse(0);
         String productResult = activeProductProject
-                .map(project -> project.getImprovementType().getDisplayName() + " " + project.progressPercent() + "%")
+                .map(project -> project.getImprovementType().getDisplayName() + " · " + productMonthsLeft + "개월 남음")
                 .orElse("유료 이용자 " + String.format("%,d명", company.getPaidUsers()));
         int productProgress = activeProductProject
                 .map(com.game.buildingstory.domain.CompanyProductProject::progressPercent)
@@ -1026,7 +1028,7 @@ public class CompanyPageModelAssembler {
         }
         activeProductProject.ifPresent(project -> workQueue.add(new CompanyDashboardView.WorkItem(
                 "보통", "warn", project.getImprovementType().getDisplayName(), "AI개발팀",
-                (int) Math.ceil(project.getRemainingWork() / (double) project.getMonthlyAssignedWork()) + "개월",
+                productMonthsLeft + "개월",
                 project.progressPercent() + "%",
                 "core-product"
         )));

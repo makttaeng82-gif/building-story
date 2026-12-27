@@ -241,9 +241,9 @@ function commitSwap() {
             window.setTimeout(commitSwap, 50);
             return;
         }
-        // 뒤 화면을 부르는 사이 문자를 보냈거나, 선물을 고르거나, 휴대폰을 옮기고 있으면 끝난 뒤 최신 화면을 다시 불러 바꾼다.
+        // 뒤 화면을 부르는 사이 문자를 보냈거나, 선물을 고르거나, 휴대폰을 옮기거나, 기업 명령을 확인하고 있으면 끝난 뒤 최신 화면을 다시 불러 바꾼다.
         const phoneBusy = () => !!activeFrame.contentDocument?.querySelector('[data-phone-dm-streaming="1"], [data-company-phone-shell].is-dragging')
-            || (swapFromTick && !!activeFrame.contentDocument?.querySelector("[data-phone-gift-drawer]:not([hidden])"));
+            || (swapFromTick && !!activeFrame.contentDocument?.querySelector("[data-phone-gift-drawer]:not([hidden]), [data-company-command-dialog][open]"));
         if (phoneBusy()) {
             window.clearTimeout(swapFallbackTimer);
             window.clearInterval(phoneWaitTimer);

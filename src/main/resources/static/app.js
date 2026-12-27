@@ -5785,6 +5785,12 @@ if (document.body.classList.contains("view-company")) {
         activeReplyTimers.push(id);
         return id;
     };
+    /** 맨 아래를 보고 있을 때만 새 말풍선을 따라 내려간다. 위쪽을 읽는 중이면 읽던 자리를 지킨다. */
+    const appendToChat = (parent, node, follow = false) => {
+        const toBottom = chatScroll && (follow || isAtBottom(chatScroll));
+        parent.append(node);
+        if (toBottom) chatScroll.scrollTop = chatScroll.scrollHeight;
+    };
     const showTypingIndicator = (speakerName) => {
         if (!liveReplies) return;
         let el = liveReplies.querySelector("[data-phone-typing]");
@@ -5800,8 +5806,7 @@ if (document.body.classList.contains("view-company")) {
         }
         const labelEl = el.querySelector("span");
         if (labelEl) labelEl.textContent = `${speakerName || "비서"} 님이 입력 중`;
-        liveReplies.append(el);
-        if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+        appendToChat(liveReplies, el);
     };
     const hideTypingIndicator = () => {
         liveReplies?.querySelector("[data-phone-typing]")?.remove();
@@ -5827,8 +5832,7 @@ if (document.body.classList.contains("view-company")) {
             chip.textContent = `${emoji} ${baseCount}`;
             bar.append(chip);
         });
-        bubbleBody.append(bar);
-        if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+        appendToChat(bubbleBody, bar);
     };
 
     const appendChatDivider = (label) => {
@@ -5838,8 +5842,7 @@ if (document.body.classList.contains("view-company")) {
         const span = document.createElement("span");
         span.textContent = label || "새 화제";
         div.append(span);
-        liveReplies.append(div);
-        if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+        appendToChat(liveReplies, div);
     };
 
     const continueBtn = phoneShell.querySelector("[data-phone-chat-continue]");
@@ -7581,8 +7584,7 @@ if (document.body.classList.contains("view-company")) {
         row.append(p, metaStack);
         body.append(row);
         art.append(body);
-        liveReplies.append(art);
-        if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+        appendToChat(liveReplies, art, isCeo);
         return { art, body, unreadEl };
     };
 
@@ -8389,7 +8391,8 @@ if (document.body.classList.contains("view-company")) {
         });
         select.value = picked;
     }
-    function renderPhoneSecurities() {
+    /** 화면을 이어받을 때 쓰는 지난 시세에는 새 종목이 없을 수 있어, 그때는 관심 목록을 정리하지 않는다. */
+    function renderPhoneSecurities({ latest = true } = {}) {
         const status = phoneShell.querySelector("[data-phone-securities-status]");
         const empty = phoneShell.querySelector("[data-phone-securities-empty]");
         const list = phoneShell.querySelector("[data-phone-securities-list]");
@@ -8399,7 +8402,7 @@ if (document.body.classList.contains("view-company")) {
         const alerts = loadPriceAlerts();
         const quoteByKey = new Map((securitiesQuotes || []).map((q) => [q.key, q]));
         const validKeys = watchlist.filter((key) => quoteByKey.has(key));
-        if (validKeys.length !== watchlist.length) saveJson(STORAGE_WATCHLIST, validKeys);
+        if (latest && validKeys.length !== watchlist.length) saveJson(STORAGE_WATCHLIST, validKeys);
         list.replaceChildren();
         if (empty) empty.hidden = validKeys.length > 0;
         const hitMessages = [];
@@ -8497,7 +8500,8 @@ if (document.body.classList.contains("view-company")) {
         if (!list) return false;
         const quoteByKey = new Map((securitiesQuotes || []).map((q) => [q.key, q]));
         const cards = [...list.querySelectorAll("[data-watch-card]")];
-        if (cards.length === 0) return false;
+        // 관심 목록이 바뀌었으면 시세만 고치지 않고 새로 그린다.
+        if (cards.length === 0 || cards.map((card) => card.dataset.watchCard).join() !== loadWatchlist().join()) return false;
         cards.forEach((card) => {
             const q = quoteByKey.get(card.dataset.watchCard);
             if (!q) return;
@@ -8674,7 +8678,8 @@ if (document.body.classList.contains("view-company")) {
     const captureGroupChat = () => {
         const bubbles = liveReplies.cloneNode(true);
         bubbles.querySelectorAll("[data-phone-typing], .phone-msg-unread").forEach((el) => el.remove());
-        while (bubbles.childElementCount > 60) bubbles.firstElementChild.remove();
+        // 위쪽을 읽는 중이면 읽던 말이 밀려나지 않게 줄이지 않는다.
+        while (isAtBottom(chatScroll) && bubbles.childElementCount > 60) bubbles.firstElementChild.remove();
         return { html: bubbles.innerHTML, queue: groupQueue, topic: topicLabel?.textContent || "", threadIdx: currentThreadIdx, starterSeq, replySeq };
     };
     setupPhoneKeep({
@@ -8699,7 +8704,7 @@ if (document.body.classList.contains("view-company")) {
                 securitiesQuotes = view.quotes;
                 securitiesLoaded = true;
                 fillStockSelect(phoneShell.querySelector("[data-phone-stock-select]"));
-                renderPhoneSecurities();
+                renderPhoneSecurities({ latest: false });
             }
             openPhone(view.app, "", true);
             // 닫혔다 열린 것처럼 보이지 않게 여는 움직임 없이 바로 보여 준다.

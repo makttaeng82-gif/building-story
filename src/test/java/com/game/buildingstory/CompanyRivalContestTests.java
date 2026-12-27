@@ -288,6 +288,10 @@ class CompanyRivalContestTests {
         dynamics.processMonth(company, null);
         assertThat(competitors.findByCompanyOrderById(company)).noneMatch(rival -> "우리 견제 중".equals(rival.moveLabelAt(company.getMarketMonthsProcessed() + 1)));
 
+        // 부진 분기의 일시 약화는 견제를 막으므로 이 시험에서는 종료한다.
+        CompanyCompetitor target = competitors.findByCompanyOrderById(company).get(1);
+        target.startMove("", 0, 0, before);
+        competitors.saveAndFlush(target);
         setShares(company, before + 3.0, 33.0, 26.0, 9.0);
         dynamics.processMonth(company, null);
         CompanyCompetitor popular = competitors.findByCompanyOrderById(company).get(1);

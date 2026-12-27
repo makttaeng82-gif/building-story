@@ -55,5 +55,5 @@
 3. **무대 아래 끝 줄 자름 방지 및 라이트 그림자 완화**: `computeStageBox`에서 `.cd-row`/`.cd-head`/`.cd-calm` 중간에 걸치면 해당 줄 아래 경계까지(최대 1줄 높이) 스냅하고, 라이트 테마 그림자를 옅게 조정.
 4. **맡기기 탭 결과 카드 무대 대기**: `isCompanyStageActive()` + `setCompanyStagePending()`을 `company-delegation-fx.js`의 차단 조건에 연결해 무대가 모두 끝난 뒤 결과 카드 연출 시작.
 5. **결과 카드 실행 순서 일치**: `CompanyDelegationResult`의 `EnumMap`을 `LinkedHashMap`으로 변경하고, `CompanyDelegationView.buildReport`가 `last.entries()` 삽입 순서(실제 처리 순서)대로 카드를 구성하도록 수정.
-6. **2달 지난 해결·재가동 장면 미재생**: `CompanyCrisisEventView`에서 `fixed`(정산 2개월 초과), `resume`(60일 초과) 장면 제외 및 `CompanyCrisisStageTests` 검증 추가.
+6. **2달 지난 해결·재가동 장면 미재생**: `CompanyCrisisEventView`에서 `fixed`(정산 2개월 이상), `resume`(60일 이상) 장면 제외 및 `CompanyCrisisStageTests` 검증 추가.
 7. **유상증자 확인 창 "지금 내는 돈" 표시**: `app.js` `renderCommandSummary`에서 `/companies/funding` 폼의 입력 금액을 읽어 `"개인 현금 {금액}"`으로 표시(재가동·일반 유상증자 공통).

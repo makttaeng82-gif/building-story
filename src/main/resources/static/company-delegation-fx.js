@@ -91,6 +91,7 @@ export function setupDelegationReport({ hasBlockingOverlay, playSfx } = {}) {
         // 설정이나 움직임 줄이기가 중간에 바뀌었을 수 있으므로 시작 시점에 다시 확인한다.
         if (!isFxEnabled() || reducedMotion()) return;
         started = true;
+        reportEl.classList.add("is-waiting");
         observer?.disconnect();
         observer = null;
 
@@ -98,6 +99,7 @@ export function setupDelegationReport({ hasBlockingOverlay, playSfx } = {}) {
         const isAborted = () => !reportEl.isConnected || !isFrontPage();
         const isBlocked = () => (typeof hasBlockingOverlay === "function" && hasBlockingOverlay()) || isCompanyStageActive();
         const ready = await waitForUnblocked({ isBlocked, isAborted });
+        reportEl.classList.remove("is-waiting");
         if (!ready || isAborted() || !isReportVisible(reportEl) || !isFxEnabled() || reducedMotion()) {
             // 대기 중 탭이 닫히거나 프레임이 물러난 경우, 다음 번 탭을 열 때 다시 시도할 수 있게 복원한다.
             started = false;

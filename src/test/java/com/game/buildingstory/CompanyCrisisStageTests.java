@@ -113,6 +113,18 @@ class CompanyCrisisStageTests {
     }
 
     @Test
+    void anotherIncidentClearsUnseenResolution() {
+        PlayerCompany company = createCompany("new_incident", 200_000_000_000L);
+        for (var severity : java.util.List.of(CompanyServiceIncidentSeverity.MINOR, CompanyServiceIncidentSeverity.MAJOR)) {
+            company.recordIncidentEvent("fixed:42:SERVICE:" + company.getMarketMonthsProcessed());
+            company.applyServiceIncident(severity, false);
+            assertThat(company.getLatestIncidentEvent()).isNull();
+            assertThat(CompanyCrisisEventView.scenesFor(company.getPlayer(), company, 4,
+                    Optional.empty(), Map.of(), "", "", moneyText)).isEmpty();
+        }
+    }
+
+    @Test
     void completedCriticalIncidentEmitsFixedScene() {
         PlayerCompany company = createCompany("crisis_fixed", 200_000_000_000L);
         CompanyServiceIncident inc = incidentRepository.save(new CompanyServiceIncident(

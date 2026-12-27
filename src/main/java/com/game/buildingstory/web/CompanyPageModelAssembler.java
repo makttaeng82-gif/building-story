@@ -1011,8 +1011,8 @@ public class CompanyPageModelAssembler {
                                         "최대 " + companyCustomerContractService.contractLimit(company) + "건", "good"),
                                 metric("월 계약매출", moneyText.format(
                                                 companyCustomerContractService.activeMonthlyFee(company)),
-                                        "유지비 15% 별도", "good"),
-                                metric("SLA 위반", activeCustomerContracts.stream()
+                                        "운영비 15%는 따로 나감", "good"),
+                                metric("약속 위반", activeCustomerContracts.stream()
                                                 .mapToInt(com.game.buildingstory.domain.CompanyCustomerContract::getSlaViolations)
                                                 .sum() + "회",
                                         renewalCustomerContracts.isEmpty() ? "운영 계약 기준" : "갱신 결정 필요",
@@ -1229,7 +1229,7 @@ public class CompanyPageModelAssembler {
                     false,
                     "",
                     "",
-                    ""
+                    "", "", ""
             );
         }
         var incident = active.get();
@@ -1257,7 +1257,9 @@ public class CompanyPageModelAssembler {
                 responseRequired,
                 moneyText.format(incident.getFullResponseCost()),
                 moneyText.format(incident.getFullResponseCost() / 2),
-                moneyText.format(incident.currentMonthlyCost())
+                moneyText.format(incident.getMonthlyResponseCost()),
+                "최소 " + CompanyServiceIncidentService.CRITICAL_MINIMUM_MONTHS + "개월",
+                moneyText.format(incident.getMonthlyResponseCost() * CompanyServiceIncidentService.CRITICAL_MINIMUM_MONTHS)
         );
     }
 
@@ -1419,7 +1421,7 @@ public class CompanyPageModelAssembler {
                     : "장기 스케일업 핵심");
             rows.add(new CompanyInfrastructureView.CapacityAlternative(
                     "조직 자동화 (" + nextOrg.getDisplayName() + ")",
-                    "구축비 " + moneyText.format(nextOrg.getConstructionCost()) + " (일시/분할)",
+                    "총비용 " + moneyText.format(nextOrg.getConstructionCost()) + " (나눠 냄)",
                     "운영팀 한도 배수 대폭 확장",
                     orgNote,
                     "hr:org",
@@ -1617,7 +1619,7 @@ public class CompanyPageModelAssembler {
                     project.getName(),
                     project.progressPercent(),
                     (project.getTotalWork() - project.getRemainingWork()) + " / " + project.getTotalWork(),
-                    "이번 달 비용 " + moneyText.format(project.currentMonthlyCost()),
+                    "이번 달 작업비 -" + moneyText.format(project.currentMonthlyCost()),
                     project.getId(),
                     false,
                     "",
@@ -1638,14 +1640,14 @@ public class CompanyPageModelAssembler {
                             : (project.getRevenueMonthsProcessed() + 1) + " / 3개월",
                     project.isRiskDecisionRequired()
                             ? "환불 요구 발생"
-                            : "이번 달 예상수익 " + moneyText.format(project.currentRevenue())
+                            : "이번 달 버는 돈 +" + moneyText.format(project.currentRevenue())
                             + (project.currentMonthlyCost() > 0
-                            ? " · 추가비용 " + moneyText.format(project.currentMonthlyCost()) : ""),
+                            ? " · 지원비 -" + moneyText.format(project.currentMonthlyCost()) : ""),
                     project.getId(),
                     project.isRiskDecisionRequired(),
                     project.getRisk().getDisplayName(),
                     project.isRiskDecisionRequired()
-                            ? "추가 지원은 수익을 보전하고, 부분 환불은 남은 사업수익을 30% 줄입니다."
+                            ? "추가 지원은 돈을 내고 수익을 지킵니다. 부분 환불은 남은 수익이 30% 줄어듭니다."
                             : "",
                     moneyText.format(project.extraSupportCost()),
                     List.of()
@@ -1675,7 +1677,7 @@ public class CompanyPageModelAssembler {
                             long estMonthlyCost = estMonths > 0
                                     ? Math.round(project.getTotalCost() / (double) estMonths)
                                     : project.getTotalCost();
-                            String periodText = estMonths > 0 ? "약 " + estMonths + "개월 수행" : "영업팀 여력 부족";
+                            String periodText = estMonths > 0 ? "약 " + estMonths + "개월 작업" : "영업팀 여력 부족";
                             return new CompanyShortTermProjectView.Offer(
                                     project.getId(),
                                     project.getName(),
@@ -1728,10 +1730,10 @@ public class CompanyPageModelAssembler {
                     "개발 " + contract.getRemainingDevelopmentWork()
                             + " · 운영 " + contract.getRemainingOperationsWork() + " 작업 남음"
                             + (contract.getContractType().hasRiskRules()
-                            ? " · 납기 " + contract.getBuildMonthsProcessed()
+                            ? " · 기한 " + contract.getBuildMonthsProcessed()
                                     + "/" + contract.getBuildDeadlineMonths() + "개월"
                             : ""),
-                    "이번 달 구축비용 " + moneyText.format(contract.currentCost()),
+                    "이번 달 작업비 -" + moneyText.format(contract.currentCost()),
                     null,
                     "",
                     customerContractOffers(company, infrastructure),
@@ -1748,8 +1750,8 @@ public class CompanyPageModelAssembler {
                     "검수 통과",
                     contract.getClientName() + " · " + contract.getProjectName(),
                     100,
-                    "다음 월 정산에서 구축 완료금 수령 후 서비스 시작",
-                    "완료금 " + moneyText.format(contract.currentRevenue()),
+                    "다음 월 정산에서 납품 대금을 받고 서비스 시작",
+                    "납품 대금 +" + moneyText.format(contract.currentRevenue()),
                     null,
                     "",
                     customerContractOffers(company, infrastructure),
@@ -1767,8 +1769,8 @@ public class CompanyPageModelAssembler {
                             ? "구축 실패 정산" : "중도 종료 정산",
                     contract.getClientName() + " · " + contract.getProjectName(),
                     100,
-                    "다음 월 정산에서 반환금·위약금 지급",
-                    "지급 예정 " + moneyText.format(contract.currentCost()),
+                    "다음 월 정산에서 위약금을 냅니다",
+                    "위약금 -" + moneyText.format(contract.currentCost()),
                     null,
                     "",
                     customerContractOffers(company, infrastructure),
@@ -1784,7 +1786,7 @@ public class CompanyPageModelAssembler {
                     "갱신 결정",
                     contract.getClientName() + " · " + contract.getProjectName(),
                     100,
-                    "SLA 위반 " + contract.getSlaViolations() + "회",
+                    "약속 위반 " + contract.getSlaViolations() + "회",
                     "갱신 월 이용료 " + moneyText.format(renewalFee),
                     contract.getId(),
                     contract.getSlaViolations() == 0 ? "기존 조건 정상 갱신" : "월 이용료 10% 인하 조건",
@@ -1801,7 +1803,7 @@ public class CompanyPageModelAssembler {
                     contract.getActiveMonthsProcessed() * 100 / contract.getContractDurationMonths(),
                     (contract.getActiveMonthsProcessed() + 1) + " / "
                             + contract.getContractDurationMonths() + "개월"
-                            + " · SLA 위반 " + contract.getSlaViolations() + "회",
+                            + " · 약속 위반 " + contract.getSlaViolations() + "회",
                     "월 이용료 " + moneyText.format(contract.getMonthlyFee()),
                     null,
                     "",
@@ -1874,20 +1876,21 @@ public class CompanyPageModelAssembler {
                         default -> 100;
                     };
                     String detail = switch (contract.getStatus()) {
-                        case BUILDING -> "개발 " + contract.getRemainingDevelopmentWork()
-                                + " · 운영 " + contract.getRemainingOperationsWork() + " 작업 남음";
+                        case BUILDING -> "남은 일 개발 " + contract.getRemainingDevelopmentWork()
+                                + " · 운영 " + contract.getRemainingOperationsWork()
+                                + " · 남은 작업비 " + CompanyOutlookView.brief(moneyText, -contract.getRemainingBuildCost());
                         case ACTIVE -> (contract.getActiveMonthsProcessed() + 1) + " / "
-                                + contract.getContractDurationMonths() + "개월 · SLA 위반 "
+                                + contract.getContractDurationMonths() + "개월 · 약속 위반 "
                                 + contract.getSlaViolations() + "회";
-                        case RENEWAL_OFFERED -> "SLA 위반 " + contract.getSlaViolations() + "회";
+                        case RENEWAL_OFFERED -> "약속 위반 " + contract.getSlaViolations() + "회";
                         case COMPLETION_PAYMENT -> "다음 월 정산에서 서비스 시작";
-                        default -> "다음 월 정산에서 반환금·위약금 지급";
+                        default -> "다음 월 정산에서 위약금을 냅니다";
                     };
                     String amount = switch (contract.getStatus()) {
-                        case BUILDING -> "구축비용 " + moneyText.format(contract.currentCost());
-                        case COMPLETION_PAYMENT -> "완료금 " + moneyText.format(contract.currentRevenue());
-                        case ACTIVE, RENEWAL_OFFERED -> "월 이용료 " + moneyText.format(contract.getMonthlyFee());
-                        default -> "지급 예정 " + moneyText.format(contract.currentCost());
+                        case BUILDING -> "이번 달 작업비 -" + moneyText.format(contract.currentCost());
+                        case COMPLETION_PAYMENT -> "납품 대금 +" + moneyText.format(contract.currentRevenue());
+                        case ACTIVE, RENEWAL_OFFERED -> "월 이용료 +" + moneyText.format(contract.getMonthlyFee());
+                        default -> "위약금 -" + moneyText.format(contract.currentCost());
                     };
                     long renewalFee = contract.getSlaViolations() == 1
                             ? contract.getMonthlyFee() * 90 / 100 : contract.getMonthlyFee();
@@ -1931,7 +1934,7 @@ public class CompanyPageModelAssembler {
                             contract.getContractType().hasRiskRules()
                                     ? "기한 " + contract.getBuildDeadlineMonths() + "개월" : "기한 없음",
                             contract.getContractType().hasRiskRules()
-                                    ? "구축 기한 " + contract.getBuildDeadlineMonths() + "개월 · 3개월 지연 시 실패 · SLA 2회 시 중도 종료" : "튜토리얼 안전계약",
+                                    ? "구축 기한 " + contract.getBuildDeadlineMonths() + "개월 · 3개월 늦으면 실패 · 약속 위반 2회면 중도 종료" : "튜토리얼 안전계약",
                             Math.max(0, contract.getExpiresMarketMonth()
                                     - company.getMarketMonthsProcessed()) + "개월 남음",
                             available,

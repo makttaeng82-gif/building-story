@@ -34,6 +34,7 @@ let swapInProgress = false;
 let swapFallbackTimer = 0;
 let phoneWaitTimer = 0;
 let swapTarget = "";
+let lastPage = "";
 let swapFromTick = false;
 
 const audio = new Audio();
@@ -185,6 +186,7 @@ function syncUrlFromFrame(frame) {
         if (!loc || loc.href === "about:blank") return;
         const path = loc.pathname + loc.search;
         if (path.startsWith("/") && !path.startsWith("/play")) {
+            lastPage = path;
             window.history.replaceState(null, "", "/play?target=" + encodeURIComponent(path));
         }
         if (frame.contentDocument?.title) {
@@ -377,7 +379,8 @@ reloadFailure.querySelector("[data-game-return-city]").addEventListener("click",
                 if (current.location.href === "about:blank") return;
                 const path = current.location.pathname + current.location.search;
                 if (!gameFrameIsComplete(current, path)) {
-                    swapTarget = sanitizeTarget(path === "/error" ? swapTarget : path);
+                    // 명령 주소(POST)를 다시 열면 계속 실패하므로, 화면 주소가 아니면 마지막으로 잘 나온 화면으로 돌아간다.
+                    swapTarget = sanitizeTarget(current.location.pathname === "/main" ? path : lastPage || "/main");
                     showReloadFailure();
                     return;
                 }

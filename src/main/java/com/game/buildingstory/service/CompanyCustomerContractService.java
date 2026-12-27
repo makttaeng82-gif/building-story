@@ -154,7 +154,7 @@ public class CompanyCustomerContractService {
         workforceService.reserveMajorWork(company, CompanyDepartmentType.SERVICE_OPERATIONS, operationsWork);
         contract.accept(developmentWork, operationsWork);
         disclosureService.contractWon(company, contract);
-        return String.format("%s %s 수주 · 제품 조건 합의 · 월 이용료 %,d원 · 구축비 %,d원 · 구축 예상 %d개월",
+        return String.format("%s %s 체결 · 제품 조건 합의 · 월 이용료 %,d원 · 납품 대금 %,d원 · 구축 예상 %d개월",
                 contract.getClientName(), contract.getContractType().getDisplayName(),
                 contract.getMonthlyFee(), contract.getConstructionFee(), expectedMonths);
     }
@@ -284,10 +284,10 @@ public class CompanyCustomerContractService {
                     } else if (contract.getStatus()
                             == CompanyCustomerContractStatus.CONTRACT_FAILURE_PAYMENT) {
                         releaseBuildWork(company, contract);
-                        appendNotice(notice, contract.getClientName() + " 구축 실패 · 반환금·위약금 정산 예정");
+                        appendNotice(notice, contract.getClientName() + " 구축 실패 · 다음 달 위약금을 냅니다");
                         disclosureService.contractLost(company, contract, "약속한 기한 안에 구축을 끝내지 못했다.");
                     } else if (contract.getDelayMonths() > previousDelayMonths) {
-                        appendNotice(notice, contract.getClientName() + " 납기 지연 "
+                        appendNotice(notice, contract.getClientName() + " 구축 기한 지연 "
                                 + contract.getDelayMonths() + "개월");
                     } else {
                         appendNotice(notice, contract.getClientName() + " 구축 "
@@ -310,7 +310,7 @@ public class CompanyCustomerContractService {
                                     unresolvedServiceIncident);
                     contract.advanceActiveMonth(slaViolation);
                     if (contract.getStatus() == CompanyCustomerContractStatus.TERMINATION_PAYMENT) {
-                        appendNotice(notice, contract.getClientName() + " SLA 2회 위반 · 중도 종료");
+                        appendNotice(notice, contract.getClientName() + " 서비스 약속 2회 위반 · 중도 종료");
                         disclosureService.contractLost(company, contract, "약속한 서비스 품질을 두 번 지키지 못했다.");
                     } else if (contract.getStatus() == CompanyCustomerContractStatus.RENEWAL_OFFERED) {
                         appendNotice(notice, contract.getClientName() + " 계약 갱신 결정 필요");
@@ -318,7 +318,7 @@ public class CompanyCustomerContractService {
                         appendNotice(notice, contract.getClientName() + " 시험계약 종료");
                     } else if (contract.getSlaViolations() > previousViolations) {
                         company.adjustBrandScore(-1.0);
-                        appendNotice(notice, contract.getClientName() + " SLA 위반 · 다음 달 이용료 감면");
+                        appendNotice(notice, contract.getClientName() + " 서비스 약속 위반 · 다음 달 이용료를 못 받습니다");
                     }
                 }
                 case CONTRACT_FAILURE_PAYMENT, TERMINATION_PAYMENT -> {

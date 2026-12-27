@@ -114,7 +114,7 @@ class CompanyClientTests {
 
         product(430, 72, 64);
         long fee = contractService.expectedMonthlyFee(company, state("motorline-support").client());
-        assertThat(negotiate("motorline-support")).contains("모터라인 일반계약 수주", "구축 예상");
+        assertThat(negotiate("motorline-support")).contains("모터라인 일반계약 체결", "구축 예상");
         var deal = contractService.buildingContracts(company).getFirst();
         assertThat(deal.getCatalogKey()).isEqualTo("motorline-support");
         assertThat(deal.getRequiredSecurity()).isEqualTo(64);
@@ -162,7 +162,7 @@ class CompanyClientTests {
             ReflectionTestUtils.setField(department, "activeMajorWorkCount", 0);
             ReflectionTestUtils.setField(department, "allocatedMajorWorkload", 0);
         });
-        assertThat(negotiate("motorline-support")).contains("수주");
+        assertThat(negotiate("motorline-support")).contains("체결");
         assertThat(majorWorkUsageService.describe(company)).isEqualTo("모터라인 구축 2개");
     }
 
@@ -180,7 +180,7 @@ class CompanyClientTests {
         save("quickbox-logistics", CompanyCustomerContractType.NORMAL, CompanyCustomerContractStatus.OFFERED);
         assertThat(contractService.processSuccessfulMonth(company, false).candidateGenerated()).isFalse();
         assertThat(contractService.readyClientName(company)).contains("모터라인");
-        assertThat(negotiate("freshmeal-demand")).contains("프레시밀 일반계약 수주");
+        assertThat(negotiate("freshmeal-demand")).contains("프레시밀 일반계약 체결");
         assertThat(contractService.offeredContracts(company)).hasSize(1);
     }
 
@@ -204,7 +204,7 @@ class CompanyClientTests {
         company.promoteGrowthStage(CompanyGrowthStage.MIDSIZE);
         assertThat(clientService.chooseTarget(player.getId(), "goldenfood-menu")).contains("골든푸드");
         product(560, 74, 68);
-        assertThat(negotiate("goldenfood-menu")).contains("골든푸드 중견계약 수주");
+        assertThat(negotiate("goldenfood-menu")).contains("골든푸드 중견계약 체결");
         var deal = contractService.buildingContracts(company).getFirst();
         assertThat(deal.getContractType()).isEqualTo(CompanyCustomerContractType.MIDSIZE);
         assertThat(deal.getContractDurationMonths()).isEqualTo(12);

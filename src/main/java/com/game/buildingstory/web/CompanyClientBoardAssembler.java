@@ -91,14 +91,14 @@ public class CompanyClientBoardAssembler {
                     return new Deal(
                             target(company, new CompanyClientService.Target(state, clientKey.equals(company.getTargetClientKey()))),
                             outlook(company, contract, infrastructure, months),
-                            "구축비 " + moneyText.format(contract.getConstructionFee())
+                            "납품 대금 " + moneyText.format(contract.getConstructionFee())
                                     + " + 월 이용료 " + moneyText.format(contract.getMonthlyFee()) + " × " + duration + "개월"
                                     + (displaced > 0 ? " − 밀려나는 이용자 매출 월 " + moneyText.format(displaced) + " × " + duration + "개월" : ""),
-                            "구축 작업비 " + moneyText.format(contract.getRemainingBuildCost()) + " + 월 운영비 "
+                            "작업비 " + moneyText.format(contract.getRemainingBuildCost()) + " + 월 운영비 "
                                     + moneyText.format(CompanyCustomerContract.maintenanceCost(contract.getMonthlyFee())) + " × " + duration + "개월",
                             build,
                             type.hasRiskRules()
-                                    ? "구축이 기한보다 3개월 늦으면 계약이 깨지고, 서비스 약속(SLA)을 2번 어기면 중간에 끝납니다."
+                                    ? "구축이 기한보다 3개월 늦으면 계약이 깨지고, 서비스 약속을 2번 어기면 중간에 끝납니다."
                                     : "늦어도 위약금이 없는 연습 계약입니다.",
                             late ? "지금 인력으로는 기한을 넘깁니다. 인력을 늘린 뒤 계약하는 편이 안전합니다." : "",
                             capacityWarning(company, contract.getMonthlyFee(), infrastructure),
@@ -111,7 +111,8 @@ public class CompanyClientBoardAssembler {
             CompanyInfrastructureService.InfrastructureSnapshot infrastructure, int buildMonths) {
         return outlook(company, infrastructure, contract.getRemainingBuildCost(), contract.getConstructionFee(),
                 contract.getMonthlyFee(), contract.getContractDurationMonths(),
-                buildMonths > 0 ? "총 약 " + (buildMonths + contract.getContractDurationMonths()) + "개월 · 구축 " + buildMonths + "개월 뒤 " : "구축이 끝나면 ");
+                // 구축을 마친 다음 달에 납품 대금을 받고, 그다음 달부터 월 이용료가 들어온다.
+                buildMonths > 0 ? "총 약 " + (buildMonths + 1 + contract.getContractDurationMonths()) + "개월 · 구축 " + buildMonths + "개월과 납품 1개월 뒤 " : "구축이 끝나면 ");
     }
 
     CompanyOutlookView renewalOutlook(PlayerCompany company, CompanyCustomerContract contract, long renewalFee,

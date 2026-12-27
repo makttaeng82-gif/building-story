@@ -5,7 +5,7 @@ import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=6";
 import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
-import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
+import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v3";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
 import { setupHelpModal } from "./help-modal.js?v=premium-v28";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v10";
@@ -5251,7 +5251,7 @@ document.querySelectorAll("[data-secretary-bubble-deck]").forEach((deck) => {
 if (document.body.classList.contains("view-company")) {
     const decided = document.getElementById("toast")?.dataset.actionNotice || "";
     if (decided && !document.querySelector("[data-company-agm-result-modal], [data-company-listing-scene]")) {
-        import("./decision-sheet.js?v=1").then(({ showDecision }) => showDecision(decided, { playSfx, isBlocked: hasBlockingOverlay })).catch(() => {});
+        import("./decision-sheet.js?v=2").then(({ showDecision }) => showDecision(decided, { playSfx, isBlocked: hasBlockingOverlay })).catch(() => {});
     }
 
     // 상단 핵심 지표 변화 플래시 (sessionStorage 스냅샷 비교, 0 SQL)

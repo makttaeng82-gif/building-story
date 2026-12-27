@@ -36,7 +36,7 @@ public record CompanyOutlookView(List<Cell> cells, String line) {
         long upfront = next.getConstructionCost() * 30 / 100;
         return building(moneyText, next.getConstructionCost(), "최소 " + next.getConstructionMonths() + "개월",
                 "관리 한도", String.format("%,d명 → %,d명", current.getEmployeeLimit(), next.getEmployeeLimit()),
-                "계약금 " + moneyText.format(upfront) + " 먼저, 나머지는 매월 "
+                "시작할 때 " + moneyText.format(upfront) + ", 나머지는 매월 약 "
                         + moneyText.format((next.getConstructionCost() - upfront) / next.getConstructionMonths())
                         + " · 처리능력 +" + percent(current) + "% → +" + percent(next) + "%");
     }
@@ -45,9 +45,9 @@ public record CompanyOutlookView(List<Cell> cells, String line) {
         return Math.round((system.getCapacityMultiplier() - 1) * 100);
     }
 
-    /** 확인창에 한 줄로 다시 보여 준다. */
+    /** 확인창에 세 칸과 내는 때를 두 줄로 다시 보여 준다. */
     public String summary() {
-        return String.join(" · ", cells.stream().map(cell -> cell.label() + " " + cell.value()).toList());
+        return String.join(" · ", cells.stream().map(cell -> cell.label() + " " + cell.value()).toList()) + "\n" + line;
     }
 
     /** 10억이 넘으면 억 아래를 줄인다. */

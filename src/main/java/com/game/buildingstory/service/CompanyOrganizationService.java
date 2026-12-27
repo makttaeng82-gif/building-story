@@ -87,7 +87,9 @@ public class CompanyOrganizationService {
                 company.isOperationsSuspended() ? "기업 재가동 후 구축 가능" : requirement.text(),
                 next == null ? "-" : moneyText.format(next.getConstructionCost()),
                 next != null && next.requiresStrategyFinance() ? 2 : 1,
-                next == null ? null : CompanyOutlookView.organizationUpgrade(moneyText, current, next)
+                next == null ? null : CompanyOutlookView.organizationUpgrade(moneyText, current, next),
+                next != null && requirement.met() && company.getPendingOrganizationSystem() == null
+                        ? workBlocker(company, workPlan(company, next)) : ""
         );
     }
 
@@ -102,23 +104,16 @@ public class CompanyOrganizationService {
         Requirement requirement = requirement(company, next);
         if (!requirement.met()) return requirement.text();
         long upfront = next.getConstructionCost() * 30 / 100;
-        if (company.getCorporateCash() < upfront) return "계약금 " + moneyText.format(upfront) + "이 필요합니다.";
+        if (company.getCorporateCash() < upfront) return "시작할 때 낼 " + moneyText.format(upfront) + "이 필요합니다.";
         WorkPlan workPlan = workPlan(company, next);
-        try {
+        // 예약하다 난 오류를 여기서 삼키면 저장 전체가 취소돼 500이 되므로 먼저 확인한다.
+        String blocker = workBlocker(company, workPlan);
+        if (!blocker.isEmpty()) return blocker;
+        workforceService.reserveMajorWork(
+                company, CompanyDepartmentType.HR_ORGANIZATION, workPlan.hrAllocation());
+        if (workPlan.strategyAllocation() > 0) {
             workforceService.reserveMajorWork(
-                    company, CompanyDepartmentType.HR_ORGANIZATION, workPlan.hrAllocation());
-            if (workPlan.strategyAllocation() > 0) {
-                try {
-                    workforceService.reserveMajorWork(
-                            company, CompanyDepartmentType.STRATEGY_FINANCE, workPlan.strategyAllocation());
-                } catch (RuntimeException exception) {
-                    workforceService.releaseMajorWork(
-                            company, CompanyDepartmentType.HR_ORGANIZATION, workPlan.hrAllocation());
-                    throw exception;
-                }
-            }
-        } catch (IllegalStateException exception) {
-            return exception.getMessage();
+                    company, CompanyDepartmentType.STRATEGY_FINANCE, workPlan.strategyAllocation());
         }
         try {
             company.startOrganizationUpgrade(
@@ -137,11 +132,11 @@ public class CompanyOrganizationService {
                 company,
                 "organization-upgrade:start:" + next.name(),
                 CompanyCashFlowType.INVESTING,
-                next.getDisplayName() + " 계약금",
+                next.getDisplayName() + " 시작 비용",
                 -upfront
         );
         return next.getDisplayName() + " 구축 시작 · 최소 " + next.getConstructionMonths()
-                + "개월 · 계약금 " + moneyText.format(upfront);
+                + "개월 · 시작 비용 " + moneyText.format(upfront);
     }
 
     @Transactional
@@ -206,7 +201,7 @@ public class CompanyOrganizationService {
                 company,
                 "organization-upgrade:month:" + target.name() + ":" + months,
                 CompanyCashFlowType.INVESTING,
-                target.getDisplayName() + " 구축비",
+                target.getDisplayName() + " 비용",
                 -installment
         );
         boolean completed = company.getPendingOrganizationSystem() == null;
@@ -234,6 +229,25 @@ public class CompanyOrganizationService {
                 ? 0
                 : (int) Math.ceil(strategyWorkload / (double) target.getConstructionMonths());
         return new WorkPlan(hrWorkload, hrAllocation, strategyWorkload, strategyAllocation);
+    }
+
+    /** 지금 슬롯과 업무 여유로 구축을 시작할 수 없는 이유. 시작할 수 있으면 비어 있다. */
+    private String workBlocker(PlayerCompany company, WorkPlan plan) {
+        int needed = plan.strategyAllocation() > 0 ? 2 : 1;
+        int free = Math.max(0, workforceService.companyMajorWorkSlotLimit(company) - company.getActiveMajorWorkCount());
+        if (free < needed) {
+            return "회사 전체 슬롯이 " + needed + "개 필요한데 " + free + "개 남았습니다. 진행 중인 일이 끝나면 시작할 수 있습니다.";
+        }
+        String hr = workBlocker(company, CompanyDepartmentType.HR_ORGANIZATION, plan.hrAllocation());
+        return !hr.isEmpty() || needed == 1 ? hr
+                : workBlocker(company, CompanyDepartmentType.STRATEGY_FINANCE, plan.strategyAllocation());
+    }
+
+    private String workBlocker(PlayerCompany company, CompanyDepartmentType type, int workload) {
+        if (workforceService.canReserveMajorWork(company, type, workload)) return "";
+        return workforceService.departmentLoad(company, department(company, type)).availableSlots() <= 0
+                ? type.displayName() + " 슬롯이 남아 있지 않습니다. 진행 중인 일이 끝나면 시작할 수 있습니다."
+                : type.displayName() + " 업무 여유가 모자랍니다. 이 부서 인력을 늘리거나 진행 중인 일이 끝나면 시작할 수 있습니다.";
     }
 
     private int processableWork(

@@ -763,7 +763,7 @@ class CompanySettlementServiceTests {
         ReflectionTestUtils.setField(company, "productStability", 68);
         ReflectionTestUtils.setField(company, "productSecurity", 80);
         assertThat(customerContractService.negotiate(player.getId(), "hanul-public"))
-                .contains("시험계약 수주");
+                .contains("시험계약 체결");
         assertThat(company.getActiveMajorWorkCount()).isEqualTo(2);
 
         for (int month = 0; month < 20

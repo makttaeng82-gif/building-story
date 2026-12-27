@@ -150,6 +150,8 @@ public class CompanyServiceIncident {
         }
     }
 
+    public long getMonthlyResponseCost() { return monthlyResponseCost; }
+
     public long currentMonthlyCost() {
         return status == CompanyServiceIncidentStatus.RESPONSE_IN_PROGRESS ? monthlyResponseCost : 0;
     }

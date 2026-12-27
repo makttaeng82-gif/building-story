@@ -13,6 +13,8 @@ public record CompanyServiceIncidentView(
         boolean responseRequired,
         String emergencyRecoveryCost,
         String customerCompensationCost,
-        String monthlyResponseCost
+        String monthlyResponseCost,
+        String minimumPeriod,
+        String minimumTotalCost
 ) {
 }

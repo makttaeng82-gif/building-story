@@ -203,8 +203,8 @@ public class CompanyReportingService {
                         new Amount("마케팅비", marketing),
                         new Amount("플랫폼 운영비", platform),
                         new Amount("사옥 · 해외 거점 운영비", globalBranchCost),
-                        new Amount("단기 사업비", projectCost),
-                        new Amount("계약 수행비", contractCost),
+                        new Amount("단기 사업 작업비", projectCost),
+                        new Amount("기업계약 작업비 · 운영비", contractCost),
                         new Amount("장애 대응비", incidentCost)
                 )
         );

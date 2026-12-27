@@ -55,8 +55,10 @@ class CompanyOutlookViewTests {
 
         long cost = 0;
         long income = 0;
+        int settlements = 0;
         contract.accept(40, 20);
         while (contract.getStatus() != CompanyCustomerContractStatus.RENEWAL_OFFERED) {
+            settlements++;
             cost += contract.currentCost();
             income += contract.currentRevenue();
             switch (contract.getStatus()) {
@@ -67,7 +69,8 @@ class CompanyOutlookViewTests {
         }
         assertThat(values(view)).containsExactly("-" + moneyText.format(cost), "+" + moneyText.format(income),
                 "+" + moneyText.format(income - cost));
-        assertThat(view.line()).isEqualTo("총 약 15개월 · 구축 3개월 뒤 12개월 동안 매월 +43억원");
+        assertThat(settlements).isEqualTo(16);
+        assertThat(view.line()).isEqualTo("총 약 16개월 · 구축 3개월과 납품 1개월 뒤 12개월 동안 매월 +43억원");
     }
 
     @Test
@@ -75,7 +78,7 @@ class CompanyOutlookViewTests {
         CompanyOrganizationSystem next = CompanyOrganizationSystem.values()[1];
         CompanyOutlookView view = CompanyOutlookView.organizationUpgrade(moneyText, CompanyOrganizationSystem.values()[0], next);
         assertThat(view.cells()).extracting(CompanyOutlookView.Cell::label).containsExactly("쓰는 돈", "걸리는 기간", "관리 한도");
-        assertThat(view.line()).contains("계약금 " + moneyText.format(next.getConstructionCost() * 30 / 100) + " 먼저");
+        assertThat(view.line()).contains("시작할 때 " + moneyText.format(next.getConstructionCost() * 30 / 100));
     }
 
     private static List<String> values(CompanyOutlookView view) {

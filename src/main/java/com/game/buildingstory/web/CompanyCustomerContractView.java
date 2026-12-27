@@ -25,6 +25,10 @@ public record CompanyCustomerContractView(
             String renewalTerms,
             CompanyOutlookView renewalOutlook
     ) {
+        /** 받는 돈인지 내는 돈인지 색을 나누려고 쓴다. */
+        public boolean paying() {
+            return amount.contains(" -");
+        }
     }
 
     public record Offer(

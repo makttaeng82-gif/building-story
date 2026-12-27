@@ -50,6 +50,8 @@
 .view-company .company-outlook dd.is-loss { color: var(--company-red); }
 .view-company .company-outlook p { display: block; margin: 6px 0 0; color: var(--company-muted); font-size: 12px; line-height: 1.5; }
 .company-command-summary > [data-company-command-outlook-row] { grid-column: 1 / -1; }
+.company-command-summary [data-company-command-outlook] { white-space: pre-line; }
+.view-company .company-org-blocker { color: var(--company-orange); }
 .company-command-summary > [data-company-command-outlook-row][hidden] { display: none; }
 .view-company .company-dept-capacity { margin: 0; color: var(--company-orange); font-size: 13px; line-height: 1.5; }
 .company-work-slots { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--company-line); border-radius: 6px; }

@@ -75,8 +75,8 @@
         <div class="company-client-checks">
             <th:block th:replace="~{fragments/company-outlook :: outlook(${deal.outlook})}"></th:block>
             <dl class="company-client-terms">
-                <div><dt>수입 내역</dt><dd><th:block th:text="${deal.incomeDetail}">구축비 + 월 이용료</th:block><small>구축비는 첫 정산에 30%, 구축을 마치면 70%를 받습니다</small></dd></div>
-                <div><dt>지출 내역</dt><dd th:text="${deal.costDetail}">구축 작업비 + 운영비</dd></div>
+                <div><dt>버는 돈 내역</dt><dd><th:block th:text="${deal.incomeDetail}">납품 대금 + 월 이용료</th:block><small>납품 대금은 첫 정산에 30%, 다 만들면 70%를 받습니다</small></dd></div>
+                <div><dt>쓰는 돈 내역</dt><dd th:text="${deal.costDetail}">작업비 + 운영비</dd></div>
                 <div><dt>구축 기간</dt><dd th:text="${deal.build}">6개월</dd></div>
                 <div><dt>맡을 부서</dt><dd>AI개발팀 · 서비스운영팀<small>회사 전체 슬롯 2개와 두 부서 슬롯을 1개씩 씁니다</small></dd></div>
             </dl>

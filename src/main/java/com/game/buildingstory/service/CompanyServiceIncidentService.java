@@ -25,6 +25,9 @@ public class CompanyServiceIncidentService {
     private static final int CRITICAL_OPERATIONS_WORK = 120;
     private static final int MAXIMUM_DEVELOPMENT_ASSIGNMENT = 60;
     private static final int MAXIMUM_OPERATIONS_ASSIGNMENT = 40;
+    /** 두 부서를 최대로 투입했을 때 치명 장애 대응에 걸리는 개월. */
+    public static final int CRITICAL_MINIMUM_MONTHS = Math.max(
+            CRITICAL_DEVELOPMENT_WORK / MAXIMUM_DEVELOPMENT_ASSIGNMENT, CRITICAL_OPERATIONS_WORK / MAXIMUM_OPERATIONS_ASSIGNMENT);
 
     private final PlayerRepository playerRepository;
     private final PlayerCompanyRepository companyRepository;

@@ -24,7 +24,7 @@ const RED = "#b3211b";
 const DARK = "#2c3a55";
 
 const VERDICTS = [
-    [/계약 수주 ·/, "수주"],
+    [/(?:시험|일반|중견|대형|전략)계약 체결 ·/, "계약"],
     [/압도적 가결/, "가결"],
     [/부결/, "부결", "warn"],
     [/가결/, "가결"],
@@ -42,8 +42,8 @@ export function decisionFromNotice(notice) {
     return {
         seal: found[1],
         tone: found[2] || "good",
-        contract: found[1] === "수주",
-        subject: subject.replace(/^\[(.*?)\]\s*/, "$1 ").replace(/계약 수주$/, "계약"),
+        contract: found[1] === "계약",
+        subject: subject.replace(/^\[(.*?)\]\s*/, "$1 ").replace(/계약 체결$/, "계약"),
         lines: rest.slice(0, 6).map((text) => ({
             text,
             // 퇴사위험이나 기술부채는 줄어드는 것이 좋은 일이다.

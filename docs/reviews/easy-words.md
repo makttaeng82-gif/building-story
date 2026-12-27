@@ -23,4 +23,4 @@
 
 ## 검수
 
-딥시크 검수 대기.
+딥시크가 45cd768을 읽기 전용으로 검수했다. P0~P2 없음. 화면·도움말·휴대폰·풀이 용어와 구독료 계산 기준이 일치한다. P3로 CompanyGrowthStage.java:6 주석과 PlayerCompanyLongTermSimulator.java:850 출력 헤더의 옛 표현이 남아 있다. 게임 화면에 나오지 않아 유지했다.

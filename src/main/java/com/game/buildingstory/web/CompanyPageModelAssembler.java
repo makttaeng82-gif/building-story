@@ -463,7 +463,7 @@ public class CompanyPageModelAssembler {
                             boardDigest.mediation(), secretaryOverview.unpaidCount(),
                             (CompanyCustomerContractService.ContractStep) model.getAttribute("companyNextStep"),
                             companyServiceIncidentService.activeIncident(company)
-                                    .map(incident -> "장애를 복구하는 중입니다 · " + incident.progressPercent() + "%").orElse(""), daysToSettlement(player)));
+                                    .map(incident -> "장애를 복구하는 중입니다 · " + incident.progressPercent() + "%").orElse(""), player.getElapsedDays()));
             // CEO 결재 데스크 집계 (추가 SQL 0건 — 이미 로드된 리스트/맵 재사용)
             int deskIssueCount = (int) externalEventResponses.stream()
                     .filter(CompanyDepartmentActionService.ExternalEventResponseView::available)
@@ -489,32 +489,22 @@ public class CompanyPageModelAssembler {
                     "hr", "인사조직팀",
                     "finance", "전략재무팀"
             );
-            long latestOutflow = (recentSettlements != null && !recentSettlements.isEmpty())
-                    ? Math.max(0L, recentSettlements.getFirst().getTotalRevenue() - recentSettlements.getFirst().getOperatingProfit())
-                    : 0L;
+            // 정산이 쓰는 총지출과 같다: 영업비 + 세금 + 회사채 이자와 원금
+            long latestOutflow = recentSettlements == null || recentSettlements.isEmpty() ? 0L
+                    : recentSettlements.getFirst().getTotalRevenue() - recentSettlements.getFirst().getOperatingProfit()
+                            + recentSettlements.getFirst().getCorporateTax() + recentSettlements.getFirst().getFinancingCost()
+                            + recentSettlements.getFirst().getDebtPrincipalPayment();
             long autoSafetyBase = Math.max(essentialMonthlyCost, latestOutflow);
             long autoSafetyCash = Math.multiplyExact(Math.max(10_000_000_000L, autoSafetyBase), 3L);
-            boolean autoCashReady = company.getCorporateCash() >= autoSafetyCash && !company.isOperationsSuspended();
+            boolean autoCashReady = company.getCorporateCash() > autoSafetyCash && !company.isOperationsSuspended();
             long autoCashShortfall = Math.max(0L, autoSafetyCash - company.getCorporateCash());
             model.addAttribute("companyDelegation", delegation(player, company, departments, deptActionsByKey, coreEmployees,
                     secMap.keySet(), autoCashReady, moneyText.format(autoSafetyCash)));
 
-            // 비서가 맡은 업무의 실행 순서(운영 위기 > 인사 > 개발 > 재무 > 영업) 상위 2개 미완료 부서 계산
-            List<String> autoEnabledKeys = List.of("operations", "hr", "development", "finance", "sales").stream()
-                    .filter(dk -> Boolean.TRUE.equals(deptAutoByKey.get(dk)))
-                    .toList();
-            List<String> autoPendingKeys = autoEnabledKeys.stream()
-                    .filter(dk -> deptActionsByKey.getOrDefault(dk, List.of()).stream().noneMatch(a -> a.completedThisMonth())
-                            && deptActionsByKey.getOrDefault(dk, List.of()).stream().anyMatch(a -> a.available()))
-                    .toList();
-            java.util.Set<String> autoScheduledKeys = new java.util.LinkedHashSet<>(
-                    autoPendingKeys.subList(0, Math.min(2, autoPendingKeys.size())));
-            String scheduledLabel = autoScheduledKeys.stream()
-                    .map(k -> deptLabels.getOrDefault(k, k))
-                    .collect(java.util.stream.Collectors.joining(" · "));
+            long autoEnabled = deptAutoByKey.values().stream().filter(Boolean.TRUE::equals).count();
             String autoSummaryText;
             String autoSummaryTone;
-            if (autoEnabledKeys.isEmpty()) {
+            if (autoEnabled == 0) {
                 autoSummaryText = "모든 부서의 월간 업무를 대표가 직접 합니다. [비서에게 맡기기]에서 부서마다 맡길 수 있습니다.";
                 autoSummaryTone = "muted";
             } else if (!autoCashReady) {
@@ -522,19 +512,11 @@ public class CompanyPageModelAssembler {
                         : "비서에게 맡긴 업무는 현금이 " + moneyText.format(autoCashShortfall)
                         + " 부족해 이번 정산에 쉽니다. 급한 업무는 여기서 직접 하세요.";
                 autoSummaryTone = "warn";
-            } else if (autoScheduledKeys.isEmpty()) {
-                autoSummaryText = "비서에게 맡긴 부서는 이번 달에 더 할 업무가 없습니다.";
-                autoSummaryTone = "good";
             } else {
-                autoSummaryText = "다음 1일에 비서가 할 부서: " + scheduledLabel + ". 여기서 먼저 직접 해도 됩니다.";
+                autoSummaryText = "맡긴 " + autoEnabled + "부서 가운데 급한 순으로 2건까지 다음 1일에 비서가 합니다. 이번 달 업무는 여기서 직접 할 수 있습니다.";
                 autoSummaryTone = "good";
             }
-            model.addAttribute("companyDeskAutonomousSummary", Map.of(
-                    "text", autoSummaryText,
-                    "tone", autoSummaryTone,
-                    "enabledCount", autoEnabledKeys.size(),
-                    "cashReady", autoCashReady
-            ));
+            model.addAttribute("companyDeskAutonomousSummary", Map.of("text", autoSummaryText, "tone", autoSummaryTone));
 
             int deskActionAvailCount = 0;
             int deskActionDeptAvailCount = 0;
@@ -542,7 +524,6 @@ public class CompanyPageModelAssembler {
                 if (!launchedDeptKeys.contains(dk)) continue;
                 boolean deptHasAvailable = false;
                 boolean isAuto = Boolean.TRUE.equals(deptAutoByKey.get(dk));
-                boolean isScheduledAuto = isAuto && autoCashReady && autoScheduledKeys.contains(dk);
                 for (var act : deptActionsByKey.getOrDefault(dk, List.of())) {
                     if (act.available()) {
                         deskActionAvailCount++;
@@ -557,12 +538,9 @@ public class CompanyPageModelAssembler {
                             if (!autoCashReady) {
                                 statusTag = "맡긴 업무 보류(현금 부족) · 직접 가능";
                                 statusTone = "is-auto-hold";
-                            } else if (isScheduledAuto) {
-                                statusTag = "다음 1일 비서가 실행 · 직접 가능";
-                                statusTone = "is-auto-ready";
                             } else {
-                                statusTag = "맡긴 업무 대기(월 2건) · 직접 가능";
-                                statusTone = "is-auto-hold";
+                                statusTag = "비서가 맡은 부서 · 직접 가능";
+                                statusTone = "is-auto-ready";
                             }
                         } else {
                             statusTag = "실행 가능";
@@ -1117,13 +1095,13 @@ public class CompanyPageModelAssembler {
             int expires = offeredCustomerContractList.stream()
                     .mapToInt(com.game.buildingstory.domain.CompanyCustomerContract::getExpiresMarketMonth).min().orElse(month + 3);
             decisions.add(CompanyDecisionView.Item.offer("기업계약 제안 " + offeredCustomerContracts + "건",
-                    CompanyDecisionView.daysLeft(expires - month, daysToSettlement(player)), "contracts"));
+                    expires - month, player.getElapsedDays(), "contracts"));
         }
         if (offeredShortTermProjects > 0) {
             int expires = offeredShortTermProjectList.stream()
                     .mapToInt(com.game.buildingstory.domain.CompanyShortTermProject::getExpiresMarketMonth).min().orElse(month + 2);
             decisions.add(CompanyDecisionView.Item.offer("단기사업 제안 " + offeredShortTermProjects + "건",
-                    CompanyDecisionView.daysLeft(expires - month, daysToSettlement(player)), "projects"));
+                    expires - month, player.getElapsedDays(), "projects"));
         }
         var financeView = companyFinanceService.view(company, essentialMonthlyCost);
         boolean financeLaunched = departments.stream().anyMatch(department -> "finance".equals(department.key()));
@@ -1521,10 +1499,6 @@ public class CompanyPageModelAssembler {
                         .toList(),
                 directions
         );
-    }
-
-    private static int daysToSettlement(Player player) {
-        return player.getDaysInCurrentMonth() - player.getDay() + 1;
     }
 
     /** 첫 정산 결과와 첫 분기 보고만 한 번씩 알린다. 나머지 안내는 "대표가 결정할 일"이 맡는다. */

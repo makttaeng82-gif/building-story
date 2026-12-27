@@ -4387,6 +4387,9 @@ async function applySoftTick(result) {
     if (result.elapsedDays != null) {
         advanceNewsAge(result.elapsedDays - Number(document.body.dataset.elapsedDays));
         document.body.dataset.elapsedDays = String(result.elapsedDays);
+        document.querySelectorAll("[data-due-day]").forEach((due) => {
+            due.textContent = `D-${Math.max(0, Number(due.dataset.dueDay) - result.elapsedDays)}`;
+        });
         window.dispatchEvent(new CustomEvent("buildingStory:dayAdvanced", { detail: { elapsedDays: result.elapsedDays } }));
     }
     const dateText = document.querySelector(".date-card strong");
@@ -6315,21 +6318,11 @@ if (document.body.classList.contains("view-company")) {
         const dilemmaAlert = snap.co.approvals.find((a) => a.badge === "결재");
         const urgentCnt = snap.co.urgentApprovalsCount;
         const autoRaw = (phoneShell.dataset.phoneAutoDepts || "").trim();
-        const autoReadySet = new Set();
-        const autoQueuedSet = new Set();
-        const autoHoldSet = new Set();
-        autoRaw.split("|").forEach((seg) => {
-            if (seg.startsWith("ready:")) seg.slice(6).split(",").filter(Boolean).forEach((k) => autoReadySet.add(k));
-            else if (seg.startsWith("queued:")) seg.slice(7).split(",").filter(Boolean).forEach((k) => autoQueuedSet.add(k));
-            else if (seg.startsWith("hold:")) seg.slice(5).split(",").filter(Boolean).forEach((k) => autoHoldSet.add(k));
-        });
-        const autoNote = autoReadySet.has(deptNav)
-            ? " 맡겨 주신 월간 업무는 다음 1일에 제가 진행할 예정입니다."
-            : (autoQueuedSet.has(deptNav)
-                ? " 월간 업무를 맡겨 주셨지만 회사 전체 월 2건까지라 이번에는 쉴 수 있습니다. 급하시면 [부서 업무 직접 하기]에서 실행해 주세요."
-                : (autoHoldSet.has(deptNav)
-                    ? " 월간 업무를 맡겨 주셨지만 남겨 둘 현금이 부족해 이번에는 쉴 수 있습니다. 급하시면 [부서 업무 직접 하기]에서 실행해 주세요."
-                    : ""));
+        const [autoState, autoKeys = ""] = autoRaw.split(":");
+        const autoNote = !autoKeys.split(",").includes(deptNav) ? ""
+            : autoState === "ready"
+                ? " 맡겨 주신 월간 업무는 다음 1일에 급한 부서부터 회사 전체 2건까지 합니다."
+                : " 월간 업무를 맡겨 주셨지만 남겨 둘 현금이 부족해 이번에는 쉴 수 있습니다. 급하시면 [부서 업무 직접 하기]에서 실행해 주세요.";
         const extraTalkAction = talkReady ? [{ label: "공식 전략 대화 →", kind: "companyNav", value: deptNav }] : [];
         const talkNote = autoNote + (talkReady ? " 이번 달 공식 전략 대화도 열려 있어요!" : "") + diagNote;
 

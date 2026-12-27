@@ -10,7 +10,7 @@ public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, b
 
     /**
      * @param worker    일을 맡는 비서 이름. 비서가 없으면 빈 문자열이고 부서가 대신 처리한다.
-     * @param tone      실행 good, 보류 warn, 직접 하거나 결과가 없으면 muted
+     * @param tone      실행 good, 보류 warn, 결과가 없으면 muted
      * @param duties    맡는 월간 업무
      */
     public record Row(String type, String department, String worker, String imagePath, boolean delegated,
@@ -19,7 +19,8 @@ public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, b
         static Row of(String type, String department, String worker, String imagePath, boolean delegated,
                       CompanyDelegationResult last, CompanyDelegationResult.Entry entry, List<String> duties) {
             String text = String.join(" · ", duties);
-            if (!delegated) {
+            // 이번 달에 비서가 한 일은 직접으로 바꿔도 다음 정산까지 남긴다.
+            if (!delegated && (entry == null || !entry.ran())) {
                 return new Row(type, department, worker, imagePath, false, "muted", "대표가 직접 합니다", "", text);
             }
             if (entry == null) {
@@ -27,7 +28,7 @@ public record CompanyDelegationView(Map<String, Row> rows, int delegatedCount, b
                         last == null ? "다음 달 1일 결과부터 보여 줍니다" : "다음 달 1일부터 맡습니다", "", text);
             }
             return entry.ran()
-                    ? new Row(type, department, worker, imagePath, true, "good", last.month() + "월 실행 · " + entry.title(), entry.detail(), text)
+                    ? new Row(type, department, worker, imagePath, delegated, "good", last.month() + "월 실행 · " + entry.title(), entry.detail(), text)
                     : new Row(type, department, worker, imagePath, true, "warn", last.month() + "월 보류", entry.reason(), text);
         }
     }

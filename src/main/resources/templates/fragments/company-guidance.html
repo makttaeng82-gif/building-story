@@ -36,7 +36,7 @@
 <article class="cd-row" th:classappend="' is-' + ${item.tone}">
 <span class="cd-tag" th:text="${item.tag}">긴급</span>
 <div class="cd-text"><strong th:text="${item.title}">할 일</strong><small th:text="${item.text}">놔두면 생기는 일</small></div>
-<em class="cd-due" th:text="${item.due}">기한</em>
+<em class="cd-due" th:attr="data-due-day=${item.dated ? item.dueDay : null}" th:text="${item.due}">기한</em>
 <button type="button" class="cg-btn" th:if="${item.plan != null}" data-keep-open="plan" aria-controls="companyCapacityPlan" aria-expanded="false" data-open-label="접기" th:attr="data-closed-label=${item.button}" th:text="${item.button}">늘리는 방법</button>
 <button type="button" class="cg-btn" th:if="${item.opens == 'dilemma'}" data-company-dilemma-open th:text="${item.button}">안건 열기</button>
 <button type="button" class="cg-btn" th:if="${item.opens == 'rival'}" data-company-rival-open th:text="${item.button}">대응 정하기</button>

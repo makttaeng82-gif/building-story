@@ -19,6 +19,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CompanyDecisionViewTests {
+    /** 1월 31일. 정산 두 번 뒤는 3월 1일이라 29일 남는다. */
+    private static final int TODAY = 31;
     private static final Item INCIDENT = Item.go(Order.DAMAGE, "danger", "긴급", "연산장비 장애 · 중대", "피해", "바로 결정", "장애 대응하기", "core-product:incident");
     private static final DilemmaView DILEMMA = new DilemmaView(1L, "전략 제휴", "독점 공급 제안", "", "1개월 내 결재", 1, List.of());
 
@@ -30,7 +32,10 @@ class CompanyDecisionViewTests {
         assertThat(view.items()).extracting(Item::title)
                 .containsExactly("연산장비 장애 · 중대", "CAPACITY 제목", "독점 공급 제안", "기업계약 제안 1건", "TECH_DEBT 제목");
         // 기한이 가까운 것부터 보인다.
-        assertThat(view.items().get(2).due()).isEqualTo("D-7");
+        assertThat(view.items().get(2).due()).isEqualTo("D-1");
+        assertThat(view.items().get(3).due()).isEqualTo("D-29");
+        // 다음 정산에 끝나는 안건은 긴급이 아니어도 다른 탭에서 알린다.
+        assertThat(view.pressing()).extracting(Item::title).containsExactly("연산장비 장애 · 중대", "CAPACITY 제목", "독점 공급 제안");
         assertThat(view.hiddenCount()).isEqualTo(2);
         // 권장은 수치가 나빠도 긴급으로 세지 않는다.
         assertThat(view.urgentCount()).isEqualTo(2);
@@ -64,11 +69,11 @@ class CompanyDecisionViewTests {
 
     private static CompanyDecisionView decide(List<Item> items, List<Issue> issues, DilemmaView dilemma, ContractStep next) {
         return CompanyDecisionView.of(items, new CompanyGuidance(new Flow(10, 10, 10, 10, 0, Bottleneck.NONE, 50), issues),
-                dilemma, null, List.of(), null, 0, next, "", 7);
+                dilemma, null, List.of(), null, 0, next, "", TODAY);
     }
 
     private static Item contract(String title) {
-        return Item.offer(title, 12, "contracts");
+        return Item.offer(title, 2, TODAY, "contracts");
     }
 
     private static Issue issue(String key, String tone) {

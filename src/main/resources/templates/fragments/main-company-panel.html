@@ -261,8 +261,8 @@
         <button type="button" role="tab" id="companyTabGrowth" data-company-tab="growth" aria-controls="companyPanelGrowth" aria-selected="false">성장 · 경쟁<span th:if="${companyRivalRace != null}" th:text="${companyRivalRace.shareRank + '위'}">1위</span></button>
         <button type="button" role="tab" id="companyTabRecords" data-company-tab="records" aria-controls="companyPanelRecords" aria-selected="false">기록<span data-cs-tab-new hidden>새 정산</span></button>
     </nav>
-    <p class="company-urgent-line" data-company-urgent-line hidden th:if="${companyDecisions != null and companyDecisions.urgentCount > 0}">
-        <b th:text="'긴급 ' + ${companyDecisions.urgentCount}">긴급 1</b><span th:text="${companyDecisions.items[0].title + (companyDecisions.urgentCount > 1 ? ' 외 ' + (companyDecisions.urgentCount - 1) + '건' : '')}">가장 급한 일</span>
+    <p class="company-urgent-line" data-company-urgent-line hidden th:if="${companyDecisions != null and !companyDecisions.pressing.isEmpty()}">
+        <b th:text="${companyDecisions.urgentCount > 0 ? '긴급 ' + companyDecisions.urgentCount : '이번 달 마감'}">긴급 1</b><span th:text="${companyDecisions.pressing[0].title + (companyDecisions.pressing.size() > 1 ? ' 외 ' + (companyDecisions.pressing.size() - 1) + '건' : '')}">가장 급한 일</span>
         <button type="button" data-company-tab-go="run">운영에서 보기</button>
     </p>
 

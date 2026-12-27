@@ -438,7 +438,7 @@
     <dialog th:fragment="newsDialog" class="stock-news-dialog" data-stock-news-dialog>
         <div class="stock-news-dialog-head">
             <div><h2 data-stock-news-heading>뉴스 상세</h2></div>
-            <div class="stock-news-dialog-actions"><span>Ⅱ 일시정지</span><button class="stock-dialog-close" type="button" data-stock-news-close aria-label="닫기">×</button></div>
+            <div class="stock-news-dialog-actions"><span th:unless="${stockWindowMode == true}">Ⅱ 일시정지</span><button class="stock-dialog-close" type="button" data-stock-news-close aria-label="닫기">×</button></div>
         </div>
         <ul class="stock-news-detail stock-chart-news-list" data-stock-chart-news-list hidden></ul>
         <article class="stock-news-detail" data-stock-chart-loaded-detail hidden></article>
@@ -472,7 +472,7 @@
             <div><h2>증권계좌 입출금</h2></div>
             <button class="stock-dialog-close" type="button" data-stock-account-close aria-label="닫기">×</button>
         </div>
-        <div class="stock-account-pause-notice"><strong>Ⅱ</strong><span>입출금 창을 닫을 때까지 게임 시간이 정지됩니다.</span></div>
+        <div class="stock-account-pause-notice" th:unless="${stockWindowMode == true}"><strong>Ⅱ</strong><span>입출금 창을 닫을 때까지 게임 시간이 정지됩니다.</span></div>
         <div class="stock-account-balances">
             <div><span>개인자금</span><strong id="stockDialogCash" th:text="${@moneyText.format(player.cash)}">0원</strong></div>
             <div><span>증권 예수금</span><strong id="stockDialogSecuritiesCash" th:text="${@moneyText.format(player.securitiesCash)}">0원</strong></div>
@@ -514,7 +514,7 @@
                      data-allocation-percent=${activeNpcIpo.expectedAllocationPercent()},data-subscription-fee=${activeNpcIpo.subscriptionFee()}">
         <div class="stock-ipo-dialog-head">
             <div><h2>공모주 청약</h2></div>
-            <div class="stock-ipo-dialog-actions"><span>Ⅱ 일시정지</span><button class="stock-dialog-close" type="button" data-stock-ipo-close aria-label="닫기">×</button></div>
+            <div class="stock-ipo-dialog-actions"><span th:unless="${stockWindowMode == true}">Ⅱ 일시정지</span><button class="stock-dialog-close" type="button" data-stock-ipo-close aria-label="닫기">×</button></div>
         </div>
         <div class="stock-ipo-company-head">
             <div><span th:text="${activeNpcIpo.industry()} + ' · 기본 변동성 ' + ${activeNpcIpo.riskText()}">IT · 기본 변동성 보통</span><h3 th:text="${activeNpcIpo.companyName()}">기업명</h3><p th:text="${activeNpcIpo.description()}">기업 설명</p></div>
@@ -752,11 +752,11 @@
             </section>
             </div>
             <p class="stock-order-note stock-capacity-note" data-price-field="liquidity" th:unless="${stock.key() == 'player-company'}"
-               title="실제 주문 가능 수량은 시장 유동성, 예수금, 가격 영향, 수수료 0.3%를 모두 반영한 값입니다.">
+               title="실제 주문 가능 수량은 시장 유동성, 예수금, 가격 영향, 수수료 0.3%를 모두 반영한 값입니다."><th:block th:fragment="capacity">
                 <span>시장 유동성 한도 <strong th:text="${#numbers.formatInteger(quote.availableBuyQuantity(), 1, 'COMMA')} + '주'">0주</strong></span>
                 <span>예수금 한도 <strong th:text="${#numbers.formatInteger(quote.cashAffordableBuyQuantity(), 1, 'COMMA')} + '주'">0주</strong> <small>(현재가·수수료 기준)</small></span>
                 <span>실제 주문 가능 <strong th:text="${#numbers.formatInteger(quote.maxAffordableBuyQuantity(), 1, 'COMMA')} + '주'">0주</strong> <small>(유동성·가격 영향 반영)</small></span>
-            </p>
+            </th:block></p>
             <p class="stock-order-note stock-simulation-note" th:unless="${stock.key() == 'player-company'}">
                 체결 예상가·거래 후 주가·예상 수익률은 현재 입력 수량과 현재 유동성 기준 예상치이며, 실제 체결가와 다를 수 있습니다.
             </p>

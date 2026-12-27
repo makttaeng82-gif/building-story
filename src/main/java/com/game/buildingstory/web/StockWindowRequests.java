@@ -31,6 +31,7 @@ class StockWindowRequests implements WebMvcConfigurer, HandlerInterceptor {
 
     @Override
     public void postHandle(HttpServletRequest req, HttpServletResponse res, Object handler, ModelAndView view) {
+        if (req.getHeader("X-Stock-Window") != null && view != null) view.addObject("stockWindowMode", true);
         if (req.getParameter("windowPlayer") == null || view == null || view.getViewName() == null
                 || !view.getViewName().startsWith("redirect:/main")) return;
         view.setViewName("redirect:" + UriComponentsBuilder.fromPath("/stocks/window")

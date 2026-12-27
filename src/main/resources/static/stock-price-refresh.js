@@ -126,7 +126,8 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
     if (quarters && nextQuarters && quarters.innerHTML !== nextQuarters.innerHTML) quarters.replaceWith(nextQuarters);
     for (const target of document.querySelectorAll("[data-price-field]")) {
         const source = fields.querySelector(`[data-price-field="${target.dataset.priceField}"]`);
-        if (source) setPriceText(target, source.textContent, source.className);
+        if (target.dataset.priceField === "liquidity") target.innerHTML = source.innerHTML;
+        else if (source) setPriceText(target, source.textContent, source.className);
     }
     for (const property of ["stockPrice", "marketBuyLimit", "marketBuyAvailable", "stockOneShareBuyPrice", "marketSellLimit"]) {
         order.dataset[property] = panel.dataset[property];

@@ -23,7 +23,7 @@
         <span data-price-field="per" th:text="${quote.companyDetail().priceEarningsRatioText()}"></span>
         <span data-price-field="pbr" th:text="${quote.companyDetail().priceBookRatioText()}"></span>
         <span data-price-field="position-profit" th:class="${quote.valuationProfit() > 0 ? 'up' : (quote.valuationProfit() < 0 ? 'down' : 'flat')}" th:text="${quote.valuationProfitText()}"></span>
-        <span data-price-field="liquidity" th:text="'즉시 매수 가능 ' + ${quote.liquidityText()} + ' · 예상 금액은 현재가 기준(가격 영향 별도) · 수수료 0.3%'"></span>
+        <span data-price-field="liquidity" th:insert="~{fragments/main-stock-panel :: capacity}"></span>
         <span data-price-field="holdings-value" th:text="${stockPriceHoldings.totalValuationText()}"></span>
         <span data-price-field="holdings-profit" th:class="${stockPriceHoldings.profitDirection()}" th:text="${stockPriceHoldings.totalProfitText()}"></span>
         <span data-price-field="founder-value" th:text="${quote.founderMarketValueText()}"></span>

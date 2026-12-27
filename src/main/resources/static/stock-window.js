@@ -48,6 +48,7 @@ export function startStockWindow(apply, busy, notify) {
     let lastDayAt = Date.now();
     let pending;
     let applying = false;
+    let lastState;
     let lastOwnerBody;
     window.receiveStockChange = balances => {
         if (balances && !busy() && !applying && !pending) {
@@ -67,8 +68,10 @@ export function startStockWindow(apply, busy, notify) {
         if (window.opener?.closed) { finish(); return false; }
         const host = stockHost();
         const owner = host?.current();
+        if ([window.opener, owner].some(page => page?.location.pathname === "/login")) { finish(); return false; }
         const body = owner?.document.body;
         let message = "본 창 연결 대기 중";
+        let state = "blocked";
         blocked = true;
         if (host && body?.dataset.shortcutPlayer === player && !window.opener.document.querySelector("#duplicateTabOverlay:not([hidden])")) {
             if (attached !== host && host.attach(window, player)) attached = host;
@@ -88,18 +91,28 @@ export function startStockWindow(apply, busy, notify) {
                 }
                 lastOwnerBody = body.dataset.stockOwnerSerial ||= String(owner.performance.timeOrigin);
                 blocked = !!reason || disconnected;
-                if (reason || body.classList.contains("game-paused")) lastDayAt = Date.now();
+                // 사옥 화면에서는 원래 날짜가 흐르지 않는다.
+                const atOffice = body.dataset.viewMode === "headquarters";
+                const paused = atOffice || body.classList.contains("game-paused");
+                if (reason || paused) lastDayAt = Date.now();
+                const waiting = Date.now() - lastDayAt > 12000;
+                state = blocked ? "blocked" : paused || waiting ? "paused" : "running";
                 message = disconnected ? "게임 서버와 연결이 끊겼습니다" : reason ? "본 창 확인 필요 · " + reason
-                    : body.classList.contains("game-paused") ? "일시정지"
-                    : Date.now() - lastDayAt > 12000 ? "날짜 갱신 대기 · 본 창 보기" : "진행 중";
+                    : atOffice ? "일시정지 · 사옥 화면" : paused ? "일시정지"
+                    : waiting ? "날짜 갱신 대기 · 본 창 보기" : "진행 중";
             }
         }
         if (badge.textContent !== message) badge.textContent = message;
-        if (badge.dataset.blocked !== String(blocked)) {
-            badge.dataset.blocked = String(blocked);
+        if (lastState !== state) {
+            badge.dataset.stockState = lastState = state;
             document.body.classList.toggle("stock-writes-blocked", blocked);
         }
+        // 주식창에서 띄운 차트 창이 이 표시를 보고 일시정지를 알린다.
+        document.body.classList.toggle("game-paused", state !== "running");
         return !blocked && !ended;
+    }
+    function canTrade() {
+        try { return check(); } catch { badge.textContent = "본 창 연결 대기 중"; return false; }
     }
     window.addEventListener("click", event => {
         const link = event.target.closest("a[href]");
@@ -107,7 +120,7 @@ export function startStockWindow(apply, busy, notify) {
             event.preventDefault();
             event.stopImmediatePropagation();
             stockLink(new URL(link.href));
-        } else if (event.target.closest("[data-price-ok],form button[type=submit]") && !check()) {
+        } else if (event.target.closest("[data-price-ok],form button[type=submit]") && !canTrade()) {
             event.preventDefault();
             event.stopImmediatePropagation();
             notify(badge.textContent);
@@ -115,7 +128,7 @@ export function startStockWindow(apply, busy, notify) {
     }, true);
     window.addEventListener("submit", event => {
         if (event.target.method === "dialog") return;
-        if (!check()) {
+        if (!canTrade()) {
             event.preventDefault();
             event.stopImmediatePropagation();
             notify(badge.textContent);
@@ -131,7 +144,7 @@ export function startStockWindow(apply, busy, notify) {
     window.fetch = async (resource, init = {}) => {
         const url = new URL(resource.url || resource, location.href);
         if (url.origin !== location.origin || !url.pathname.startsWith("/stocks/")) return request(resource, init);
-        if (init.method === "POST" && !url.pathname.includes("/news/") && !check()) {
+        if (init.method === "POST" && !url.pathname.includes("/news/") && !canTrade()) {
             throw new Error(badge.textContent);
         }
         const headers = new Headers(init.headers);

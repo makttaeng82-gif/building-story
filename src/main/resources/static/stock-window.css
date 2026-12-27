@@ -1,15 +1,16 @@
 .stock-detach { display: none; }
 @media (min-width: 900px) {
     .workspace-sections .stock-detach:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding-inline: 6px; cursor: pointer; }
-    .stock-detach[data-open=true]::after { content: " 열림"; font-size: 11px; margin-left: 3px; }
 }
 @media (max-width: 899px) { .workspace-sections .stock-detach { display: none; } }
-.stock-window .app { padding-top: 10px; }
-.stock-window-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--stock-muted); font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--stock-line); padding: 0 0 8px; margin-bottom: 8px; }
+.stock-window .app { padding-top: 0; }
+.stock-window-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--stock-muted); font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--stock-line); padding: 8px 0; margin-bottom: 8px; position: sticky; top: 0; z-index: 20; background: var(--stock-bg); }
 .stock-window-bar b, .stock-window-bar strong { color: var(--stock-text); }
 .stock-window-bar button { min-height: 28px; padding: 4px 10px; font-size: 13px; border: 1px solid var(--stock-line); background: var(--stock-surface-2); color: var(--stock-text); }
-.stock-window-bar [data-stock-state] { margin-right: auto; color: var(--stock-accent); }
-.stock-window-bar [data-blocked=true] { color: var(--stock-text); border-color: var(--stock-accent); }
+.stock-window-bar [data-stock-state] { margin-right: auto; font-weight: 700; }
+.stock-window-bar [data-stock-state=running] { color: var(--stock-green); }
+.stock-window-bar [data-stock-state=paused] { color: var(--stock-accent); }
+.stock-window-bar [data-stock-state=blocked] { color: #fff; background: #b3372f; border-color: #b3372f; }
 .stock-window-bar .date-card { padding: 0; border: none; background: none; min-height: 0; }
 @media (max-width:1240px), (max-height:700px) {
     .stock-window .stock-market-overview { margin: 0 0 8px; padding-block: 4px; }
@@ -29,3 +30,20 @@
 }
 
 .stock-window.stock-writes-blocked :is(form button[type=submit], [data-price-ok]) { opacity: .6; cursor: not-allowed; }
+
+/* 좁은 창에서도 주문 칸이 첫 화면에 보이도록 차트 옆에 세 칸을 유지한다. */
+@media (min-width: 880px) and (max-width: 1240px) {
+    .stock-window .stock-layout { grid-template-columns: 248px minmax(0, 1fr) 290px; gap: 14px; }
+    .stock-window .stock-record-panel { display: block; grid-area: 1 / 3 / 7 / 4; align-self: start; margin-top: 0; }
+    .stock-window .stock-holding-summary { border-left: 0; border-top: 1px solid var(--stock-line); }
+    .stock-window .stock-company-insight { grid-area: 5 / 1 / 6 / 3; }
+    .stock-window .stock-bottom-grid { grid-area: 6 / 1 / 7 / 3; }
+}
+@media (min-width: 880px) and (max-width: 1080px) {
+    .stock-window .stock-layout { grid-template-columns: 190px minmax(0, 1fr) 256px; }
+    .stock-window .stock-company-button > b { display: none; }
+    .stock-window .stock-company-button { grid-template: "name" auto / minmax(0, 1fr); }
+    .stock-window .stock-company-button > em { grid-area: name; justify-self: end; }
+    .stock-window :is(.stock-company-insight, .stock-bottom-grid, .stock-position-summary) { grid-template-columns: minmax(0, 1fr); }
+    .stock-window :is(.stock-company-insight, .stock-bottom-grid) > * { grid-column: auto; }
+}

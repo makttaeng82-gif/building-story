@@ -2,7 +2,7 @@ import { detached, stockHost, setupStockButton, startStockWindow, stockLink } fr
 import { setupStockChart } from "./stock-chart.js?v=23";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
-import { refreshStockPrices } from "./stock-price-refresh.js?v=5";
+import { refreshStockPrices } from "./stock-price-refresh.js?v=6";
 import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
@@ -8879,7 +8879,8 @@ if (detached) {
         if (document.querySelector("[data-annual-report-modal]:not([hidden]),[data-main-report][open]")) return "결산";
         if (document.querySelector("#confirmModal:not([hidden]),[data-company-command-dialog][open]")) return "계약";
         if (document.querySelector("[data-company-dilemma-modal][open],[data-company-agm-modal][open]")) return "결재";
-        return hasBlockingOverlay() ? "이벤트" : "";
+        if (document.querySelector(".event-modal-backdrop:not([hidden])")) return "이벤트";
+        return hasPausingOverlay() ? "열린 창" : "";
     };
     window.stockDuck = flag => {
         if (stockHost()) stockHost().ducked = flag;
@@ -8890,7 +8891,7 @@ if (detached) {
         if (balances && !stockPanelRoot()) return;
         const refresh = () => {
             if (navigating || stockHost()?.current() !== window) return;
-            if (ticking || exchangePending || stockOrderSubmitting || hasPausingOverlay() ||
+            if (ticking || exchangePending || stockOrderSubmitting || hasPausingOverlay() || document.querySelector("dialog[open]") ||
                 document.activeElement?.matches("input,textarea,select")) {
                 setTimeout(refresh, 500);
             } else finishDayNavigation({});

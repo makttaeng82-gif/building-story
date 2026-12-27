@@ -11,7 +11,7 @@ export function setupStockHost(current, navigate) {
         if (!data?.viewMode) return;
         if (data.viewMode !== "stocks") lastView = page.location.pathname + page.location.search;
         const button = page.document.querySelector("[data-stock-detach]");
-        if (button) button.dataset.open = alive() ? "true" : "false";
+        if (button) button.textContent = alive() ? "주식창 열림 ↗" : "주식창 분리 ↗";
     }
     function open(page, key) {
         if (page !== owner()) return false;

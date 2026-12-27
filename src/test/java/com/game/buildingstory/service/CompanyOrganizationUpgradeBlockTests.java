@@ -3,9 +3,12 @@ package com.game.buildingstory.service;
 import com.game.buildingstory.domain.CompanyDepartment;
 import com.game.buildingstory.domain.CompanyDepartmentType;
 import com.game.buildingstory.domain.CompanyLaunchEvent;
+import com.game.buildingstory.domain.CompanyServiceIncident;
+import com.game.buildingstory.domain.CompanyServiceIncidentSeverity;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
 import com.game.buildingstory.repo.CompanyDepartmentRepository;
+import com.game.buildingstory.repo.CompanyServiceIncidentRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import org.junit.jupiter.api.Test;
@@ -34,11 +37,13 @@ class CompanyOrganizationUpgradeBlockTests {
     @Autowired private PlayerRepository playerRepository;
     @Autowired private PlayerCompanyRepository companyRepository;
     @Autowired private CompanyDepartmentRepository departmentRepository;
+    @Autowired private CompanyServiceIncidentService incidentService;
+    @Autowired private CompanyServiceIncidentRepository incidentRepository;
     @Autowired private TransactionTemplate transaction;
 
     @Test
     void fullSlotsOrBusyDepartmentAnswerWithAReasonInsteadOfAnError() {
-        long playerId = transaction.execute(status -> readyPlayer());
+        long playerId = transaction.execute(status -> readyPlayer("organization-block"));
 
         change(playerId, (company, hr) -> ReflectionTestUtils.setField(company, "activeMajorWorkCount",
                 workforceService.companyMajorWorkSlotLimit(company)));
@@ -65,6 +70,41 @@ class CompanyOrganizationUpgradeBlockTests {
         assertThat(organizationService.startNextUpgrade(playerId)).contains("구축 시작");
     }
 
+    @Test
+    void emergencyResponseAlsoAnswersWithTheRealReason() {
+        long playerId = transaction.execute(status -> readyPlayer("incident-block"));
+        long incidentId = transaction.execute(status -> incidentRepository.save(new CompanyServiceIncident(
+                companyRepository.findByPlayer(playerRepository.findById(playerId).orElseThrow()).orElseThrow(),
+                CompanyServiceIncidentSeverity.CRITICAL, false, 1, 100, 10_000_000_000L, 180, 120, 3_000_000_000L)).getId());
+
+        change(playerId, (company, hr) -> ReflectionTestUtils.setField(company, "activeMajorWorkCount",
+                workforceService.companyMajorWorkSlotLimit(company) - 1));
+        assertThat(incidentService.startCriticalResponse(playerId, incidentId)).contains("회사 전체 슬롯 2개");
+
+        change(playerId, (company, hr) -> {
+            ReflectionTestUtils.setField(company, "activeMajorWorkCount", 0);
+            ReflectionTestUtils.setField(development(company), "activeMajorWorkCount", 4);
+        });
+        assertThat(incidentService.startCriticalResponse(playerId, incidentId)).contains("AI개발팀 슬롯");
+
+        change(playerId, (company, hr) -> {
+            ReflectionTestUtils.setField(development(company), "activeMajorWorkCount", 0);
+            ReflectionTestUtils.setField(development(company), "allocatedMajorWorkload", 10_000);
+        });
+        assertThat(incidentService.startCriticalResponse(playerId, incidentId)).contains("AI개발팀 업무 여유");
+
+        change(playerId, (company, hr) -> {
+            assertThat(company.getActiveMajorWorkCount()).isZero();
+            ReflectionTestUtils.setField(development(company), "allocatedMajorWorkload", 0);
+        });
+        assertThat(incidentService.startCriticalResponse(playerId, incidentId)).isEqualTo("치명 장애 긴급 대응 시작");
+        change(playerId, (company, hr) -> assertThat(company.getActiveMajorWorkCount()).isEqualTo(2));
+    }
+
+    private CompanyDepartment development(PlayerCompany company) {
+        return departmentRepository.findByCompanyAndDepartmentType(company, CompanyDepartmentType.AI_DEVELOPMENT).orElseThrow();
+    }
+
     private void change(long playerId, BiConsumer<PlayerCompany, CompanyDepartment> change) {
         transaction.executeWithoutResult(status -> {
             var company = companyRepository.findByPlayer(playerRepository.findById(playerId).orElseThrow()).orElseThrow();
@@ -73,8 +113,8 @@ class CompanyOrganizationUpgradeBlockTests {
         });
     }
 
-    private long readyPlayer() {
-        Player player = new Player("organization-block", "hash");
+    private long readyPlayer(String username) {
+        Player player = new Player(username, "hash");
         player.addCash(PlayerCompanyService.RECOMMENDED_INVESTMENT);
         player = playerRepository.save(player);
         foundationTestSupport.prepare(player);

@@ -1229,7 +1229,7 @@ public class CompanyPageModelAssembler {
                     false,
                     "",
                     "",
-                    "", "", ""
+                    "", "", "", ""
             );
         }
         var incident = active.get();
@@ -1259,7 +1259,8 @@ public class CompanyPageModelAssembler {
                 moneyText.format(incident.getFullResponseCost() / 2),
                 moneyText.format(incident.getMonthlyResponseCost()),
                 "최소 " + CompanyServiceIncidentService.CRITICAL_MINIMUM_MONTHS + "개월",
-                moneyText.format(incident.getMonthlyResponseCost() * CompanyServiceIncidentService.CRITICAL_MINIMUM_MONTHS)
+                moneyText.format(incident.getMonthlyResponseCost() * CompanyServiceIncidentService.CRITICAL_MINIMUM_MONTHS),
+                responseRequired ? companyServiceIncidentService.responseBlocker(company) : ""
         );
     }
 
@@ -1417,7 +1418,8 @@ public class CompanyPageModelAssembler {
         if (nextOrg != null) {
             String orgNote = nextOrg.getConstructionMonths() + "개월 소요 · "
                     + (orgView != null
-                    ? (orgView.nextAvailable() ? "즉시 착공 가능" : "승급 조건: " + orgView.nextRequirement())
+                    ? (!orgView.nextAvailable() ? "승급 조건: " + orgView.nextRequirement()
+                            : orgView.nextBlocker().isEmpty() ? "즉시 착공 가능" : orgView.nextBlocker())
                     : "장기 스케일업 핵심");
             rows.add(new CompanyInfrastructureView.CapacityAlternative(
                     "조직 자동화 (" + nextOrg.getDisplayName() + ")",

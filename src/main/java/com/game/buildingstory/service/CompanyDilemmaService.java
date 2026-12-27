@@ -42,7 +42,7 @@ public class CompanyDilemmaService {
             ),
             new DilemmaSpec(
                     "ENTERPRISE_CUSTOM_RFP",
-                    "사업 수주",
+                    "사업 계약",
                     "대형 금융·제조 컨소시엄 커스텀 PoC 제안",
                     "대형 기업 컨소시엄이 맞춤형 AI 구축 PoC를 제안했습니다. 단기 수익은 크지만 커스텀 코드 관리 부담이 뒤따릅니다."
             ),
@@ -112,9 +112,9 @@ public class CompanyDilemmaService {
             ),
             new DilemmaSpec(
                     "ARC_CUSTOM_EXPANSION",
-                    "후속 2막 · 대형 수주",
+                    "후속 2막 · 대형 계약",
                     "컨소시엄 커스텀 PoC 대성공 · 전 계열사 본계약 요청",
-                    "앞서 수주한 커스텀 PoC가 기대 이상의 성과를 거두며 컨소시엄이 전 계열사 확대 도입을 제안해 왔습니다."
+                    "앞서 맡은 커스텀 PoC가 기대 이상의 성과를 거두며 컨소시엄이 전 계열사 확대 도입을 제안해 왔습니다."
             ),
             new DilemmaSpec(
                     "ARC_LAB_BREAKTHROUGH",
@@ -456,7 +456,7 @@ public class CompanyDilemmaService {
                 long customNetGain = roundHundredMillion(Math.round(customBase * 1.4));
                 long standardGain = roundHundredMillion(Math.round(customBase * 0.6));
                 yield List.of(
-                        new ResolvedOption("ACCEPT_CUSTOM", "전담 커스텀 PoC 수주",
+                        new ResolvedOption("ACCEPT_CUSTOM", "전담 커스텀 PoC 맡기",
                                 "즉시 순수익 확보, 맞춤형 코드 누적", customNetGain,
                                 0, 0, 0, 0, 0, 5, 2.5, 0.0,
                                 "법인현금 +" + moneyText.format(customNetGain) + " · 브랜드 +2.5 · 기술부채 +5"),
@@ -649,7 +649,7 @@ public class CompanyDilemmaService {
                 long megaContractGain = roundHundredMillion(Math.round(scaledAmount(base, 0.16, 800_000_000L, 10_000_000_000L) * 2.0));
                 long apiContractGain = roundHundredMillion(Math.round(megaContractGain * 0.55));
                 yield List.of(
-                        new ResolvedOption("FULL_ROLLOUT", "전 계열사 대형 본계약 수주",
+                        new ResolvedOption("FULL_ROLLOUT", "전 계열사 대형 본계약 체결",
                                 "막대한 현금 유입과 레퍼런스 확보(커스텀 부채 추가)", megaContractGain,
                                 0, 0, 0, 2, 0, 6, 4.0, 0.0,
                                 "법인현금 +" + moneyText.format(megaContractGain) + " · 브랜드 +4.0 · 완성도 +2 · 기술부채 +6"),

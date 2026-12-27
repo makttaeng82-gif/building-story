@@ -195,9 +195,9 @@ public class CompanySecretaryAdvisorService {
                             new TalkChoice("COMPROMISE", "절충안 제시 (연산 효율 집중)", "연산효율 +1 · 기술부채 -1 · 비서 신뢰 +5")
                     ));
             case "secretary-3" -> new SecretaryTalkPrompt(secKey, viewKey, trust, trustLabel, canTalk,
-                    "대표님! 대형 고객사 리드가 들어왔는데, 신규 수주 공세에 올인할까요 아니면 기존 유료 구독자 만족도 방어에 집중할까요?",
+                    "대표님! 대형 고객사 리드가 들어왔는데, 새 계약을 따내는 데 집중할까요 아니면 기존 유료 구독자 만족도 방어에 집중할까요?",
                     List.of(
-                            new TalkChoice("NEW_LEADS", "신규 대형 리드 공격 수주", "마케팅 +3.5 · 신뢰 +6"),
+                            new TalkChoice("NEW_LEADS", "새 대형 고객 계약 따내기", "마케팅 +3.5 · 신뢰 +6"),
                             new TalkChoice("RETAIN_USERS", "기존 유료 고객 유지·브랜드 강화", "브랜드 +1.5 · 신뢰 +6"),
                             new TalkChoice("BALANCED_SALES", "균형 영업 · 팀 사기 케어", "브랜드 +0.7 · 마케팅 +1.5 · 신뢰 +5")
                     ));
@@ -493,7 +493,7 @@ public class CompanySecretaryAdvisorService {
 
         if ("FAVOR_SALES".equals(c.getLastMediationChoice())) {
             list.add(new SecretaryBubble("경영회의 후속", "good",
-                    "대표님! 지난 회의에서 영업팀 손을 들어주신 덕분에 대형 고객사 미팅 분위기가 완전히 살아났습니다! 바로 수주로 연결할게요!",
+                    "대표님! 지난 회의에서 영업팀 손을 들어주신 덕분에 대형 고객사 미팅 분위기가 완전히 살아났습니다! 바로 계약으로 이어 갈게요!",
                     "고객계약 보기", "contracts", "nav"));
         } else if ("FAVOR_DEV".equals(c.getLastMediationChoice())) {
             list.add(new SecretaryBubble("경영회의 후속", "muted",

@@ -1607,9 +1607,10 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                             <input type="hidden" name="incidentId" th:value="${companyServiceIncident.incidentId}">
                             <span th:text="'매달 -' + ${companyServiceIncident.monthlyResponseCost} + ' · ' + ${companyServiceIncident.minimumPeriod} + ' (합계 ' + ${companyServiceIncident.minimumTotalCost} + ' 이상)'">대응 비용</span>
                             <button type="submit" th:with="slotBlocker=${companyWorkSlots == null ? '' : companyWorkSlots.blocker(2, 'development,operations')}"
-                                    th:disabled="${playerCompany.operationsSuspended or slotBlocker != ''}"
-                                    th:text="${slotBlocker != '' ? slotBlocker : '긴급 대응 착수'}">긴급 대응 착수</button>
+                                    th:disabled="${playerCompany.operationsSuspended or slotBlocker != '' or companyServiceIncident.responseBlocker != ''}"
+                                    th:text="${slotBlocker != '' ? slotBlocker : companyServiceIncident.responseBlocker != '' ? '업무 여유 부족' : '긴급 대응 착수'}">긴급 대응 착수</button>
                         </form>
+                        <small class="company-org-req-note company-org-blocker" th:if="${companyServiceIncident.responseRequired and companyServiceIncident.responseBlocker != ''}" th:text="${companyServiceIncident.responseBlocker}">시작할 수 없는 이유</small>
                     </section>
                     <section class="company-infrastructure-control" data-company-detail-section="인프라" th:if="${item.key == 'compute' and companyInfrastructure != null}">
                         <header><div><strong>연산 인프라 운용</strong></div><small th:classappend="${companyInfrastructure.tone}" th:text="${companyInfrastructure.status}">상태</small></header>

@@ -465,7 +465,7 @@
 
 .company-workspace {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 420px;
+    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
     gap: 12px;
     height: clamp(560px, calc(100vh - 220px), 760px);
     min-width: 0;
@@ -5508,12 +5508,6 @@ html[data-company-theme="light"] .view-company textarea:disabled {
 }
 
 /* 반응형: 1280px, 768px, 390px 가로 넘침 방지 및 상세 칸 가독성 유지 */
-@media (max-width: 1360px) {
-    .company-workspace {
-        grid-template-columns: minmax(0, 1fr) 380px;
-    }
-}
-
 @media (max-width: 1180px) {
 
     .company-preparation-grid,

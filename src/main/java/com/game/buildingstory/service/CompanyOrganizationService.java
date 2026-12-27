@@ -88,7 +88,8 @@ public class CompanyOrganizationService {
                 next == null ? "-" : moneyText.format(next.getConstructionCost()),
                 next != null && next.requiresStrategyFinance() ? 2 : 1,
                 next == null ? null : CompanyOutlookView.organizationUpgrade(moneyText, current, next),
-                next != null && requirement.met() && company.getPendingOrganizationSystem() == null
+                next != null && !company.isOperationsSuspended() && requirement.met()
+                        && company.getPendingOrganizationSystem() == null
                         ? workBlocker(company, workPlan(company, next)) : ""
         );
     }

@@ -15,6 +15,7 @@ public record CompanyServiceIncidentView(
         String customerCompensationCost,
         String monthlyResponseCost,
         String minimumPeriod,
-        String minimumTotalCost
+        String minimumTotalCost,
+        String responseBlocker
 ) {
 }

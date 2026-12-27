@@ -138,8 +138,9 @@ public class CompanyServiceIncidentService {
             return "기업 정상 운영 중에만 긴급 대응을 시작할 수 있음";
         }
         CompanyServiceIncident incident = ownedIncident(company, incidentId);
+        String blocker = responseBlocker(company);
         if (!startCriticalResponseIfPossible(company, incident)) {
-            return "회사 전체 슬롯 2개와 AI개발팀·서비스운영팀 슬롯이 1개씩 필요함";
+            return blocker.isEmpty() ? "지금은 긴급 대응을 시작할 수 없음" : blocker;
         }
         return "치명 장애 긴급 대응 시작";
     }
@@ -275,36 +276,41 @@ public class CompanyServiceIncidentService {
         return computeIncident ? "연산장비 장애" : "서비스 장애";
     }
 
+    /** 긴급 대응을 지금 시작할 수 없는 이유. 시작할 수 있으면 비어 있다. */
+    @Transactional(readOnly = true)
+    public String responseBlocker(PlayerCompany company) {
+        if (company.getActiveMajorWorkCount() + 2 > workforceService.companyMajorWorkSlotLimit(company)) {
+            return "회사 전체 슬롯 2개가 비어야 긴급 대응을 시작할 수 있습니다.";
+        }
+        if (availableWork(company, CompanyDepartmentType.AI_DEVELOPMENT, MAXIMUM_DEVELOPMENT_ASSIGNMENT) <= 0) {
+            return responseBlocker(company, CompanyDepartmentType.AI_DEVELOPMENT);
+        }
+        return availableWork(company, CompanyDepartmentType.SERVICE_OPERATIONS, MAXIMUM_OPERATIONS_ASSIGNMENT) <= 0
+                ? responseBlocker(company, CompanyDepartmentType.SERVICE_OPERATIONS) : "";
+    }
+
+    private String responseBlocker(PlayerCompany company, CompanyDepartmentType type) {
+        return workforceService.departmentLoad(company, department(company, type)).availableSlots() <= 0
+                ? type.displayName() + " 슬롯이 비어야 긴급 대응을 시작할 수 있습니다."
+                : type.displayName() + " 업무 여유가 모자랍니다. 인력을 늘리거나 진행 중인 일이 끝나야 합니다.";
+    }
+
     private boolean startCriticalResponseIfPossible(
             PlayerCompany company,
             CompanyServiceIncident incident
     ) {
         if (incident.getStatus() != CompanyServiceIncidentStatus.RESPONSE_REQUIRED
-                || company.getActiveMajorWorkCount() + 2
-                > workforceService.companyMajorWorkSlotLimit(company)) {
+                || !responseBlocker(company).isEmpty()) {
             return false;
         }
         int developmentWork = availableWork(
                 company, CompanyDepartmentType.AI_DEVELOPMENT, MAXIMUM_DEVELOPMENT_ASSIGNMENT);
         int operationsWork = availableWork(
                 company, CompanyDepartmentType.SERVICE_OPERATIONS, MAXIMUM_OPERATIONS_ASSIGNMENT);
-        if (developmentWork <= 0 || operationsWork <= 0) {
-            return false;
-        }
-        try {
-            workforceService.reserveMajorWork(
-                    company, CompanyDepartmentType.AI_DEVELOPMENT, developmentWork);
-        } catch (RuntimeException exception) {
-            return false;
-        }
-        try {
-            workforceService.reserveMajorWork(
-                    company, CompanyDepartmentType.SERVICE_OPERATIONS, operationsWork);
-        } catch (RuntimeException exception) {
-            workforceService.releaseMajorWork(
-                    company, CompanyDepartmentType.AI_DEVELOPMENT, developmentWork);
-            return false;
-        }
+        workforceService.reserveMajorWork(
+                company, CompanyDepartmentType.AI_DEVELOPMENT, developmentWork);
+        workforceService.reserveMajorWork(
+                company, CompanyDepartmentType.SERVICE_OPERATIONS, operationsWork);
         incident.startCriticalResponse(developmentWork, operationsWork);
         return true;
     }

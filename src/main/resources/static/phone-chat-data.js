@@ -173,7 +173,7 @@ export const PHONE_GROUP_EXTRA = [
         topic: "📑 B2B 대기업 계약 뒷이야기", companyOnly: true, requires: "growth",
         lines: [
             { key: "secretary-3", text: "B2B 대형 계약 따내면 고정 매출이 묵직하게 들어와서 든든해요!" },
-            { key: "secretary-5", text: "다만 계약 슬롯이 연산 용량을 일부 쓰기 때문에, 계약 화면의 '남는 돈'을 꼭 보고 수락하시는 게 정석입니다." },
+            { key: "secretary-5", text: "다만 계약이 연산 용량을 일부 쓰기 때문에, 계약 화면의 '남는 돈'을 꼭 보고 수락하시는 게 정석입니다." },
             { key: "secretary-1", text: "운영팀이랑 클라우드 여유만 받쳐주면 최고의 안정 수익원이죠 👍" }
         ]
     },

@@ -1106,6 +1106,7 @@ body:has(.event-modal-backdrop:not([hidden])) .company-phone-shell { z-index: 49
 .phone-notify-tools {
     display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 2px;
 }
+.phone-chat-inbox-head button,
 .phone-notify-tools :is(button, a) {
     min-height: 32px;
     padding: 0 14px;
@@ -1236,7 +1237,7 @@ html[data-company-theme="light"] body.view-company .company-phone-shell select {
 .phone-chat-group-pane[hidden],
 .phone-chat-dm-pane[hidden],
 .is-chat-continue[hidden] { display: none; }
-.phone-chat-inbox-head { display: flex; justify-content: flex-end; padding: 0 4px; }
+.phone-chat-inbox-head { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 32px; padding: 0 4px; }
 .phone-chat-inbox-head strong { display: none; }
 [data-phone-app="settings"] .company-phone-card-top { flex-wrap: nowrap; justify-content: space-between; }
 /* 스크롤 막대는 휴대폰처럼 가늘게 */

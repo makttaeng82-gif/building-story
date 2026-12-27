@@ -5295,6 +5295,7 @@ if (document.body.classList.contains("view-company")) {
     const STORAGE_PRICE_ALERTS = `buildingStory.phonePriceAlerts.${phonePlayerId}`;
     const STORAGE_STOCK_HIT_LOG = `buildingStory.phoneStockHitLog.${phonePlayerId}`;
     const STORAGE_PROACTIVE_SENT = `buildingStory.phoneProactiveSent.${phonePlayerId}`;
+    const STORAGE_CONTACT_SEEN = `buildingStory.phoneContactSeen.${phonePlayerId}`;
     const STORAGE_DM_UNREAD = `buildingStory.phoneDmUnread.${phonePlayerId}`;
     const STORAGE_GROUP_SEEN = `buildingStory.phoneGroupSeen.${phonePlayerId}`;
     const SESSION_PHONE_VIEW = `buildingStory.phoneView.${phonePlayerId}`;
@@ -5656,6 +5657,9 @@ if (document.body.classList.contains("view-company")) {
     });
     const currentMembers = (phoneShell.dataset.phoneMembers || "").split(",").filter(Boolean);
     const currentMemberSet = new Set(currentMembers);
+    const isContactSeen = (key) => {
+        try { return (window.localStorage.getItem(STORAGE_CONTACT_SEEN) || "").split(",").includes(key); } catch { return false; }
+    };
     const phoneContactsList = [];
     const phoneContactMap = {};
     phoneShell.querySelectorAll("[data-phone-contacts] [data-contact-key]").forEach((el) => {
@@ -5667,7 +5671,7 @@ if (document.body.classList.contains("view-company")) {
             avatar: el.dataset.contactAvatar || `/images/secretaries/${key}.png`,
             status: el.dataset.contactStatus || "아직 합류 전",
             preview: el.dataset.contactPreview || "아직 나눈 문자가 없습니다",
-            unread: el.dataset.contactUnread === "true"
+            unread: el.dataset.contactUnread === "true" && !isContactSeen(key)
         };
         phoneContactsList.push(contact);
         phoneContactMap[key] = contact;
@@ -6628,6 +6632,7 @@ if (document.body.classList.contains("view-company")) {
         const contactUnread = phoneContactsList.reduce((sum, c) => sum + (c.unread ? 1 : 0), 0);
         return localUnread + contactUnread + unreadCelebrationCount();
     };
+    const totalChatUnreadCount = () => totalDmUnreadCount() + (hasUnreadGroupUrgent() ? 1 : 0) + (hasUnreadGroupWelcome() ? 1 : 0);
     let syncPhoneBadgesFn = () => {};
     const incrementDmUnread = (secKey) => {
         if (!secKey) return;
@@ -7263,6 +7268,13 @@ if (document.body.classList.contains("view-company")) {
         const count = document.createElement("small");
         count.textContent = `${currentMembers.length + phoneContactsList.length + 1}개 대화`;
         header.append(title, count);
+        if (totalChatUnreadCount() > 0) {
+            const markAll = document.createElement("button");
+            markAll.type = "button";
+            markAll.dataset.phoneChatMarkAll = "";
+            markAll.textContent = "모두 읽음";
+            header.append(markAll);
+        }
         chatInbox.append(header);
         const firstThread = threads[0];
         const unseenW = unreadWelcomes();
@@ -7466,7 +7478,24 @@ if (document.body.classList.contains("view-company")) {
         fetchDmChat(key, { silent });
         if (!silent) safeTick();
     };
+    const markAllChatsRead = () => {
+        writeDmUnread({});
+        const greeted = phoneContactsList.filter((c) => c.unread);
+        greeted.forEach((c) => { c.unread = false; });
+        if (greeted.length > 0) {
+            try { window.localStorage.setItem(STORAGE_CONTACT_SEEN, greeted.map((c) => c.key).join(",")); } catch {}
+        }
+        Object.keys(phoneCelebrationMap).forEach(markCelebrationSeen);
+        markGroupWelcomesSeen();
+        markGroupUrgentSeen();
+        syncPhoneBadgesFn();
+        renderChatInbox();
+    };
     chatInbox.addEventListener("click", (event) => {
+        if (event.target.closest("[data-phone-chat-mark-all]")) {
+            markAllChatsRead();
+            return;
+        }
         const row = event.target.closest("[data-phone-chat-open]");
         if (!row) return;
         if (row.dataset.phoneChatOpen === "group") openGroupChat();
@@ -8256,7 +8285,7 @@ if (document.body.classList.contains("view-company")) {
                 badge.remove();
             }
         };
-        const dmUnreadTotal = totalDmUnreadCount() + (hasUnreadGroupUrgent() ? 1 : 0) + (hasUnreadGroupWelcome() ? 1 : 0);
+        const dmUnreadTotal = totalChatUnreadCount();
         setBadge(phoneOpenBtn, unread + dmUnreadTotal);
         setBadge(phoneShell.querySelector('[data-phone-dock-btn="approvals"]'), unread);
         setBadge(phoneShell.querySelector('[data-phone-dock-btn="chat"]'), dmUnreadTotal);

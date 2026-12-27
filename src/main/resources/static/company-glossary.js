@@ -93,7 +93,7 @@ export function findTermMatch(text, patterns, seenTerms) {
     for (const { alias, item } of patterns) {
         if (seenTerms.has(item.term)) continue;
         if (alias === "신뢰도" && text.includes("예측")) continue;
-        const idx = text.indexOf(alias);
+        const idx = alias === "공모" ? text.search(/공모(?!가)/) : text.indexOf(alias);
         if (idx >= 0) {
             return { idx, length: alias.length, matchedText: alias, item };
         }
@@ -153,7 +153,7 @@ export function setupCompanyGlossary({ openHelpTopic } = {}) {
     }
 
     const { byTerm, patterns } = buildGlossaryIndex();
-    const seenByScope = new Map();
+    const occurrences = new Map();
     const scopeOf = (el) => el.closest("[data-company-tab-panel]") || el.closest(".company-band") || root;
 
     // 1) 후보 라벨/제목에 한 탭당 1회씩 점선 밑줄 버튼 삽입
@@ -164,20 +164,13 @@ export function setupCompanyGlossary({ openHelpTopic } = {}) {
         if (el.querySelector(".co-term-btn")) return;
 
         const scope = scopeOf(el);
-        let seen = seenByScope.get(scope);
-        if (!seen) {
-            seen = new Set();
-            seenByScope.set(scope, seen);
-        }
-
         // 직접 자식 텍스트 노드만 대상으로 안전하게 치환한다.
         for (const node of [...el.childNodes]) {
             if (node.nodeType !== Node.TEXT_NODE) continue;
             const raw = node.nodeValue || "";
-            const match = findTermMatch(raw, patterns, seen);
+            const match = findTermMatch(raw, patterns, new Set());
             if (!match || (match.item.term === "점유율" && !el.closest(".company-band"))) continue;
 
-            seen.add(match.item.term);
             const before = raw.slice(0, match.idx);
             const after = raw.slice(match.idx + match.length);
             const btn = document.createElement("button");
@@ -194,9 +187,30 @@ export function setupCompanyGlossary({ openHelpTopic } = {}) {
             frag.append(btn);
             if (after) frag.append(document.createTextNode(after));
             node.replaceWith(frag);
+            const key = btn.dataset.coScope + "|" + match.item.term;
+            if (!occurrences.has(key)) occurrences.set(key, []);
+            occurrences.get(key).push({ el, btn, text: document.createTextNode(btn.textContent) });
             break;
         }
     });
+
+    // 같은 탭의 상세나 지표가 바뀌면 보이는 첫 라벨에만 버튼을 둔다.
+    const duplicates = [...occurrences.values()].filter(group => group.length > 1);
+    function syncTerms() {
+        const first = duplicates.map(group => group.find(entry => isTriggerVisible(entry.el)));
+        duplicates.forEach((group, i) => {
+            for (const entry of group) {
+                const { btn, text } = entry;
+                if (entry === first[i]) text.replaceWith(btn);
+                else btn.replaceWith(text);
+            }
+        });
+    }
+    const observer = new MutationObserver(syncTerms);
+    root.querySelectorAll("[data-company-tab-panel], [data-company-detail-section], .company-detail-view, .company-detail-metrics")
+        .forEach(el => observer.observe(el, { attributeFilter: ["class", "hidden"] }));
+    window.addEventListener("resize", syncTerms);
+    syncTerms();
 
     // 2) 팝오버 DOM (시간을 멈추지 않는 일반 aside, 사옥 무대 z-index 48보다 아래인 44)
     const pop = document.createElement("aside");
@@ -327,6 +341,7 @@ export function setupCompanyGlossary({ openHelpTopic } = {}) {
 
     // 날짜가 바뀌어 새로 고쳐져도 열려 있던 풀이를 그대로 복원한다.
     const restore = () => {
+        syncTerms();
         const savedTerm = readOpenTerm();
         if (!savedTerm) return;
         const trigger = [...root.querySelectorAll(".co-term-btn")].find(b =>

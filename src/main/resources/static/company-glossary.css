@@ -10,7 +10,8 @@
     padding: 0;
     margin: 0;
     border: 0;
-    border-bottom: 1.5px dotted color-mix(in srgb, currentColor 52%, transparent);
+    text-underline-offset: 0.14em;
+    text-decoration: underline dotted color-mix(in srgb, currentColor 52%, transparent);
     border-radius: 0;
     background: transparent;
     color: inherit;
@@ -19,12 +20,12 @@
     line-height: inherit;
     cursor: help;
     vertical-align: baseline;
-    transition: border-color 140ms ease, color 140ms ease;
+    transition: text-decoration-color 140ms ease, color 140ms ease;
 }
 
 .company-dashboard button.co-term-btn:hover,
 .company-dashboard button.co-term-btn[aria-expanded="true"] {
-    border-bottom-color: var(--shell-gold, #d9a441);
+    text-decoration-color: var(--shell-gold, #d9a441);
     color: var(--shell-gold, #d9a441);
 }
 

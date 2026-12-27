@@ -6,9 +6,10 @@ const { entries, patterns } = buildGlossaryIndex();
 
 test("화면 풀이는 도움말 33개만 쓰고 비슷한 다른 지표는 건너뛴다", () => {
     assert.equal(entries.length, 33);
-    for (const text of ["최근 월매출", "업무량", "인프라", "갱신", "거점", "이사회", "신용등급", "예측 신뢰도", "상장일"]) {
+    for (const text of ["최근 월매출", "업무량", "인프라", "갱신", "거점", "이사회", "신용등급", "예측 신뢰도", "상장일", "공모가", "예상 공모가", "확정 공모가"]) {
         assert.equal(findTermMatch(text, patterns, new Set()), null);
     }
+    assert.equal(findTermMatch("공모가와 공모", patterns, new Set()).idx, 5);
     assert.equal(findTermMatch("매달 구독 매출", patterns, new Set()).item.term, "매달 구독 매출");
     assert.equal(findTermMatch("시리즈 A · B", patterns, new Set(["시리즈 A·B"])), null);
 });

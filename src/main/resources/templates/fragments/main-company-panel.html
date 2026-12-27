@@ -95,7 +95,7 @@
     <section class="company-preparation-hero">
         <img class="company-hq-photo" th:src="${companyHeadquarters.imagePath}" alt="">
         <div>
-            <h2 th:text="${playerCompany.companyName}">회사명</h2>
+            <h2 data-co-term-skip th:text="${playerCompany.companyName}">회사명</h2>
             <p th:text="${playerCompany.serviceName} + '의 최초 상용화를 준비합니다.'">서비스 상용화 준비</p>
             <span class="company-stage">법인 설립 완료</span>
         </div>
@@ -247,7 +247,7 @@
              th:attr="data-hq-level=${companyHqPhoto != null ? companyHqPhoto.level : 1},data-hq-used=${companyHqPhoto != null ? companyHqPhoto.usedSlots : 0},data-hq-limit=${companyHqPhoto != null ? companyHqPhoto.slotLimit : 1},data-hq-state=${companyHqPhoto != null ? companyHqPhoto.state : 'NORMAL'}">
         <header class="company-band-name">
             <div class="company-name-row">
-                <h2 th:text="${companyDashboard.identity.companyName}">회사명</h2>
+                <h2 data-co-term-skip th:text="${companyDashboard.identity.companyName}">회사명</h2>
                 <span class="company-stage" th:text="${companyDashboard.identity.stage}">설립기업</span>
             </div>
             <a class="company-band-link" href="/main?view=headquarters" th:if="${companyGlobalExpansion != null}"

@@ -8,7 +8,7 @@
     overflow-wrap: anywhere;
 }
 
-.view-company .company-detail-view > :not(.company-detail-title):not(.company-detail-highlight):not(.company-detail-section-tabs):not(.company-detail-metrics):not(.company-dept-shortcuts) :is(p, li, dd, strong, b, button, input, select, textarea, a, summary) {
+.view-company .company-detail-view > :not(.company-detail-title):not(.company-detail-highlight):not(.company-detail-section-tabs):not(.company-detail-metrics):not(.company-dept-shortcuts) :is(p, li, dd, strong, b, button:not(:where(.co-term-btn)), input, select, textarea, a, summary) {
     font-size: 13px;
     word-break: keep-all;
     overflow-wrap: anywhere;
@@ -334,7 +334,7 @@ html[data-company-theme="light"] .view-company .company-detail-view :is(.company
 }
 
 @media (max-width: 768px) {
-    .view-company .company-detail-view > :not(.company-detail-title):not(.company-detail-highlight):not(.company-detail-section-tabs):not(.company-detail-metrics):not(.company-dept-shortcuts) button {
+    .view-company .company-detail-view > :not(.company-detail-title):not(.company-detail-highlight):not(.company-detail-section-tabs):not(.company-detail-metrics):not(.company-dept-shortcuts) button:not(:where(.co-term-btn)) {
         min-height: 40px;
     }
 

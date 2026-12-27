@@ -41,6 +41,8 @@ public class CompanyDepartment {
     @Column(length = 30)
     private String leaderDirective;
     private Boolean autonomousMode;
+    /** 비서가 이 부서의 월간 업무를 마지막으로 한 달. 오래 쉰 부서부터 하게 한다. */
+    private Integer lastDelegatedMonth;
 
     protected CompanyDepartment() {
     }
@@ -75,6 +77,9 @@ public class CompanyDepartment {
         }
         this.leaderDirective = directive;
     }
+
+    public int getLastDelegatedMonth() { return lastDelegatedMonth == null ? 0 : lastDelegatedMonth; }
+    public void recordDelegatedMonth(int month) { lastDelegatedMonth = month; }
 
     public boolean isAutonomousMode() {
         return Boolean.TRUE.equals(autonomousMode);

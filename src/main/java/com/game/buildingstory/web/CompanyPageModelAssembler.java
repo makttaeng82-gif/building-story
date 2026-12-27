@@ -2346,7 +2346,8 @@ public class CompanyPageModelAssembler {
                         metric("일반인력", department.getGeneralEmployeeCount() + "명", "승인 정원 " + department.getApprovedHeadcount() + "명", ""),
                         metric("일반 평균숙련", String.valueOf(department.getAverageGeneralSkill()),
                                 generalSkillTierLabel(department.getAverageGeneralSkill()), ""),
-                        metric("핵심 월급", moneyText.format(employees.stream().mapToLong(employee -> employee.getAnnualSalary() / 12).sum()), "월 환산", "")
+                        metric("핵심 월급", moneyText.format(companyWorkforceService.allEmployees(company, type).stream()
+                                .filter(CompanyCoreEmployee::isActive).mapToLong(CompanyCoreEmployee::monthlySalary).sum()), "연수 중인 사람 포함", "")
                 ), secretary);
     }
 

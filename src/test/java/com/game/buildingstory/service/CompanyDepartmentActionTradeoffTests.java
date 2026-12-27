@@ -204,6 +204,51 @@ class CompanyDepartmentActionTradeoffTests {
         assertThat(company.getBrandScore()).isEqualTo(50.0);
     }
 
+    @Test
+    void autonomousDepartmentPicksTheCheaperActionWhenCashIsTight() {
+        setStats(30, 80, 10, 60.0, 40.0);
+        ReflectionTestUtils.setField(company, "productCompleteness", 60);
+        departmentRepository.findByCompanyAndDepartmentType(company, CompanyDepartmentType.HR_ORGANIZATION)
+                .orElseThrow().toggleAutonomousMode();
+        long workshop = 800_000_000L;
+        long retention = 500_000_000L;
+        ReflectionTestUtils.setField(company, "corporateCash", 30_000_000_000L + (workshop + retention) / 2);
+
+        actionService.processAutonomousMonthlyActions(company, 10_000_000_000L, false);
+
+        var entry = CompanyDelegationResult.decode(company.getLastDelegationResult()).entries().get(CompanyDepartmentType.HR_ORGANIZATION);
+        assertThat(entry.title()).isEqualTo("핵심인재 처우·문화 리프레시");
+        assertThat(entry.detail()).contains("쓴 돈 5억원");
+    }
+
+    @Test
+    void calmDepartmentsTakeTurnsButUrgentOnesComeFirst() {
+        ReflectionTestUtils.setField(company, "corporateCash", 9_000_000_000_000L);
+        departmentRepository.save(new CompanyDepartment(company, CompanyDepartmentType.STRATEGY_FINANCE));
+        departmentRepository.findByCompanyOrderById(company).stream()
+                .filter(department -> !department.isAutonomousMode()).forEach(CompanyDepartment::toggleAutonomousMode);
+        java.util.Set<CompanyDepartmentType> ran = java.util.EnumSet.noneOf(CompanyDepartmentType.class);
+        for (int month = 1; month <= 3; month++) {
+            setStats(80, 75, 10, 70.0, 40.0);
+            ReflectionTestUtils.setField(company, "productCompleteness", 60);
+            ReflectionTestUtils.setField(company, "marketMonthsProcessed", month);
+            ran.addAll(delegatedDepartments());
+        }
+        assertThat(ran).hasSize(5);
+
+        for (int month = 4; month <= 5; month++) {
+            setStats(30, 75, 10, 70.0, 40.0);
+            ReflectionTestUtils.setField(company, "marketMonthsProcessed", month);
+            assertThat(delegatedDepartments()).contains(CompanyDepartmentType.SERVICE_OPERATIONS);
+        }
+    }
+
+    private List<CompanyDepartmentType> delegatedDepartments() {
+        actionService.processAutonomousMonthlyActions(company, MONTHLY_COST, false);
+        return CompanyDelegationResult.decode(company.getLastDelegationResult()).entries().entrySet().stream()
+                .filter(entry -> entry.getValue().ran()).map(java.util.Map.Entry::getKey).toList();
+    }
+
     private void assertBlocked(String department, String key, String reason) {
         var view = view(department, key);
         assertThat(view.available()).isFalse();

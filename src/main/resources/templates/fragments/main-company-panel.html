@@ -642,7 +642,8 @@
                             <small th:text="'재직 ' + ${workforce.currentEmployees} + '명 · 적응 ' + ${workforce.adaptingEmployees} + '명 · 입사 대기 ' + ${workforce.pendingEmployees} + '명'">인력 상태</small>
                         </header>
                         <div class="company-workforce-limits">
-                            <span>이번 달 채용 가능<strong th:text="${workforce.remainingMonthlyHires} + '명'">0명</strong></span>
+                            <span>지금 채용 가능<strong th:text="${workforce.quickHireMax} + '명'">0명</strong></span>
+                            <span>이번 달 남은 한도<strong th:text="${workforce.remainingMonthlyHires} + '명'">0명</strong></span>
                             <span>전사 잔여 한도<strong th:text="${workforce.remainingOrganizationSlots} + ' / ' + ${workforce.organizationLimit} + '명'">0 / 80명</strong></span>
                             <span>1인 월 인건비<strong th:text="${workforce.monthlyCostPerPerson}">360만원</strong></span>
                         </div>
@@ -908,7 +909,7 @@
                         </div>
                         <small class="company-org-req-note company-org-blocker" th:if="${companyOrganization.nextBlocker != ''}" th:text="${companyOrganization.nextBlocker}">시작할 수 없는 이유</small>
                         <small class="company-org-req-note"
-                               th:text="${(!companyOrganization.automaticHiringAvailable ? '· 자동채용: 채용·급여 시스템 구축 후 활성화  ' : '') + '· 다음 단계(' + companyOrganization.nextName + '): ' + (companyOrganization.nextBlocker != '' ? '조건 충족' : companyOrganization.nextRequirement) + ' · 총비용 ' + companyOrganization.nextCost}">
+                               th:text="${(!companyOrganization.automaticHiringAvailable ? '· 자동채용: 채용·급여 시스템 구축 후 활성화  ' : '') + '· 다음 단계(' + companyOrganization.nextName + '): ' + (companyOrganization.nextBlocker != '' ? '인원·전문성 조건은 충족, 시작은 위 이유로 대기' : companyOrganization.nextRequirement) + ' · 총비용 ' + companyOrganization.nextCost}">
                             다음 단계 조건
                         </small>
                         <div class="company-transfer-box">

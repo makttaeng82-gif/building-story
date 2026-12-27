@@ -1594,10 +1594,16 @@ public class CompanyDepartmentActionService {
                 .map(CompanyCashTransaction::getEventKey)
                 .collect(Collectors.toSet());
 
-        // 전역 긴급도 순 정렬 (운영 안정·보안 위기 > HR 이탈 위기 > 개발 기술부채 > 재무 보안·브랜드 > 영업 브랜드 > 일반 유지)
+        // 급한 부서 먼저(운영 안정·보안 > HR 이탈 > 개발 기술부채 > 재무 보안·브랜드 > 영업 브랜드), 그다음은 오래 쉰 부서부터
         var autoDepts = departmentRepository.findByCompanyOrderById(company).stream()
                 .filter(d -> d.isAutonomousMode())
-                .sorted(java.util.Comparator.comparingInt((com.game.buildingstory.domain.CompanyDepartment d) -> autonomousUrgency(company, d.getDepartmentType(), hasHighRiskCore)).reversed())
+                .sorted(java.util.Comparator
+                        .comparingInt((com.game.buildingstory.domain.CompanyDepartment d) -> {
+                            int urgency = autonomousUrgency(company, d.getDepartmentType(), hasHighRiskCore);
+                            return urgency >= URGENT ? -urgency : 0;
+                        })
+                        .thenComparingInt(com.game.buildingstory.domain.CompanyDepartment::getLastDelegatedMonth)
+                        .thenComparingInt(d -> -autonomousUrgency(company, d.getDepartmentType(), hasHighRiskCore)))
                 .toList();
 
         int autoExecutedThisMonth = 0;
@@ -1624,14 +1630,13 @@ public class CompanyDepartmentActionService {
                     .map(specsByKey::get)
                     .filter(s -> s != null && hasEffectiveGain(company, s))
                     .toList();
-            ActionSpec chosen = useful.stream()
+            List<ActionSpec> possible = useful.stream()
                     .filter(s -> tradeoffBlockReason(company, s) == null)
                     // 브랜드를 올리려던 영업팀이 대신 브랜드를 깎는 업무를 고르지 않게 한다
                     .filter(s -> s.departmentType() != CompanyDepartmentType.SALES_MARKETING
                             || company.getBrandScore() >= 55.0 || s.brandDelta() >= 0)
-                    .findFirst()
-                    .orElse(null);
-            if (chosen == null) {
+                    .toList();
+            if (possible.isEmpty()) {
                 logs.add(deptName + (useful.isEmpty()
                         ? " [보류]: 관련 지표 상한 도달로 보류"
                         : " [보류]: 대가로 낼 수치가 부족해 보류"));
@@ -1646,10 +1651,11 @@ public class CompanyDepartmentActionService {
                 case STRATEGY_FINANCE -> "secretary-5";
             };
             int discountPct = CompanySecretaryService.autonomousDiscountPercent(secByKey.get(secKey));
-            long discountedCost = Math.max(HUNDRED_MILLION,
-                    Math.round((chosen.cost() * (100 - discountPct) / 100.0) / HUNDRED_MILLION) * HUNDRED_MILLION);
-            // 실행 후에도 총지출 3개월분 안전 현금이 유지될 때만 자율 집행
-            if (company.getCorporateCash() - discountedCost < safetyCash) {
+            // 실행 후에도 총지출 3개월분 안전 현금이 남는 업무 가운데 앞의 것을 한다
+            ActionSpec chosen = possible.stream()
+                    .filter(s -> company.getCorporateCash() - discountedCost(s, discountPct) >= safetyCash)
+                    .findFirst().orElse(null);
+            if (chosen == null) {
                 logs.add(deptName + " [보류]: 안전 현금선(총지출 3개월) 미달로 보류");
                 result.held(type, CompanyDelegationResult.Outcome.CASH);
                 continue;
@@ -1657,8 +1663,10 @@ public class CompanyDepartmentActionService {
             ActionResult res = execute(playerId, chosen.key(), essentialMonthlyCost);
             if (res.succeeded()) {
                 autoExecutedThisMonth++;
+                dept.recordDelegatedMonth(company.getMarketMonthsProcessed());
                 alreadyRunKeys.add(monthPrefix + chosen.key());
-                long rebate = Math.max(0L, chosen.cost() - discountedCost);
+                long paid = discountedCost(chosen, discountPct);
+                long rebate = Math.max(0L, chosen.cost() - paid);
                 if (rebate > 0) {
                     cashLedgerService.deposit(
                             company,
@@ -1671,7 +1679,7 @@ public class CompanyDepartmentActionService {
                 logs.add(deptName + " [비서"
                         + (discountPct > 0 ? "·신뢰할인 " + discountPct + "%" : "") + "]: " + res.message());
                 result.ran(type, chosen.title(), res.message().substring(res.message().indexOf(" 완료 · ") + " 완료 · ".length())
-                        + (discountPct > 0 ? " · 비용 " + discountPct + "% 할인" : ""));
+                        + " · 쓴 돈 " + moneyText.format(paid) + (rebate > 0 ? " (" + discountPct + "% 할인)" : ""));
             } else {
                 logs.add(deptName + " [보류]: " + res.message());
                 result.held(type, CompanyDelegationResult.Outcome.BLOCKED);
@@ -1679,6 +1687,11 @@ public class CompanyDepartmentActionService {
         }
         company.updateLastBoardDigest(logs.isEmpty() ? "" : String.join(" | ", logs));
         company.updateLastDelegationResult(result.encode());
+    }
+
+    private static long discountedCost(ActionSpec spec, int discountPercent) {
+        return Math.max(HUNDRED_MILLION,
+                Math.round((spec.cost() * (100 - discountPercent) / 100.0) / HUNDRED_MILLION) * HUNDRED_MILLION);
     }
 
     /** 비서에게 맡겼을 때 하는 월간 업무. 앞에 있는 것부터 고른다. */
@@ -1703,6 +1716,9 @@ public class CompanyDepartmentActionService {
                     : List.of("DEV_MODEL_HACKATHON", "DEV_TECH_DEBT_SPRINT");
         };
     }
+
+    /** 이 점수부터는 오래 쉰 부서보다 먼저 한다. */
+    private static final int URGENT = 70;
 
     private int autonomousUrgency(PlayerCompany c, CompanyDepartmentType type, boolean hasHighRiskCore) {
         return switch (type) {

@@ -739,7 +739,7 @@
                     </section>
                     <section class="company-core-talent" data-company-detail-section="핵심인재" th:if="${talent != null}">
                         <header>
-                            <div><strong>핵심인재</strong></div>
+                            <div><strong data-co-label>핵심인재 · 신뢰도</strong></div>
                             <small th:text="${talent.occupiedSlots} + ' / ' + ${talent.maximumSlots} + '명'">0 / 5명</small>
                         </header>
                         <div class="company-talent-guide">
@@ -991,7 +991,7 @@
                                 <div><dt>매출배수</dt><dd th:text="${companyFinance.valuation.revenueMultiple + '배'}">0배</dd></div>
                                 <div><dt>플레이어 지분</dt><dd th:text="${#numbers.formatDecimal(companyFinance.playerOwnershipPercent, 1, 1) + '%'}">100.0%</dd></div>
                                 <div><dt>경영권 영향</dt><dd th:text="${companyFinance.governanceImpact}">경영 제약 없음</dd></div>
-                                <div><dt>채권 원금</dt><dd th:text="${@moneyText.format(companyFinance.outstandingPrincipal)}">0원</dd></div>
+                                <div><dt>회사채 원금</dt><dd th:text="${@moneyText.format(companyFinance.outstandingPrincipal)}">0원</dd></div>
                                 <div><dt>채권 잔여 한도</dt><dd th:text="${@moneyText.format(companyFinance.remainingBondCapacity)}">0원</dd></div>
                                 <div><dt>기업 신용등급</dt><dd th:text="${companyFinance.creditRating + ' (' + companyFinance.baseAnnualRateText + ')'}">A (연 6.6%)</dd></div>
                             </dl>
@@ -1028,7 +1028,8 @@
 
                             <div class="company-core-employee-list" data-schedule-target="notice-bond" tabindex="-1"
                                  th:if="${!companyFinance.bonds.isEmpty()}">
-                                <article th:each="bond : ${companyFinance.bonds}">
+                                <h4>상환·차환</h4>
+                                    <article th:each="bond : ${companyFinance.bonds}">
                                     <div>
                                         <strong th:text="${'회사채 (' + bond.creditRating + ' · ' + bond.annualRateText + ')'}">회사채</strong>
                                         <span th:text="${bond.status}">ACTIVE</span>
@@ -1078,11 +1079,12 @@
                         <section class="company-series-funding"
                                  th:if="${companySeriesFunding != null and !companySeriesFunding.listed}">
                             <header>
-                                <div><strong>외부 투자 유치 (시리즈 A · B)</strong></div>
+                                <div><strong data-co-label>외부 투자 유치 (시리즈 A · B)</strong></div>
                                 <small th:text="${companySeriesFunding.nextRoundLabel + ' · 완료 ' + companySeriesFunding.completedRounds + '/2'}">시리즈 A</small>
                             </header>
                             <p class="company-control-note"
-                               th:text="${companySeriesFunding.available ? '신주 10% 발행 조건 · 예상 조달금 ' + @moneyText.format(companySeriesFunding.estimatedRaiseAmount) + ' · 투자사별 경영 시너지 즉시 적용' : '시리즈 A·B 외부 투자를 모두 완료했거나 운영중단 상태입니다.'}">안내</p>
+                               th:text="${companySeriesFunding.available ? '신주 10% 발행 조건 · 예상 조달금 ' + @moneyText.format(companySeriesFunding.estimatedRaiseAmount) + ' · 투자사별 경영 효과 즉시 적용' : '시리즈 A·B 외부 투자를 모두 완료했거나 운영중단 상태입니다.'}">안내</p>
+                            <h4 th:if="${companySeriesFunding.available}">투자사별 시너지</h4>
                             <div class="company-series-vc-grid" th:if="${companySeriesFunding.available}">
                                 <form method="post" action="/companies/finance/series-funding"
                                       data-company-period="즉시 반영"
@@ -1171,7 +1173,7 @@
                         <section class="company-ipo-panel" th:if="${companyIpo != null}">
                             <header>
                                 <div>
-                                    <strong>기업공개(IPO)</strong>
+                                    <strong data-co-label>기업공개(IPO)</strong>
                                 </div>
                                 <em th:classappend="${companyIpo.tone}" th:text="${companyIpo.status}">신청 전</em>
                             </header>
@@ -1184,6 +1186,7 @@
                                 </dl>
                                 <a class="company-ipo-stock-link" href="/main?view=stocks&amp;stockKey=player-company">주식시장에서 내 기업 보기</a>
                                 <div class="company-organization-actions" th:if="${companyListedActions != null}">
+                                    <h4>구주 블록딜</h4>
                                     <form method="post" action="/companies/ipo/block-deal"
                                           data-company-period="즉시 체결 (5% 블록딜 할인)"
                                           data-company-monthly-cost="월 추가 비용 없음"
@@ -1337,7 +1340,8 @@
                             <div><dt>예상 개발비</dt><dd data-company-development-cost-preview th:text="${@moneyText.format(companyBudget.developmentCost)}">0원</dd></div>
                             <div><dt>예상 마케팅비</dt><dd data-company-marketing-cost-preview th:text="${@moneyText.format(companyBudget.marketingCost)}">0원</dd></div>
                             <div><dt>플랫폼 운영비</dt><dd th:text="${@moneyText.format(companyBudget.platformCost)}">0원</dd></div>
-                            <div><dt>마케팅·브랜드</dt><dd th:text="${#numbers.formatDecimal(playerCompany.marketingEffect, 1, 1) + ' / ' + #numbers.formatDecimal(playerCompany.brandScore, 1, 1)}">0 / 0</dd></div>
+                            <div><dt>완성도</dt><dd th:text="${playerCompany.productCompleteness}">0</dd></div>
+                            <div><dt><span data-co-label>마케팅효과</span>·<span data-co-label>브랜드</span></dt><dd th:text="${#numbers.formatDecimal(playerCompany.marketingEffect, 1, 1) + ' / ' + #numbers.formatDecimal(playerCompany.brandScore, 1, 1)}">0 / 0</dd></div>
                         </dl>
                     </section>
                     <section class="company-product-project" data-company-detail-section="제품" th:if="${item.key == 'core-product' and companyProductProject != null}">

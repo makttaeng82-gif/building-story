@@ -23,6 +23,7 @@ import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v16";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=3";
 import { setupDelegationReport } from "./company-delegation-fx.js";
 import { setupCompanyHqPhoto } from "./company-hq-photo.js";
+import { setupCompanyGlossary } from "./company-glossary.js";
 import { formatStageMoney } from "./company-stage-core.js";
 import { setupCompanyPromotion } from "./company-promotion.js?v=5";
 import { setupCompanyTabs, showCompanyTab } from "./company-tabs.js?v=1";
@@ -2610,7 +2611,7 @@ if (document.body.classList.contains("view-stocks")) {
 }
 if (!detached) setupLocalUpdateNotifier();
 const spotlightTutorial = setupSpotlightTutorial({ syncGamePauseState });
-setupHelpModal({
+const helpModal = setupHelpModal({
     onStartTutorial: (startIndex) => spotlightTutorial.open(startIndex),
     syncGamePauseState
 });
@@ -8991,6 +8992,7 @@ if (document.querySelector("[data-company-award-scene]")) {
 setupCompanySettlement({ hasBlockingOverlay: isEffectBlocked, syncGamePauseState, playGainSound: playCashGainSound, playSfx });
 setupDelegationReport({ hasBlockingOverlay: isEffectBlocked, playSfx });
 setupCompanyHqPhoto();
+setupCompanyGlossary({ openHelpTopic: (topicId) => helpModal.openTopic(topicId) });
 setupJobWork({ syncGamePauseState, playSfx, isBlocked: hasPausingOverlay });
 
 if (detached) {

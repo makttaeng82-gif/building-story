@@ -1116,5 +1116,23 @@ export function setupHelpModal({ onStartTutorial, syncGamePauseState }) {
         window.dispatchEvent(new CustomEvent("buildingStory:openBeginnerGuide", { detail: { topic: "basics" } }));
     });
 
-    return { open };
+    function openTopic(topicId) {
+        const found = topicId ? allTopicsWithCategory().find((item) => item.id === topicId) : null;
+        if (found) {
+            activeCategoryId = found.categoryId;
+            activeTopicId = found.id;
+            searchQuery = "";
+            if (searchInput) searchInput.value = "";
+            renderAll();
+            if (contentBox) contentBox.scrollTop = 0;
+            if (!dialog.open) {
+                dialog.showModal();
+                syncGamePauseState();
+            }
+            return;
+        }
+        open();
+    }
+
+    return { open, openTopic };
 }

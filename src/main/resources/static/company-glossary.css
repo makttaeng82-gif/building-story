@@ -1,0 +1,130 @@
+/* 기업 화면 인라인 낱말 풀이: 옅은 점선 밑줄 + 제자리 팝오버 */
+.company-dashboard button.co-term-btn {
+    min-height: 0;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    box-shadow: none;
+    appearance: none;
+    display: inline;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-bottom: 1.5px dotted color-mix(in srgb, currentColor 52%, transparent);
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    cursor: help;
+    vertical-align: baseline;
+    transition: border-color 140ms ease, color 140ms ease;
+}
+
+.company-dashboard button.co-term-btn:hover,
+.company-dashboard button.co-term-btn[aria-expanded="true"] {
+    border-bottom-color: var(--shell-gold, #d9a441);
+    color: var(--shell-gold, #d9a441);
+}
+
+.co-term-btn:focus-visible {
+    outline: 2px solid var(--shell-gold, #d9a441);
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+/* 사옥 무대(.cs-stage-wrap z-index: 48)보다 아래에 놓아 무대가 가리지 않게 한다. */
+.co-term-pop {
+    position: fixed;
+    z-index: 44;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 92px);
+    overflow: auto;
+    width: min(320px, calc(100vw - 24px));
+    padding: 13px 15px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--company-line, rgba(255, 255, 255, 0.14));
+    background: var(--company-surface, #121826);
+    color: var(--company-text, #f2f4f8);
+    box-shadow: 0 14px 32px rgba(5, 9, 20, 0.48), 0 3px 10px rgba(5, 9, 20, 0.3);
+    word-break: keep-all;
+}
+
+html[data-company-theme="light"] .co-term-pop {
+    --company-text: #25241f;
+    --company-muted: #56534c;
+    --shell-gold: #825007;
+    background: #fffdf8;
+    border-color: rgba(31, 41, 55, 0.16);
+    box-shadow: 0 12px 26px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.co-term-pop[hidden] { display: none; }
+.co-term-pop button { min-height: 0; box-shadow: none; }
+html[data-company-theme="light"] .company-dashboard button.co-term-btn:is(:hover,[aria-expanded="true"]) { color: #825007; }
+.co-term-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.co-term-head strong {
+    font-size: 15px;
+    font-weight: 750;
+    color: var(--shell-gold, #d9a441);
+}
+
+.co-term-close {
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--company-muted, #9aa4b5);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.co-term-close:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    color: var(--company-text, #f2f4f8);
+}
+
+.co-term-body {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--company-text, #e8edf5);
+}
+
+.co-term-foot {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--company-line-soft, rgba(255, 255, 255, 0.08));
+    display: flex;
+    justify-content: flex-end;
+}
+
+.co-term-more {
+    appearance: none;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--shell-gold, #d9a441);
+    font-size: 12.5px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.co-term-more:hover {
+    background: color-mix(in srgb, var(--shell-gold, #d9a441) 14%, transparent);
+}

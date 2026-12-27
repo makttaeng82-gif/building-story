@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildGlossaryIndex, computePopoverPosition, findTermMatch } from "../../main/resources/static/company-glossary.js";
+
+const { entries, patterns } = buildGlossaryIndex();
+
+test("화면 풀이는 도움말 33개만 쓰고 비슷한 다른 지표는 건너뛴다", () => {
+    assert.equal(entries.length, 33);
+    for (const text of ["최근 월매출", "업무량", "인프라", "갱신", "거점", "이사회", "신용등급", "예측 신뢰도", "상장일"]) {
+        assert.equal(findTermMatch(text, patterns, new Set()), null);
+    }
+    assert.equal(findTermMatch("월 반복매출", patterns, new Set()).item.term, "월 반복매출");
+    assert.equal(findTermMatch("시리즈 A · B", patterns, new Set(["시리즈 A·B"])), null);
+});
+
+test("390 화면 오른쪽 아래에서는 폰 위로 풀이를 옮긴다", () => {
+    const rect = { left: 350, width: 40, top: 620, bottom: 646 };
+    const pos = computePopoverPosition(rect, 320, 164, 390, 844 - 68);
+    assert.equal(pos.placement, "top");
+    assert.ok(pos.left >= 12 && pos.left + 320 <= 378);
+});

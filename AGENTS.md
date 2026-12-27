@@ -91,5 +91,5 @@ Keep code maintainable and easy to extend.
 
 ## Multi-agent reviews
 
-- For every coding task, regardless of which agent implements it, record the scope in a review document and send it to 리뷰냥이 as the routing coordinator. 리뷰냥이 checks the other agent's availability and quota before forwarding; that agent performs the actual review. 리뷰냥이 relays the result without reviewing the code. Follow the [review workflow](docs/reviews/README.md).
+- For every coding task, regardless of which agent implements it, record the scope in a review document and ask an independent agent (딥식이 by default) for the review directly. Follow the [review workflow](docs/reviews/README.md).
 - Never assign work to an agent known to be over quota or unavailable. If no independent reviewer is currently available, record the review as pending with the blocker and next retry time. The implementer owns fixes and records follow-up verification.

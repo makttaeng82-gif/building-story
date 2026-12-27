@@ -2065,7 +2065,7 @@ public class CompanyPhoneService {
                 && record.awards().getLast().year() == player.getYear()) {
             boolean won = CompanyAward.OURS.equals(record.awards().getLast().winner());
             pool.add(new ChatThread("🏆 올해의 AI 기업",
-                    CompanyAwardLines.chat(won, CompanyAward.name(record.awards().getLast().winner(), c), c.getCompanyName()).stream()
+                    CompanyAwardLines.chat(won, CompanyAward.name(record.awards().getLast().winner(), c), c.getCompanyName(), player.getYear()).stream()
                             .map(line -> msg(line[0], RANK_CHAT_ROLES.get(line[0]), line[1], "방금", av, nm)).toList()));
         }
         if (ctx.operationsBottlenecked()) {

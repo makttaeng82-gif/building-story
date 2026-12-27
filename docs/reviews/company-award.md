@@ -19,14 +19,18 @@
 - **시상식 장면**: 기업 화면에서 한 번. 4위·3위 → 남은 두 회사 → 대상. 확인을 누르면 본 것으로 저장. 승급·상장 장면이 있으면 그다음에 나온다. 1월 1일 연간 결산과 겹치지 않는다.
 - 12월 단체방 대화, 도움말.
 
+### 4. 대사 (제미나이 작성, 클로드가 상황과 안 맞는 5개 수정)
+대표 도발 15상황 × 3개, 순위 단체방 3벌씩, 시상식 소감 회사마다 4개, 시상식 단체방 2벌씩.
+
 ## 저장
 `player_company`에 비어 있을 수 있는 칸 3개(`rival_award_*`), `company_department.last_delegated_month`.
 
 ## 확인
-- `CompanyRivalContestTests`, `CompanyRivalPolicyTests`, `CompanyDepartmentActionTradeoffTests`에 추가. 관련 테스트 통과, JS 68/68.
+- `CompanyRivalContestTests`, `CompanyRivalPolicyTests`, `CompanyDepartmentActionTradeoffTests`에 추가. 전체 Java 테스트 통과(`423cbc3`), JS 68/68. 그 뒤 고친 대사는 관련 테스트로 다시 확인.
 - 72개월씩 진행(서비스를 가만히 둠 / 보통 / 크게 키움): 대상은 가만히 두면 0번, 보통이면 6년에 2~3번, 크게 키우면 매년. 나머지는 세 경쟁사가 나눠 받는다.
 - 120개월 진행에서 경쟁사끼리 순위 소식 4~11번, 견제 1~3번. 점유율 흐름은 전과 비슷하다(무작위 차이 안).
-- 브라우저: 순위표와 장면을 1440·1240·1000·390px, 어두운·밝은 화면에서 확인. 넘침 없음, 단추 세 개 모두 맞는 곳으로 이동, JS 오류 없음.
+- 실제 진행: 12년 8월부터 12월 1일까지 날짜를 넘겨 시상식 장면, 역대 대상, 단체방 대화, 업계 판도 소식을 확인. 서버 오류 없음.
+- 브라우저: 채용 칸(지금 가능 / 남은 한도)을 1440·390px, 어두운·밝은 화면에서 확인. 순위표와 장면을 1440·1240·1000·390px, 어두운·밝은 화면에서 확인. 넘침 없음, 단추 세 개 모두 맞는 곳으로 이동, JS 오류 없음.
 
 ## 배포할 때
 `company-office.css`, `company-rival.css`, `app.js`, `help-modal.js`의 `?v=`를 올린다. `company-award.css`, `company-award-scene.js`는 새 파일.

@@ -230,7 +230,7 @@
            th:text="'재가동에는 미지급 정산금(' + ${@moneyText.format(playerCompany.unpaidSettlementAmount)} + ') + 다음 달 필수 고정비(' + ${@moneyText.format(companyEssentialMonthlyCost)} + ') = 총 ' + ${@moneyText.format(companyResumeRequiredTotal)} + '이 필요합니다. 현재 법인현금 ' + ${@moneyText.format(playerCompany.corporateCash)} + ' · 부족액 ' + ${@moneyText.format(companyResumeShortfall)} + ' (보유 개인 현금 ' + ${@moneyText.format(player.cash)} + ')'">
             재가동 필요 금액 안내
         </p>
-        <p class="company-project-note">운영이 멈추면 진행하던 제품 개선 · 단기사업 · 계약 구축 · 공사는 실패로 끝납니다. 재가동하면 밀린 비서 월급도 함께 지급되고, 멈춘 일은 다시 시작하면 됩니다.</p>
+        <p class="company-project-note">운영이 멈추면 진행하던 제품 개선 · 단기사업 · 계약 구축 · 장애 대응 · 공사는 실패로 끝나 재가동한 뒤 새로 시작해야 합니다. 밀린 비서 월급은 재가동할 때 함께 지급됩니다.</p>
         <form method="post" action="/companies/funding" class="company-funding-form">
             <input type="number" name="amount" min="1" step="1"
                    th:value="${companyResumePrefill}"
@@ -313,7 +313,7 @@
                     <span class="company-operation-name"><strong th:text="${item.name}">부서</strong><small th:text="${item.description}">역할</small></span>
                     <span class="company-operation-slots" th:text="${companyDepartmentSlots[item.key] ?: '-'}">0/1</span>
                     <span class="company-operation-status" th:classappend="${item.tone}"><i aria-hidden="true"></i><b th:text="${item.status}">상태</b></span>
-                    <span class="company-operation-lead" th:with="work=${companyDelegation == null ? null : companyDelegation.rows[item.key]}"><b th:text="${item.leader}">팀장</b><small th:if="${work != null}" th:classappend="${work.delegated and !companyDelegation.unpaid} ? 'is-on'" th:text="${'월간 업무 ' + (!work.delegated ? '직접' : companyDelegation.unpaid ? '쉼' : work.worker.isEmpty() ? '부서' : work.worker)}">월간 업무 직접</small></span>
+                    <span class="company-operation-lead" th:with="work=${companyDelegation == null ? null : companyDelegation.rows[item.key]}"><b th:text="${item.leader}">팀장</b><small th:if="${work != null}" th:classappend="${work.delegated and !companyDelegation.unpaid} ? 'is-on'" th:text="${'월간 업무 ' + (!work.delegated ? '직접' : companyDelegation.unpaid ? '쉼' : work.worker.isEmpty() ? '부서가 대신' : work.worker)}">월간 업무 직접</small></span>
                     <span th:text="${item.workforce}">인력</span>
                     <span class="company-operation-result" th:text="${item.result}">성과</span>
                     <span class="company-progress"><i><b th:style="'width:min(' + ${item.progressPercent} + '%, 100%)'" style="width: 0"></b></i><em th:text="${item.progressPercent} + '%'">0%</em></span>

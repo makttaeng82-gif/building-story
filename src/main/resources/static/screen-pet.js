@@ -212,15 +212,21 @@ function loadAllPetStates(serverText) {
     return data;
 }
 
-/** 저장파일의 펫 기록은 접속할 때 한 번만 읽는다. 그 뒤에는 저장할 때마다 양쪽에 남으므로 브라우저 기록이면 충분하다. */
+/** 저장파일의 펫 기록은 접속할 때 한 번만 읽는다. 그 뒤에는 저장할 때마다 양쪽에 남으므로 브라우저 기록이면 충분하고, 브라우저 기록이 없으면 다시 읽는다. */
 async function readServerPetOnce() {
     const syncedKey = `${petStorageKey()}.synced`;
+    let synced = false;
     try {
-        if (window.sessionStorage.getItem(syncedKey)) return null;
+        synced = !!window.sessionStorage.getItem(syncedKey) && window.localStorage.getItem(petStorageKey()) !== null;
+    } catch {}
+    if (synced) return null;
+    try {
         const response = await fetch("/pet-state", { cache: "no-store" });
         if (!response.ok) return null;
         const text = await response.text();
-        window.sessionStorage.setItem(syncedKey, "1");
+        try {
+            window.sessionStorage.setItem(syncedKey, "1");
+        } catch {}
         return text;
     } catch {
         return null;

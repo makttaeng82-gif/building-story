@@ -894,14 +894,14 @@
                                 </button>
                             </form>
                             <form method="post" action="/companies/organization/upgrade"
-                                  th:with="slotShort=${companyOrganization.nextAvailable and companyWorkSlots != null and companyWorkSlots.free < companyOrganization.nextWorkSlots}"
+                                  th:with="slotBlocker=${companyOrganization.nextAvailable and companyWorkSlots != null ? companyWorkSlots.blocker(companyOrganization.nextWorkSlots, companyOrganization.nextWorkSlots == 2 ? 'hr,finance' : 'hr') : ''}"
                                   data-company-period="2~6개월 분할 구축"
                                   th:attr="data-company-cost='총 구축비 ' + ${companyOrganization.nextCost} + ' (계약금 30% 즉시)',data-company-slots=${companyOrganization.nextWorkSlots == 2 ? '회사 전체 2개 · 인사조직팀·전략재무팀 각 1개' : '회사 전체 1개 · 인사조직팀 1개'}"
                                   data-company-monthly-cost="잔여 70% 월 분할 납부">
                                 <button class="secondary" type="submit"
-                                        th:disabled="${!companyOrganization.nextAvailable or slotShort}"
+                                        th:disabled="${!companyOrganization.nextAvailable or slotBlocker != ''}"
                                         th:title="${!companyOrganization.nextAvailable ? companyOrganization.nextRequirement : ''}"
-                                        th:text="${companyOrganization.upgradeInProgress ? '구축 진행 중' : slotShort ? '회사 전체 슬롯 부족' : (companyOrganization.nextAvailable ? companyOrganization.nextName + ' 구축' : '' + companyOrganization.nextName)}">
+                                        th:text="${companyOrganization.upgradeInProgress ? '구축 진행 중' : slotBlocker != '' ? slotBlocker : (companyOrganization.nextAvailable ? companyOrganization.nextName + ' 구축' : '' + companyOrganization.nextName)}">
                                     다음 단계 구축
                                 </button>
                             </form>
@@ -1606,9 +1606,9 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
                               th:if="${companyServiceIncident.responseRequired}">
                             <input type="hidden" name="incidentId" th:value="${companyServiceIncident.incidentId}">
                             <span>AI개발팀·서비스운영팀 · 회사 전체 슬롯 2개</span>
-                            <button type="submit" th:with="slotShort=${companyWorkSlots != null and companyWorkSlots.free < 2}"
-                                    th:disabled="${playerCompany.operationsSuspended or slotShort}"
-                                    th:text="${slotShort ? '슬롯 부족' : '긴급 대응 착수'}">긴급 대응 착수</button>
+                            <button type="submit" th:with="slotBlocker=${companyWorkSlots == null ? '' : companyWorkSlots.blocker(2, 'development,operations')}"
+                                    th:disabled="${playerCompany.operationsSuspended or slotBlocker != ''}"
+                                    th:text="${slotBlocker != '' ? slotBlocker : '긴급 대응 착수'}">긴급 대응 착수</button>
                         </form>
                     </section>
                     <section class="company-infrastructure-control" data-company-detail-section="인프라" th:if="${item.key == 'compute' and companyInfrastructure != null}">

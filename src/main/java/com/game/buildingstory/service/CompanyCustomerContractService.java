@@ -127,11 +127,15 @@ public class CompanyCustomerContractService {
         if (activeContractCount(company) >= contractLimit(company)) {
             return "계약 한도 " + contractLimit(company) + "건이 찼습니다. 진행 중인 계약이 끝나면 계약할 수 있습니다.";
         }
-        int freeSlots = workforceService.companyMajorWorkSlotLimit(company) - company.getActiveMajorWorkCount();
+        int slotLimit = workforceService.companyMajorWorkSlotLimit(company);
+        int freeSlots = slotLimit - company.getActiveMajorWorkCount();
+        if (slotLimit < 2) {
+            return "회사 전체 슬롯 한도가 " + slotLimit + "개라 2개를 쓰는 계약 구축은 시작할 수 없습니다. 내 지분을 늘리면 한도가 다시 늘어납니다.";
+        }
         if (freeSlots < 2) {
             return "회사 전체 슬롯이 2개 필요한데 " + Math.max(0, freeSlots)
                     + "개 남았습니다. 지금 쓰는 일: " + majorWorkUsageService.describe(company)
-                    + ". 슬롯이 2개 비면 계약할 수 있습니다.";
+                    + ". " + (2 - freeSlots) + "개가 비면 계약할 수 있습니다.";
         }
         for (var type : List.of(CompanyDepartmentType.AI_DEVELOPMENT, CompanyDepartmentType.SERVICE_OPERATIONS)) {
             if (workforceService.departmentLoad(company, type).availableSlots() <= 0

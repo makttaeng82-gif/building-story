@@ -884,13 +884,6 @@ public class CompanyPageModelAssembler {
         );
     }
 
-    /** 슬롯 1개짜리 업무를 막는 쪽이 회사인지 부서인지 구분한다. 둘 다 비어 있으면 빈 문자열이다. */
-    private static String slotShortage(CompanyWorkSlotsView workSlots, String departmentKey) {
-        if (workSlots.free() < 1) return "회사 전체 슬롯 부족";
-        var department = workSlots.departments().get(departmentKey);
-        return department != null && department.full() ? department.name() + " 슬롯 부족" : "";
-    }
-
     private Map<String, String> departmentSlotUsage(PlayerCompany company) {
         Map<String, String> slots = new LinkedHashMap<>();
         for (CompanyDepartment department : companyTutorialService.departments(company)) {
@@ -1507,7 +1500,7 @@ public class CompanyPageModelAssembler {
         }
 
         int monthlyWork = companyProductProjectService.availableMonthlyWork(company);
-        String slotShortage = slotShortage(workSlots, "development");
+        String slotShortage = workSlots.blocker(1, "development");
         var directions = java.util.Arrays.stream(CompanyDevelopmentDirection.values())
                 .map(direction -> new CompanyProductProjectView.Direction(
                         direction.name(), direction.getDisplayName(), direction.getDescription()))
@@ -1657,7 +1650,7 @@ public class CompanyPageModelAssembler {
         }
 
         boolean available = companyShortTermProjectService.canStartProject(company);
-        String slotShortage = slotShortage(workSlots, "sales");
+        String slotShortage = workSlots.blocker(1, "sales");
         String reason = available ? "수락 가능"
                 : !slotShortage.isEmpty() ? slotShortage : "영업마케팅팀 업무 여유 부족";
         int assignedShortTermWork = companyShortTermProjectService.availableMonthlyWork(company);

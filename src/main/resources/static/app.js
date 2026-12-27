@@ -2,7 +2,7 @@ import { detached, stockHost, setupStockButton, startStockWindow, stockLink } fr
 import { setupStockChart } from "./stock-chart.js?v=23";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
-import { refreshStockPrices } from "./stock-price-refresh.js?v=6";
+import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=6";
 import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v2";
@@ -4346,6 +4346,7 @@ function updateMarketCountdown(countdown, elapsedDays) {
 async function applySoftTick(result) {
     // 날짜와 시세를 갱신해도 주문 폼은 교체하지 않는다.
     if (result.elapsedDays != null) {
+        advanceNewsAge(result.elapsedDays - Number(document.body.dataset.elapsedDays));
         document.body.dataset.elapsedDays = String(result.elapsedDays);
         window.dispatchEvent(new CustomEvent("buildingStory:dayAdvanced", { detail: { elapsedDays: result.elapsedDays } }));
     }
@@ -4402,6 +4403,10 @@ async function applySoftTick(result) {
         if (statusText) {
             statusText.textContent = `주가 갱신 ${status.nextUpdateDateText} · D-${status.daysUntilNextUpdate} · 실적 발표 D-${status.daysUntilEarnings}`;
         }
+        const earnings = document.querySelector(".stock-quarter-heading [data-price-field='earnings-date']");
+        if (earnings) earnings.textContent = `실적 발표 D-${status.daysUntilEarnings}`;
+        const issue = document.querySelector("[data-stock-issue]");
+        if (issue) issue.textContent = status.issueText;
         const statusBar = document.querySelector(".stock-update-status i b");
         if (statusBar) {
             statusBar.style.width = `${status.progressPercent}%`;
@@ -4593,6 +4598,7 @@ async function advanceDay() {
         const mainNotice = result.stockWindow ? stockHost()?.tick(result) : undefined;
         handleCompanySettlementTickNotice(result.notice);
         gameToasts.push(mainNotice ?? result.notice, { defer: true });
+        gameToasts.push(stockHost()?.leftover(), { defer: true });
         gameToasts.push(result.secretaryPayrollNotice, { defer: true, type: "staff-salary", customOnly: true });
         if (navigating) return;
         if ((view === "stocks" || view === "city" || view === "company") && result.refresh === false && !result.event && !result.auction) {
@@ -8890,6 +8896,7 @@ if (detached) {
         if (balances) void applySoftTick({ ...balances, balancesOnly: true });
         if (balances && !stockPanelRoot()) return;
         const refresh = () => {
+            if (navigating) stockHost()?.missMain();
             if (navigating || stockHost()?.current() !== window) return;
             if (ticking || exchangePending || stockOrderSubmitting || hasPausingOverlay() || document.querySelector("dialog[open]") ||
                 document.activeElement?.matches("input,textarea,select")) {

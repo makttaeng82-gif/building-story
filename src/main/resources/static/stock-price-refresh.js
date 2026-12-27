@@ -29,6 +29,17 @@ function updateMarketOverview(status, quotes) {
     }
 }
 
+/** 뉴스를 다시 받지 않는 날에도 "3일 전" 표시를 지난 날만큼 넘긴다. */
+export function advanceNewsAge(days) {
+    if (!(days > 0)) return;
+    for (const item of document.querySelectorAll("[data-news-age]")) {
+        const [, old] = item.textContent.trim().match(/^(?:오늘|어제|(\d+)일 전)$/) || [null, null];
+        if (old === null) continue;
+        const age = (old ? Number(old) : item.textContent.trim() === "어제" ? 1 : 0) + days;
+        item.textContent = age === 1 ? "어제" : `${age}일 전`;
+    }
+}
+
 function updateNewsStatus(articles) {
     const news = new Map(articles.map((article) => [String(article.id), article]));
     for (const item of document.querySelectorAll("[data-stock-news-open], [data-stock-news-detail]")) {
@@ -122,8 +133,10 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
     const { scrollX, scrollY } = window;
     beforeChartReplace();
     for (const [current, next] of chartParts) current.replaceWith(next);
-    const [quarters, nextQuarters] = [detail, panel].map((root) => root.querySelector("[data-stock-quarter-history]"));
-    if (quarters && nextQuarters && quarters.innerHTML !== nextQuarters.innerHTML) quarters.replaceWith(nextQuarters);
+    for (const selector of ["[data-stock-decisions]", "[data-stock-quarter-history]"]) {
+        const [current, next] = [detail, panel].map((root) => root.querySelector(selector));
+        if (current && next && current.innerHTML !== next.innerHTML) current.replaceWith(next);
+    }
     for (const target of document.querySelectorAll("[data-price-field]")) {
         const source = fields.querySelector(`[data-price-field="${target.dataset.priceField}"]`);
         if (target.dataset.priceField === "liquidity") target.innerHTML = source.innerHTML;

@@ -1,4 +1,4 @@
-import { setupStockHost } from "./stock-window-host.js?v=1";
+import { setupStockHost } from "./stock-window-host.js?v=2";
 import {
     BGM_CATALOG,
     PREF_BGM,
@@ -278,7 +278,7 @@ function commitSwap() {
 
     activeFrame = next;
     backFrame = prev;
-    window.stockHost.update();
+    window.stockHost.shown();
     reloadFailure.hidden = true;
     syncUrlFromFrame(activeFrame);
     syncSoundFromFrame(activeFrame);
@@ -323,6 +323,7 @@ reloadFailure.querySelector("[data-game-return-city]").addEventListener("click",
 
 [frameA, frameB].forEach((frame) => {
     frame.addEventListener("load", () => {
+        if (frame === activeFrame) window.stockHost.shown();
         try {
             const path = frame.contentWindow.location.pathname;
             if (path === "/login" || path === "/register") {
@@ -377,7 +378,7 @@ reloadFailure.querySelector("[data-game-return-city]").addEventListener("click",
 // 초기 타겟 로드
 const params = new URLSearchParams(window.location.search);
 swapTarget = sanitizeTarget(params.get("target"));
-setupStockHost(() => activeFrame, startSoftReload);
+setupStockHost(() => activeFrame, startSoftReload, () => swapInProgress);
 activeFrame.src = swapTarget;
 
 // iframe 내부 메시지 수신

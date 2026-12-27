@@ -153,6 +153,7 @@
 .view-stocks .stock-company-insight > div { min-width: 0; padding: 0; border: 0; }
 .view-stocks .stock-company-finance-block { grid-column: 1 / -1; }
 .view-stocks .stock-company-overview-block { position: relative; }
+.view-stocks .stock-decisions { display: contents; }
 .view-stocks .stock-decision-block { grid-column: 1 / -1; }
 .view-stocks .stock-decision-block header span, .view-stocks .stock-decision-when, .view-stocks .stock-decision-block p { color: var(--stock-muted); font-size: 13px; font-weight: 400; }
 .view-stocks .stock-decision-block ul { margin: 0; padding: 0; list-style: none; }

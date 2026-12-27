@@ -91,12 +91,13 @@
                             th:attr="data-stock-news-open=${activeNews.id()},data-stock-news-read-url=@{/stocks/news/{id}/read(id=${activeNews.id()})}">
                         <span class="stock-news-certainty-pill" th:text="${activeNews.resultText()}">확정</span>
                         <strong th:text="${activeNews.categoryText()} + ' · ' + ${activeNews.title()}">뉴스 제목</strong>
-                        <em data-stock-news-pending th:text="${activeNews.pendingText().isEmpty() ? activeNews.dateText() : activeNews.pendingText()}">7월 5일 결론</em>
+                        <em data-news-age data-stock-news-pending th:text="${activeNews.pendingText().isEmpty() ? activeNews.dateText() : activeNews.pendingText()}">7월 5일 결론</em>
                     </button>
                 </div>
                 <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
 
                 <section class="stock-company-insight" aria-label="기업 상세 정보">
+                    <div th:fragment="decisions(quote)" class="stock-decisions" data-stock-decisions>
                     <div class="stock-decision-block stock-burden-block" th:unless="${quote.companyDetail().burdens().isEmpty()}">
                         <header><h3>확인된 부담</h3></header>
                         <ul><li th:each="burden : ${quote.companyDetail().burdens()}" th:text="${burden}">최근 두 분기 매출이 줄었다</li></ul>
@@ -120,6 +121,7 @@
                                     <p th:unless="${past.changes().isEmpty()}" th:text="${past.changes()}">영업비용률 40% → 38%</p></div>
                             </li>
                         </ul>
+                    </div>
                     </div>
                     <div class="stock-company-overview-block">
                         <button type="button" class="company-activity-open" data-company-activity-open>기업 정보</button>
@@ -395,7 +397,7 @@
                             <span class="stock-news-pending-pill" data-stock-news-pending th:if="${!article.pendingText().isEmpty()}" th:text="${article.pendingText()}">7월 5일 결론</span>
                         </small>
                     </span>
-                    <time th:text="${article.dateText()}">오늘</time>
+                    <time data-news-age th:text="${article.dateText()}">오늘</time>
                 </button>
             </div>
             <p class="stock-news-empty" th:hidden="${!stockNewsArticles.isEmpty()}">아직 발행된 뉴스가 없습니다.</p>
@@ -447,7 +449,7 @@
             <div class="stock-news-detail-meta">
                 <span th:class="'stock-news-kind ' + ${article.category()}" th:text="${article.categoryText()}">업종</span>
                 <span class="stock-news-pending-pill" data-stock-news-pending th:if="${!article.pendingText().isEmpty()}" th:text="${article.pendingText()}">7월 5일 결론</span>
-                <span th:text="${article.dividendUpdateDateText().isEmpty()} ? ${article.dateText()} : ${'발표 ' + article.publicationDateText() + ' · 배당 확정 ' + article.dividendUpdateDateText()}">오늘</span>
+                <span data-news-age th:text="${article.dividendUpdateDateText().isEmpty()} ? ${article.dateText()} : ${'발표 ' + article.publicationDateText() + ' · 배당 확정 ' + article.dividendUpdateDateText()}">오늘</span>
                 <span th:text="${article.source()}">출처</span>
             </div>
             <h3 th:text="${article.title()}">뉴스 제목</h3>

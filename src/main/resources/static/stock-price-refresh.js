@@ -84,6 +84,14 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
     const pendingUnread = result.stockNewsRefresh
         ? document.querySelectorAll("[data-stock-news-category].unread") : [];
     if (result.stockNewsRefresh) params.set("news", "true");
+    if (document.body.hasAttribute("data-stock-window")) {
+        for (const form of order.querySelectorAll(".stock-order-form")) {
+            const qty = form.querySelector("[data-stock-order-quantity]").valueAsNumber;
+            if (Number.isSafeInteger(qty) && qty > 0 && (form.dataset.stockOrderForm === "buy" || order.dataset.ownedQuantity > 0)) {
+                params.set(form.dataset.stockOrderForm === "buy" ? "deskBuy" : "deskSell", qty);
+            }
+        }
+    }
     const response = await fetch("/stocks/price-panel?" + params);
     if (!response.ok) throw new Error(`Stock price panel HTTP ${response.status}`);
     const html = await response.text();
@@ -95,6 +103,8 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
     const panel = page.querySelector("[data-stock-price-update]");
     const fields = panel?.querySelector("template")?.content;
     if (!fields || panel.dataset.stockKey !== key) throw new Error("Unexpected stock price panel");
+    const previews = fields.querySelector("[data-desk-previews]");
+    if (previews) document.querySelector("[data-desk-previews]")?.replaceWith(previews);
     const quotes = JSON.parse(fields.querySelector("[data-price-rows]").textContent);
     const byKey = new Map(quotes.map((quote) => [quote.key, quote]));
     const rows = [...document.querySelectorAll("[data-stock-row]")];

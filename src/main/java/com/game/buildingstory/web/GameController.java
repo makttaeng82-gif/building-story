@@ -196,6 +196,8 @@ public class GameController {
                 model.addAttribute("player", player);
                 model.addAttribute("viewMode", "stocks");
                 mainPageModelAssembler.addStockAttributes(player, model, true, stockKey);
+                var quote = (com.game.buildingstory.service.StockQuoteView) model.getAttribute("selectedStockQuote");
+                if (quote != null) addDeskPreviews(model, player, quote.stock().key(), 1, quote.quantity() > 0 ? 1 : 0);
             }
         }
         return "stock-window";
@@ -238,8 +240,18 @@ public class GameController {
         return "stock-chart-window";
     }
 
+    private void addDeskPreviews(Model model, Player player, String key, long buy, long sell) {
+        if ("player-company".equals(key)) return;
+        var previews = new java.util.HashMap<String, Object>();
+        if (buy > 0) previews.put("buy", Map.of("quantity", buy, "preview", gameService.stockOrderPreview(player, "buy", key, buy)));
+        if (sell > 0) previews.put("sell", Map.of("quantity", sell, "preview", gameService.stockOrderPreview(player, "sell", key, sell)));
+        model.addAttribute("deskPreviews", previews);
+    }
+
     @GetMapping(value = "/stocks/price-panel", produces = "text/html")
     public String stockPricePanel(@RequestParam String stockKey, @RequestParam(defaultValue = "false") boolean news,
+                                  @RequestParam(defaultValue = "0") long deskBuy,
+                                  @RequestParam(defaultValue = "0") long deskSell,
                                   HttpSession session,
                                   HttpServletResponse response, Model model) {
         Long playerId = currentPlayerId(session);
@@ -259,6 +271,7 @@ public class GameController {
         model.addAttribute("stockChartMonth", GameCalendar.monthIndex(player.getElapsedDays()));
         model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, stockKey));
         model.addAttribute("companyChainStage", companyEventChainService.stageText(player, stockKey));
+        if (deskBuy > 0 || deskSell > 0) addDeskPreviews(model, player, stockKey, deskBuy, deskSell);
         model.addAttribute("stockPriceRows", quotes.stream().map(row -> new StockPriceRow(
                 row.stock().key(), row.currentPrice(), row.currentPrice() * row.stock().issuedShares(),
                 row.marketCapText(), row.changePercent(), row.changePercentText(), row.changeDirection(),

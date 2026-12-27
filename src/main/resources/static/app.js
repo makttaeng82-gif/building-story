@@ -1595,10 +1595,17 @@ function scheduleStockOrderPreview(context, form, stockKey, side, quantity) {
     }
     const timer = window.setTimeout(async () => {
         try {
-            const url = `/stocks/${encodeURIComponent(stockKey)}/order-preview?side=${encodeURIComponent(side)}&quantity=${quantity}`;
-            const response = await fetch(url, { headers: { Accept: "application/json" } });
-            if (!response.ok || stockPreviewSeq.get(form) !== seq) return;
-            const preview = await response.json();
+            const bundle = document.querySelector("[data-desk-previews]");
+            const item = bundle && JSON.parse(bundle.textContent)[side];
+            let preview;
+            if (item?.quantity === quantity) {
+                preview = item.preview;
+            } else {
+                const url = `/stocks/${encodeURIComponent(stockKey)}/order-preview?side=${encodeURIComponent(side)}&quantity=${quantity}`;
+                const response = await fetch(url, { headers: { Accept: "application/json" } });
+                if (!response.ok || stockPreviewSeq.get(form) !== seq) return;
+                preview = await response.json();
+            }
             if (stockPreviewSeq.get(form) !== seq) return;
             if (!preview?.valid) {
                 notifyCleared();

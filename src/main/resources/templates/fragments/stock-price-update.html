@@ -27,6 +27,7 @@
         <span data-price-field="holdings-value" th:text="${stockPriceHoldings.totalValuationText()}"></span>
         <span data-price-field="holdings-profit" th:class="${stockPriceHoldings.profitDirection()}" th:text="${stockPriceHoldings.totalProfitText()}"></span>
         <span data-price-field="founder-value" th:text="${quote.founderMarketValueText()}"></span>
+        <script type="application/json" data-desk-previews th:if="${deskPreviews != null}" th:inline="javascript">/*[[${deskPreviews}]]*/ {}</script>
         <script type="application/json" data-price-rows th:inline="javascript">/*[[${stockPriceRows}]]*/ []</script>
         <script th:unless="${includeNews}" type="application/json" data-price-news th:inline="javascript">/*[[${stockPriceNews}]]*/ []</script>
     </template>

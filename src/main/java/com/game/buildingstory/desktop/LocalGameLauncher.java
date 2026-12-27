@@ -79,6 +79,7 @@ public final class LocalGameLauncher {
                     return;
                 }
                 importPreviousSave(directory);
+                SaveBackup.backupBeforeOpen(directory, LocalGameUpdater.currentVersion());
                 runGame(executable, installDirectory, directory);
             }
             // Spring Context, H2 DB, game.lock이 모두 정리된 뒤 비데몬 스레드(HttpClient/AWT 등)로
@@ -88,7 +89,8 @@ public final class LocalGameLauncher {
             Thread.currentThread().interrupt();
         } catch (Exception exception) {
             showError("게임을 시작할 수 없습니다.\n" + exception.getMessage()
-                    + (directory == null ? "" : "\n" + directory));
+                    + (directory == null ? "" : "\n" + directory)
+                    + SaveBackup.recoveryGuide(directory));
         }
     }
 

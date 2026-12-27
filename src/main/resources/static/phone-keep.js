@@ -4,6 +4,8 @@
  * /play에서는 다음 화면을 뒤에서 그린 뒤 바꾼다. 그 사이에도 휴대폰을 계속 만질 수 있으므로
  * 바꾸는 순간의 모습을 남기고(leaving), 새 화면이 앞에 나온 바로 그때 되살린다(shown).
  */
+import { isFrontPage } from "./front-page.js?v=1";
+
 const SCROLLERS = "[data-phone-app], [data-phone-chat-scroll], .phone-chat-dm-scroll, .phone-chat-inbox, .phone-sec-profile-list";
 const BOTTOM_GAP = 4;
 
@@ -52,13 +54,8 @@ export function restoreSurface(root, surface) {
     });
 }
 
-/** 뒤에서 그리는 중이거나 이미 물러난 화면은 보던 모습을 덮어쓰면 안 된다. */
-function isFrontPage() {
-    const frame = window.frameElement;
-    return !frame || frame.classList.contains("is-active");
-}
-
 export function setupPhoneKeep({ storageKey, capture, restore }) {
+    // 뒤에서 그리는 중이거나 이미 물러난 화면은 보던 모습을 덮어쓰면 안 된다.
     const save = () => {
         if (!isFrontPage()) return;
         try { window.sessionStorage.setItem(storageKey, JSON.stringify(capture())); } catch {}

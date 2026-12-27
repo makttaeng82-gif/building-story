@@ -386,8 +386,10 @@ window.addEventListener("message", (event) => {
     } else if (data.type === "buildingStory:formSubmitted" && event.source === activeFrame.contentWindow) {
         activeFrame.contentDocument?.body?.removeAttribute("data-form-submitting");
         cancelSwap();
-    } else if (data.type === "buildingStory:reportClosed" && event.source === activeFrame.contentWindow && swapFromTick) {
-        commitSwap();
+    } else if (data.type === "buildingStory:reportClosed" && event.source === activeFrame.contentWindow && swapFromTick && swapInProgress) {
+        // 창에서 협상 등을 했을 수 있으므로 기다리던 화면 대신 최신 화면을 다시 부른다.
+        swapInProgress = false;
+        startSoftReload(swapTarget, true);
     } else if (data.type === "buildingStory:frameReady") {
         if (swapInProgress && event.source === backFrame.contentWindow && data.frameName === backFrame.name) {
             window.requestAnimationFrame(commitSwap);

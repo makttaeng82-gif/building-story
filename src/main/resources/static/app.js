@@ -14,6 +14,7 @@ import { showOccupancyChanges } from "./building-lights.js?v=2";
 import { showCityLights } from "./city-lights.js?v=2";
 import { takePendingTitlePromotion, waitForUnblocked } from "./effect-gate.js?v=1";
 import { setupScreenPet } from "./screen-pet.js?v=21";
+import { isFrontPage } from "./front-page.js?v=1";
 import { captureSurface, isAtBottom, restoreSurface, setupPhoneKeep } from "./phone-keep.js?v=1";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
@@ -2943,8 +2944,15 @@ new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).for
         slot.replaceChildren(status);
         if (!dialog.open) dialog.showModal();
         syncGamePauseState();
+        // 이미 넘어가던 하루가 끝난 뒤의 내용을 보여 준다. 기한이 막 끝난 제안을 열어 두지 않게 한다.
+        while (ticking) await new Promise((resolve) => { window.setTimeout(resolve, 50); });
+        if (controller.signal.aborted) return;
         try {
             const response = await fetch(button.dataset.reportUrl, { cache: "no-store", signal: controller.signal });
+            if (response.status === 404) {
+                status.textContent = "이미 끝나 더 볼 수 없는 내용입니다.";
+                return;
+            }
             if (!response.ok) throw new Error();
             const html = new DOMParser().parseFromString(await response.text(), "text/html");
             const content = html.querySelector("[data-report-content]");
@@ -4629,7 +4637,8 @@ function persistTickProgress(progressMs = currentTickProgressMs()) {
 }
 
 function syncTickPauseState() {
-    const paused = document.body.classList.contains("game-paused");
+    // 앞 화면에서 창을 열어 화면 교체가 미뤄진 동안, 뒤에서 기다리는 화면이 혼자 날짜를 넘기지 않게 한다.
+    const paused = document.body.classList.contains("game-paused") || !isFrontPage();
     if (paused === tickWasPaused) {
         return paused;
     }

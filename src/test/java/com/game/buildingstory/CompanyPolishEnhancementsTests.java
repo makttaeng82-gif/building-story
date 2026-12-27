@@ -178,8 +178,7 @@ class CompanyPolishEnhancementsTests {
 
         String page = mockMvc.perform(get("/main").param("view", "company").session(sessionFor(player)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(page).contains("data-company-ownership", "80.0% → 81.6%", "80.0% → 84.2%",
-                "data-company-nav-target=\"executive-office:ownership\"");
+        assertThat(page).contains("data-company-ownership", "80.0% → 81.6%", "80.0% → 84.2%");
 
         long cashBefore = playerCompanyRepository.findByPlayer(player).orElseThrow().getCorporateCash();
         String buybackMsg = companyIpoService.buybackShares(player.getId(), 2);

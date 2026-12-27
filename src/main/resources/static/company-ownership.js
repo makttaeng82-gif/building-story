@@ -17,6 +17,8 @@ export function moneyText(won) {
     return (jo ? jo + "조" : "") + (eok ? eok + "억" : "") + (man && !jo ? man + "만" : "") + "원";
 }
 
+const DRAFT_KEY = "buildingStory.fundingDraft";
+
 export function setupCompanyOwnership(root = document) {
     const panel = root.querySelector("[data-company-ownership]");
     const form = panel?.querySelector("[data-ownership-funding]");
@@ -25,7 +27,16 @@ export function setupCompanyOwnership(root = document) {
     const result = panel.querySelector("[data-ownership-preview]");
     const shares = { issued: BigInt(panel.dataset.issuedShares), player: BigInt(panel.dataset.playerShares), price: BigInt(panel.dataset.sharePrice) };
     const steps = panel.dataset.governanceSteps.split("|");
+    // 날짜가 바뀌어 화면을 다시 받아도 입력하던 금액을 남긴다. 주식 수가 바뀌면(출자 완료) 처음 값으로 시작한다.
+    const draftStamp = input.defaultValue + ":" + panel.dataset.issuedShares;
+    try {
+        const draft = JSON.parse(window.sessionStorage.getItem(DRAFT_KEY));
+        if (draft?.stamp === draftStamp) input.value = draft.value;
+    } catch {}
     const update = () => {
+        try {
+            window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ stamp: draftStamp, value: input.value }));
+        } catch {}
         // 주식창에서 입출금하면 화면을 다시 열지 않고 현금만 바뀐다.
         const cash = BigInt(root.querySelector("#cashValue").dataset.cashRaw);
         const amount = /^\d+$/.test(input.value) ? BigInt(input.value) : 0n;

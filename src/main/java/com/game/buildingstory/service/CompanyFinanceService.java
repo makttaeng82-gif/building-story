@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -680,7 +681,8 @@ public class CompanyFinanceService {
     /** 개인 추가 자금은 최신 주당 기업가치로 플레이어 신주를 발행하는 유상증자로 처리한다. */
     @Transactional
     public long applyPlayerContribution(PlayerCompany company, long amount) {
-        long newShares = amount / contributionPricePerShare(company);
+        long newShares = amount / contributionPricePerShare(
+                company, valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company));
         if (newShares <= 0) {
             return 0;
         }
@@ -691,8 +693,8 @@ public class CompanyFinanceService {
         return newShares;
     }
 
-    private long contributionPricePerShare(PlayerCompany company) {
-        long referenceValue = valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company)
+    private long contributionPricePerShare(PlayerCompany company, Optional<CompanyValuationSnapshot> valuation) {
+        long referenceValue = valuation
                 .map(CompanyValuationSnapshot::getEnterpriseValue)
                 .orElse(Math.max(company.getPaidInCapital(), company.getCorporateCash()));
         return Math.max(1, referenceValue / Math.max(1, company.getIssuedShares()));
@@ -703,7 +705,9 @@ public class CompanyFinanceService {
     public OwnershipView ownershipView(PlayerCompany company) {
         return new OwnershipView(
                 company.getPlayerOwnershipPercent(), company.getIssuedShares(), company.getPlayerShares(),
-                contributionPricePerShare(company), governanceImpactText(company.getPlayerOwnershipPercent()),
+                contributionPricePerShare(company, CompanyReadCache.forCompany(company.getId(), "latestValuation",
+                        () -> valuationRepository.findFirstByCompanyOrderByQuarterSequenceDesc(company))),
+                governanceImpactText(company.getPlayerOwnershipPercent()),
                 governanceImpactText(51) + "|" + governanceImpactText(34) + "|" + governanceImpactText(20) + "|" + governanceImpactText(0));
     }
 

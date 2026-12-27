@@ -138,10 +138,14 @@ public class CompanyServiceIncidentService {
             return "기업 정상 운영 중에만 긴급 대응을 시작할 수 있음";
         }
         CompanyServiceIncident incident = ownedIncident(company, incidentId);
-        String blocker = responseBlocker(company);
-        if (!startCriticalResponseIfPossible(company, incident)) {
-            return blocker.isEmpty() ? "지금은 긴급 대응을 시작할 수 없음" : blocker;
+        if (incident.getStatus() != CompanyServiceIncidentStatus.RESPONSE_REQUIRED) {
+            return "이미 대응 중이거나 끝난 장애입니다.";
         }
+        String blocker = responseBlocker(company);
+        if (!blocker.isEmpty()) {
+            return blocker;
+        }
+        startCriticalResponseIfPossible(company, incident);
         return "치명 장애 긴급 대응 시작";
     }
 

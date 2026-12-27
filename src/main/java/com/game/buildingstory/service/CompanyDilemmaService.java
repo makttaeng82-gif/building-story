@@ -456,7 +456,7 @@ public class CompanyDilemmaService {
                 long customNetGain = roundHundredMillion(Math.round(customBase * 1.4));
                 long standardGain = roundHundredMillion(Math.round(customBase * 0.6));
                 yield List.of(
-                        new ResolvedOption("ACCEPT_CUSTOM", "전담 커스텀 PoC 맡기",
+                        new ResolvedOption("ACCEPT_CUSTOM", "전담 커스텀 PoC 계약",
                                 "즉시 순수익 확보, 맞춤형 코드 누적", customNetGain,
                                 0, 0, 0, 0, 0, 5, 2.5, 0.0,
                                 "법인현금 +" + moneyText.format(customNetGain) + " · 브랜드 +2.5 · 기술부채 +5"),

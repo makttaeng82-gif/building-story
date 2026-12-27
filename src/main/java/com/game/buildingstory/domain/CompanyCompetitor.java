@@ -1,5 +1,6 @@
 package com.game.buildingstory.domain;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -47,6 +48,20 @@ public class CompanyCompetitor {
     private String cardKind;
     private Integer cardOfferedMonth;
     private Integer cardDueMonth;
+    /** 정산 때마다 갱신하는 추정 시가총액과 지난달 값, 오르내린 이유. */
+    private Long marketValue;
+    private Long marketValueBefore;
+    @Column(length = 40)
+    private String marketValueReason;
+    /** 공세나 빈틈을 두고 겨룬 결과. */
+    private Integer duelWins;
+    private Integer duelLosses;
+    @Column(length = 40)
+    private String lastDuel;
+    /** 기자 인터뷰에서 이 회사에 한 답. */
+    @Column(length = 20)
+    private String pressStance;
+    private Integer pressMonth;
 
     protected CompanyCompetitor() {
     }
@@ -89,6 +104,34 @@ public class CompanyCompetitor {
     public String getCardKind() { return cardKind; }
     public Integer getCardOfferedMonth() { return cardOfferedMonth; }
     public Integer getCardDueMonth() { return cardDueMonth; }
+
+    public Long getMarketValue() { return marketValue; }
+    public Long getMarketValueBefore() { return marketValueBefore; }
+    public String getMarketValueReason() { return marketValueReason == null ? "" : marketValueReason; }
+    public int getDuelWins() { return duelWins == null ? 0 : duelWins; }
+    public int getDuelLosses() { return duelLosses == null ? 0 : duelLosses; }
+    public String getLastDuel() { return lastDuel == null ? "" : lastDuel; }
+
+    public void changeMarketValue(long value, String reason) {
+        marketValueBefore = marketValue;
+        marketValue = value;
+        marketValueReason = reason;
+    }
+
+    public void recordDuel(boolean won, String result) {
+        if (won) duelWins = getDuelWins() + 1;
+        else duelLosses = getDuelLosses() + 1;
+        lastDuel = result;
+    }
+
+    public void hearPressAnswer(String stance, int month) {
+        pressStance = stance;
+        pressMonth = month;
+    }
+
+    public String pressStanceWithin(int month, int months) {
+        return pressMonth == null || month - pressMonth > months ? null : pressStance;
+    }
 
     /** 그 달의 정산에 실제로 더해지는 경쟁력. */
     public double boostAt(int month) {

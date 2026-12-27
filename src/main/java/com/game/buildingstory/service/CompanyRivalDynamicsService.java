@@ -16,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -29,16 +31,21 @@ public class CompanyRivalDynamicsService {
     private final CompanyCompetitorRepository competitorRepository;
     private final CompanyHeadquartersRepository hqRepository;
     private final CompanyNewsService newsService;
+    private final CompanyRivalInfoService infoService;
+    private static final String SETBACK_LABEL = "개발 차질 수습 중";
+
     private final Random random = new Random();
 
     public CompanyRivalDynamicsService(
             CompanyCompetitorRepository competitorRepository,
             CompanyHeadquartersRepository hqRepository,
-            @Lazy CompanyNewsService newsService
+            @Lazy CompanyNewsService newsService,
+            CompanyRivalInfoService infoService
     ) {
         this.competitorRepository = competitorRepository;
         this.hqRepository = hqRepository;
         this.newsService = newsService;
+        this.infoService = infoService;
     }
 
     public record RivalBoardItem(
@@ -65,13 +72,7 @@ public class CompanyRivalDynamicsService {
         int myBench = company.getPrototypeBenchmark();
         double myShare = company.getMarketShare();
         return rivals.stream().map(c -> {
-            List<String> cities = new java.util.ArrayList<>();
-            for (CompanyOverseasRegion r : CompanyOverseasRegion.values()) {
-                if (c.hasOpenedRegion(r)) {
-                    cities.add(r.getCityName().replace(" 지사", "").replace(" 허브", ""));
-                }
-            }
-            String branchesText = cities.isEmpty() ? "본사 단독" : String.join(" · ", cities);
+            String branchesText = branchesText(c);
             boolean benchLead = myBench >= c.getBenchmark();
             boolean shareLead = myShare >= c.getMarketShare();
             String statusLabel;
@@ -99,6 +100,21 @@ public class CompanyRivalDynamicsService {
                     c.boostAt(company.getMarketMonthsProcessed() + 1) <= 0
             );
         }).toList();
+    }
+
+    private static String branchesText(CompanyCompetitor rival) {
+        List<String> cities = new ArrayList<>();
+        for (CompanyOverseasRegion region : CompanyOverseasRegion.values()) {
+            if (rival.hasOpenedRegion(region)) {
+                cities.add(region.getCityName().replace(" 지사", "").replace(" 허브", ""));
+            }
+        }
+        return cities.isEmpty() ? "본사 단독" : String.join(" · ", cities);
+    }
+
+    /** 사옥 단계와 해외 거점 한 줄. */
+    public static String homeText(CompanyCompetitor rival) {
+        return "Lv." + rival.getHeadquartersLevel() + " · " + branchesText(rival);
     }
 
     /** 특정 해외 거점에 이미 입주한 경쟁사 이름 목록 (CompanyReadCache 사용, N+1 없음). */
@@ -180,11 +196,12 @@ public class CompanyRivalDynamicsService {
         List<String> finished = finishedMoves(company, rivals, months);
 
         // 2) 분기 성패와 세대 교체. 정산이 끝난 뒤 오르내려 다음 달 점유율부터 작용한다.
+        Map<String, CompanyRivalPolicy.Quarter> quarters = new HashMap<>();
         if (months % 3 == 0) {
             double topShare = Math.max(company.getMarketShare(),
                     rivals.stream().mapToDouble(CompanyCompetitor::getMarketShare).max().orElse(0));
             for (CompanyCompetitor rival : rivals) {
-                advanceQuarter(company, rival, rival.getMarketShare() >= topShare, months);
+                quarters.put(rival.getCompetitorKey(), advanceQuarter(company, rival, rival.getMarketShare() >= topShare, months));
             }
             if (months % CompanyRivalPolicy.GENERATION_MONTHS == 0) {
                 openGeneration(company, rivals, months);
@@ -197,10 +214,16 @@ public class CompanyRivalDynamicsService {
         if (attack != null) {
             latestAlert = attack;
         }
+        infoService.settle(company, rivals, quarters, months);
+        String valueRank = recordValueRank(company, rivals, months);
+        if (valueRank != null) {
+            latestAlert = valueRank;
+        }
         String rank = recordRank(company, rivals, months);
         if (rank != null) {
             latestAlert = rank;
         }
+        provoke(company, rivals, months);
 
         competitorRepository.saveAll(rivals);
         if (latestAlert != null && hq != null) {
@@ -227,7 +250,7 @@ public class CompanyRivalDynamicsService {
         return changes;
     }
 
-    private void advanceQuarter(PlayerCompany company, CompanyCompetitor rival, boolean leading, int months) {
+    private CompanyRivalPolicy.Quarter advanceQuarter(PlayerCompany company, CompanyCompetitor rival, boolean leading, int months) {
         String key = rival.getCompetitorKey();
         var quarter = CompanyRivalPolicy.quarter(key, CompanyRivalPolicy.leaderPenalty(leading, rival.getMarketShare()), random.nextInt(100));
         rival.advanceQuarter(CompanyRivalPolicy.growth(key, quarter));
@@ -241,12 +264,12 @@ public class CompanyRivalDynamicsService {
             default -> null;
         };
         if (title == null) {
-            return;
+            return quarter;
         }
         boolean setback = quarter == CompanyRivalPolicy.Quarter.SETBACK;
         boolean weakened = setback && rival.boostAt(months + 1) == 0;
         if (weakened) {
-            rival.startMove("개발 차질 수습 중", CompanyRivalPolicy.SETBACK_SCORE,
+            rival.startMove(SETBACK_LABEL, CompanyRivalPolicy.SETBACK_SCORE,
                     months + CompanyRivalPolicy.SETBACK_MONTHS, company.getMarketShare());
             offerCard(company, rival, CompanyRivalCardService.OPENING, months);
         }
@@ -256,6 +279,7 @@ public class CompanyRivalDynamicsService {
                 setback ? rival.getName() + "의 기술 점수가 내려갔습니다." + (weakened ? " 몇 달 동안 경쟁력도 약해집니다." : "")
                         : rival.getName() + "의 기술 점수가 예상보다 크게 올랐습니다.",
                 "경쟁사 동향", StockNewsDirection.NEUTRAL, 0);
+        return quarter;
     }
 
     static String setbackTitle(String key) {
@@ -288,9 +312,59 @@ public class CompanyRivalDynamicsService {
     private List<String> finishedMoves(PlayerCompany company, List<CompanyCompetitor> rivals, int months) {
         return rivals.stream()
                 .filter(rival -> Integer.valueOf(months).equals(rival.getBoostUntilMonth()) && rival.getMoveShareBefore() != null)
-                .map(rival -> String.format("%s의 승부 마무리 · 그동안 우리 점유율 %.1f%% → %.1f%%",
-                        CompanyRivalPolicy.josa(rival.getName(), "과", "와"), rival.getMoveShareBefore(), company.getMarketShare()))
+                .map(rival -> {
+                    String result = String.format("점유율 %.1f%% → %.1f%%", rival.getMoveShareBefore(), company.getMarketShare());
+                    // 우리가 손대지 않은 상대의 차질은 승부로 치지 않는다.
+                    if (SETBACK_LABEL.equals(rival.moveLabelAt(months))) {
+                        return CompanyRivalPolicy.josa(rival.getName(), "이", "가") + " 차질을 수습했습니다 · 그동안 우리 " + result;
+                    }
+                    boolean won = company.getMarketShare() >= rival.getMoveShareBefore();
+                    rival.recordDuel(won, result);
+                    return won ? CompanyRivalPolicy.josa(rival.getName(), "과", "와") + "의 승부에서 이겼습니다 · 우리 " + result
+                            : rival.getName() + "에 밀렸습니다 · 우리 " + result;
+                })
                 .toList();
+    }
+
+    /** 상장한 뒤의 시가총액 순위. 석 달도 못 간 뒤집힘은 화면 한 줄로만 남긴다. */
+    private String recordValueRank(PlayerCompany company, List<CompanyCompetitor> rivals, int months) {
+        var ours = infoService.ourValue(company);
+        if (!ours.listed()) {
+            return null;
+        }
+        List<CompanyCompetitor> above = rivals.stream().filter(rival -> rival.getMarketValue() > ours.amount())
+                .sorted(Comparator.comparingLong(CompanyCompetitor::getMarketValue)).toList();
+        int rank = above.size() + 1;
+        var change = company.getRivalRecord().recordValueRank(rank, months);
+        if (change == null) {
+            return null;
+        }
+        boolean up = rank < change.before();
+        CompanyCompetitor rival = up ? rivals.stream().filter(item -> item.getMarketValue() <= ours.amount())
+                .max(Comparator.comparingLong(CompanyCompetitor::getMarketValue)).orElseThrow() : above.getFirst();
+        String title = up ? CompanyRivalPolicy.josa(rival.getName(), "을", "를") + " 제치고 시가총액 " + rank + "위에 올랐습니다"
+                : rival.getName() + "에 밀려 시가총액 " + rank + "위가 됐습니다";
+        company.getRivalRecord().announce(title, months);
+        if (change.months() < 3) {
+            return null;
+        }
+        company.getRivalRecord().recordRankNews(up, title, months);
+        return "대표님! " + title + ".";
+    }
+
+    /** 기자가 전할 상대: 전략 노선의 맞수, 없으면 싸움을 걸어온 곳, 그다음은 점유율이 가장 높은 곳. */
+    private void provoke(PlayerCompany company, List<CompanyCompetitor> rivals, int months) {
+        String key = switch (company.getStrategicPositioning()) {
+            case "FOUNDATION_MODEL" -> "frontier";
+            case "MASS_PLATFORM" -> "popular";
+            case "ENTERPRISE_TRUST" -> "trust";
+            default -> "";
+        };
+        CompanyCompetitor rival = rivals.stream().filter(item -> key.equals(item.getCompetitorKey())).findFirst()
+                .or(() -> rivals.stream().filter(item -> item.boostAt(months + 1) > 0).findFirst())
+                .orElseGet(() -> rivals.stream().max(Comparator.comparingDouble(CompanyCompetitor::getMarketShare)).orElseThrow());
+        company.getRivalRecord().provoke(rival.getCompetitorKey(),
+                CompanyRivalLines.provocation(company, rival, CompanyRivalLines.situation(company, rival, months + 1)));
     }
 
     /** 앞서가는 우리를 끌어내리려는 공세. 회사마다 1년에 한 번, 한 달에 한 곳만 움직인다. */
@@ -375,6 +449,7 @@ public class CompanyRivalDynamicsService {
         if (previousMonths < 3) {
             return null;
         }
+        company.getRivalRecord().recordRankNews(gained, title, months);
         newsService.recordCustomCompanyNews(company, "rival-rank-" + ("기술".equals(field) ? "tech" : "share") + "-m" + months,
                 CompanyNewsCategory.MARKET,
                 gained ? company.getCompanyName() + ", " + rival + " 제치고 " + field + " 1위"

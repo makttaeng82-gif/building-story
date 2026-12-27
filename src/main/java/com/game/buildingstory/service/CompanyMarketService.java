@@ -156,11 +156,7 @@ public class CompanyMarketService {
     }
 
     private double marketBenchmark(PlayerCompany company, List<CompanyCompetitor> competitors) {
-        double weighted = company.getPrototypeBenchmark() * company.getMarketShare();
-        for (CompanyCompetitor competitor : competitors) {
-            weighted += competitor.getBenchmark() * competitor.getMarketShare();
-        }
-        return weighted / 100.0;
+        return CompanyRivalValuation.marketBenchmark(company, competitors);
     }
 
     private double playerCompetitiveness(PlayerCompany company, double marketBenchmark) {
@@ -204,19 +200,14 @@ public class CompanyMarketService {
             double marketBenchmark,
             int processingMarketMonth
     ) {
-        return relativeTechnologyScore(company.getBenchmark(), marketBenchmark) * 0.33
-                + company.getCompleteness() * 0.22
-                + company.getStability() * 0.14
-                + company.getSecurity() * 0.09
-                + company.getBrand() * 0.12
-                + company.getMarketing() * 0.10
+        return CompanyRivalValuation.quality(company, marketBenchmark).score()
                 + company.boostAt(processingMarketMonth)
                 + externalEventService.competitorScoreModifier(
                         company.getCompany(), company.getCompetitorKey(), processingMarketMonth);
     }
 
     private double relativeTechnologyScore(int benchmark, double marketBenchmark) {
-        return clamp(50 + 125 * (benchmark / Math.max(1.0, marketBenchmark) - 1), 0, 100);
+        return CompanyRivalValuation.relativeTechnology(benchmark, marketBenchmark);
     }
 
     private double marketGrowthRate(long users, double marketBenchmark) {

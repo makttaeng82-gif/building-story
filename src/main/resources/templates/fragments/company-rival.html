@@ -16,17 +16,44 @@
 <figcaption><span th:text="${(r.historyMonths - 1) + '개월 전'}">23개월 전</span><span>가입 희망 점유율</span><span>지금</span></figcaption>
 </figure>
 <ol class="cr-rank">
-<li th:each="row : ${r.rows}" th:classappend="${row.mine} ? ' is-mine'">
+<li th:each="row : ${r.rows}" th:classappend="${row.mine} ? ' is-mine'" th:attr="data-company-rival-info=${row.mine ? null : row.line}">
 <b class="cr-no" th:text="${row.rank}">1</b>
 <svg class="cr-key" viewBox="0 0 24 4" aria-hidden="true"><line x1="0" y1="2" x2="24" y2="2" th:class="${'cr-line is-' + row.line}"/></svg>
 <span class="cr-name"><strong th:text="${row.name}">우리 회사</strong><small th:if="${!row.move.isEmpty()}" th:classappend="${row.weakened} ? 'is-weak'" th:text="${row.move}">전국 할인 공세 중</small></span>
 <span class="cr-share"><strong th:text="${row.share}">26.2%</strong><small th:if="${!row.change.isEmpty()}" th:class="${row.changeTone}" title="석 달 전보다" th:text="${row.change}">+0.8%p</small></span>
-<span class="cr-tech">기술 <strong th:text="${#numbers.formatInteger(row.benchmark, 0, 'COMMA')}">812</strong></span>
+<span class="cr-tech"><span>기술 <strong th:text="${#numbers.formatInteger(row.benchmark, 0, 'COMMA')}">812</strong></span><span th:text="${row.value}">시총 13.9조</span></span>
+<button type="button" class="cr-more" th:unless="${row.mine}" th:attr="aria-label=${row.name + ' 정보 보기'}">정보</button>
 </li>
 </ol>
 </div>
 <p class="cr-goal" th:if="${!r.nextGoal.isEmpty()}">다음 목표 <strong th:text="${r.nextGoal}">기술 1위</strong></p>
 </section>
+</th:block>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="info">
+<dialog class="company-dilemma-modal ri-dialog" th:each="v : ${companyRivalInfos}" th:attr="data-company-rival-info-dialog=${v.key},aria-label=${v.name + ' 정보'}">
+<div class="company-dilemma-modal-box">
+<header class="company-dilemma-modal-head">
+<div><span class="company-dilemma-chip" th:text="${v.strategy}">기술선도</span><h3><span th:text="${v.name}">프론티어AI</span><em class="ri-crown" th:each="c : ${v.crowns}" th:text="${c}">시가총액 1위</em></h3><p class="ri-nick" th:text="${v.nickname}">별명</p></div>
+<div class="company-dilemma-modal-meta"><button type="button" class="company-dilemma-close-btn" data-company-rival-info-close aria-label="닫기">×</button></div>
+</header>
+<div class="ri-main">
+<div><small>시가총액(추정)</small><strong th:text="${v.value}">13.9조</strong><p th:unless="${v.change.isEmpty()}"><b th:class="${v.changeTone}" th:text="${v.change}">▲ 4.2%</b> <span th:text="${v.reason}">이유</span></p></div>
+<div><small>제품 점수</small><strong><span th:text="${v.score}">71</span>점 <i th:text="${'우리 ' + v.ourScore + '점'}">우리 58점</i></strong><p th:text="${v.scoreGap}">우리가 13점 뒤짐</p></div>
+</div>
+<p class="ri-traits"><strong th:text="${v.traits}">강점 기술 · 약점 안정성</strong><span th:text="${v.ourEdge}">우리는 안정성에서 앞섭니다</span></p>
+<section class="ri-bars" aria-label="네 회사 시가총액 비교"><h4>네 회사 시가총액 <small th:unless="${v.ourListed}">우리는 상장 전이라 기업가치로 견줍니다</small></h4>
+<p th:each="b : ${v.bars}" th:classappend="${b.mine} ? 'is-mine' : (${b.name} == ${v.name} ? 'is-this')"><span th:text="${b.name}">모두AI</span><i><b th:style="${'width:' + b.percent + '%'}"></b></i><em th:text="${b.value}">14.1조</em></p>
+</section>
+<dl class="ri-facts">
+<div><dt>우리와 맞대결</dt><dd><span th:text="${v.duel}">3승 1패</span><small th:unless="${v.lastDuel.isEmpty()}" th:text="${'지난 승부: 우리 ' + v.lastDuel}">지난 승부</small></dd></div>
+<div><dt>우리를 보는 눈</dt><dd th:text="${v.attitude}">슬슬 신경 쓰는 중</dd></div>
+<div><dt>유료 이용자</dt><dd th:text="${v.users}">480만 명</dd></div>
+<div><dt>월 매출(추정)</dt><dd th:text="${v.revenue}">1656억원</dd></div>
+<div><dt>본사와 거점</dt><dd th:text="${v.home}">Lv.3 · 도쿄</dd></div>
+</dl>
+</div>
+</dialog>
 </th:block>
 
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="goals">

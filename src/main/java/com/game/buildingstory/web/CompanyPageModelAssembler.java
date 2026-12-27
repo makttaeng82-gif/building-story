@@ -46,6 +46,8 @@ import com.game.buildingstory.service.CompanyCashLedgerService;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.service.CompanyDilemmaService;
 import com.game.buildingstory.service.CompanyRivalCardService;
+import com.game.buildingstory.service.CompanyRivalDynamicsService;
+import com.game.buildingstory.service.CompanyRivalInfoService;
 import com.game.buildingstory.service.CompanyIpoService;
 import com.game.buildingstory.service.CompanyFoundationEligibilityService;
 import com.game.buildingstory.service.CompanyHeadquartersService;
@@ -92,6 +94,7 @@ public class CompanyPageModelAssembler {
     private final CompanyIpoService companyIpoService;
     private final CompanyDilemmaService companyDilemmaService;
     private final CompanyRivalCardService companyRivalCardService;
+    private final CompanyRivalInfoService companyRivalInfoService;
     private final CompanyDepartmentActionService companyDepartmentActionService;
     private final CompanySecretaryAdvisorService companySecretaryAdvisorService;
     private final CompanyPhoneService companyPhoneService;
@@ -128,6 +131,7 @@ public class CompanyPageModelAssembler {
             CompanyIpoService companyIpoService,
             CompanyDilemmaService companyDilemmaService,
             CompanyRivalCardService companyRivalCardService,
+            CompanyRivalInfoService companyRivalInfoService,
             CompanyDepartmentActionService companyDepartmentActionService,
             CompanySecretaryAdvisorService companySecretaryAdvisorService,
             CompanyPhoneService companyPhoneService,
@@ -163,6 +167,7 @@ public class CompanyPageModelAssembler {
         this.companyIpoService = companyIpoService;
         this.companyDilemmaService = companyDilemmaService;
         this.companyRivalCardService = companyRivalCardService;
+        this.companyRivalInfoService = companyRivalInfoService;
         this.companyDepartmentActionService = companyDepartmentActionService;
         this.companySecretaryAdvisorService = companySecretaryAdvisorService;
         this.companyPhoneService = companyPhoneService;
@@ -370,8 +375,11 @@ public class CompanyPageModelAssembler {
         model.addAttribute("companyDilemma", activeDilemma);
         model.addAttribute("companyRivalCard",
                 operational ? companyRivalCardService.activeView(company, essentialMonthlyCost).orElse(null) : null);
-        model.addAttribute("companyRivalRace",
-                operational ? CompanyRivalRaceView.from(company, companyRivalCardService.rivals(company)) : null);
+        var rivals = operational ? companyRivalCardService.rivals(company) : List.<com.game.buildingstory.domain.CompanyCompetitor>of();
+        var ourValue = operational ? companyRivalInfoService.ourValue(company) : null;
+        model.addAttribute("companyRivalRace", operational ? CompanyRivalRaceView.from(company, rivals, ourValue) : null);
+        model.addAttribute("companyRivalInfos", CompanyRivalInfoView.list(company, rivals, ourValue, moneyText,
+                rival -> CompanyRivalDynamicsService.homeText(rival)));
         var deptActionsByKey = operational
                 ? companyDepartmentActionService.viewsByDepartmentKey(
                         company, essentialMonthlyCost, ipoOverview != null && ipoOverview.isListed())
@@ -1418,7 +1426,8 @@ public class CompanyPageModelAssembler {
         if (nextOrg != null) {
             String orgNote = nextOrg.getConstructionMonths() + "개월 소요 · "
                     + (orgView != null
-                    ? (!orgView.nextAvailable() ? "승급 조건: " + orgView.nextRequirement()
+                    ? (company.isOperationsSuspended() ? orgView.nextRequirement()
+                            : !orgView.nextAvailable() ? "승급 조건: " + orgView.nextRequirement()
                             : orgView.nextBlocker().isEmpty() ? "즉시 착공 가능" : orgView.nextBlocker())
                     : "장기 스케일업 핵심");
             rows.add(new CompanyInfrastructureView.CapacityAlternative(

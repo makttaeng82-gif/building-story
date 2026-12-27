@@ -1,20 +1,25 @@
 package com.game.buildingstory;
 
 import com.game.buildingstory.domain.CompanyCompetitor;
+import com.game.buildingstory.domain.CompanyListing;
 import com.game.buildingstory.domain.CompanyGrowthStage;
 import com.game.buildingstory.domain.CompanyMonthlySettlement.ChangeState;
 import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.repo.CompanyCompetitorRepository;
 import com.game.buildingstory.repo.CompanyDepartmentRepository;
 import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
 import com.game.buildingstory.repo.PlayerRepository;
+import com.game.buildingstory.service.CompanyDepartmentActionService;
 import com.game.buildingstory.service.CompanyMarketService;
 import com.game.buildingstory.service.CompanyRivalCardService;
 import com.game.buildingstory.service.CompanyRivalDynamicsService;
+import com.game.buildingstory.service.CompanyRivalInfoService;
+import com.game.buildingstory.service.CompanyRivalLines;
 import com.game.buildingstory.service.CompanySettlementService;
 import com.game.buildingstory.service.CompanyTutorialService;
 import com.game.buildingstory.service.PlayerCompanyService;
@@ -56,6 +61,9 @@ class CompanyRivalContestTests {
     @Autowired private CompanyMarketService market;
     @Autowired private CompanyTutorialService tutorial;
     @Autowired private CompanySettlementService settlements;
+    @Autowired private CompanyDepartmentActionService departmentActions;
+    @Autowired private com.game.buildingstory.repo.CompanyListingRepository listings;
+    @Autowired private com.game.buildingstory.repo.StockPriceHistoryRepository prices;
 
     @Test
     void eachResponseHasItsOwnPriceAndResult() {
@@ -164,6 +172,111 @@ class CompanyRivalContestTests {
         mockMvc.perform(post("/companies/rivals/" + popular.getId() + "/respond").param("optionKey", "MATCH").session(session))
                 .andExpect(status().is3xxRedirection());
         assertThat(companyPage(session)).contains("업계 판도", "맞불에 막힌 공세").doesNotContain("data-company-rival-modal");
+    }
+
+    @Test
+    void rivalValuesMoveEveryMonthAndStayTheSameWithinTheMonth() {
+        PlayerCompany company = operatingCompany("rival-value");
+        int[] ups = new int[3];
+        int[] downs = new int[3];
+        for (int month = 0; month < 120; month++) {
+            settleNextMonth(company);
+            List<CompanyCompetitor> rivals = competitors.findByCompanyOrderById(company);
+            StringBuilder line = new StringBuilder("RV " + company.getMarketMonthsProcessed());
+            for (int i = 0; i < rivals.size(); i++) {
+                CompanyCompetitor rival = rivals.get(i);
+                assertThat(rival.getMarketValue()).isPositive();
+                assertThat(CompanyRivalInfoService.value(company, rivals, rival)).isEqualTo(rival.getMarketValue());
+                Long before = rival.getMarketValueBefore();
+                if (before != null && rival.getMarketValue() > before) ups[i]++;
+                if (before != null && rival.getMarketValue() < before) downs[i]++;
+                if (before != null && !before.equals(rival.getMarketValue())) assertThat(rival.getMarketValueReason()).isNotBlank();
+                line.append(String.format(" | %.1f %s %d-%d", rival.getMarketValue() / 1e12, rival.getMarketValueReason(), rival.getDuelWins(), rival.getDuelLosses()));
+            }
+            if (month % 6 == 5) System.out.println(line);
+        }
+        System.out.println("RV " + java.util.Arrays.toString(ups) + java.util.Arrays.toString(downs) + " " + company.getRivalRecord().getPressLine());
+        for (int i = 0; i < 3; i++) {
+            assertThat(ups[i]).isPositive();
+            assertThat(downs[i]).isPositive();
+        }
+    }
+
+    @Test
+    void anOldSaveWithoutValuesStillOpensAndFillsOnTheNextSettlement() throws Exception {
+        PlayerCompany company = operatingCompany("rival-old");
+        CompanyCompetitor frontier = competitors.findByCompanyOrderById(company).getFirst();
+        assertThat(frontier.getMarketValue()).isNull();
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionKeys.PLAYER_ID, company.getPlayer().getId());
+
+        assertThat(companyPage(session)).contains("data-company-rival-info=\"frontier\"", "data-company-rival-info-dialog=\"trust\"",
+                "시가총액(추정)", "우리와 맞대결", "아직 없음").doesNotContain("data-company-rival-info=\"mine\"");
+        assertThat(frontier.getMarketValue()).isNull();
+
+        settleNextMonth(company);
+        assertThat(frontier.getMarketValue()).isPositive();
+    }
+
+    @Test
+    void aFinishedAttackIsRecordedAsAWinOrALoss() {
+        PlayerCompany company = operatingCompany("duel");
+        for (int month = 0; month < 2; month++) settleNextMonth(company);
+        CompanyCompetitor popular = attackedBy(company, "popular");
+        popular.startMove("전국 할인 공세 중", 10, company.getMarketMonthsProcessed(), 0.0);
+        dynamics.processMonth(company, null);
+        assertThat(popular.getDuelWins()).isEqualTo(1);
+        assertThat(popular.getLastDuel()).startsWith("점유율 0.0% →");
+
+        popular.startMove("전국 할인 공세 중", 10, company.getMarketMonthsProcessed(), 99.0);
+        dynamics.processMonth(company, null);
+        assertThat(popular.getDuelLosses()).isEqualTo(1);
+    }
+
+    @Test
+    void theInterviewAnswerChangesHowThatRivalSeesUs() {
+        PlayerCompany company = operatingCompany("press");
+        for (int month = 0; month < 3; month++) settleNextMonth(company);
+        var record = company.getRivalRecord();
+        assertThat(record.getPressLine()).contains(" 대표, \"");
+
+        var result = departmentActions.answerPressInterview(company.getPlayer().getId(), "BOLD_CHALLENGE");
+
+        assertThat(result.succeeded()).isTrue();
+        CompanyCompetitor heard = competitors.findByCompanyOrderById(company).stream()
+                .filter(rival -> rival.getCompetitorKey().equals(record.getPressRivalKey())).findFirst().orElseThrow();
+        assertThat(result.message()).contains(heard.getName() + ": 우리 인터뷰");
+        int month = company.getMarketMonthsProcessed();
+        assertThat(CompanyRivalLines.attitude(heard, CompanyRivalLines.Situation.CLOSE, month)).startsWith("우리 인터뷰");
+        assertThat(CompanyRivalLines.attitude(heard, CompanyRivalLines.Situation.CLOSE, month + 4)).isEqualTo("슬슬 신경 쓰는 중");
+    }
+
+    @Test
+    void passingARivalInMarketValueIsNewsOnlyWhenTheOldRankLasted() {
+        PlayerCompany company = operatingCompany("value-rank");
+        for (int month = 0; month < 3; month++) settleNextMonth(company);
+        var record = company.getRivalRecord();
+        CompanyListing listing = new CompanyListing(company, "player-company", 20, company.getPlayer().getElapsedDays(), 10_000_000_000L);
+        listing.advancePreparationMonth(1);
+        listing.completeListing(1_000_000_000_000L, 100_000L, 2_500_000L, 250_000_000_000L, company.getPlayer().getElapsedDays(), 1, 0);
+        listings.save(listing);
+        StockPriceHistory price = prices.save(new StockPriceHistory(company.getPlayer(), "player-company", 100, 100, 100, 100, 0));
+        dynamics.processMonth(company, null);
+        assertThat(record.rankNewsAt(company.getMarketMonthsProcessed())).isEmpty();
+        for (int month = 0; month < 3; month++) settleNextMonth(company);
+
+        prices.delete(price);
+        price = prices.save(new StockPriceHistory(company.getPlayer(), "player-company", 10_000_000, 10_000_000, 10_000_000, 10_000_000, 0));
+        dynamics.processMonth(company, null);
+        assertThat(record.rankNewsAt(company.getMarketMonthsProcessed())).endsWith("제치고 시가총액 1위에 올랐습니다");
+        assertThat(record.isRankUp()).isTrue();
+        String news = record.rankNewsAt(company.getMarketMonthsProcessed());
+
+        prices.delete(price);
+        prices.save(new StockPriceHistory(company.getPlayer(), "player-company", 100, 100, 100, 100, 0));
+        dynamics.processMonth(company, null);
+        assertThat(record.headlineWithin(company.getMarketMonthsProcessed(), 0)).endsWith("밀려 시가총액 4위가 됐습니다");
+        assertThat(record.rankNewsAt(company.getMarketMonthsProcessed())).isEqualTo(news);
     }
 
     private String companyPage(MockHttpSession session) throws Exception {

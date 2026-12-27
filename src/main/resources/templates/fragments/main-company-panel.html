@@ -1960,6 +1960,7 @@ th:text="${direction.name}" th:title="${direction.description}">균형 개발</o
     <th:block th:replace="~{fragments/main-company-reporting :: companyDialogs}"></th:block>
 
     <th:block th:replace="~{fragments/company-rival :: card}"></th:block>
+    <th:block th:replace="~{fragments/company-rival :: info}"></th:block>
     <dialog class="company-dilemma-modal"
             data-company-dilemma-modal
             th:if="${companyDilemma != null}"

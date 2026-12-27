@@ -25,6 +25,9 @@ import java.util.Map;
 public class CompanyPhoneService {
 
     private static final String CHIEF_KEY = "secretary-6";
+    private static final Map<String, String> RANK_CHAT_ROLES = Map.of("secretary-1", "서비스운영", "secretary-2", "AI개발",
+            "secretary-3", "영업마케팅", "secretary-4", "인사조직", "secretary-5", "전략재무", "secretary-6", "총괄");
+
     private final MoneyText moneyText;
     private final NetWorthService netWorthService;
     private final CompanyServiceIncidentService incidentService;
@@ -2050,6 +2053,13 @@ public class CompanyPhoneService {
         String svc = c.getServiceName();
         List<ChatThread> pool = new ArrayList<>();
 
+        var record = c.getRivalRecord();
+        String rankNews = record.rankNewsAt(c.getMarketMonthsProcessed());
+        if (!rankNews.isEmpty()) {
+            pool.add(new ChatThread(record.isRankUp() ? "🎉 순위가 올랐어요" : "😤 순위를 내줬어요",
+                    CompanyRivalLines.rankChat(record.isRankUp(), rankNews, record.getRankNewsMonth()).stream()
+                            .map(line -> msg(line[0], RANK_CHAT_ROLES.get(line[0]), line[1], "방금", av, nm)).toList()));
+        }
         if (ctx.operationsBottlenecked()) {
             pool.add(new ChatThread("🚨 운영팀 처리한도 병목 긴급", List.of(
                     msg("secretary-1", "서비스운영", "다들 비상이에요!! 현재 인프라 가동률이 " + Math.round(ctx.cloudUtilizationPercent()) + "%인데, 클라우드보다 서비스운영팀 처리한도가 먼저 막혔습니다 😱", "방금", av, nm),
@@ -2291,6 +2301,11 @@ public class CompanyPhoneService {
                 "IT 경제지 긴급 질의: \"" + c.getCompanyName() + ", " + rival + "의 저가 공세에 어떻게 맞설 것인가?\""
         );
         String headline = headlines.get(Math.floorMod(seed, headlines.size()));
+        var record = c.getRivalRecord();
+        if (record.getPressLine() != null) {
+            headline = record.getPressLine();
+            rival = headline.substring(0, headline.indexOf(" 대표, "));
+        }
         String question = "대표님, 방금 " + rival + " 측 발언이 보도되어 시장이 술렁이고 있습니다. 공식 코멘트 한 말씀 부탁드립니다!";
         List<InterviewChoice> choices = List.of(
                 new InterviewChoice("BOLD_CHALLENGE", "정면 도발 맞받아치기",

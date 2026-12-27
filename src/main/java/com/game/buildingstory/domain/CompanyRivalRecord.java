@@ -40,6 +40,56 @@ public class CompanyRivalRecord {
     /** 고른 대응. 다음 정산에서 결과와 함께 보여 준 뒤 비운다. */
     @Column(name = "rival_response", length = 80)
     private String response;
+    /** 상장한 뒤의 시가총액 순위. */
+    @Column(name = "rival_value_rank")
+    private Integer valueRank;
+    @Column(name = "rival_value_rank_month")
+    private Integer valueRankMonth;
+    /** 단체방에서 함께 기뻐하거나 분해할 마지막 순위 변화. */
+    @Column(name = "rival_rank_news", length = 160)
+    private String rankNews;
+    @Column(name = "rival_rank_up")
+    private Boolean rankUp;
+    @Column(name = "rival_rank_news_month")
+    private Integer rankNewsMonth;
+    /** 이번 달 기자가 전하는 상대 대표의 말. */
+    @Column(name = "rival_press_key", length = 20)
+    private String pressRivalKey;
+    @Column(name = "rival_press_line", length = 200)
+    private String pressLine;
+
+    public String getPressRivalKey() { return pressRivalKey; }
+    public String getPressLine() { return pressLine; }
+    public boolean isRankUp() { return Boolean.TRUE.equals(rankUp); }
+    public int getRankNewsMonth() { return rankNewsMonth == null ? 0 : rankNewsMonth; }
+
+    public void provoke(String rivalKey, String line) {
+        pressRivalKey = rivalKey;
+        pressLine = line;
+    }
+
+    /** 이번 달에 바뀐 순위 소식. 없으면 비어 있다. */
+    public String rankNewsAt(int month) {
+        return rankNews == null || rankNewsMonth == null || rankNewsMonth != month ? "" : rankNews;
+    }
+
+    public void recordRankNews(boolean up, String text, int month) {
+        rankUp = up;
+        rankNews = text;
+        rankNewsMonth = month;
+    }
+
+    /** 바뀌기 전 순위와 그 순위가 이어진 개월 수. 처음이거나 그대로면 null이다. */
+    public ValueRankChange recordValueRank(int rank, int month) {
+        Integer before = valueRank;
+        if (before != null && before == rank) return null;
+        int months = valueRankMonth == null ? 0 : month - valueRankMonth;
+        valueRank = rank;
+        valueRankMonth = month;
+        return before == null ? null : new ValueRankChange(before, months);
+    }
+
+    public record ValueRankChange(int before, int months) {}
 
     public int getShareStreak() { return shareStreak == null ? 0 : shareStreak; }
     public int getTechStreak() { return techStreak == null ? 0 : techStreak; }

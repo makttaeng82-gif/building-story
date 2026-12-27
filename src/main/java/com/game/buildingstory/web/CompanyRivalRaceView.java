@@ -3,6 +3,8 @@ package com.game.buildingstory.web;
 import com.game.buildingstory.domain.CompanyCompetitor;
 import com.game.buildingstory.domain.CompanyRivalRecord;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.service.CompanyRivalInfoService;
+import com.game.buildingstory.service.CompanyRivalInfoService.OurValue;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -28,7 +30,7 @@ public record CompanyRivalRaceView(
 
     /** line은 그래프의 선 모양과 짝을 이룬다. */
     public record Row(int rank, String line, String name, boolean mine, String share, String change, String changeTone,
-                      int benchmark, String move, boolean weakened) {}
+                      int benchmark, String move, boolean weakened, String value) {}
 
     public record Line(String key, String points) {}
 
@@ -36,7 +38,7 @@ public record CompanyRivalRaceView(
 
     public int shareRank() { return rows.stream().filter(Row::mine).findFirst().map(Row::rank).orElse(1); }
 
-    static CompanyRivalRaceView from(PlayerCompany company, List<CompanyCompetitor> rivals) {
+    static CompanyRivalRaceView from(PlayerCompany company, List<CompanyCompetitor> rivals, OurValue ours) {
         if (rivals.isEmpty()) {
             return null;
         }
@@ -44,13 +46,15 @@ public record CompanyRivalRaceView(
         List<List<Double>> history = record.shareHistory();
         int month = company.getMarketMonthsProcessed();
         List<Entry> entries = new ArrayList<>();
-        entries.add(new Entry("mine", company.getCompanyName(), true, company.getMarketShare(), company.getPrototypeBenchmark(), "", false, 0));
+        entries.add(new Entry("mine", company.getCompanyName(), true, company.getMarketShare(), company.getPrototypeBenchmark(), "", false, 0,
+                ours.amount() <= 0 ? "" : (ours.listed() ? "시총 " : "가치 ") + CompanyRivalInfoView.compact(ours.amount())));
         for (int i = 0; i < rivals.size(); i++) {
             CompanyCompetitor rival = rivals.get(i);
             String move = rival.moveLabelAt(month + 1);
             entries.add(new Entry(rival.getCompetitorKey(), rival.getName(), false, rival.getMarketShare(), rival.getBenchmark(),
                     move.isEmpty() ? "" : move + " · " + (rival.getBoostUntilMonth() - month) + "개월 남음",
-                    rival.boostAt(month + 1) <= 0, i + 1));
+                    rival.boostAt(month + 1) <= 0, i + 1,
+                    "시총 " + CompanyRivalInfoView.compact(CompanyRivalInfoService.value(company, rivals, rival))));
         }
         List<Entry> ranked = entries.stream().sorted(Comparator.comparingDouble(Entry::share).reversed()).toList();
         List<Row> rows = new ArrayList<>();
@@ -60,7 +64,7 @@ public record CompanyRivalRaceView(
             double change = before == null ? 0 : Math.round((entry.share() - before) * 10) / 10.0;
             rows.add(new Row(i + 1, entry.key(), entry.name(), entry.mine(), String.format("%.1f%%", entry.share()),
                     before == null ? "" : change == 0 ? "변화 없음" : String.format("%+.1f%%p", change),
-                    change > 0 ? "up" : change < 0 ? "down" : "", entry.benchmark(), entry.move(), entry.weakened()));
+                    change > 0 ? "up" : change < 0 ? "down" : "", entry.benchmark(), entry.move(), entry.weakened(), entry.value()));
         }
         double top = Math.ceil((1 + history.stream().flatMap(List::stream).mapToDouble(Double::doubleValue).max().orElse(40)) / 5) * 5;
         double bottom = Math.floor(history.stream().flatMap(List::stream).mapToDouble(Double::doubleValue).min().orElse(0) / 5) * 5;
@@ -105,5 +109,5 @@ public record CompanyRivalRaceView(
         return new Goal(label, month != null, month == null ? "" : "출시 " + month + "개월째");
     }
 
-    private record Entry(String key, String name, boolean mine, double share, int benchmark, String move, boolean weakened, int index) {}
+    private record Entry(String key, String name, boolean mine, double share, int benchmark, String move, boolean weakened, int index, String value) {}
 }

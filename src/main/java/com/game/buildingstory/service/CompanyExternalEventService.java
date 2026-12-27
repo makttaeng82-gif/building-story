@@ -195,24 +195,29 @@ public class CompanyExternalEventService {
     }
 
     public double competitorScoreModifier(PlayerCompany company, String competitorKey, int marketMonth) {
+        return competitorScoreModifier(activeEvents(company, marketMonth), competitorKey);
+    }
+
+    static double competitorScoreModifier(List<CompanyExternalEvent> activeEvents, String competitorKey) {
+        List<String> active = activeEvents.stream().map(CompanyExternalEvent::getCatalogKey).toList();
         double modifier = 0;
         if ("popular".equals(competitorKey)
-                && active(company, marketMonth, "competitor-marketing")) {
+                && active.contains("competitor-marketing")) {
             modifier += 15;
         }
         if ("frontier".equals(competitorKey)
-                && active(company, marketMonth, "competitor-outage")) {
+                && active.contains("competitor-outage")) {
             modifier -= 12;
         }
         if ("popular".equals(competitorKey)
-                && active(company, marketMonth, "competitor-privacy-leak")) {
+                && active.contains("competitor-privacy-leak")) {
             modifier -= 12;
         }
         if ("trust".equals(competitorKey)) {
-            if (active(company, marketMonth, "competitor-security")) {
+            if (active.contains("competitor-security")) {
                 modifier += 8;
             }
-            if (active(company, marketMonth, "competitor-bid-lost")) {
+            if (active.contains("competitor-bid-lost")) {
                 modifier -= 10;
             }
         }

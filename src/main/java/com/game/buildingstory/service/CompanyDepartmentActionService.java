@@ -13,6 +13,7 @@ import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
 import com.game.buildingstory.repo.CompanyCashTransactionRepository;
+import com.game.buildingstory.repo.CompanyCompetitorRepository;
 import com.game.buildingstory.repo.CompanyCoreEmployeeRepository;
 import com.game.buildingstory.repo.CompanyDepartmentRepository;
 import com.game.buildingstory.repo.CompanyExternalEventRepository;
@@ -52,6 +53,7 @@ public class CompanyDepartmentActionService {
     private final CompanyExternalEventRepository externalEventRepository;
     private final CompanyNewsService newsService;
     private final OwnedSecretaryRepository ownedSecretaryRepository;
+    private final CompanyCompetitorRepository competitorRepository;
     private final MoneyText moneyText;
 
     public CompanyDepartmentActionService(
@@ -66,6 +68,7 @@ public class CompanyDepartmentActionService {
             CompanyExternalEventRepository externalEventRepository,
             CompanyNewsService newsService,
             OwnedSecretaryRepository ownedSecretaryRepository,
+            CompanyCompetitorRepository competitorRepository,
             MoneyText moneyText
     ) {
         this.playerRepository = playerRepository;
@@ -79,6 +82,7 @@ public class CompanyDepartmentActionService {
         this.externalEventRepository = externalEventRepository;
         this.newsService = newsService;
         this.ownedSecretaryRepository = ownedSecretaryRepository;
+        this.competitorRepository = competitorRepository;
         this.moneyText = moneyText;
     }
 
@@ -1780,6 +1784,12 @@ public class CompanyDepartmentActionService {
                 headline, body, "기자 인터뷰", dir, bps
         );
         companyRepository.save(company);
-        return new ActionResult(true, "기자 인터뷰 완료 · " + summary);
+        String reaction = competitorRepository.findByCompanyOrderById(company).stream()
+                .filter(rival -> rival.getCompetitorKey().equals(company.getRivalRecord().getPressRivalKey())).findFirst()
+                .map(rival -> {
+                    rival.hearPressAnswer(stanceKey, currentMonth);
+                    return " · " + rival.getName() + ": " + CompanyRivalLines.pressReaction(rival.getCompetitorKey(), stanceKey);
+                }).orElse("");
+        return new ActionResult(true, "기자 인터뷰 완료 · " + summary + reaction);
     }
 }

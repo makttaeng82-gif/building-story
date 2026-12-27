@@ -195,7 +195,8 @@
     .view-company .company-operation-group.business-group :is(header, .company-operation-row) { grid-template-columns: minmax(0, 1fr) 96px 104px; gap: 10px; }
     .view-company .company-operation-group > header { padding-right: 30px; }
     .view-company .company-operation-row > .company-progress { grid-template-columns: minmax(0, 1fr) 42px; }
-    .view-company .company-operation-group:not(.business-group) :is(header, .company-operation-row) > :nth-child(n+4):nth-child(-n+6),
+    .view-company .company-operation-group:not(.business-group) :is(header, .company-operation-row:not(.company-department-locked)) > :nth-child(n+4):nth-child(-n+6),
+    .view-company .company-department-locked > :is(:nth-child(4), :nth-child(5), .company-progress),
     .view-company .company-operation-group.business-group :is(header, .company-operation-row) > :nth-child(n+3):nth-child(-n+5) { display: none; }
 }
 @media (min-width: 1181px) and (max-width: 1360px) {

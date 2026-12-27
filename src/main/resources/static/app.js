@@ -2197,6 +2197,7 @@ function hasPausingOverlay() {
         || !!document.querySelector("[data-company-command-dialog][open]")
         || !!document.querySelector("[data-company-dilemma-modal][open]")
         || !!document.querySelector("[data-company-rival-modal][open]")
+        || !!document.querySelector("[data-company-rival-info-dialog][open]")
         || !!document.querySelector("[data-company-agm-modal][open]")
         || !!document.querySelector("[data-company-agm-result-modal][open]")
         || !!document.querySelector("[data-company-desk-modal][open]")
@@ -4899,6 +4900,18 @@ if (titleDialog) {
         }
     });
 });
+// 업계 판도의 경쟁사 줄을 누르면 그 회사 정보를 연다
+document.querySelectorAll("[data-company-rival-info]").forEach((row) => {
+    const dialog = document.querySelector(`[data-company-rival-info-dialog="${row.dataset.companyRivalInfo}"]`);
+    row.addEventListener("click", () => {
+        dialog.showModal();
+        syncGamePauseState();
+    });
+    dialog.addEventListener("close", syncGamePauseState);
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog || event.target.closest("[data-company-rival-info-close]")) dialog.close();
+    });
+});
 // 일반인력 원클릭 채용 프리셋 & 예상 비용 실시간 프리뷰
 document.querySelectorAll("[data-company-workforce-card]").forEach((card) => {
     const feeRaw = Number(card.dataset.feeRaw || 0);
@@ -5659,6 +5672,12 @@ if (document.body.classList.contains("view-company")) {
     const currentMemberSet = new Set(currentMembers);
     const isContactSeen = (key) => {
         try { return (window.localStorage.getItem(STORAGE_CONTACT_SEEN) || "").split(",").includes(key); } catch { return false; }
+    };
+    const markContactSeen = (key) => {
+        try {
+            const seen = (window.localStorage.getItem(STORAGE_CONTACT_SEEN) || "").split(",").filter((k) => k && k !== key);
+            window.localStorage.setItem(STORAGE_CONTACT_SEEN, [...seen, key].join(","));
+        } catch {}
     };
     const phoneContactsList = [];
     const phoneContactMap = {};
@@ -6652,6 +6671,7 @@ if (document.body.classList.contains("view-company")) {
         }
         if (phoneContactMap[secKey]?.unread) {
             phoneContactMap[secKey].unread = false;
+            markContactSeen(secKey);
             changed = true;
         }
         if (markCelebrationSeen(secKey)) {
@@ -7480,11 +7500,10 @@ if (document.body.classList.contains("view-company")) {
     };
     const markAllChatsRead = () => {
         writeDmUnread({});
-        const greeted = phoneContactsList.filter((c) => c.unread);
-        greeted.forEach((c) => { c.unread = false; });
-        if (greeted.length > 0) {
-            try { window.localStorage.setItem(STORAGE_CONTACT_SEEN, greeted.map((c) => c.key).join(",")); } catch {}
-        }
+        phoneContactsList.filter((c) => c.unread).forEach((c) => {
+            c.unread = false;
+            markContactSeen(c.key);
+        });
         Object.keys(phoneCelebrationMap).forEach(markCelebrationSeen);
         markGroupWelcomesSeen();
         markGroupUrgentSeen();

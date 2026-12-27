@@ -101,7 +101,7 @@ public record CompanySettlementFlowView(
                     computeBuildCost += -amt;
                 } else if (key.startsWith("organization-upgrade:") && amt < 0) {
                     orgUpgradeCost += -amt;
-                } else if (key.startsWith("general-hire:") && amt < 0) {
+                } else if ((key.startsWith("general-hire:") || key.startsWith("auto-hire:")) && amt < 0) {
                     hireCost += -amt;
                 } else if (key.startsWith("dept-action:") && amt < 0) {
                     delegationNetCost += -amt;

@@ -138,11 +138,11 @@ class CompanyFeelTests {
                 160 * UK, 0, 0, 0, 160 * UK,
                 500 * UK, 660 * UK, 0
         );
-        // 조직 개편 560억, 채용 1억, 비서 맡긴 일 50억 - 할인 환급 5억 = 순 606억 추가 지출 -> 최종 현금 54억
+        // 조직 개편 560억, 자동 채용(auto-hire:) 1억, 비서 맡긴 일 50억 - 할인 환급 5억 = 순 606억 추가 지출 -> 최종 현금 54억
         withAutoPost.recordLedgerTxRange(10L, 15L, 54 * UK);
         List<CompanyCashTransaction> autoPostTxs = List.of(
                 new CompanyCashTransaction(c, "organization-upgrade:month:REGIONAL:2", CompanyCashFlowType.OPERATING, "조직 개편", -560 * UK, 150, 5),
-                new CompanyCashTransaction(c, "general-hire:SERVICE_OPERATIONS:150", CompanyCashFlowType.OPERATING, "자동 채용", -1 * UK, 150, 5),
+                new CompanyCashTransaction(c, "auto-hire:SERVICE_OPERATIONS:5", CompanyCashFlowType.OPERATING, "자동 채용", -1 * UK, 150, 5),
                 new CompanyCashTransaction(c, "dept-action:5:OPS_CHAOS_DRILL", CompanyCashFlowType.OPERATING, "비서 업무", -50 * UK, 150, 5),
                 new CompanyCashTransaction(c, "dept-auto-rebate:5:OPS_CHAOS_DRILL", CompanyCashFlowType.OPERATING, "신뢰 할인", 5 * UK, 150, 5)
         );
@@ -151,6 +151,16 @@ class CompanyFeelTests {
         assertThat(f5.openingCash() + f5.totalSignedDelta()).isEqualTo(54 * UK);
         assertThat(f5.outflows().stream().map(CompanySettlementFlowView.Item::label))
                 .contains("조직 개편비", "비서에게 맡긴 일");
+        // 자동 채용만 있는 경우에도 채용비 항목으로 누락 없이 잡혀야 한다
+        CompanyMonthlySettlement autoHireOnly = new CompanyMonthlySettlement(
+                c, 5, 1, 6, 100 * UK, 0, 0, 10 * UK, 0, 0, 0, 0, 0, 0, 0,
+                90 * UK, 0, 0, 0, 90 * UK, 200 * UK, 290 * UK, 0);
+        autoHireOnly.recordLedgerTxRange(1L, 2L, 285 * UK);
+        CompanySettlementFlowView f5b = CompanySettlementFlowView.from(autoHireOnly, List.of(
+                new CompanyCashTransaction(c, "auto-hire:SERVICE_OPERATIONS:5", CompanyCashFlowType.OPERATING, "자동 채용", -5 * UK, 150, 5)
+        ), moneyText);
+        assertThat(f5b.openingCash() + f5b.totalSignedDelta()).isEqualTo(285 * UK);
+        assertThat(f5b.outflows()).anyMatch(it -> it.label().equals("채용비") && it.signedAmount() == -5 * UK);
 
         // 6) 설명되지 않는 차액이 있으면 임의 항목으로 숨기지 않고 등식이 어긋나야 한다
         CompanyMonthlySettlement unexplained = new CompanyMonthlySettlement(

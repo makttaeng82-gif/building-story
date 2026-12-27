@@ -128,10 +128,11 @@ export function buildStageData(flow, record) {
         unpaid: false
     }));
     if (flow.unpaidAmount > 0) {
-        // 못 낸 돈이 있는 달은 낸 돈 자리에 붉은색으로 표시한다.
+        // 못 낸 돈이 있는 달은 실제 지출이 4개 이상이면 3번째 이후를 "그 밖의 지출"로 합쳐 합계 오차를 막는다.
         const unpaidRow = { n: "못 낸 돈", v: Number(flow.unpaidAmount), unpaid: true };
         if (outRows.length >= 4) {
-            outRows[3] = unpaidRow;
+            const merged = outRows.slice(2).reduce((s, it) => s + it.v, 0);
+            outRows.splice(2, outRows.length - 2, { n: "그 밖의 지출", v: merged, unpaid: false }, unpaidRow);
         } else {
             outRows.push(unpaidRow);
         }
@@ -318,6 +319,9 @@ export async function playCompanySettlementStage(
             return;
         }
         wrap.remove();
+        if (!document.querySelector(".cs-stage-wrap")) {
+            liveBox.host.classList.remove("has-cs-stage-host");
+        }
         resolveDone({ played: true, skipped, handoff: null });
     };
 
@@ -509,6 +513,9 @@ export async function playCompanyCrisisStage(
             writeCrisisRun({ key: token, startedAt, finished: true });
         }
         wrap.remove();
+        if (!document.querySelector(".cs-stage-wrap")) {
+            document.querySelector(".app.has-cs-stage-host")?.classList.remove("has-cs-stage-host");
+        }
         resolveDone(true);
     };
 

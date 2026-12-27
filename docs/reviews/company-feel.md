@@ -57,4 +57,10 @@
 - `CompanyDelegationResult` 옛 4칸 형식에서 모든 항목이 `HELD`일 때의 레거시 화면(현재는 실행 건수 0이므로 `0원` 표시; 실게임 신규 정산은 6칸 형식 사용)
 
 ## 독립 리뷰
-- 딥시크(`orca_session_id:b51c5bf6-b1e6-422a-8ad9-bcca7366b436`) 최종 검수 예정.
+- 딥시크(`orca_session_id:b51c5bf6-b1e6-422a-8ad9-bcca7366b436`) `bd456f8` 검수 완료(P0 0, P1 1, P2 3, P3 6) → 후속 수정 반영:
+  - P1-1(`auto-hire:` 누락): `CompanySettlementFlowView`에 `auto-hire:` 매핑 추가 및 `CompanyFeelTests` 실제 키 검증 추가.
+  - P2-3(구 세이브 `postMonthlyCash == null` 불일치): `7f59594`에서 구 세이브 정산 미재생으로 이미 해소.
+  - P2-4(미지급 달 4번째 지출 덮어쓰기): `company-settlement-fx.js`에서 3번째 이후를 `"그 밖의 지출"`로 합쳐 낼 돈 합계 일치 및 JS 테스트 추가.
+  - P3-7(`.app.has-cs-stage-host` 잔류): 무대 종료 시 클래스 제거.
+  - P3-8(`퇴사위험 -N` 주황색 손실 칩): `CompanyDelegationView.parseDeltas`에서 `퇴사위험`도 감소 시 초록(`plus`)으로 처리.
+  - P2-2/P3-5/P3-6/P3-10: 예상 안내 문구("바뀔 수 있어요")·운영중단 중 우선 지정 유지·장면 연출 설정 게이트 기준에 따라 현행 유지.

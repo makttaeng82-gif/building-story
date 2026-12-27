@@ -292,12 +292,12 @@ public record CompanyDelegationView(
         for (String raw : detail.split("\\s*·\\s*")) {
             String part = raw.trim();
             if (part.isEmpty()) continue;
-            boolean isDebt = part.contains("기술부채");
+            boolean lowerIsBetter = part.contains("기술부채") || part.contains("퇴사위험");
             String tone;
             if (part.contains("+")) {
-                tone = isDebt ? "minus" : "plus";
+                tone = lowerIsBetter ? "minus" : "plus";
             } else if (part.contains("-")) {
-                tone = isDebt ? "plus" : "minus";
+                tone = lowerIsBetter ? "plus" : "minus";
             } else {
                 tone = "note";
             }

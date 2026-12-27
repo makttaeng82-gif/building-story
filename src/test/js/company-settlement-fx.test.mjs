@@ -90,3 +90,29 @@ test("운영 재개 알림은 결재서와 겹치지 않도록 제외하고 위�
     assert.equal(d.mode, "resume");
     assert.equal(d.tx, 0.5);
 });
+
+test("미지급 달에 지출이 4개 이상이면 3번째 이후를 묶어 낼 돈 합계가 장부와 일치한다", () => {
+    const flow = {
+        key: 12,
+        companyName: "테스트AI",
+        hqLevel: 3,
+        period: "5년 2월 정산",
+        openingCash: 100_0000_0000,
+        closingCash: 0,
+        cashDelta: -100_0000_0000,
+        unpaidAmount: 40_0000_0000,
+        inflows: [{ label: "월 이용료", signedAmount: 60_0000_0000 }],
+        outflows: [
+            { label: "운영비", signedAmount: -90_0000_0000 },
+            { label: "작업비", signedAmount: -50_0000_0000 },
+            { label: "월급", signedAmount: -40_0000_0000 },
+            { label: "법인세", signedAmount: -20_0000_0000 }
+        ]
+    };
+    const d = buildStageData(flow, null);
+    assert.equal(d.out.length, 4);
+    assert.equal(d.outSum, 200_0000_0000);
+    assert.equal(d.out[2].n, "그 밖의 지출");
+    assert.equal(d.out[2].v, 60_0000_0000);
+    assert.equal(d.out[3].unpaid, true);
+});

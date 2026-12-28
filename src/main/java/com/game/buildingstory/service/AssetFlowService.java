@@ -173,12 +173,12 @@ public class AssetFlowService {
     }
 
     static String signed(long amount) {
-        return amount == 0 ? "0원" : (amount > 0 ? "+" : "-") + plain(Math.abs(amount));
+        return amount == 0 ? "0원" : (amount > 0 ? "+" : "−") + plain(Math.abs(amount));
     }
 
     /** 한눈에 읽히게 줄인다. 100억부터는 억, 그 아래는 소수 한 자리, 1억 아래는 만 단위다. */
     static String plain(long amount) {
-        if (amount < 0) return "-" + plain(-amount);
+        if (amount < 0) return "−" + plain(-amount);
         if (amount < MAN) return String.format(Locale.ROOT, "%,d", amount);
         long man = Math.round(amount / (double) MAN);
         if (man < EOK / MAN) return String.format(Locale.ROOT, "%,d만", man);

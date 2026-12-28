@@ -163,7 +163,7 @@ class AssetFlowTests {
         assertThat(AssetFlowService.plain(9_999_000_000L)).isEqualTo("100억");
         assertThat(AssetFlowService.plain(1_964_000_000_000L)).isEqualTo("1조 9,640억");
         assertThat(AssetFlowService.plain(999_999_000_000L)).isEqualTo("1조");
-        assertThat(AssetFlowService.signed(-800_000_000L)).isEqualTo("-8억");
+        assertThat(AssetFlowService.signed(-800_000_000L)).isEqualTo("−8억");
     }
 
     private AssetFlowView view() {

@@ -64,13 +64,14 @@ class CompanyAnnualReviewService {
         Long delta = count == 0 || shortYear ? null : result.revenue() - before;
         String userNote = users == null ? (first ? "" : "작년 이용자 기록 없음") : "작년보다 " + (users > result.paidUsers() ? "−" : users < result.paidUsers() ? "+" : "")
                 + CompanyGuidanceService.people(Math.abs(result.paidUsers() - users));
-        var facts = List.of(new Fact("영업이익", signed(money, result.operatingProfit()), note, tone(result.operatingProfit())),
+        var facts = List.of(new Fact("영업이익", signedWon(result.operatingProfit()), note, tone(result.operatingProfit())),
                 new Fact("유료 이용자", CompanyGuidanceService.people(result.paidUsers()), userNote, ""),
-                new Fact("기업가치", result.enterpriseValue() > 0 ? money.format(result.enterpriseValue()) : "산정 전", "", ""));
+                new Fact("기업가치", result.enterpriseValue() > 0 ? won(result.enterpriseValue()) : "산정 전", "", ""));
         var records = moments(company, year, result, won, months);
         String amount = money.format(result.revenue());
+        String spoken = won(result.revenue());
         Comment comment = won ? say(team, "secretary-2", last, "올해의 AI 기업 대상을 받았어요!", "올해 대상은 우리 회사가 차지했어요!")
-                : say(team, "secretary-2", last, "올해 매출은 " + amount + "이에요.", "올해 매출을 모아 보니 " + amount + "이네요.");
+                : say(team, "secretary-2", last, "올해 매출은 " + spoken + "이에요.", "올해 매출을 모아 보니 " + spoken + "이네요.");
         return new CompanyPage(company.getCompanyName(), grade, label(grade), "/assets/hq/hq-lv" + level + ".png",
                 result.revenue(), amount, delta, delta == null ? "" : signed(money, delta), checks, facts, records, comment);
     }
@@ -88,7 +89,7 @@ class CompanyAnnualReviewService {
                                  List<CompanyMonthlySettlement> months) {
         var events = new ArrayList<Moment>();
         add(events, year, company.getListedElapsedDay(), "주식시장에 상장했어요");
-        if (result.promoted()) events.add(new Moment("연간", result.stageName() + " 단계로 승급했어요"));
+        if (result.promoted()) events.add(new Moment("올해", result.stageName() + " 단계로 승급했어요"));
         if (won) events.add(new Moment(CompanyAward.MONTH + "월", "올해의 AI 기업 대상을 받았어요"));
         if (events.size() < 3 && company.getGlobalBranchCount() > 0) {
             var dates = em.createQuery("""
@@ -126,7 +127,7 @@ class CompanyAnnualReviewService {
             }
         }
         return events.stream().limit(3).sorted(java.util.Comparator.comparingInt(m ->
-                m.when().equals("연간") ? 13 : Integer.parseInt(m.when().replace("월", "")))).toList();
+                m.when().equals("올해") ? 13 : Integer.parseInt(m.when().replace("월", "")))).toList();
     }
 
     private static void add(List<Moment> events, int year, Integer day, String text) {

@@ -65,8 +65,8 @@ public class AnnualReviewService {
         if (!"없음".equals(old.topBuildingName())) {
             facts.add(new Fact("결산 당시 최고 월세", old.topBuildingRentText(), old.topBuildingName(), ""));
         }
-        var personal = new PersonalPage(old.grade(), old.gradeLabel(), "", old.netWorth(), old.netWorthText(),
-                old.growthAmount(), old.growthAmountText(), "연간 순자산 변동 " + old.growthPctText(), "",
+        var personal = new PersonalPage(old.grade(), old.gradeLabel(), "", old.netWorth(), money.format(old.netWorth()),
+                old.growthAmount(), signed(money, old.growthAmount()), "연간 순자산 변동 " + old.growthPctText(), "",
                 facts, List.of(), null);
         var c = old.company();
         long revenue = 0;
@@ -98,11 +98,11 @@ public class AnnualReviewService {
         var top = data.recordedMonths() > 0 ? data.topBuilding() : null;
         if (data.recordedMonths() > 0) {
             String note = data.recordedMonths() < 12 ? data.firstMonth() + "월부터 기록" : "";
-            facts.add(new Fact("받은 월세", money.format(data.rentIncome()), note, ""));
-            facts.add(new Fact("주식 손익", signed(money, data.stockProfit()), note, tone(data.stockProfit())));
+            facts.add(new Fact("받은 월세", won(data.rentIncome()), note, ""));
+            facts.add(new Fact("주식 손익", signedWon(data.stockProfit()), note, tone(data.stockProfit())));
             data.moments().stream().limit(top == null ? 3 : 2).forEach(moments::add);
-            if (top != null) moments.add(new Moment(note.isEmpty() ? "연간" : "기록 중",
-                    "효자 건물은 " + top.name() + " · 월세 " + money.format(top.rent())));
+            if (top != null) moments.add(new Moment("올해",
+                    "효자 건물은 " + top.name() + " · 월세 " + won(top.rent())));
         }
         facts.add(new Fact("보유 건물", portfolio.size() + "채", "", ""));
         String image = top != null && top.image() != null && !top.image().isBlank() ? top.image() :
@@ -137,12 +137,12 @@ public class AnnualReviewService {
 
     private Comment personalComment(List<SecretarySpec> team, Comment last, AssetYearSummary data, long growth) {
         if (data.recordedMonths() > 0 && data.rentIncome() > 0) {
-            String amount = money.format(data.rentIncome());
+            String amount = won(data.rentIncome());
             return say(team, "secretary-3", last, "월세로 " + amount + "을 받았어요.",
                     "기록된 월세를 모아 보니 " + amount + "이에요.");
         }
         if (growth == 0) return null;
-        String amount = money.format(Math.abs(growth));
+        String amount = won(Math.abs(growth));
         return say(team, "secretary-5", last, "순자산이 " + amount + (growth > 0 ? " 늘었어요." : " 줄었어요."),
                 "한 해를 시작할 때보다 재산이 " + amount + (growth > 0 ? " 많아졌어요." : " 적어졌어요."));
     }
@@ -153,6 +153,11 @@ public class AnnualReviewService {
         boolean repeat = last != null && last.text().replaceAll("[0-9,조억만 ]", "").equals(first.replaceAll("[0-9,조억만 ]", ""));
         return new Comment(speaker.name(), speaker.imagePath(), repeat ? other : first);
     }
+
+    /** 칸과 문구에는 한눈에 읽히게 줄인 금액을 쓴다. 큰 숫자는 세어 올라가는 표기와 맞춰 그대로 둔다. */
+    static String won(long amount) { return AssetFlowService.plain(amount) + "원"; }
+
+    static String signedWon(long amount) { return amount == 0 ? "0원" : AssetFlowService.signed(amount) + "원"; }
 
     static String signed(MoneyText money, long amount) {
         return (amount > 0 ? "+" : amount < 0 ? "−" : "") + money.format(Math.abs(amount));

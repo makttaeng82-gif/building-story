@@ -52,9 +52,13 @@ public class AssetFlowService {
     public record Expected(long rent, long jobSalary, long staffSalary, long loanInterest) {}
 
     @Transactional(readOnly = true)
-    public AssetFlowView view(Player player, long netWorth, Expected expected, List<AssetFlowView.PastYear> past) {
+    public AssetFlowView view(Player player, long netWorth, Expected expected,
+                              List<GameService.AnnualReportView> reports, Map<Integer, String> companyGrades) {
         return new AssetFlowView(plain(netWorth) + "원", lastMonth(assetYears.lastMonth(player)),
-                stake(companies.findByPlayer(player).orElse(null)), month(player, expected), past);
+                stake(companies.findByPlayer(player).orElse(null)), month(player, expected),
+                reports.stream().map(report -> new AssetFlowView.PastYear(report.year(), plain(report.netWorth()) + "원",
+                        signed(report.growthAmount()), report.growthPositive(), report.grade(),
+                        companyGrades.get(report.year()))).toList());
     }
 
     private AssetFlowView.Change lastMonth(AssetMonthRecord row) {

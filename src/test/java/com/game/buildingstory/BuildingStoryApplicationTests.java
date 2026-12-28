@@ -1112,7 +1112,7 @@ class BuildingStoryApplicationTests {
 		String overviewHtml = mockMvc.perform(get("/buildings/overview").session(session))
 				.andExpect(status().isOk()).andReturn().getResponse()
 				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-		assertThat(mainHtml).contains("이번 달 자산 흐름", "data-report-slot", "현재 월세 합계", "운영비 차감 전", "1000만원",
+		assertThat(mainHtml).contains("data-asset-flow-date", "data-report-slot", "현재 월세 합계", "운영비 차감 전", "1000만원",
 						"data-shortcut-id=\"asset-flow\"", "data-shortcut-default=\"Digit0\"", "data-report-url=\"/asset-flow\"",
 						"data-overview-action-filter",
 						"월세형 실수령", "반전세형 실수령", "월세 증가분으로 공사비 회수", "data-net-rent=")
@@ -1123,14 +1123,13 @@ class BuildingStoryApplicationTests {
 		String report = mockMvc.perform(get("/asset-flow").session(session))
 				.andExpect(status().isOk()).andReturn().getResponse()
 				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-		assertThat(report).contains("2년 1월 · 12일 기준", "+1억2810만원",
-				"+3830만원", "-220만원", "+9200만원", "+860만원", "이달 합계 제외",
-				"매입원가", "4140만원", "현재 평가금액", "5000만원", "(+20.8%)",
-				"이번 달 1일 월세 실수령", "+4830만원", "현재 입주 기준 예상 월세 실수령", "+900만원",
-				"월세 비교", "운영비 차감 (10%)", "-100만원", "이번 달 1일 실제 입금",
-				"이번 달 별도 현금 이동", "매도비용·담보대출·보증금·위약금 반영",
-				"반전세 보증금 수령", "+1500만원", "보증금 반환 · 별도 현금 지출", "-300만원",
-				"반환할 보증금 1500만원 차감");
+		// 벌고 쓴 돈만 합친다. 지난달 기록과 법인이 낸 월급은 세지 않는다.
+		assertThat(report).contains("1월 1일 ~ 12일", "+1.6억원", "정부 지원금", "+3,000만",
+				"월세 수입", "+4,830만", "비서·관리인 월급", "−350만", "수리비", "−30만", "대출이자", "−620만",
+				"팔아서 난 손실", "−450만", "배당", "+230만", "받은 배당", "+9,200만",
+				"합계에 넣지 않음", "세입자 보증금", "+1,200만", "대출 원금", "−5억",
+				"다음 달 예상", "약 +900만", "다음 달 1일부터 왜 늘고 줄었는지 보여드려요")
+				.doesNotContain("+90억", "−8억");
 	}
 
 	@Test

@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -167,7 +168,7 @@ class AssetFlowTests {
     }
 
     private AssetFlowView view() {
-        return assetFlow.view(player, netWorthNow(), new AssetFlowService.Expected(3 * EOK, 0, 0, 0), List.of());
+        return assetFlow.view(player, netWorthNow(), new AssetFlowService.Expected(3 * EOK, 0, 0, 0), List.of(), Map.of());
     }
 
     private long netWorthNow() {

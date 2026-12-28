@@ -5,7 +5,6 @@ import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.service.AssetFlowService;
-import com.game.buildingstory.service.AssetFlowView;
 import com.game.buildingstory.service.BuildingDeal;
 import com.game.buildingstory.service.AnnualReviewService;
 import com.game.buildingstory.service.GameService;
@@ -349,12 +348,9 @@ public class GameController {
                 .sum();
         long expectedStaffSalary = -(secretarySalary + managerSalary);
         var trend = gameService.netWorthTrend(player);
-        var companyGrades = annualReviews.companyGrades(player);
-        var past = gameService.annualReportHistory(player).stream()
-                .map(report -> new AssetFlowView.PastYear(report.year(), report.netWorthText(), report.growthAmountText(),
-                        report.growthPositive(), report.grade(), companyGrades.get(report.year()))).toList();
         model.addAttribute("assetFlow", assetFlowService.view(player, trend.currentNetWorth(),
-                new AssetFlowService.Expected(rent.net(), expectedJobSalary, expectedStaffSalary, expectedLoanInterest), past));
+                new AssetFlowService.Expected(rent.net(), expectedJobSalary, expectedStaffSalary, expectedLoanInterest),
+                gameService.annualReportHistory(player), annualReviews.companyGrades(player)));
         model.addAttribute("netWorthTrend", trend);
         model.addAttribute("assetMix", gameService.assetMix(player));
         return "fragments/main-asset-flow :: content";

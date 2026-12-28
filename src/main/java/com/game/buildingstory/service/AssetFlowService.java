@@ -71,6 +71,7 @@ public class AssetFlowService {
                 new Amount("월급·지원금", row.getOtherIncome()),
                 new Amount("급여·수리비", row.getUpkeep()),
                 new Amount("리모델링·공사비", row.getRemodel()),
+                new Amount("경매 비용·위약금", row.getBuildingCost()),
                 new Amount("대출이자", row.getInterest()),
                 new Amount("선물·사치품·기부", row.getLiving()))).stream()
                 .sorted(Comparator.comparingLong((Amount cause) -> Math.abs(cause.value())).reversed())
@@ -117,6 +118,7 @@ public class AssetFlowService {
                 new Amount("비서·관리인 월급", sum(sums, AssetRecordKind.PAY)),
                 new Amount("수리비", sum(sums, AssetRecordKind.REPAIR)),
                 new Amount("리모델링·공사비", sum(sums, AssetRecordKind.REMODEL)),
+                new Amount("경매 비용·위약금", sum(sums, AssetRecordKind.BUILDING_COST)),
                 new Amount("대출이자", sum(sums, AssetRecordKind.INTEREST)));
         total += add(groups, "주식",
                 new Amount(sold < 0 ? "팔아서 난 손실" : "팔아서 번 돈", sold),

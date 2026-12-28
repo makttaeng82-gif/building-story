@@ -61,6 +61,7 @@ class AssetFlowTests {
         receive(RecordType.RENT_INCOME, "월세 정산", 9 * EOK);
         spend(RecordType.PROPERTY_MANAGER, "관리직원 월급", 2 * EOK);
         spend(RecordType.REPAIR_COMPLETE, "리모델링 완료", 3 * EOK);
+        spend(RecordType.BUILDING_BUY, "경매 패찰", 4 * EOK);
         PlayerCompany company = companies.save(new PlayerCompany(player, "시험 AI", "시험 서비스",
                 800 * EOK, 797 * EOK, PlayerCompanyService.INITIAL_ISSUED_SHARES, 0));
         assertThat(companySettlements.contributeAndResume(player.getId(), 3_000 * EOK)).startsWith("개인 유상증자 완료");
@@ -71,6 +72,7 @@ class AssetFlowTests {
         assertThat(row.getRent()).isEqualTo(9 * EOK);
         assertThat(row.getUpkeep()).isEqualTo(-2 * EOK);
         assertThat(row.getRemodel()).isEqualTo(-3 * EOK);
+        assertThat(row.getBuildingCost()).isEqualTo(-4 * EOK);
         assertThat(row.getBuildingValue()).as("중개 비용만큼만 줄었다").isEqualTo(-1 * EOK);
         assertThat(row.getLiving()).isEqualTo(-1 * EOK);
         assertThat(row.getCompanyOut()).isEqualTo(-3_000 * EOK);
@@ -107,7 +109,7 @@ class AssetFlowTests {
         for (int month = 0; month < 3; month++) {
             nextMonth();
             receive(RecordType.RENT_INCOME, "월세 정산", 2 * EOK);
-            building.addYearRent(2 * EOK);
+            building.addSettledRent(2 * EOK);
             settleMonth();
         }
 
@@ -119,9 +121,8 @@ class AssetFlowTests {
         assertThat(summary.topBuilding().name()).isEqualTo("효자 빌라");
         assertThat(summary.topBuilding().rent()).isEqualTo(6 * EOK);
 
-        nextMonth();
         building.addYearRent(EOK);
-        assertThat(building.yearRent(3)).as("새해에는 0부터").isEqualTo(EOK);
+        assertThat(building.yearRent(3)).as("1월 1일 정산 뒤에 받은 선금은 새해 몫").isEqualTo(EOK);
         assertThat(assetYears.completedYear(player, 1).recordedMonths()).isZero();
     }
 
@@ -130,14 +131,15 @@ class AssetFlowTests {
         receive(RecordType.RENT_INCOME, "월세 정산", 5 * EOK);
         receive(RecordType.RENT_INCOME, "반전세 보증금 수령", 7 * EOK);
         spend(RecordType.LOAN_PAYMENT, "대출 부분상환", 4 * EOK);
+        spend(RecordType.BUILDING_BUY, "경매 참가비", EOK);
         records.save(new MonthlyRecord(player, RecordType.SECRETARY_SALARY, "비서 월급", -EOK, 0, null, "비서 · 법인 지급"));
 
         var month = view().month();
 
-        assertThat(month.totalText()).isEqualTo("+5억원");
+        assertThat(month.totalText()).isEqualTo("+4억원");
         assertThat(month.groups()).hasSize(2);
-        assertThat(month.groups().getFirst().rows()).singleElement()
-                .satisfies(row -> assertThat(row.label()).isEqualTo("월세 수입"));
+        assertThat(month.groups().getFirst().rows()).extracting(AssetFlowView.Row::label)
+                .containsExactly("월세 수입", "경매 비용·위약금");
         assertThat(month.groups().getLast().rows()).extracting(AssetFlowView.Row::label)
                 .containsExactly("세입자 보증금", "대출 원금");
         assertThat(month.expected()).singleElement()

@@ -4,7 +4,10 @@ import com.game.buildingstory.domain.MonthlyRecord;
 
 /** 개인 현금 기록 한 줄이 순자산에서 무슨 일인지 나눈다. 자산 흐름과 월 기록이 같은 기준을 쓴다. */
 enum AssetRecordKind {
-    RENT, PAY, REPAIR, REMODEL, INTEREST, JOB, SUPPORT, LIVING,
+    RENT, PAY, REPAIR, REMODEL,
+    /** 돌려받지 못하는 경매 참가비·입찰 보증금과 강제매각 위약금. */
+    BUILDING_COST,
+    INTEREST, JOB, SUPPORT, LIVING,
     COMPANY_DIVIDEND, COMPANY_MOVE,
     /** 돈의 자리만 바뀌는 일. 건물 매매, 보증금, 대출 원금. */
     BUILDING_TRADE, DEPOSIT, LOAN_PRINCIPAL,
@@ -29,8 +32,16 @@ enum AssetRecordKind {
             case COMPANY -> COMPANY_MOVE;
             case COMPANY_DIVIDEND -> COMPANY_DIVIDEND;
             case DONATION, LUXURY_ITEM -> LIVING;
-            case BUILDING_BUY -> "사치품 구매".equals(title) || "비서 선물".equals(title) ? LIVING : BUILDING_TRADE;
-            case BUILDING_SELL -> "선물 환급".equals(title) ? LIVING : BUILDING_TRADE;
+            case BUILDING_BUY -> switch (title) {
+                case "사치품 구매", "비서 선물" -> LIVING;
+                case "경매 참가비", "경매 패찰" -> BUILDING_COST;
+                default -> BUILDING_TRADE;
+            };
+            case BUILDING_SELL -> switch (title) {
+                case "선물 환급" -> LIVING;
+                case "강제매각 · 특수임대 위약금" -> BUILDING_COST;
+                default -> BUILDING_TRADE;
+            };
             default -> IGNORED;
         };
     }

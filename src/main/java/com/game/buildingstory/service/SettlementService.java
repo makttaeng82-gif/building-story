@@ -144,7 +144,7 @@ public class SettlementService {
                         long operatingCost = EconomyBalanceRules.rentOperatingCost(rent);
                         long netRent = rent - operatingCost;
                         building.recordRentPaid(netRent);
-                        building.addYearRent(netRent);
+                        building.addSettledRent(netRent);
                         player.addMonthlyRentIncome(netRent);
                         monthlyRentSummary[0] += netRent;
                         int reputationChange = random.nextInt(3) + 2;

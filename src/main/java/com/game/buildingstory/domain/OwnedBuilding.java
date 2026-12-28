@@ -70,9 +70,16 @@ public class OwnedBuilding {
         lastRentPaid = amount;
     }
 
-    /** 결산에 쓸 1년 월세. 1월 1일 월세는 지난해 몫이라 정산 날짜로 해를 정한다. */
+    /** 결산에 쓸 1년 월세. 1월 1일 정산 월세만 지난해 몫이고, 그날 정산 뒤에 받은 돈은 새해 몫이다. */
+    public void addSettledRent(long amount) {
+        addYearRent(player.getMonth() == 1 && player.getDay() == 1 ? player.getYear() - 1 : player.getYear(), amount);
+    }
+
     public void addYearRent(long amount) {
-        int year = player.getMonth() == 1 && player.getDay() == 1 ? player.getYear() - 1 : player.getYear();
+        addYearRent(player.getYear(), amount);
+    }
+
+    private void addYearRent(int year, long amount) {
         rentThisYear = yearRent(year) + amount;
         rentYear = year;
     }

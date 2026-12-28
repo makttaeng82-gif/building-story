@@ -364,7 +364,7 @@ public class SpecializedBusinessService {
             long netMonthly = netMonthlyIncomeFn.applyAsLong(building);
             long bonus = Math.max(1L, Math.round(netMonthly * (spec.bonusPercent() / 100.0)));
             player.addMonthlyRentIncome(bonus);
-            building.addYearRent(bonus);
+            building.addSettledRent(bonus);
             saveRecord(player, RecordType.RENT_INCOME,
                     "특화운영 보너스 · " + type.getDisplayName(), bonus, 0,
                     building.getName(), spec.title() + " (월 수익 +" + spec.bonusPercent() + "%)");

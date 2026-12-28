@@ -91,6 +91,7 @@ public class AssetYearService {
                 sum(sums, AssetRecordKind.JOB) + sum(sums, AssetRecordKind.SUPPORT),
                 sum(sums, AssetRecordKind.PAY) + sum(sums, AssetRecordKind.REPAIR),
                 sum(sums, AssetRecordKind.REMODEL),
+                sum(sums, AssetRecordKind.BUILDING_COST),
                 sum(sums, AssetRecordKind.INTEREST),
                 sum(sums, AssetRecordKind.LIVING),
                 companyMoves,

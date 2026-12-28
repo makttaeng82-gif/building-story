@@ -91,7 +91,8 @@ function mountInkSeal(gradeEl, uniqueId) {
 
 /** 결산 창이 보이면 연출을 시작한다. 창은 data-annual-pending으로 숫자와 등급을 가린 채 열린다. */
 export async function showAnnualReport(backdrop, { playSfx = () => {}, playFanfare = () => {}, onClose } = {}) {
-    if (!backdrop) return;
+    // 불러오는 사이에 닫혔으면 키 입력을 걸지 않는다.
+    if (!backdrop?.isConnected) return;
     const win = backdrop.querySelector("[data-annual-win]") || backdrop;
     const mine = win.querySelector('[data-annual-sheet="mine"]');
     const corp = win.querySelector('[data-annual-sheet="corp"]');
@@ -261,18 +262,21 @@ export async function showAnnualReport(backdrop, { playSfx = () => {}, playFanfa
         if (corpSeal) corpSeal.style.opacity = "0";
         if (corpLabel) corpLabel.style.opacity = "0";
 
+        const moving = isSceneEnabled() && !reducedMotion();
         const finishTurn = () => {
             mine.hidden = true;
             mine.removeAttribute("style");
             corp.removeAttribute("style");
             if (corpSeal) corpSeal.removeAttribute("style");
             if (corpLabel) corpLabel.removeAttribute("style");
-            doneTurn();
+            // 넘기는 장면을 끈 상태에서도 연달아 누른 Enter가 둘째 장까지 닫지 않게 같은 시간만큼 막는다.
+            if (moving) doneTurn();
+            else window.setTimeout(doneTurn, TURN_MS);
             corp.querySelector("button")?.focus?.({ preventScroll: true });
             void playSheet(corp, "corp");
         };
 
-        if (!isSceneEnabled() || reducedMotion()) {
+        if (!moving) {
             finishTurn();
             return;
         }
@@ -322,8 +326,9 @@ export async function showAnnualReport(backdrop, { playSfx = () => {}, playFanfa
 
     const onKeydown = (event) => {
         if (!backdrop.isConnected || backdrop.hidden || (backdrop.tagName === "DIALOG" && !backdrop.open)) return;
-        // 확인 모달이 위에 떠 있으면 결산 Enter가 가로채지 않는다.
-        if (document.querySelector("#confirmModal:not([hidden])")) return;
+        // 다른 창이나 장면이 위에 떠 있으면 결산이 Enter를 가로채지 않는다.
+        const top = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+        if (top && !backdrop.contains(top)) return;
         controller.handleKeydown(event);
     };
     document.addEventListener("keydown", onKeydown, true);

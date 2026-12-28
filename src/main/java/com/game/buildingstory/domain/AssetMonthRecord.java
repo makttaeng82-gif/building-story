@@ -48,6 +48,7 @@ public class AssetMonthRecord {
     private long otherIncome;
     private long upkeep;
     private long remodel;
+    private long buildingCost;
     private long interest;
     private long living;
     private long companyOut;
@@ -82,6 +83,7 @@ public class AssetMonthRecord {
         this.otherIncome = causes.otherIncome();
         this.upkeep = causes.upkeep();
         this.remodel = causes.remodel();
+        this.buildingCost = causes.buildingCost();
         this.interest = causes.interest();
         this.living = causes.living();
         this.companyOut = causes.companyOut();
@@ -92,17 +94,17 @@ public class AssetMonthRecord {
 
     /** 나간 돈은 음수다. */
     public record Causes(long rent, long buildingValue, long stockProfit, long companyDividend, long otherIncome,
-                         long upkeep, long remodel, long interest, long living, long companyOut, long companyIn) {
+                         long upkeep, long remodel, long buildingCost, long interest, long living, long companyOut, long companyIn) {
         long sum() {
             return rent + buildingValue + stockProfit + companyDividend + otherIncome
-                    + upkeep + remodel + interest + living + companyOut + companyIn;
+                    + upkeep + remodel + buildingCost + interest + living + companyOut + companyIn;
         }
     }
 
     /** 회사와 오간 돈을 뺀 한 달 손익. */
     public long result() {
         return rent + buildingValue + stockProfit + companyDividend + otherIncome
-                + upkeep + remodel + interest + living + other;
+                + upkeep + remodel + buildingCost + interest + living + other;
     }
 
     public int getPeriodIndex() { return periodIndex; }
@@ -120,6 +122,7 @@ public class AssetMonthRecord {
     public long getOtherIncome() { return otherIncome; }
     public long getUpkeep() { return upkeep; }
     public long getRemodel() { return remodel; }
+    public long getBuildingCost() { return buildingCost; }
     public long getInterest() { return interest; }
     public long getLiving() { return living; }
     public long getCompanyOut() { return companyOut; }

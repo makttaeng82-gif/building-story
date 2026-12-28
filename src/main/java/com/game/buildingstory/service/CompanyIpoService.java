@@ -5,14 +5,17 @@ import com.game.buildingstory.domain.CompanyDepartmentType;
 import com.game.buildingstory.domain.CompanyListing;
 import com.game.buildingstory.domain.CompanyListingStatus;
 import com.game.buildingstory.domain.ListedCompany;
+import com.game.buildingstory.domain.MonthlyRecord;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.domain.RecordType;
 import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.repo.CompanyListingRepository;
 import com.game.buildingstory.repo.CompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.CompanyValuationSnapshotRepository;
 import com.game.buildingstory.repo.ListedCompanyRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
+import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.repo.StockPriceHistoryRepository;
 import org.springframework.stereotype.Service;
@@ -26,6 +29,7 @@ public class CompanyIpoService {
     /** 상장이 확정됐을 때의 안내 문구는 이 말로 시작한다. */
     public static final String LISTED_NOTICE = "상장 완료";
     private final PlayerRepository playerRepository;
+    private final MonthlyRecordRepository monthlyRecordRepository;
     private final PlayerCompanyRepository companyRepository;
     private final CompanyListingRepository listingRepository;
     private final CompanyIpoQualificationService qualificationService;
@@ -50,8 +54,10 @@ public class CompanyIpoService {
             StockPriceHistoryRepository priceHistoryRepository,
             CompanyQuarterlyReportRepository quarterlyReportRepository,
             CompanyNewsService companyNewsService,
-            CompanyDisclosureService disclosureService
+            CompanyDisclosureService disclosureService,
+            MonthlyRecordRepository monthlyRecordRepository
     ) {
+        this.monthlyRecordRepository = monthlyRecordRepository;
         this.playerRepository = playerRepository;
         this.companyRepository = companyRepository;
         this.listingRepository = listingRepository;
@@ -253,6 +259,8 @@ public class CompanyIpoService {
         }
         company.sellPlayerShares(shares);
         player.addCash(proceeds);
+        monthlyRecordRepository.save(new MonthlyRecord(player, RecordType.COMPANY, "내 회사 지분 매각", proceeds, 0, null,
+                company.getCompanyName() + String.format(" · %,d주", shares)));
         disclosureService.ownerSharesSold(company, shares, percent, dealPrice);
         return String.format("구주 블록딜 %,d주 매각 완료 · 개인 현금 +%,d원 · 남은 지분 %.1f%%",
                 shares, proceeds, company.getPlayerOwnershipPercent());

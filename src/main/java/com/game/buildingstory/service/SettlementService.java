@@ -52,6 +52,7 @@ public class SettlementService {
     private final SpecializedBusinessService specializedBusinessService;
     private final PersonalCreditService personalCreditService;
     private final CompanyAnnualResultService companyAnnualResultService;
+    private final AssetYearService assetYearService;
 
     public SettlementService(
             OwnedBuildingRepository ownedBuildingRepository,
@@ -70,7 +71,8 @@ public class SettlementService {
             NetWorthService netWorthService,
             SpecializedBusinessService specializedBusinessService,
             PersonalCreditService personalCreditService,
-            CompanyAnnualResultService companyAnnualResultService
+            CompanyAnnualResultService companyAnnualResultService,
+            AssetYearService assetYearService
     ) {
         this.ownedBuildingRepository = ownedBuildingRepository;
         this.monthlyRecordRepository = monthlyRecordRepository;
@@ -89,6 +91,7 @@ public class SettlementService {
         this.specializedBusinessService = specializedBusinessService;
         this.personalCreditService = personalCreditService;
         this.companyAnnualResultService = companyAnnualResultService;
+        this.assetYearService = assetYearService;
     }
 
     public String runDailySettlement(Player player) {
@@ -138,6 +141,7 @@ public class SettlementService {
                         long operatingCost = EconomyBalanceRules.rentOperatingCost(rent);
                         long netRent = rent - operatingCost;
                         building.recordRentPaid(netRent);
+                        building.addYearRent(netRent);
                         player.addMonthlyRentIncome(netRent);
                         monthlyRentSummary[0] += netRent;
                         int reputationChange = random.nextInt(3) + 2;
@@ -181,6 +185,7 @@ public class SettlementService {
             personalCreditService.syncGradeUpgradeNotification(player, creditSnapshot.grade(), leadSecretaryName);
             String monthLabel = player.getCurrentDateText().replaceAll("\\s*\\d+일$", "");
             player.recordMonthlyNetWorth(monthLabel, snapshot.total());
+            assetYearService.recordMonth(player, snapshot);
             player.recordYearStartNetWorthIfMissing(snapshot.total());
             if (player.getMonth() == 1 && player.shouldIssueAnnualReport()) {
                 int completedYear = player.getYear() - 1;

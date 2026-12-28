@@ -59,6 +59,8 @@ public class OwnedBuilding {
     private String specializedBusinessType;
     private Integer specializedStartedDay;
     private Long lastRentPaid;
+    private Integer rentYear;
+    private Long rentThisYear;
 
     protected OwnedBuilding() {
     }
@@ -66,6 +68,17 @@ public class OwnedBuilding {
     /** 이번 달 1일에 운영비를 빼고 실제로 들어온 월세. 공실·감면·선지급이면 0. */
     public void recordRentPaid(long amount) {
         lastRentPaid = amount;
+    }
+
+    /** 결산에 쓸 1년 월세. 1월 1일 월세는 지난해 몫이라 정산 날짜로 해를 정한다. */
+    public void addYearRent(long amount) {
+        int year = player.getMonth() == 1 && player.getDay() == 1 ? player.getYear() - 1 : player.getYear();
+        rentThisYear = yearRent(year) + amount;
+        rentYear = year;
+    }
+
+    public long yearRent(int year) {
+        return rentYear != null && rentYear == year && rentThisYear != null ? rentThisYear : 0L;
     }
 
     public long rentPaidToday(Player player) {

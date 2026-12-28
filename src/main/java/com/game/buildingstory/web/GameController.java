@@ -4,6 +4,8 @@ import com.game.buildingstory.desktop.LocalGameUpdater;
 import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.service.AssetFlowService;
+import com.game.buildingstory.service.AssetFlowView;
 import com.game.buildingstory.service.BuildingDeal;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.TitleService;
@@ -42,7 +44,7 @@ public class GameController {
      */
     private final GameService gameService;
     private final MainPageModelAssembler mainPageModelAssembler;
-    private final MonthlyAssetFlow monthlyAssetFlow;
+    private final AssetFlowService assetFlowService;
     private final AchievementBook achievementBook;
     private final com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService;
     private final MoneyText moneyText;
@@ -57,7 +59,7 @@ public class GameController {
     public GameController(
             GameService gameService,
             MainPageModelAssembler mainPageModelAssembler,
-            MonthlyAssetFlow monthlyAssetFlow,
+            AssetFlowService assetFlowService,
             AchievementBook achievementBook,
             com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService,
             MoneyText moneyText,
@@ -71,7 +73,7 @@ public class GameController {
     ) {
         this.gameService = gameService;
         this.mainPageModelAssembler = mainPageModelAssembler;
-        this.monthlyAssetFlow = monthlyAssetFlow;
+        this.assetFlowService = assetFlowService;
         this.achievementBook = achievementBook;
         this.stockLimitOrderService = stockLimitOrderService;
         this.moneyText = moneyText;
@@ -343,19 +345,14 @@ public class GameController {
                 .mapToLong(gameService::propertyManagerSalaryDue)
                 .sum();
         long expectedStaffSalary = -(secretarySalary + managerSalary);
-        long expectedNetTotal = rent.net() + expectedJobSalary + expectedLoanInterest + expectedStaffSalary;
-        var expectedLines = List.of(
-                new MonthlyAssetFlow.Line("현재 입주 기준 예상 월세 실수령", rent.net()),
-                new MonthlyAssetFlow.Line("1일 예상 직장 월급", expectedJobSalary),
-                new MonthlyAssetFlow.Line("15일 예상 비서·관리직원 급여", expectedStaffSalary),
-                new MonthlyAssetFlow.Line("20일 예상 대출이자 합계", expectedLoanInterest)
-        );
-        var expectedFlow = new MonthlyAssetFlow.ExpectedFlow(expectedNetTotal, expectedLines, rent);
-        model.addAttribute("monthlyAssetFlow", monthlyAssetFlow.summarize(player, gameService.recentRecords(player),
-                gameService.stockContentUnlocked(player), gameService.companyContentUnlocked(player), expectedFlow));
-        model.addAttribute("netWorthTrend", gameService.netWorthTrend(player));
+        var trend = gameService.netWorthTrend(player);
+        var past = gameService.annualReportHistory(player).stream()
+                .map(report -> new AssetFlowView.PastYear(report.year(), report.netWorthText(), report.growthAmountText(),
+                        report.growthPositive(), report.grade(), null)).toList();
+        model.addAttribute("assetFlow", assetFlowService.view(player, trend.currentNetWorth(),
+                new AssetFlowService.Expected(rent.net(), expectedJobSalary, expectedStaffSalary, expectedLoanInterest), past));
+        model.addAttribute("netWorthTrend", trend);
         model.addAttribute("assetMix", gameService.assetMix(player));
-        model.addAttribute("annualReportHistory", gameService.annualReportHistory(player));
         return "fragments/main-asset-flow :: content";
     }
 

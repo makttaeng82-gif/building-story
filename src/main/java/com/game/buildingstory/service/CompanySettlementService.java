@@ -6,12 +6,15 @@ import com.game.buildingstory.domain.CompanyCashFlowType;
 import com.game.buildingstory.domain.CompanyDevelopmentBudgetPolicy;
 import com.game.buildingstory.domain.CompanyMarketingBudgetPolicy;
 import com.game.buildingstory.domain.CompanyTutorialStage;
+import com.game.buildingstory.domain.MonthlyRecord;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.PlayerCompany;
+import com.game.buildingstory.domain.RecordType;
 import com.game.buildingstory.repo.CompanyMonthlySettlementRepository;
 import com.game.buildingstory.repo.CompanyCashTransactionRepository;
 import com.game.buildingstory.repo.CompanyQuarterlyReportRepository;
 import com.game.buildingstory.repo.PlayerCompanyRepository;
+import com.game.buildingstory.repo.MonthlyRecordRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.web.MoneyText;
 import org.springframework.stereotype.Service;
@@ -30,6 +33,7 @@ public class CompanySettlementService {
     private static final int CORPORATE_TAX_PERCENT = 20;
 
     private final PlayerRepository playerRepository;
+    private final MonthlyRecordRepository monthlyRecordRepository;
     private final PlayerCompanyRepository companyRepository;
     private final CompanyWorkforceService workforceService;
     private final SecretaryOperationsService secretaryOperationsService;
@@ -62,6 +66,7 @@ public class CompanySettlementService {
 
     public CompanySettlementService(
             PlayerRepository playerRepository,
+            MonthlyRecordRepository monthlyRecordRepository,
             PlayerCompanyRepository companyRepository,
             CompanyWorkforceService workforceService,
             SecretaryOperationsService secretaryOperationsService,
@@ -93,6 +98,7 @@ public class CompanySettlementService {
             MoneyText moneyText
     ) {
         this.playerRepository = playerRepository;
+        this.monthlyRecordRepository = monthlyRecordRepository;
         this.companyRepository = companyRepository;
         this.workforceService = workforceService;
         this.secretaryOperationsService = secretaryOperationsService;
@@ -384,6 +390,8 @@ public class CompanySettlementService {
         if (!player.spendCash(amount)) {
             throw new IllegalStateException("유상증자 검증 후 개인 현금을 차감할 수 없습니다.");
         }
+        monthlyRecordRepository.save(new MonthlyRecord(player, RecordType.COMPANY, "개인 유상증자", -amount, 0, null,
+                company.getCompanyName() + String.format(" · 신주 %,d주", issuedPlayerShares)));
         cashLedgerService.recordApplied(
                 company,
                 "capital:" + player.getElapsedDays() + ":" + company.getPaidInCapital(),

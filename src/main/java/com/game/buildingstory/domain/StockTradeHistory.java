@@ -78,6 +78,10 @@ public class StockTradeHistory {
         this.elapsedDays = player.getElapsedDays();
     }
 
+    public Long getId() {
+        return id;
+    }
+
     public String getStockName() {
         return stockName;
     }

@@ -460,6 +460,7 @@ public class SpecialLeaseService {
             long operatingCost = EconomyBalanceRules.rentOperatingCost(upfrontGross);
             long upfrontNet = upfrontGross - operatingCost;
             player.addMonthlyRentIncome(upfrontNet);
+            building.addYearRent(upfrontNet);
             records.save(new MonthlyRecord(player, RecordType.RENT_INCOME, "특수임대 선금 수령", upfrontNet, repBonus,
                     building.getName(), lease.getTenantName() + " · " + lease.getUpfrontMonths() + "개월분 선지급 (운영비 차감)"));
             notice.append(" · 선금 즉시 입금");
@@ -603,6 +604,7 @@ public class SpecialLeaseService {
             long operatingCost = EconomyBalanceRules.rentOperatingCost(upfrontGross);
             upfrontNet = upfrontGross - operatingCost;
             player.addMonthlyRentIncome(upfrontNet);
+            building.addYearRent(upfrontNet);
             records.save(new MonthlyRecord(player, RecordType.RENT_INCOME, "특수임대 선금 수령", upfrontNet, repBonus,
                     building.getName(), tenantName + " · " + upfrontMonths + "개월분 선지급 (운영비 차감)"));
         } else {

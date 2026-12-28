@@ -1274,18 +1274,6 @@ html[data-company-theme="dark"] .view-company .workspace-action-error {
         width: 100%;
         justify-content: flex-end;
     }
-    .annual-report-modal {
-        padding: 20px 16px 18px;
-    }
-    .annual-kpi-grid {
-        grid-template-columns: 1fr;
-    }
-    .annual-company .annual-kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .annual-mvp-banner {
-        flex-wrap: wrap;
-    }
 }
 
 /* 패치노트 마크다운 깔끔 렌더링 */

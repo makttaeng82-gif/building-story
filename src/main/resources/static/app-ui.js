@@ -538,15 +538,11 @@ function setupDecisionEnterKeys() {
         if (confirmModal) {
             return confirmModal.querySelector("#confirmSubmit");
         }
-        const eventBackdrop = document.querySelector(".event-modal-backdrop:not([hidden])");
+        const eventBackdrop = document.querySelector(".event-modal-backdrop:not([hidden]):not([data-annual-report-modal])");
         if (eventBackdrop) {
             // 버튼이 하나뿐인 이벤트·경매 결과만 대상으로 한다. 경매 입찰(3택)과 비서 고용 제안(2택)은 제외한다.
             const buttons = eventBackdrop.querySelectorAll(".event-copy button[type='submit']:not(:disabled)");
             return buttons.length === 1 ? buttons[0] : null;
-        }
-        const annual = document.querySelector(".annual-report-backdrop:not([hidden])");
-        if (annual) {
-            return annual.querySelector(".annual-report-actions button[type='submit']:not(:disabled)");
         }
         return null;
     };

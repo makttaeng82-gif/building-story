@@ -3,23 +3,23 @@ import { setupStockChart } from "./stock-chart.js?v=23";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=6";
-import { setupUiInteractions } from "./app-ui.js?v=scenes-v3";
+import { setupUiInteractions } from "./app-ui.js?v=scenes-v4";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v4";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
-import { setupHelpModal } from "./help-modal.js?v=premium-v30";
-import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v10";
+import { setupHelpModal } from "./help-modal.js?v=premium-v31";
+import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v11";
 import { rememberFirstCash, setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
 import { showRentDay } from "./rent-day.js?v=4";
 import { showOccupancyChanges } from "./building-lights.js?v=2";
 import { showCityLights } from "./city-lights.js?v=2";
 import { takePendingTitlePromotion, waitForUnblocked } from "./effect-gate.js?v=1";
-import { setupScreenPet } from "./screen-pet.js?v=22";
+import { setupScreenPet } from "./screen-pet.js?v=23";
 import { isFrontPage } from "./front-page.js?v=1";
 import { captureSurface, isAtBottom, restoreSurface, setupPhoneKeep } from "./phone-keep.js?v=1";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v17";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v18";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=4";
 import { setupDelegationReport } from "./company-delegation-fx.js";
 import { setupCompanyHqPhoto } from "./company-hq-photo.js";
@@ -2576,7 +2576,7 @@ if (document.querySelector("[data-resign-scene]")) {
         syncGamePauseState();
     });
 }
-const openAnnualReport = (report, extra = {}) => import("./annual-report-scene.js?v=1")
+const openAnnualReport = (report, extra = {}) => import("./annual-report-scene.js?v=2")
     .then(({ showAnnualReport }) => showAnnualReport(report, { playSfx, playFanfare: playAnnualFanfareSound, ...extra }))
     .catch(() => report.removeAttribute("data-annual-pending"));
 // 승급이 있는 날 가려 둔 결산은 승급 쪽에서 연다. 그쪽이 먼저 열어도 두 번 시작하지 않게 지금 정해 둔다.
@@ -3089,7 +3089,7 @@ new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).for
                     }
                 };
                 let tabsApi = null;
-                import("./asset-flow-tabs.js")
+                import("./asset-flow-tabs.js?v=1")
                     .then(({ setupAssetFlowTabs }) => {
                         if (!content.isConnected) return;
                         tabsApi = setupAssetFlowTabs(content, {

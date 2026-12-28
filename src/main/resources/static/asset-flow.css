@@ -370,6 +370,9 @@ html[data-city-theme="dark"] .view-city .asset-flow-dialog {
     width: 100%;
     font-size: 14px;
 }
+.af-rows > :last-child {
+    border-bottom: 0;
+}
 .af-rows > button {
     cursor: pointer;
 }

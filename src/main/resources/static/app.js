@@ -2576,8 +2576,8 @@ if (document.querySelector("[data-resign-scene]")) {
         syncGamePauseState();
     });
 }
-const openAnnualReport = (report) => import("./annual-report-scene.js?v=1")
-    .then(({ showAnnualReport }) => showAnnualReport(report, { playSfx, playFanfare: playAnnualFanfareSound }))
+const openAnnualReport = (report, extra = {}) => import("./annual-report-scene.js?v=1")
+    .then(({ showAnnualReport }) => showAnnualReport(report, { playSfx, playFanfare: playAnnualFanfareSound, ...extra }))
     .catch(() => report.removeAttribute("data-annual-pending"));
 // 승급이 있는 날 가려 둔 결산은 승급 쪽에서 연다. 그쪽이 먼저 열어도 두 번 시작하지 않게 지금 정해 둔다.
 const annualReport = document.querySelector("[data-annual-report-modal]:not([hidden])");
@@ -3004,13 +3004,101 @@ new Set(reportButtons.map((button) => button.getAttribute("aria-controls"))).for
             if (!content) throw new Error();
             if (controller.signal.aborted) return;
             if (date) {
-                date.textContent = content.dataset.assetFlowPeriod;
-                date.hidden = false;
+                date.textContent = content.dataset.assetFlowPeriod || "";
+                date.hidden = !content.dataset.assetFlowPeriod;
             }
             slot.replaceChildren(content);
             content.querySelectorAll("[data-report-url]").forEach((link) => link.addEventListener("click", openReport));
             content.querySelector("[data-report-focus]")?.focus({ preventScroll: true });
             setupSpecialLeaseSignature(content);
+            if (id === "asset-flow-dialog" && content.hasAttribute("data-asset-flow-tabs")) {
+                let replayLoading = false;
+                const openCompanyFinance = () => {
+                    writeStorage(window.sessionStorage, "company-dashboard-tab", "run");
+                    writeStorage(window.sessionStorage, "company-dashboard-selected-item", "executive-office");
+                    writeStorage(window.sessionStorage, "company-dashboard-detail-section:executive-office", "1");
+                    dialog.close();
+                    if (detached) {
+                        stockHost()?.company();
+                        return;
+                    }
+                    if (document.body.dataset.viewMode === "company") {
+                        showCompanyTab("run");
+                        document.querySelector('[data-company-operation-key="executive-office"]')?.click();
+                        const execView = document.querySelector('[data-company-detail-key="executive-office"]');
+                        const financeTab = [...(execView?.querySelectorAll(".company-detail-section-tabs button") || [])]
+                            .find((btn) => btn.textContent?.trim() === "자금·손익");
+                        financeTab?.click();
+                        return;
+                    }
+                    moveToView("/main?view=company");
+                };
+                const openReplay = async (year, triggerButton) => {
+                    if (replayLoading) return;
+                    replayLoading = true;
+                    const replayStatus = content.querySelector("[data-af-replay-status]");
+                    if (replayStatus) {
+                        replayStatus.textContent = "결산을 불러오는 중…";
+                        replayStatus.hidden = false;
+                    }
+                    try {
+                        const res = await fetch(`/annual-report/${encodeURIComponent(year)}`, { cache: "no-store" });
+                        if (res.status === 404) {
+                            if (replayStatus) {
+                                replayStatus.textContent = "그해 결산 기록을 찾을 수 없어요.";
+                                replayStatus.hidden = false;
+                            }
+                            return;
+                        }
+                        if (!res.ok) throw new Error();
+                        const parsed = new DOMParser().parseFromString(await res.text(), "text/html");
+                        const reviewWin = parsed.querySelector("[data-annual-win]");
+                        if (!reviewWin) throw new Error();
+                        if (replayStatus) replayStatus.hidden = true;
+                        const replayDialog = document.createElement("dialog");
+                        replayDialog.className = "annual-replay-dialog";
+                        replayDialog.setAttribute("data-annual-report-modal", "");
+                        replayDialog.setAttribute("data-annual-pending", "");
+                        replayDialog.append(reviewWin);
+                        document.body.append(replayDialog);
+                        let closed = false;
+                        const closeReplay = () => {
+                            if (closed) return;
+                            closed = true;
+                            if (replayDialog.open) replayDialog.close();
+                            replayDialog.remove();
+                            tabsApi?.selectTab("past");
+                            triggerButton?.focus?.({ preventScroll: true });
+                        };
+                        replayDialog.addEventListener("cancel", (ev) => {
+                            ev.preventDefault();
+                            closeReplay();
+                        });
+                        replayDialog.addEventListener("click", (ev) => {
+                            if (ev.target === replayDialog) closeReplay();
+                        });
+                        replayDialog.showModal();
+                        void openAnnualReport(replayDialog, { onClose: closeReplay });
+                    } catch {
+                        if (replayStatus) {
+                            replayStatus.textContent = "결산을 불러오지 못했어요. 다시 시도해 주세요.";
+                            replayStatus.hidden = false;
+                        }
+                    } finally {
+                        replayLoading = false;
+                    }
+                };
+                let tabsApi = null;
+                import("./asset-flow-tabs.js")
+                    .then(({ setupAssetFlowTabs }) => {
+                        if (!content.isConnected) return;
+                        tabsApi = setupAssetFlowTabs(content, {
+                            onOpenCompanyFinance: openCompanyFinance,
+                            onOpenReplay: openReplay
+                        });
+                    })
+                    .catch(() => {});
+            }
             if (id === "building-sale-dialog") {
                 const confirmBtn = content.querySelector("[data-sale-confirm-btn]:not(:disabled)");
                 confirmBtn?.focus({ preventScroll: true });

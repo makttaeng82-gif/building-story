@@ -1,0 +1,157 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="pages(review, replay)"
+     class="annual-review-win" data-annual-win th:attr="data-annual-replay=${replay}">
+    <section class="annual-sheet" data-annual-sheet="mine" th:with="p=${review.personal()}">
+        <div class="annual-top"
+             th:style="${p.image() != null && !#strings.isEmpty(p.image()) ? 'background-image:url(''' + p.image() + ''')' : null}">
+            <div class="annual-top-title">
+                <small th:text="${review.year()} + '년차 연간 결산'">1년차 연간 결산</small>
+                <h2>내 재산</h2>
+            </div>
+            <div class="annual-badge"
+                 th:if="${p.grade() != null && !#strings.isEmpty(p.grade())}"
+                 th:classappend="' grade-' + ${#strings.toLowerCase(p.grade())}"
+                 th:attr="aria-label=${p.grade()} + ' 등급'">
+                <strong class="annual-badge-letter" data-annual-grade th:text="${p.grade()}">B</strong>
+                <span class="annual-badge-label" data-annual-grade-label th:text="${p.gradeLabel()}">안정 운영</span>
+            </div>
+        </div>
+        <div class="annual-in">
+            <div class="annual-big">
+                <small>연말 순자산</small>
+                <div class="annual-big-values">
+                    <strong th:attr="data-annual-worth=${p.netWorth()}" th:text="${p.netWorthText()}">0원</strong>
+                    <em th:if="${!#strings.isEmpty(p.growthText())}"
+                        th:class="${p.growth() > 0 ? 'is-pos' : (p.growth() < 0 ? 'is-neg' : '')}"
+                        th:attr="data-annual-growth=${p.growth()}"
+                        th:text="${p.growthText()}">+0원</em>
+                </div>
+            </div>
+
+            <div class="annual-why" th:if="${!#strings.isEmpty(p.basisText()) || !#strings.isEmpty(p.nextText())}">
+                <span th:if="${!#strings.isEmpty(p.basisText())}"><i aria-hidden="true">●</i><b th:text="${p.basisText()}"></b></span>
+                <span th:if="${!#strings.isEmpty(p.nextText())}" th:text="${p.nextText()}"></span>
+            </div>
+
+            <div class="annual-kvs" th:if="${p.facts() != null && !p.facts().isEmpty()}">
+                <div class="annual-kv" th:each="fact : ${p.facts()}">
+                    <small th:text="${fact.label()}">항목</small>
+                    <strong th:class="${fact.tone() == 'good' ? 'is-pos' : (fact.tone() == 'bad' ? 'is-neg' : '')}"
+                            th:text="${fact.value()}">0원</strong>
+                    <u th:if="${!#strings.isEmpty(fact.note())}"
+                       th:class="${fact.tone() == 'good' ? 'is-pos' : (fact.tone() == 'bad' ? 'is-neg' : '')}"
+                       th:text="${fact.note()}"></u>
+                </div>
+            </div>
+
+            <div class="annual-rec" th:if="${p.moments() != null && !p.moments().isEmpty()}">
+                <h3>올해의 기록</h3>
+                <ol>
+                    <li th:each="moment : ${p.moments()}">
+                        <span th:text="${moment.when()}">4월</span>
+                        <div th:text="${moment.text()}">기록</div>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="annual-say" th:if="${p.comment() != null}" th:with="cm=${p.comment()}">
+                <img th:if="${!#strings.isEmpty(cm.image())}" th:src="${cm.image()}" alt="">
+                <div>
+                    <b th:text="${cm.name()}">비서</b>
+                    <span th:text="${cm.text()}">한마디</span>
+                </div>
+            </div>
+
+            <button th:if="${review.company() != null}" type="button" class="annual-go enter-key-btn" data-annual-next>
+                <span>회사 결산 보기 →</span>
+                <kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd>
+            </button>
+            <form th:if="${review.company() == null && !replay}" method="post" th:action="@{/annual-report/dismiss}" class="annual-report-actions">
+                <button type="submit" class="annual-go enter-key-btn" data-annual-finish>
+                    <span th:text="${review.year() + 1} + '년차 시작하기'">2년차 시작하기</span>
+                    <kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd>
+                </button>
+            </form>
+            <button th:if="${review.company() == null && replay}" type="button" class="annual-go enter-key-btn" data-annual-close>
+                <span>닫기</span>
+                <kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd>
+            </button>
+            <div class="annual-steps" th:if="${review.company() != null}">1 / 2</div>
+        </div>
+    </section>
+
+    <section class="annual-sheet" data-annual-sheet="corp" th:if="${review.company() != null}" th:with="c=${review.company()}" hidden>
+        <div class="annual-top"
+             th:style="${c.image() != null && !#strings.isEmpty(c.image()) ? 'background-image:url(''' + c.image() + ''')' : null}">
+            <div class="annual-top-title">
+                <small th:text="${review.year()} + '년차 연간 결산'">1년차 연간 결산</small>
+                <h2 th:text="${c.companyName()}">회사</h2>
+            </div>
+            <div class="annual-badge"
+                 th:if="${c.grade() != null && !#strings.isEmpty(c.grade())}"
+                 th:classappend="' grade-' + ${#strings.toLowerCase(c.grade())}"
+                 th:attr="aria-label=${c.grade()} + ' 등급'">
+                <strong class="annual-badge-letter" data-annual-grade th:text="${c.grade()}">A</strong>
+                <span class="annual-badge-label" data-annual-grade-label th:text="${c.gradeLabel()}">우수 성장</span>
+            </div>
+        </div>
+        <div class="annual-in">
+            <div class="annual-big">
+                <small>연 매출</small>
+                <div class="annual-big-values">
+                    <strong th:attr="data-annual-worth=${c.revenue()}" th:text="${c.revenueText()}">0원</strong>
+                    <em th:if="${c.revenueChange() != null && !#strings.isEmpty(c.revenueChangeText())}"
+                        th:class="${c.revenueChange() > 0 ? 'is-pos' : (c.revenueChange() < 0 ? 'is-neg' : '')}"
+                        th:attr="data-annual-growth=${c.revenueChange()}"
+                        th:text="${c.revenueChangeText()}">+0원</em>
+                </div>
+            </div>
+
+            <div class="annual-why" th:if="${c.checks() != null && !c.checks().isEmpty()}">
+                <span th:each="chk : ${c.checks()}" th:classappend="${chk.met()} ? '' : ' is-off'">
+                    <i aria-hidden="true" th:text="${chk.met() ? '✓' : '–'}">✓</i><b th:text="${chk.label()}">매출 증가</b>
+                </span>
+            </div>
+
+            <div class="annual-kvs" th:if="${c.facts() != null && !c.facts().isEmpty()}">
+                <div class="annual-kv" th:each="fact : ${c.facts()}">
+                    <small th:text="${fact.label()}">항목</small>
+                    <strong th:class="${fact.tone() == 'good' ? 'is-pos' : (fact.tone() == 'bad' ? 'is-neg' : '')}"
+                            th:text="${fact.value()}">0원</strong>
+                    <u th:if="${!#strings.isEmpty(fact.note())}"
+                       th:class="${fact.tone() == 'good' ? 'is-pos' : (fact.tone() == 'bad' ? 'is-neg' : '')}"
+                       th:text="${fact.note()}"></u>
+                </div>
+            </div>
+
+            <div class="annual-rec" th:if="${c.moments() != null && !c.moments().isEmpty()}">
+                <h3>올해의 기록</h3>
+                <ol>
+                    <li th:each="moment : ${c.moments()}">
+                        <span th:text="${moment.when()}">3월</span>
+                        <div th:text="${moment.text()}">기록</div>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="annual-say" th:if="${c.comment() != null}" th:with="cm=${c.comment()}">
+                <img th:if="${!#strings.isEmpty(cm.image())}" th:src="${cm.image()}" alt="">
+                <div>
+                    <b th:text="${cm.name()}">비서</b>
+                    <span th:text="${cm.text()}">한마디</span>
+                </div>
+            </div>
+
+            <form th:if="${!replay}" method="post" th:action="@{/annual-report/dismiss}" class="annual-report-actions">
+                <button type="submit" class="annual-go enter-key-btn" data-annual-finish>
+                    <span th:text="${review.year() + 1} + '년차 시작하기'">2년차 시작하기</span>
+                    <kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd>
+                </button>
+            </form>
+            <button th:if="${replay}" type="button" class="annual-go enter-key-btn" data-annual-close>
+                <span>닫기</span>
+                <kbd class="enter-key-cap" aria-hidden="true">Enter ↵</kbd>
+            </button>
+            <div class="annual-steps">2 / 2</div>
+        </div>
+    </section>
+</div>

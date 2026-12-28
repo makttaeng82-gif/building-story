@@ -1,0 +1,314 @@
+/*
+ * 연간 결산 두 장 화면과 도장·종이 넘김.
+ * 색은 game-shell.css(--shell-*)와 game-windows.css(--win-*) 변수를 따르고, 내는 돈(주황 −)만 여기서 보강한다.
+ */
+.annual-report-backdrop,
+.annual-replay-dialog {
+    --ar-pos: var(--shell-good, #7fd1a5);
+    --ar-neg: #f0a35e;
+}
+:is(:root[data-city-theme="light"] .view-city,
+    :root[data-stock-theme="light"] .view-stocks,
+    :root[data-company-theme="light"] .view-company) :is(.annual-report-backdrop, .annual-replay-dialog) {
+    --ar-pos: var(--shell-good, #1d6b48);
+    --ar-neg: #a4540c;
+}
+
+.annual-report-backdrop {
+    overflow-x: hidden;
+    padding: 20px 14px;
+}
+.annual-report-backdrop[hidden] { display: none; }
+
+.annual-replay-dialog {
+    width: min(600px, calc(100vw - 24px));
+    max-width: 100%;
+    max-height: calc(100dvh - 28px);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--shell-ink);
+    overflow: visible;
+    box-shadow: none;
+}
+.annual-replay-dialog::backdrop {
+    background: var(--win-veil, rgba(4, 7, 13, 0.72));
+}
+
+.annual-review-win {
+    position: relative;
+    width: min(600px, 100%);
+    margin: auto;
+    word-break: keep-all;
+}
+
+.annual-sheet {
+    background: var(--win-bg, var(--flow-panel, #101828));
+    border: 1px solid var(--shell-line, var(--flow-line, #2a354a));
+    border-radius: 10px;
+    color: var(--shell-ink, var(--flow-ink, #eeedef));
+    box-shadow: var(--win-shadow, 0 22px 60px rgba(0, 0, 0, 0.45));
+    font-size: 14px;
+    line-height: 1.5;
+    max-height: calc(100dvh - 36px);
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+.annual-sheet[hidden] { display: none; }
+
+.annual-top {
+    position: relative;
+    height: 172px;
+    color: #fff;
+    background-color: #131c2e;
+    background-size: cover;
+    background-position: 50% 22%;
+    border-radius: 9px 9px 0 0;
+}
+.annual-top::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+        linear-gradient(90deg, rgba(11, 18, 32, 0.82), rgba(11, 18, 32, 0.22) 45%, rgba(11, 18, 32, 0.26) 62%, rgba(11, 18, 32, 0.85) 88%),
+        linear-gradient(0deg, rgba(11, 18, 32, 0.7), transparent 55%);
+}
+.annual-top-title {
+    position: absolute;
+    left: 28px;
+    bottom: 18px;
+    right: 148px;
+    z-index: 1;
+}
+.annual-top-title small {
+    display: block;
+    color: #ecd6a6;
+    font-size: 13px;
+    font-weight: 600;
+}
+.annual-top-title h2 {
+    margin: 2px 0 0;
+    color: #fff;
+    font: 700 27px/1.25 var(--shell-serif, "Title Serif", "Batang", serif);
+    letter-spacing: -0.04em;
+}
+
+.annual-badge {
+    position: absolute;
+    right: 26px;
+    top: 30px;
+    z-index: 1;
+    width: 96px;
+    text-align: center;
+    color: #efc978;
+}
+.annual-badge.grade-c { color: #ff8a80; }
+.annual-badge-letter {
+    display: block;
+    color: inherit;
+    font: 700 46px/1 var(--shell-serif, "Title Serif", "Batang", serif);
+}
+.annual-badge .deal-seal {
+    position: static;
+    display: block;
+    mix-blend-mode: normal;
+    width: 92px;
+    height: 92px;
+    margin: auto;
+    transform: rotate(-7deg);
+}
+.annual-badge .deal-seal text {
+    stroke: currentColor;
+    stroke-width: 3;
+}
+.annual-badge-label {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    color: #eee;
+}
+.annual-stamp {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: calc(100% - 88px);
+    width: 100px;
+    margin-left: -50px;
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    opacity: 0;
+}
+
+[data-annual-pending] :is(.annual-badge, [data-annual-worth], [data-annual-growth]) {
+    visibility: hidden;
+}
+
+.annual-in {
+    padding: 20px 28px 24px;
+    display: grid;
+    gap: 18px;
+}
+
+.annual-big small,
+.annual-kv small {
+    display: block;
+    color: var(--shell-muted, var(--flow-muted));
+    font-size: 13px;
+}
+.annual-big-values {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+}
+.annual-big strong {
+    font-size: 30px;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--shell-ink, var(--flow-ink));
+}
+.annual-big em {
+    font-style: normal;
+    font-weight: 650;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+}
+
+.annual-review-win .is-pos { color: var(--ar-pos); }
+.annual-review-win .is-neg { color: var(--ar-neg); }
+
+.annual-why {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 13px;
+    color: var(--shell-muted, var(--flow-muted));
+}
+.annual-why b {
+    font-weight: 600;
+    color: var(--shell-ink, var(--flow-ink));
+}
+.annual-why i {
+    font-style: normal;
+    color: var(--shell-gold, #e2b766);
+    margin-right: 4px;
+}
+.annual-why .is-off,
+.annual-why .is-off b,
+.annual-why .is-off i {
+    color: var(--shell-muted, var(--flow-muted));
+}
+
+.annual-kvs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    border-top: 1px solid var(--shell-line, var(--flow-line));
+    padding-top: 16px;
+}
+.annual-kv { min-width: 0; }
+.annual-kv strong {
+    display: block;
+    font-size: 18px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--shell-ink, var(--flow-ink));
+    overflow-wrap: anywhere;
+}
+.annual-kv u {
+    display: block;
+    text-decoration: none;
+    font-size: 13px;
+}
+
+.annual-rec {
+    border-top: 1px solid var(--shell-line, var(--flow-line));
+    padding-top: 16px;
+}
+.annual-rec h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--shell-ink, var(--flow-ink));
+}
+.annual-rec ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 7px;
+}
+.annual-rec li {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 8px;
+}
+.annual-rec li span {
+    color: var(--shell-gold, #e2b766);
+    font-weight: 650;
+}
+
+.annual-say {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    background: var(--shell-raised, var(--flow-soft));
+    border-radius: 10px;
+    padding: 10px 14px 10px 10px;
+}
+.annual-say img {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: 50% 12%;
+    flex: none;
+    background: var(--shell-line, #2a354a);
+}
+.annual-say b {
+    display: block;
+    font-size: 13px;
+    color: var(--shell-muted, var(--flow-muted));
+    font-weight: 600;
+}
+.annual-say span {
+    display: block;
+    color: var(--shell-ink, var(--flow-ink));
+}
+
+.annual-report-actions { margin: 0; }
+
+.annual-go {
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--shell-gold, #e2b766);
+    color: var(--shell-gold-ink, #1a1305);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.annual-go span { color: inherit; }
+.annual-go:hover { filter: brightness(1.06); }
+
+.annual-steps {
+    text-align: center;
+    color: var(--shell-muted, var(--flow-muted));
+    font-size: 13px;
+    margin-top: -8px;
+}
+
+@media (max-width: 560px) {
+    .annual-report-backdrop { padding: 12px 10px; }
+    .annual-top-title { left: 16px; right: 118px; }
+    .annual-top-title h2 { font-size: 22px; }
+    .annual-badge { right: 10px; }
+    .annual-in { padding: 16px 16px 18px; gap: 15px; }
+    .annual-big strong { font-size: 25px; }
+    .annual-big-values { display: grid; gap: 2px; }
+    .annual-kvs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

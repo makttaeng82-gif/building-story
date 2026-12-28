@@ -7,6 +7,7 @@ import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.service.AssetFlowService;
 import com.game.buildingstory.service.AssetFlowView;
 import com.game.buildingstory.service.BuildingDeal;
+import com.game.buildingstory.service.AnnualReviewService;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.TitleService;
 import com.game.buildingstory.service.StockNewsArticleView;
@@ -42,6 +43,7 @@ public class GameController {
      * 컨트롤러에는 계산 규칙을 넣지 않는다. 계산은 GameService가 담당하고,
      * 컨트롤러는 입력값을 전달하고 결과 메시지를 화면으로 보내는 역할만 한다.
      */
+    private final AnnualReviewService annualReviews;
     private final GameService gameService;
     private final MainPageModelAssembler mainPageModelAssembler;
     private final AssetFlowService assetFlowService;
@@ -57,7 +59,7 @@ public class GameController {
     private final com.game.buildingstory.service.StockSignalService stockSignalService;
 
     public GameController(
-            GameService gameService,
+            GameService gameService, AnnualReviewService annualReviews,
             MainPageModelAssembler mainPageModelAssembler,
             AssetFlowService assetFlowService,
             AchievementBook achievementBook,
@@ -71,6 +73,7 @@ public class GameController {
             com.game.buildingstory.service.StockShareholderService stockShareholderService,
             com.game.buildingstory.service.StockSignalService stockSignalService
     ) {
+        this.annualReviews = annualReviews;
         this.gameService = gameService;
         this.mainPageModelAssembler = mainPageModelAssembler;
         this.assetFlowService = assetFlowService;
@@ -346,9 +349,10 @@ public class GameController {
                 .sum();
         long expectedStaffSalary = -(secretarySalary + managerSalary);
         var trend = gameService.netWorthTrend(player);
+        var companyGrades = annualReviews.companyGrades(player);
         var past = gameService.annualReportHistory(player).stream()
                 .map(report -> new AssetFlowView.PastYear(report.year(), report.netWorthText(), report.growthAmountText(),
-                        report.growthPositive(), report.grade(), null)).toList();
+                        report.growthPositive(), report.grade(), companyGrades.get(report.year()))).toList();
         model.addAttribute("assetFlow", assetFlowService.view(player, trend.currentNetWorth(),
                 new AssetFlowService.Expected(rent.net(), expectedJobSalary, expectedStaffSalary, expectedLoanInterest), past));
         model.addAttribute("netWorthTrend", trend);
@@ -423,6 +427,19 @@ public class GameController {
         }
         redirectAttributes.addFlashAttribute("notice", gameService.resign(playerId));
         return "redirect:/main";
+    }
+
+    @GetMapping("/annual-report/{year}")
+    public String annualReport(@PathVariable int year, HttpSession session, Model model) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        var player = gameService.player(playerId);
+        var legacy = gameService.annualReportHistory(player).stream().filter(row -> row.year() == year)
+                .findFirst().orElse(null);
+        var review = annualReviews.find(player, year, legacy);
+        if (review == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        model.addAttribute("review", review);
+        return "fragments/annual-review :: pages(review=${review},replay=true)";
     }
 
     @PostMapping("/annual-report/dismiss")

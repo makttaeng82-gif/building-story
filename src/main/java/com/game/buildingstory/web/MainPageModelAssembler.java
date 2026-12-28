@@ -4,6 +4,7 @@ import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.Loan;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.StockLimitOrder;
+import com.game.buildingstory.service.AnnualReviewService;
 import com.game.buildingstory.service.GameService;
 import com.game.buildingstory.service.SecretaryChatService;
 import com.game.buildingstory.service.StockDividendSlipView;
@@ -23,6 +24,7 @@ public class MainPageModelAssembler {
      * 컨트롤러에 이 코드를 모두 두면 URL 처리와 화면 데이터 조립이 섞여 읽기 어려워진다.
      * 그래서 이 조립 전용 컴포넌트가 Model에 필요한 값을 한 곳에서 채운다.
      */
+    private final AnnualReviewService annualReviews;
     private final GameService gameService;
     private final CompanyPageModelAssembler companyPageModelAssembler;
     private final ImportantSchedule importantSchedule;
@@ -44,7 +46,7 @@ public class MainPageModelAssembler {
     private final com.game.buildingstory.service.BuildingCatalog buildingCatalog;
     private final com.game.buildingstory.service.StockCatalog stockCatalog;
 
-    public MainPageModelAssembler(GameService gameService, CompanyPageModelAssembler companyPageModelAssembler,
+    public MainPageModelAssembler(GameService gameService, AnnualReviewService annualReviews, CompanyPageModelAssembler companyPageModelAssembler,
                                   ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide, NextGoal nextGoal,
                                   com.game.buildingstory.service.StockLimitOrderService stockLimitOrderService,
                                   TitleService titleService,
@@ -61,6 +63,7 @@ public class MainPageModelAssembler {
                                   SecretaryChatService secretaryChatService,
                                   com.game.buildingstory.service.BuildingCatalog buildingCatalog,
                                   com.game.buildingstory.service.StockCatalog stockCatalog) {
+        this.annualReviews = annualReviews;
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
         this.importantSchedule = importantSchedule;
@@ -318,7 +321,10 @@ public class MainPageModelAssembler {
             model.addAttribute("auctionHistorySummary", null);
         }
         model.addAttribute("pendingNpcIpoResult", stockUnlocked ? gameService.pendingNpcIpoResult(player).orElse(null) : null);
-        model.addAttribute("annualReport", gameService.annualReportView(player));
+        var annualReport = gameService.annualReportView(player);
+        model.addAttribute("annualReport", annualReport);
+        model.addAttribute("annualReview", annualReport == null ? null :
+                annualReviews.find(player, annualReport.year(), annualReport));
         var tickerItems = buildNewsTickerItems(
                 player, stockUnlocked, allOffers, purchaseCooldownsByKey, allOwnedBuildings, cityUnlocks,
                 stockData.sharedStockQuotes(), stockData.sharedStockNews(), stockData.sharedActiveNpcIpo(), stockData.sharedLimitOrders());

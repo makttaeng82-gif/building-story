@@ -326,6 +326,7 @@ html[data-city-theme="dark"] .view-city .asset-flow-dialog {
 }
 .af-mix i {
     display: block;
+    min-width: 3px;
     border-radius: 3px;
 }
 .af-mix .seg-cash, .af-lg .seg-cash { background: #d9a647; }

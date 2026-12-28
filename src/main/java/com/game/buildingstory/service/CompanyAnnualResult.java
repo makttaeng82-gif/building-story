@@ -20,20 +20,6 @@ public record CompanyAnnualResult(
     private static final int OFFSET = 9;
     private static final int LENGTH = 9;
 
-    /** 승급한 해에는 결산 등급을 한 단계 올린다. 이미 최고 등급이면 그대로다. */
-    static String raise(String grade) {
-        return switch (grade) {
-            case "C" -> "B";
-            case "B" -> "A";
-            default -> "S";
-        };
-    }
-
-    CompanyAnnualResult withGradeRaised(boolean raised) {
-        return new CompanyAnnualResult(stageName, months, revenue, operatingProfit, paidUsers,
-                previousPaidUsers, enterpriseValue, promoted, raised);
-    }
-
     String serialize() {
         return "|" + stageName + "|" + months + "|" + revenue + "|" + operatingProfit + "|" + paidUsers + "|"
                 + (previousPaidUsers == null ? "" : previousPaidUsers) + "|" + enterpriseValue + "|"

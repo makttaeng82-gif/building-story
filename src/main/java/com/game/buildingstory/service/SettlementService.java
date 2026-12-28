@@ -51,6 +51,7 @@ public class SettlementService {
     private final NetWorthService netWorthService;
     private final SpecializedBusinessService specializedBusinessService;
     private final PersonalCreditService personalCreditService;
+    private final AnnualReviewService annualReviews;
     private final CompanyAnnualResultService companyAnnualResultService;
     private final AssetYearService assetYearService;
 
@@ -71,6 +72,7 @@ public class SettlementService {
             NetWorthService netWorthService,
             SpecializedBusinessService specializedBusinessService,
             PersonalCreditService personalCreditService,
+            AnnualReviewService annualReviews,
             CompanyAnnualResultService companyAnnualResultService,
             AssetYearService assetYearService
     ) {
@@ -90,6 +92,7 @@ public class SettlementService {
         this.netWorthService = netWorthService;
         this.specializedBusinessService = specializedBusinessService;
         this.personalCreditService = personalCreditService;
+        this.annualReviews = annualReviews;
         this.companyAnnualResultService = companyAnnualResultService;
         this.assetYearService = assetYearService;
     }
@@ -209,15 +212,11 @@ public class SettlementService {
                 }
                 String topName = topBuilding == null ? "없음" : topBuilding.getName().replace("|", " ").trim();
                 CompanyAnnualResult companyResult = companyAnnualResultService.lastYear(player);
-                if (companyResult != null && companyResult.promoted()) {
-                    String raised = CompanyAnnualResult.raise(grade);
-                    companyResult = companyResult.withGradeRaised(!raised.equals(grade));
-                    grade = raised;
-                }
                 String serialized = completedYear + "|" + grade + "|" + snapshot.total() + "|"
                         + growthAmount + "|" + growthPct10 + "|" + portfolio.size() + "|"
                         + monthlyRentSummary[0] + "|" + topName + "|" + topRent
                         + (companyResult == null ? "" : companyResult.serialize());
+                annualReviews.save(player, completedYear, grade, snapshot.total(), growthAmount, growthPct, portfolio, companyResult);
                 player.issueAnnualReport(completedYear, snapshot.total(), serialized);
             }
         }
@@ -813,7 +812,7 @@ public class SettlementService {
         return base + " · " + addition;
     }
 
-    private String annualReportGrade(double growthPct, int buildingCount) {
+    static String annualReportGrade(double growthPct, int buildingCount) {
         if (growthPct >= 35.0 || (growthPct >= 20.0 && buildingCount >= 4)) {
             return "S";
         }

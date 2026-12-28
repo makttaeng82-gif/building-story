@@ -67,7 +67,7 @@ class CompanyAnnualResultTests {
     }
 
     @Test
-    void promotionRaisesTheGradeOnlyInTheYearItHappened() {
+    void promotionDoesNotRaiseThePersonalGrade() {
         settle(24, 100L, -10L, null);
         company.promoteGrowthStage(CompanyGrowthStage.MIDSIZE);
 
@@ -75,9 +75,9 @@ class CompanyAnnualResultTests {
 
         var report = gameService.annualReportView(player);
         // 순자산이 그대로인 해라 원래 등급은 B다.
-        assertThat(report.grade()).isEqualTo("A");
+        assertThat(report.grade()).isEqualTo("B");
         assertThat(report.company().stageName()).isEqualTo("중견기업");
-        assertThat(report.company().gradeRaised()).isTrue();
+        assertThat(report.company().gradeRaised()).isFalse();
         assertThat(report.company().profitPositive()).isFalse();
         assertThat(report.company().usersChangeText()).isEmpty();
 

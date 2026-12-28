@@ -69,7 +69,7 @@
                     <div class="af-sep" th:each="mv : ${lm.companyMoves()}">
                         <div>
                             <span th:text="${mv.label()}">회사에 넣은 돈</span>
-                            <small>손해가 아니라 회사로 옮긴 돈이에요. 위 합계에는 넣지 않았어요</small>
+                            <small>번 돈도 잃은 돈도 아닌 옮긴 돈이에요. 위 합계에는 넣지 않았어요</small>
                         </div>
                         <strong th:text="${mv.amountText()}">0원</strong>
                     </div>
@@ -98,15 +98,15 @@
                 </div>
             </div>
 
-            <div class="af-line" th:if="${assetMix != null}" th:with="mix=${assetMix}, total=${mix.totalAssets() > 0 ? mix.totalAssets() : 1}">
+            <div class="af-line" th:if="${assetMix != null}" th:with="mix=${assetMix}">
                 <h3>어디에 있나</h3>
                 <div class="af-mix" role="img" aria-label="자산 비중 막대">
                     <i th:if="${mix.cash() > 0}" class="seg-cash"
-                       th:style="'flex:' + ${T(java.lang.Math).max(mix.cash(), total * 0.006)}"></i>
+                       th:style="'flex:' + ${mix.cash()}"></i>
                     <i th:if="${mix.realEstate() > 0}" class="seg-realestate"
-                       th:style="'flex:' + ${T(java.lang.Math).max(mix.realEstate(), total * 0.006)}"></i>
+                       th:style="'flex:' + ${mix.realEstate()}"></i>
                     <i th:if="${mix.stocks() > 0}" class="seg-stocks"
-                       th:style="'flex:' + ${T(java.lang.Math).max(mix.stocks(), total * 0.006)}"></i>
+                       th:style="'flex:' + ${mix.stocks()}"></i>
                 </div>
                 <div class="af-lg">
                     <span th:if="${mix.cash() > 0}"><i class="seg-cash"></i>현금 <b th:text="${@moneyText.format(mix.cash())}">0원</b></span>
@@ -139,7 +139,7 @@
             <div class="af-sep" th:each="mv : ${m.companyMoves()}">
                 <div>
                     <span th:text="${mv.label()}">회사에 넣은 돈</span>
-                    <small>손해가 아니라 위 합계에 넣지 않았어요</small>
+                    <small>옮긴 돈이라 위 합계에 넣지 않았어요</small>
                 </div>
                 <strong th:text="${mv.amountText()}">0원</strong>
             </div>

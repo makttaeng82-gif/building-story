@@ -1,0 +1,131 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",var(--font-sans,sans-serif);color:var(--foreground,#171717);background:var(--background,#fff);word-break:keep-all}
+button{font:inherit;cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:12px;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--border,#ddd);border-radius:8px;overflow:hidden}
+.seg button{border:0;padding:7px 12px;background:transparent;color:var(--muted-foreground,#666)}
+.seg button[aria-pressed=true]{background:var(--primary,#222);color:var(--primary-foreground,#fff)}
+.stage *{-webkit-tap-highlight-color:transparent}.stage{--p:#101828;--p2:#162033;--ink:#eeedef;--mut:#b5b4ba;--ln:#2a354a;--gold:#e2b766;--goldink:#1c1609;--up:#ff8a80;--good:#7fd1a5;--org:#f0a35e;--back:#070d18;
+ background:var(--back);padding:26px 16px;border-radius:10px;color:var(--ink);font-size:14px;line-height:1.5;overflow:hidden}
+.stage.light{--p:#fff;--p2:#f4f4f5;--ink:#222326;--mut:#606168;--ln:#dadbde;--gold:#85560f;--goldink:#fff;--up:#b23a31;--good:#1d6b48;--org:#a4540c;--back:#8b93a1}
+.win{position:relative;width:min(600px,100%);margin:auto}
+.stage.phone .win{width:min(358px,100%)}.stage.phone{padding:20px 10px}
+.sheet{background:var(--p);border:1px solid var(--ln);border-radius:10px;box-shadow:0 22px 60px #0007}
+.sheet.under{position:absolute;inset:0}
+.top{position:relative;height:172px;color:#fff;background-size:cover;background-position:50% 22%;border-radius:9px 9px 0 0}
+.top:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#0b1220d0,#0b122038 45%,#0b122040 62%,#0b1220d8 88%),linear-gradient(0deg,#0b1220b0,transparent 55%)}
+.top>div:first-child{position:absolute;left:28px;bottom:18px;right:150px}
+.top small{display:block;color:#ecd6a6;font-size:13px;font-weight:600}
+.top h2{margin:2px 0 0;font:700 27px/1.25 "Noto Serif KR",Batang,serif;letter-spacing:-.04em}
+.badge{position:absolute;right:26px;top:30px;width:96px;text-align:center;color:#efc978}
+.badge svg{display:block;width:92px;height:92px;margin:auto;transform:rotate(-7deg)}
+.badge svg text{stroke:currentColor;stroke-width:3}
+.badge span{font-size:13px;color:#eee}
+.badge img{position:absolute;z-index:2;left:50%;bottom:calc(100% - 88px);width:100px;margin-left:-50px;transform-origin:50% 100%;pointer-events:none;opacity:0}
+.in{padding:20px 28px 24px;display:grid;gap:18px}
+.stage.phone .in{padding:16px 16px 18px;gap:15px}.stage.phone .top>div:first-child{left:16px;right:118px}.stage.phone .badge{right:10px}.stage.phone .top h2{font-size:22px}
+.big small,.kv small{display:block;color:var(--mut);font-size:13px}
+.big strong{font-size:30px;line-height:1.25;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stage.phone .big strong{font-size:25px}
+.big em{font-style:normal;font-weight:650;margin-left:8px;font-size:17px}.stage.phone .big em{display:block;margin:0}
+.pos{color:var(--good)}.neg{color:var(--org)}
+.why{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}
+.why b{font-weight:600;color:var(--ink)}.why i{font-style:normal;color:var(--gold);margin-right:4px}.why .off,.why .off b{color:var(--mut)}.why .off i{color:var(--mut)}
+.kvs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border-top:1px solid var(--ln);padding-top:16px}
+.stage.phone .kvs{grid-template-columns:repeat(2,1fr)}
+.kv strong{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}.kv u{display:block;text-decoration:none;font-size:13px}
+h3{margin:0 0 8px;font-size:15px;font-weight:650}
+.rec{border-top:1px solid var(--ln);padding-top:16px}.rec ol{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.rec li{display:grid;grid-template-columns:42px 1fr;gap:8px}.rec li span{color:var(--gold);font-weight:650}
+.say{display:flex;gap:12px;align-items:center;background:var(--p2);border-radius:10px;padding:10px 14px 10px 10px}
+.say img{width:54px;height:54px;border-radius:50%;object-fit:cover;object-position:50% 12%;flex:none;background:#233}
+.say b{display:block;font-size:13px;color:var(--mut);font-weight:600}
+.go{border:0;border-radius:8px;min-height:46px;background:var(--gold);color:var(--goldink);font-weight:700;font-size:15px;width:100%}
+.steps{text-align:center;color:var(--mut);font-size:13px;margin-top:-8px}
+/* 자산 흐름 */
+.fh{display:flex;justify-content:space-between;align-items:center;padding:20px 28px 0}.stage.phone .fh{padding:16px 16px 0}
+.fh h2{margin:0;font:700 24px/1.3 "Noto Serif KR",Batang,serif;letter-spacing:-.04em}.fh span{color:var(--mut);font-size:22px}
+.tabs{display:flex;gap:20px;padding:12px 28px 0;border-bottom:1px solid var(--ln)}.stage.phone .tabs{padding:10px 16px 0;gap:16px}
+.tabs button{border:0;background:none;color:var(--mut);padding:8px 0 10px;border-bottom:2px solid transparent;font-weight:600}
+.tabs button[aria-selected=true]{color:var(--gold);border-color:var(--gold)}
+.cause{display:grid;gap:11px}.cause div{display:grid;grid-template-columns:104px 1fr 84px;gap:10px;align-items:center}
+.stage.phone .cause div{grid-template-columns:88px 1fr 70px;gap:8px}
+.cause i{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--good);width:0;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.cause .m i{background:var(--org)}.cause strong{text-align:right;font-variant-numeric:tabular-nums}
+.sep{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px dashed var(--ln);border-radius:8px;padding:10px 14px;margin-top:12px}.sep small{display:block;color:var(--mut);font-size:13px}
+.co{display:flex;gap:14px;align-items:center;background:var(--p2);border-radius:10px;padding:10px}.co img{width:112px;height:66px;object-fit:cover;border-radius:7px;flex:none}
+.stage.phone .co img{width:84px;height:60px}
+.co small{display:block;color:var(--mut);font-size:13px}.co strong{font-size:18px}.co a{margin-left:auto;color:var(--gold);font-weight:600;white-space:nowrap;font-size:13px}
+.stage.phone .co{flex-wrap:wrap}.stage.phone .co>div{flex:1}.stage.phone .co a{width:100%;text-align:right}
+.line{border-top:1px solid var(--ln);padding-top:16px}
+.graph{width:100%;height:110px;display:block;overflow:visible}.ax{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.mix{display:flex;gap:2px;height:14px;margin:4px 0 8px}.mix i{border-radius:3px}.lg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--mut)}.lg b{color:var(--ink)}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.rows{display:grid}.rows>div,.rows>button{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border:0;border-bottom:1px solid var(--ln);background:none;color:var(--ink);text-align:left;width:100%}
+.rows strong{font-variant-numeric:tabular-nums;white-space:nowrap}.rows small{display:block;color:var(--mut);font-size:13px}
+.gr{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--mut)}.gr b{display:inline-grid;place-items:center;width:28px;height:28px;border:1.5px solid var(--gold);border-radius:50%;color:var(--gold);font:700 15px "Noto Serif KR",Batang,serif}
+[hidden]{display:none!important}
+</style>
+<div class="bar">
+ <span class="seg" data-k="view"><button data-v="annual">연간 결산</button><button data-v="flow">자산 흐름</button></span>
+ <span class="seg" data-k="co"><button data-v="1">회사 있을 때</button><button data-v="0">회사 없을 때</button></span>
+ <span class="seg" data-k="light"><button data-v="0">어두운 화면</button><button data-v="1">밝은 화면</button></span>
+ <span class="seg" data-k="phone"><button data-v="0">PC</button><button data-v="1">휴대폰</button></span>
+ <span class="seg" data-only="annual"><button id="again" type="button">처음부터 보기</button></span>
+ <span class="seg" data-k="inv" data-only="flow"><button data-v="0">보통 달</button><button data-v="1">회사에 3,000억 넣은 달</button></span>
+</div>
+<div class="stage"><div class="win" id="win"></div></div>
+<script>
+const S={view:'annual',co:1,light:0,phone:0,inv:0,tab:'sum'},W=document.getElementById('win'),stage=document.querySelector('.stage');
+const seal=t=>`<svg viewBox="0 0 120 120" aria-hidden="true"><defs><filter id="ink${t}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="3" seed="8" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".34" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -7 4.7" result="h"/><feComposite in="d" in2="h" operator="in"/></filter></defs><g filter="url(#ink${t})" fill="none" stroke="currentColor"><circle cx="60" cy="60" r="53" stroke-width="5"/><circle cx="60" cy="60" r="46" stroke-width="1.6"/><text x="60" y="84" fill="currentColor" font-family="Batang,'Noto Serif KR',serif" font-weight="700" font-size="68" text-anchor="middle">${t}</text></g></svg>`;
+const top_=(img,sub,h,g,l)=>`<div class="top" style="background-image:url('${img}')"><div><small>${sub}</small><h2>${h}</h2></div><div class="badge" aria-label="${g} 등급">${seal(g)}<span>${l}</span><img src="an-stamp.webp" alt=""></div></div>`;
+const say=(img,n,t)=>`<div class="say"><img src="${img}" alt=""><div><b>${n}</b>${t}</div></div>`;
+const kv=(a,b,c='')=>`<div class="kv"><small>${a}</small><strong>${b}</strong>${c}</div>`;
+const rec=(t,a)=>`<div class="rec"><h3>${t}</h3><ol>${a.map(([m,x])=>`<li><span>${m}</span><div>${x}</div></li>`).join('')}</ol></div>`;
+const mine=()=>`<section class="sheet" data-s="mine">${top_('an-bld.webp','8년차 연간 결산','내 재산','B','안정 운영')}<div class="in">
+<div class="big"><small>연말 순자산</small><strong data-from="18317" data-to="19102" data-f="jo">1조 9,102억원</strong><em class="pos" data-from="0" data-to="785" data-f="plus">+785억</em></div>
+<div class="why"><span><i>●</i>1년 동안 <b>4.3%</b> 늘었어요</span><span>8% 넘게 늘면 A</span></div>
+<div class="kvs">${kv('1년 동안 받은 월세','692억원')}${kv('주식으로 번 돈','3억원')}${kv('보유 건물','48채')}</div>
+${rec('올해의 기록',[['4월','서울 건물 8채를 모두 채웠어요'],['7월','대출을 100억 갚았어요'],['연간','효자 건물은 <b>여의도 대형 오피스복합</b> · 1년 월세 220억']])}
+${say('an-sec5.webp','김채린','“받은 월세의 3분의 1쯤이 여의도 건물 하나에서 나왔어요.”')}
+<button class="go" data-next>${S.co?'회사 결산 보기 →':'9년차 시작하기'}</button>${S.co?'<div class="steps">1 / 2</div>':''}</div></section>`;
+const corp=()=>`<section class="sheet" data-s="corp">${top_('an-hq.webp','8년차 연간 결산','플레이어 AI','A','우수 성장')}<div class="in">
+<div class="big"><small>연 매출</small><strong data-from="3120" data-to="3901" data-f="eok">3,901억원</strong><em class="pos" data-from="0" data-to="781" data-f="plus">+781억</em></div>
+<div class="why"><span><i>✓</i><b>매출 증가</b></span><span><i>✓</i><b>이용자 증가</b></span><span><i>✓</i><b>흑자</b></span><span class="off"><i>–</i>대상 수상·승급</span></div>
+<div class="kvs">${kv('영업이익','<span class="pos">+509억원</span>')}${kv('유료 이용자','3,290만명','<u class="pos">작년보다 +461만</u>')}${kv('기업가치','7조 4,058억원')}</div>
+${rec('올해의 기록',[['3월','도쿄에 첫 해외 지사를 열었어요'],['7월','유료 이용자 3,000만 명을 넘었어요'],['10월','새 AI 모델을 내놓았어요']])}
+${say('an-sec2.webp','설하은','“매출도 이용자도 작년보다 늘었어요. 내년엔 대상도 노려볼까요?”')}
+<button class="go" data-next>9년차 시작하기</button><div class="steps">2 / 2</div></div></section>`;
+const n=x=>Math.round(x).toLocaleString('ko-KR'),fmt={jo:v=>`${Math.floor(v/1e4)}조 ${n(v%1e4)}억원`,eok:v=>n(v)+'억원',plus:v=>`+${n(v)}억`};
+const cl=(v)=>Math.max(0,Math.min(1,v)),sp=(t,a,b)=>cl((t-a)/(b-a)),io=p=>p<.5?4*p**3:1-(2-2*p)**3/2,eo=p=>1-(1-p)**3,ei=p=>p**3,mx=(a,b,p)=>a+(b-a)*p,sh=(t,at,a,s,f)=>t<at?0:a*Math.exp(-(t-at)*f)*Math.sin((t-at)*s);
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let run=0;
+function stamp(sheet){const id=++run,st=sheet.querySelector('.badge img'),se=sheet.querySelector('.badge svg'),lb=sheet.querySelector('.badge span'),ns=[...sheet.querySelectorAll('[data-to]')];
+ const at=(t)=>{const p=io(sp(t,.25,1.3));ns.forEach(e=>e.textContent=fmt[e.dataset.f](mx(+e.dataset.from,+e.dataset.to,p)));
+  const H=1.9,come=eo(sp(t,1.3,1.62)),slam=ei(sp(t,1.7,H)),lift=ei(sp(t,H+.16,H+.5)),h=mx(mx(1,.42,come),0,slam)+lift,pr=sh(t,H,.05,40,14);
+  st.style.opacity=t<1.3?0:Math.min(come*3,1)*(1-sp(t,H+.34,H+.5));st.style.transform=`translate(${h*70}px,${h*-110}px) rotate(${h*13}deg) scale(${1+h*.35+pr},${1+h*.35-pr})`;
+  st.style.filter=`drop-shadow(${h*-26}px ${4+h*60}px ${3+h*22}px rgb(0 0 0/${.6-h*.35}))`;se.style.opacity=t>=H?1:0;lb.style.opacity=eo(sp(t,H+.2,H+.5));sheet.style.transform=`translateY(${sh(t,H,5,58,12)}px)`};
+ if(calm){at(9);return}let s=null;const skip=()=>{if(s!==null)s=Math.min(s,performance.now()-1900)};sheet.addEventListener('click',skip,{once:true});
+ at(0);const f=now=>{if(id!==run)return;s??=now;const t=(now-s)/1000;at(t);t<2.7?requestAnimationFrame(f):at(9)};requestAnimationFrame(f)}
+function annual(){W.innerHTML=mine();const a=W.firstElementChild;stamp(a);a.querySelector('[data-next]').onclick=e=>{e.stopPropagation();if(!S.co)return annual();turn(a)}}
+function turn(a){run++;const h=a.offsetHeight;W.insertAdjacentHTML('beforeend',corp());const b=W.lastElementChild;b.querySelector('[data-next]').onclick=e=>{e.stopPropagation();annual()};
+ b.querySelector('.badge svg').style.opacity=0;b.querySelector('.badge span').style.opacity=0;
+ if(calm){a.remove();return stamp(b)}
+ a.style.cssText='position:absolute;inset:0 0 auto 0;z-index:3;height:'+h+'px';let s=null;const f=now=>{s??=now;const p=io(cl((now-s)/620));a.style.transform=`translate(${-112*p}%,${-18*Math.sin(p*3.14)}px) rotate(${-7*p}deg)`;a.style.opacity=1-sp(p,.75,1);b.style.transform=`scale(${.965+.035*p})`;p<1?requestAnimationFrame(f):(a.remove(),stamp(b))};requestAnimationFrame(f)}
+const lab=['10월','11월','12월','1월','2월','3월','4월','5월','6월','7월','8월','9월'];
+function graph(){const v=[18900,18965,19030,19102,19170,19235,19300,19372,19436,19500,19558,S.inv?16640:19640],lo=Math.min(...v),hi=Math.max(...v),X=i=>8+i*584/11,Y=x=>96-(x-lo)/(hi-lo)*82,p=v.map((x,i)=>`${X(i)},${Y(x)}`).join(' ');
+ return `<svg class="graph" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="최근 1년 순자산"><polygon points="8,108 ${p} 592,108" fill="var(--gold)" opacity=".13"/><polyline points="${p}" fill="none" stroke="var(--gold)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="ax"><span>8년 10월</span><span>${S.inv?'회사에 3,000억 · ':''}9년 9월</span></div>`}
+const cause=(a,b,c,m)=>`<div class="${m?'m':''}"><span>${a}</span><i data-w="${c}"></i><strong class="${m?'neg':'pos'}">${b}</strong></div>`;
+const mix=()=>{const cash=S.inv?9480:12480,t=[['현금',cash,'#d9a647'],['부동산',7184,'#2fa37a'],['주식·예수금',12,'#5b93ea']],all=t.reduce((s,x)=>s+x[1],0);return `<div class="mix">${t.map(x=>`<i style="flex:${Math.max(x[1],all*.006)};background:${x[2]}"></i>`).join('')}</div><div class="lg">${t.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]} <b>${x[1]>=1e4?fmt.jo(x[1]):fmt.eok(x[1])}</b></span>`).join('')}<span>빚·보증금 <b>36억원</b></span></div>`};
+const tabs={sum:()=>`<div class="big"><small>내 순자산</small><strong>${S.inv?'1조 6,640억원':'1조 9,640억원'}</strong></div>
+<div class="line"><h3>지난 한 달 <span class="pos">+82억</span> <small style="color:var(--mut);font-weight:400;font-size:13px">8월 1일 → 9월 1일</small></h3><div class="cause">${cause('월세 수입','+59억',100)}${cause('건물값 상승','+31억',52)}${cause('급여·수리비','−8억',14,1)}</div>
+${S.inv&&S.co?'<div class="sep"><div>회사에 넣은 돈<small>손해가 아니라 회사로 옮긴 돈이에요. 위 +82억에는 넣지 않았어요</small></div><strong>3,000억</strong></div>':''}</div>
+${S.co?`<div class="co"><img src="an-hq.webp" alt=""><div><small>내 회사 지분 67.5% · 순자산과 별도</small><strong>약 5조원</strong></div><a>기업 재무 보기 →</a></div>`:''}
+<div class="line"><h3>최근 1년</h3>${graph()}</div><div class="line"><h3>어디에 있나</h3>${mix()}</div>`,
+now:()=>`<div class="big"><small>9월 1일 ~ 21일</small><strong class="pos">+51.7억원</strong></div><div class="line"><h3>부동산</h3><div class="rows"><div>월세 수입<strong class="pos">+59.6억</strong></div><div>급여·관리비<strong class="neg">−7.2억</strong></div><div>수리비<strong class="neg">−0.6억</strong></div><div>대출이자<strong class="neg">−0.1억</strong></div></div></div>${S.inv&&S.co?'<div class="sep"><div>회사에 넣은 돈<small>위 합계에 넣지 않았어요</small></div><strong>3,000억</strong></div>':''}<div class="line"><h3>다음 달 예상</h3><div class="rows"><div>10월 1일 월세<strong class="pos">약 +59억</strong></div></div></div>`,
+past:()=>`<div class="rows">${[['8년차','1조 9,102억','+785억','B','A'],['7년차','1조 8,317억','+640억','B'],['6년차','1조 7,677억','+1,430억','A']].map((r,i)=>`<button ${i?'':'data-open'}><span>${r[0]}<small>${r[1]} · ${r[2]}</small></span><span class="gr">${r[4]&&S.co?`재산 <b>${r[3]}</b> 회사 <b>${r[4]}</b>`:`${i?'결산':'재산'} <b>${r[3]}</b>`}</span></button>`).join('')}</div><small style="color:var(--mut);font-size:13px">8년차를 누르면 그해 결산이 다시 열려요. 7년차까지는 예전 등급 그대로예요.</small>`};
+function flow(){run++;W.innerHTML=`<section class="sheet"><div class="fh"><h2>자산 흐름</h2><span aria-hidden="true">×</span></div><div class="tabs" role="tablist">${[['sum','요약'],['now','이번 달 내역'],['past','지난 결산']].map(([k,t])=>`<button role="tab" aria-selected="${S.tab===k}" data-t="${k}">${t}</button>`).join('')}</div><div class="in">${tabs[S.tab]()}</div></section>`;
+ W.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;flow()});const o=W.querySelector('[data-open]');if(o)o.onclick=()=>{S.view='annual';draw()};
+ requestAnimationFrame(()=>requestAnimationFrame(()=>W.querySelectorAll('[data-w]').forEach(e=>e.style.width=e.dataset.w+'%')))}
+function draw(){stage.classList.toggle('light',!!S.light);stage.classList.toggle('phone',!!S.phone);document.querySelectorAll('[data-k] button').forEach(b=>b.setAttribute('aria-pressed',String(S[b.parentNode.dataset.k])===b.dataset.v));document.querySelectorAll('[data-only]').forEach(e=>e.hidden=e.dataset.only!==S.view||(e.dataset.k==='inv'&&!S.co));S.view==='annual'?annual():flow()}
+document.querySelectorAll('[data-k] button').forEach(b=>b.onclick=()=>{const k=b.parentNode.dataset.k;S[k]=k==='view'?b.dataset.v:+b.dataset.v;if(k==='co'&&!S.co)S.inv=0;draw()});document.getElementById('again').onclick=()=>draw();draw();
+</script></html>

@@ -243,29 +243,42 @@ export function renderCrowdOnCanvas(ctx, people, {
 }
 
 function stageRank(stage) {
-    if (stage === "ARTICLE") return 3;
-    if (stage === "ACTIVE" || stage === "ASKING_SECOND") return 2;
+    if (stage === "ARTICLE") return 4;
+    if (stage === "ACTIVE") return 3;
+    if (stage === "ASKING_SECOND") return 2;
     if (stage === "ASKING_FIRST") return 1;
     return 0;
 }
 
 /**
- * 같은 인터뷰(id)에서 늦게 도착한 응답이 현재 화면보다 앞 단계이거나
- * 같은 단계에서 남은 일수(remainingDays)가 더 크면 오래된 응답으로 판정한다.
+ * 같은 인터뷰(id)에서 늦게 도착한 응답을 현재 화면 상태와 대조한다.
+ * - 앞 단계(질문·진행 중 < 기사)이거나 같은 단계에서 remainingDays가 더 크면 stale로 거른다.
+ * - 현재 질문을 해결하며 다음 단계(예: ASKING_SECOND -> ACTIVE)로 진행하는 응답은 수용하되,
+ *   그사이 소프트 틱으로 줄어든 remainingDays가 되돌아가지 않도록 더 작은 날짜로 맞춘다.
  */
-export function isStaleActionResponse(currentState, nextView) {
-    if (!currentState || !nextView) return false;
-    if (currentState.id !== nextView.id) return false;
+export function resolveActionView(currentState, nextView) {
+    if (!currentState || !nextView || currentState.id !== nextView.id) {
+        return { stale: false, view: nextView };
+    }
     const curRank = stageRank(currentState.stage);
     const nextRank = stageRank(nextView.stage);
-    if (nextRank < curRank) return true;
-    if (nextRank === curRank
-            && Number.isFinite(Number(currentState.remainingDays))
-            && Number.isFinite(Number(nextView.remainingDays))
-            && Number(nextView.remainingDays) > Number(currentState.remainingDays)) {
-        return true;
+    if (nextRank < curRank) {
+        return { stale: true, view: currentState };
     }
-    return false;
+    const curDays = Number(currentState.remainingDays);
+    const nextDays = Number(nextView.remainingDays);
+    const bothFinite = Number.isFinite(curDays) && Number.isFinite(nextDays);
+    if (nextRank === curRank && bothFinite && nextDays > curDays) {
+        return { stale: true, view: currentState };
+    }
+    if (nextRank > curRank && bothFinite && nextDays > curDays) {
+        return { stale: false, view: { ...nextView, remainingDays: curDays } };
+    }
+    return { stale: false, view: nextView };
+}
+
+export function isStaleActionResponse(currentState, nextView) {
+    return resolveActionView(currentState, nextView).stale;
 }
 
 export { createCrowdPeople };
@@ -385,10 +398,15 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
             chip.dataset.interviewNewsChip = "";
             strip.prepend(chip);
         }
+        const dueText = state.stage === "ARTICLE"
+            ? "결과 발표"
+            : (Number.isFinite(Number(state.remainingDays))
+                ? `신사업 결과까지 D-${Math.max(0, Number(state.remainingDays))}`
+                : (state.newsDueText || ""));
         chip.innerHTML = `
             <span class="stock-news-certainty-pill">${escapeHtml(state.newsBadge)}</span>
             <strong>${escapeHtml(state.newsText)}</strong>
-            <em data-interview-news-due>${escapeHtml(state.newsDueText)}</em>
+            <em data-interview-news-due>${escapeHtml(dueText)}</em>
         `;
     }
 
@@ -416,18 +434,24 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         const currentStockKey = document.querySelector("[data-stock-detail]")?.dataset.stockDetail || "";
         const hasView = Object.prototype.hasOwnProperty.call(data, "view");
         const nextViewCandidate = hasView ? (data.view ?? null) : null;
-        const olderForSameInterview = hasView && isStaleActionResponse(state, nextViewCandidate);
-        const stale = olderForSameInterview
+        const resolved = hasView ? resolveActionView(state, nextViewCandidate) : { stale: false, view: state };
+        const stale = resolved.stale
             || (!data.ok && reqVersion !== undefined && reqVersion !== stateVersion)
             || (reqStockKey && currentStockKey && reqStockKey !== currentStockKey);
         if (!stale) {
-            if (data.listTags) syncListTags(data.listTags);
+            if (data.listTags) {
+                const tags = { ...data.listTags };
+                if (resolved.view && resolved.view.stockKey && Number.isFinite(Number(resolved.view.remainingDays)) && tags[resolved.view.stockKey]) {
+                    tags[resolved.view.stockKey] = `인터뷰 D-${Math.max(0, Number(resolved.view.remainingDays))}`;
+                }
+                syncListTags(tags);
+            }
             const viewMatchesStock = !hasView
-                || (data.view == null
+                || (resolved.view == null
                     ? (Boolean(data.ok) || !state || !reqStockKey || state.stockKey === reqStockKey)
-                    : (!currentStockKey || !data.view.stockKey || data.view.stockKey === currentStockKey));
+                    : (!currentStockKey || !resolved.view.stockKey || resolved.view.stockKey === currentStockKey));
             if (hasView && viewMatchesStock) {
-                const nextView = data.view ?? null;
+                const nextView = resolved.view ?? null;
                 window.dispatchEvent(new CustomEvent("stock:interview-updated", { detail: nextView }));
                 document.body.dataset.interviewRevision = String(Number(document.body.dataset.interviewRevision || 0) + 1);
                 onStateChange?.(nextView);

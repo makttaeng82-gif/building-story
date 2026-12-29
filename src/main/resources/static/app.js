@@ -4521,8 +4521,10 @@ function updateMarketCountdown(countdown, elapsedDays) {
 
 async function applySoftTick(result) {
     // 날짜와 시세를 갱신해도 주문 폼은 교체하지 않는다.
+    let deltaDays = 0;
     if (result.elapsedDays != null) {
-        advanceNewsAge(result.elapsedDays - Number(document.body.dataset.elapsedDays));
+        deltaDays = Math.max(0, result.elapsedDays - Number(document.body.dataset.elapsedDays));
+        advanceNewsAge(deltaDays);
         document.body.dataset.elapsedDays = String(result.elapsedDays);
         document.querySelectorAll("[data-due-day]").forEach((due) => {
             due.textContent = `D-${Math.max(0, Number(due.dataset.dueDay) - result.elapsedDays)}`;
@@ -4589,15 +4591,17 @@ async function applySoftTick(result) {
         document.querySelectorAll("[data-stock-refill-note]").forEach((node) => {
             node.textContent = refillText;
         });
-        document.querySelectorAll("[data-interview-news-due], [data-interview-list-tag]").forEach((node) => {
-            const text = node.textContent || "";
-            const match = /^(.*D-)(\d+)$/.exec(text);
-            if (match) {
-                const nextDays = Math.max(0, Number(match[2]) - 1);
-                node.textContent = `${match[1]}${nextDays}`;
-            }
-        });
-        window.dispatchEvent(new CustomEvent("stock:interview-day-tick", { detail: { deltaDays: 1 } }));
+        if (deltaDays > 0) {
+            document.querySelectorAll("[data-interview-news-due], [data-interview-list-tag]").forEach((node) => {
+                const text = node.textContent || "";
+                const match = /^(.*D-)(\d+)$/.exec(text);
+                if (match) {
+                    const nextDays = Math.max(0, Number(match[2]) - deltaDays);
+                    node.textContent = `${match[1]}${nextDays}`;
+                }
+            });
+            window.dispatchEvent(new CustomEvent("stock:interview-day-tick", { detail: { deltaDays } }));
+        }
         document.querySelectorAll("[data-stock-order-context]").forEach((ctx) => {
             ctx.dataset.daysUntilUpdate = String(status.daysUntilNextUpdate);
         });

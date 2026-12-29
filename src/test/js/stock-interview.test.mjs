@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCrowdPeople, isStaleActionResponse, renderCrowdOnCanvas } from "../../main/resources/static/stock-interview.js";
+import { createCrowdPeople, isStaleActionResponse, renderCrowdOnCanvas, resolveActionView } from "../../main/resources/static/stock-interview.js";
 
 function mockCanvasContext() {
     let ops = 0;
@@ -96,4 +96,21 @@ test("isStaleActionResponse는 같은 인터뷰의 앞 단계나 더 큰 remaini
         { id: 10, stage: "ARTICLE", remainingDays: 0 },
         null
     ), false);
+
+    // 두 번째 질문 D-24 답변 중 소프트 틱으로 D-23이 된 뒤 ACTIVE D-24가 도착하면 수용하되 D-23을 유지한다
+    const resolvedSecond = resolveActionView(
+        { id: 10, stage: "ASKING_SECOND", remainingDays: 23 },
+        { id: 10, stage: "ACTIVE", remainingDays: 24 }
+    );
+    assert.equal(resolvedSecond.stale, false);
+    assert.equal(resolvedSecond.view.stage, "ACTIVE");
+    assert.equal(resolvedSecond.view.remainingDays, 23);
+
+    // 첫 질문 D-24 답변 중 소프트 틱으로 D-23이 된 뒤 ACTIVE D-24가 도착해도 D-23이 되돌아가지 않는다
+    const resolvedFirst = resolveActionView(
+        { id: 10, stage: "ASKING_FIRST", remainingDays: 23 },
+        { id: 10, stage: "ACTIVE", remainingDays: 24 }
+    );
+    assert.equal(resolvedFirst.stale, false);
+    assert.equal(resolvedFirst.view.remainingDays, 23);
 });

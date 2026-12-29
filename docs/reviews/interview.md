@@ -69,4 +69,7 @@
   - **고치지 않은 항목(클로드 판단 기록)**:
     - 주당 가격 원 단위 절사로 생기는 왕복 이익(코덱스 P1): 수수료 0.3% 기준으로 주가 약 170원 미만에서만 성립하나 실제 세이브(최대 4,169일) 최저 주가가 10,292원이고 기존 전 종목 거래 계산 변경 위험이 커 유지.
     - 평균단가 1원 미만 차이·극단값 넘침 유지, 배당은 기사 손익에서 제외(`BIG_INVESTOR_INTERVIEW_SPEC.md` 명시).
-- 4차 독립 검수(코덱스 지적 4건 수정분): 코덱스 1에게 요청 예정.
+- 4차 독립 검수(`dfd36dea..7b547615`): 코덱스 1 완료 (P0/P1 없음, P2 1건·P3 2건 → 후속 커밋에 전부 반영)
+  - P2(두 번째 질문 D-24 답변 중 소프트 틱 D-23 시 `ACTIVE` D-24 응답 폐기 및 첫 질문 날짜 되돌림): `stock-interview.js`에 `resolveActionView` 도입(`ASKING_FIRST < ASKING_SECOND < ACTIVE < ARTICLE`), 질문 해결 응답은 수용하되 `remainingDays`와 `listTags`를 현재 화면의 더 작은 일수로 유지.
+  - P3-1(`syncNewsStrip` 옛 `newsDueText` 복원): `state.remainingDays` 기준으로 `신사업 결과까지 D-N`을 직접 계산하도록 수정.
+  - P3-2(분리 창 다일 병합 소프트 틱 `deltaDays=1` 고정): `app.js` `applySoftTick`에서 실제 경과 일수 차이(`result.elapsedDays - prevElapsedDays`)를 계산해 `D-N`과 `stock:interview-day-tick`에 전달.

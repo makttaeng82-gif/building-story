@@ -78,3 +78,4 @@
   2. `stock-interview.js`: `bubblePositionForCrowd`로 화면에 보이는 사람 머리 위에 말풍선 배치 및 차트 영역 클램핑(1~3명일 때 빈 자리 떠 있음 방지), 0명으로 줄어든 갱신 시 기존 `.stock-interview-bub` 즉시 제거.
   3. 테스트: `BigInvestorInterviewTests`(0/1/11/12/23명 경계 + 발표 직전 0명/유인원 결과 말풍선), `stock-interview.test.mjs`(`bubblePositionForCrowd` 0/1/3/28명 경계), 0/1/많음 실제 화면(1320·390·분리 창, 다크/라이트) 및 1명→0명 즉시 제거 확인.
 - 5차 독립 검수(`9f7467fd..16538648`): 딥식이 완료 (P0/P1/P2 없음, P3 5건 — 문서 수치·0명 문구 현행화 반영, 나머지 경계 메모 확인).
+- 병합 상태: 사용자 확인 후 `makttaeng82-gif/gameproject`에 `172e25b2` fast-forward 병합 완료.

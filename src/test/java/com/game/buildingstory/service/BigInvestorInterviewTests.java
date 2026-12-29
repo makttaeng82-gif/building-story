@@ -203,7 +203,7 @@ class BigInvestorInterviewTests {
     }
 
     @Test
-    void expandedSellImpactMatchesBaseBelowLimitAndCapsAtMinus8PercentAndIsSplitInvariant() {
+    void expandedSellImpactMatchesBaseBelowLimitAndUsesMinus5PercentBeyondLimitAndIsSplitInvariant() {
         long baseCap = 100_000L;
         long expandedSellCap = 300_000L;
 
@@ -212,7 +212,7 @@ class BigInvestorInterviewTests {
         StockLiquidityPolicy.PriceImpact expanded = liquidityPolicy.priceImpact(baseCap, expandedSellCap, 0L, -80_000L);
         assertThat(expanded).isEqualTo(legacy);
 
-        // 2. 평소 한도를 넘은 구간은 -500bp(-5%)로 체결, 최종 충격은 -800bp(-8%)에서 멈춤
+        // 2. 평소 한도를 넘은 매도 구간은 -500bp(-5%)로 체결, 최종 충격은 -800bp(-8%)에서 멈춤
         StockLiquidityPolicy.PriceImpact beyondOnly = liquidityPolicy.priceImpact(baseCap, expandedSellCap, -baseCap, -150_000L);
         assertThat(beyondOnly.averageBasisPoints()).isEqualTo(-500);
         assertThat(beyondOnly.finalBasisPoints()).isEqualTo(-800);
@@ -225,6 +225,12 @@ class BigInvestorInterviewTests {
         assertThat(oneShot.averageBasisPoints()).isCloseTo((int) Math.round(weightedSplitAvg), within(1));
         assertThat(oneShot.finalBasisPoints()).isEqualTo(-800);
         assertThat(secondPart.finalBasisPoints()).isEqualTo(-800);
+
+        // 4. 확장 매도 뒤 같은 종목을 되살 때 매수 체결가는 기존 -800bp 적분을 그대로 유지한다
+        StockLiquidityPolicy.PriceImpact buyBackAfterExpandedSell =
+                liquidityPolicy.priceImpact(baseCap, expandedSellCap, -200_000L, 50_000L);
+        assertThat(buyBackAfterExpandedSell.averageBasisPoints()).isEqualTo(-800);
+        assertThat(buyBackAfterExpandedSell.finalBasisPoints()).isEqualTo(-800);
     }
 
     @Test

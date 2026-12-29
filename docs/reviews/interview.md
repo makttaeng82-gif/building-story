@@ -2,7 +2,7 @@
 
 - 브랜치: `gemini/interview` (기준 `bc29e0e9`)
 - 기획·지시서: `docs/content-design/BIG_INVESTOR_INTERVIEW_SPEC.md`, `docs/content-design/STOCK_PUMP_PLAN.md`
-- 목적: 상장기업의 신사업·증설(`EXPAND`) 발표 45~60일 전 주요 주주(1% 이상)에게 기자 인터뷰를 제공하고, 열기(p)와 군중 수(c)에 따라 매도 한도(1~3배, 초과 물량 -8% 체결)와 결과 신문 기사를 제공하는 기능 구현.
+- 목적: 상장기업의 신사업·증설(`EXPAND`) 발표 45~60일 전 주요 주주(1% 이상)에게 기자 인터뷰를 제공하고, 열기(p)와 군중 수(c)에 따라 매도 한도(1~3배, 초과 물량 -5% 체결)와 결과 신문 기사를 제공하는 기능 구현.
 
 ## 변경 범위
 
@@ -13,7 +13,7 @@
 2. **열기 수학 모델·서비스·주가/유동성 연동 (`BigInvestorInterviewModel`, `BigInvestorInterviewService`, `StockService`, `StockLiquidityPolicy`, `StockLiquidityService`, `StockDividendService`, `StockOrderLimitGuide`)**
    - `BigInvestorInterviewModel`: 첫 갱신(20% 허탕 / 80% 상승), 이후 갱신(25% 하락 / 75% 상승, 평균 변화 0), 두 번째 질문(`dueDay-35..dueDay-20` 사전 예약, `[그렇습니다]` 절반 ±0.5s 평균 0 / `[기대가 앞섰네요]` -0.4s), 결과 날(성공 `+0.25·max(p,0)`, 실패 `min(p,0)`), `c = clamp((p+0.02)/0.20, 0, 1)`, 매도 한도 배수 `1 + 2c`.
    - `StockService`: `StockPriceModel` 15% 제한 뒤 `exp(deltaP)`를 별도 반영하고 고가·저가·변동 원인을 맞춤(`chartFactorText`의 기존 `noise` 이중 합산 오류도 수정해 원인 합계 = 실제 실현 변동 일치). 인터뷰 난수를 별도 분리해 비인터뷰·`답하지 않기`는 기존 가격·거래량과 완전히 동일.
-   - `StockLiquidityPolicy` / `StockLiquidityService` / `StockDividendService`: 매도 한도만 확장(매수 불변), 평소 한도 초과 매도는 `-8%(-800bp)` 체결·분할 매도 평균가 불변, 배당일 `rebase`는 기준가만 배당만큼 낮추고 누적 주문량 유지(전 종목), `updateCapacity` 축소 시 평범한 종목의 `sellCapacity`가 남지 않도록 보정.
+   - `StockLiquidityPolicy` / `StockLiquidityService` / `StockDividendService`: 매도 한도만 확장(매수 불변), 평소 한도 초과 매도는 `-5%(-500bp)` 체결(최종 충격 `-8%`, 분할 매도 평균가 불변, 매수 가격 계산 불변), 배당일 `rebase`는 기준가만 배당만큼 낮추고 누적 주문량 유지(전 종목), `updateCapacity` 축소 시 평범한 종목의 `sellCapacity`가 남지 않도록 보정.
    - `StockOrderLimitGuide`: 확장 매도 안내 문구(`지금 사람이 많아 이번에 N주까지 팔 수 있습니다 / 평소 M주의 X배 · M주를 넘는 몫은 싸게 팔립니다`).
 3. **화면·컨트롤러·휴대폰 (`BigInvestorInterviewView`, `GameController`, `MainPageModelAssembler`, `CompanyPhoneService`, `stock-interview.js/css`, `stock-chart.js`, `stock-price-refresh.js`, `stock-chart-window.js`, 템플릿)**
    - 화면 DTO(`BigInvestorInterviewView`)에 성공 여부(완료 전)·열기·비율·믿음 수치·`secondQuestionDay`를 절대 포함하지 않음. 사람 수는 정수 `crowdCount`(0~34)와 현재형 문구(`지금 모인 사람 적음 / 보통 / 많음`)만 전달.
@@ -55,4 +55,9 @@
   2. 초과 매도 -8% → -5%(`StockLiquidityPolicy.EXCESS_SELL_IMPACT_BASIS_POINTS = 500`, 최종 충격 -800bp·매수·평소 매도·분할 매도 평균가 불변, `StockOrderLimitGuide` 안내 문구 반영).
   3. 믿음 규칙 및 안내: `WATCH` +0.10(1.0 상한), 확신 성공 +0.15 / 기대가 앞섰네요 성공 +0.10, 5단계 점(`trustLevel` 1~5, 낮음/보통/높음)과 2줄 답 버튼 안내, 기사 끝 믿음 변화(이전/이후 단계 저장, 휴대폰 기사 동일 반영).
   4. 화면·도움말: 질문 중 차트 하단 확장 및 좁은 화면(760/390px)·짧은 차트 시 차트 아래 배치, 390px 기사 스크롤 없음 확인, `help-modal.js` 주식 시장에 "큰손 인터뷰" 주제 추가, `BIG_INVESTOR_INTERVIEW_SPEC.md` 갱신.
-- 3차 독립 검수(추가 작업분): 딥식이에게 요청 예정.
+- 3차 독립 검수(`2a3d1632..a9ae11cb`): 딥식이 완료 (P0/P1 없음, P2 2건·P3 5건 → 후속 커밋에 반영)
+  - P2-1(좁은 화면·닫기 시 군중 zone 높이 0 찌그러짐 및 스냅): `stock-interview.js`에서 `lastZoneHeight`로 닫기 퇴장 페이드 유지, `ASKING_SECOND` 아래 배치 시 군중 zone 유지, `currentPx < 20`일 때 군중 드로잉 스킵.
+  - P2-2(확장 매도 뒤 매수 체결가 변경): `StockLiquidityPolicy.priceImpact`가 `signedQuantity < 0`일 때만 초과 구간 `-500bp`를 쓰고 매수(`signedQuantity > 0`)는 기존 `-800bp` 적분을 유지하도록 분리하고 단위 테스트 추가.
+  - P3-3(문서 -8% 잔여 및 테스트명): `interview.md`, `BIG_INVESTOR_INTERVIEW_SPEC.md`, 테스트 메서드명을 `-5%` 기준으로 통일.
+  - P3-5(성공 응답 중 5일 틱 경합): `stock-interview.js` `applyActionResponse`에서 `data.ok === true`인 동일 종목 응답은 틱으로 인한 `stateVersion` 증가에도 폐기하지 않도록 보완.
+  - P3-1(`trustCanRecover`)·P3-2(미출시 구규칙 세이브 폴백): 원시 믿음 숫자 없이 `1.0 미만 여부`만 표현하기 위한 최소 불리언이며(`지켜보겠습니다` 버튼 문구 규칙 필수), 미출시 브랜치라 구규칙 완료 세이브는 없음.

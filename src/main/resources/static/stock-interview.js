@@ -184,6 +184,7 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
     let stateVersion = 0;
     let visible = true;
     let zone = state ? 1 : 0;
+    let lastZoneHeight = 158;
     let lastTime = 0;
     let lastBubbleKey = "";
     let rafId = 0;
@@ -242,7 +243,11 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
     function targetZoneHeight(shell) {
         if (!shell || !state) return 0;
         if (isAskingState()) {
-            if (placeAskBelow(shell)) return 0;
+            if (placeAskBelow(shell)) {
+                return state.stage === "ASKING_SECOND"
+                        ? (shell.clientWidth < 520 ? 128 : 158)
+                        : 0;
+            }
             const stage = shell.querySelector("[data-interview-stage]");
             const ask = stage?.querySelector("[data-interview-ask]");
             const svg = shell.querySelector("svg.stock-candle-chart");
@@ -316,7 +321,7 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
     function applyActionResponse(data, reqVersion, reqStockKey) {
         if (!data || typeof data !== "object") return;
         const currentStockKey = document.querySelector("[data-stock-detail]")?.dataset.stockDetail || "";
-        const stale = (reqVersion !== undefined && reqVersion !== stateVersion)
+        const stale = (!data.ok && reqVersion !== undefined && reqVersion !== stateVersion)
             || (reqStockKey && currentStockKey && reqStockKey !== currentStockKey);
         if (!stale) {
             if (data.listTags) syncListTags(data.listTags);
@@ -563,13 +568,14 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         const dt = lastTime ? Math.min(0.05, Math.max(0.001, t - lastTime)) : 0.016;
         lastTime = t;
 
-        const wantZone = state ? 1 : 0;
-        const prevZone = zone;
+        const targetH = targetZoneHeight(shell);
+        if (targetH > 0) lastZoneHeight = targetH;
+        const wantZone = state && targetH > 0 ? 1 : 0;
         zone = REDUCED_MOTION() ? wantZone : zone + (wantZone - zone) * (1 - Math.pow(0.015, dt));
         if (Math.abs(zone - wantZone) < 0.002) zone = wantZone;
 
-        const zoneHeight = targetZoneHeight(shell);
-        const currentPx = Math.round(zone * zoneHeight);
+        const effectiveZoneHeight = targetH > 0 ? targetH : lastZoneHeight;
+        const currentPx = Math.round(zone * effectiveZoneHeight);
         if (String(currentPx) !== shell.dataset.interviewZonePx) {
             shell.dataset.interviewZonePx = String(currentPx);
             shell.dispatchEvent(new CustomEvent("stock:chart-relayout"));
@@ -598,12 +604,12 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, W, H);
 
-        if (zone < 0.02) return;
+        if (zone < 0.02 || currentPx < 20) return;
         const light = document.documentElement.dataset.stockTheme === "light";
         const plotLeft = 16;
         const plotRight = W - (W < 500 ? 98 : 118);
         const axisBottom = H - 56;
-        const zH = zoneHeight * zone;
+        const zH = currentPx;
         const z0 = axisBottom - zH;
         const crowdCount = state ? Math.max(0, Math.min(people.length, Number(state.crowdCount) || 0)) : 0;
         const hot = crowdCount / people.length;

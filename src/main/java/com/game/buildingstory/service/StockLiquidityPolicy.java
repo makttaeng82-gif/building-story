@@ -41,7 +41,11 @@ public class StockLiquidityPolicy {
         if (buyCapacity <= 0 || signedQuantity == 0 || afterNetBuy > buyCapacity || afterNetBuy < -effectiveSellCapacity) {
             throw new IllegalArgumentException("가격 충격을 계산할 수 없는 주문입니다.");
         }
-        double average = (impactIntegral(afterNetBuy, buyCapacity) - impactIntegral(beforeNetBuy, buyCapacity))
+        int excessBasisPoints = signedQuantity < 0
+                ? EXCESS_SELL_IMPACT_BASIS_POINTS
+                : MAX_MARGINAL_IMPACT_BASIS_POINTS;
+        double average = (impactIntegral(afterNetBuy, buyCapacity, excessBasisPoints)
+                - impactIntegral(beforeNetBuy, buyCapacity, excessBasisPoints))
                 / signedQuantity;
         double finalImpact = marginalImpact(afterNetBuy, buyCapacity);
         return new PriceImpact(
@@ -58,10 +62,10 @@ public class StockLiquidityPolicy {
         return Math.copySign(MAX_MARGINAL_IMPACT_BASIS_POINTS * ratio * ratio, ratio);
     }
 
-    private double impactIntegral(long netBuy, long capacity) {
+    private double impactIntegral(long netBuy, long capacity, int excessBasisPoints) {
         if (netBuy < -capacity) {
             double boundary = MAX_MARGINAL_IMPACT_BASIS_POINTS * (double) capacity / 3.0;
-            return boundary + EXCESS_SELL_IMPACT_BASIS_POINTS * (double) (-capacity - netBuy);
+            return boundary + excessBasisPoints * (double) (-capacity - netBuy);
         }
         double absolute = Math.abs((double) netBuy);
         return MAX_MARGINAL_IMPACT_BASIS_POINTS * absolute * absolute * absolute

@@ -281,6 +281,31 @@ export function isStaleActionResponse(currentState, nextView) {
     return resolveActionView(currentState, nextView).stale;
 }
 
+export function bubblePositionForCrowd(people, { crowdCount, remainingDays = 0, W, H, zoneHeight, bubbleWidth = 120 }) {
+    const count = Math.max(0, Math.min(people.length, Number(crowdCount) || 0));
+    if (count <= 0 || !W || !H || zoneHeight <= 0) return null;
+    const plotLeft = 16;
+    const plotRight = W - (W < 500 ? 98 : 118);
+    const plotW = Math.max(40, plotRight - plotLeft);
+    const axisBottom = H - 56;
+    const z0 = axisBottom - zoneHeight;
+    const visible = people.filter((p) => p.rank < count).sort((a, b) => a.rank - b.rank);
+    if (visible.length === 0) return null;
+    const pickIdx = visible.length <= 3 ? 0 : Math.abs(Number(remainingDays) || 0) % Math.min(visible.length, 6);
+    const speaker = visible[pickIdx];
+    const s = speaker.s * (plotW < 420 ? 18 : 23);
+    const personX = plotLeft + speaker.fx * plotW;
+    const personY = z0 + (speaker.y - 0.28) * zoneHeight;
+    const headTopY = personY - s * 1.25;
+    const halfW = Math.min(plotW / 2 - 4, Math.max(24, (Number(bubbleWidth) || 120) / 2));
+    const minX = plotLeft + halfW + 4;
+    const maxX = Math.max(minX, plotRight - halfW - 4);
+    const left = Math.round(Math.max(minX, Math.min(maxX, personX)));
+    const rawBottom = H - headTopY + 8;
+    const bottom = Math.round(Math.max(76, Math.min(H - 36, rawBottom)));
+    return { left, bottom };
+}
+
 export { createCrowdPeople };
 
 export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
@@ -640,8 +665,11 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         });
     }
 
-    function showReactionBubble(stage) {
-        if (isChartOnlyWindow || !state || !state.reactionBubble || state.stage === "ASKING_FIRST" || state.stage === "ASKING_SECOND") {
+    function showReactionBubble(stage, shell) {
+        const activeZeroCrowd = state && state.stage === "ACTIVE" && (Number(state.crowdCount) || 0) <= 0;
+        if (isChartOnlyWindow || !state || !state.reactionBubble || state.stage === "ASKING_FIRST" || state.stage === "ASKING_SECOND" || activeZeroCrowd) {
+            stage.querySelectorAll(".stock-interview-bub").forEach((el) => el.remove());
+            lastBubbleKey = "";
             return;
         }
         const bubbleKey = `${state.id}:${state.remainingDays}:${state.reactionBubble}`;
@@ -652,6 +680,22 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         el.className = "stock-interview-bub";
         el.textContent = state.reactionBubble;
         stage.append(el);
+        const svg = shell?.querySelector("svg.stock-candle-chart");
+        const W = svg?.clientWidth || shell?.clientWidth || 0;
+        const H = svg?.clientHeight || shell?.clientHeight || 0;
+        const zH = targetZoneHeight(shell);
+        const pos = bubblePositionForCrowd(people, {
+            crowdCount: state.crowdCount,
+            remainingDays: state.remainingDays,
+            W,
+            H,
+            zoneHeight: zH,
+            bubbleWidth: el.offsetWidth || 120
+        });
+        if (pos) {
+            el.style.left = `${pos.left}px`;
+            el.style.bottom = `${pos.bottom}px`;
+        }
         window.setTimeout(() => el.remove(), 3500);
     }
 
@@ -671,7 +715,7 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         }
         renderQuestionCard(stage, shell);
         renderArticle(stage);
-        showReactionBubble(stage);
+        showReactionBubble(stage, shell);
 
         if (REDUCED_MOTION()) {
             zone = state ? 1 : 0;

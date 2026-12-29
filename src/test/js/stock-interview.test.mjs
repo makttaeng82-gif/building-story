@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCrowdPeople, isStaleActionResponse, renderCrowdOnCanvas, resolveActionView } from "../../main/resources/static/stock-interview.js";
+import { bubblePositionForCrowd, createCrowdPeople, isStaleActionResponse, renderCrowdOnCanvas, resolveActionView } from "../../main/resources/static/stock-interview.js";
 
 function mockCanvasContext() {
     let ops = 0;
@@ -113,4 +113,20 @@ test("isStaleActionResponse는 같은 인터뷰의 앞 단계나 더 큰 remaini
     );
     assert.equal(resolvedFirst.stale, false);
     assert.equal(resolvedFirst.view.remainingDays, 23);
+});
+
+test("bubblePositionForCrowd는 0명일 때 null, 1명·3명·28명일 때 차트 영역 안에 배치한다", () => {
+    const people = createCrowdPeople();
+    assert.equal(bubblePositionForCrowd(people, { crowdCount: 0, W: 629, H: 410, zoneHeight: 158 }), null);
+
+    for (const [W, H, zH] of [[629, 410, 158], [358, 310, 128]]) {
+        const plotLeft = 16;
+        const plotRight = W - (W < 500 ? 98 : 118);
+        for (const crowdCount of [1, 3, 28]) {
+            const pos = bubblePositionForCrowd(people, { crowdCount, remainingDays: 35, W, H, zoneHeight: zH, bubbleWidth: 110 });
+            assert.ok(pos !== null);
+            assert.ok(pos.left >= plotLeft + 24 && pos.left <= plotRight - 24, `left=${pos.left} out of [${plotLeft}, ${plotRight}]`);
+            assert.ok(pos.bottom >= 76 && pos.bottom <= H - 36, `bottom=${pos.bottom} out of bounds`);
+        }
+    }
 });

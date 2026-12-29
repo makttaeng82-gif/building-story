@@ -403,7 +403,9 @@ public class BigInvestorInterviewService {
                 : (iv.getStatus() == Status.FINISHED && Boolean.TRUE.equals(iv.getResultSuccess())
                         ? (int) Math.round(model.crowdRatio(iv.getCurrentHeat()) * 34.0) : 0);
         String crowdStatusText = iv.getStatus() == Status.ACTIVE
-                ? (crowdCount <= 11 ? "지금 모인 사람 적음" : crowdCount <= 22 ? "지금 모인 사람 보통" : "지금 모인 사람 많음")
+                ? (crowdCount <= 0 ? "지금은 모인 사람이 없습니다"
+                        : crowdCount <= 11 ? "지금 모인 사람 적음"
+                        : crowdCount <= 22 ? "지금 모인 사람 보통" : "지금 모인 사람 많음")
                 : "";
         String said = saidQuote(iv);
         String newsBadge = iv.getStatus() == Status.FINISHED ? "결과" : "인터뷰";
@@ -593,9 +595,13 @@ public class BigInvestorInterviewService {
             return "";
         }
         if (iv.getStatus() == Status.FINISHED) {
+            int previousCrowdCount = (int) Math.round(model.crowdRatio(iv.getPreviousHeat()) * 34.0);
+            if (previousCrowdCount <= 0) {
+                return "";
+            }
             return Boolean.TRUE.equals(iv.getResultSuccess()) ? "정말 성공했네요!" : "이럴 수가…";
         }
-        if (iv.getUpdatesApplied() <= 0 || latestCandle == null) {
+        if (crowdCount <= 0 || iv.getUpdatesApplied() <= 0 || latestCandle == null) {
             return "";
         }
         int pick = Math.abs(latestCandle.getElapsedDays() + iv.getUpdatesApplied()) % 3;

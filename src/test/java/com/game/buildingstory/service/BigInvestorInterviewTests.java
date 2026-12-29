@@ -1049,6 +1049,64 @@ class BigInvestorInterviewTests {
         assertThat(finished.article().profitText()).isEqualTo("0원");
     }
 
+    @Test
+    @Transactional
+    void crowdCountZeroOneElevenTwelveTwentyThreeBoundariesControlBubbleAndStatusText() {
+        Player p = preparedStockPlayer("iv-crowd-bounds", "dailybrew", 0.015);
+        int d = p.getElapsedDays();
+        saveExpandWithClues(p, "dailybrew", "신사업경계", d + 50, true);
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(p).orElseThrow();
+        interviewService.answerFirst(p.getId(), iv.getId(), FirstAnswer.CONFIDENT, d);
+
+        // 0명(heat = -0.039): 말풍선 없음, "지금은 모인 사람이 없습니다"
+        iv.recordHeatUpdate(-0.039, false);
+        BigInvestorInterviewView v0 = interviewService.viewForStock(p, "dailybrew");
+        assertThat(v0.crowdCount()).isZero();
+        assertThat(v0.crowdStatusText()).isEqualTo("지금은 모인 사람이 없습니다");
+        assertThat(v0.reactionBubble()).isEmpty();
+
+        // 1명: 말풍선 있음, "지금 모인 사람 적음"
+        iv.recordHeatUpdate(-0.02 + (1.0 / 34.0) * 0.20, false);
+        BigInvestorInterviewView v1 = interviewService.viewForStock(p, "dailybrew");
+        assertThat(v1.crowdCount()).isEqualTo(1);
+        assertThat(v1.crowdStatusText()).isEqualTo("지금 모인 사람 적음");
+        assertThat(v1.reactionBubble()).isNotEmpty();
+
+        // 11명: 말풍선 있음, "지금 모인 사람 적음"
+        iv.recordHeatUpdate(-0.02 + (11.0 / 34.0) * 0.20, false);
+        BigInvestorInterviewView v11 = interviewService.viewForStock(p, "dailybrew");
+        assertThat(v11.crowdCount()).isEqualTo(11);
+        assertThat(v11.crowdStatusText()).isEqualTo("지금 모인 사람 적음");
+        assertThat(v11.reactionBubble()).isNotEmpty();
+
+        // 12명: 말풍선 있음, "지금 모인 사람 보통"
+        iv.recordHeatUpdate(-0.02 + (12.0 / 34.0) * 0.20, false);
+        BigInvestorInterviewView v12 = interviewService.viewForStock(p, "dailybrew");
+        assertThat(v12.crowdCount()).isEqualTo(12);
+        assertThat(v12.crowdStatusText()).isEqualTo("지금 모인 사람 보통");
+        assertThat(v12.reactionBubble()).isNotEmpty();
+
+        // 23명: 말풍선 있음, "지금 모인 사람 많음"
+        iv.recordHeatUpdate(-0.02 + (23.0 / 34.0) * 0.20, false);
+        BigInvestorInterviewView v23 = interviewService.viewForStock(p, "dailybrew");
+        assertThat(v23.crowdCount()).isEqualTo(23);
+        assertThat(v23.crowdStatusText()).isEqualTo("지금 모인 사람 많음");
+        assertThat(v23.reactionBubble()).isNotEmpty();
+
+        // 발표 직전부터 0명이었으면 결과 발표 말풍선도 나오지 않는다
+        iv.recordHeatUpdate(-0.039, false);
+        iv.finish(d + 50, -0.039, true);
+        BigInvestorInterviewView finishedZero = interviewService.viewForStock(p, "dailybrew");
+        assertThat(finishedZero.crowdCount()).isZero();
+        assertThat(finishedZero.reactionBubble()).isEmpty();
+
+        // 발표 직전에 사람이 있었다면(실패해 0명이 되더라도) 결과 발표 말풍선이 나온다
+        iv.recordHeatUpdate(0.10, false);
+        iv.finish(d + 50, 0.0, false);
+        BigInvestorInterviewView finishedHadCrowd = interviewService.viewForStock(p, "dailybrew");
+        assertThat(finishedHadCrowd.reactionBubble()).isEqualTo("이럴 수가…");
+    }
+
     private CompanyDecision saveExpandWithClues(Player player, String stockKey, String title, int dueDay, boolean success) {
         CompanyDecision decision = new CompanyDecision(
                 player, stockKey, CompanyDecisionType.EXPAND, title, "성장", "목표", "", dueDay, success, 0, true);

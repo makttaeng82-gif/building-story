@@ -1,6 +1,6 @@
 import { detached, stockHost, setupStockButton, startStockWindow, stockLink } from "./stock-window.js?v=1";
 import { setupStockChart } from "./stock-chart.js?v=25";
-import { initStockInterviewStage } from "./stock-interview.js?v=4";
+import { initStockInterviewStage } from "./stock-interview.js?v=5";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=8";

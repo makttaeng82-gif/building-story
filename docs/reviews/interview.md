@@ -73,3 +73,8 @@
   - P2(두 번째 질문 D-24 답변 중 소프트 틱 D-23 시 `ACTIVE` D-24 응답 폐기 및 첫 질문 날짜 되돌림): `stock-interview.js`에 `resolveActionView` 도입(`ASKING_FIRST < ASKING_SECOND < ACTIVE < ARTICLE`), 질문 해결 응답은 수용하되 `remainingDays`와 `listTags`를 현재 화면의 더 작은 일수로 유지.
   - P3-1(`syncNewsStrip` 옛 `newsDueText` 복원): `state.remainingDays` 기준으로 `신사업 결과까지 D-N`을 직접 계산하도록 수정.
   - P3-2(분리 창 다일 병합 소프트 틱 `deltaDays=1` 고정): `app.js` `applySoftTick`에서 실제 경과 일수 차이(`result.elapsedDays - prevElapsedDays`)를 계산해 `D-N`과 `stock:interview-day-tick`에 전달.
+- 사용자 실플레이 제보 수정(0명 말풍선·문구·소수 인원 말풍선 위치, `9f7467fd..HEAD`):
+  1. `BigInvestorInterviewService`: 진행 중 `crowdCount == 0`이면 말풍선 빈 문자열, 인원 문구 `"지금은 모인 사람이 없습니다"`(1~11 적음, 12~22 보통, 23~ 많음 유지). 결과 발표(`FINISHED`) 시에도 발표 직전(`previousHeat`) 인원이 0명이었으면 말풍선 미생성.
+  2. `stock-interview.js`: `bubblePositionForCrowd`로 화면에 보이는 사람 머리 위에 말풍선 배치 및 차트 영역 클램핑(1~3명일 때 빈 자리 떠 있음 방지), 0명으로 줄어든 갱신 시 기존 `.stock-interview-bub` 즉시 제거.
+  3. 테스트: `BigInvestorInterviewTests`(0/1/11/12/23명 경계 + 발표 직전 0명/유인원 결과 말풍선), `stock-interview.test.mjs`(`bubblePositionForCrowd` 0/1/3/28명 경계), 0/1/많음 실제 화면(1320·390·분리 창, 다크/라이트) 및 1명→0명 즉시 제거 확인.
+- 5차 독립 검수(0명 말풍선 수정분): 딥식이에게 요청 예정.

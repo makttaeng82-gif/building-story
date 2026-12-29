@@ -56,6 +56,13 @@ class BigInvestorInterviewTests {
     @Autowired private PlayerRepository playerRepository;
     @Autowired private StockService stockService;
     @Autowired private StockMarketRegimeService stockMarketRegimeService;
+    @Autowired private StockMarketNewsService stockMarketNewsService;
+    @Autowired private StockIndustryNewsService stockIndustryNewsService;
+    @Autowired private StockCompanyNewsService stockCompanyNewsService;
+    @Autowired private CompanyEventChainService companyEventChainService;
+    @Autowired private CompanySpecialEventService companySpecialEventService;
+    @Autowired private CompanyRivalryService companyRivalryService;
+    @Autowired private CompanyDecisionService companyDecisionService;
     @Autowired private StockLiquidityService stockLiquidityService;
     @Autowired private StockLiquidityStateRepository liquidityStateRepository;
     @Autowired private StockLiquidityPolicy liquidityPolicy;
@@ -426,6 +433,42 @@ class BigInvestorInterviewTests {
         assertThat(guide.sellExpanded()).isTrue();
         assertThat(guide.sellLine()).isEqualTo("지금 사람이 많아 이번에 356,996주까지 팔 수 있습니다");
         assertThat(guide.sellRefillLine()).isEqualTo("평소 128,000주의 2.8배 · 128,000주를 넘는 몫은 싸게 팔립니다");
+
+        // 보유량이 평소 한도 이하이면 확장 문구 대신 일반 전량 매도 안내를 보여 준다
+        StockOrderLimitGuide smallHolding = StockOrderLimitGuide.of(
+                20_000L, 50_000L, 5_000_000L, 128_000L, 128_000L, 128_000L, 50_000L, 4, 128_000L, 356_996L);
+        assertThat(smallHolding.sellExpanded()).isFalse();
+        assertThat(smallHolding.sellLine()).isEqualTo("보유 50,000주를 모두 팔 수 있습니다");
+    }
+
+    @Test
+    @Transactional
+    void deepSeekReviewEdgeCasesDismissGuardMissingStateRebaseAndNegativeNetUpdateCapacity() {
+        // 1. 완료 전 인터뷰는 dismissArticle이 거부한다
+        Player player = preparedStockPlayer("iv-ds-edge", "dailybrew", 0.015);
+        int startDay = player.getElapsedDays();
+        decisionRepository.save(new CompanyDecision(
+                player, "dailybrew", CompanyDecisionType.EXPAND, "신사업", "성장", "목표", "", startDay + 50, true, 0, true));
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
+        assertThat(interviewService.dismissArticle(player.getId(), iv.getId()).succeeded()).isFalse();
+        assertThat(interviewRepository.findById(iv.getId()).orElseThrow().isArticleDismissed()).isFalse();
+
+        // 2. 유동성 상태가 없는 종목에서 배당락 rebase 시 배당금을 두 번 빼지 않는다
+        ListedCompany company = listedCompanyRepository.findByPlayerAndStockKey(player, "dailybrew").orElseThrow();
+        long priceBefore = stockService.currentPriceForKey(player, "dailybrew");
+        liquidityStateRepository.findByPlayerAndStockKey(player, "dailybrew").ifPresent(liquidityStateRepository::delete);
+        liquidityStateRepository.flush();
+        long dividend = 500L;
+        stockDividendService.payPersonalDividend(player, company, dividend);
+        StockLiquidityState created = liquidityStateRepository.findByPlayerAndStockKey(player, "dailybrew").orElseThrow();
+        assertThat(created.getReferencePrice()).isEqualTo(Math.max(1L, priceBefore - dividend));
+
+        // 3. 평범한 종목에서 음수 누적 매도가 있을 때 updateCapacity가 축소돼도 sellCapacity == capacity 유지
+        StockLiquidityState state = new StockLiquidityState(player, "dailybrew", 200_000L, 20_000L);
+        state.applyNetBuyChange(-180_000L);
+        state.updateCapacity(150_000L);
+        assertThat(state.getCapacity()).isEqualTo(180_000L);
+        assertThat(state.getSellCapacity()).isEqualTo(180_000L);
     }
 
     @Test
@@ -518,18 +561,36 @@ class BigInvestorInterviewTests {
 
         record CandleSnap(String stockKey, long open, long high, long low, long close, long volume) {}
 
+        Runnable seedAll = () -> {
+            long s = 100L;
+            for (Object svc : List.of(
+                    stockMarketRegimeService, stockMarketNewsService, stockIndustryNewsService,
+                    stockCompanyNewsService, companyEventChainService, companySpecialEventService,
+                    companyRivalryService, companyDecisionService)) {
+                org.springframework.test.util.ReflectionTestUtils.setField(svc, "random", new Random(s++));
+            }
+            stockService.setRandomForTest(new Random(20261230L));
+        };
+        Runnable resetAll = () -> {
+            for (Object svc : List.of(
+                    stockMarketRegimeService, stockMarketNewsService, stockIndustryNewsService,
+                    stockCompanyNewsService, companyEventChainService, companySpecialEventService,
+                    companyRivalryService, companyDecisionService)) {
+                org.springframework.test.util.ReflectionTestUtils.setField(svc, "random", new Random());
+            }
+            stockService.setRandomForTest(new Random());
+        };
+
         // 1차 실행: 인터뷰 없이 5일 갱신 후 롤백
         List<CandleSnap> noneRows = tx.execute(status -> {
             status.setRollbackOnly();
             Player p = playerRepository.findById(playerId).orElseThrow();
             advanceDays(p, 5);
-            org.springframework.test.util.ReflectionTestUtils.setField(stockMarketRegimeService, "random", new Random(100L));
-            stockService.setRandomForTest(new Random(20261230L));
+            seedAll.run();
             try {
                 stockService.processPriceUpdates(p);
             } finally {
-                stockService.setRandomForTest(new Random());
-                org.springframework.test.util.ReflectionTestUtils.setField(stockMarketRegimeService, "random", new Random());
+                resetAll.run();
             }
             return priceHistoryRepository
                     .findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(p, p.getElapsedDays())
@@ -549,13 +610,11 @@ class BigInvestorInterviewTests {
             interviewService.answerFirst(p.getId(), iv.getId(), FirstAnswer.DECLINED, startDay);
 
             advanceDays(p, 5);
-            org.springframework.test.util.ReflectionTestUtils.setField(stockMarketRegimeService, "random", new Random(100L));
-            stockService.setRandomForTest(new Random(20261230L));
+            seedAll.run();
             try {
                 stockService.processPriceUpdates(p);
             } finally {
-                stockService.setRandomForTest(new Random());
-                org.springframework.test.util.ReflectionTestUtils.setField(stockMarketRegimeService, "random", new Random());
+                resetAll.run();
             }
             return priceHistoryRepository
                     .findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(p, p.getElapsedDays())

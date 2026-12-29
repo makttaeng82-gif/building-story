@@ -76,12 +76,14 @@ public class StockLiquidityState {
             throw new IllegalArgumentException("유동성 수량은 1 이상이어야 합니다.");
         }
         boolean wasExpanded = this.sellCapacity != null && this.sellCapacity > this.capacity;
-        long nextBase = Math.max(newCapacity, Math.max(0L, netPlayerBuyQuantity));
-        this.capacity = nextBase;
         if (wasExpanded) {
+            long nextBase = Math.max(newCapacity, Math.max(0L, netPlayerBuyQuantity));
+            this.capacity = nextBase;
             this.sellCapacity = Math.max(nextBase, Math.max(this.sellCapacity, Math.max(0L, -netPlayerBuyQuantity)));
         } else {
-            this.sellCapacity = Math.max(nextBase, Math.max(0L, -netPlayerBuyQuantity));
+            long preserved = Math.max(newCapacity, Math.abs(netPlayerBuyQuantity));
+            this.capacity = preserved;
+            this.sellCapacity = preserved;
         }
     }
 

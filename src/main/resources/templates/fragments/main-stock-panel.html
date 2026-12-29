@@ -89,7 +89,7 @@
                     <div class="stock-active-news-chip is-interview" th:if="${selectedStockInterview != null}" data-interview-news-chip>
                         <span class="stock-news-certainty-pill" th:text="${selectedStockInterview.newsBadge()}">인터뷰</span>
                         <strong th:text="${selectedStockInterview.newsText()}">주요 주주 인터뷰</strong>
-                        <em th:text="${selectedStockInterview.newsDueText()}">신사업 결과까지 D-35</em>
+                        <em data-interview-news-due th:text="${selectedStockInterview.newsDueText()}">신사업 결과까지 D-35</em>
                     </div>
                     <button th:each="activeNews : ${selectedStockActiveNews}" type="button"
                             class="stock-active-news-chip"

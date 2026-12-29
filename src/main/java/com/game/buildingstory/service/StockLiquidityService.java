@@ -82,10 +82,12 @@ public class StockLiquidityService {
         }
     }
 
-    /** 배당락 시 기준가만 배당만큼 낮추고 누적 주문량과 한도는 유지한다. */
+    /** 배당락 시 기준가만 배당만큼 낮추고 누적 주문량과 한도는 유지한다. 상태가 아직 없으면 이미 배당락이 반영된 현재가로 초기화한다. */
     public void rebase(Player player, String stockKey, long dividendPerShare) {
-        StockLiquidityState state = requireState(player, stockKey);
-        state.rebaseReferencePrice(dividendPerShare);
+        stateRepository.findByPlayerAndStockKey(player, stockKey).ifPresentOrElse(
+                state -> state.rebaseReferencePrice(dividendPerShare),
+                () -> requireState(player, stockKey)
+        );
     }
 
     public long availableBuyQuantity(Player player, ListedCompany company) {

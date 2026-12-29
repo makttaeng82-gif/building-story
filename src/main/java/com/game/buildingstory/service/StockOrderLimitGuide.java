@@ -84,7 +84,7 @@ public record StockOrderLimitGuide(
             sellLine = "보유 " + qty(ownedQuantity) + "주 중 이번 5일 치 매도 물량을 모두 사용했습니다";
             sellRefillLine = refill;
             sellExhausted = true;
-        } else if (baseSellCapacity > 0L && expandedSellCapacity > baseSellCapacity) {
+        } else if (baseSellCapacity > 0L && expandedSellCapacity > baseSellCapacity && ownedQuantity > baseSellCapacity) {
             double multiplier = expandedSellCapacity / (double) baseSellCapacity;
             sellLine = "지금 사람이 많아 이번에 " + qty(availableSell) + "주까지 팔 수 있습니다";
             sellRefillLine = "평소 " + qty(baseSellCapacity) + "주의 "

@@ -4585,6 +4585,14 @@ async function applySoftTick(result) {
         document.querySelectorAll("[data-stock-refill-note]").forEach((node) => {
             node.textContent = refillText;
         });
+        document.querySelectorAll("[data-interview-news-due], [data-interview-list-tag]").forEach((node) => {
+            const text = node.textContent || "";
+            const match = /^(.*D-)(\d+)$/.exec(text);
+            if (match) {
+                const nextDays = Math.max(0, Number(match[2]) - 1);
+                node.textContent = `${match[1]}${nextDays}`;
+            }
+        });
         document.querySelectorAll("[data-stock-order-context]").forEach((ctx) => {
             ctx.dataset.daysUntilUpdate = String(status.daysUntilNextUpdate);
         });

@@ -316,12 +316,15 @@ public class BigInvestorInterviewService {
         };
     }
 
-    /** 결과 신문 기사를 닫는다. */
+    /** 결과 신문 기사를 닫는다. 완료(FINISHED) 상태일 때만 허용한다. */
     public ActionResult dismissArticle(long playerId, long interviewId) {
         Player player = playerRepository.findByIdForUpdate(playerId).orElseThrow();
         BigInvestorInterview interview = interviewRepository.findById(interviewId).orElse(null);
         if (interview == null || !interview.getPlayer().getId().equals(player.getId())) {
             return ActionResult.failure("기사를 찾을 수 없습니다.");
+        }
+        if (interview.getStatus() != Status.FINISHED) {
+            return ActionResult.failure("완료된 기사만 닫을 수 있습니다.");
         }
         interview.dismissArticle();
         return ActionResult.success("기사를 닫았습니다.");

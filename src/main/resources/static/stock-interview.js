@@ -205,7 +205,42 @@ export function initStockInterviewStage() {
     function syncMarkers(shell) {
         if (!shell) return;
         const markers = state?.markers && Array.isArray(state.markers) ? state.markers : [];
-        shell.dataset.interviewMarkers = markers.length ? JSON.stringify(markers) : "";
+        const nextJson = markers.length ? JSON.stringify(markers) : "";
+        if (shell.dataset.interviewMarkers !== nextJson) {
+            shell.dataset.interviewMarkers = nextJson;
+            shell.dispatchEvent(new CustomEvent("stock:chart-relayout"));
+        }
+    }
+
+    function syncNewsStrip() {
+        if (isChartOnlyWindow) return;
+        const detail = document.querySelector("[data-stock-detail]");
+        if (!detail) return;
+        let strip = detail.querySelector(".stock-active-news-strip");
+        let chip = detail.querySelector("[data-interview-news-chip]");
+        if (!state) {
+            chip?.remove();
+            if (strip && strip.children.length === 0) strip.remove();
+            return;
+        }
+        if (!strip) {
+            strip = document.createElement("div");
+            strip.className = "stock-active-news-strip";
+            strip.setAttribute("aria-label", "이 종목의 최근 소식");
+            const chartRegion = detail.querySelector("[data-stock-chart-region]");
+            if (chartRegion) chartRegion.before(strip);
+        }
+        if (!chip) {
+            chip = document.createElement("div");
+            chip.className = "stock-active-news-chip is-interview";
+            chip.dataset.interviewNewsChip = "";
+            strip.prepend(chip);
+        }
+        chip.innerHTML = `
+            <span class="stock-news-certainty-pill">${escapeHtml(state.newsBadge)}</span>
+            <strong>${escapeHtml(state.newsText)}</strong>
+            <em data-interview-news-due>${escapeHtml(state.newsDueText)}</em>
+        `;
     }
 
     async function postInterviewAction(url, bodyParams) {
@@ -328,7 +363,7 @@ export function initStockInterviewStage() {
     }
 
     function showReactionBubble(stage) {
-        if (!state || !state.reactionBubble || state.stage === "ASKING_FIRST" || state.stage === "ASKING_SECOND") {
+        if (isChartOnlyWindow || !state || !state.reactionBubble || state.stage === "ASKING_FIRST" || state.stage === "ASKING_SECOND") {
             return;
         }
         const bubbleKey = `${state.id}:${state.remainingDays}:${state.reactionBubble}`;
@@ -349,11 +384,12 @@ export function initStockInterviewStage() {
         if (!stage) return;
 
         syncMarkers(shell);
+        syncNewsStrip();
         stage.hidden = !state && zone < 0.02;
 
         const mood = stage.querySelector("[data-interview-mood]");
         if (mood) {
-            mood.textContent = state && state.stage === "ACTIVE" ? (state.crowdStatusText || "") : "";
+            mood.textContent = !isChartOnlyWindow && state && state.stage === "ACTIVE" ? (state.crowdStatusText || "") : "";
         }
         renderQuestionCard(stage);
         renderArticle(stage);

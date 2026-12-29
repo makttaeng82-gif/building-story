@@ -29,4 +29,11 @@
 ## 리뷰 상태
 - 구현자: 제미나이 (`gemini/interview`)
 - 1단계 서버 규칙 중간 점검: 클로드 확인 완료(지적 6건 모두 2단계에 반영)
-- 독립 리뷰: 딥식이에게 요청 완료 (`orca orchestration send`)
+- 독립 리뷰(`dee4a7ef`): 딥식이 완료 (P0/P1 없음, P2 1건·P3 7건)
+  - P2-1(소식 줄 미갱신): `stock-interview.js` `syncNewsStrip()` + `app.js` 소프트 틱 `D-N` 갱신으로 수정.
+  - P3-3(떼어 낸 차트 창 문구/말풍선): `isChartOnlyWindow` 가드 추가.
+  - P3-4(떼어 낸 차트 창 말/판 배지 갱신): `syncMarkers` 변경 시 즉시 `stock:chart-relayout` 발행.
+  - P3-5(`dismissArticle` 상태 검증): `Status.FINISHED`만 허용하도록 서버 검증 추가.
+  - P3-6(확장 매도 안내 경계 및 `updateCapacity` 음수 누적): `ownedQuantity > baseSellCapacity` 조건 추가 및 평범한 종목 `capacity == sellCapacity` 유지.
+  - P3-7(상태 없는 배당 `rebase` 이중 차감): 상태 부재 시 이미 배당락 반영된 현재가로 초기화하고 추가 차감 생략.
+  - P3-2(답변 시점 기준 손익)와 P3-8(선택지 설명 문구): 답변한 시점이 실제 인터뷰 시작 시점이고 선택지 설명은 승인 시안(`ivreal.js`) 문구여서 현재 유지(클로드에게 함께 보고).

@@ -1,0 +1,128 @@
+package com.game.buildingstory.service;
+
+import java.text.NumberFormat;
+import java.util.Locale;
+
+/**
+ * 주식 주문창의 매수·매도 수량 한도와 이유를 한 줄로 안내하는 뷰 모델.
+ *
+ * <p>한 번에 이유 하나만 보여 주어, 100% 버튼을 눌렀을 때 왜 덜 사지거나 덜 팔리는지 바로 알 수 있게 한다.</p>
+ */
+public record StockOrderLimitGuide(
+        String buyLine,
+        String buyRefillLine,
+        boolean buyExhausted,
+        boolean buyOwnershipCapped,
+        String sellLine,
+        String sellRefillLine,
+        boolean sellExhausted
+) {
+    public static final StockOrderLimitGuide EMPTY = new StockOrderLimitGuide("", "", false, false, "", "", false);
+
+    public static StockOrderLimitGuide of(
+            long currentPrice,
+            long ownedQuantity,
+            long remainingOwnershipBuy,
+            long liquidityBuy,
+            long availableBuy,
+            long maxAffordableBuy,
+            long availableSell,
+            int daysUntilNextUpdate
+    ) {
+        String refill = refillText(daysUntilNextUpdate);
+
+        String buyLine;
+        String buyRefillLine = "";
+        boolean buyExhausted = false;
+        boolean buyOwnershipCapped = false;
+
+        if (remainingOwnershipBuy <= 0L) {
+            buyLine = "한 회사 주식은 20%까지만 살 수 있습니다 · 남은 0주";
+            buyOwnershipCapped = true;
+        } else if (liquidityBuy <= 0L || availableBuy <= 0L) {
+            buyLine = "이번 5일 치 매수 물량을 모두 사용했습니다";
+            buyRefillLine = refill;
+            buyExhausted = true;
+        } else if (maxAffordableBuy < availableBuy) {
+            buyLine = "예수금으로 살 수 있는 최대 " + qty(maxAffordableBuy) + "주";
+        } else if (remainingOwnershipBuy <= liquidityBuy) {
+            buyLine = "한 회사 주식은 20%까지만 살 수 있습니다 · 남은 " + qty(remainingOwnershipBuy) + "주";
+            buyOwnershipCapped = true;
+        } else {
+            long approxValue = safeMultiply(maxAffordableBuy, currentPrice);
+            buyLine = "이번에 살 수 있는 최대 " + qty(maxAffordableBuy) + "주 · 지금 주가로 약 " + approxMoney(approxValue);
+            buyRefillLine = refill;
+        }
+
+        String sellLine;
+        String sellRefillLine = "";
+        boolean sellExhausted = false;
+
+        if (ownedQuantity <= 0L) {
+            sellLine = "보유한 주식이 없습니다";
+        } else if (availableSell <= 0L) {
+            sellLine = "보유 " + qty(ownedQuantity) + "주 중 이번 5일 치 매도 물량을 모두 사용했습니다";
+            sellRefillLine = refill;
+            sellExhausted = true;
+        } else if (availableSell < ownedQuantity) {
+            sellLine = "보유 " + qty(ownedQuantity) + "주 중 이번에 " + qty(availableSell) + "주까지 팔 수 있습니다";
+            sellRefillLine = refill;
+        } else {
+            sellLine = "보유 " + qty(ownedQuantity) + "주를 모두 팔 수 있습니다";
+        }
+
+        return new StockOrderLimitGuide(
+                buyLine,
+                buyRefillLine,
+                buyExhausted,
+                buyOwnershipCapped,
+                sellLine,
+                sellRefillLine,
+                sellExhausted
+        );
+    }
+
+    public static String refillText(int daysUntilNextUpdate) {
+        return daysUntilNextUpdate <= 0
+                ? "다음 주가 갱신 때 다시 채워집니다"
+                : "D-" + daysUntilNextUpdate + "에 다시 채워집니다";
+    }
+
+    private static String qty(long value) {
+        return NumberFormat.getNumberInstance(Locale.KOREA).format(Math.max(0L, value));
+    }
+
+    /** "약 915억원", "약 1조 2,340억원"처럼 한눈에 읽히는 근사 금액 표기. */
+    static String approxMoney(long amount) {
+        long abs = Math.max(0L, amount);
+        long trillion = 1_000_000_000_000L;
+        long hundredMillion = 100_000_000L;
+        long tenThousand = 10_000L;
+        if (abs >= trillion) {
+            long jo = abs / trillion;
+            long eok = Math.round((abs % trillion) / (double) hundredMillion);
+            if (eok >= 10_000L) {
+                jo += 1;
+                eok = 0;
+            }
+            return eok > 0 ? qty(jo) + "조 " + qty(eok) + "억원" : qty(jo) + "조원";
+        }
+        if (abs >= hundredMillion) {
+            long eok = Math.round(abs / (double) hundredMillion);
+            return qty(eok) + "억원";
+        }
+        if (abs >= tenThousand) {
+            long man = Math.round(abs / (double) tenThousand);
+            return qty(man) + "만원";
+        }
+        return qty(abs) + "원";
+    }
+
+    private static long safeMultiply(long a, long b) {
+        try {
+            return Math.multiplyExact(Math.max(0L, a), Math.max(0L, b));
+        } catch (ArithmeticException overflow) {
+            return Long.MAX_VALUE;
+        }
+    }
+}

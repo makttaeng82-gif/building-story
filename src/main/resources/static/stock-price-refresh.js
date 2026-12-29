@@ -139,10 +139,13 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
     }
     for (const target of document.querySelectorAll("[data-price-field]")) {
         const source = fields.querySelector(`[data-price-field="${target.dataset.priceField}"]`);
-        if (target.dataset.priceField === "liquidity") target.innerHTML = source.innerHTML;
-        else if (source) setPriceText(target, source.textContent, source.className);
+        if (target.dataset.priceField === "buy-limit-guide" || target.dataset.priceField === "sell-limit-guide") {
+            if (source) target.innerHTML = source.innerHTML;
+        } else if (source) {
+            setPriceText(target, source.textContent, source.className);
+        }
     }
-    for (const property of ["stockPrice", "marketBuyLimit", "marketBuyAvailable", "stockOneShareBuyPrice", "marketSellLimit"]) {
+    for (const property of ["stockPrice", "marketBuyLimit", "marketBuyAvailable", "stockOneShareBuyPrice", "marketSellLimit", "buyOwnershipCapped"]) {
         order.dataset[property] = panel.dataset[property];
     }
     for (const input of order.querySelectorAll('input[name="expectedPrice"]')) input.value = panel.dataset.stockPrice;

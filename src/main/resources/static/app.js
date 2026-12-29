@@ -2,12 +2,12 @@ import { detached, stockHost, setupStockButton, startStockWindow, stockLink } fr
 import { setupStockChart } from "./stock-chart.js?v=23";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
-import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=6";
+import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=7";
 import { setupUiInteractions } from "./app-ui.js?v=scenes-v4";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v4";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
-import { setupHelpModal } from "./help-modal.js?v=premium-v31";
+import { setupHelpModal } from "./help-modal.js?v=premium-v32";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v11";
 import { rememberFirstCash, setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
 import { showRentDay } from "./rent-day.js?v=4";
@@ -1710,16 +1710,25 @@ function updateStockTradeEstimates() {
             const needsDeposit = isBuy && maximum === 0 && availableBuy > 0 && cash < oneShareCost;
             const hint = form.querySelector("[data-stock-order-hint]");
             const deposit = form.querySelector("[data-stock-account-open]");
+            const ownershipCapped = context.dataset.buyOwnershipCapped === "true";
+            const daysUntilUpdate = Number(context.dataset.daysUntilUpdate || 0);
+            const refillSentence = daysUntilUpdate > 0
+                ? `D-${daysUntilUpdate}에 다시 채워집니다.`
+                : "다음 주가 갱신 때 다시 채워집니다.";
             let message = "";
             if (needsDeposit) {
                 message = `1주 매수에 필요한 예수금: ${formatCashAmount(oneShareCost)} (수수료 포함)`;
             } else if (maximum === 0) {
                 message = !isBuy && ownedQuantity === 0 ? "보유한 주식이 없습니다."
+                    : isBuy && ownershipCapped ? "한 회사 주식은 20%까지만 살 수 있습니다."
                     : isBuy && availableBuy > 0 ? "현재 예수금·가격 영향 기준으로 주문할 수 있는 수량이 없습니다."
-                    : "현재 시장에서 주문할 수 있는 수량이 없습니다.";
+                    : isBuy ? `이번 5일 치 매수 물량을 모두 사용했습니다. ${refillSentence}`
+                    : `이번 5일 치 매도 물량을 모두 사용했습니다. ${refillSentence}`;
             } else if (!orderable) {
                 if (isBuy && quantity > availableBuy) {
-                    message = `시장 유동성 한도(${availableBuy.toLocaleString("ko-KR")}주)를 초과했습니다.`;
+                    message = ownershipCapped
+                        ? `한 회사 주식 20% 한도(남은 ${availableBuy.toLocaleString("ko-KR")}주)를 초과했습니다.`
+                        : `이번 5일 치 매수 한도(${availableBuy.toLocaleString("ko-KR")}주)를 초과했습니다.`;
                 } else if (isBuy && quantity > cashBuyLimit) {
                     message = `예수금 한도(${cashBuyLimit.toLocaleString("ko-KR")}주, 현재가·수수료 기준)를 초과했습니다. 실제 최대 ${maximum.toLocaleString("ko-KR")}주.`;
                 } else if (isBuy) {
@@ -4568,6 +4577,16 @@ async function applySoftTick(result) {
         if (statusText) {
             statusText.textContent = `주가 갱신 ${status.nextUpdateDateText} · D-${status.daysUntilNextUpdate} · 실적 발표 D-${status.daysUntilEarnings}`;
         }
+        const refillText = status.daysUntilNextUpdate > 0
+            ? `D-${status.daysUntilNextUpdate}에 다시 채워집니다`
+            : "다음 주가 갱신 때 다시 채워집니다";
+        document.querySelectorAll("[data-stock-refill-note]").forEach((node) => {
+            node.textContent = refillText;
+        });
+        document.querySelectorAll("[data-stock-order-context]").forEach((ctx) => {
+            ctx.dataset.daysUntilUpdate = String(status.daysUntilNextUpdate);
+        });
+        updateStockTradeEstimates();
         const earnings = document.querySelector(".stock-quarter-heading [data-price-field='earnings-date']");
         if (earnings) earnings.textContent = `실적 발표 D-${status.daysUntilEarnings}`;
         const issue = document.querySelector("[data-stock-issue]");

@@ -233,6 +233,28 @@
 .view-stocks .stock-order-shares label { color: var(--stock-muted); font-size: 13px; }
 .view-stocks .stock-order-shares input { min-width: 0; width: 100%; min-height: 48px; border: 1px solid var(--stock-line); border-radius: 6px; background: var(--stock-surface-2); color: var(--stock-text); font-size: 20px; font-weight: 600; text-align: right; }
 .view-stocks .stock-order-shares button { min-height: 48px; border: 1px solid var(--stock-line); background: none; box-shadow: none; color: var(--stock-text); font-size: 14px; font-weight: 500; }
+.view-stocks .stock-limit-guide {
+    display: grid;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid var(--stock-line);
+    border-radius: 6px;
+    background: var(--stock-surface-2);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.view-stocks .stock-limit-guide strong {
+    color: var(--stock-text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.view-stocks .stock-limit-guide small {
+    color: var(--stock-muted);
+    font-size: 12px;
+    line-height: 1.35;
+}
 .view-stocks .stock-order-percent-head { display: flex; align-items: baseline; justify-content: space-between; }
 .view-stocks .stock-order-percent-head span { color: var(--stock-muted); font-size: 13px; }
 .view-stocks .stock-order-percent-head output { color: var(--stock-text); font-size: 14px; font-weight: 600; }

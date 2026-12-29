@@ -662,7 +662,7 @@ public class StockService {
         }
         long availableLiquidity = stockLiquidityService.availableBuyQuantity(player, company);
         if (quantity > availableLiquidity) {
-            return ActionResult.failure("매수 유동성 부족 · 현재 체결 가능 " + availableLiquidity + "주");
+            return ActionResult.failure("이번 5일 치 매수 한도 부족 · 현재 체결 가능 " + availableLiquidity + "주");
         }
         StockLiquidityService.Execution execution = stockLiquidityService.preview(player, stockKey, quantity);
         long price = execution.averagePrice();
@@ -797,7 +797,7 @@ public class StockService {
         }
         long availableLiquidity = stockLiquidityService.availableSellQuantity(player, stockKey);
         if (quantity > availableLiquidity) {
-            return ActionResult.failure("매도 유동성 부족 · 현재 체결 가능 " + availableLiquidity + "주");
+            return ActionResult.failure("이번 5일 치 매도 한도 부족 · 현재 체결 가능 " + availableLiquidity + "주");
         }
         StockLiquidityService.Execution execution = stockLiquidityService.preview(player, stockKey, -quantity);
         long price = execution.averagePrice();
@@ -1080,9 +1080,12 @@ public class StockService {
         ChartScale scale = chartScale(defaultHistory, currentPrice);
         StockCompanyDetailView companyDetail = companyDetail(player, stock, company, currentPrice, financial, chartPoints);
         boolean playerCompanyStock = stockUniverseService.isPlayerCompany(stock.key());
+        long liquidityBuyQuantity = company == null || playerCompanyStock
+                ? 0
+                : stockLiquidityService.availableBuyQuantity(player, company);
         long availableBuyQuantity = company == null || playerCompanyStock ? 0 : Math.min(
                 listQuote.remainingMarketBuyQuantity(),
-                stockLiquidityService.availableBuyQuantity(player, company)
+                liquidityBuyQuantity
         );
         long availableSellQuantity = playerCompanyStock ? 0 : Math.min(
                 listQuote.quantity(),
@@ -1094,6 +1097,19 @@ public class StockService {
         long cashAffordableBuyQuantity = playerCompanyStock
                 ? 0
                 : maxCashAffordableQuantity(player.getSecuritiesCash(), currentPrice);
+        int daysUntilNextUpdate = Math.max(0, UPDATE_INTERVAL_DAYS - Math.max(0, player.getElapsedDays() - lastMarketUpdateDay(player)));
+        StockOrderLimitGuide orderLimitGuide = playerCompanyStock
+                ? StockOrderLimitGuide.EMPTY
+                : StockOrderLimitGuide.of(
+                        currentPrice,
+                        listQuote.quantity(),
+                        listQuote.remainingMarketBuyQuantity(),
+                        liquidityBuyQuantity,
+                        availableBuyQuantity,
+                        maxAffordableBuyQuantity,
+                        availableSellQuantity,
+                        daysUntilNextUpdate
+                );
         long oneSharePrice = availableBuyQuantity > 0
                 ? stockLiquidityService.preview(player, stock.key(), 1).averagePrice()
                 : 0;
@@ -1177,7 +1193,8 @@ public class StockService {
                 listingDateText,
                 offerPriceText,
                 founderSharesText,
-                founderMarketValueText
+                founderMarketValueText,
+                orderLimitGuide
         );
     }
 

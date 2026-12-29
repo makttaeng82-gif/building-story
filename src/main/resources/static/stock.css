@@ -2340,24 +2340,6 @@ html[data-stock-theme="light"] .chart-avg-price-tag text {
     font-weight: 700;
 }
 
-.view-stocks .stock-capacity-note {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 3px 12px;
-    line-height: 1.45;
-}
-.view-stocks .stock-capacity-note span {
-    white-space: nowrap;
-}
-.view-stocks .stock-capacity-note strong {
-    color: var(--stock-text, inherit);
-    font-weight: 700;
-}
-.view-stocks .stock-capacity-note small {
-    color: var(--stock-subtle, #94a3b8);
-    font-size: 12px;
-}
 .view-stocks .stock-simulation-note {
     margin-top: 4px;
     line-height: 1.4;

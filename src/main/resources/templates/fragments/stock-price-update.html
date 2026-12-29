@@ -1,7 +1,8 @@
 <section th:fragment="panel" data-stock-price-update
          th:attr="data-stock-key=${quote.stock().key()},data-stock-price=${quote.currentPrice()},
                   data-market-buy-limit=${quote.maxAffordableBuyQuantity()},data-market-buy-available=${quote.availableBuyQuantity()},
-                  data-stock-one-share-buy-price=${quote.oneShareBuyPrice()},data-market-sell-limit=${quote.availableSellQuantity()}">
+                  data-stock-one-share-buy-price=${quote.oneShareBuyPrice()},data-market-sell-limit=${quote.availableSellQuantity()},
+                  data-buy-ownership-capped=${quote.orderLimitGuide().buyOwnershipCapped()}">
     <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${quote.stock()})}"></header>
     <div th:replace="~{fragments/stock-chart :: plot(${quote})}"></div>
     <div th:replace="~{fragments/main-stock-panel :: decisions(${quote})}"></div>
@@ -24,7 +25,8 @@
         <span data-price-field="per" th:text="${quote.companyDetail().priceEarningsRatioText()}"></span>
         <span data-price-field="pbr" th:text="${quote.companyDetail().priceBookRatioText()}"></span>
         <span data-price-field="position-profit" th:class="${quote.valuationProfit() > 0 ? 'up' : (quote.valuationProfit() < 0 ? 'down' : 'flat')}" th:text="${quote.valuationProfitText()}"></span>
-        <span data-price-field="liquidity" th:insert="~{fragments/main-stock-panel :: capacity}"></span>
+        <span data-price-field="buy-limit-guide" th:insert="~{fragments/main-stock-panel :: buyLimitGuide}"></span>
+        <span data-price-field="sell-limit-guide" th:insert="~{fragments/main-stock-panel :: sellLimitGuide}"></span>
         <span data-price-field="holdings-value" th:text="${stockPriceHoldings.totalValuationText()}"></span>
         <span data-price-field="holdings-profit" th:class="${stockPriceHoldings.profitDirection()}" th:text="${stockPriceHoldings.totalProfitText()}"></span>
         <span data-price-field="founder-value" th:text="${quote.founderMarketValueText()}"></span>

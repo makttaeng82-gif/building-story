@@ -63,6 +63,7 @@ public record StockQuoteView(
         String listingDateText,
         String offerPriceText,
         String founderSharesText,
-        String founderMarketValueText
+        String founderMarketValueText,
+        StockOrderLimitGuide orderLimitGuide
 ) {
 }

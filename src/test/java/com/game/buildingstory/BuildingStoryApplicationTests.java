@@ -484,7 +484,7 @@ class BuildingStoryApplicationTests {
 				"배당성향", "최근 주당배당", "예상 주당배당", "내 예상배당금", "stock-news-new", "NEW",
 				"주가 갱신", "stock-update-status", "공공 클라우드 전환 예산 확정",
 				"정부가 공공 정보시스템의 클라우드 전환 예산을 확정했다.",
-				"stock-news-certainty-pill", "수수료 0.3%", "stock-limit-count",
+				"stock-news-certainty-pill", "stock-limit-guide", "stock-limit-count",
 				"data-stock-chart", "data-chart-period=\"18\"", "data-chart-period=\"all\"",
 				"data-chart-toggle=\"events\"", "data-chart-toggle=\"fair\"",
 				"data-chart-toggle=\"index\"", "data-chart-toggle=\"average\"",
@@ -3121,7 +3121,7 @@ class BuildingStoryApplicationTests {
 		stockService.ensureMarketInitialized(player);
 
 		assertThat(stockService.buyStock(player, "bytecore", 900_001L))
-				.isEqualTo("매수 유동성 부족 · 현재 체결 가능 900000주");
+				.isEqualTo("이번 5일 치 매수 한도 부족 · 현재 체결 가능 900000주");
 		assertThat(ownedStockRepository.findByPlayerAndStockKey(player, "bytecore")).isEmpty();
 	}
 

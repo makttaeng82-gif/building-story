@@ -86,10 +86,13 @@ public record StockOrderLimitGuide(
             sellExhausted = true;
         } else if (baseSellCapacity > 0L && expandedSellCapacity > baseSellCapacity && ownedQuantity > baseSellCapacity) {
             double multiplier = expandedSellCapacity / (double) baseSellCapacity;
+            String multText = Math.abs(multiplier - Math.rint(multiplier)) < 0.05
+                    ? String.format(Locale.ROOT, "%.0f", multiplier)
+                    : String.format(Locale.ROOT, "%.1f", multiplier);
             sellLine = "지금 사람이 많아 이번에 " + qty(availableSell) + "주까지 팔 수 있습니다";
             sellRefillLine = "평소 " + qty(baseSellCapacity) + "주의 "
-                    + String.format(Locale.ROOT, "%.1f", multiplier)
-                    + "배 · " + qty(baseSellCapacity) + "주를 넘는 몫은 싸게 팔립니다";
+                    + multText
+                    + "배 · 넘는 몫은 " + StockLiquidityPolicy.EXCESS_SELL_DISCOUNT_PERCENT + "% 싸게 팔립니다";
             sellExpanded = true;
         } else if (availableSell < ownedQuantity) {
             sellLine = "보유 " + qty(ownedQuantity) + "주 중 이번에 " + qty(availableSell) + "주까지 팔 수 있습니다";

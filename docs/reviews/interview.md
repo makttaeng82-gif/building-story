@@ -22,9 +22,9 @@
    - 적용 범위: 본 화면 주식, 주식 분리 창, 떼어 낸 차트 창(그림만, 질문 카드 숨김), 390px 좁은 화면, 다크·라이트 테마, `prefers-reduced-motion`, `IntersectionObserver` 비가시 정지.
 
 ## 검증 결과
-- 전체 Java 테스트(`.\gradlew.bat test`): 866/866 통과(실패 0, `BigInvestorInterviewTests` 19건 포함)
+- 전체 Java 테스트(`.\gradlew.bat test`): 868/868 통과(실패 0, `BigInvestorInterviewTests` 21건 포함)
 - `node --test src/test/js/*.mjs`: 87/87 통과
-- 임시 테스트 DB 기반 6개 화면 캡처 확인(본 화면 1320 다크/라이트, 주식 분리 창 1320 다크, 결과 신문 기사 1320 다크, 390px 다크, 떼어 낸 차트 창 900 다크)
+- 임시 테스트 DB 기반 실제 화면 캡처 확인(1320 다크/라이트, 760 다크, 390 다크, 분리 창 1320 다크, 결과 기사 올랐을 때 1320 다크·내렸을 때 390 다크)
 
 ## 리뷰 상태
 - 구현자: 제미나이 (`gemini/interview`)
@@ -50,3 +50,9 @@
   - P3-2(액션 응답 경쟁 조건/다른 종목 덮어쓰기 방지): `stock-interview.js`에 `stateVersion`·`stockKey` 일치 가드 추가.
   - P3-3(`finishedPrice == null` 기존 세이브 폴백)·P3-5(기사 문구 회귀 테스트 보강): `BigInvestorInterviewTests`에 레거시 `finishedPrice=null` 폴백, `STILL_CONFIDENT` 기사 `saidText`, `발표 직전 2번` 단언 추가.
   - P3-4(0일차 마커 경계): `stock-chart.js`의 `!targetDay` 조건을 `!Number.isFinite(targetDay) || targetDay < 0`으로 보정.
+- 사용자 시험 뒤 추가 작업(`2a3d1632..HEAD`):
+  1. 판단 근거 "회사 사정" 한 줄: `CompanyDecision`에 발표 시점 3종 단서(nullable 열 3개) 저장, `CompanyDecisionView.expansionFacts`로 질문 카드·경영 결정(신사업)에 표시(옛 결정은 인터뷰 미시작 및 줄 숨김, `%` 숫자·확률·결론·성공 여부 미노출).
+  2. 초과 매도 -8% → -5%(`StockLiquidityPolicy.EXCESS_SELL_IMPACT_BASIS_POINTS = 500`, 최종 충격 -800bp·매수·평소 매도·분할 매도 평균가 불변, `StockOrderLimitGuide` 안내 문구 반영).
+  3. 믿음 규칙 및 안내: `WATCH` +0.10(1.0 상한), 확신 성공 +0.15 / 기대가 앞섰네요 성공 +0.10, 5단계 점(`trustLevel` 1~5, 낮음/보통/높음)과 2줄 답 버튼 안내, 기사 끝 믿음 변화(이전/이후 단계 저장, 휴대폰 기사 동일 반영).
+  4. 화면·도움말: 질문 중 차트 하단 확장 및 좁은 화면(760/390px)·짧은 차트 시 차트 아래 배치, 390px 기사 스크롤 없음 확인, `help-modal.js` 주식 시장에 "큰손 인터뷰" 주제 추가, `BIG_INVESTOR_INTERVIEW_SPEC.md` 갱신.
+- 3차 독립 검수(추가 작업분): 딥식이에게 요청 예정.

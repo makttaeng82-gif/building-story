@@ -164,6 +164,19 @@ function escapeHtml(text) {
         .replaceAll('"', "&quot;");
 }
 
+function renderTrustDots(level) {
+    const n = Math.max(0, Math.min(5, Number(level) || 0));
+    return `<span class="stock-interview-dots" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
+}
+
+function renderCompanyFacts(facts) {
+    if (!Array.isArray(facts) || facts.length === 0) return "";
+    return `<div class="stock-interview-facts"><span>회사 사정</span>${facts.map((f) => {
+        const tone = f.tone === "good" || f.tone === "bad" ? f.tone : "mid";
+        return `<span class="f ${tone}">${escapeHtml(f.label)} <b>${escapeHtml(f.value)}</b></span>`;
+    }).join("")}</div>`;
+}
+
 export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
     const isChartOnlyWindow = document.body.classList.contains("stock-chart-window");
     const people = createCrowdPeople();
@@ -175,6 +188,8 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
     let lastBubbleKey = "";
     let rafId = 0;
     let observer = null;
+    let resizeTimer = 0;
+    let trustAnimTimer = 0;
 
     function currentShell() {
         return document.querySelector(".stock-chart-shell[data-stock-chart]");
@@ -198,8 +213,43 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         return stage;
     }
 
+    function isAskingState() {
+        return !isChartOnlyWindow && Boolean(state) && (state.stage === "ASKING_FIRST" || state.stage === "ASKING_SECOND");
+    }
+
+    function placeAskBelow(shell) {
+        if (!shell) return false;
+        const svg = shell.querySelector("svg.stock-candle-chart");
+        const svgH = svg?.clientHeight || shell.clientHeight || 0;
+        return window.innerWidth <= 820 || (svgH > 0 && svgH < 340);
+    }
+
+    function ensureAskBelow(shell) {
+        if (!shell || !shell.parentElement) return null;
+        let below = shell.parentElement.querySelector("[data-interview-ask-below]");
+        if (!below) {
+            below = document.createElement("div");
+            below.className = "stock-interview-ask is-below";
+            below.dataset.interviewAskBelow = "";
+            below.hidden = true;
+            below.setAttribute("role", "region");
+            below.setAttribute("aria-label", "큰손 인터뷰 질문");
+            shell.after(below);
+        }
+        return below;
+    }
+
     function targetZoneHeight(shell) {
         if (!shell || !state) return 0;
+        if (isAskingState()) {
+            if (placeAskBelow(shell)) return 0;
+            const stage = shell.querySelector("[data-interview-stage]");
+            const ask = stage?.querySelector("[data-interview-ask]");
+            const svg = shell.querySelector("svg.stock-candle-chart");
+            const svgH = svg?.clientHeight || shell.clientHeight || 420;
+            const askH = ask && !ask.hidden ? ask.offsetHeight : 0;
+            return Math.min(Math.round(svgH * 0.62), Math.max(220, askH + 54));
+        }
         return shell.clientWidth < 520 ? 128 : 158;
     }
 
@@ -288,41 +338,91 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         if (data.message) onNotice?.(data.message, Boolean(data.ok));
     }
 
-    function renderQuestionCard(stage) {
-        const ask = stage.querySelector("[data-interview-ask]");
-        if (!ask) return;
-        if (isChartOnlyWindow || !state || (state.stage !== "ASKING_FIRST" && state.stage !== "ASKING_SECOND")) {
-            ask.hidden = true;
-            ask.replaceChildren();
+    function renderQuestionCard(stage, shell) {
+        const inlineAsk = stage.querySelector("[data-interview-ask]");
+        const belowAsk = ensureAskBelow(shell);
+        if (!inlineAsk && !belowAsk) return;
+        if (!isAskingState()) {
+            if (inlineAsk) { inlineAsk.hidden = true; inlineAsk.replaceChildren(); }
+            if (belowAsk) { belowAsk.hidden = true; belowAsk.replaceChildren(); }
             return;
         }
+        const useBelow = placeAskBelow(shell);
+        const ask = useBelow && belowAsk ? belowAsk : inlineAsk;
+        const other = useBelow ? inlineAsk : belowAsk;
+        if (other) {
+            other.hidden = true;
+            other.replaceChildren();
+        }
+        if (!ask) return;
+
         const avatarHtml = state.speakerAvatarUrl
             ? `<img src="${escapeHtml(state.speakerAvatarUrl)}" alt="${escapeHtml(state.speakerName)}">`
             : "";
+        const trustLevel = Number(state.trustLevel) || 3;
+        const trustLabel = state.trustLabel || "보통";
+        const watchTrustHtml = state.trustCanRecover
+            ? '믿음: <span class="up">조금 되찾음</span>'
+            : "믿음: 그대로";
         const options = state.stage === "ASKING_FIRST"
             ? [
-                { value: "CONFIDENT", title: "성공을 확신합니다", desc: "사람이 많이 모여요. 틀리면 다음엔 덜 믿어요", endpoint: `/stocks/interview/${state.id}/answer` },
-                { value: "WATCH", title: "지켜보겠습니다", desc: "사람이 조금 모여요. 믿음은 지켜요", endpoint: `/stocks/interview/${state.id}/answer` },
-                { value: "DECLINED", title: "답하지 않기", desc: "평소 주식과 똑같아요", endpoint: `/stocks/interview/${state.id}/answer` }
+                {
+                    value: "CONFIDENT",
+                    title: "성공을 확신합니다",
+                    desc: "사람이 많이 모여요",
+                    trustDesc: '믿음: 맞으면 <span class="up">오름</span> · 틀리면 <span class="dn">크게 내림</span>',
+                    endpoint: `/stocks/interview/${state.id}/answer`
+                },
+                {
+                    value: "WATCH",
+                    title: "지켜보겠습니다",
+                    desc: "사람이 조금 모여요",
+                    trustDesc: watchTrustHtml,
+                    endpoint: `/stocks/interview/${state.id}/answer`
+                },
+                {
+                    value: "DECLINED",
+                    title: "답하지 않기",
+                    desc: "평소 주식과 똑같아요",
+                    trustDesc: "믿음: 그대로",
+                    endpoint: `/stocks/interview/${state.id}/answer`
+                }
             ]
             : [
-                { value: "STILL_CONFIDENT", title: "그렇습니다", desc: "다음 갱신 변동이 커져요. 틀리면 믿음이 더 줄어요", endpoint: `/stocks/interview/${state.id}/answer-second` },
-                { value: "GOT_AHEAD", title: "기대가 앞섰네요", desc: "다음 갱신에 열기가 식고 믿음은 덜 깎여요", endpoint: `/stocks/interview/${state.id}/answer-second` }
+                {
+                    value: "STILL_CONFIDENT",
+                    title: "그렇습니다",
+                    desc: "다음에 크게 오르거나 크게 내려요",
+                    trustDesc: '믿음: 맞으면 <span class="up">오름</span> · 틀리면 <span class="dn">더 크게 내림</span>',
+                    endpoint: `/stocks/interview/${state.id}/answer-second`
+                },
+                {
+                    value: "GOT_AHEAD",
+                    title: "기대가 앞섰네요",
+                    desc: "모인 사람이 조금 줄어요",
+                    trustDesc: '믿음: 맞으면 <span class="up">조금 오름</span> · 틀려도 <span class="dn">조금만 내림</span>',
+                    endpoint: `/stocks/interview/${state.id}/answer-second`
+                }
             ];
 
         ask.innerHTML = `
             <div class="stock-interview-ask-who">
                 ${avatarHtml}
-                <div>
+                <div class="stock-interview-ask-who-main">
                     <span class="stock-interview-speaker-badge">${escapeHtml(state.speakerName)}</span>
                     <p>${escapeHtml(state.questionPrompt)}</p>
                 </div>
+                <div class="stock-interview-trust">
+                    내 말에 대한 믿음<br>${renderTrustDots(trustLevel)}<b>${escapeHtml(trustLabel)}</b>
+                </div>
             </div>
+            ${renderCompanyFacts(state.companyFacts)}
             <div class="stock-interview-opts ${options.length === 2 ? "is-two" : ""}">
                 ${options.map((opt) => `
                     <button type="button" data-iv-answer="${opt.value}" data-iv-endpoint="${opt.endpoint}">
                         <b>${escapeHtml(opt.title)}</b>
                         <small>${escapeHtml(opt.desc)}</small>
+                        <small>${opt.trustDesc}</small>
                     </button>
                 `).join("")}
             </div>
@@ -348,12 +448,17 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
     function renderArticle(stage) {
         const paper = stage.querySelector("[data-interview-paper]");
         if (!paper) return;
+        if (trustAnimTimer) {
+            window.clearTimeout(trustAnimTimer);
+            trustAnimTimer = 0;
+        }
         if (isChartOnlyWindow || !state || state.stage !== "ARTICLE" || !state.article) {
             paper.hidden = true;
             paper.replaceChildren();
             return;
         }
         const a = state.article;
+        const initialLevel = REDUCED_MOTION() ? a.trustLevelAfter : a.trustLevelBefore;
         paper.innerHTML = `
             <div class="stock-interview-sheet">
                 <div class="stock-interview-mast">
@@ -369,13 +474,24 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
                     <dt>${escapeHtml(a.profitLabel)}</dt>
                     <dd class="${a.profitPositive ? "is-up" : "is-dn"}">${escapeHtml(a.profitText)}</dd>
                 </dl>
-                <p class="stock-interview-tail">${escapeHtml(a.trustNote)}</p>
+                <div class="stock-interview-trust-row">
+                    <span>내 말에 대한 믿음</span>
+                    <span class="stock-interview-trust-change">${renderTrustDots(initialLevel)}<b>${escapeHtml(a.trustChangeLabel)}</b></span>
+                    <small>${escapeHtml(a.trustNote)}</small>
+                </div>
                 <div class="stock-interview-paper-actions">
                     <button type="button" class="stock-interview-paper-close" data-iv-dismiss>닫기</button>
                 </div>
             </div>
         `;
         paper.hidden = false;
+        if (!REDUCED_MOTION() && a.trustLevelAfter !== a.trustLevelBefore) {
+            trustAnimTimer = window.setTimeout(() => {
+                paper.querySelectorAll(".stock-interview-trust-change .stock-interview-dots i").forEach((dot, idx) => {
+                    dot.classList.toggle("on", idx < a.trustLevelAfter);
+                });
+            }, 500);
+        }
         paper.querySelector("[data-iv-dismiss]")?.addEventListener("click", async (ev) => {
             const btn = ev.currentTarget;
             const reqVersion = stateVersion;
@@ -420,7 +536,7 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         if (mood) {
             mood.textContent = !isChartOnlyWindow && state && state.stage === "ACTIVE" ? (state.crowdStatusText || "") : "";
         }
-        renderQuestionCard(stage);
+        renderQuestionCard(stage, shell);
         renderArticle(stage);
         showReactionBubble(stage);
 
@@ -452,7 +568,7 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         zone = REDUCED_MOTION() ? wantZone : zone + (wantZone - zone) * (1 - Math.pow(0.015, dt));
         if (Math.abs(zone - wantZone) < 0.002) zone = wantZone;
 
-        const zoneHeight = targetZoneHeight(shell) || 158;
+        const zoneHeight = targetZoneHeight(shell);
         const currentPx = Math.round(zone * zoneHeight);
         if (String(currentPx) !== shell.dataset.interviewZonePx) {
             shell.dataset.interviewZonePx = String(currentPx);
@@ -570,6 +686,14 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         observeVisibility();
         applyState();
     });
+
+    window.addEventListener("resize", () => {
+        if (resizeTimer) window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => {
+            resizeTimer = 0;
+            if (state) applyState();
+        }, 120);
+    }, { passive: true });
 
     observeVisibility();
     applyState();

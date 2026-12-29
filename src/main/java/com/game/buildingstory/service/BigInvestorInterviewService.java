@@ -129,9 +129,11 @@ public class BigInvestorInterviewService {
             boolean success = decision != null && decision.isSuccess();
             double finalHeat = model.resultDayHeat(previousHeat, success);
             double delta = finalHeat - previousHeat;
+            double beforeTrust = player.getInterviewTrust();
+            double afterTrust = model.nextTrust(beforeTrust, interview.getFirstAnswer(), interview.getSecondAnswer(), success);
             interview.finish(today, finalHeat, success);
-            double trustDelta = model.trustDelta(interview.getFirstAnswer(), interview.getSecondAnswer(), success);
-            player.adjustInterviewTrust(trustDelta);
+            interview.recordTrustLevels(model.trustLevel(beforeTrust), model.trustLevel(afterTrust));
+            player.adjustInterviewTrust(afterTrust - beforeTrust);
             return Map.of(interview.getStockKey(), delta);
         }
 
@@ -209,7 +211,7 @@ public class BigInvestorInterviewService {
         record Candidate(CompanyDecision decision, StockSpec stock, OwnedStock holding, long price, long marketValue) {}
         Candidate best = null;
         for (CompanyDecision decision : activeDecisions) {
-            if (decision.getType() != CompanyDecisionType.EXPAND) {
+            if (decision.getType() != CompanyDecisionType.EXPAND || !decision.hasExpansionClues()) {
                 continue;
             }
             int remainingDays = decision.getDueDay() - today;
@@ -414,23 +416,22 @@ public class BigInvestorInterviewService {
         boolean hasSecretary = !speaker.avatarUrl().isEmpty();
         String questionPrompt = "";
         if ("ASKING_FIRST".equals(stage)) {
-            double trust = player.getInterviewTrust();
-            if (hasSecretary) {
-                String trustHint = trust < 0.85
-                        ? " 이번엔 사람들이 반신반의해요."
-                        : trust >= 1.10 ? " 지난번 말씀 덕에 관심이 커요." : "";
-                questionPrompt = "기자가 왜 사셨는지 묻는데, 뭐라고 할까요?" + trustHint;
-            } else {
-                String trustHint = trust < 0.85
-                        ? " 이번엔 시장이 반신반의하는 분위기입니다."
-                        : trust >= 1.10 ? " 지난번 말씀 덕에 관심이 큽니다." : "";
-                questionPrompt = "왜 사셨나요? 한마디 부탁드립니다." + trustHint;
-            }
+            questionPrompt = hasSecretary
+                    ? "기자가 신사업이 성공할 것 같냐고 묻는데, 뭐라고 할까요?"
+                    : "신사업이 성공할까요? 한마디 부탁드립니다.";
         } else if ("ASKING_SECOND".equals(stage)) {
             questionPrompt = hasSecretary
                     ? "기자가 한 번 더 연락했어요. 지금도 같은 생각이신지 묻는데요."
                     : "지금도 같은 생각이신가요?";
         }
+
+        double currentTrust = player.getInterviewTrust();
+        int trustLevel = model.trustLevel(currentTrust);
+        String trustLabel = model.trustLabel(trustLevel);
+        boolean trustCanRecover = currentTrust < BigInvestorInterviewModel.DEFAULT_TRUST;
+        List<CompanyDecisionView.Fact> companyFacts = decisionRepository.findById(iv.getDecisionId())
+                .map(CompanyDecisionView::expansionFacts)
+                .orElse(List.of());
 
         StockPriceHistory latestCandle = priceHistoryRepository
                 .findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stockKey)
@@ -462,6 +463,10 @@ public class BigInvestorInterviewService {
                 questionPrompt,
                 speaker.name(),
                 speaker.avatarUrl(),
+                trustLevel,
+                trustLabel,
+                trustCanRecover,
+                companyFacts,
                 reactionBubble,
                 candleDirection,
                 markers,
@@ -496,7 +501,8 @@ public class BigInvestorInterviewService {
                     BigInvestorInterviewView.ArticleView a = buildArticle(iv, price);
                     String msg = "[건물주경제 · " + a.stockName() + " 특집] " + a.headline() + " — " + a.subhead()
                             + " (내가 한 말: " + a.saidText() + " · " + a.actualResultText()
-                            + " · " + a.profitLabel() + " " + a.profitText() + ")";
+                            + " · " + a.profitLabel() + " " + a.profitText()
+                            + " · 믿음 " + a.trustChangeLabel() + ")";
                     items.add(new PhoneItem(
                             "interview-article|" + iv.getId(),
                             msg,
@@ -673,17 +679,34 @@ public class BigInvestorInterviewService {
             }
         }
 
+        double beforeTrust = BigInvestorInterviewModel.clampTrust(iv.getTrustAtStart());
+        double afterTrust = model.nextTrust(beforeTrust, iv.getFirstAnswer(), iv.getSecondAnswer(), success);
+        int trustLevelBefore = iv.getTrustLevelBefore() != null ? iv.getTrustLevelBefore() : model.trustLevel(beforeTrust);
+        int trustLevelAfter = iv.getTrustLevelAfter() != null ? iv.getTrustLevelAfter() : model.trustLevel(afterTrust);
+        String beforeLabel = model.trustLabel(trustLevelBefore);
+        String afterLabel = model.trustLabel(trustLevelAfter);
+        String trustChangeLabel = beforeLabel.equals(afterLabel)
+                ? afterLabel
+                : beforeLabel + " → " + afterLabel;
+
+        double trustDelta = afterTrust - beforeTrust;
         String trustNote;
-        if (iv.getFirstAnswer() == FirstAnswer.WATCH) {
-            trustNote = "신중한 말로 믿음을 지켰습니다. 다음에도 귀를 기울입니다.";
-        } else if (success) {
-            trustNote = iv.getSecondAnswer() == SecondAnswer.GOT_AHEAD
-                    ? "신사업이 성공해 다음에도 사람이 모입니다."
-                    : "말한 대로 됐습니다. 다음 인터뷰에는 사람이 더 모입니다.";
-        } else if (iv.getSecondAnswer() == SecondAnswer.GOT_AHEAD) {
-            trustNote = "한발 물러선 덕에 믿음이 조금만 깎였습니다.";
+        if (!beforeLabel.equals(afterLabel)) {
+            if (trustLevelAfter > trustLevelBefore) {
+                trustNote = iv.getFirstAnswer() == FirstAnswer.WATCH
+                        ? "보통보다 높이려면 확신한 말이 맞아야 합니다."
+                        : "다음 인터뷰에는 사람이 더 모입니다.";
+            } else {
+                trustNote = "다음에는 사람이 덜 모입니다. “지켜보겠습니다”로 조금씩 되찾을 수 있습니다.";
+            }
+        } else if (trustDelta > 1e-9) {
+            trustNote = iv.getFirstAnswer() == FirstAnswer.WATCH && trustLevelAfter == 3
+                    ? "조금 올랐습니다. 보통보다 높이려면 확신한 말이 맞아야 합니다."
+                    : "조금 올랐습니다. 다음 인터뷰에는 사람이 더 모입니다.";
+        } else if (trustDelta < -1e-9) {
+            trustNote = "조금 내렸습니다. 다음에는 사람이 덜 모입니다. “지켜보겠습니다”로 조금씩 되찾을 수 있습니다.";
         } else {
-            trustNote = "말이 빗나갔습니다. 다음 인터뷰에는 사람이 덜 모입니다.";
+            trustNote = "그대로입니다.";
         }
 
         return new BigInvestorInterviewView.ArticleView(
@@ -696,6 +719,9 @@ public class BigInvestorInterviewService {
                 allSold ? "번 돈" : "지금까지 손익",
                 signedKoreanMoney(profit),
                 profit >= 0L,
+                trustLevelBefore,
+                trustLevelAfter,
+                trustChangeLabel,
                 trustNote
         );
     }

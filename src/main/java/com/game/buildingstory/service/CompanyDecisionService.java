@@ -151,11 +151,14 @@ public class CompanyDecisionService {
         String left = decision.getType() == CompanyDecisionType.REBUILD
                 ? "부채비율 " + CompanyDecisionPolicy.REBUILD_EXIT_DEBT_PERCENT + "% 이하까지"
                 : quartersLeftText(decision.getDueDay() - player.getElapsedDays());
+        List<CompanyDecisionView.Fact> facts = decision.isActive()
+                ? CompanyDecisionView.expansionFacts(decision)
+                : List.of();
         return new CompanyDecisionView.Row(
                 decision.getTitle(),
                 decision.isActive() ? decision.getReason() + " · " + left : decision.getReason(),
                 GameCalendar.dateText(decision.isActive() ? decision.getAnnouncedDay() : decision.getFinishedDay()),
-                decision.getGoal(), decision.getChanges(), decision.getResult());
+                decision.getGoal(), decision.getChanges(), decision.getResult(), facts);
     }
 
     private String quartersLeftText(int days) {
@@ -293,8 +296,16 @@ public class CompanyDecisionService {
             default -> throw new IllegalArgumentException("발표할 수 없는 결정입니다: " + type);
         }
         int due = player.getElapsedDays() + quarters * DAYS_PER_QUARTER;
-        CompanyDecision decision = decisionRepository.save(new CompanyDecision(player, stock.key(), type, title, reason, goal,
-                changes, due, success, opening, inFeed));
+        CompanyDecision entity = new CompanyDecision(player, stock.key(), type, title, reason, goal,
+                changes, due, success, opening, inFeed);
+        if (type == CompanyDecisionType.EXPAND) {
+            entity.recordExpansionClues(
+                    situation.recentSurpriseBasisPoints(),
+                    situation.expansionDebtPercent(),
+                    situation.productGrowthBasisPoints()
+            );
+        }
+        CompanyDecision decision = decisionRepository.save(entity);
         if (type.immediate()) {
             decision.finish(player.getElapsedDays(), "완료", "");
         }

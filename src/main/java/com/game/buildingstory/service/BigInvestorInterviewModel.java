@@ -102,24 +102,48 @@ public class BigInvestorInterviewModel {
         return Math.min(currentHeat, 0.0);
     }
 
-    /** 결과 날 믿음(T) 변화량. */
-    public double trustDelta(FirstAnswer first, SecondAnswer second, boolean success) {
+    /**
+     * 결과 날 새 믿음(T)을 계산한다.
+     * - 지켜보겠습니다: +0.10, 단 1.0까지만(이미 1.0 이상이면 변화 없음)
+     * - 확신(두 번째 질문 없음 또는 그렇습니다) 성공: +0.15 / 기대가 앞섰네요 성공: +0.10
+     * - 실패: -0.25 / -0.35 / -0.10, 답하지 않음: 0, 범위 0.5~1.2
+     */
+    public double nextTrust(double currentTrust, FirstAnswer first, SecondAnswer second, boolean success) {
+        double clamped = clampTrust(currentTrust);
         if (first == null || first == FirstAnswer.DECLINED) {
-            return 0.0;
+            return clamped;
         }
         if (first == FirstAnswer.WATCH) {
-            return 0.15;
+            return clamped < DEFAULT_TRUST ? Math.min(DEFAULT_TRUST, clamped + 0.10) : clamped;
         }
+        double delta;
         if (success) {
-            return 0.10;
+            delta = second == SecondAnswer.GOT_AHEAD ? 0.10 : 0.15;
+        } else if (second == SecondAnswer.STILL_CONFIDENT) {
+            delta = -0.35;
+        } else if (second == SecondAnswer.GOT_AHEAD) {
+            delta = -0.10;
+        } else {
+            delta = -0.25;
         }
-        if (second == SecondAnswer.STILL_CONFIDENT) {
-            return -0.35;
-        }
-        if (second == SecondAnswer.GOT_AHEAD) {
-            return -0.10;
-        }
-        return -0.25;
+        return clampTrust(clamped + delta);
+    }
+
+    /** 믿음 수치를 화면 표시용 1~5 단계로 변환한다(실제 숫자는 화면에 내보내지 않음). */
+    public int trustLevel(double trust) {
+        double clamped = clampTrust(trust);
+        if (clamped < 0.70) return 1;
+        if (clamped < 0.85) return 2;
+        if (clamped < 1.05) return 3;
+        if (clamped < 1.20) return 4;
+        return 5;
+    }
+
+    /** 믿음 단계(1~5)에 대응하는 이름: 1~2 낮음, 3 보통, 4~5 높음. */
+    public String trustLabel(int level) {
+        if (level <= 2) return "낮음";
+        if (level == 3) return "보통";
+        return "높음";
     }
 
     /**

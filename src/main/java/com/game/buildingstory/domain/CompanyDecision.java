@@ -64,6 +64,11 @@ public class CompanyDecision {
     private int openingImpactBasisPoints;
     private boolean inFeed;
 
+    /** EXPAND 발표 시점의 판단 근거 3종(nullable: 옛 결정은 null). */
+    private Integer clueSurpriseBasisPoints;
+    private Integer clueExpansionDebtPercent;
+    private Integer clueProductGrowthBasisPoints;
+
     protected CompanyDecision() {
     }
 
@@ -92,6 +97,18 @@ public class CompanyDecision {
         }
     }
 
+    public void recordExpansionClues(int recentSurpriseBasisPoints, int expansionDebtPercent, int productGrowthBasisPoints) {
+        this.clueSurpriseBasisPoints = recentSurpriseBasisPoints;
+        this.clueExpansionDebtPercent = expansionDebtPercent;
+        this.clueProductGrowthBasisPoints = productGrowthBasisPoints;
+    }
+
+    public boolean hasExpansionClues() {
+        return clueSurpriseBasisPoints != null
+                && clueExpansionDebtPercent != null
+                && clueProductGrowthBasisPoints != null;
+    }
+
     public Long getId() { return id; }
     public String getStockKey() { return stockKey; }
     public CompanyDecisionType getType() { return type; }
@@ -107,4 +124,7 @@ public class CompanyDecision {
     public boolean isSuccess() { return success; }
     public int getOpeningImpactBasisPoints() { return openingImpactBasisPoints; }
     public boolean isInFeed() { return inFeed; }
+    public Integer getClueSurpriseBasisPoints() { return clueSurpriseBasisPoints; }
+    public Integer getClueExpansionDebtPercent() { return clueExpansionDebtPercent; }
+    public Integer getClueProductGrowthBasisPoints() { return clueProductGrowthBasisPoints; }
 }

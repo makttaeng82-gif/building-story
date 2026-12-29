@@ -146,10 +146,8 @@ class BigInvestorInterviewTests {
 
         int startDay = pSuccess.getElapsedDays();
         int dueDay = startDay + 50;
-        decisionRepository.save(new CompanyDecision(
-                pSuccess, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "매출 확대", "", dueDay, true, 0, true));
-        decisionRepository.save(new CompanyDecision(
-                pFail, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "매출 확대", "", dueDay, false, 0, true));
+        saveExpandWithClues(pSuccess, "dailybrew", "해외 진출", dueDay, true);
+        saveExpandWithClues(pFail, "dailybrew", "해외 진출", dueDay, false);
 
         BigInvestorInterview ivOk = interviewService.startInterviewIfEligible(pSuccess).orElseThrow();
         BigInvestorInterview ivFail = interviewService.startInterviewIfEligible(pFail).orElseThrow();
@@ -214,9 +212,9 @@ class BigInvestorInterviewTests {
         StockLiquidityPolicy.PriceImpact expanded = liquidityPolicy.priceImpact(baseCap, expandedSellCap, 0L, -80_000L);
         assertThat(expanded).isEqualTo(legacy);
 
-        // 2. 평소 한도를 넘은 구간은 모두 -800bp(-8%)로 체결, 최종 충격도 -800bp에서 멈춤
+        // 2. 평소 한도를 넘은 구간은 -500bp(-5%)로 체결, 최종 충격은 -800bp(-8%)에서 멈춤
         StockLiquidityPolicy.PriceImpact beyondOnly = liquidityPolicy.priceImpact(baseCap, expandedSellCap, -baseCap, -150_000L);
-        assertThat(beyondOnly.averageBasisPoints()).isEqualTo(-800);
+        assertThat(beyondOnly.averageBasisPoints()).isEqualTo(-500);
         assertThat(beyondOnly.finalBasisPoints()).isEqualTo(-800);
 
         // 3. 250,000주를 한 번에 팔 때와 100,000주 + 150,000주로 나눠 팔 때 가중평균 충격이 같다
@@ -237,8 +235,7 @@ class BigInvestorInterviewTests {
         long baseCap = stockLiquidityService.baseCapacity(player, "dailybrew");
 
         // 진행 중인 EXPAND 결정 + 인터뷰 시작 + 확신 답변
-        CompanyDecision decision = decisionRepository.save(new CompanyDecision(
-                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "매출 확대", "", startDay + 50, true, 0, true));
+        CompanyDecision decision = saveExpandWithClues(player, "dailybrew", "해외 식품", startDay + 50, true);
         BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
         interviewService.setInterviewRandomForTest(new Random(7L));
         interviewService.answerFirst(player.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
@@ -324,23 +321,19 @@ class BigInvestorInterviewTests {
         // 1. 1% 미만 보유는 시작 불가
         Player underMajor = preparedStockPlayer("iv-under-1pct", "dailybrew", 0.005);
         int today = underMajor.getElapsedDays();
-        decisionRepository.save(new CompanyDecision(
-                underMajor, "dailybrew", CompanyDecisionType.EXPAND, "신사업", "성장", "목표", "", today + 50, true, 0, true));
+        saveExpandWithClues(underMajor, "dailybrew", "신사업", today + 50, true);
         assertThat(interviewService.startInterviewIfEligible(underMajor)).isEmpty();
 
         // 2. 남은 일수 44일(불가), 61일(불가), 45일(가능), 60일(가능)
         Player boundary = preparedStockPlayer("iv-boundary", "dailybrew", 0.011);
         int bDay = boundary.getElapsedDays();
-        CompanyDecision d44 = decisionRepository.save(new CompanyDecision(
-                boundary, "dailybrew", CompanyDecisionType.EXPAND, "신사업44", "성장", "목표", "", bDay + 44, true, 0, true));
-        CompanyDecision d61 = decisionRepository.save(new CompanyDecision(
-                boundary, "dailybrew", CompanyDecisionType.EXPAND, "신사업61", "성장", "목표", "", bDay + 61, true, 0, true));
+        CompanyDecision d44 = saveExpandWithClues(boundary, "dailybrew", "신사업44", bDay + 44, true);
+        CompanyDecision d61 = saveExpandWithClues(boundary, "dailybrew", "신사업61", bDay + 61, true);
         assertThat(interviewService.startInterviewIfEligible(boundary)).isEmpty();
         decisionRepository.delete(d44);
         decisionRepository.delete(d61);
 
-        CompanyDecision d45 = decisionRepository.save(new CompanyDecision(
-                boundary, "dailybrew", CompanyDecisionType.EXPAND, "신사업45", "성장", "목표", "", bDay + 45, true, 0, true));
+        CompanyDecision d45 = saveExpandWithClues(boundary, "dailybrew", "신사업45", bDay + 45, true);
         BigInvestorInterview started = interviewService.startInterviewIfEligible(boundary).orElseThrow();
         assertThat(started.getDecisionId()).isEqualTo(d45.getId());
         assertThat(started.getStatus()).isEqualTo(Status.ASKING_FIRST);
@@ -360,8 +353,7 @@ class BigInvestorInterviewTests {
         // 4. 중복 답변 안전성(첫 질문 2회 호출 -> 2번째 거절)
         Player dup = preparedStockPlayer("iv-dup", "dailybrew", 0.012);
         int dupDay = dup.getElapsedDays();
-        decisionRepository.save(new CompanyDecision(
-                dup, "dailybrew", CompanyDecisionType.EXPAND, "신사업60", "성장", "목표", "", dupDay + 60, true, 0, true));
+        saveExpandWithClues(dup, "dailybrew", "신사업60", dupDay + 60, true);
         BigInvestorInterview ivDup = interviewService.startInterviewIfEligible(dup).orElseThrow();
         assertThat(interviewService.answerFirst(dup.getId(), ivDup.getId(), FirstAnswer.CONFIDENT, dupDay).succeeded()).isTrue();
         assertThat(interviewService.answerFirst(dup.getId(), ivDup.getId(), FirstAnswer.WATCH, dupDay).succeeded()).isFalse();
@@ -374,8 +366,7 @@ class BigInvestorInterviewTests {
         Player player = preparedStockPlayer("iv-second-q", "dailybrew", 0.015);
         int startDay = player.getElapsedDays();
         int dueDay = startDay + 55;
-        CompanyDecision decision = decisionRepository.save(new CompanyDecision(
-                player, "dailybrew", CompanyDecisionType.EXPAND, "신사업2차", "성장", "목표", "", dueDay, false, 0, true));
+        CompanyDecision decision = saveExpandWithClues(player, "dailybrew", "신사업2차", dueDay, false);
         BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
 
         interviewService.setInterviewRandomForTest(new Random(11L));
@@ -412,13 +403,17 @@ class BigInvestorInterviewTests {
         assertThat(player.getInterviewTrust()).isCloseTo(0.90, within(1e-6));
 
         // 나머지 믿음 변화량 확인
-        assertThat(model.trustDelta(FirstAnswer.CONFIDENT, null, true)).isEqualTo(0.10);
-        assertThat(model.trustDelta(FirstAnswer.CONFIDENT, null, false)).isEqualTo(-0.25);
-        assertThat(model.trustDelta(FirstAnswer.CONFIDENT, SecondAnswer.STILL_CONFIDENT, false)).isEqualTo(-0.35);
-        assertThat(model.trustDelta(FirstAnswer.CONFIDENT, SecondAnswer.GOT_AHEAD, false)).isEqualTo(-0.10);
-        assertThat(model.trustDelta(FirstAnswer.WATCH, null, false)).isEqualTo(0.15);
-        assertThat(model.trustDelta(FirstAnswer.WATCH, null, true)).isEqualTo(0.15);
-        assertThat(model.trustDelta(FirstAnswer.DECLINED, null, false)).isEqualTo(0.0);
+        assertThat(model.nextTrust(1.0, FirstAnswer.CONFIDENT, null, true)).isCloseTo(1.15, within(1e-9));
+        assertThat(model.nextTrust(1.0, FirstAnswer.CONFIDENT, SecondAnswer.STILL_CONFIDENT, true)).isCloseTo(1.15, within(1e-9));
+        assertThat(model.nextTrust(1.0, FirstAnswer.CONFIDENT, SecondAnswer.GOT_AHEAD, true)).isCloseTo(1.10, within(1e-9));
+        assertThat(model.nextTrust(1.0, FirstAnswer.CONFIDENT, null, false)).isCloseTo(0.75, within(1e-9));
+        assertThat(model.nextTrust(1.0, FirstAnswer.CONFIDENT, SecondAnswer.STILL_CONFIDENT, false)).isCloseTo(0.65, within(1e-9));
+        assertThat(model.nextTrust(1.0, FirstAnswer.CONFIDENT, SecondAnswer.GOT_AHEAD, false)).isCloseTo(0.90, within(1e-9));
+        assertThat(model.nextTrust(0.85, FirstAnswer.WATCH, null, false)).isCloseTo(0.95, within(1e-9));
+        assertThat(model.nextTrust(0.95, FirstAnswer.WATCH, null, true)).isCloseTo(1.00, within(1e-9));
+        assertThat(model.nextTrust(1.00, FirstAnswer.WATCH, null, true)).isCloseTo(1.00, within(1e-9));
+        assertThat(model.nextTrust(1.15, FirstAnswer.WATCH, null, false)).isCloseTo(1.15, within(1e-9));
+        assertThat(model.nextTrust(1.0, FirstAnswer.DECLINED, null, false)).isCloseTo(1.00, within(1e-9));
         interviewService.setInterviewRandomForTest(new Random());
     }
 
@@ -435,7 +430,7 @@ class BigInvestorInterviewTests {
                 20_000L, 800_000L, 5_000_000L, 128_000L, 128_000L, 128_000L, 356_996L, 4, 128_000L, 356_996L);
         assertThat(guide.sellExpanded()).isTrue();
         assertThat(guide.sellLine()).isEqualTo("지금 사람이 많아 이번에 356,996주까지 팔 수 있습니다");
-        assertThat(guide.sellRefillLine()).isEqualTo("평소 128,000주의 2.8배 · 128,000주를 넘는 몫은 싸게 팔립니다");
+        assertThat(guide.sellRefillLine()).isEqualTo("평소 128,000주의 2.8배 · 넘는 몫은 5% 싸게 팔립니다");
 
         // 보유량이 평소 한도 이하이면 확장 문구 대신 일반 전량 매도 안내를 보여 준다
         StockOrderLimitGuide smallHolding = StockOrderLimitGuide.of(
@@ -450,8 +445,7 @@ class BigInvestorInterviewTests {
         // 1. 완료 전 인터뷰는 dismissArticle이 거부한다
         Player player = preparedStockPlayer("iv-ds-edge", "dailybrew", 0.015);
         int startDay = player.getElapsedDays();
-        decisionRepository.save(new CompanyDecision(
-                player, "dailybrew", CompanyDecisionType.EXPAND, "신사업", "성장", "목표", "", startDay + 50, true, 0, true));
+        saveExpandWithClues(player, "dailybrew", "신사업", startDay + 50, true);
         BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
         assertThat(interviewService.dismissArticle(player.getId(), iv.getId()).succeeded()).isFalse();
         assertThat(interviewRepository.findById(iv.getId()).orElseThrow().isArticleDismissed()).isFalse();
@@ -480,8 +474,7 @@ class BigInvestorInterviewTests {
         Player player = preparedStockPlayer("iv-add-buy", "dailybrew", 0.015);
         player.addSecuritiesCash(200_000_000_000L);
         int startDay = player.getElapsedDays();
-        CompanyDecision decision = decisionRepository.save(new CompanyDecision(
-                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "목표", "", startDay + 50, true, 0, true));
+        CompanyDecision decision = saveExpandWithClues(player, "dailybrew", "해외 식품", startDay + 50, true);
         BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
         interviewService.answerFirst(player.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
 
@@ -607,8 +600,7 @@ class BigInvestorInterviewTests {
             status.setRollbackOnly();
             Player p = playerRepository.findById(playerId).orElseThrow();
             int startDay = p.getElapsedDays();
-            decisionRepository.save(new CompanyDecision(
-                    p, "dailybrew", CompanyDecisionType.EXPAND, "신사업", "성장", "목표", "", startDay + 50, true, 0, true));
+            saveExpandWithClues(p, "dailybrew", "신사업", startDay + 50, true);
             BigInvestorInterview iv = interviewService.startInterviewIfEligible(p).orElseThrow();
             interviewService.answerFirst(p.getId(), iv.getId(), FirstAnswer.DECLINED, startDay);
 
@@ -667,8 +659,7 @@ class BigInvestorInterviewTests {
     void interviewViewAndHtmlContainNoLeakedInternals() throws Exception {
         Player player = preparedStockPlayer("iv-no-leak", "dailybrew", 0.015);
         int startDay = player.getElapsedDays();
-        decisionRepository.save(new CompanyDecision(
-                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "목표", "", startDay + 50, true, 0, true));
+        saveExpandWithClues(player, "dailybrew", "해외 진출", startDay + 50, true);
         BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
         interviewService.answerFirst(player.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
         advanceDays(player, 5);
@@ -682,8 +673,14 @@ class BigInvestorInterviewTests {
 
         assertThat(html).contains("data-interview-state");
         assertThat(html).contains("인터뷰 D-");
+        assertThat(html).contains("회사 사정");
         assertThat(html).doesNotContain("secondQuestionDay");
         assertThat(html).doesNotContain("trustAtStart");
+        assertThat(html).doesNotContain("interviewTrust");
+        assertThat(html).doesNotContain("successPercent");
+        assertThat(html).doesNotContain("clueSurpriseBasisPoints");
+        assertThat(html).doesNotContain("clueExpansionDebtPercent");
+        assertThat(html).doesNotContain("clueProductGrowthBasisPoints");
         assertThat(html).doesNotContain("currentHeat");
         assertThat(html).doesNotContain("previousHeat");
         assertThat(html).doesNotContain("resultSuccess");
@@ -697,8 +694,7 @@ class BigInvestorInterviewTests {
     void duplicateAnswerApiReturnsLatestViewAndListTagsAndDeclinedClearsListTag() throws Exception {
         Player player = preparedStockPlayer("iv-api-dup", "dailybrew", 0.015);
         int startDay = player.getElapsedDays();
-        decisionRepository.save(new CompanyDecision(
-                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "목표", "", startDay + 50, true, 0, true));
+        saveExpandWithClues(player, "dailybrew", "해외 진출", startDay + 50, true);
         BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
 
         MockHttpSession session = new MockHttpSession();
@@ -723,8 +719,7 @@ class BigInvestorInterviewTests {
         // 답하지 않기 -> view는 null이고 listTags에서 해당 종목이 사라진다
         Player declinePlayer = preparedStockPlayer("iv-api-dec", "dailybrew", 0.015);
         int decDay = declinePlayer.getElapsedDays();
-        decisionRepository.save(new CompanyDecision(
-                declinePlayer, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "목표", "", decDay + 50, true, 0, true));
+        saveExpandWithClues(declinePlayer, "dailybrew", "해외 진출", decDay + 50, true);
         BigInvestorInterview decIv = interviewService.startInterviewIfEligible(declinePlayer).orElseThrow();
         MockHttpSession decSession = new MockHttpSession();
         decSession.setAttribute("PLAYER_ID", declinePlayer.getId());
@@ -741,8 +736,7 @@ class BigInvestorInterviewTests {
     void finishedArticleFreezesAtAnnouncementClosePriceEvenAfterLaterPriceMoves() {
         Player player = preparedStockPlayer("iv-freeze", "dailybrew", 0.015);
         int startDay = player.getElapsedDays();
-        CompanyDecision decision = decisionRepository.save(new CompanyDecision(
-                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "목표", "", startDay + 50, true, 0, true));
+        CompanyDecision decision = saveExpandWithClues(player, "dailybrew", "해외 식품", startDay + 50, true);
         BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
         interviewService.answerFirst(player.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
 
@@ -787,12 +781,15 @@ class BigInvestorInterviewTests {
         // 비서 없는 플레이어: 기자 직접 말투 확인
         Player noSec = preparedStockPlayer("iv-no-sec", "dailybrew", 0.015);
         int startDay = noSec.getElapsedDays();
-        decisionRepository.save(new CompanyDecision(
-                noSec, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "목표", "", startDay + 50, true, 0, true));
+        saveExpandWithClues(noSec, "dailybrew", "해외 식품", startDay + 50, true);
         BigInvestorInterview iv = interviewService.startInterviewIfEligible(noSec).orElseThrow();
         BigInvestorInterviewView ask1 = interviewService.viewForStock(noSec, "dailybrew");
         assertThat(ask1.speakerName()).isEqualTo("기자의 연락");
-        assertThat(ask1.questionPrompt()).startsWith("왜 사셨나요? 한마디 부탁드립니다.");
+        assertThat(ask1.questionPrompt()).isEqualTo("신사업이 성공할까요? 한마디 부탁드립니다.");
+        assertThat(ask1.trustLevel()).isEqualTo(3);
+        assertThat(ask1.trustLabel()).isEqualTo("보통");
+        assertThat(ask1.trustCanRecover()).isFalse();
+        assertThat(ask1.companyFacts()).hasSize(3);
 
         interviewService.answerFirst(noSec.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
         iv.openSecondQuestion(startDay + 20);
@@ -811,8 +808,7 @@ class BigInvestorInterviewTests {
         // 성공했지만 손익이 마이너스 + 발표 당일 2회 매도(발표 직전 2번) + "기대가 앞섰네요" 성공 시 믿음 문구 확인
         Player p2 = preparedStockPlayer("iv-copy-2", "dailybrew", 0.015);
         int d2 = p2.getElapsedDays();
-        CompanyDecision dec2 = decisionRepository.save(new CompanyDecision(
-                p2, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "목표", "", d2 + 50, true, 0, true));
+        CompanyDecision dec2 = saveExpandWithClues(p2, "dailybrew", "해외 식품", d2 + 50, true);
         BigInvestorInterview iv2 = interviewService.startInterviewIfEligible(p2).orElseThrow();
         interviewService.answerFirst(p2.getId(), iv2.getId(), FirstAnswer.CONFIDENT, d2);
         iv2.openSecondQuestion(d2 + 20);
@@ -827,7 +823,130 @@ class BigInvestorInterviewTests {
         assertThat(finished.article().headline()).isEqualTo("신사업은 성공했지만");
         assertThat(finished.article().subhead()).isEqualTo("내 주식은 아직 손해다");
         assertThat(finished.article().sellTimingText()).isEqualTo("발표 직전 2번");
-        assertThat(finished.article().trustNote()).isEqualTo("신사업이 성공해 다음에도 사람이 모입니다.");
+        assertThat(finished.article().trustChangeLabel()).isEqualTo("보통 → 높음");
+        assertThat(finished.article().trustNote()).isEqualTo("다음 인터뷰에는 사람이 더 모입니다.");
+    }
+
+    @Test
+    @Transactional
+    void expansionCluesFreezeAtAnnouncementAndOldDecisionWithoutCluesDoesNotStartInterview() {
+        // 1. 단서가 없는 옛 결정은 인터뷰를 시작하지 않고, 경영 결정 화면에서도 회사 사정 줄을 숨긴다
+        Player legacy = preparedStockPlayer("iv-old-dec", "dailybrew", 0.015);
+        int d0 = legacy.getElapsedDays();
+        decisionRepository.save(new CompanyDecision(
+                legacy, "dailybrew", CompanyDecisionType.EXPAND, "옛 증설", "성장", "목표", "", d0 + 50, true, 0, true));
+        assertThat(interviewService.startInterviewIfEligible(legacy)).isEmpty();
+        ListedCompany legacyCompany = listedCompanyRepository.findByPlayerAndStockKey(legacy, "dailybrew").orElseThrow();
+        CompanyDecisionView legacyView = companyDecisionService.view(legacy, legacyCompany);
+        assertThat(legacyView.current()).isNotNull();
+        assertThat(legacyView.current().facts()).isEmpty();
+
+        // 2. 단서가 저장된 결정은 CompanyDecisionPolicy.successPercent와 동일한 경계(<50 / 50..90 / >90, signum)로 표시되고,
+        //    이후 회사 부채가 변해도 단서가 바뀌지 않는다
+        Player p = preparedStockPlayer("iv-clues-freeze", "dailybrew", 0.015);
+        int d = p.getElapsedDays();
+        CompanyDecision dec = new CompanyDecision(
+                p, "dailybrew", CompanyDecisionType.EXPAND, "즉시배송 신사업", "성장", "목표", "", d + 50, true, 0, true);
+        dec.recordExpansionClues(120, 49, -50);
+        decisionRepository.save(dec);
+
+        ListedCompany company = listedCompanyRepository.findByPlayerAndStockKey(p, "dailybrew").orElseThrow();
+        CompanyDecisionView beforeView = companyDecisionService.view(p, company);
+        assertThat(beforeView.current().facts()).containsExactly(
+                new CompanyDecisionView.Fact("실적", "예상보다 좋음", "good"),
+                new CompanyDecisionView.Fact("빚", "적음", "good"),
+                new CompanyDecisionView.Fact("주력 제품", "쇠퇴 중", "bad")
+        );
+        assertThat(beforeView.current().facts().get(1).value()).doesNotContain("%");
+
+        // 이후 회사 부채가 크게 늘어도 발표 시점 단서는 그대로 유지된다
+        company.invest(company.getNetAssets(), company.getNetAssets());
+        listedCompanyRepository.saveAndFlush(company);
+        CompanyDecisionView afterView = companyDecisionService.view(p, company);
+        assertThat(afterView.current().facts()).isEqualTo(beforeView.current().facts());
+
+        interviewService.startInterviewIfEligible(p).orElseThrow();
+        BigInvestorInterviewView ivView = interviewService.viewForStock(p, "dailybrew");
+        assertThat(ivView.companyFacts()).isEqualTo(beforeView.current().facts());
+
+        // 경계값 50, 90 -> 보통 / 91 -> 많음 / 0 -> 예상과 비슷, 안정적
+        CompanyDecision midDec = new CompanyDecision(
+                p, "dailybrew", CompanyDecisionType.EXPAND, "경계", "성장", "목표", "", d + 50, true, 0, true);
+        midDec.recordExpansionClues(0, 50, 0);
+        assertThat(CompanyDecisionView.expansionFacts(midDec)).containsExactly(
+                new CompanyDecisionView.Fact("실적", "예상과 비슷", "mid"),
+                new CompanyDecisionView.Fact("빚", "보통", "mid"),
+                new CompanyDecisionView.Fact("주력 제품", "안정적", "mid")
+        );
+        midDec.recordExpansionClues(-10, 91, 10);
+        assertThat(CompanyDecisionView.expansionFacts(midDec)).containsExactly(
+                new CompanyDecisionView.Fact("실적", "예상보다 나쁨", "bad"),
+                new CompanyDecisionView.Fact("빚", "많음", "bad"),
+                new CompanyDecisionView.Fact("주력 제품", "성장 중", "good")
+        );
+    }
+
+    @Test
+    @Transactional
+    void trustLevelBoundariesAndFinishedArticleTrustStayFrozenAfterLaterTrustChanges() {
+        assertThat(model.trustLevel(0.50)).isEqualTo(1);
+        assertThat(model.trustLevel(0.69)).isEqualTo(1);
+        assertThat(model.trustLevel(0.70)).isEqualTo(2);
+        assertThat(model.trustLevel(0.84)).isEqualTo(2);
+        assertThat(model.trustLevel(0.85)).isEqualTo(3);
+        assertThat(model.trustLevel(1.04)).isEqualTo(3);
+        assertThat(model.trustLevel(1.05)).isEqualTo(4);
+        assertThat(model.trustLevel(1.19)).isEqualTo(4);
+        assertThat(model.trustLevel(1.20)).isEqualTo(5);
+        assertThat(model.trustLabel(1)).isEqualTo("낮음");
+        assertThat(model.trustLabel(2)).isEqualTo("낮음");
+        assertThat(model.trustLabel(3)).isEqualTo("보통");
+        assertThat(model.trustLabel(4)).isEqualTo("높음");
+        assertThat(model.trustLabel(5)).isEqualTo("높음");
+
+        Player p = preparedStockPlayer("iv-trust-freeze", "dailybrew", 0.015);
+        p.adjustInterviewTrust(-0.25); // 0.75 (level 2, 낮음)
+        int d = p.getElapsedDays();
+        CompanyDecision dec = saveExpandWithClues(p, "dailybrew", "해외 식품", d + 50, false);
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(p).orElseThrow();
+        BigInvestorInterviewView askView = interviewService.viewForStock(p, "dailybrew");
+        assertThat(askView.trustLevel()).isEqualTo(2);
+        assertThat(askView.trustLabel()).isEqualTo("낮음");
+        assertThat(askView.trustCanRecover()).isTrue();
+
+        interviewService.answerFirst(p.getId(), iv.getId(), FirstAnswer.WATCH, d);
+        dec.finish(d + 5, "목표 미달", "");
+        advanceDays(p, 5);
+        stockService.processPriceUpdates(p);
+
+        assertThat(p.getInterviewTrust()).isCloseTo(0.85, within(1e-6));
+        BigInvestorInterviewView finished = interviewService.viewForStock(p, "dailybrew");
+        assertThat(finished.article().trustLevelBefore()).isEqualTo(2);
+        assertThat(finished.article().trustLevelAfter()).isEqualTo(3);
+        assertThat(finished.article().trustChangeLabel()).isEqualTo("낮음 → 보통");
+        assertThat(finished.article().trustNote()).isEqualTo("보통보다 높이려면 확신한 말이 맞아야 합니다.");
+
+        // 나중에 믿음이 1.20(높음)으로 올라도 과거 완료 기사의 이전/이후 단계는 변하지 않는다
+        p.adjustInterviewTrust(0.35);
+        BigInvestorInterviewView afterTrustChange = interviewService.viewForStock(p, "dailybrew");
+        assertThat(afterTrustChange.article().trustLevelBefore()).isEqualTo(2);
+        assertThat(afterTrustChange.article().trustLevelAfter()).isEqualTo(3);
+        assertThat(afterTrustChange.article().trustChangeLabel()).isEqualTo("낮음 → 보통");
+
+        // 옛 세이브(trustLevelBefore/After == null)도 안전하게 폴백된다
+        ReflectionTestUtils.setField(iv, "trustLevelBefore", null);
+        ReflectionTestUtils.setField(iv, "trustLevelAfter", null);
+        interviewRepository.saveAndFlush(iv);
+        BigInvestorInterviewView legacyTrust = interviewService.viewForStock(p, "dailybrew");
+        assertThat(legacyTrust.article().trustLevelBefore()).isEqualTo(2);
+        assertThat(legacyTrust.article().trustLevelAfter()).isEqualTo(3);
+    }
+
+    private CompanyDecision saveExpandWithClues(Player player, String stockKey, String title, int dueDay, boolean success) {
+        CompanyDecision decision = new CompanyDecision(
+                player, stockKey, CompanyDecisionType.EXPAND, title, "성장", "목표", "", dueDay, success, 0, true);
+        decision.recordExpansionClues(250, 42, 180);
+        return decisionRepository.save(decision);
     }
 
     private Player preparedStockPlayer(String username, String stockKey, double ownershipRatio) {

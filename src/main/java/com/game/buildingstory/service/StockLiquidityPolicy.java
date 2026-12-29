@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class StockLiquidityPolicy {
     private static final int MAX_MARGINAL_IMPACT_BASIS_POINTS = 800;
+    public static final int EXCESS_SELL_IMPACT_BASIS_POINTS = 500;
+    public static final int EXCESS_SELL_DISCOUNT_PERCENT = EXCESS_SELL_IMPACT_BASIS_POINTS / 100;
 
     public long capacity(StockSpec stock) {
         return capacity(stock, stock.issuedShares());
@@ -30,7 +32,8 @@ public class StockLiquidityPolicy {
 
     /**
      * 매도 한도가 평소 한도(buyCapacity)보다 넓어졌을 때의 가격 충격을 계산한다.
-     * 순매도가 평소 한도 이하인 구간은 기존 제곱식을 그대로 쓰고, 넘는 매도 물량은 모두 최대 충격 -8%(-800bp)로 체결한다.
+     * 순매도가 평소 한도 이하인 구간은 기존 제곱식을 그대로 쓰고, 넘는 매도 물량은 -5%(-500bp)로 체결한다.
+     * 거래 뒤 시장가 최종 충격은 기존과 같이 -8%(-800bp)에서 멈춘다.
      */
     public PriceImpact priceImpact(long buyCapacity, long sellCapacity, long beforeNetBuy, long signedQuantity) {
         long effectiveSellCapacity = Math.max(buyCapacity, sellCapacity);
@@ -58,7 +61,7 @@ public class StockLiquidityPolicy {
     private double impactIntegral(long netBuy, long capacity) {
         if (netBuy < -capacity) {
             double boundary = MAX_MARGINAL_IMPACT_BASIS_POINTS * (double) capacity / 3.0;
-            return boundary + MAX_MARGINAL_IMPACT_BASIS_POINTS * (double) (-capacity - netBuy);
+            return boundary + EXCESS_SELL_IMPACT_BASIS_POINTS * (double) (-capacity - netBuy);
         }
         double absolute = Math.abs((double) netBuy);
         return MAX_MARGINAL_IMPACT_BASIS_POINTS * absolute * absolute * absolute

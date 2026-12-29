@@ -95,6 +95,15 @@ html[data-stock-theme="light"] .stock-interview-bub {
     display: none;
 }
 
+.stock-interview-ask.is-below {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    margin: 8px 0 6px;
+    animation: none;
+}
+
 html[data-stock-theme="light"] .stock-interview-ask {
     background: rgba(255, 255, 255, 0.97);
     border-color: rgba(180, 130, 42, 0.5);
@@ -139,6 +148,145 @@ html[data-stock-theme="light"] .stock-interview-ask-who .stock-interview-speaker
     font-size: 14px;
     font-weight: 600;
     line-height: 1.42;
+}
+
+.stock-interview-ask-who-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.stock-interview-trust {
+    flex: none;
+    text-align: right;
+    font-size: 12px;
+    color: #b9c3d3;
+    line-height: 1.5;
+}
+
+.stock-interview-trust b {
+    color: #ffffff;
+    font-size: 13px;
+}
+
+html[data-stock-theme="light"] .stock-interview-trust {
+    color: #475569;
+}
+
+html[data-stock-theme="light"] .stock-interview-trust b {
+    color: #0f172a;
+}
+
+.stock-interview-dots {
+    display: inline-flex;
+    gap: 3px;
+    vertical-align: 1px;
+    margin-right: 5px;
+}
+
+.stock-interview-dots i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3a4a64;
+    transition: background 0.4s 0.15s;
+}
+
+.stock-interview-dots i.on {
+    background: #f0c97c;
+}
+
+html[data-stock-theme="light"] .stock-interview-dots i {
+    background: #cbd5e1;
+}
+
+html[data-stock-theme="light"] .stock-interview-dots i.on {
+    background: #b4822a;
+}
+
+.stock-interview-facts,
+.stock-decision-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    align-items: center;
+    margin: 10px 0;
+    padding: 7px 11px;
+    border-radius: 8px;
+    background: #101a2c;
+    font-size: 13px;
+    color: #dfe6f0;
+}
+
+.stock-decision-facts {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+}
+
+.stock-interview-facts > span:first-child,
+.stock-decision-facts > span:first-child {
+    color: #b9c3d3;
+}
+
+.stock-interview-facts .f b,
+.stock-decision-facts .f b {
+    font-weight: 700;
+}
+
+.stock-interview-facts .f.good b,
+.stock-decision-facts .f.good b {
+    color: #6fd99b;
+}
+
+.stock-interview-facts .f.bad b,
+.stock-decision-facts .f.bad b {
+    color: #ffa45c;
+}
+
+.stock-interview-facts .f.mid b,
+.stock-decision-facts .f.mid b {
+    color: #dfe6f0;
+}
+
+html[data-stock-theme="light"] .stock-interview-facts,
+html[data-stock-theme="light"] .stock-decision-facts {
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+html[data-stock-theme="light"] .stock-interview-facts > span:first-child,
+html[data-stock-theme="light"] .stock-decision-facts > span:first-child {
+    color: #475569;
+}
+
+html[data-stock-theme="light"] .stock-interview-facts .f.good b,
+html[data-stock-theme="light"] .stock-decision-facts .f.good b {
+    color: #15803d;
+}
+
+html[data-stock-theme="light"] .stock-interview-facts .f.bad b,
+html[data-stock-theme="light"] .stock-decision-facts .f.bad b {
+    color: #c2410c;
+}
+
+html[data-stock-theme="light"] .stock-interview-facts .f.mid b,
+html[data-stock-theme="light"] .stock-decision-facts .f.mid b {
+    color: #334155;
+}
+
+.stock-interview-opts button small .up {
+    color: #6fd99b;
+}
+
+.stock-interview-opts button small .dn {
+    color: #ffa45c;
+}
+
+html[data-stock-theme="light"] .stock-interview-opts button small .up {
+    color: #15803d;
+}
+
+html[data-stock-theme="light"] .stock-interview-opts button small .dn {
+    color: #c2410c;
 }
 
 .stock-interview-opts {
@@ -310,12 +458,46 @@ html[data-stock-theme="light"] .stock-interview-opts button small {
     font-size: 17px;
 }
 
-.stock-interview-tail {
-    margin: 0 0 12px;
+.stock-interview-trust-row {
+    margin: 0 0 11px;
     border-top: 1px solid #a28d6c;
     padding-top: 8px;
-    font-size: 13px;
+    font-size: 13.5px;
     color: #2a2118;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px 10px;
+    flex-wrap: wrap;
+}
+
+.stock-interview-trust-row > span:first-child {
+    color: #4a3a27 !important;
+    font-weight: 600;
+}
+
+.stock-interview-trust-change {
+    display: inline-flex;
+    align-items: center;
+}
+
+.stock-interview-trust-change b {
+    color: #2a2118;
+}
+
+.stock-interview-trust-row .stock-interview-dots i {
+    background: #cdbd9c;
+}
+
+.stock-interview-trust-row .stock-interview-dots i.on {
+    background: #a86a12;
+}
+
+.stock-interview-trust-row small {
+    flex-basis: 100%;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: #4a3a27;
 }
 
 .stock-interview-paper-actions {
@@ -418,6 +600,15 @@ html[data-stock-theme="light"] .stock-limit-guide.open strong {
         padding: 10px 11px;
     }
 
+    .stock-interview-ask-who {
+        flex-wrap: wrap;
+    }
+
+    .stock-interview-trust {
+        flex-basis: 100%;
+        text-align: left;
+    }
+
     .stock-interview-ask-who img {
         width: 38px;
         height: 38px;
@@ -476,11 +667,22 @@ html[data-stock-theme="light"] .stock-limit-guide.open strong {
         font-size: 13.5px;
     }
 
-    .stock-interview-tail {
+    .stock-interview-trust-row {
         margin: 0 0 6px;
         padding-top: 5px;
-        font-size: 11.5px;
-        line-height: 1.25;
+        gap: 3px 8px;
+        font-size: 12px;
+        line-height: 1.22;
+    }
+
+    .stock-interview-trust-row .stock-interview-dots i {
+        width: 7px;
+        height: 7px;
+    }
+
+    .stock-interview-trust-row small {
+        font-size: 11px;
+        line-height: 1.22;
     }
 
     .stock-interview-paper-close {

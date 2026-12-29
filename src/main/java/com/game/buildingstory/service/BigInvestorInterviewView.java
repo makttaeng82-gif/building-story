@@ -24,6 +24,10 @@ public record BigInvestorInterviewView(
         String questionPrompt,
         String speakerName,
         String speakerAvatarUrl,
+        int trustLevel,
+        String trustLabel,
+        boolean trustCanRecover,
+        List<CompanyDecisionView.Fact> companyFacts,
         String reactionBubble,
         String candleDirection,
         List<ChartMarker> markers,
@@ -41,6 +45,9 @@ public record BigInvestorInterviewView(
             String profitLabel,
             String profitText,
             boolean profitPositive,
+            int trustLevelBefore,
+            int trustLevelAfter,
+            String trustChangeLabel,
             String trustNote
     ) {}
 }

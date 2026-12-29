@@ -120,6 +120,10 @@ public class BigInvestorInterview {
     /** 결과 날(FINISHED)에만 설정된다. 진행 중에는 항상 null이다. */
     private Boolean resultSuccess;
 
+    /** 완료 시점의 믿음 단계(1~5). 이후 인터뷰가 진행돼도 과거 기사가 바뀌지 않도록 저장한다. */
+    private Integer trustLevelBefore;
+    private Integer trustLevelAfter;
+
     private boolean articleDismissed;
 
     protected BigInvestorInterview() {
@@ -282,6 +286,11 @@ public class BigInvestorInterview {
         this.status = Status.FINISHED;
     }
 
+    public void recordTrustLevels(int beforeLevel, int afterLevel) {
+        this.trustLevelBefore = Math.clamp(beforeLevel, 1, 5);
+        this.trustLevelAfter = Math.clamp(afterLevel, 1, 5);
+    }
+
     public void dismissArticle() {
         this.articleDismissed = true;
     }
@@ -344,5 +353,7 @@ public class BigInvestorInterview {
     public Integer getFirstSellDay() { return firstSellDay; }
     public long getLastSellPrice() { return lastSellPrice; }
     public Boolean getResultSuccess() { return resultSuccess; }
+    public Integer getTrustLevelBefore() { return trustLevelBefore; }
+    public Integer getTrustLevelAfter() { return trustLevelAfter; }
     public boolean isArticleDismissed() { return articleDismissed; }
 }

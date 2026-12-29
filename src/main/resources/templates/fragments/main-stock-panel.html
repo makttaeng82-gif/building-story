@@ -115,7 +115,14 @@
                                 <span class="stock-decision-when">지금 하는 일</span>
                                 <div><strong th:text="${now.title()}">데이터센터 증설</strong> <span th:text="${now.detail()}">주가 부진 만회 · 2분기 남음</span>
                                     <p th:text="'목표 ' + ${now.goal()}">목표</p>
-                                    <p th:unless="${now.changes().isEmpty()}" th:text="${now.changes()}">부채비율 35% → 58%</p></div>
+                                    <p th:unless="${now.changes().isEmpty()}" th:text="${now.changes()}">부채비율 35% → 58%</p>
+                                    <div class="stock-decision-facts" th:unless="${now.facts().isEmpty()}">
+                                        <span>회사 사정</span>
+                                        <span th:each="f : ${now.facts()}" th:class="'f ' + ${f.tone()}">
+                                            <th:block th:text="${f.label()}">실적</th:block> <b th:text="${f.value()}">예상보다 좋음</b>
+                                        </span>
+                                    </div>
+                                </div>
                             </li>
                             <li th:if="${decisions.current() == null}">
                                 <span class="stock-decision-when">지금 하는 일</span><div>진행 중인 큰 결정 없음</div>

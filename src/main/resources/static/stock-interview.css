@@ -1,0 +1,436 @@
+/* 큰손 인터뷰: 차트 하단 군중 무대, 질문 카드, 신문 기사, 목록 태그, 확장 매도 안내 */
+.stock-chart-shell {
+    position: relative;
+}
+
+.stock-interview-stage {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    overflow: hidden;
+    border-radius: 8px;
+    word-break: keep-all;
+}
+
+.stock-interview-stage[hidden] {
+    display: none;
+}
+
+.stock-interview-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    display: block;
+}
+
+.stock-interview-mood {
+    position: absolute;
+    left: 16px;
+    right: 122px;
+    bottom: 62px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 14px;
+    color: #ffffff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+}
+
+.stock-interview-mood:empty {
+    display: none;
+}
+
+html[data-stock-theme="light"] .stock-interview-mood {
+    color: #0f172a;
+    text-shadow: 0 1px 3px rgba(255, 255, 255, 0.95), 0 0 10px rgba(255, 255, 255, 0.9);
+}
+
+.stock-interview-bub {
+    position: absolute;
+    bottom: 136px;
+    left: 34%;
+    transform: translateX(-50%);
+    background: #f3f6fb;
+    color: #1a2537;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 13px 13px 13px 4px;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    animation: stock-iv-bub 3.4s both;
+    pointer-events: none;
+}
+
+html[data-stock-theme="light"] .stock-interview-bub {
+    background: #1e293b;
+    color: #f8fafc;
+}
+
+@keyframes stock-iv-bub {
+    0% { opacity: 0; transform: translate(-50%, 12px); }
+    12%, 82% { opacity: 1; transform: translate(-50%, 0); }
+    100% { opacity: 0; transform: translate(-50%, -8px); }
+}
+
+.stock-interview-ask {
+    position: absolute;
+    left: 14px;
+    right: 124px;
+    bottom: 58px;
+    padding: 13px 14px;
+    background: rgba(24, 36, 58, 0.96);
+    border: 1px solid rgba(230, 188, 105, 0.45);
+    border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    color: #eef2f8;
+    pointer-events: auto;
+    animation: stock-iv-rise 0.35s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.stock-interview-ask[hidden] {
+    display: none;
+}
+
+html[data-stock-theme="light"] .stock-interview-ask {
+    background: rgba(255, 255, 255, 0.97);
+    border-color: rgba(180, 130, 42, 0.5);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    color: #0f172a;
+}
+
+@keyframes stock-iv-rise {
+    from { transform: translateY(18px); opacity: 0; }
+}
+
+.stock-interview-ask-who {
+    display: flex;
+    gap: 11px;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.stock-interview-ask-who img {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex: none;
+    border: 1px solid rgba(230, 188, 105, 0.5);
+}
+
+.stock-interview-ask-who .stock-interview-speaker-badge {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #f0c97c;
+    margin-bottom: 2px;
+}
+
+html[data-stock-theme="light"] .stock-interview-ask-who .stock-interview-speaker-badge {
+    color: #9a6700;
+}
+
+.stock-interview-ask-who p {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.42;
+}
+
+.stock-interview-opts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.stock-interview-opts.is-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stock-interview-opts button {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #42546f;
+    background: #101a2c;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.stock-interview-opts button:hover:not(:disabled) {
+    border-color: #e6bc69;
+    background: #22304a;
+}
+
+.stock-interview-opts button:focus-visible {
+    outline: 2px solid #e6bc69;
+    outline-offset: 2px;
+}
+
+.stock-interview-opts button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.stock-interview-opts button b {
+    display: block;
+    font-size: 13.5px;
+    color: #f0c97c;
+}
+
+.stock-interview-opts button small {
+    display: block;
+    color: #b9c3d3;
+    font-size: 12px;
+    line-height: 1.35;
+    margin-top: 2px;
+}
+
+html[data-stock-theme="light"] .stock-interview-opts button {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+}
+
+html[data-stock-theme="light"] .stock-interview-opts button:hover:not(:disabled) {
+    border-color: #b4822a;
+    background: #fef9ee;
+}
+
+html[data-stock-theme="light"] .stock-interview-opts button b {
+    color: #8a5a00;
+}
+
+html[data-stock-theme="light"] .stock-interview-opts button small {
+    color: #475569;
+}
+
+/* 결과 신문 기사 오버레이 */
+.stock-interview-paper {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    background: url("/assets/deal/desk.webp") center / cover no-repeat;
+    border-radius: 8px;
+    pointer-events: auto;
+    z-index: 6;
+}
+
+.stock-interview-paper[hidden] {
+    display: none;
+}
+
+.stock-interview-sheet {
+    position: relative;
+    width: min(456px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 20px 34px 16px;
+    color: #2a2118;
+    background: url("/assets/deal/paper.webp") center / cover no-repeat #efe4cc;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    transform: rotate(-0.6deg);
+    animation: stock-iv-drop 0.65s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes stock-iv-drop {
+    from { transform: rotate(-7deg) scale(1.16); opacity: 0; }
+}
+
+.stock-interview-mast {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 3px double #57452e;
+    padding-bottom: 5px;
+    font-size: 12.5px;
+    color: #57452e;
+}
+
+.stock-interview-mast b {
+    font-family: "Title Serif", "Batang", serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: #2a2118;
+}
+
+.stock-interview-sheet h3 {
+    font-family: "Title Serif", "Batang", serif;
+    font-size: 25px;
+    line-height: 1.28;
+    margin: 12px 0 4px;
+    color: #2a2118;
+}
+
+.stock-interview-sub {
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: #3b2f22;
+}
+
+.stock-interview-dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 14px;
+    margin: 0 0 12px;
+    font-size: 14px;
+}
+
+.stock-interview-dl dt {
+    color: #6b563b;
+    margin: 0;
+}
+
+.stock-interview-dl dd {
+    margin: 0;
+    text-align: right;
+    font-weight: 700;
+    color: #2a2118;
+}
+
+.stock-interview-dl dd.is-up {
+    color: #b3202f;
+    font-size: 17px;
+}
+
+.stock-interview-dl dd.is-dn {
+    color: #1d58a8;
+    font-size: 17px;
+}
+
+.stock-interview-tail {
+    margin: 0 0 12px;
+    border-top: 1px solid #a28d6c;
+    padding-top: 8px;
+    font-size: 13px;
+    color: #2a2118;
+}
+
+.stock-interview-paper-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.stock-interview-paper-close {
+    cursor: pointer;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid #755f41;
+    background: #2a2118;
+    color: #f7efe0;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.stock-interview-paper-close:hover {
+    background: #403224;
+}
+
+/* 종목 목록 "인터뷰 D-35" 태그 */
+.stock-interview-list-tag {
+    display: inline-block;
+    margin-left: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    color: #ffda91;
+}
+
+.stock-interview-list-tag:empty {
+    display: none;
+}
+
+html[data-stock-theme="light"] .stock-interview-list-tag {
+    color: #9a6700;
+}
+
+/* 인터뷰 소식 줄 강조 */
+.stock-active-news-chip.is-interview {
+    border-color: rgba(230, 188, 105, 0.55);
+    cursor: default;
+}
+
+.stock-active-news-chip.is-interview .stock-news-certainty-pill {
+    background: rgba(230, 188, 105, 0.22);
+    color: #ffda91;
+}
+
+html[data-stock-theme="light"] .stock-active-news-chip.is-interview .stock-news-certainty-pill {
+    background: rgba(180, 130, 42, 0.16);
+    color: #8a5a00;
+}
+
+/* 매도 한도 확장 강조 */
+.stock-limit-guide.open {
+    border-color: #e6bc69 !important;
+    background: rgba(43, 38, 24, 0.92) !important;
+}
+
+.stock-limit-guide.open strong {
+    color: #ffda91 !important;
+}
+
+html[data-stock-theme="light"] .stock-limit-guide.open {
+    border-color: #c28d24 !important;
+    background: #fef9ee !important;
+}
+
+html[data-stock-theme="light"] .stock-limit-guide.open strong {
+    color: #8a5a00 !important;
+}
+
+/* 좁은 화면(390px) */
+@media (max-width: 640px) {
+    .stock-interview-mood {
+        left: 8px;
+        right: 98px;
+        bottom: 54px;
+        font-size: 12.5px;
+    }
+
+    .stock-interview-ask {
+        left: 8px;
+        right: 8px;
+        bottom: 46px;
+        padding: 10px 11px;
+    }
+
+    .stock-interview-ask-who img {
+        width: 38px;
+        height: 38px;
+    }
+
+    .stock-interview-ask-who p {
+        font-size: 13px;
+    }
+
+    .stock-interview-opts,
+    .stock-interview-opts.is-two {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+
+    .stock-interview-sheet {
+        padding: 15px 18px 13px;
+    }
+
+    .stock-interview-sheet h3 {
+        font-size: 20px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stock-interview-ask,
+    .stock-interview-sheet,
+    .stock-interview-bub {
+        animation: none !important;
+    }
+}

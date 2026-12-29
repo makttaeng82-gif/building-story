@@ -104,6 +104,8 @@ public class BigInvestorInterview {
     private long startAveragePrice;
     private long peakPrice;
 
+    private long boughtQuantity;
+    private long boughtCost;
     private long soldQuantity;
     private long soldProceeds;
     private int sellCount;
@@ -149,6 +151,8 @@ public class BigInvestorInterview {
         this.startOwnedQuantity = Math.max(0L, startOwnedQuantity);
         this.startAveragePrice = Math.max(0L, startAveragePrice);
         this.peakPrice = Math.max(1L, currentPrice);
+        this.boughtQuantity = 0L;
+        this.boughtCost = 0L;
         this.soldQuantity = 0L;
         this.soldProceeds = 0L;
         this.sellCount = 0;
@@ -229,6 +233,14 @@ public class BigInvestorInterview {
         if (price > this.peakPrice) {
             this.peakPrice = price;
         }
+    }
+
+    public void recordBuy(long quantity, long totalCost) {
+        if (this.status != Status.ACTIVE || quantity <= 0L) {
+            return;
+        }
+        this.boughtQuantity = Math.addExact(this.boughtQuantity, quantity);
+        this.boughtCost = Math.addExact(this.boughtCost, Math.max(0L, totalCost));
     }
 
     public void recordSale(int today, long quantity, long netProceeds, long averagePrice) {
@@ -314,6 +326,8 @@ public class BigInvestorInterview {
     public long getStartOwnedQuantity() { return startOwnedQuantity; }
     public long getStartAveragePrice() { return startAveragePrice; }
     public long getPeakPrice() { return peakPrice; }
+    public long getBoughtQuantity() { return boughtQuantity; }
+    public long getBoughtCost() { return boughtCost; }
     public long getSoldQuantity() { return soldQuantity; }
     public long getSoldProceeds() { return soldProceeds; }
     public int getSellCount() { return sellCount; }

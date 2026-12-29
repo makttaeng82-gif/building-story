@@ -72,7 +72,7 @@
                                 <strong th:text="${stock.name()}">회사</strong>
                                 <em class="stock-owner-company-badge" th:if="${stock.key() == 'player-company'}">내 기업</em>
                             </span>
-                            <small><span th:text="${stock.industry()}">업종</span><b class="stock-new-badge" th:if="${newListingKeys != null && newListingKeys.contains(stock.key())}">NEW</b><b class="stock-signal" data-stock-signal th:text="${stockSignals[stock.key()]}">새 소식</b></small>
+                            <small><span th:text="${stock.industry()}">업종</span><b class="stock-new-badge" th:if="${newListingKeys != null && newListingKeys.contains(stock.key())}">NEW</b><span class="stock-interview-list-tag" data-interview-list-tag th:text="${interviewListTags != null && interviewListTags[stock.key()] != null ? interviewListTags[stock.key()] : ''}"></span><b class="stock-signal" data-stock-signal th:text="${stockSignals[stock.key()]}">새 소식</b></small>
                         </span>
                         <b th:text="${quote.marketCapText()}">0원</b>
                         <em th:classappend="${quote.changeDirection()}" th:text="${quote.changePercentText()}">0%</em>
@@ -85,7 +85,12 @@
             <article th:with="quote=${selectedStockQuote},stock=${quote.stock()}" class="stock-detail active"
                      th:attr="data-stock-detail=${stock.key()}">
                 <header th:replace="~{fragments/stock-chart :: quoteHead(${quote}, ${stock})}"></header>
-                <div th:fragment="activeNewsStrip" class="stock-active-news-strip" th:if="${selectedStockActiveNews != null && !selectedStockActiveNews.isEmpty()}" aria-label="이 종목의 최근 소식">
+                <div th:fragment="activeNewsStrip" class="stock-active-news-strip" th:if="${selectedStockInterview != null || (selectedStockActiveNews != null && !selectedStockActiveNews.isEmpty())}" aria-label="이 종목의 최근 소식">
+                    <div class="stock-active-news-chip is-interview" th:if="${selectedStockInterview != null}" data-interview-news-chip>
+                        <span class="stock-news-certainty-pill" th:text="${selectedStockInterview.newsBadge()}">인터뷰</span>
+                        <strong th:text="${selectedStockInterview.newsText()}">주요 주주 인터뷰</strong>
+                        <em th:text="${selectedStockInterview.newsDueText()}">신사업 결과까지 D-35</em>
+                    </div>
                     <button th:each="activeNews : ${selectedStockActiveNews}" type="button"
                             class="stock-active-news-chip"
                             th:attr="data-stock-news-open=${activeNews.id()},data-stock-news-read-url=@{/stocks/news/{id}/read(id=${activeNews.id()})}">
@@ -646,9 +651,10 @@
                     <label>매도 수량 <input type="number" name="quantity" value="1" min="1" step="1" inputmode="numeric" required data-stock-order-quantity></label>
                     <button type="button" class="secondary" data-order-one>1주</button>
                 </div>
-                <div class="stock-limit-guide" data-price-field="sell-limit-guide"><th:block th:fragment="sellLimitGuide">
+                <div class="stock-limit-guide" data-price-field="sell-limit-guide" th:classappend="${quote.orderLimitGuide().sellExpanded()} ? ' open' : ''"><th:block th:fragment="sellLimitGuide">
                     <strong th:text="${quote.orderLimitGuide().sellLine()}"></strong>
-                    <small th:if="${!#strings.isEmpty(quote.orderLimitGuide().sellRefillLine())}" data-stock-refill-note th:text="${quote.orderLimitGuide().sellRefillLine()}"></small>
+                    <small th:if="${!#strings.isEmpty(quote.orderLimitGuide().sellRefillLine()) && !quote.orderLimitGuide().sellExpanded()}" data-stock-refill-note th:text="${quote.orderLimitGuide().sellRefillLine()}"></small>
+                    <small th:if="${!#strings.isEmpty(quote.orderLimitGuide().sellRefillLine()) && quote.orderLimitGuide().sellExpanded()}" th:text="${quote.orderLimitGuide().sellRefillLine()}"></small>
                 </th:block></div>
                 <div class="stock-order-percent-head"><span>최대 매도 가능 수량 대비</span><output data-stock-order-percent-output>직접 입력</output></div>
                 <input class="stock-order-range" type="range" min="1" max="100" value="50" data-stock-order-percent aria-label="매도 비율">

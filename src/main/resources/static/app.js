@@ -1,8 +1,9 @@
 import { detached, stockHost, setupStockButton, startStockWindow, stockLink } from "./stock-window.js?v=1";
-import { setupStockChart } from "./stock-chart.js?v=23";
+import { setupStockChart } from "./stock-chart.js?v=24";
+import { initStockInterviewStage } from "./stock-interview.js?v=1";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
-import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=7";
+import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=8";
 import { setupUiInteractions } from "./app-ui.js?v=scenes-v4";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v4";
@@ -1052,6 +1053,12 @@ function setupStockPanel() {
 if (document.body.classList.contains("view-stocks")) setupStockPanel();
 
 let disposeStockChart = setupStockChart({ onNewsOpen: syncGamePauseState });
+if (document.body.classList.contains("view-stocks")) {
+    initStockInterviewStage();
+    window.addEventListener("stock:interview-action-done", () => {
+        window.location.reload();
+    });
+}
 document.querySelector("[data-stock-detail]")?.addEventListener("click", (event) => {
     if (!event.target.closest("[data-stock-chart-detach]")) return;
     const stockKey = event.currentTarget.dataset.stockDetail;

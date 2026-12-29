@@ -71,13 +71,18 @@ public class StockLiquidityState {
     }
 
     /** 규칙 변경으로 산출 한도가 달라져도 현재 5일 구간의 누적 주문은 보존한다. */
-    public void updateCapacity(long capacity) {
-        if (capacity <= 0) {
+    public void updateCapacity(long newCapacity) {
+        if (newCapacity <= 0) {
             throw new IllegalArgumentException("유동성 수량은 1 이상이어야 합니다.");
         }
-        long existingSell = getSellCapacity();
-        this.capacity = Math.max(capacity, Math.max(0L, netPlayerBuyQuantity));
-        this.sellCapacity = Math.max(this.capacity, Math.max(existingSell, Math.max(0L, -netPlayerBuyQuantity)));
+        boolean wasExpanded = this.sellCapacity != null && this.sellCapacity > this.capacity;
+        long nextBase = Math.max(newCapacity, Math.max(0L, netPlayerBuyQuantity));
+        this.capacity = nextBase;
+        if (wasExpanded) {
+            this.sellCapacity = Math.max(nextBase, Math.max(this.sellCapacity, Math.max(0L, -netPlayerBuyQuantity)));
+        } else {
+            this.sellCapacity = Math.max(nextBase, Math.max(0L, -netPlayerBuyQuantity));
+        }
     }
 
     public void applyNetBuyChange(long signedQuantity) {

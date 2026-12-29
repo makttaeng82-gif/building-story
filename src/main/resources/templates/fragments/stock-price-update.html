@@ -26,10 +26,11 @@
         <span data-price-field="pbr" th:text="${quote.companyDetail().priceBookRatioText()}"></span>
         <span data-price-field="position-profit" th:class="${quote.valuationProfit() > 0 ? 'up' : (quote.valuationProfit() < 0 ? 'down' : 'flat')}" th:text="${quote.valuationProfitText()}"></span>
         <span data-price-field="buy-limit-guide" th:insert="~{fragments/main-stock-panel :: buyLimitGuide}"></span>
-        <span data-price-field="sell-limit-guide" th:insert="~{fragments/main-stock-panel :: sellLimitGuide}"></span>
+        <span data-price-field="sell-limit-guide" th:attr="data-sell-expanded=${quote.orderLimitGuide().sellExpanded()}" th:insert="~{fragments/main-stock-panel :: sellLimitGuide}"></span>
         <span data-price-field="holdings-value" th:text="${stockPriceHoldings.totalValuationText()}"></span>
         <span data-price-field="holdings-profit" th:class="${stockPriceHoldings.profitDirection()}" th:text="${stockPriceHoldings.totalProfitText()}"></span>
         <span data-price-field="founder-value" th:text="${quote.founderMarketValueText()}"></span>
+        <script type="application/json" data-interview-list-tags th:if="${interviewListTags != null}" th:inline="javascript">/*[[${interviewListTags}]]*/ {}</script>
         <script type="application/json" data-desk-previews th:if="${deskPreviews != null}" th:inline="javascript">/*[[${deskPreviews}]]*/ {}</script>
         <script type="application/json" data-price-rows th:inline="javascript">/*[[${stockPriceRows}]]*/ []</script>
         <script th:unless="${includeNews}" type="application/json" data-price-news th:inline="javascript">/*[[${stockPriceNews}]]*/ []</script>

@@ -45,6 +45,7 @@ public class MainPageModelAssembler {
     private final SecretaryChatService secretaryChatService;
     private final com.game.buildingstory.service.BuildingCatalog buildingCatalog;
     private final com.game.buildingstory.service.StockCatalog stockCatalog;
+    private final com.game.buildingstory.service.BigInvestorInterviewService bigInvestorInterviewService;
 
     public MainPageModelAssembler(GameService gameService, AnnualReviewService annualReviews, CompanyPageModelAssembler companyPageModelAssembler,
                                   ImportantSchedule importantSchedule, BeginnerGuide beginnerGuide, NextGoal nextGoal,
@@ -62,7 +63,8 @@ public class MainPageModelAssembler {
                                   SecretaryDisplay secretaryDisplay,
                                   SecretaryChatService secretaryChatService,
                                   com.game.buildingstory.service.BuildingCatalog buildingCatalog,
-                                  com.game.buildingstory.service.StockCatalog stockCatalog) {
+                                  com.game.buildingstory.service.StockCatalog stockCatalog,
+                                  com.game.buildingstory.service.BigInvestorInterviewService bigInvestorInterviewService) {
         this.annualReviews = annualReviews;
         this.gameService = gameService;
         this.companyPageModelAssembler = companyPageModelAssembler;
@@ -84,6 +86,7 @@ public class MainPageModelAssembler {
         this.secretaryChatService = secretaryChatService;
         this.buildingCatalog = buildingCatalog;
         this.stockCatalog = stockCatalog;
+        this.bigInvestorInterviewService = bigInvestorInterviewService;
     }
 
     void addStockNews(Player player, StockQuoteView quote, Model model) {
@@ -622,6 +625,8 @@ public class MainPageModelAssembler {
             model.addAttribute("stockSignals", stockSignalService.signals(player));
             model.addAttribute("selectedStockKey", selectedStockKey);
             model.addAttribute("selectedStockQuote", selectedStockQuote);
+            model.addAttribute("selectedStockInterview", bigInvestorInterviewService.viewForStock(player, selectedStockKey));
+            model.addAttribute("interviewListTags", bigInvestorInterviewService.listTagsByStock(player));
             model.addAttribute("shareholderStanding", com.game.buildingstory.service.StockShareholderService.standing(
                     selectedStockQuote.quantity(), selectedStockQuote.stock().issuedShares()));
             model.addAttribute("openMeetingCount", stockShareholderService.openMeetingNames(player).size());

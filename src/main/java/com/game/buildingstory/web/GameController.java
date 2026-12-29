@@ -56,6 +56,7 @@ public class GameController {
     private final com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService;
     private final com.game.buildingstory.service.StockShareholderService stockShareholderService;
     private final com.game.buildingstory.service.StockSignalService stockSignalService;
+    private final com.game.buildingstory.service.BigInvestorInterviewService bigInvestorInterviewService;
 
     public GameController(
             GameService gameService, AnnualReviewService annualReviews,
@@ -70,7 +71,8 @@ public class GameController {
             com.game.buildingstory.service.PlayerCompanyService playerCompanyService,
             com.game.buildingstory.service.CompanyHeadquartersService companyHeadquartersService,
             com.game.buildingstory.service.StockShareholderService stockShareholderService,
-            com.game.buildingstory.service.StockSignalService stockSignalService
+            com.game.buildingstory.service.StockSignalService stockSignalService,
+            com.game.buildingstory.service.BigInvestorInterviewService bigInvestorInterviewService
     ) {
         this.annualReviews = annualReviews;
         this.gameService = gameService;
@@ -86,6 +88,7 @@ public class GameController {
         this.companyHeadquartersService = companyHeadquartersService;
         this.stockShareholderService = stockShareholderService;
         this.stockSignalService = stockSignalService;
+        this.bigInvestorInterviewService = bigInvestorInterviewService;
     }
 
     @GetMapping("/")
@@ -242,6 +245,7 @@ public class GameController {
         companyMilestoneService.ensureHistory(player, stockKey);
         model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, stockKey));
         model.addAttribute("companyChainStage", companyEventChainService.stageText(player, stockKey));
+        model.addAttribute("selectedStockInterview", bigInvestorInterviewService.viewForStock(player, stockKey));
         return "stock-chart-window";
     }
 
@@ -251,6 +255,58 @@ public class GameController {
         if (buy > 0) previews.put("buy", Map.of("quantity", buy, "preview", gameService.stockOrderPreview(player, "buy", key, buy)));
         if (sell > 0) previews.put("sell", Map.of("quantity", sell, "preview", gameService.stockOrderPreview(player, "sell", key, sell)));
         model.addAttribute("deskPreviews", previews);
+    }
+
+    @PostMapping(value = "/stocks/interview/{id}/answer", produces = "application/json")
+    @ResponseBody
+    public Map<String, Object> answerBigInvestorInterview(
+            @PathVariable long id,
+            @RequestParam String answer,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        com.game.buildingstory.domain.BigInvestorInterview.FirstAnswer parsed;
+        try {
+            parsed = com.game.buildingstory.domain.BigInvestorInterview.FirstAnswer.valueOf(answer);
+        } catch (IllegalArgumentException ex) {
+            return Map.of("ok", false, "message", "잘못된 답변입니다.");
+        }
+        Player player = gameService.player(playerId);
+        var result = bigInvestorInterviewService.answerFirst(
+                playerId, id, parsed, gameService.lastStockMarketUpdateDay(player));
+        return Map.of("ok", result.succeeded(), "message", result.message());
+    }
+
+    @PostMapping(value = "/stocks/interview/{id}/answer-second", produces = "application/json")
+    @ResponseBody
+    public Map<String, Object> answerBigInvestorInterviewSecond(
+            @PathVariable long id,
+            @RequestParam String answer,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        com.game.buildingstory.domain.BigInvestorInterview.SecondAnswer parsed;
+        try {
+            parsed = com.game.buildingstory.domain.BigInvestorInterview.SecondAnswer.valueOf(answer);
+        } catch (IllegalArgumentException ex) {
+            return Map.of("ok", false, "message", "잘못된 답변입니다.");
+        }
+        var result = bigInvestorInterviewService.answerSecond(playerId, id, parsed);
+        return Map.of("ok", result.succeeded(), "message", result.message());
+    }
+
+    @PostMapping(value = "/stocks/interview/{id}/dismiss", produces = "application/json")
+    @ResponseBody
+    public Map<String, Object> dismissBigInvestorInterviewArticle(
+            @PathVariable long id,
+            HttpSession session
+    ) {
+        Long playerId = currentPlayerId(session);
+        if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        var result = bigInvestorInterviewService.dismissArticle(playerId, id);
+        return Map.of("ok", result.succeeded(), "message", result.message());
     }
 
     @GetMapping(value = "/stocks/price-panel", produces = "text/html")
@@ -276,6 +332,8 @@ public class GameController {
         model.addAttribute("stockChartMonth", GameCalendar.monthIndex(player.getElapsedDays()));
         model.addAttribute("companyListingNew", companyMilestoneService.isNewListing(player, stockKey));
         model.addAttribute("companyChainStage", companyEventChainService.stageText(player, stockKey));
+        model.addAttribute("selectedStockInterview", bigInvestorInterviewService.viewForStock(player, stockKey));
+        model.addAttribute("interviewListTags", bigInvestorInterviewService.listTagsByStock(player));
         if (deskBuy > 0 || deskSell > 0) addDeskPreviews(model, player, stockKey, deskBuy, deskSell);
         model.addAttribute("stockPriceRows", quotes.stream().map(row -> new StockPriceRow(
                 row.stock().key(), row.currentPrice(), row.currentPrice() * row.stock().issuedShares(),

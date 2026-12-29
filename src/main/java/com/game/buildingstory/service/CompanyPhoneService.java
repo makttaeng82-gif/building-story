@@ -35,6 +35,7 @@ public class CompanyPhoneService {
     private final PersonalCreditService personalCreditService;
     private final CompanyFoundationEligibilityService foundationEligibilityService;
     private final CompanyHeadquartersService headquartersService;
+    private final BigInvestorInterviewService bigInvestorInterviewService;
 
     @org.springframework.beans.factory.annotation.Autowired
     public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
@@ -42,7 +43,8 @@ public class CompanyPhoneService {
                                CompanyDilemmaService dilemmaService,
                                PersonalCreditService personalCreditService,
                                CompanyFoundationEligibilityService foundationEligibilityService,
-                               CompanyHeadquartersService headquartersService) {
+                               CompanyHeadquartersService headquartersService,
+                               BigInvestorInterviewService bigInvestorInterviewService) {
         this.moneyText = moneyText;
         this.netWorthService = netWorthService;
         this.incidentService = incidentService;
@@ -50,6 +52,17 @@ public class CompanyPhoneService {
         this.personalCreditService = personalCreditService;
         this.foundationEligibilityService = foundationEligibilityService;
         this.headquartersService = headquartersService;
+        this.bigInvestorInterviewService = bigInvestorInterviewService;
+    }
+
+    public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
+                               CompanyServiceIncidentService incidentService,
+                               CompanyDilemmaService dilemmaService,
+                               PersonalCreditService personalCreditService,
+                               CompanyFoundationEligibilityService foundationEligibilityService,
+                               CompanyHeadquartersService headquartersService) {
+        this(moneyText, netWorthService, incidentService, dilemmaService, personalCreditService,
+                foundationEligibilityService, headquartersService, null);
     }
 
     public CompanyPhoneService(MoneyText moneyText, NetWorthService netWorthService,
@@ -1527,6 +1540,17 @@ public class CompanyPhoneService {
                     p.getPendingSpecializedEventNotice(),
                     "내 건물 확인 →", "app", "realestate", p.getCurrentCity()
             ));
+        }
+
+        // 2-1) 큰손 인터뷰 연락 및 완료 기사 -> 주식 화면으로 이동 버튼만 제공(답변은 주식 화면에서만)
+        if (bigInvestorInterviewService != null) {
+            for (BigInvestorInterviewService.PhoneItem ivItem : bigInvestorInterviewService.phoneItems(p)) {
+                items.add(new ProactiveReportItem(
+                        ivItem.key(), leadKey, leadName, leadRole,
+                        ivItem.message(),
+                        ivItem.actionLabel(), "href", ivItem.targetUrl(), p.getCurrentCity()
+                ));
+            }
         }
 
         // 3) 능동 보고 A — 부동산 시너지 직전(1/2채 보유 + 실제 전환 가능한 일반 건물 및 가용 업종 존재 도시)

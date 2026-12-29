@@ -643,6 +643,61 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             });
             eventLayer.append(marker);
         });
+        drawInterviewMarkers(namespace);
+    }
+
+    function drawInterviewMarkers(namespace) {
+        const raw = shell.dataset.interviewMarkers;
+        if (!raw) return;
+        let markers;
+        try {
+            markers = JSON.parse(raw);
+        } catch {
+            return;
+        }
+        if (!Array.isArray(markers) || !markers.length || !visiblePoints.length) return;
+        const placed = new Map();
+        eventLayer.querySelectorAll(".chart-event-marker").forEach((el) => {
+            const m = /translate\(([^,]+),([^)]+)\)/.exec(el.getAttribute("transform") || "");
+            if (m) {
+                const bx = Math.round(Number(m[1]));
+                const by = Number(m[2]);
+                placed.set(bx, Math.min(placed.get(bx) ?? by, by));
+            }
+        });
+        markers.forEach((item) => {
+            const targetDay = Number(item.elapsedDays);
+            const label = String(item.label || "");
+            if (!targetDay || !label) return;
+            const point = visiblePoints.find((pt) => pt.elapsedDays >= targetDay)
+                || (visiblePoints.at(-1).elapsedDays + 5 >= targetDay ? visiblePoints.at(-1) : null);
+            if (!point) return;
+            const px = Math.round(point.x);
+            let y = Math.max(14, point.highY - 16);
+            for (const [bx, by] of placed.entries()) {
+                if (Math.abs(bx - px) < 20 && Math.abs(by - y) < 22) {
+                    y = Math.max(12, by - 22);
+                }
+            }
+            placed.set(px, y);
+            const g = document.createElementNS(namespace, "g");
+            g.classList.add("chart-event-marker", "chart-interview-marker");
+            g.setAttribute("transform", `translate(${point.x},${y})`);
+            const circle = document.createElementNS(namespace, "circle");
+            circle.setAttribute("r", "10");
+            circle.setAttribute("fill", label === "말" ? "#e6bc69" : "#f3ead9");
+            circle.setAttribute("stroke", label === "말" ? "#b4822a" : "#8b7355");
+            circle.setAttribute("stroke-width", "1.5");
+            const text = document.createElementNS(namespace, "text");
+            text.setAttribute("y", "3.5");
+            text.setAttribute("fill", "#241804");
+            text.setAttribute("font-weight", "700");
+            text.textContent = label;
+            const title = document.createElementNS(namespace, "title");
+            title.textContent = label === "말" ? "인터뷰 발언일" : "인터뷰 중 매도일";
+            g.append(title, circle, text);
+            eventLayer.append(g);
+        });
     }
 
     function drawAxes({ min, max, step }, occupiedLabelYs) {
@@ -682,7 +737,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const label = document.createElementNS(namespace, "text");
             label.classList.add("chart-date-label");
             label.setAttribute("x", dateLabelX(point.x));
-            label.setAttribute("y", plotBottom + 24);
+            label.setAttribute("y", axisBottom + 24);
             label.setAttribute("text-anchor", "middle");
             label.textContent = axisDate(point);
             dateAxisLayer.append(label);
@@ -691,7 +746,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             line.setAttribute("x1", point.x);
             line.setAttribute("x2", point.x);
             line.setAttribute("y1", plotTop);
-            line.setAttribute("y2", plotBottom);
+            line.setAttribute("y2", axisBottom);
             gridLayer.append(line);
         });
     }
@@ -769,15 +824,19 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         return occupied;
     }
 
+    let axisBottom = 244;
+
     function layoutPlot() {
         chartWidth = chart.clientWidth || chartWidth;
         plotRight = chartWidth - (chartWidth < 500 ? 98 : 118);
         chartHeight = chart.clientHeight || chartHeight;
-        plotBottom = chartHeight - 56;
+        axisBottom = chartHeight - 56;
+        const interviewZonePx = Math.max(0, Number(shell.dataset.interviewZonePx) || 0);
+        plotBottom = Math.max(plotTop + 90, axisBottom - interviewZonePx);
         chart.setAttribute("viewBox", `0 0 ${chartWidth} ${chartHeight}`);
         [plotClip, hoverBand].forEach((rect) => rect?.setAttribute("height", plotBottom - plotTop));
         crosshairY.setAttribute("y2", plotBottom);
-        crosshairDate.setAttribute("y", plotBottom + 24);
+        crosshairDate.setAttribute("y", axisBottom + 24);
         fairLowerIndicator.setAttribute("y", plotBottom - 6);
         [plotClip, fairBand].forEach((rect) => {
             rect.setAttribute("x", plotLeft);
@@ -1403,11 +1462,14 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
     render();
     renderTechnicalSignals();
     animateNewCandle();
+    const onInterviewRelayout = () => render();
+    shell.addEventListener("stock:chart-relayout", onInterviewRelayout);
     const resizeObserver = new ResizeObserver(() => {
         if (chart.clientWidth && (chart.clientWidth !== chartWidth || chart.clientHeight !== chartHeight)) render();
     });
     resizeObserver.observe(chart);
     return () => {
+        shell.removeEventListener("stock:chart-relayout", onInterviewRelayout);
         resizeObserver.disconnect();
         dialogListeners.abort();
         newsRequest?.abort();

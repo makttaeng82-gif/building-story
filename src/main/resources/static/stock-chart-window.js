@@ -1,4 +1,5 @@
-import { setupStockChart } from "./stock-chart.js?v=23";
+import { setupStockChart } from "./stock-chart.js?v=24";
+import { initStockInterviewStage } from "./stock-interview.js?v=1";
 
 function activeGameWindow(host) {
     return host.document.querySelector(".game-frame.is-active")?.contentWindow || host;
@@ -17,6 +18,7 @@ function setupChartWindow() {
     let detail = document.querySelector("[data-stock-detail]");
 
     let disposeChart = setupStockChart({ detached: true });
+    initStockInterviewStage();
     returnButton.addEventListener("click", () => {
         try {
             host?.focus();
@@ -48,10 +50,26 @@ function setupChartWindow() {
                     throw new Error("Chart refresh returned another session or stock");
                 }
                 // Keep the popup and its chart preferences alive between price updates.
+                const preservedStage = detail.querySelector("[data-interview-stage]");
+                const preservedZonePx = detail.querySelector(".stock-chart-shell")?.dataset.interviewZonePx || "";
+                const preservedMarkers = detail.querySelector(".stock-chart-shell")?.dataset.interviewMarkers || "";
+                if (preservedStage) preservedStage.remove();
                 disposeChart?.();
                 detail.replaceWith(incoming);
                 detail = incoming;
+                const nextShell = detail.querySelector(".stock-chart-shell[data-stock-chart]");
+                if (nextShell) {
+                    if (preservedZonePx) nextShell.dataset.interviewZonePx = preservedZonePx;
+                    if (preservedMarkers) nextShell.dataset.interviewMarkers = preservedMarkers;
+                    if (preservedStage) nextShell.append(preservedStage);
+                }
                 disposeChart = setupStockChart({ detached: true });
+                const nextIvScript = detail.querySelector("script[data-interview-state]");
+                let nextIvState = null;
+                if (nextIvScript) {
+                    try { nextIvState = JSON.parse(nextIvScript.textContent || "null"); } catch { nextIvState = null; }
+                }
+                window.dispatchEvent(new CustomEvent("stock:interview-updated", { detail: nextIvState }));
                 if (switching) {
                     window.history.replaceState(null, "", url.pathname + url.search);
                     document.title = html.title;

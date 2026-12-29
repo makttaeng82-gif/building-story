@@ -1,0 +1,32 @@
+# 큰손 인터뷰 구현
+
+- 브랜치: `gemini/interview` (기준 `bc29e0e9`)
+- 기획·지시서: `docs/content-design/BIG_INVESTOR_INTERVIEW_SPEC.md`, `docs/content-design/STOCK_PUMP_PLAN.md`
+- 목적: 상장기업의 신사업·증설(`EXPAND`) 발표 45~60일 전 주요 주주(1% 이상)에게 기자 인터뷰를 제공하고, 열기(p)와 군중 수(c)에 따라 매도 한도(1~3배, 초과 물량 -8% 체결)와 결과 신문 기사를 제공하는 기능 구현.
+
+## 변경 범위
+
+1. **도메인·저장 (`BigInvestorInterview`, `Player`, `StockPriceHistory`, `StockLiquidityState`)**
+   - `BigInvestorInterview` 엔티티·리포지토리 추가(`uk_interview_player_decision`으로 한 결정당 1회 DB 제약, 1년 지난 완료 기록 정리). 진행 중에는 `resultSuccess`를 저장하지 않고 완료 시점에만 기록.
+   - `Player.interviewTrust` (nullable, 기본 1.0, 범위 0.5~1.2), `StockPriceHistory.interviewImpactBasisPoints` (nullable), `StockLiquidityState.sellCapacity` (nullable) 추가(`ddl-auto=update` 기존 세이브 호환).
+   - 진행 중 추가 매수(`boughtQuantity`, `boughtCost`)와 매도(`soldQuantity`, `soldProceeds`)를 모두 기록해 기사 번 돈 = `판 돈 + 남은 주식 평가액 - (시작 보유 원가 + 추가 매수 금액)`으로 계산.
+2. **열기 수학 모델·서비스·주가/유동성 연동 (`BigInvestorInterviewModel`, `BigInvestorInterviewService`, `StockService`, `StockLiquidityPolicy`, `StockLiquidityService`, `StockDividendService`, `StockOrderLimitGuide`)**
+   - `BigInvestorInterviewModel`: 첫 갱신(20% 허탕 / 80% 상승), 이후 갱신(25% 하락 / 75% 상승, 평균 변화 0), 두 번째 질문(`dueDay-35..dueDay-20` 사전 예약, `[그렇습니다]` 절반 ±0.5s 평균 0 / `[기대가 앞섰네요]` -0.4s), 결과 날(성공 `+0.25·max(p,0)`, 실패 `min(p,0)`), `c = clamp((p+0.02)/0.20, 0, 1)`, 매도 한도 배수 `1 + 2c`.
+   - `StockService`: `StockPriceModel` 15% 제한 뒤 `exp(deltaP)`를 별도 반영하고 고가·저가·변동 원인을 맞춤(`chartFactorText`의 기존 `noise` 이중 합산 오류도 수정해 원인 합계 = 실제 실현 변동 일치). 인터뷰 난수를 별도 분리해 비인터뷰·`답하지 않기`는 기존 가격·거래량과 완전히 동일.
+   - `StockLiquidityPolicy` / `StockLiquidityService` / `StockDividendService`: 매도 한도만 확장(매수 불변), 평소 한도 초과 매도는 `-8%(-800bp)` 체결·분할 매도 평균가 불변, 배당일 `rebase`는 기준가만 배당만큼 낮추고 누적 주문량 유지(전 종목), `updateCapacity` 축소 시 평범한 종목의 `sellCapacity`가 남지 않도록 보정.
+   - `StockOrderLimitGuide`: 확장 매도 안내 문구(`지금 사람이 많아 이번에 N주까지 팔 수 있습니다 / 평소 M주의 X배 · M주를 넘는 몫은 싸게 팔립니다`).
+3. **화면·컨트롤러·휴대폰 (`BigInvestorInterviewView`, `GameController`, `MainPageModelAssembler`, `CompanyPhoneService`, `stock-interview.js/css`, `stock-chart.js`, `stock-price-refresh.js`, `stock-chart-window.js`, 템플릿)**
+   - 화면 DTO(`BigInvestorInterviewView`)에 성공 여부(완료 전)·열기·비율·믿음 수치·`secondQuestionDay`를 절대 포함하지 않음. 사람 수는 정수 `crowdCount`(0~34)와 현재형 문구(`지금 모인 사람 적음 / 보통 / 많음`)만 전달.
+   - 차트 `plotBottom`을 인터뷰 중 158px(좁은 화면 128px) 부드럽게 올려 `<svg class="stock-candle-chart">` 하단에 34명 군중 캔버스·질문 카드(비서 초상 또는 `기자의 연락`)·반응 말풍선(이번 5일 반응만)·결과 신문 기사(`/assets/deal/desk.webp`, `paper.webp`) 배치. `stock-price-refresh.js` 교체 시 캔버스가 유지됨.
+   - 차트에 `"말"`/`"판"` 배지 표시(E/N과 겹치지 않음), 종목 목록 `"인터뷰 D-N"` 태그, 소식 줄, 휴대폰 능동 보고(답변 대기 시 `"주식 화면에서 답해 주세요"` + 이동 버튼, 완료 시 기사 요약).
+   - 적용 범위: 본 화면 주식, 주식 분리 창, 떼어 낸 차트 창(그림만, 질문 카드 숨김), 390px 좁은 화면, 다크·라이트 테마, `prefers-reduced-motion`, `IntersectionObserver` 비가시 정지.
+
+## 검증 결과
+- 전체 Java 테스트(`.\gradlew.bat test`): 862/862 통과(실패 0, `BigInvestorInterviewTests` 15건 포함)
+- `node --test src/test/js/*.mjs`: 87/87 통과
+- 임시 테스트 DB 기반 6개 화면 캡처 확인(본 화면 1320 다크/라이트, 주식 분리 창 1320 다크, 결과 신문 기사 1320 다크, 390px 다크, 떼어 낸 차트 창 900 다크)
+
+## 리뷰 상태
+- 구현자: 제미나이 (`gemini/interview`)
+- 1단계 서버 규칙 중간 점검: 클로드 확인 완료(지적 6건 모두 2단계에 반영)
+- 독립 리뷰: 딥식이에게 요청 완료 (`orca orchestration send`)

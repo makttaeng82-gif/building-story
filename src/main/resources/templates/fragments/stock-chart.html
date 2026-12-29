@@ -24,6 +24,7 @@
 </header>
 
 <div th:fragment="plot(quote)" data-stock-chart-region>
+    <script type="application/json" data-interview-state th:if="${selectedStockInterview != null}" th:inline="javascript">/*[[${selectedStockInterview}]]*/ null</script>
     <div class="stock-chart-toolbar">
         <div class="stock-chart-heading">
             <strong>주가 흐름</strong>

@@ -21,17 +21,31 @@ import com.game.buildingstory.repo.StockLiquidityStateRepository;
 import com.game.buildingstory.repo.StockPriceHistoryRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.Random;
 import java.util.SplittableRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 class BigInvestorInterviewTests {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     @Autowired private BigInvestorInterviewModel model;
     @Autowired private BigInvestorInterviewService interviewService;
@@ -41,6 +55,7 @@ class BigInvestorInterviewTests {
     @Autowired private OwnedStockRepository ownedStockRepository;
     @Autowired private PlayerRepository playerRepository;
     @Autowired private StockService stockService;
+    @Autowired private StockMarketRegimeService stockMarketRegimeService;
     @Autowired private StockLiquidityService stockLiquidityService;
     @Autowired private StockLiquidityStateRepository liquidityStateRepository;
     @Autowired private StockLiquidityPolicy liquidityPolicy;
@@ -411,6 +426,208 @@ class BigInvestorInterviewTests {
         assertThat(guide.sellExpanded()).isTrue();
         assertThat(guide.sellLine()).isEqualTo("지금 사람이 많아 이번에 356,996주까지 팔 수 있습니다");
         assertThat(guide.sellRefillLine()).isEqualTo("평소 128,000주의 2.8배 · 128,000주를 넘는 몫은 싸게 팔립니다");
+    }
+
+    @Test
+    @Transactional
+    void interviewProfitIncludesAdditionalBuysDuringInterview() {
+        Player player = preparedStockPlayer("iv-add-buy", "dailybrew", 0.015);
+        player.addSecuritiesCash(200_000_000_000L);
+        int startDay = player.getElapsedDays();
+        CompanyDecision decision = decisionRepository.save(new CompanyDecision(
+                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "목표", "", startDay + 50, true, 0, true));
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
+        interviewService.answerFirst(player.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
+
+        long startQty = iv.getStartOwnedQuantity();
+        long startAvg = iv.getStartAveragePrice();
+        long extraQty = 10_000L;
+        long cashBeforeBuy = player.getSecuritiesCash();
+        assertThat(stockService.buyStockResult(player, "dailybrew", extraQty).succeeded()).isTrue();
+        long actualBuyCost = cashBeforeBuy - player.getSecuritiesCash();
+
+        BigInvestorInterview afterBuy = interviewRepository.findById(iv.getId()).orElseThrow();
+        assertThat(afterBuy.getBoughtQuantity()).isEqualTo(extraQty);
+        assertThat(afterBuy.getBoughtCost()).isEqualTo(actualBuyCost);
+
+        // 보유 전량을 나눠서 매도
+        long cashBeforeSell = player.getSecuritiesCash();
+        while (stockService.ownedQuantity(player, "dailybrew") > 0) {
+            long sellable = Math.min(stockService.ownedQuantity(player, "dailybrew"),
+                    stockLiquidityService.availableSellQuantity(player, "dailybrew"));
+            if (sellable <= 0) {
+                advanceDays(player, 5);
+                stockService.processPriceUpdates(player);
+                continue;
+            }
+            assertThat(stockService.sellStockResult(player, "dailybrew", sellable).succeeded()).isTrue();
+        }
+        long totalProceeds = player.getSecuritiesCash() - cashBeforeSell;
+        BigInvestorInterview afterSell = interviewRepository.findById(iv.getId()).orElseThrow();
+        long expectedProfit = totalProceeds - (startQty * startAvg + actualBuyCost);
+        assertThat(interviewService.calculateInterviewProfit(afterSell, 25_000L)).isEqualTo(expectedProfit);
+    }
+
+    @Test
+    void updateCapacityShrinkDoesNotExpandNormalSellCapacity() {
+        Player player = new Player("cap-shrink-user", "hash");
+        StockLiquidityState normal = new StockLiquidityState(player, "dailybrew", 200_000L, 20_000L);
+        normal.updateCapacity(150_000L);
+        assertThat(normal.getCapacity()).isEqualTo(150_000L);
+        assertThat(normal.getSellCapacity()).isEqualTo(150_000L);
+
+        // 이미 매도 한도가 넓혀진 인터뷰 종목은 유지된다
+        StockLiquidityState expanded = new StockLiquidityState(player, "dailybrew", 200_000L, 20_000L);
+        expanded.refresh(200_000L, 500_000L, 20_000L, 10);
+        expanded.updateCapacity(150_000L);
+        assertThat(expanded.getCapacity()).isEqualTo(150_000L);
+        assertThat(expanded.getSellCapacity()).isEqualTo(500_000L);
+    }
+
+    @Test
+    void chartFactorTextAttributionSumMatchesRealizedMove() {
+        Player player = new Player("factor-sum-user", "hash");
+        StockPriceModel priceModel = new StockPriceModel();
+        StockPriceModel.Result base = priceModel.calculate(new StockPriceModel.Input(
+                100_000L, 102_000L, -0.5, -0.3, 0.2, -0.4, 50, 1.8, StockRiskType.NORMAL
+        ), new Random(99L));
+        BigInvestorInterviewModel.PriceAdjustment adj = model.applyHeatToPrice(base, 0.09);
+        StockPriceHistory row = new StockPriceHistory(
+                player, "dailybrew", base.open(), adj.high(), adj.low(), adj.close(), 1000L,
+                base.marketImpactBasisPoints(), base.industryImpactBasisPoints(), base.companyImpactBasisPoints(),
+                base.earningsImpactBasisPoints(), base.valuationImpactBasisPoints(), base.trendImpactBasisPoints(),
+                base.idiosyncraticImpactBasisPoints(), base.noiseImpactBasisPoints(), adj.totalPathImpactBasisPoints()
+        );
+        row.setInterviewImpactBasisPoints(adj.interviewImpactBasisPoints());
+
+        String text = stockService.chartFactorText(row);
+        assertThat(text).contains("인터뷰 열기");
+        Matcher m = Pattern.compile("([+-]?\\d+\\.\\d{2})%").matcher(text);
+        double sumPercent = 0.0;
+        while (m.find()) {
+            sumPercent += Double.parseDouble(m.group(1));
+        }
+        assertThat(sumPercent).isCloseTo(adj.totalPathImpactBasisPoints() / 100.0, within(0.02));
+    }
+
+    @Test
+    void processPriceUpdatesDeclinedMatchesNoInterviewBitForBit() {
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        Long playerId = tx.execute(status -> preparedStockPlayer("iv-same-" + System.nanoTime(), "dailybrew", 0.015).getId());
+        assertThat(playerId).isNotNull();
+
+        record CandleSnap(String stockKey, long open, long high, long low, long close, long volume) {}
+
+        // 1차 실행: 인터뷰 없이 5일 갱신 후 롤백
+        List<CandleSnap> noneRows = tx.execute(status -> {
+            status.setRollbackOnly();
+            Player p = playerRepository.findById(playerId).orElseThrow();
+            advanceDays(p, 5);
+            org.springframework.test.util.ReflectionTestUtils.setField(stockMarketRegimeService, "random", new Random(100L));
+            stockService.setRandomForTest(new Random(20261230L));
+            try {
+                stockService.processPriceUpdates(p);
+            } finally {
+                stockService.setRandomForTest(new Random());
+                org.springframework.test.util.ReflectionTestUtils.setField(stockMarketRegimeService, "random", new Random());
+            }
+            return priceHistoryRepository
+                    .findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(p, p.getElapsedDays())
+                    .stream()
+                    .map(h -> new CandleSnap(h.getStockKey(), h.getOpenPrice(), h.getHighPrice(), h.getLowPrice(), h.getClosePrice(), h.getVolume()))
+                    .toList();
+        });
+
+        // 2차 실행: 같은 플레이어에 "답하지 않기" 인터뷰를 둔 상태에서 같은 난수로 5일 갱신 후 롤백
+        List<CandleSnap> decRows = tx.execute(status -> {
+            status.setRollbackOnly();
+            Player p = playerRepository.findById(playerId).orElseThrow();
+            int startDay = p.getElapsedDays();
+            decisionRepository.save(new CompanyDecision(
+                    p, "dailybrew", CompanyDecisionType.EXPAND, "신사업", "성장", "목표", "", startDay + 50, true, 0, true));
+            BigInvestorInterview iv = interviewService.startInterviewIfEligible(p).orElseThrow();
+            interviewService.answerFirst(p.getId(), iv.getId(), FirstAnswer.DECLINED, startDay);
+
+            advanceDays(p, 5);
+            org.springframework.test.util.ReflectionTestUtils.setField(stockMarketRegimeService, "random", new Random(100L));
+            stockService.setRandomForTest(new Random(20261230L));
+            try {
+                stockService.processPriceUpdates(p);
+            } finally {
+                stockService.setRandomForTest(new Random());
+                org.springframework.test.util.ReflectionTestUtils.setField(stockMarketRegimeService, "random", new Random());
+            }
+            return priceHistoryRepository
+                    .findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(p, p.getElapsedDays())
+                    .stream()
+                    .map(h -> new CandleSnap(h.getStockKey(), h.getOpenPrice(), h.getHighPrice(), h.getLowPrice(), h.getClosePrice(), h.getVolume()))
+                    .toList();
+        });
+
+        assertThat(noneRows).isNotEmpty();
+        assertThat(decRows).containsExactlyInAnyOrderElementsOf(noneRows);
+    }
+
+    @Test
+    @Transactional
+    void dividendDayBuyThenSellDoesNotProduceArbitrageProfit() {
+        Player player = playerRepository.save(new Player("iv-div-arb", "hash"));
+        player.completeStory();
+        player.unlockStockContent();
+        player.scheduleNoMonthlyMarketNews();
+        player.scheduleNoMonthlyStockNews();
+        stockService.ensureMarketInitialized(player);
+        player.addSecuritiesCash(500_000_000_000L);
+        ListedCompany company = listedCompanyRepository.findByPlayerAndStockKey(player, "dailybrew").orElseThrow();
+        long maxBuy = stockLiquidityService.availableBuyQuantity(player, company);
+        assertThat(maxBuy).isGreaterThan(0L);
+
+        long cashStart = player.getSecuritiesCash();
+        assertThat(stockService.buyStockResult(player, "dailybrew", maxBuy).succeeded()).isTrue();
+        long buySpent = cashStart - player.getSecuritiesCash();
+
+        long dividendPerShare = 400L;
+        long cashBeforeDiv = player.getSecuritiesCash();
+        stockDividendService.payPersonalDividend(player, company, dividendPerShare);
+        long divReceived = player.getSecuritiesCash() - cashBeforeDiv;
+
+        // 배당일에 매도 자체는 허용되지만, 방금 산 수량을 전부 팔아도 배당 포함 이익은 0 이하여야 한다
+        long cashBeforeSell = player.getSecuritiesCash();
+        assertThat(stockService.sellStockResult(player, "dailybrew", maxBuy).succeeded()).isTrue();
+        long sellProceeds = player.getSecuritiesCash() - cashBeforeSell;
+
+        long netGain = sellProceeds + divReceived - buySpent;
+        assertThat(netGain).isLessThanOrEqualTo(0L);
+    }
+
+    @Test
+    @Transactional
+    void interviewViewAndHtmlContainNoLeakedInternals() throws Exception {
+        Player player = preparedStockPlayer("iv-no-leak", "dailybrew", 0.015);
+        int startDay = player.getElapsedDays();
+        decisionRepository.save(new CompanyDecision(
+                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "목표", "", startDay + 50, true, 0, true));
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
+        interviewService.answerFirst(player.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
+        advanceDays(player, 5);
+        stockService.processPriceUpdates(player);
+
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("PLAYER_ID", player.getId());
+        String html = mockMvc.perform(get("/main").param("view", "stocks").param("stockKey", "dailybrew").session(session))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("data-interview-state");
+        assertThat(html).contains("인터뷰 D-");
+        assertThat(html).doesNotContain("secondQuestionDay");
+        assertThat(html).doesNotContain("trustAtStart");
+        assertThat(html).doesNotContain("currentHeat");
+        assertThat(html).doesNotContain("previousHeat");
+        assertThat(html).doesNotContain("resultSuccess");
+        assertThat(html).doesNotContain("지금 안 사면 늦어요");
+        assertThat(html).doesNotContain("사람 몰림");
+        assertThat(html).doesNotContain("사람 빠짐");
     }
 
     private Player preparedStockPlayer(String username, String stockKey, double ownershipRatio) {

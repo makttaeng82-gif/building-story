@@ -7,6 +7,7 @@ import com.game.buildingstory.domain.BigInvestorInterview.Status;
 import com.game.buildingstory.domain.CompanyDecision;
 import com.game.buildingstory.domain.GameCalendar;
 import com.game.buildingstory.domain.ListedCompany;
+import com.game.buildingstory.domain.OwnedSecretary;
 import com.game.buildingstory.domain.OwnedStock;
 import com.game.buildingstory.domain.Player;
 import com.game.buildingstory.domain.ShareholderTier;
@@ -14,15 +15,18 @@ import com.game.buildingstory.domain.StockPriceHistory;
 import com.game.buildingstory.repo.BigInvestorInterviewRepository;
 import com.game.buildingstory.repo.CompanyDecisionRepository;
 import com.game.buildingstory.repo.ListedCompanyRepository;
+import com.game.buildingstory.repo.OwnedSecretaryRepository;
 import com.game.buildingstory.repo.OwnedStockRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.repo.StockPriceHistoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -50,6 +54,8 @@ public class BigInvestorInterviewService {
     private final CompanyDecisionRepository decisionRepository;
     private final ListedCompanyRepository listedCompanyRepository;
     private final OwnedStockRepository ownedStockRepository;
+    private final OwnedSecretaryRepository ownedSecretaryRepository;
+    private final SecretaryProfileService secretaryProfileService;
     private final StockPriceHistoryRepository priceHistoryRepository;
     private final PlayerRepository playerRepository;
     private final StockUniverseService stockUniverseService;
@@ -61,6 +67,8 @@ public class BigInvestorInterviewService {
             CompanyDecisionRepository decisionRepository,
             ListedCompanyRepository listedCompanyRepository,
             OwnedStockRepository ownedStockRepository,
+            OwnedSecretaryRepository ownedSecretaryRepository,
+            SecretaryProfileService secretaryProfileService,
             StockPriceHistoryRepository priceHistoryRepository,
             PlayerRepository playerRepository,
             StockUniverseService stockUniverseService,
@@ -70,6 +78,8 @@ public class BigInvestorInterviewService {
         this.decisionRepository = decisionRepository;
         this.listedCompanyRepository = listedCompanyRepository;
         this.ownedStockRepository = ownedStockRepository;
+        this.ownedSecretaryRepository = ownedSecretaryRepository;
+        this.secretaryProfileService = secretaryProfileService;
         this.priceHistoryRepository = priceHistoryRepository;
         this.playerRepository = playerRepository;
         this.stockUniverseService = stockUniverseService;
@@ -317,6 +327,13 @@ public class BigInvestorInterviewService {
         return ActionResult.success("기사를 닫았습니다.");
     }
 
+    /** 인터뷰 진행 중 해당 종목을 추가 매수할 때 수량과 수수료 포함 총액을 기록한다. */
+    public void recordBuy(Player player, String stockKey, long quantity, long totalCost) {
+        interviewRepository.findFirstByPlayerAndStockKeyAndStatusInOrderByIdDesc(
+                        player, stockKey, EnumSet.of(Status.ACTIVE))
+                .ifPresent(interview -> interview.recordBuy(quantity, totalCost));
+    }
+
     /** 인터뷰 진행 중 해당 종목을 매도할 때 매도 기록(수량·순수령액·날짜·평균 체결가)을 남긴다. */
     public void recordSale(Player player, String stockKey, long quantity, long netProceeds, long averagePrice) {
         interviewRepository.findFirstByPlayerAndStockKeyAndStatusInOrderByIdDesc(
@@ -334,8 +351,312 @@ public class BigInvestorInterviewService {
         return interviewRepository.findFirstByPlayerAndStockKeyOrderByIdDesc(player, stockKey);
     }
 
-    public void deleteAllForPlayer(Player player) {
-        interviewRepository.deleteByPlayer(player);
+    /** 인터뷰 기사 손익: 판 돈 + 남은 주식 평가액 - (시작 보유 원가 + 진행 중 추가 매수 금액). */
+    public long calculateInterviewProfit(BigInvestorInterview interview, long currentPrice) {
+        long startCost = safeMultiply(interview.getStartOwnedQuantity(), interview.getStartAveragePrice());
+        long remaining = Math.max(0L, interview.getStartOwnedQuantity() + interview.getBoughtQuantity() - interview.getSoldQuantity());
+        long remainingValue = safeMultiply(remaining, Math.max(0L, currentPrice));
+        return interview.getSoldProceeds() + remainingValue - (startCost + interview.getBoughtCost());
+    }
+
+    /** 종목 목록 줄에 표시할 "인터뷰 D-N" 태그 맵. 진행 중/질문 대기 종목만 포함한다. */
+    @Transactional(readOnly = true)
+    public Map<String, String> listTagsByStock(Player player) {
+        return activeOrAsking(player)
+                .map(iv -> Map.of(iv.getStockKey(), "인터뷰 D-" + Math.max(0, iv.getDecisionDueDay() - player.getElapsedDays())))
+                .orElse(Map.of());
+    }
+
+    /** 특정 종목의 화면 표시용 뷰 모델. 성공 여부(완료 전)·열기·비율·믿음 수치는 절대 노출하지 않는다. */
+    @Transactional(readOnly = true)
+    public BigInvestorInterviewView viewForStock(Player player, String stockKey) {
+        if (player == null || stockKey == null || stockKey.isBlank()) {
+            return null;
+        }
+        BigInvestorInterview iv = interviewRepository.findFirstByPlayerAndStockKeyOrderByIdDesc(player, stockKey).orElse(null);
+        if (iv == null || iv.getStatus() == Status.DECLINED) {
+            return null;
+        }
+        if (iv.getStatus() == Status.FINISHED && iv.isArticleDismissed()) {
+            return null;
+        }
+        int today = player.getElapsedDays();
+        int remaining = Math.max(0, iv.getDecisionDueDay() - today);
+        String stage = switch (iv.getStatus()) {
+            case ASKING_FIRST -> "ASKING_FIRST";
+            case ACTIVE -> iv.isAwaitingSecondAnswer() ? "ASKING_SECOND" : "ACTIVE";
+            case FINISHED -> "ARTICLE";
+            case DECLINED -> "DECLINED";
+        };
+        int crowdCount = iv.getStatus() == Status.ACTIVE
+                ? (int) Math.round(model.crowdRatio(iv.getCurrentHeat()) * 34.0)
+                : (iv.getStatus() == Status.FINISHED && Boolean.TRUE.equals(iv.getResultSuccess())
+                        ? (int) Math.round(model.crowdRatio(iv.getCurrentHeat()) * 34.0) : 0);
+        String crowdStatusText = iv.getStatus() == Status.ACTIVE
+                ? (crowdCount <= 11 ? "지금 모인 사람 적음" : crowdCount <= 22 ? "지금 모인 사람 보통" : "지금 모인 사람 많음")
+                : "";
+        String said = saidQuote(iv);
+        String newsBadge = iv.getStatus() == Status.FINISHED ? "결과" : "인터뷰";
+        String newsText = switch (iv.getStatus()) {
+            case ASKING_FIRST -> iv.getDecisionTitle() + " · 기자의 연락";
+            case ACTIVE -> "주요 주주 " + said;
+            case FINISHED -> iv.getDecisionTitle() + " 결과 발표";
+            case DECLINED -> "";
+        };
+        String newsDueText = iv.getStatus() == Status.FINISHED ? "결과 발표" : "신사업 결과까지 D-" + remaining;
+        String listTag = iv.isRunning() ? "인터뷰 D-" + remaining : "";
+
+        Speaker speaker = pickSpeaker(player);
+        String questionPrompt = "";
+        if ("ASKING_FIRST".equals(stage)) {
+            double trust = player.getInterviewTrust();
+            String trustHint = trust < 0.85
+                    ? " 이번엔 사람들이 반신반의해요."
+                    : trust >= 1.10 ? " 지난번 말씀 덕에 관심이 커요." : "";
+            questionPrompt = "기자가 왜 사셨는지 묻는데, 뭐라고 할까요?" + trustHint;
+        } else if ("ASKING_SECOND".equals(stage)) {
+            questionPrompt = "기자가 한 번 더 연락했어요. 지금도 같은 생각이신지 묻는데요.";
+        }
+
+        StockPriceHistory latestCandle = priceHistoryRepository
+                .findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stockKey)
+                .orElse(null);
+        String candleDirection = "flat";
+        if (latestCandle != null) {
+            candleDirection = latestCandle.getClosePrice() > latestCandle.getOpenPrice() ? "up"
+                    : latestCandle.getClosePrice() < latestCandle.getOpenPrice() ? "down" : "flat";
+        }
+        String reactionBubble = buildReactionBubble(iv, crowdCount, candleDirection, latestCandle);
+        List<BigInvestorInterviewView.ChartMarker> markers = buildMarkers(iv);
+        BigInvestorInterviewView.ArticleView article = iv.getStatus() == Status.FINISHED
+                ? buildArticle(iv, latestCandle == null ? iv.getPeakPrice() : latestCandle.getClosePrice())
+                : null;
+
+        return new BigInvestorInterviewView(
+                iv.getId(),
+                iv.getStockKey(),
+                iv.getStockName(),
+                iv.getDecisionTitle(),
+                stage,
+                remaining,
+                newsBadge,
+                newsText,
+                newsDueText,
+                listTag,
+                crowdCount,
+                crowdStatusText,
+                questionPrompt,
+                speaker.name(),
+                speaker.avatarUrl(),
+                reactionBubble,
+                candleDirection,
+                markers,
+                article
+        );
+    }
+
+    /** 휴대폰 단체방/능동 보고에 표시할 인터뷰 알림(답변 대기 또는 최근 완료 기사). */
+    @Transactional(readOnly = true)
+    public List<PhoneItem> phoneItems(Player player) {
+        List<PhoneItem> items = new ArrayList<>();
+        activeOrAsking(player).ifPresent(iv -> {
+            if (iv.isAwaitingFirstAnswer() || iv.isAwaitingSecondAnswer()) {
+                String msg = iv.isAwaitingFirstAnswer()
+                        ? iv.getStockName() + " 기자 연락이 왔어요. 주식 화면에서 답해 주세요."
+                        : iv.getStockName() + " 기자가 한 번 더 연락했어요. 주식 화면에서 답해 주세요.";
+                items.add(new PhoneItem(
+                        "interview-ask|" + iv.getId() + "|" + (iv.isAwaitingFirstAnswer() ? "1" : "2"),
+                        msg,
+                        iv.getStockName() + " 보러 가기",
+                        "/main?view=stocks&stockKey=" + iv.getStockKey()
+                ));
+            }
+        });
+        int today = player.getElapsedDays();
+        interviewRepository.findByPlayerAndStatusIn(player, EnumSet.of(Status.FINISHED)).stream()
+                .filter(iv -> iv.getFinishedDay() != null && today - iv.getFinishedDay() <= 30)
+                .sorted(Comparator.comparing(BigInvestorInterview::getFinishedDay).reversed())
+                .limit(2)
+                .forEach(iv -> {
+                    long price = stockUniverseService.find(player, iv.getStockKey())
+                            .map(spec -> currentPrice(player, spec))
+                            .orElse(iv.getPeakPrice());
+                    BigInvestorInterviewView.ArticleView a = buildArticle(iv, price);
+                    String msg = "[건물주경제 · " + a.stockName() + " 특집] " + a.headline() + " — " + a.subhead()
+                            + " (내가 한 말: " + a.saidText() + " · " + a.actualResultText()
+                            + " · " + a.profitLabel() + " " + a.profitText() + ")";
+                    items.add(new PhoneItem(
+                            "interview-article|" + iv.getId(),
+                            msg,
+                            a.stockName() + " 보기",
+                            "/main?view=stocks&stockKey=" + iv.getStockKey()
+                    ));
+                });
+        return items;
+    }
+
+    public record PhoneItem(String key, String message, String actionLabel, String targetUrl) {}
+
+    private record Speaker(String name, String avatarUrl) {}
+
+    private Speaker pickSpeaker(Player player) {
+        List<OwnedSecretary> hired = ownedSecretaryRepository.findByPlayerOrderById(player).stream()
+                .filter(s -> !s.isOnLeave())
+                .toList();
+        if (hired.isEmpty()) {
+            return new Speaker("기자의 연락", "");
+        }
+        OwnedSecretary chosen = hired.stream()
+                .filter(s -> "secretary-6".equals(s.getSecretaryKey()))
+                .findFirst()
+                .orElse(hired.getFirst());
+        String displayName = secretaryProfileService.name(player.getId(), chosen.getSecretaryKey());
+        return new Speaker(displayName + " 비서", "/assets/secretaries/" + chosen.getSecretaryKey() + ".png");
+    }
+
+    private String saidQuote(BigInvestorInterview iv) {
+        if (iv.getSecondAnswer() == SecondAnswer.STILL_CONFIDENT) {
+            return "“그렇습니다”";
+        }
+        if (iv.getSecondAnswer() == SecondAnswer.GOT_AHEAD) {
+            return "“기대가 앞섰네요”";
+        }
+        if (iv.getFirstAnswer() == FirstAnswer.CONFIDENT) {
+            return "“성공을 확신합니다”";
+        }
+        if (iv.getFirstAnswer() == FirstAnswer.WATCH) {
+            return "“지켜보겠습니다”";
+        }
+        return "답하지 않음";
+    }
+
+    private String buildReactionBubble(BigInvestorInterview iv, int crowdCount, String candleDirection, StockPriceHistory latestCandle) {
+        if (iv.getStatus() == Status.ASKING_FIRST || iv.isAwaitingSecondAnswer()) {
+            return "";
+        }
+        if (iv.getStatus() == Status.FINISHED) {
+            return Boolean.TRUE.equals(iv.getResultSuccess()) ? "정말 성공했네요!" : "이럴 수가…";
+        }
+        if (iv.getUpdatesApplied() <= 0 || latestCandle == null) {
+            return "";
+        }
+        int pick = Math.abs(latestCandle.getElapsedDays() + iv.getUpdatesApplied()) % 3;
+        if ("up".equals(candleDirection)) {
+            if (crowdCount > 22) {
+                return switch (pick) {
+                    case 0 -> "오늘도 올랐어요!";
+                    case 1 -> "저도 방금 샀어요";
+                    default -> "사람이 정말 많네요";
+                };
+            }
+            return switch (pick) {
+                case 0 -> "저도 따라 샀어요!";
+                case 1 -> "소식 듣고 왔어요";
+                default -> "뭐 하는 회사예요?";
+            };
+        }
+        if ("down".equals(candleDirection)) {
+            return switch (pick) {
+                case 0 -> "방금 떨어졌네요";
+                case 1 -> "저는 팔았어요";
+                default -> "요즘 조용하네요";
+            };
+        }
+        return "지켜보고 있어요";
+    }
+
+    private List<BigInvestorInterviewView.ChartMarker> buildMarkers(BigInvestorInterview iv) {
+        List<BigInvestorInterviewView.ChartMarker> list = new ArrayList<>();
+        if (iv.getFirstAnsweredDay() != null && iv.getFirstAnswer() != FirstAnswer.DECLINED) {
+            list.add(new BigInvestorInterviewView.ChartMarker(iv.getFirstAnsweredDay(), "말"));
+        }
+        if (iv.getSecondAnsweredDay() != null) {
+            list.add(new BigInvestorInterviewView.ChartMarker(iv.getSecondAnsweredDay(), "말"));
+        }
+        for (int sellDay : iv.sellDays()) {
+            list.add(new BigInvestorInterviewView.ChartMarker(sellDay, "판"));
+        }
+        return list;
+    }
+
+    private BigInvestorInterviewView.ArticleView buildArticle(BigInvestorInterview iv, long currentPrice) {
+        boolean success = Boolean.TRUE.equals(iv.getResultSuccess());
+        long remaining = Math.max(0L, iv.getStartOwnedQuantity() + iv.getBoughtQuantity() - iv.getSoldQuantity());
+        boolean allSold = remaining <= 0L;
+        long profit = calculateInterviewProfit(iv, currentPrice);
+        long avgSellPrice = iv.getSoldQuantity() > 0L ? iv.getSoldProceeds() / iv.getSoldQuantity() : 0L;
+        long quarterThreshold = Math.max(1L, (iv.getStartOwnedQuantity() + iv.getBoughtQuantity()) / 4L);
+
+        String headline;
+        String subhead;
+        if (allSold && iv.getPeakPrice() > 0L && avgSellPrice > iv.getPeakPrice() * 0.86) {
+            headline = "한발 앞선 사람";
+            subhead = "사람들이 가장 몰렸을 때 자리를 떴다";
+        } else if (allSold && iv.getSellCount() > 0 && currentPrice > iv.getLastSellPrice()) {
+            headline = "불씨를 남긴 사람";
+            subhead = "떠난 뒤에도 사람들은 계속 샀다";
+        } else if (!success && remaining > quarterThreshold) {
+            headline = iv.getSellCount() > 0 ? "절반만 웃은 사람" : "끝까지 믿은 사람";
+            subhead = iv.getSellCount() > 0
+                    ? "오를 때 일부를 팔았지만 남은 주식은 함께 떨어졌다"
+                    : "팔 기회는 있었지만 자리를 지켰다";
+        } else if (success && remaining > quarterThreshold) {
+            headline = "확신이 맞았다";
+            subhead = iv.getSellCount() > 0
+                    ? "팔지 않고 남겨 둔 주식이 보답했다"
+                    : "끝까지 들고 있던 주식이 보답했다";
+        } else {
+            headline = "무사히 빠져나온 사람";
+            subhead = "조금 늦었지만 대부분 팔고 나왔다";
+        }
+
+        String sellTiming;
+        if (iv.getSellCount() <= 0 || iv.getFirstSellDay() == null) {
+            sellTiming = "팔지 않음";
+        } else {
+            int daysBefore = Math.max(0, iv.getDecisionDueDay() - iv.getFirstSellDay());
+            sellTiming = "발표 " + daysBefore + "일 전" + (iv.getSellCount() > 1 ? "부터 " + iv.getSellCount() + "번" : "");
+        }
+
+        String trustNote;
+        if (iv.getFirstAnswer() == FirstAnswer.WATCH) {
+            trustNote = "신중한 말로 믿음을 지켰습니다. 다음에도 귀를 기울입니다.";
+        } else if (success) {
+            trustNote = "말한 대로 됐습니다. 다음 인터뷰에는 사람이 더 모입니다.";
+        } else if (iv.getSecondAnswer() == SecondAnswer.GOT_AHEAD) {
+            trustNote = "한발 물러선 덕에 믿음이 조금만 깎였습니다.";
+        } else {
+            trustNote = "말이 빗나갔습니다. 다음 인터뷰에는 사람이 덜 모입니다.";
+        }
+
+        return new BigInvestorInterviewView.ArticleView(
+                iv.getStockName(),
+                headline,
+                subhead,
+                saidQuote(iv),
+                sellTiming,
+                "신사업 " + (success ? "성공" : "실패"),
+                allSold ? "번 돈" : "지금까지 손익",
+                signedKoreanMoney(profit),
+                profit >= 0L,
+                trustNote
+        );
+    }
+
+    private String signedKoreanMoney(long amount) {
+        String sign = amount < 0L ? "-" : "+";
+        long abs = Math.abs(amount);
+        if (abs >= 100_000_000L) {
+            double eok = abs / 100_000_000.0;
+            String num = abs < 1_000_000_000L
+                    ? String.format(Locale.KOREA, "%,.1f", eok)
+                    : String.format(Locale.KOREA, "%,.0f", eok);
+            return sign + num + "억 원";
+        }
+        if (abs >= 10_000L) {
+            return sign + String.format(Locale.KOREA, "%,d만 원", Math.round(abs / 10_000.0));
+        }
+        return sign + String.format(Locale.KOREA, "%,d원", abs);
     }
 
     private long currentPrice(Player player, StockSpec stock) {

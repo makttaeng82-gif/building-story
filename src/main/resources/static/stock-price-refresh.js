@@ -131,8 +131,18 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
     }
 
     const { scrollX, scrollY } = window;
+    const preservedStage = detail.querySelector("[data-interview-stage]");
+    const preservedZonePx = detail.querySelector(".stock-chart-shell")?.dataset.interviewZonePx || "";
+    const preservedMarkers = detail.querySelector(".stock-chart-shell")?.dataset.interviewMarkers || "";
+    if (preservedStage) preservedStage.remove();
     beforeChartReplace();
     for (const [current, next] of chartParts) current.replaceWith(next);
+    const nextShell = detail.querySelector(".stock-chart-shell[data-stock-chart]");
+    if (nextShell) {
+        if (preservedZonePx) nextShell.dataset.interviewZonePx = preservedZonePx;
+        if (preservedMarkers) nextShell.dataset.interviewMarkers = preservedMarkers;
+        if (preservedStage) nextShell.append(preservedStage);
+    }
     for (const selector of ["[data-stock-decisions]", "[data-stock-quarter-history]"]) {
         const [current, next] = [detail, panel].map((root) => root.querySelector(selector));
         if (current && next && current.innerHTML !== next.innerHTML) current.replaceWith(next);
@@ -140,7 +150,12 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
     for (const target of document.querySelectorAll("[data-price-field]")) {
         const source = fields.querySelector(`[data-price-field="${target.dataset.priceField}"]`);
         if (target.dataset.priceField === "buy-limit-guide" || target.dataset.priceField === "sell-limit-guide") {
-            if (source) target.innerHTML = source.innerHTML;
+            if (source) {
+                target.innerHTML = source.innerHTML;
+                if (target.dataset.priceField === "sell-limit-guide") {
+                    target.classList.toggle("open", source.dataset.sellExpanded === "true");
+                }
+            }
         } else if (source) {
             setPriceText(target, source.textContent, source.className);
         }
@@ -150,6 +165,11 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
     }
     for (const input of order.querySelectorAll('input[name="expectedPrice"]')) input.value = panel.dataset.stockPrice;
 
+    const listTags = (() => {
+        const tagScript = fields.querySelector("script[data-interview-list-tags]");
+        if (!tagScript) return {};
+        try { return JSON.parse(tagScript.textContent || "{}"); } catch { return {}; }
+    })();
     for (const row of rows) {
         const quote = byKey.get(row.dataset.stockRow);
         Object.assign(row.dataset, {
@@ -157,11 +177,19 @@ export async function refreshStockPrices(result, beforeChartReplace, isNavigatin
             stockVolatility: quote.volatility, stockSignalText: quote.signal
         });
         setPriceText(row.querySelector("[data-stock-signal]"), quote.signal);
+        const ivTag = row.querySelector("[data-interview-list-tag]");
+        if (ivTag) ivTag.textContent = listTags[row.dataset.stockRow] || "";
         if (quote.dividendYield == null) delete row.dataset.stockDividend;
         else row.dataset.stockDividend = quote.dividendYield;
         setPriceText(row.querySelector(".stock-company-button > b"), quote.capText);
         setPriceText(row.querySelector(".stock-company-button > em"), quote.changeText, quote.direction);
     }
+    const nextIvScript = detail.querySelector("script[data-interview-state]");
+    let nextIvState = null;
+    if (nextIvScript) {
+        try { nextIvState = JSON.parse(nextIvScript.textContent || "null"); } catch { nextIvState = null; }
+    }
+    window.dispatchEvent(new CustomEvent("stock:interview-updated", { detail: nextIvState }));
     for (const row of holdings) {
         const quote = byKey.get(row.dataset.stockHoldingKey);
         Object.assign(row.dataset, {

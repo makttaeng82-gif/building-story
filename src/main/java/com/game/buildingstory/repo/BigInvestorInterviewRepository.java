@@ -24,6 +24,4 @@ public interface BigInvestorInterviewRepository extends JpaRepository<BigInvesto
     boolean existsByPlayerAndDecisionId(Player player, Long decisionId);
 
     void deleteByPlayerAndFinishedDayLessThan(Player player, int cutoffDay);
-
-    void deleteByPlayer(Player player);
 }

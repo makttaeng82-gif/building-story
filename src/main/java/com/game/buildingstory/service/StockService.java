@@ -60,7 +60,7 @@ public class StockService {
     private static final long STOCK_UNLOCK_NET_WORTH = 3_000_000_000L;
     private static final int STOCK_UNLOCK_REPUTATION = 8_250;
 
-    private final Random random = new Random();
+    private Random random = new Random();
     private final StockCatalog stockCatalog;
     private final StockUniverseService stockUniverseService;
     private final StockCompanyOverviewCatalog stockCompanyOverviewCatalog;
@@ -166,6 +166,11 @@ public class StockService {
         this.npcCompanyListingRepository = npcCompanyListingRepository;
         this.bigInvestorInterviewService = bigInvestorInterviewService;
         this.bigInvestorInterviewModel = bigInvestorInterviewModel;
+    }
+
+    /** 테스트에서 5일 갱신 난수를 고정해 동일 가격 회귀를 검증한다. */
+    void setRandomForTest(Random random) {
+        this.random = random;
     }
 
     @Transactional(readOnly = true)
@@ -704,6 +709,7 @@ public class StockService {
                 player, stock.key(), stock.name(), "매수", quantity, price,
                 grossAmount, fee, totalCost, totalCost, 0, execution.averageImpactBasisPoints(), reservedOrder
         ));
+        bigInvestorInterviewService.recordBuy(player, stock.key(), quantity, totalCost);
         return ActionResult.success(stock.name() + " " + quantity + "주 매수");
     }
 
@@ -1743,11 +1749,11 @@ public class StockService {
                 + " · 순이익 " + financialMoneyText(quarter.netIncome());
     }
 
-    private String chartFactorText(StockPriceHistory row) {
-        int otherImpact = row.getCompanyImpactBasisPoints()
-                + row.getTrendImpactBasisPoints()
-                + row.getIdiosyncraticImpactBasisPoints()
-                + row.getNoiseImpactBasisPoints();
+    String chartFactorText(StockPriceHistory row) {
+        int trendAndIdio = (row.getTrendImpactBasisPoints() == 0 && row.getIdiosyncraticImpactBasisPoints() == 0)
+                ? row.getNoiseImpactBasisPoints()
+                : row.getTrendImpactBasisPoints() + row.getIdiosyncraticImpactBasisPoints();
+        int otherImpact = row.getCompanyImpactBasisPoints() + trendAndIdio;
         String listing = row.getListingImpactBasisPoints() == 0
                 ? ""
                 : "공모 " + signedPercent(row.getListingImpactBasisPoints() / 100.0) + " · ";

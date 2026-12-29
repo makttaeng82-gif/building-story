@@ -1006,10 +1006,6 @@ public class Player {
         this.interviewTrust = Math.max(0.5, Math.min(1.2, Math.round(next * 1000.0) / 1000.0));
     }
 
-    public void resetInterviewTrust() {
-        this.interviewTrust = 1.0;
-    }
-
     private int valueOrImpossible(Integer value) {
         return value == null ? -1 : value;
     }

@@ -1,0 +1,510 @@
+/**
+ * 큰손 인터뷰 화면 연출: 차트 하단 군중 캔버스(34명), 비서 질문 카드, 반응 말풍선, 결과 신문 기사.
+ *
+ * - 주가 5일 갱신 시 차트 DOM이 교체되어도 캔버스와 사람 상태가 끊기지 않고 유지된다.
+ * - 그림과 글은 현재 상태만 보여 주며 예측이나 권유를 하지 않는다.
+ */
+
+const REDUCED_MOTION = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+
+function createCrowdPeople() {
+    const people = [];
+    const rows = [
+        [0.64, 0.72, 14],
+        [0.78, 0.90, 11],
+        [0.95, 1.12, 9]
+    ];
+    let seed = 20261230;
+    const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+    };
+    rows.forEach(([y, scale, count], rowIndex) => {
+        for (let i = 0; i < count; i++) {
+            people.push({
+                fx: (i + 0.5 + (rand() - 0.5) * 0.45) / count,
+                y,
+                s: scale * (0.92 + rand() * 0.16),
+                ri: rowIndex,
+                on: 0,
+                ph: rand() * 7,
+                hair: Math.floor(rand() * 4),
+                phone: rand() < 0.45,
+                side: rand() < 0.5 ? -1 : 1,
+                arm: 0,
+                rank: 0
+            });
+        }
+    });
+    people
+        .map((person, index) => [Math.abs(person.fx - 0.5) * 0.9 + rand() * 0.55, index])
+        .sort((a, b) => a[0] - b[0])
+        .forEach(([, index], order) => {
+            people[index].rank = order;
+        });
+    return people;
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+}
+
+function drawPerson(ctx, p, t, hot, down, light, x0, w, y0, h) {
+    const e = p.on;
+    if (e < 0.01) return;
+    const s = p.s * (w < 420 ? 18 : 23);
+    const X = x0 + (p.fx + (1 - e) * p.side * 0.48) * w;
+    const bob = REDUCED_MOTION() ? 0 : Math.sin(t * 2.2 * (1 + hot * 0.7) + p.ph) * (1 + hot * 2.2);
+    const Y = y0 + (p.y - 0.28) * h + bob + (1 - e) * 16;
+
+    ctx.save();
+    ctx.translate(X, Y);
+    ctx.globalAlpha = Math.min(1, e * 1.6);
+
+    const basePalette = light ? ["#475569", "#334155", "#1e293b"] : ["#1a2740", "#131e33", "#0c1526"];
+    const base = basePalette[p.ri];
+    const rim = down
+        ? `rgba(104, 168, 255, ${0.5 - 0.1 * p.ri})`
+        : `rgba(255, ${Math.round(155 - hot * 30)}, ${Math.round(145 - hot * 30)}, ${0.32 + hot * 0.4 - 0.06 * p.ri})`;
+
+    if (p.arm > 0.02) {
+        const ax = s * 0.72 * p.side;
+        const ay = -s * (0.2 + 1.35 * p.arm);
+        ctx.strokeStyle = base;
+        ctx.lineWidth = s * 0.27;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(s * 0.62 * p.side, s * 1.05);
+        ctx.quadraticCurveTo(s * 1.02 * p.side, s * 0.3, ax, ay);
+        ctx.stroke();
+
+        const glow = ctx.createRadialGradient(ax, ay - s * 0.2, 0, ax, ay - s * 0.2, s * 1.15);
+        glow.addColorStop(0, `rgba(190, 222, 255, ${0.42 * p.arm})`);
+        glow.addColorStop(1, "rgba(190, 222, 255, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(ax - s * 1.2, ay - s * 1.4, s * 2.4, s * 2.4);
+
+        ctx.save();
+        ctx.translate(ax, ay - s * 0.22);
+        ctx.rotate(p.side * 0.1);
+        ctx.fillStyle = "#070c16";
+        drawRoundedRect(ctx, -s * 0.2, -s * 0.34, s * 0.4, s * 0.68, s * 0.06);
+        ctx.fillStyle = "#d7e9ff";
+        drawRoundedRect(ctx, -s * 0.155, -s * 0.28, s * 0.31, s * 0.55, s * 0.03);
+        ctx.strokeStyle = "#e2475a";
+        ctx.lineWidth = s * 0.045;
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.11, s * 0.14);
+        ctx.lineTo(0, s * 0.02);
+        ctx.lineTo(s * 0.11, -s * 0.14);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    ctx.fillStyle = base;
+    ctx.beginPath();
+    ctx.moveTo(-s * 1.05, s * 9);
+    ctx.lineTo(-s * 1.05, s * 3.4);
+    ctx.bezierCurveTo(-s * 1.12, s * 1.15, -s * 0.95, s * 0.82, -s * 0.3, s * 0.66);
+    ctx.lineTo(-s * 0.22, s * 0.3);
+    ctx.lineTo(s * 0.22, s * 0.3);
+    ctx.lineTo(s * 0.3, s * 0.66);
+    ctx.bezierCurveTo(s * 0.95, s * 0.82, s * 1.12, s * 1.15, s * 1.05, s * 3.4);
+    ctx.lineTo(s * 1.05, s * 9);
+    ctx.fill();
+
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-s * 1.04, s * 1.6);
+    ctx.bezierCurveTo(-s * 1.04, s * 1.05, -s * 0.9, s * 0.82, -s * 0.3, s * 0.66);
+    ctx.moveTo(s * 0.3, s * 0.66);
+    ctx.bezierCurveTo(s * 0.9, s * 0.82, s * 1.04, s * 1.05, s * 1.04, s * 1.6);
+    ctx.stroke();
+
+    const longHair = p.hair === 1;
+    ctx.fillStyle = base;
+    ctx.beginPath();
+    if (longHair) {
+        ctx.ellipse(0, s * 0.12, s * 0.52, s * 0.66, 0, 0, Math.PI * 2);
+        ctx.rect(-s * 0.5, s * 0.1, s, s * 0.62);
+    } else {
+        ctx.ellipse(0, 0, s * 0.45, s * 0.54, 0, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    if (p.hair === 2) {
+        ctx.beginPath();
+        ctx.arc(0, -s * 0.58, s * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, longHair ? s * 0.12 : 0, longHair ? s * 0.52 : s * 0.45, longHair ? s * 0.66 : s * 0.54, 0, Math.PI * 1.06, Math.PI * 1.94);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function parseInterviewState(root = document) {
+    const script = root.querySelector("script[data-interview-state]");
+    if (!script) return null;
+    try {
+        const parsed = JSON.parse(script.textContent || "null");
+        return parsed && typeof parsed === "object" && parsed.id ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+function escapeHtml(text) {
+    return String(text ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+}
+
+export function initStockInterviewStage() {
+    const isChartOnlyWindow = document.body.classList.contains("stock-chart-window");
+    const people = createCrowdPeople();
+    let state = parseInterviewState(document);
+    let visible = true;
+    let zone = state ? 1 : 0;
+    let lastTime = 0;
+    let lastBubbleKey = "";
+    let rafId = 0;
+    let observer = null;
+
+    function currentShell() {
+        return document.querySelector(".stock-chart-shell[data-stock-chart]");
+    }
+
+    function ensureStage(shell) {
+        if (!shell) return null;
+        let stage = shell.querySelector("[data-interview-stage]");
+        if (!stage) {
+            stage = document.createElement("div");
+            stage.className = "stock-interview-stage";
+            stage.dataset.interviewStage = "";
+            stage.innerHTML = `
+                <canvas class="stock-interview-canvas" aria-hidden="true"></canvas>
+                <div class="stock-interview-mood" data-interview-mood></div>
+                <div class="stock-interview-ask" data-interview-ask hidden role="region" aria-label="큰손 인터뷰 질문"></div>
+                <div class="stock-interview-paper" data-interview-paper hidden role="dialog" aria-label="인터뷰 결과 기사"></div>
+            `;
+            shell.append(stage);
+        }
+        return stage;
+    }
+
+    function targetZoneHeight(shell) {
+        if (!shell || !state) return 0;
+        return shell.clientWidth < 520 ? 128 : 158;
+    }
+
+    function syncMarkers(shell) {
+        if (!shell) return;
+        const markers = state?.markers && Array.isArray(state.markers) ? state.markers : [];
+        shell.dataset.interviewMarkers = markers.length ? JSON.stringify(markers) : "";
+    }
+
+    async function postInterviewAction(url, bodyParams) {
+        const body = bodyParams ? new URLSearchParams(bodyParams) : undefined;
+        const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "X-Requested-With": "fetch" },
+            body
+        });
+        if (!res.ok) throw new Error("Interview request failed");
+        return res.json();
+    }
+
+    function triggerRefresh() {
+        window.dispatchEvent(new CustomEvent("stock:interview-action-done"));
+    }
+
+    function renderQuestionCard(stage) {
+        const ask = stage.querySelector("[data-interview-ask]");
+        if (!ask) return;
+        if (isChartOnlyWindow || !state || (state.stage !== "ASKING_FIRST" && state.stage !== "ASKING_SECOND")) {
+            ask.hidden = true;
+            ask.replaceChildren();
+            return;
+        }
+        const avatarHtml = state.speakerAvatarUrl
+            ? `<img src="${escapeHtml(state.speakerAvatarUrl)}" alt="${escapeHtml(state.speakerName)}">`
+            : "";
+        const options = state.stage === "ASKING_FIRST"
+            ? [
+                { value: "CONFIDENT", title: "성공을 확신합니다", desc: "사람이 많이 모여요. 틀리면 다음엔 덜 믿어요", endpoint: `/stocks/interview/${state.id}/answer` },
+                { value: "WATCH", title: "지켜보겠습니다", desc: "사람이 조금 모여요. 믿음은 지켜요", endpoint: `/stocks/interview/${state.id}/answer` },
+                { value: "DECLINED", title: "답하지 않기", desc: "평소 주식과 똑같아요", endpoint: `/stocks/interview/${state.id}/answer` }
+            ]
+            : [
+                { value: "STILL_CONFIDENT", title: "그렇습니다", desc: "다음 갱신 변동이 커져요. 틀리면 믿음이 더 줄어요", endpoint: `/stocks/interview/${state.id}/answer-second` },
+                { value: "GOT_AHEAD", title: "기대가 앞섰네요", desc: "다음 갱신에 열기가 식고 믿음은 덜 깎여요", endpoint: `/stocks/interview/${state.id}/answer-second` }
+            ];
+
+        ask.innerHTML = `
+            <div class="stock-interview-ask-who">
+                ${avatarHtml}
+                <div>
+                    <span class="stock-interview-speaker-badge">${escapeHtml(state.speakerName)}</span>
+                    <p>${escapeHtml(state.questionPrompt)}</p>
+                </div>
+            </div>
+            <div class="stock-interview-opts ${options.length === 2 ? "is-two" : ""}">
+                ${options.map((opt) => `
+                    <button type="button" data-iv-answer="${opt.value}" data-iv-endpoint="${opt.endpoint}">
+                        <b>${escapeHtml(opt.title)}</b>
+                        <small>${escapeHtml(opt.desc)}</small>
+                    </button>
+                `).join("")}
+            </div>
+        `;
+        ask.hidden = false;
+
+        ask.querySelectorAll("button[data-iv-answer]").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+                ask.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+                try {
+                    const data = await postInterviewAction(btn.dataset.ivEndpoint, { answer: btn.dataset.ivAnswer });
+                    if (data.ok) {
+                        ask.hidden = true;
+                        triggerRefresh();
+                    } else {
+                        ask.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+                    }
+                } catch {
+                    ask.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+                }
+            });
+        });
+    }
+
+    function renderArticle(stage) {
+        const paper = stage.querySelector("[data-interview-paper]");
+        if (!paper) return;
+        if (isChartOnlyWindow || !state || state.stage !== "ARTICLE" || !state.article) {
+            paper.hidden = true;
+            paper.replaceChildren();
+            return;
+        }
+        const a = state.article;
+        paper.innerHTML = `
+            <div class="stock-interview-sheet">
+                <div class="stock-interview-mast">
+                    <b>건물주경제</b>
+                    <span>${escapeHtml(a.stockName)} 특집</span>
+                </div>
+                <h3>${escapeHtml(a.headline)}</h3>
+                <p class="stock-interview-sub">${escapeHtml(a.subhead)}</p>
+                <dl class="stock-interview-dl">
+                    <dt>내가 한 말</dt><dd>${escapeHtml(a.saidText)}</dd>
+                    <dt>내가 판 날</dt><dd>${escapeHtml(a.sellTimingText)}</dd>
+                    <dt>실제 결과</dt><dd>${escapeHtml(a.actualResultText)}</dd>
+                    <dt>${escapeHtml(a.profitLabel)}</dt>
+                    <dd class="${a.profitPositive ? "is-up" : "is-dn"}">${escapeHtml(a.profitText)}</dd>
+                </dl>
+                <p class="stock-interview-tail">${escapeHtml(a.trustNote)}</p>
+                <div class="stock-interview-paper-actions">
+                    <button type="button" class="stock-interview-paper-close" data-iv-dismiss>닫기</button>
+                </div>
+            </div>
+        `;
+        paper.hidden = false;
+        paper.querySelector("[data-iv-dismiss]")?.addEventListener("click", async (ev) => {
+            const btn = ev.currentTarget;
+            btn.disabled = true;
+            try {
+                await postInterviewAction(`/stocks/interview/${state.id}/dismiss`);
+            } finally {
+                paper.hidden = true;
+                state = null;
+                applyState();
+                triggerRefresh();
+            }
+        });
+    }
+
+    function showReactionBubble(stage) {
+        if (!state || !state.reactionBubble || state.stage === "ASKING_FIRST" || state.stage === "ASKING_SECOND") {
+            return;
+        }
+        const bubbleKey = `${state.id}:${state.remainingDays}:${state.reactionBubble}`;
+        if (bubbleKey === lastBubbleKey) return;
+        lastBubbleKey = bubbleKey;
+        stage.querySelectorAll(".stock-interview-bub").forEach((el) => el.remove());
+        const el = document.createElement("div");
+        el.className = "stock-interview-bub";
+        el.textContent = state.reactionBubble;
+        stage.append(el);
+        window.setTimeout(() => el.remove(), 3500);
+    }
+
+    function applyState() {
+        const shell = currentShell();
+        if (!shell) return;
+        const stage = ensureStage(shell);
+        if (!stage) return;
+
+        syncMarkers(shell);
+        stage.hidden = !state && zone < 0.02;
+
+        const mood = stage.querySelector("[data-interview-mood]");
+        if (mood) {
+            mood.textContent = state && state.stage === "ACTIVE" ? (state.crowdStatusText || "") : "";
+        }
+        renderQuestionCard(stage);
+        renderArticle(stage);
+        showReactionBubble(stage);
+
+        if (REDUCED_MOTION()) {
+            zone = state ? 1 : 0;
+            const zPx = Math.round(zone * targetZoneHeight(shell));
+            shell.dataset.interviewZonePx = String(zPx);
+            shell.dispatchEvent(new CustomEvent("stock:chart-relayout"));
+            drawFrame(performance.now());
+        } else if (!rafId) {
+            rafId = requestAnimationFrame(loop);
+        }
+    }
+
+    function drawFrame(ms) {
+        const shell = currentShell();
+        if (!shell) return;
+        const stage = shell.querySelector("[data-interview-stage]");
+        if (!stage) return;
+        const canvas = stage.querySelector("canvas");
+        if (!canvas) return;
+
+        const t = ms / 1000;
+        const dt = lastTime ? Math.min(0.05, Math.max(0.001, t - lastTime)) : 0.016;
+        lastTime = t;
+
+        const wantZone = state ? 1 : 0;
+        const prevZone = zone;
+        zone = REDUCED_MOTION() ? wantZone : zone + (wantZone - zone) * (1 - Math.pow(0.015, dt));
+        if (Math.abs(zone - wantZone) < 0.002) zone = wantZone;
+
+        const zoneHeight = targetZoneHeight(shell) || 158;
+        const currentPx = Math.round(zone * zoneHeight);
+        if (String(currentPx) !== shell.dataset.interviewZonePx) {
+            shell.dataset.interviewZonePx = String(currentPx);
+            shell.dispatchEvent(new CustomEvent("stock:chart-relayout"));
+        }
+
+        stage.hidden = !state && zone < 0.02;
+        if (stage.hidden) return;
+
+        const svg = shell.querySelector("svg.stock-candle-chart");
+        if (!svg) return;
+        const svgTop = svg.offsetTop || 0;
+        const W = svg.clientWidth || shell.clientWidth;
+        const H = svg.clientHeight || shell.clientHeight;
+        if (!W || !H) return;
+        stage.style.top = `${svgTop}px`;
+        stage.style.height = `${H}px`;
+        stage.style.bottom = "auto";
+        const dpr = window.devicePixelRatio || 1;
+        const cw = Math.round(W * dpr);
+        const ch = Math.round(H * dpr);
+        if (canvas.width !== cw || canvas.height !== ch) {
+            canvas.width = cw;
+            canvas.height = ch;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+
+        if (zone < 0.02) return;
+        const light = document.documentElement.dataset.stockTheme === "light";
+        const plotLeft = 16;
+        const plotRight = W - (W < 500 ? 98 : 118);
+        const axisBottom = H - 56;
+        const zH = zoneHeight * zone;
+        const z0 = axisBottom - zH;
+        const crowdCount = state ? Math.max(0, Math.min(people.length, Number(state.crowdCount) || 0)) : 0;
+        const hot = crowdCount / people.length;
+        const down = state?.candleDirection === "down";
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(plotLeft, 24, Math.max(10, plotRight - plotLeft), Math.max(10, axisBottom - 24));
+        ctx.clip();
+
+        const bg = ctx.createLinearGradient(0, z0, 0, axisBottom);
+        if (light) {
+            bg.addColorStop(0, "rgba(248, 250, 252, 0)");
+            bg.addColorStop(0.35, "rgba(241, 245, 249, 0.86)");
+            bg.addColorStop(1, "rgba(226, 232, 240, 0.96)");
+        } else {
+            bg.addColorStop(0, "rgba(9, 14, 24, 0)");
+            bg.addColorStop(0.35, "rgba(9, 14, 24, 0.85)");
+            bg.addColorStop(1, "rgba(6, 10, 18, 0.98)");
+        }
+        ctx.fillStyle = bg;
+        ctx.fillRect(plotLeft, z0, plotRight - plotLeft, axisBottom - z0);
+
+        people.forEach((p) => {
+            const wantOn = state && p.rank < crowdCount ? 1 : 0;
+            p.on = REDUCED_MOTION()
+                ? wantOn
+                : p.on + (wantOn - p.on) * (1 - Math.pow(0.02, dt * (wantOn ? 1.5 : 1) * (0.6 + p.rank / people.length)));
+            const wantArm = wantOn && p.phone && hot > 0.5 && !down && p.ri < 2 ? 1 : 0;
+            p.arm = REDUCED_MOTION() ? wantArm : p.arm + (wantArm - p.arm) * (1 - Math.pow(0.03, dt));
+            drawPerson(ctx, p, t, hot, down, light, plotLeft, plotRight - plotLeft, z0, zoneHeight);
+        });
+
+        const fade = ctx.createLinearGradient(0, axisBottom - 44, 0, axisBottom);
+        if (light) {
+            fade.addColorStop(0, "rgba(226, 232, 240, 0)");
+            fade.addColorStop(1, "rgba(226, 232, 240, 0.92)");
+        } else {
+            fade.addColorStop(0, "rgba(6, 10, 18, 0)");
+            fade.addColorStop(1, "rgba(6, 10, 18, 0.92)");
+        }
+        ctx.fillStyle = fade;
+        ctx.fillRect(plotLeft, axisBottom - 44, plotRight - plotLeft, 44);
+        ctx.restore();
+
+        if (!state && zone === 0 && prevZone > 0) {
+            stage.hidden = true;
+        }
+    }
+
+    function loop(ms) {
+        if (!visible || REDUCED_MOTION()) {
+            rafId = 0;
+            return;
+        }
+        drawFrame(ms);
+        if (state || zone > 0.01) {
+            rafId = requestAnimationFrame(loop);
+        } else {
+            rafId = 0;
+        }
+    }
+
+    function observeVisibility() {
+        const shell = currentShell();
+        if (!shell || typeof IntersectionObserver === "undefined") return;
+        observer?.disconnect();
+        observer = new IntersectionObserver((entries) => {
+            visible = entries[0]?.isIntersecting !== false;
+            if (visible && !REDUCED_MOTION() && !rafId && (state || zone > 0.01)) {
+                rafId = requestAnimationFrame(loop);
+            }
+        });
+        observer.observe(shell);
+    }
+
+    window.addEventListener("stock:interview-updated", (event) => {
+        state = event.detail ?? parseInterviewState(document);
+        observeVisibility();
+        applyState();
+    });
+
+    observeVisibility();
+    applyState();
+}

@@ -38,6 +38,8 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -687,6 +689,131 @@ class BigInvestorInterviewTests {
         assertThat(html).doesNotContain("지금 안 사면 늦어요");
         assertThat(html).doesNotContain("사람 몰림");
         assertThat(html).doesNotContain("사람 빠짐");
+    }
+
+    @Test
+    @Transactional
+    void duplicateAnswerApiReturnsLatestViewAndListTagsAndDeclinedClearsListTag() throws Exception {
+        Player player = preparedStockPlayer("iv-api-dup", "dailybrew", 0.015);
+        int startDay = player.getElapsedDays();
+        decisionRepository.save(new CompanyDecision(
+                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "목표", "", startDay + 50, true, 0, true));
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
+
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("PLAYER_ID", player.getId());
+
+        // 1차 정상 답변 -> ok:true, 최신 view(ACTIVE), listTags 포함
+        mockMvc.perform(post("/stocks/interview/{id}/answer", iv.getId())
+                        .param("answer", "CONFIDENT").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true))
+                .andExpect(jsonPath("$.view.stage").value("ACTIVE"))
+                .andExpect(jsonPath("$.listTags.dailybrew").value("인터뷰 D-50"));
+
+        // 이미 답한 뒤 중복 답변 -> ok:false여도 최신 view(ACTIVE)와 안내 메시지 함께 반환
+        mockMvc.perform(post("/stocks/interview/{id}/answer", iv.getId())
+                        .param("answer", "WATCH").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(false))
+                .andExpect(jsonPath("$.message").value("이미 처리된 인터뷰입니다."))
+                .andExpect(jsonPath("$.view.stage").value("ACTIVE"));
+
+        // 답하지 않기 -> view는 null이고 listTags에서 해당 종목이 사라진다
+        Player declinePlayer = preparedStockPlayer("iv-api-dec", "dailybrew", 0.015);
+        int decDay = declinePlayer.getElapsedDays();
+        decisionRepository.save(new CompanyDecision(
+                declinePlayer, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "목표", "", decDay + 50, true, 0, true));
+        BigInvestorInterview decIv = interviewService.startInterviewIfEligible(declinePlayer).orElseThrow();
+        MockHttpSession decSession = new MockHttpSession();
+        decSession.setAttribute("PLAYER_ID", declinePlayer.getId());
+        mockMvc.perform(post("/stocks/interview/{id}/answer", decIv.getId())
+                        .param("answer", "DECLINED").session(decSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true))
+                .andExpect(jsonPath("$.view").doesNotExist())
+                .andExpect(jsonPath("$.listTags.dailybrew").doesNotExist());
+    }
+
+    @Test
+    @Transactional
+    void finishedArticleFreezesAtAnnouncementClosePriceEvenAfterLaterPriceMoves() {
+        Player player = preparedStockPlayer("iv-freeze", "dailybrew", 0.015);
+        int startDay = player.getElapsedDays();
+        CompanyDecision decision = decisionRepository.save(new CompanyDecision(
+                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "목표", "", startDay + 50, true, 0, true));
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
+        interviewService.answerFirst(player.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
+
+        // 발표일 완료 + 발표일 종가 기록
+        decision.finish(player.getElapsedDays() + 5, "목표 달성", "");
+        advanceDays(player, 5);
+        stockService.processPriceUpdates(player);
+
+        BigInvestorInterviewView atFinish = interviewService.viewForStock(player, "dailybrew");
+        assertThat(atFinish).isNotNull();
+        assertThat(atFinish.article()).isNotNull();
+        String frozenProfit = atFinish.article().profitText();
+        String frozenHeadline = atFinish.article().headline();
+        String phoneMsgAtFinish = interviewService.phoneItems(player).stream()
+                .filter(item -> item.key().startsWith("interview-article|"))
+                .findFirst().orElseThrow().message();
+
+        // 5일 뒤 주가가 2배로 뛰어도 기사 손익·제목·휴대폰 기사는 그대로 고정
+        advanceDays(player, 5);
+        long jumpedPrice = stockService.currentPriceForKey(player, "dailybrew") * 2L;
+        priceHistoryRepository.save(new StockPriceHistory(player, "dailybrew", jumpedPrice, jumpedPrice, jumpedPrice, jumpedPrice, 500));
+
+        BigInvestorInterviewView later = interviewService.viewForStock(player, "dailybrew");
+        assertThat(later.article().profitText()).isEqualTo(frozenProfit);
+        assertThat(later.article().headline()).isEqualTo(frozenHeadline);
+        String phoneMsgLater = interviewService.phoneItems(player).stream()
+                .filter(item -> item.key().startsWith("interview-article|"))
+                .findFirst().orElseThrow().message();
+        assertThat(phoneMsgLater).isEqualTo(phoneMsgAtFinish);
+    }
+
+    @Test
+    @Transactional
+    void articleCopyAndNoSecretaryReporterToneMatchSpec() {
+        // 비서 없는 플레이어: 기자 직접 말투 확인
+        Player noSec = preparedStockPlayer("iv-no-sec", "dailybrew", 0.015);
+        int startDay = noSec.getElapsedDays();
+        decisionRepository.save(new CompanyDecision(
+                noSec, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "목표", "", startDay + 50, true, 0, true));
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(noSec).orElseThrow();
+        BigInvestorInterviewView ask1 = interviewService.viewForStock(noSec, "dailybrew");
+        assertThat(ask1.speakerName()).isEqualTo("기자의 연락");
+        assertThat(ask1.questionPrompt()).startsWith("왜 사셨나요? 한마디 부탁드립니다.");
+
+        interviewService.answerFirst(noSec.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
+        iv.openSecondQuestion(startDay + 20);
+        BigInvestorInterviewView ask2 = interviewService.viewForStock(noSec, "dailybrew");
+        assertThat(ask2.questionPrompt()).isEqualTo("지금도 같은 생각이신가요?");
+
+        // 두 번째 답 [그렇습니다] -> 기사/소식 줄에는 "“여전히 확신합니다”"
+        interviewService.answerSecond(noSec.getId(), iv.getId(), SecondAnswer.STILL_CONFIDENT);
+        assertThat(interviewService.viewForStock(noSec, "dailybrew").newsText()).contains("“여전히 확신합니다”");
+
+        // 성공했지만 손익이 마이너스 + 발표 당일 매도(발표 직전) + "기대가 앞섰네요" 성공 시 믿음 문구 확인
+        Player p2 = preparedStockPlayer("iv-copy-2", "dailybrew", 0.015);
+        int d2 = p2.getElapsedDays();
+        CompanyDecision dec2 = decisionRepository.save(new CompanyDecision(
+                p2, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "목표", "", d2 + 50, true, 0, true));
+        BigInvestorInterview iv2 = interviewService.startInterviewIfEligible(p2).orElseThrow();
+        interviewService.answerFirst(p2.getId(), iv2.getId(), FirstAnswer.CONFIDENT, d2);
+        iv2.openSecondQuestion(d2 + 20);
+        interviewService.answerSecond(p2.getId(), iv2.getId(), SecondAnswer.GOT_AHEAD);
+        // 발표 당일(dueDay) 소량 매도 -> "발표 직전"
+        iv2.recordSale(d2 + 50, 100L, 1_000_000L, 10_000L);
+        // 시작 평균가(20,000원)보다 낮은 종가(12,000원)로 성공 종료 -> 손익 마이너스
+        iv2.finish(d2 + 50, 0.05, true);
+        iv2.recordFinishedPrice(12_000L);
+        BigInvestorInterviewView finished = interviewService.viewForStock(p2, "dailybrew");
+        assertThat(finished.article().headline()).isEqualTo("신사업은 성공했지만");
+        assertThat(finished.article().subhead()).isEqualTo("내 주식은 아직 손해다");
+        assertThat(finished.article().sellTimingText()).isEqualTo("발표 직전");
+        assertThat(finished.article().trustNote()).isEqualTo("신사업이 성공해 다음에도 사람이 모입니다.");
     }
 
     private Player preparedStockPlayer(String username, String stockKey, double ownershipRatio) {

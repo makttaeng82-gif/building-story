@@ -164,7 +164,7 @@ function escapeHtml(text) {
         .replaceAll('"', "&quot;");
 }
 
-export function initStockInterviewStage() {
+export function initStockInterviewStage({ onNotice } = {}) {
     const isChartOnlyWindow = document.body.classList.contains("stock-chart-window");
     const people = createCrowdPeople();
     let state = parseInterviewState(document);
@@ -254,8 +254,20 @@ export function initStockInterviewStage() {
         return res.json();
     }
 
-    function triggerRefresh() {
-        window.dispatchEvent(new CustomEvent("stock:interview-action-done"));
+    function syncListTags(listTags) {
+        if (!listTags || typeof listTags !== "object") return;
+        document.querySelectorAll("[data-stock-row]").forEach((row) => {
+            const tagEl = row.querySelector("[data-interview-list-tag]");
+            if (tagEl) tagEl.textContent = listTags[row.dataset.stockRow] || "";
+        });
+    }
+
+    function applyActionResponse(data) {
+        if (!data || typeof data !== "object") return;
+        if (data.listTags) syncListTags(data.listTags);
+        const nextView = Object.prototype.hasOwnProperty.call(data, "view") ? (data.view ?? null) : state;
+        window.dispatchEvent(new CustomEvent("stock:interview-updated", { detail: nextView }));
+        if (data.message) onNotice?.(data.message, Boolean(data.ok));
     }
 
     function renderQuestionCard(stage) {
@@ -304,14 +316,10 @@ export function initStockInterviewStage() {
                 ask.querySelectorAll("button").forEach((b) => { b.disabled = true; });
                 try {
                     const data = await postInterviewAction(btn.dataset.ivEndpoint, { answer: btn.dataset.ivAnswer });
-                    if (data.ok) {
-                        ask.hidden = true;
-                        triggerRefresh();
-                    } else {
-                        ask.querySelectorAll("button").forEach((b) => { b.disabled = false; });
-                    }
+                    applyActionResponse(data);
                 } catch {
                     ask.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+                    onNotice?.("요청을 처리하지 못했습니다. 다시 시도해 주세요.", false);
                 }
             });
         });
@@ -352,12 +360,11 @@ export function initStockInterviewStage() {
             const btn = ev.currentTarget;
             btn.disabled = true;
             try {
-                await postInterviewAction(`/stocks/interview/${state.id}/dismiss`);
-            } finally {
-                paper.hidden = true;
-                state = null;
-                applyState();
-                triggerRefresh();
+                const data = await postInterviewAction(`/stocks/interview/${state.id}/dismiss`);
+                applyActionResponse(data);
+            } catch {
+                btn.disabled = false;
+                onNotice?.("기사를 닫지 못했습니다. 다시 시도해 주세요.", false);
             }
         });
     }
@@ -536,7 +543,7 @@ export function initStockInterviewStage() {
     }
 
     window.addEventListener("stock:interview-updated", (event) => {
-        state = event.detail ?? parseInterviewState(document);
+        state = event.detail === undefined ? parseInterviewState(document) : event.detail;
         observeVisibility();
         applyState();
     });

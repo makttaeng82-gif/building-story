@@ -103,6 +103,8 @@ public class BigInvestorInterview {
     private long startOwnedQuantity;
     private long startAveragePrice;
     private long peakPrice;
+    /** 발표일(finishedDay) 종가. 기사가 이후 주가 변동에 따라 바뀌지 않도록 고정한다. */
+    private Long finishedPrice;
 
     private long boughtQuantity;
     private long boughtCost;
@@ -235,6 +237,13 @@ public class BigInvestorInterview {
         }
     }
 
+    public void recordFinishedPrice(long price) {
+        if (this.status == Status.FINISHED && price > 0L) {
+            this.finishedPrice = price;
+            recordObservedPrice(price);
+        }
+    }
+
     public void recordBuy(long quantity, long totalCost) {
         if (this.status != Status.ACTIVE || quantity <= 0L) {
             return;
@@ -326,6 +335,7 @@ public class BigInvestorInterview {
     public long getStartOwnedQuantity() { return startOwnedQuantity; }
     public long getStartAveragePrice() { return startAveragePrice; }
     public long getPeakPrice() { return peakPrice; }
+    public Long getFinishedPrice() { return finishedPrice; }
     public long getBoughtQuantity() { return boughtQuantity; }
     public long getBoughtCost() { return boughtCost; }
     public long getSoldQuantity() { return soldQuantity; }

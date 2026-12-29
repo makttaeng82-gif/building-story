@@ -163,14 +163,15 @@ public class BigInvestorInterviewService {
         return Map.of(interview.getStockKey(), nextHeat - previousHeat);
     }
 
-    /** 5일 캔들이 저장된 직후 인터뷰 종목의 최고 종가를 갱신한다. */
+    /** 5일 캔들이 저장된 직후 인터뷰 종목의 최고 종가와(결과 날이면) 발표일 종가를 고정한다. */
     public void recordObservedPrice(Player player, String stockKey, long closePrice) {
         interviewRepository.findFirstByPlayerAndStockKeyAndStatusInOrderByIdDesc(
                         player, stockKey, EnumSet.of(Status.ACTIVE, Status.FINISHED))
                 .ifPresent(interview -> {
-                    if (interview.getStatus() == Status.ACTIVE
-                            || (interview.getFinishedDay() != null && interview.getFinishedDay() == player.getElapsedDays())) {
+                    if (interview.getStatus() == Status.ACTIVE) {
                         interview.recordObservedPrice(closePrice);
+                    } else if (interview.getFinishedDay() != null && interview.getFinishedDay() == player.getElapsedDays()) {
+                        interview.recordFinishedPrice(closePrice);
                     }
                 });
     }
@@ -410,15 +411,25 @@ public class BigInvestorInterviewService {
         String listTag = iv.isRunning() ? "인터뷰 D-" + remaining : "";
 
         Speaker speaker = pickSpeaker(player);
+        boolean hasSecretary = !speaker.avatarUrl().isEmpty();
         String questionPrompt = "";
         if ("ASKING_FIRST".equals(stage)) {
             double trust = player.getInterviewTrust();
-            String trustHint = trust < 0.85
-                    ? " 이번엔 사람들이 반신반의해요."
-                    : trust >= 1.10 ? " 지난번 말씀 덕에 관심이 커요." : "";
-            questionPrompt = "기자가 왜 사셨는지 묻는데, 뭐라고 할까요?" + trustHint;
+            if (hasSecretary) {
+                String trustHint = trust < 0.85
+                        ? " 이번엔 사람들이 반신반의해요."
+                        : trust >= 1.10 ? " 지난번 말씀 덕에 관심이 커요." : "";
+                questionPrompt = "기자가 왜 사셨는지 묻는데, 뭐라고 할까요?" + trustHint;
+            } else {
+                String trustHint = trust < 0.85
+                        ? " 이번엔 시장이 반신반의하는 분위기입니다."
+                        : trust >= 1.10 ? " 지난번 말씀 덕에 관심이 큽니다." : "";
+                questionPrompt = "왜 사셨나요? 한마디 부탁드립니다." + trustHint;
+            }
         } else if ("ASKING_SECOND".equals(stage)) {
-            questionPrompt = "기자가 한 번 더 연락했어요. 지금도 같은 생각이신지 묻는데요.";
+            questionPrompt = hasSecretary
+                    ? "기자가 한 번 더 연락했어요. 지금도 같은 생각이신지 묻는데요."
+                    : "지금도 같은 생각이신가요?";
         }
 
         StockPriceHistory latestCandle = priceHistoryRepository
@@ -432,7 +443,7 @@ public class BigInvestorInterviewService {
         String reactionBubble = buildReactionBubble(iv, crowdCount, candleDirection, latestCandle);
         List<BigInvestorInterviewView.ChartMarker> markers = buildMarkers(iv);
         BigInvestorInterviewView.ArticleView article = iv.getStatus() == Status.FINISHED
-                ? buildArticle(iv, latestCandle == null ? iv.getPeakPrice() : latestCandle.getClosePrice())
+                ? buildArticle(iv, resolvedFinishedPrice(player, iv, latestCandle))
                 : null;
 
         return new BigInvestorInterviewView(
@@ -481,9 +492,7 @@ public class BigInvestorInterviewService {
                 .sorted(Comparator.comparing(BigInvestorInterview::getFinishedDay).reversed())
                 .limit(2)
                 .forEach(iv -> {
-                    long price = stockUniverseService.find(player, iv.getStockKey())
-                            .map(spec -> currentPrice(player, spec))
-                            .orElse(iv.getPeakPrice());
+                    long price = resolvedFinishedPrice(player, iv, null);
                     BigInvestorInterviewView.ArticleView a = buildArticle(iv, price);
                     String msg = "[건물주경제 · " + a.stockName() + " 특집] " + a.headline() + " — " + a.subhead()
                             + " (내가 한 말: " + a.saidText() + " · " + a.actualResultText()
@@ -517,9 +526,43 @@ public class BigInvestorInterviewService {
         return new Speaker(displayName + " 비서", "/assets/secretaries/" + chosen.getSecretaryKey() + ".png");
     }
 
+    @Transactional(readOnly = true)
+    public Optional<String> stockKeyOf(long playerId, long interviewId) {
+        return interviewRepository.findById(interviewId)
+                .filter(iv -> iv.getPlayer().getId().equals(playerId))
+                .map(BigInvestorInterview::getStockKey);
+    }
+
+    private long resolvedFinishedPrice(Player player, BigInvestorInterview iv, StockPriceHistory latestCandle) {
+        if (iv.getFinishedPrice() != null && iv.getFinishedPrice() > 0L) {
+            return iv.getFinishedPrice();
+        }
+        if (iv.getFinishedDay() != null) {
+            List<StockPriceHistory> history = priceHistoryRepository
+                    .findByPlayerAndStockKeyOrderByElapsedDaysAscIdAsc(player, iv.getStockKey());
+            StockPriceHistory atFinish = null;
+            for (StockPriceHistory h : history) {
+                if (h.getElapsedDays() <= iv.getFinishedDay()) {
+                    atFinish = h;
+                } else {
+                    break;
+                }
+            }
+            if (atFinish != null) {
+                return atFinish.getClosePrice();
+            }
+        }
+        if (latestCandle != null) {
+            return latestCandle.getClosePrice();
+        }
+        return stockUniverseService.find(player, iv.getStockKey())
+                .map(spec -> currentPrice(player, spec))
+                .orElse(iv.getPeakPrice());
+    }
+
     private String saidQuote(BigInvestorInterview iv) {
         if (iv.getSecondAnswer() == SecondAnswer.STILL_CONFIDENT) {
-            return "“그렇습니다”";
+            return "“여전히 확신합니다”";
         }
         if (iv.getSecondAnswer() == SecondAnswer.GOT_AHEAD) {
             return "“기대가 앞섰네요”";
@@ -604,10 +647,15 @@ public class BigInvestorInterviewService {
                     ? "오를 때 일부를 팔았지만 남은 주식은 함께 떨어졌다"
                     : "팔 기회는 있었지만 자리를 지켰다";
         } else if (success && remaining > quarterThreshold) {
-            headline = "확신이 맞았다";
-            subhead = iv.getSellCount() > 0
-                    ? "팔지 않고 남겨 둔 주식이 보답했다"
-                    : "끝까지 들고 있던 주식이 보답했다";
+            if (profit < 0L) {
+                headline = "신사업은 성공했지만";
+                subhead = "내 주식은 아직 손해다";
+            } else {
+                headline = "확신이 맞았다";
+                subhead = iv.getSellCount() > 0
+                        ? "팔지 않고 남겨 둔 주식이 보답했다"
+                        : "끝까지 들고 있던 주식이 보답했다";
+            }
         } else {
             headline = "무사히 빠져나온 사람";
             subhead = "조금 늦었지만 대부분 팔고 나왔다";
@@ -618,14 +666,20 @@ public class BigInvestorInterviewService {
             sellTiming = "팔지 않음";
         } else {
             int daysBefore = Math.max(0, iv.getDecisionDueDay() - iv.getFirstSellDay());
-            sellTiming = "발표 " + daysBefore + "일 전" + (iv.getSellCount() > 1 ? "부터 " + iv.getSellCount() + "번" : "");
+            if (daysBefore == 0) {
+                sellTiming = iv.getSellCount() > 1 ? "발표 직전 " + iv.getSellCount() + "번" : "발표 직전";
+            } else {
+                sellTiming = "발표 " + daysBefore + "일 전" + (iv.getSellCount() > 1 ? "부터 " + iv.getSellCount() + "번" : "");
+            }
         }
 
         String trustNote;
         if (iv.getFirstAnswer() == FirstAnswer.WATCH) {
             trustNote = "신중한 말로 믿음을 지켰습니다. 다음에도 귀를 기울입니다.";
         } else if (success) {
-            trustNote = "말한 대로 됐습니다. 다음 인터뷰에는 사람이 더 모입니다.";
+            trustNote = iv.getSecondAnswer() == SecondAnswer.GOT_AHEAD
+                    ? "신사업이 성공해 다음에도 사람이 모입니다."
+                    : "말한 대로 됐습니다. 다음 인터뷰에는 사람이 더 모입니다.";
         } else if (iv.getSecondAnswer() == SecondAnswer.GOT_AHEAD) {
             trustNote = "한발 물러선 덕에 믿음이 조금만 깎였습니다.";
         } else {

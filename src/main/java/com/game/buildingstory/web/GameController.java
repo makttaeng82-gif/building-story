@@ -266,16 +266,17 @@ public class GameController {
     ) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        Player player = gameService.player(playerId);
+        String stockKey = bigInvestorInterviewService.stockKeyOf(playerId, id).orElse(null);
         com.game.buildingstory.domain.BigInvestorInterview.FirstAnswer parsed;
         try {
             parsed = com.game.buildingstory.domain.BigInvestorInterview.FirstAnswer.valueOf(answer);
         } catch (IllegalArgumentException ex) {
-            return Map.of("ok", false, "message", "잘못된 답변입니다.");
+            return interviewActionPayload(false, "잘못된 답변입니다.", player, stockKey);
         }
-        Player player = gameService.player(playerId);
         var result = bigInvestorInterviewService.answerFirst(
                 playerId, id, parsed, gameService.lastStockMarketUpdateDay(player));
-        return Map.of("ok", result.succeeded(), "message", result.message());
+        return interviewActionPayload(result.succeeded(), result.message(), player, stockKey);
     }
 
     @PostMapping(value = "/stocks/interview/{id}/answer-second", produces = "application/json")
@@ -287,14 +288,16 @@ public class GameController {
     ) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        Player player = gameService.player(playerId);
+        String stockKey = bigInvestorInterviewService.stockKeyOf(playerId, id).orElse(null);
         com.game.buildingstory.domain.BigInvestorInterview.SecondAnswer parsed;
         try {
             parsed = com.game.buildingstory.domain.BigInvestorInterview.SecondAnswer.valueOf(answer);
         } catch (IllegalArgumentException ex) {
-            return Map.of("ok", false, "message", "잘못된 답변입니다.");
+            return interviewActionPayload(false, "잘못된 답변입니다.", player, stockKey);
         }
         var result = bigInvestorInterviewService.answerSecond(playerId, id, parsed);
-        return Map.of("ok", result.succeeded(), "message", result.message());
+        return interviewActionPayload(result.succeeded(), result.message(), player, stockKey);
     }
 
     @PostMapping(value = "/stocks/interview/{id}/dismiss", produces = "application/json")
@@ -305,8 +308,19 @@ public class GameController {
     ) {
         Long playerId = currentPlayerId(session);
         if (playerId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        Player player = gameService.player(playerId);
+        String stockKey = bigInvestorInterviewService.stockKeyOf(playerId, id).orElse(null);
         var result = bigInvestorInterviewService.dismissArticle(playerId, id);
-        return Map.of("ok", result.succeeded(), "message", result.message());
+        return interviewActionPayload(result.succeeded(), result.message(), player, stockKey);
+    }
+
+    private Map<String, Object> interviewActionPayload(boolean ok, String message, Player player, String stockKey) {
+        Map<String, Object> payload = new java.util.HashMap<>();
+        payload.put("ok", ok);
+        payload.put("message", message);
+        payload.put("view", stockKey == null ? null : bigInvestorInterviewService.viewForStock(player, stockKey));
+        payload.put("listTags", bigInvestorInterviewService.listTagsByStock(player));
+        return payload;
     }
 
     @GetMapping(value = "/stocks/price-panel", produces = "text/html")

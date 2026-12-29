@@ -1,6 +1,6 @@
 import { detached, stockHost, setupStockButton, startStockWindow, stockLink } from "./stock-window.js?v=1";
-import { setupStockChart } from "./stock-chart.js?v=24";
-import { initStockInterviewStage } from "./stock-interview.js?v=1";
+import { setupStockChart } from "./stock-chart.js?v=25";
+import { initStockInterviewStage } from "./stock-interview.js?v=2";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=8";
@@ -1054,9 +1054,10 @@ if (document.body.classList.contains("view-stocks")) setupStockPanel();
 
 let disposeStockChart = setupStockChart({ onNewsOpen: syncGamePauseState });
 if (document.body.classList.contains("view-stocks")) {
-    initStockInterviewStage();
-    window.addEventListener("stock:interview-action-done", () => {
-        window.location.reload();
+    initStockInterviewStage({
+        onNotice: (message, ok) => {
+            if (message) gameToasts.push(message, { type: ok ? "stock-orders" : "warnings" });
+        }
     });
 }
 document.querySelector("[data-stock-detail]")?.addEventListener("click", (event) => {

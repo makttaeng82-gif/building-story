@@ -1,5 +1,5 @@
-import { setupStockChart } from "./stock-chart.js?v=24";
-import { initStockInterviewStage } from "./stock-interview.js?v=1";
+import { setupStockChart } from "./stock-chart.js?v=25";
+import { initStockInterviewStage } from "./stock-interview.js?v=2";
 
 function activeGameWindow(host) {
     return host.document.querySelector(".game-frame.is-active")?.contentWindow || host;

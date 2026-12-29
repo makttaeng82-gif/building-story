@@ -656,15 +656,14 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             return;
         }
         if (!Array.isArray(markers) || !markers.length || !visiblePoints.length) return;
-        const placed = new Map();
+        const placed = [];
         eventLayer.querySelectorAll(".chart-event-marker").forEach((el) => {
             const m = /translate\(([^,]+),([^)]+)\)/.exec(el.getAttribute("transform") || "");
             if (m) {
-                const bx = Math.round(Number(m[1]));
-                const by = Number(m[2]);
-                placed.set(bx, Math.min(placed.get(bx) ?? by, by));
+                placed.push({ x: Number(m[1]), y: Number(m[2]) });
             }
         });
+        const collides = (cx, cy) => placed.some((p) => Math.abs(p.x - cx) < 22 && Math.abs(p.y - cy) < 22);
         markers.forEach((item) => {
             const targetDay = Number(item.elapsedDays);
             const label = String(item.label || "");
@@ -672,17 +671,35 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
             const point = visiblePoints.find((pt) => pt.elapsedDays >= targetDay)
                 || (visiblePoints.at(-1).elapsedDays + 5 >= targetDay ? visiblePoints.at(-1) : null);
             if (!point) return;
-            const px = Math.round(point.x);
-            let y = Math.max(14, point.highY - 16);
-            for (const [bx, by] of placed.entries()) {
-                if (Math.abs(bx - px) < 20 && Math.abs(by - y) < 22) {
-                    y = Math.max(12, by - 22);
+            const minX = plotLeft + 12;
+            const maxX = Math.max(minX, plotRight - 12);
+            const baseX = Math.max(minX, Math.min(maxX, point.x));
+            const baseY = Math.max(14, point.highY - 16);
+            const candidates = [
+                [baseX, baseY],
+                [baseX, baseY - 22],
+                [baseX, baseY - 44],
+                [Math.max(minX, baseX - 23), baseY],
+                [Math.min(maxX, baseX + 23), baseY],
+                [Math.max(minX, baseX - 23), Math.max(14, baseY - 22)],
+                [Math.min(maxX, baseX + 23), Math.max(14, baseY - 22)],
+                [Math.max(minX, baseX - 46), baseY],
+                [Math.min(maxX, baseX + 46), baseY]
+            ];
+            let chosenX = baseX;
+            let chosenY = baseY;
+            for (const [cx, cy] of candidates) {
+                if (cy < 12) continue;
+                if (!collides(cx, cy)) {
+                    chosenX = cx;
+                    chosenY = cy;
+                    break;
                 }
             }
-            placed.set(px, y);
+            placed.push({ x: chosenX, y: chosenY });
             const g = document.createElementNS(namespace, "g");
             g.classList.add("chart-event-marker", "chart-interview-marker");
-            g.setAttribute("transform", `translate(${point.x},${y})`);
+            g.setAttribute("transform", `translate(${chosenX},${chosenY})`);
             const circle = document.createElementNS(namespace, "circle");
             circle.setAttribute("r", "10");
             circle.setAttribute("fill", label === "말" ? "#e6bc69" : "#f3ead9");

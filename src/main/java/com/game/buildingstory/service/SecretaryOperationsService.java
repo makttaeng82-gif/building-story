@@ -78,9 +78,17 @@ public class SecretaryOperationsService {
         return profileService.name(player.getId(), secretary.getSecretaryKey());
     }
 
+    private List<OwnedSecretary> cachedOwnedSecretaries(Player player) {
+        if (CompanyReadCache.isActiveForPlayer(player.getId())) {
+            return CompanyReadCache.forPlayer(player.getId(), "ownedSecretaries",
+                    () -> ownedSecretaryRepository.findByPlayerOrderById(player));
+        }
+        return ownedSecretaryRepository.findByPlayerOrderById(player);
+    }
+
     /** 대표로 소식을 전할, 휴직하지 않은 첫 비서의 이름. 없으면 null이다. */
     String leadSecretaryName(Player player) {
-        return ownedSecretaryRepository.findByPlayerOrderById(player).stream()
+        return cachedOwnedSecretaries(player).stream()
                 .filter(secretary -> !secretary.isOnLeave())
                 .findFirst()
                 .map(secretary -> name(player, secretary))
@@ -89,27 +97,36 @@ public class SecretaryOperationsService {
 
     @Transactional(readOnly = true)
     public Optional<OwnedSecretary> ownedSecretary(Player player, SecretarySpec spec) {
+        if (CompanyReadCache.isActiveForPlayer(player.getId())) {
+            return cachedOwnedSecretaries(player).stream()
+                    .filter(secretary -> spec.key().equals(secretary.getSecretaryKey()))
+                    .findFirst();
+        }
         return ownedSecretaryRepository.findByPlayerAndSecretaryKey(player, spec.key());
     }
 
     @Transactional(readOnly = true)
     public List<OwnedSecretary> ownedSecretaries(Player player) {
-        return ownedSecretaryRepository.findByPlayerOrderById(player);
+        return cachedOwnedSecretaries(player);
     }
 
     @Transactional(readOnly = true)
     public Optional<OwnedSecretary> assignedSecretary(Player player, String city) {
-        return ownedSecretaryRepository.findByPlayerOrderById(player).stream()
+        return cachedOwnedSecretaries(player).stream()
                 .filter(secretary -> secretary.isAssignedTo(city))
                 .findFirst();
     }
 
     @Transactional(readOnly = true)
     public boolean isAssignedToCompany(Player player, OwnedSecretary secretary) {
-        return player != null
-                && secretary != null
-                && secretary.getAssignedCity() == null
-                && playerCompanyRepository.findByPlayer(player).isPresent();
+        if (player == null || secretary == null || secretary.getAssignedCity() != null) {
+            return false;
+        }
+        if (CompanyReadCache.isActiveForPlayer(player.getId())) {
+            return CompanyReadCache.forPlayer(player.getId(), "playerCompany",
+                    () -> playerCompanyRepository.findByPlayer(player)).isPresent();
+        }
+        return playerCompanyRepository.findByPlayer(player).isPresent();
     }
 
     public static final int TRAINING_COOLDOWN_DAYS = 15;
@@ -210,12 +227,12 @@ public class SecretaryOperationsService {
 
     @Transactional(readOnly = true)
     public long totalMonthlySalary(Player player) {
-        return totalMonthlySalary(ownedSecretaryRepository.findByPlayerOrderById(player));
+        return totalMonthlySalary(cachedOwnedSecretaries(player));
     }
 
     @Transactional(readOnly = true)
     public int readySecretaryCount(Player player) {
-        return (int) ownedSecretaryRepository.findByPlayerOrderById(player).stream()
+        return (int) cachedOwnedSecretaries(player).stream()
                 .filter(OwnedSecretary::isReadyForCompany)
                 .count();
     }

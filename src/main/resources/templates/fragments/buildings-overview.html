@@ -3,9 +3,10 @@
 <body>
 <th:block th:fragment="rows">
 <article class="buildings-overview-row" th:each="building : ${allOwnedBuildings}"
-                         th:with="currentVal=${@gameService.currentBuildingValue(player, building)},
-                                  profit=${@gameService.buildingValuationProfit(player, building)},
-                                  effectiveRent=${@gameService.effectiveMonthlyRent(player, building)},
+                         th:with="bm=${buildingMetricsById != null ? buildingMetricsById.get(building.id) : null},
+                                  currentVal=${bm != null ? bm.currentValue() : @gameService.currentBuildingValue(player, building)},
+                                  profit=${bm != null ? bm.valuationProfit() : @gameService.buildingValuationProfit(player, building)},
+                                  effectiveRent=${bm != null ? bm.effectiveMonthlyRent() : @gameService.effectiveMonthlyRent(player, building)},
                                   chiefResidence=${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'}"
                          th:attr="data-overview-city=${building.city},data-overview-needs-action=${building.hasMoveOutNotice() || building.repairRequested || building.hasSpecialLeaseOffer(player.elapsedDays)},
                                   data-purchase=${building.purchasePrice},data-market=${currentVal},data-profit=${profit},data-rent=${(building.occupied || building.isSpecializedBusiness()) ? effectiveRent : 0L}">
@@ -16,7 +17,7 @@
                                 <span class="overview-city-tag" th:text="${building.city}">청주</span>
                                 <strong th:text="${building.name}">건물명</strong>
                             </div>
-                            <small th:text="${(building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중') : (chiefResidence ? '총괄비서 사택' : (building.occupied ? '입주중' : (@secretaryRecruitService.reservedForSecretary(player, building) ? '총괄비서 사택 예정' : '공실')))) + ' · 판매 ' + @gameService.sellAvailabilityText(player, building)}">상태</small>
+                            <small th:text="${(building.isSpecializedBusiness() ? (building.specializedBusiness().displayName + ' 운영중') : (chiefResidence ? '총괄비서 사택' : (building.occupied ? '입주중' : (@secretaryRecruitService.reservedForSecretary(player, building) ? '총괄비서 사택 예정' : '공실')))) + ' · 판매 ' + (bm != null ? bm.sellAvailabilityText() : @gameService.sellAvailabilityText(player, building))}">상태</small>
                             <small class="overview-action-note" th:if="${building.hasMoveOutNotice()}"
                                    th:text="${'퇴거 ' + player.ddayText(building.moveOutNoticeDaysLeft) + (building.heldDepositAmount > 0 ? ' · 보증금 반환 ' + @moneyText.format(building.heldDepositAmount) : '')}">퇴거 예정</small>
                             <small class="overview-action-note" th:if="${building.repairRequested}"
@@ -30,7 +31,7 @@
                         <div><dt>현재 시세</dt><dd th:text="${@moneyText.format(currentVal)}">0원</dd></div>
                         <div>
                             <dt>구매가 대비 시세 변화</dt>
-                            <dd th:with="profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
+                            <dd th:with="profitPct=${bm != null ? bm.valuationProfitPercentText() : @gameService.buildingValuationProfitPercentText(player, building)}"
                                 th:classappend="${profit > 0 ? 'money-in' : (profit < 0 ? 'money-out' : '')}"
                                 th:text="${profit > 0 ? '+' : ''} + ${@moneyText.format(profit)} + ' (' + ${profitPct} + ')'">0원 (0.0%)</dd>
                         </div>
@@ -45,8 +46,8 @@
                         </form>
                         <button class="secondary" type="button" aria-haspopup="dialog" aria-controls="building-sale-dialog"
                                 th:attr="data-report-url=@{/buildings/{id}/sale-preview(id=${building.id})}"
-                                th:disabled="${!@gameService.canSell(player, building)}"
-                                th:text="${@gameService.canSell(player, building) ? '판매 확인' : @gameService.sellAvailabilityText(player, building)}">판매 확인</button>
+                                th:disabled="${!(bm != null ? bm.canSell() : @gameService.canSell(player, building))}"
+                                th:text="${(bm != null ? bm.canSell() : @gameService.canSell(player, building)) ? '판매 확인' : (bm != null ? bm.sellAvailabilityText() : @gameService.sellAvailabilityText(player, building))}">판매 확인</button>
                     </div>
                 </article>
 </th:block>

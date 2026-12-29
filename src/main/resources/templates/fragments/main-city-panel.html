@@ -67,13 +67,14 @@
 
     <div class="skyline">
         <article th:each="building : ${buildings}" class="building-slot owned"
-                 th:with="specialized=${building.isSpecializedBusiness()},
+                 th:with="bm=${buildingMetricsById != null ? buildingMetricsById.get(building.id) : null},
+                          specialized=${building.isSpecializedBusiness()},
                           chiefResidence=${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'},
                           vacant=${!specialized && !chiefResidence && !building.occupied},
                           image=${@gameService.buildingImagePath(building)},
                           darkImage=${image.replace('/buildings/', '/buildings/dark/').replace('.jpg', '.webp')},
                           tenant=${@gameService.tenantStory(player, building)},
-                          rent=${@moneyText.format(@gameService.effectiveMonthlyRent(player, building))}"
+                          rent=${@moneyText.format(bm != null ? bm.effectiveMonthlyRent() : @gameService.effectiveMonthlyRent(player, building))}"
                  th:classappend="${(building.repairRequested ? ' needs-repair' : '') + (building.hasSpecialLeaseOffer(player.elapsedDays) ? ' has-lease-offer' : '') + (vacant ? ' is-vacant' : '')}"
                  tabindex="0" role="button" aria-expanded="false"
                  th:attr="data-building=${building.name}, data-building-id=${building.id}, data-dark-image=${darkImage},
@@ -115,7 +116,7 @@
             <span class="slot-lease"><b th:text="${specialized ? building.specializedBusiness().displayName : (chiefResidence ? '총괄비서 사택' : (vacant ? (@secretaryRecruitService.reservedForSecretary(player, building) ? '총괄비서 사택 예정' : '공실') : (tenant != null ? tenant.name() : '입주중')))}">입주중</b>
                 <span th:text="${specialized ? '월수익 ' + rent : '월 ' + rent}">월 0원</span></span>
             <small class="slot-profit"
-                   th:with="profit=${@gameService.buildingValuationProfit(player, building)}, profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
+                   th:with="profit=${bm != null ? bm.valuationProfit() : @gameService.buildingValuationProfit(player, building)}, profitPct=${bm != null ? bm.valuationProfitPercentText() : @gameService.buildingValuationProfitPercentText(player, building)}"
                    th:classappend="${profit > 0 ? ' money-in' : (profit < 0 ? ' money-out' : '')}"
                    th:title="'구매가 대비 ' + (${profit > 0 ? '+' : ''}) + ${@moneyText.format(profit)}"
                    th:text="${profitPct}">0.0%</small>
@@ -125,8 +126,9 @@
             <article class="building-detail building-inline-detail"
                      th:each="building : ${buildings}"
                      th:attr="data-building-detail-id=${building.id}"
-                     th:with="currentVal=${@gameService.currentBuildingValue(player, building)},
-                              profit=${@gameService.buildingValuationProfit(player, building)},
+                     th:with="bm=${buildingMetricsById != null ? buildingMetricsById.get(building.id) : null},
+                              currentVal=${bm != null ? bm.currentValue() : @gameService.currentBuildingValue(player, building)},
+                              profit=${bm != null ? bm.valuationProfit() : @gameService.buildingValuationProfit(player, building)},
                               protectedDays=${building.tenantProtectedDaysLeft(player.elapsedDays)},
                               tenant=${@gameService.tenantStory(player, building)},
                               chiefResidence=${building.secretaryResident && building.residentSecretaryKey == 'secretary-6'},
@@ -188,13 +190,13 @@
                     </div>
                     <div class="drawer-metric-card">
                         <dt>구매가 대비 시세 변화</dt>
-                        <dd th:with="profitPct=${@gameService.buildingValuationProfitPercentText(player, building)}"
+                        <dd th:with="profitPct=${bm != null ? bm.valuationProfitPercentText() : @gameService.buildingValuationProfitPercentText(player, building)}"
                             th:classappend="${profit > 0 ? 'money-in' : (profit < 0 ? 'money-out' : '')}"
                             th:text="${profit > 0 ? '+' : ''} + ${@moneyText.format(profit)} + ' (' + ${profitPct} + ')'">0원 (0.0%)</dd>
                     </div>
                     <div class="drawer-metric-card">
                         <dt>월세</dt>
-                        <dd th:text="${@moneyText.format(@gameService.effectiveMonthlyRent(player, building))}">0원</dd>
+                        <dd th:text="${@moneyText.format(bm != null ? bm.effectiveMonthlyRent() : @gameService.effectiveMonthlyRent(player, building))}">0원</dd>
                     </div>
                 </dl>
                 <p class="drawer-valuation-note">시세 변화는 현재 시세에서 구매가를 뺀 금액입니다. 판매 후 입금액과는 다릅니다.</p>
@@ -217,7 +219,7 @@
                             </div>
                             <div>
                                 <dt>판매 가능</dt>
-                                <dd th:text="${@gameService.sellAvailabilityText(player, building)}">판매 가능</dd>
+                                <dd th:text="${bm != null ? bm.sellAvailabilityText() : @gameService.sellAvailabilityText(player, building)}">판매 가능</dd>
                             </div>
                         </dl>
                     </section>
@@ -437,7 +439,7 @@
                     <div>
                         <button class="secondary" type="button" aria-haspopup="dialog" aria-controls="building-sale-dialog"
                                 th:attr="data-report-url=@{/buildings/{id}/sale-preview(id=${building.id})}"
-                                th:disabled="${!@gameService.canSell(player, building)}">판매 확인</button>
+                                th:disabled="${!(bm != null ? bm.canSell() : @gameService.canSell(player, building))}">판매 확인</button>
                     </div>
                 </div>
             </article>

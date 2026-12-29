@@ -281,17 +281,26 @@ public class MainPageModelAssembler {
             model.addAttribute("loanLimit", personalCredit.totalLimit());
             model.addAttribute("availableLoanLimit", personalCredit.availableTotalLimit());
             java.util.Map<Long, Long> addMortgageByBuildingId = new java.util.HashMap<>();
+            java.util.Map<Long, BuildingCardMetrics> buildingMetricsById = new java.util.HashMap<>();
             for (var b : buildings) {
+                long mv = gameService.currentBuildingValue(player, b);
+                long profit = mv - b.getPurchasePrice();
+                String profitPct = gameService.buildingValuationProfitPercentText(player, b);
+                long effRent = gameService.effectiveMonthlyRent(player, b);
+                boolean sellable = gameService.canSell(player, b);
+                String sellText = gameService.sellAvailabilityText(player, b);
+                buildingMetricsById.put(b.getId(), new BuildingCardMetrics(mv, profit, profitPct, effRent, sellable, sellText));
                 if (b.isSpecializedBusiness()) {
                     addMortgageByBuildingId.put(b.getId(), 0L);
                     continue;
                 }
-                long mv = gameService.currentBuildingValue(player, b);
                 long existing = loanDebtByBuildingId.getOrDefault(b.getId(), 0L);
                 addMortgageByBuildingId.put(b.getId(), personalCredit.additionalLimitForBuilding(mv, existing));
             }
+            model.addAttribute("buildingMetricsById", buildingMetricsById);
             model.addAttribute("additionalMortgageLimitByBuildingId", addMortgageByBuildingId);
         } else {
+            model.addAttribute("buildingMetricsById", java.util.Map.of());
             model.addAttribute("personalCredit", null);
             model.addAttribute("loanLimit", 0L);
             model.addAttribute("availableLoanLimit", 0L);

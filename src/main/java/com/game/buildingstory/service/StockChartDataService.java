@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /** 주식 차트의 과거 시세를 준비하고 가격 지점에 뉴스·실적·종합지수를 연결한다. */
@@ -26,7 +27,9 @@ import java.util.stream.Collectors;
 public class StockChartDataService {
     public static final int INITIAL_HISTORY_CANDLES = 146;
     private static final int UPDATE_INTERVAL_DAYS = 5;
+    private static final int MAX_RECONSTRUCTED_INDEX_CACHE = 8_192;
     private static final int[] DAYS_IN_MONTH = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    private final ConcurrentHashMap<String, Long> reconstructedIndexCache = new ConcurrentHashMap<>();
 
     private final StockCatalog stockCatalog;
     private final StockMarketIndexCalculator marketIndexCalculator;
@@ -214,9 +217,26 @@ public class StockChartDataService {
         indexRepository.findByPlayerAndElapsedDaysBetweenOrderByElapsedDaysAscIdAsc(
                         player, selectedHistory.getFirst().getElapsedDays(), selectedHistory.getLast().getElapsedDays())
                 .forEach(history -> result.put(history.getElapsedDays(), history.getIndexBasisPoints()));
-        List<Integer> missingDays = selectedHistory.stream()
-                .map(StockPriceHistory::getElapsedDays).distinct()
-                .filter(day -> !result.containsKey(day)).toList();
+        int today = player.getElapsedDays();
+        Long playerId = player.getId();
+        List<Integer> missingDays = new ArrayList<>();
+        java.util.Set<Integer> missingSet = new java.util.HashSet<>();
+        for (StockPriceHistory item : selectedHistory) {
+            int day = item.getElapsedDays();
+            if (result.containsKey(day)) {
+                continue;
+            }
+            if (playerId != null && day < today) {
+                Long cached = reconstructedIndexCache.get(playerId + ":" + day);
+                if (cached != null) {
+                    result.put(day, cached);
+                    continue;
+                }
+            }
+            if (missingSet.add(day)) {
+                missingDays.add(day);
+            }
+        }
         if (missingDays.isEmpty()) {
             return result;
         }
@@ -235,7 +255,16 @@ public class StockChartDataService {
                                 HashMap::new
                         )
                 ));
-        pricesByDay.forEach((day, prices) -> result.put(day, marketIndexCalculator.calculate(initialStocks, prices)));
+        if (reconstructedIndexCache.size() > MAX_RECONSTRUCTED_INDEX_CACHE) {
+            reconstructedIndexCache.clear();
+        }
+        pricesByDay.forEach((day, prices) -> {
+            long value = marketIndexCalculator.calculate(initialStocks, prices);
+            result.put(day, value);
+            if (playerId != null && day < today) {
+                reconstructedIndexCache.put(playerId + ":" + day, value);
+            }
+        });
         return result;
     }
 

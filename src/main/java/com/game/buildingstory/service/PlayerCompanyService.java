@@ -77,6 +77,9 @@ public class PlayerCompanyService {
 
     @Transactional(readOnly = true)
     public Optional<PlayerCompany> company(Player player) {
+        if (CompanyReadCache.isActiveForPlayer(player.getId())) {
+            return CompanyReadCache.forPlayer(player.getId(), "playerCompany", () -> playerCompanyRepository.findByPlayer(player));
+        }
         return playerCompanyRepository.findByPlayer(player);
     }
 

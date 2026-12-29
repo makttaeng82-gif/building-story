@@ -1131,8 +1131,22 @@ public class GameController {
             return "redirect:/login";
         }
         var player = gameService.player(playerId);
-        model.addAttribute("player", player);
-        model.addAttribute("allOwnedBuildings", gameService.allOwnedBuildings(player));
+        try (var ignoredReadScope = com.game.buildingstory.service.CompanyReadCache.openScope(playerId, null)) {
+            var allOwnedBuildings = gameService.allOwnedBuildings(player);
+            java.util.Map<Long, BuildingCardMetrics> buildingMetricsById = new java.util.HashMap<>();
+            for (var b : allOwnedBuildings) {
+                long mv = gameService.currentBuildingValue(player, b);
+                long profit = mv - b.getPurchasePrice();
+                String profitPct = gameService.buildingValuationProfitPercentText(player, b);
+                long effRent = gameService.effectiveMonthlyRent(player, b);
+                boolean sellable = gameService.canSell(player, b);
+                String sellText = gameService.sellAvailabilityText(player, b);
+                buildingMetricsById.put(b.getId(), new BuildingCardMetrics(mv, profit, profitPct, effRent, sellable, sellText));
+            }
+            model.addAttribute("player", player);
+            model.addAttribute("allOwnedBuildings", allOwnedBuildings);
+            model.addAttribute("buildingMetricsById", buildingMetricsById);
+        }
         return "fragments/buildings-overview :: rows";
     }
 
@@ -1194,7 +1208,7 @@ public class GameController {
         body.put("securitiesCashRaw", String.valueOf(player.getSecuritiesCash()));
         body.put("securitiesCashCompact", moneyText.format(player.getSecuritiesCash()));
         body.put("reputation", gameService.reputationText(player.getReputation()));
-        body.put("title", refresh ? titleService.sync(player).currentTitle() : titleService.currentTitleQuick(player));
+        body.put("title", titleService.sync(player).currentTitle());
         body.put("marketRefresh", marketRefresh);
         if (!refresh) {
             body.put("marketCountdown", Map.of("dueText", player.ddayText(player.offerRefreshDday()),

@@ -81,15 +81,6 @@ public class TitleService {
         }
     }
 
-    /** 평범한 하루 틱처럼 전체 칭호 동기화가 불필요할 때 현재 칭호만 가볍게 읽는다. */
-    public String currentTitleQuick(Player player) {
-        String selected = player.getSelectedTitle();
-        if (selected != null && titleRepository.existsByPlayerAndTitle(player, selected)) {
-            return selected;
-        }
-        return player.getTitle();
-    }
-
     @Transactional
     public TitleView sync(Player player) {
         return sync(

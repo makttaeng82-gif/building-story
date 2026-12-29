@@ -50,6 +50,13 @@ public class CityMarketIndexService {
 
     @Transactional(readOnly = true)
     public java.util.Map<String, Integer> indexPointsByCity(Player player) {
+        if (CompanyReadCache.isActiveForPlayer(player.getId())) {
+            return CompanyReadCache.forPlayer(player.getId(), "cityIndexPoints", () -> loadIndexPointsByCity(player));
+        }
+        return loadIndexPointsByCity(player);
+    }
+
+    private java.util.Map<String, Integer> loadIndexPointsByCity(Player player) {
         return cityMarketIndexRepository.findByPlayerOrderById(player).stream()
                 .collect(java.util.stream.Collectors.toMap(
                         CityMarketIndex::getCity,
@@ -61,8 +68,7 @@ public class CityMarketIndexService {
     @Transactional(readOnly = true)
     public int indexPoints(Player player, String city) {
         if (CompanyReadCache.isActiveForPlayer(player.getId())) {
-            return CompanyReadCache.forPlayer(player.getId(), "cityIndexPoints", () -> indexPointsByCity(player))
-                    .getOrDefault(city, CityMarketIndex.BASE_INDEX);
+            return indexPointsByCity(player).getOrDefault(city, CityMarketIndex.BASE_INDEX);
         }
         return cityMarketIndexRepository.findByPlayerAndCity(player, city)
                 .map(CityMarketIndex::getIndexPoints)

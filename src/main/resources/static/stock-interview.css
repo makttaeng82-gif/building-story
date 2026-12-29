@@ -433,12 +433,60 @@ html[data-stock-theme="light"] .stock-limit-guide.open strong {
         gap: 6px;
     }
 
+    .stock-interview-paper {
+        padding: 6px 8px;
+    }
+
     .stock-interview-sheet {
-        padding: 18px 30px 15px;
+        padding: 10px 34px 9px;
+    }
+
+    .stock-interview-mast {
+        padding-bottom: 3px;
+        border-bottom-width: 2px;
+        font-size: 11px;
+    }
+
+    .stock-interview-mast b {
+        font-size: 14px;
+        line-height: 1.15;
     }
 
     .stock-interview-sheet h3 {
-        font-size: 20px;
+        font-size: 17px;
+        line-height: 1.18;
+        margin: 6px 0 2px;
+    }
+
+    .stock-interview-sub {
+        margin: 0 0 6px;
+        font-size: 12px;
+        line-height: 1.25;
+    }
+
+    .stock-interview-dl {
+        gap: 3px 8px;
+        margin: 0 0 6px;
+        font-size: 12px;
+        line-height: 1.22;
+    }
+
+    .stock-interview-dl dd.is-up,
+    .stock-interview-dl dd.is-dn {
+        font-size: 13.5px;
+    }
+
+    .stock-interview-tail {
+        margin: 0 0 6px;
+        padding-top: 5px;
+        font-size: 11.5px;
+        line-height: 1.25;
+    }
+
+    .stock-interview-paper-close {
+        padding: 4px 12px;
+        font-size: 12px;
+        line-height: 1.2;
     }
 }
 

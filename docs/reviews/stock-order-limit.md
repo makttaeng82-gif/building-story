@@ -30,5 +30,6 @@
 
 ## 리뷰 상태
 - 구현자: 제미나이 (`gemini/stock-order-limit`)
-- 1차 독립 리뷰: 딥식이 완료 (P0/P1 없음, P2 1건 `buyOwnershipCapped` 분기·P3 3건) → P2 및 P3-3 수정 반영
-- 2차 재검수: 딥식이에게 요청 예정
+- 1차 독립 리뷰(`60e4ab59`): 딥식이 완료 (P0/P1 없음, P2 1건 `buyOwnershipCapped` 분기 및 가격 영향·예수금 표현·P3 3건) → `buyOwnershipCapped` 독립 판정 및 P3-3(`stock-chart-window.html` 버전) 수정 반영
+- 2차 재검수(`64c05427`): 딥식이 완료 (P0/P1 없음. `buyOwnershipCapped` 독립 판정, 매수 2줄 분리, 날짜 틱 근사 금액 보존, `stock-chart-window.html` 버전 일치 해결 확인. 잔여 P2 1건: `maxAffordableBuy` 가격 영향 포함 시 상단 예수금 문구와 하단 힌트 표현 차이, 잔여 P3: 예약 탭 한도 안내 공백·`data-days-until-update` 미사용 속성·UI 자동 테스트 범위)
+- 교차 확인 및 승인: 클로드 확인(Java 847/847, JS 87/87, 화면 3장 이상 없음), 사용자 합치기 승인 완료

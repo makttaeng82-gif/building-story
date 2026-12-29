@@ -1,0 +1,442 @@
+package com.game.buildingstory.service;
+
+import com.game.buildingstory.domain.BigInvestorInterview;
+import com.game.buildingstory.domain.BigInvestorInterview.FirstAnswer;
+import com.game.buildingstory.domain.BigInvestorInterview.SecondAnswer;
+import com.game.buildingstory.domain.BigInvestorInterview.Status;
+import com.game.buildingstory.domain.CompanyDecision;
+import com.game.buildingstory.domain.ListedCompany;
+import com.game.buildingstory.domain.OwnedStock;
+import com.game.buildingstory.domain.Player;
+import com.game.buildingstory.domain.ShareholderTier;
+import com.game.buildingstory.domain.StockLimitOrder;
+import com.game.buildingstory.domain.StockLiquidityState;
+import com.game.buildingstory.domain.StockPriceHistory;
+import com.game.buildingstory.repo.BigInvestorInterviewRepository;
+import com.game.buildingstory.repo.CompanyDecisionRepository;
+import com.game.buildingstory.repo.ListedCompanyRepository;
+import com.game.buildingstory.repo.OwnedStockRepository;
+import com.game.buildingstory.repo.PlayerRepository;
+import com.game.buildingstory.repo.StockLiquidityStateRepository;
+import com.game.buildingstory.repo.StockPriceHistoryRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Random;
+import java.util.SplittableRandom;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+@SpringBootTest
+class BigInvestorInterviewTests {
+
+    @Autowired private BigInvestorInterviewModel model;
+    @Autowired private BigInvestorInterviewService interviewService;
+    @Autowired private BigInvestorInterviewRepository interviewRepository;
+    @Autowired private CompanyDecisionRepository decisionRepository;
+    @Autowired private ListedCompanyRepository listedCompanyRepository;
+    @Autowired private OwnedStockRepository ownedStockRepository;
+    @Autowired private PlayerRepository playerRepository;
+    @Autowired private StockService stockService;
+    @Autowired private StockLiquidityService stockLiquidityService;
+    @Autowired private StockLiquidityStateRepository liquidityStateRepository;
+    @Autowired private StockLiquidityPolicy liquidityPolicy;
+    @Autowired private StockDividendService stockDividendService;
+    @Autowired private StockLimitOrderService stockLimitOrderService;
+    @Autowired private StockPriceHistoryRepository priceHistoryRepository;
+
+    @Test
+    void noHintMonteCarlo200kMeanNextChangeIsZeroAcrossCrowdBucketsAndPreviousDirectionAndStillConfident() {
+        int trials = 200_000;
+        SplittableRandom rng = new SplittableRandom(20261230L);
+
+        for (FirstAnswer answer : new FirstAnswer[]{FirstAnswer.CONFIDENT, FirstAnswer.WATCH}) {
+            double[] bucketSum = new double[5];
+            long[] bucketCount = new long[5];
+            double upSum = 0.0;
+            long upCount = 0;
+            double downSum = 0.0;
+            long downCount = 0;
+
+            for (int trial = 0; trial < trials; trial++) {
+                double pPrev = 0.0;
+                double p = model.firstUpdateHeat(answer, 1.0, rng);
+                for (int step = 2; step < 12; step++) {
+                    double prevDelta = p - pPrev;
+                    double c = model.crowdRatio(p);
+                    int bucket = Math.min(4, (int) Math.floor(c * 5.0));
+                    double nextP = model.nextUpdateHeat(p, answer, 1.0, null, rng);
+                    double delta = nextP - p;
+
+                    bucketSum[bucket] += delta;
+                    bucketCount[bucket]++;
+                    if (prevDelta > 0.0) {
+                        upSum += delta;
+                        upCount++;
+                    } else if (prevDelta < 0.0) {
+                        downSum += delta;
+                        downCount++;
+                    }
+                    pPrev = p;
+                    p = nextP;
+                }
+            }
+
+            for (int b = 0; b < 5; b++) {
+                if (bucketCount[b] >= 500) {
+                    double meanPercentPoints = (bucketSum[b] / bucketCount[b]) * 100.0;
+                    assertThat(meanPercentPoints)
+                            .as("%s crowd bucket %d (n=%d)", answer, b, bucketCount[b])
+                            .isCloseTo(0.0, within(0.10));
+                }
+            }
+            assertThat((upSum / upCount) * 100.0)
+                    .as("%s after up (n=%d)", answer, upCount)
+                    .isCloseTo(0.0, within(0.10));
+            assertThat((downSum / downCount) * 100.0)
+                    .as("%s after down (n=%d)", answer, downCount)
+                    .isCloseTo(0.0, within(0.10));
+        }
+
+        // [그렇습니다] 다음 한 번도 평균 변화 0 (±0.1%p 이내)
+        double stillSum = 0.0;
+        for (int trial = 0; trial < trials; trial++) {
+            double p = model.firstUpdateHeat(FirstAnswer.CONFIDENT, 1.0, rng);
+            double nextP = model.nextUpdateHeat(p, FirstAnswer.CONFIDENT, 1.0, SecondAnswer.STILL_CONFIDENT, rng);
+            stillSum += (nextP - p);
+        }
+        assertThat((stillSum / trials) * 100.0)
+                .as("[그렇습니다] 다음 한 번 평균 변화")
+                .isCloseTo(0.0, within(0.10));
+    }
+
+    @Test
+    @Transactional
+    void heatBeforeResultDayIsIdenticalRegardlessOfDecisionSuccess() {
+        Player pSuccess = preparedStockPlayer("iv-indep-ok", "dailybrew", 0.015);
+        Player pFail = preparedStockPlayer("iv-indep-fail", "dailybrew", 0.015);
+
+        int startDay = pSuccess.getElapsedDays();
+        int dueDay = startDay + 50;
+        decisionRepository.save(new CompanyDecision(
+                pSuccess, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "매출 확대", "", dueDay, true, 0, true));
+        decisionRepository.save(new CompanyDecision(
+                pFail, "dailybrew", CompanyDecisionType.EXPAND, "해외 진출", "성장", "매출 확대", "", dueDay, false, 0, true));
+
+        BigInvestorInterview ivOk = interviewService.startInterviewIfEligible(pSuccess).orElseThrow();
+        BigInvestorInterview ivFail = interviewService.startInterviewIfEligible(pFail).orElseThrow();
+
+        interviewService.setInterviewRandomForTest(new Random(42L));
+        interviewService.answerFirst(pSuccess.getId(), ivOk.getId(), FirstAnswer.CONFIDENT, startDay);
+        interviewService.setInterviewRandomForTest(new Random(42L));
+        interviewService.answerFirst(pFail.getId(), ivFail.getId(), FirstAnswer.CONFIDENT, startDay);
+
+        Random rngOk = new Random(777L);
+        Random rngFail = new Random(777L);
+        for (int step = 1; step <= 9; step++) {
+            advanceDays(pSuccess, 5);
+            advanceDays(pFail, 5);
+            interviewService.setInterviewRandomForTest(rngOk);
+            interviewService.advanceForPriceUpdate(pSuccess);
+            interviewService.setInterviewRandomForTest(rngFail);
+            interviewService.advanceForPriceUpdate(pFail);
+
+            double hOk = interviewRepository.findById(ivOk.getId()).orElseThrow().getCurrentHeat();
+            double hFail = interviewRepository.findById(ivFail.getId()).orElseThrow().getCurrentHeat();
+            assertThat(hOk).as("step %d heat must not depend on decision.success", step).isEqualTo(hFail);
+        }
+        interviewService.setInterviewRandomForTest(new Random());
+    }
+
+    @Test
+    void declinedAndNonInterviewPriceCalculationIsBitForBitIdentical() {
+        StockPriceModel priceModel = new StockPriceModel();
+        StockPriceModel.Input input = new StockPriceModel.Input(
+                100_000L, 105_000L, 0.4, -0.2, 0.5, 0.1, 120, 2.1, StockRiskType.NORMAL
+        );
+        StockPriceModel.Result base = priceModel.calculate(input, new Random(12345L));
+        StockPriceModel.Result same = priceModel.calculate(input, new Random(12345L));
+        BigInvestorInterviewModel.PriceAdjustment zeroAdjusted = model.applyHeatToPrice(same, 0.0);
+
+        assertThat(zeroAdjusted.close()).isEqualTo(base.close());
+        assertThat(zeroAdjusted.high()).isEqualTo(base.high());
+        assertThat(zeroAdjusted.low()).isEqualTo(base.low());
+        assertThat(zeroAdjusted.interviewImpactBasisPoints()).isZero();
+        assertThat(zeroAdjusted.totalPathImpactBasisPoints()).isEqualTo(base.pathImpactBasisPoints());
+
+        // 열기가 반영되면 원인 합계(기존 path + 인터뷰 열기)가 실제 실현 변동(totalPath)과 정확히 일치한다.
+        BigInvestorInterviewModel.PriceAdjustment hotAdjusted = model.applyHeatToPrice(same, 0.12);
+        int sumBp = same.marketImpactBasisPoints() + same.industryImpactBasisPoints()
+                + same.companyImpactBasisPoints() + same.earningsImpactBasisPoints()
+                + same.valuationImpactBasisPoints() + same.trendImpactBasisPoints()
+                + same.idiosyncraticImpactBasisPoints() + hotAdjusted.interviewImpactBasisPoints();
+        assertThat(sumBp).isEqualTo(hotAdjusted.totalPathImpactBasisPoints());
+        assertThat(hotAdjusted.close()).isGreaterThan(base.close());
+        assertThat(hotAdjusted.high()).isGreaterThanOrEqualTo(hotAdjusted.close());
+        assertThat(hotAdjusted.low()).isLessThanOrEqualTo(hotAdjusted.close());
+    }
+
+    @Test
+    void expandedSellImpactMatchesBaseBelowLimitAndCapsAtMinus8PercentAndIsSplitInvariant() {
+        long baseCap = 100_000L;
+        long expandedSellCap = 300_000L;
+
+        // 1. 평소 한도 이하는 기존 식과 완전히 동일
+        StockLiquidityPolicy.PriceImpact legacy = liquidityPolicy.priceImpact(baseCap, 0L, -80_000L);
+        StockLiquidityPolicy.PriceImpact expanded = liquidityPolicy.priceImpact(baseCap, expandedSellCap, 0L, -80_000L);
+        assertThat(expanded).isEqualTo(legacy);
+
+        // 2. 평소 한도를 넘은 구간은 모두 -800bp(-8%)로 체결, 최종 충격도 -800bp에서 멈춤
+        StockLiquidityPolicy.PriceImpact beyondOnly = liquidityPolicy.priceImpact(baseCap, expandedSellCap, -baseCap, -150_000L);
+        assertThat(beyondOnly.averageBasisPoints()).isEqualTo(-800);
+        assertThat(beyondOnly.finalBasisPoints()).isEqualTo(-800);
+
+        // 3. 250,000주를 한 번에 팔 때와 100,000주 + 150,000주로 나눠 팔 때 가중평균 충격이 같다
+        StockLiquidityPolicy.PriceImpact oneShot = liquidityPolicy.priceImpact(baseCap, expandedSellCap, 0L, -250_000L);
+        StockLiquidityPolicy.PriceImpact firstPart = liquidityPolicy.priceImpact(baseCap, expandedSellCap, 0L, -100_000L);
+        StockLiquidityPolicy.PriceImpact secondPart = liquidityPolicy.priceImpact(baseCap, expandedSellCap, -100_000L, -150_000L);
+        double weightedSplitAvg = (firstPart.averageBasisPoints() * 100_000.0 + secondPart.averageBasisPoints() * 150_000.0) / 250_000.0;
+        assertThat(oneShot.averageBasisPoints()).isCloseTo((int) Math.round(weightedSplitAvg), within(1));
+        assertThat(oneShot.finalBasisPoints()).isEqualTo(-800);
+        assertThat(secondPart.finalBasisPoints()).isEqualTo(-800);
+    }
+
+    @Test
+    @Transactional
+    void expandedSellLimitSharesWithReserveSellAndResetsAfterResultDayWhileBuyLimitUnchanged() {
+        Player player = preparedStockPlayer("iv-sell-limit", "dailybrew", 0.03);
+        int startDay = player.getElapsedDays();
+        long baseCap = stockLiquidityService.baseCapacity(player, "dailybrew");
+
+        // 진행 중인 EXPAND 결정 + 인터뷰 시작 + 확신 답변
+        CompanyDecision decision = decisionRepository.save(new CompanyDecision(
+                player, "dailybrew", CompanyDecisionType.EXPAND, "해외 식품", "성장", "매출 확대", "", startDay + 50, true, 0, true));
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
+        interviewService.setInterviewRandomForTest(new Random(7L));
+        interviewService.answerFirst(player.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay);
+
+        // 첫 5일 갱신: 열기 상승 -> 매도 한도 확장, 매수 한도는 평소와 동일
+        advanceDays(player, 5);
+        stockService.processPriceUpdates(player);
+        long expandedSellCap = stockLiquidityService.sellCapacity(player, "dailybrew");
+        long buyCapAfter = stockLiquidityService.baseCapacity(player, "dailybrew");
+        assertThat(buyCapAfter).isEqualTo(baseCap);
+        assertThat(expandedSellCap).isGreaterThan(baseCap);
+
+        // 직접 매도로 baseCap만큼 먼저 매도 -> 남은 매도 한도 = expandedSellCap - baseCap
+        var directResult = stockService.sellStockResult(player, "dailybrew", baseCap);
+        assertThat(directResult.succeeded()).isTrue();
+        long remainingAfterDirect = stockLiquidityService.availableSellQuantity(player, "dailybrew");
+        assertThat(remainingAfterDirect).isEqualTo(expandedSellCap - baseCap);
+
+        // 예약 매도 등록(남은 한도보다 큰 수량) -> 남은 한도만큼만 체결되고 한도를 공유함
+        long currentPrice = stockService.currentPriceForKey(player, "dailybrew");
+        String reserveMsg = stockLimitOrderService.createOrder(
+                player.getId(), "dailybrew", StockLimitOrder.TYPE_TAKE_PROFIT, currentPrice + 100L, remainingAfterDirect + 500L);
+        assertThat(reserveMsg).startsWith("예약 등록");
+        // 가격을 목표가 이상으로 올려 예약 매도 체결
+        priceHistoryRepository.save(new StockPriceHistory(player, "dailybrew", currentPrice, currentPrice + 200L, currentPrice, currentPrice + 200L, 100));
+        String triggerNotice = stockLimitOrderService.processTriggeredOrders(player);
+        assertThat(triggerNotice).contains("예약 일부 체결");
+        assertThat(stockLiquidityService.availableSellQuantity(player, "dailybrew")).isZero();
+
+        // 결과 날이 지나면 매도 한도가 평소(baseCap)로 복귀한다
+        decision.finish(player.getElapsedDays(), "목표 달성", "");
+        advanceDays(player, 5);
+        stockService.processPriceUpdates(player);
+        assertThat(stockLiquidityService.sellCapacity(player, "dailybrew")).isEqualTo(baseCap);
+        interviewService.setInterviewRandomForTest(new Random());
+    }
+
+    @Test
+    @Transactional
+    void dividendRebaseKeepsCumulativeOrderVolumeAndBlocksExtraSameWindowOrders() {
+        Player player = preparedStockPlayer("iv-div-rebase", "dailybrew", 0.02);
+        player.addSecuritiesCash(500_000_000_000L);
+        ListedCompany company = listedCompanyRepository.findByPlayerAndStockKey(player, "dailybrew").orElseThrow();
+        long buyAvail = stockLiquidityService.availableBuyQuantity(player, company);
+        assertThat(buyAvail).isGreaterThan(0L);
+
+        // 배당 전날 매수 한도 끝까지 매수
+        var buyRes = stockService.buyStockResult(player, "dailybrew", buyAvail);
+        assertThat(buyRes.succeeded()).isTrue();
+        assertThat(stockLiquidityService.availableBuyQuantity(player, company)).isZero();
+
+        StockLiquidityState beforeDiv = liquidityStateRepository.findByPlayerAndStockKey(player, "dailybrew").orElseThrow();
+        long refBefore = beforeDiv.getReferencePrice();
+        long netBefore = beforeDiv.getNetPlayerBuyQuantity();
+
+        // 배당락 실행: 기준가만 배당만큼 내려가고 누적 주문량은 그대로 유지
+        long dividend = 500L;
+        stockDividendService.payPersonalDividend(player, company, dividend);
+
+        StockLiquidityState afterDiv = liquidityStateRepository.findByPlayerAndStockKey(player, "dailybrew").orElseThrow();
+        assertThat(afterDiv.getReferencePrice()).isEqualTo(Math.max(1L, refBefore - dividend));
+        assertThat(afterDiv.getNetPlayerBuyQuantity()).isEqualTo(netBefore);
+        assertThat(stockLiquidityService.availableBuyQuantity(player, company)).isZero();
+
+        // 매도 한도 끝까지 판 뒤 배당락이 와도 추가 매도가 막힌다
+        long sellAvail = stockLiquidityService.availableSellQuantity(player, "dailybrew");
+        // netBefore == +capacity 상태에서 매도 가능량은 capacity(0까지 되돌리기 아님: sellCapacity - max(0, -net))
+        // 즉 capacity만큼 팔면 net == 0, 한 번 더 capacity만큼 팔면 net == -capacity로 소진
+        assertThat(stockService.sellStockResult(player, "dailybrew", sellAvail).succeeded()).isTrue();
+        long sellAvail2 = stockLiquidityService.availableSellQuantity(player, "dailybrew");
+        if (sellAvail2 > 0) {
+            assertThat(stockService.sellStockResult(player, "dailybrew", sellAvail2).succeeded()).isTrue();
+        }
+        assertThat(stockLiquidityService.availableSellQuantity(player, "dailybrew")).isZero();
+        stockDividendService.payPersonalDividend(player, company, dividend);
+        assertThat(stockLiquidityService.availableSellQuantity(player, "dailybrew")).isZero();
+        assertThat(stockService.sellStockResult(player, "dailybrew", 1L).succeeded()).isFalse();
+    }
+
+    @Test
+    @Transactional
+    void startBoundaryConditionsTimeoutOncePerDecisionAndDuplicateAnswerSafety() {
+        // 1. 1% 미만 보유는 시작 불가
+        Player underMajor = preparedStockPlayer("iv-under-1pct", "dailybrew", 0.005);
+        int today = underMajor.getElapsedDays();
+        decisionRepository.save(new CompanyDecision(
+                underMajor, "dailybrew", CompanyDecisionType.EXPAND, "신사업", "성장", "목표", "", today + 50, true, 0, true));
+        assertThat(interviewService.startInterviewIfEligible(underMajor)).isEmpty();
+
+        // 2. 남은 일수 44일(불가), 61일(불가), 45일(가능), 60일(가능)
+        Player boundary = preparedStockPlayer("iv-boundary", "dailybrew", 0.011);
+        int bDay = boundary.getElapsedDays();
+        CompanyDecision d44 = decisionRepository.save(new CompanyDecision(
+                boundary, "dailybrew", CompanyDecisionType.EXPAND, "신사업44", "성장", "목표", "", bDay + 44, true, 0, true));
+        CompanyDecision d61 = decisionRepository.save(new CompanyDecision(
+                boundary, "dailybrew", CompanyDecisionType.EXPAND, "신사업61", "성장", "목표", "", bDay + 61, true, 0, true));
+        assertThat(interviewService.startInterviewIfEligible(boundary)).isEmpty();
+        decisionRepository.delete(d44);
+        decisionRepository.delete(d61);
+
+        CompanyDecision d45 = decisionRepository.save(new CompanyDecision(
+                boundary, "dailybrew", CompanyDecisionType.EXPAND, "신사업45", "성장", "목표", "", bDay + 45, true, 0, true));
+        BigInvestorInterview started = interviewService.startInterviewIfEligible(boundary).orElseThrow();
+        assertThat(started.getDecisionId()).isEqualTo(d45.getId());
+        assertThat(started.getStatus()).isEqualTo(Status.ASKING_FIRST);
+
+        // 3. 10일 무응답 시 자동 "답하지 않기" 처리, 시간 멈추지 않음, 같은 결정에 다시 묻지 않음
+        advanceDays(boundary, 9);
+        interviewService.expireIfTimedOut(boundary);
+        assertThat(interviewRepository.findById(started.getId()).orElseThrow().getStatus()).isEqualTo(Status.ASKING_FIRST);
+        advanceDays(boundary, 1);
+        interviewService.expireIfTimedOut(boundary);
+        BigInvestorInterview expired = interviewRepository.findById(started.getId()).orElseThrow();
+        assertThat(expired.getStatus()).isEqualTo(Status.DECLINED);
+        assertThat(expired.getFirstAnswer()).isEqualTo(FirstAnswer.DECLINED);
+        assertThat(boundary.isPaused()).isFalse();
+        assertThat(interviewService.startInterviewIfEligible(boundary)).isEmpty();
+
+        // 4. 중복 답변 안전성(첫 질문 2회 호출 -> 2번째 거절)
+        Player dup = preparedStockPlayer("iv-dup", "dailybrew", 0.012);
+        int dupDay = dup.getElapsedDays();
+        decisionRepository.save(new CompanyDecision(
+                dup, "dailybrew", CompanyDecisionType.EXPAND, "신사업60", "성장", "목표", "", dupDay + 60, true, 0, true));
+        BigInvestorInterview ivDup = interviewService.startInterviewIfEligible(dup).orElseThrow();
+        assertThat(interviewService.answerFirst(dup.getId(), ivDup.getId(), FirstAnswer.CONFIDENT, dupDay).succeeded()).isTrue();
+        assertThat(interviewService.answerFirst(dup.getId(), ivDup.getId(), FirstAnswer.WATCH, dupDay).succeeded()).isFalse();
+        assertThat(interviewRepository.findById(ivDup.getId()).orElseThrow().getFirstAnswer()).isEqualTo(FirstAnswer.CONFIDENT);
+    }
+
+    @Test
+    @Transactional
+    void secondQuestionFiresOnScheduledDayHandlesBothChoicesAndAppliesTrustDeltas() {
+        Player player = preparedStockPlayer("iv-second-q", "dailybrew", 0.015);
+        int startDay = player.getElapsedDays();
+        int dueDay = startDay + 55;
+        CompanyDecision decision = decisionRepository.save(new CompanyDecision(
+                player, "dailybrew", CompanyDecisionType.EXPAND, "신사업2차", "성장", "목표", "", dueDay, false, 0, true));
+        BigInvestorInterview iv = interviewService.startInterviewIfEligible(player).orElseThrow();
+
+        interviewService.setInterviewRandomForTest(new Random(11L));
+        assertThat(interviewService.answerFirst(player.getId(), iv.getId(), FirstAnswer.CONFIDENT, startDay).succeeded()).isTrue();
+        BigInvestorInterview answered = interviewRepository.findById(iv.getId()).orElseThrow();
+        Integer scheduledDay = answered.getSecondQuestionDay();
+        assertThat(scheduledDay).isNotNull();
+        assertThat(dueDay - scheduledDay).isBetween(20, 35);
+
+        // 예정일까지 5일씩 진행하면 정확히 예정일에 두 번째 질문이 열린다
+        while (player.getElapsedDays() < scheduledDay) {
+            advanceDays(player, 5);
+            interviewService.advanceForPriceUpdate(player);
+        }
+        BigInvestorInterview askedSecond = interviewRepository.findById(iv.getId()).orElseThrow();
+        assertThat(askedSecond.isAwaitingSecondAnswer()).isTrue();
+
+        // [기대가 앞섰네요] 응답 및 중복 응답 방지
+        assertThat(interviewService.answerSecond(player.getId(), iv.getId(), SecondAnswer.GOT_AHEAD).succeeded()).isTrue();
+        assertThat(interviewService.answerSecond(player.getId(), iv.getId(), SecondAnswer.STILL_CONFIDENT).succeeded()).isFalse();
+
+        // 다음 5일 갱신에서 열기가 40% 식는다
+        double beforeCool = interviewRepository.findById(iv.getId()).orElseThrow().getCurrentHeat();
+        double expectedS = Math.max(0.0, Math.min(beforeCool + BigInvestorInterviewModel.CONFIDENT_BASE_A * 1.0, 0.16));
+        advanceDays(player, 5);
+        interviewService.advanceForPriceUpdate(player);
+        double afterCool = interviewRepository.findById(iv.getId()).orElseThrow().getCurrentHeat();
+        assertThat(afterCool).isCloseTo(beforeCool - expectedS * 0.4, within(1e-9));
+
+        // 실패 정산 시 [기대가 앞섰네요]는 믿음 -0.10만 차감
+        decision.finish(player.getElapsedDays(), "목표 미달", "");
+        advanceDays(player, 5);
+        interviewService.advanceForPriceUpdate(player);
+        assertThat(player.getInterviewTrust()).isCloseTo(0.90, within(1e-6));
+
+        // 나머지 믿음 변화량 확인
+        assertThat(model.trustDelta(FirstAnswer.CONFIDENT, null, true)).isEqualTo(0.10);
+        assertThat(model.trustDelta(FirstAnswer.CONFIDENT, null, false)).isEqualTo(-0.25);
+        assertThat(model.trustDelta(FirstAnswer.CONFIDENT, SecondAnswer.STILL_CONFIDENT, false)).isEqualTo(-0.35);
+        assertThat(model.trustDelta(FirstAnswer.CONFIDENT, SecondAnswer.GOT_AHEAD, false)).isEqualTo(-0.10);
+        assertThat(model.trustDelta(FirstAnswer.WATCH, null, false)).isEqualTo(0.15);
+        assertThat(model.trustDelta(FirstAnswer.WATCH, null, true)).isEqualTo(0.15);
+        assertThat(model.trustDelta(FirstAnswer.DECLINED, null, false)).isEqualTo(0.0);
+        interviewService.setInterviewRandomForTest(new Random());
+    }
+
+    @Test
+    void legacyNullFieldsAndExpandedOrderLimitGuideWorkSafely() {
+        Player legacy = new Player("legacy-save-user", "hash");
+        assertThat(legacy.getInterviewTrust()).isEqualTo(1.0);
+        legacy.adjustInterviewTrust(-0.8);
+        assertThat(legacy.getInterviewTrust()).isEqualTo(0.5);
+        legacy.adjustInterviewTrust(2.0);
+        assertThat(legacy.getInterviewTrust()).isEqualTo(1.2);
+
+        StockOrderLimitGuide guide = StockOrderLimitGuide.of(
+                20_000L, 800_000L, 5_000_000L, 128_000L, 128_000L, 128_000L, 356_996L, 4, 128_000L, 356_996L);
+        assertThat(guide.sellExpanded()).isTrue();
+        assertThat(guide.sellLine()).isEqualTo("지금 사람이 많아 이번에 356,996주까지 팔 수 있습니다");
+        assertThat(guide.sellRefillLine()).isEqualTo("평소 128,000주의 2.8배 · 128,000주를 넘는 몫은 싸게 팔립니다");
+    }
+
+    private Player preparedStockPlayer(String username, String stockKey, double ownershipRatio) {
+        Player player = playerRepository.save(new Player(username, "hash"));
+        player.completeStory();
+        player.unlockStockContent();
+        player.scheduleNoMonthlyMarketNews();
+        player.scheduleNoMonthlyStockNews();
+        stockService.ensureMarketInitialized(player);
+        ListedCompany company = listedCompanyRepository.findByPlayerAndStockKey(player, stockKey).orElseThrow();
+        long shares = Math.max(1L, Math.round(company.getIssuedShares() * ownershipRatio));
+        if (ownershipRatio >= 0.01) {
+            shares = Math.max(shares, ShareholderTier.MAJOR.requiredShares(company.getIssuedShares()));
+        } else {
+            shares = Math.min(shares, ShareholderTier.MAJOR.requiredShares(company.getIssuedShares()) - 1L);
+        }
+        assertThat(company.transferMarketSharesToPlayer(shares)).isTrue();
+        OwnedStock holding = new OwnedStock(player, stockKey);
+        holding.buy(shares, 20_000L * shares);
+        ownedStockRepository.save(holding);
+        return player;
+    }
+
+    private void advanceDays(Player player, int days) {
+        for (int i = 0; i < days; i++) {
+            player.advanceDay();
+        }
+    }
+}

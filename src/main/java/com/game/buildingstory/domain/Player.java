@@ -147,6 +147,8 @@ public class Player {
     private Boolean seoul3GrantClaimed;
     private String foundationStoryChoice;
     private Boolean companyLaunchComicSeen;
+    // 큰손 인터뷰 믿음 계수(기본 1.0, 범위 0.5~1.2, 기존 세이브 호환 nullable)
+    private Double interviewTrust;
 
     protected Player() {
     }
@@ -993,6 +995,19 @@ public class Player {
             activeStockNewsTrend = null;
             activeStockNewsRefreshesLeft = 0;
         }
+    }
+
+    public double getInterviewTrust() {
+        return interviewTrust == null ? 1.0 : Math.max(0.5, Math.min(1.2, interviewTrust));
+    }
+
+    public void adjustInterviewTrust(double delta) {
+        double next = getInterviewTrust() + delta;
+        this.interviewTrust = Math.max(0.5, Math.min(1.2, Math.round(next * 1000.0) / 1000.0));
+    }
+
+    public void resetInterviewTrust() {
+        this.interviewTrust = 1.0;
     }
 
     private int valueOrImpossible(Integer value) {

@@ -47,6 +47,7 @@ public class StockPriceHistory {
     private Integer noiseImpactBasisPoints;
     private Integer pathImpactBasisPoints;
     private Integer listingImpactBasisPoints;
+    private Integer interviewImpactBasisPoints;
 
     protected StockPriceHistory() {
     }
@@ -215,6 +216,12 @@ public class StockPriceHistory {
     public int getNoiseImpactBasisPoints() { return noiseImpactBasisPoints == null ? 0 : noiseImpactBasisPoints; }
     public int getPathImpactBasisPoints() { return pathImpactBasisPoints == null ? 0 : pathImpactBasisPoints; }
     public int getListingImpactBasisPoints() { return listingImpactBasisPoints == null ? 0 : listingImpactBasisPoints; }
+    public int getInterviewImpactBasisPoints() { return interviewImpactBasisPoints == null ? 0 : interviewImpactBasisPoints; }
+
+    /** 큰손 인터뷰 열기로 인한 변동 기여도(bp)를 기록한다. */
+    public void setInterviewImpactBasisPoints(int basisPoints) {
+        this.interviewImpactBasisPoints = basisPoints;
+    }
 
     /** 체결 직후 현재 캔들의 종가와 고가·저가를 함께 보정한다. 갱신일은 바꾸지 않는다. */
     public void applyTradePrice(long tradedPrice) {

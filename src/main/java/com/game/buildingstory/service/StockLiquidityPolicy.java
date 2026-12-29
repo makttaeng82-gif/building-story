@@ -25,13 +25,22 @@ public class StockLiquidityPolicy {
      * 따라서 같은 주문을 여러 번 나눠도 전체 평균 체결가는 사실상 같아진다.
      */
     public PriceImpact priceImpact(long capacity, long beforeNetBuy, long signedQuantity) {
+        return priceImpact(capacity, capacity, beforeNetBuy, signedQuantity);
+    }
+
+    /**
+     * 매도 한도가 평소 한도(buyCapacity)보다 넓어졌을 때의 가격 충격을 계산한다.
+     * 순매도가 평소 한도 이하인 구간은 기존 제곱식을 그대로 쓰고, 넘는 매도 물량은 모두 최대 충격 -8%(-800bp)로 체결한다.
+     */
+    public PriceImpact priceImpact(long buyCapacity, long sellCapacity, long beforeNetBuy, long signedQuantity) {
+        long effectiveSellCapacity = Math.max(buyCapacity, sellCapacity);
         long afterNetBuy = Math.addExact(beforeNetBuy, signedQuantity);
-        if (capacity <= 0 || signedQuantity == 0 || Math.abs(afterNetBuy) > capacity) {
+        if (buyCapacity <= 0 || signedQuantity == 0 || afterNetBuy > buyCapacity || afterNetBuy < -effectiveSellCapacity) {
             throw new IllegalArgumentException("가격 충격을 계산할 수 없는 주문입니다.");
         }
-        double average = (impactIntegral(afterNetBuy, capacity) - impactIntegral(beforeNetBuy, capacity))
+        double average = (impactIntegral(afterNetBuy, buyCapacity) - impactIntegral(beforeNetBuy, buyCapacity))
                 / signedQuantity;
-        double finalImpact = marginalImpact(afterNetBuy, capacity);
+        double finalImpact = marginalImpact(afterNetBuy, buyCapacity);
         return new PriceImpact(
                 (int) Math.round(average),
                 (int) Math.round(finalImpact)
@@ -39,11 +48,18 @@ public class StockLiquidityPolicy {
     }
 
     private double marginalImpact(long netBuy, long capacity) {
+        if (netBuy <= -capacity) {
+            return -MAX_MARGINAL_IMPACT_BASIS_POINTS;
+        }
         double ratio = netBuy / (double) capacity;
         return Math.copySign(MAX_MARGINAL_IMPACT_BASIS_POINTS * ratio * ratio, ratio);
     }
 
     private double impactIntegral(long netBuy, long capacity) {
+        if (netBuy < -capacity) {
+            double boundary = MAX_MARGINAL_IMPACT_BASIS_POINTS * (double) capacity / 3.0;
+            return boundary + MAX_MARGINAL_IMPACT_BASIS_POINTS * (double) (-capacity - netBuy);
+        }
         double absolute = Math.abs((double) netBuy);
         return MAX_MARGINAL_IMPACT_BASIS_POINTS * absolute * absolute * absolute
                 / (3.0 * capacity * capacity);

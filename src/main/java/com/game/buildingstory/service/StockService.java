@@ -93,6 +93,8 @@ public class StockService {
     private final CompanyListingRepository companyListingRepository;
     private final StockLimitOrderRepository stockLimitOrderRepository;
     private final NpcCompanyListingRepository npcCompanyListingRepository;
+    private final BigInvestorInterviewService bigInvestorInterviewService;
+    private final BigInvestorInterviewModel bigInvestorInterviewModel;
 
     public StockService(
             StockCatalog stockCatalog,
@@ -126,7 +128,9 @@ public class StockService {
             CityMarketIndexService cityMarketIndexService,
             CompanyListingRepository companyListingRepository,
             StockLimitOrderRepository stockLimitOrderRepository,
-            NpcCompanyListingRepository npcCompanyListingRepository
+            NpcCompanyListingRepository npcCompanyListingRepository,
+            BigInvestorInterviewService bigInvestorInterviewService,
+            BigInvestorInterviewModel bigInvestorInterviewModel
     ) {
         this.stockCatalog = stockCatalog;
         this.stockUniverseService = stockUniverseService;
@@ -160,6 +164,8 @@ public class StockService {
         this.companyListingRepository = companyListingRepository;
         this.stockLimitOrderRepository = stockLimitOrderRepository;
         this.npcCompanyListingRepository = npcCompanyListingRepository;
+        this.bigInvestorInterviewService = bigInvestorInterviewService;
+        this.bigInvestorInterviewModel = bigInvestorInterviewModel;
     }
 
     @Transactional(readOnly = true)
@@ -220,6 +226,7 @@ public class StockService {
             return;
         }
         ensureMarketInitialized(player);
+        bigInvestorInterviewService.expireIfTimedOut(player);
         if (!isPriceUpdateDue(player)) {
             return;
         }
@@ -232,6 +239,7 @@ public class StockService {
         companySpecialEventService.publishDueNews(player);
         companyRivalryService.publishDueNews(player);
         companyDecisionService.publishDueNews(player, lastMarketUpdateDay(player));
+        Map<String, Double> interviewHeatDeltas = bigInvestorInterviewService.advanceForPriceUpdate(player);
         long published = System.nanoTime();
         StockMarketRegimeService.MarketPulse marketPulse = stockMarketRegimeService.currentPulse(player);
         double marketNewsPercent = stockMarketNewsService.activePriceEffectPercent(player);
@@ -247,10 +255,12 @@ public class StockService {
             appendNextHistory(player, stock, companies.get(stock.key()), marketPulse, industryMove,
                     new NewsMove(marketNewsPercent * stock.beta() * marketShares.getOrDefault(stock.key(), 1.0),
                             industryEffects.getOrDefault(stock.industry(), 0.0) * stock.industryBeta(),
-                            companyEffects.getOrDefault(stock.key(), 0.0)));
+                            companyEffects.getOrDefault(stock.key(), 0.0)),
+                    interviewHeatDeltas.get(stock.key()));
         });
         long candles = System.nanoTime();
-        stockLiquidityService.refreshAll(player);
+        stockLiquidityService.refreshAll(player, bigInvestorInterviewService.activeSellLimitMultipliers(player));
+        bigInvestorInterviewService.startInterviewIfEligible(player);
         stockMarketIndexService.recordCurrent(player);
         stockMarketRegimeService.recordQuarterExposure(player);
         stockMarketRegimeService.advance(player);
@@ -819,6 +829,7 @@ public class StockService {
                 player, stock.key(), stock.name(), "매도", quantity, price,
                 grossAmount, fee, payout, soldCostBasis, realizedProfit, execution.averageImpactBasisPoints(), reservedOrder
         ));
+        bigInvestorInterviewService.recordSale(player, stock.key(), quantity, payout, price);
         String message = stock.name() + " " + quantity + "주 매도";
         if (!reservedOrder) {
             String reservationNotice = reconcileSellReservationsAfterSale(player, stockKey, ownedStock.getQuantity());
@@ -934,7 +945,8 @@ public class StockService {
     }
 
     private void appendNextHistory(Player player, StockSpec stock, ListedCompany company,
-                                    StockMarketRegimeService.MarketPulse pulse, double industryMovePercent, NewsMove news) {
+                                    StockMarketRegimeService.MarketPulse pulse, double industryMovePercent, NewsMove news,
+                                    Double interviewHeatDelta) {
         StockPriceHistory latest = stockPriceHistoryRepository
                 .findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stock.key())
                 .orElseGet(() -> stockPriceHistoryRepository.save(new StockPriceHistory(
@@ -968,9 +980,12 @@ public class StockService {
         ), stockUniverseService.isPlayerCompany(stock.key())
                 ? StockPriceModel.playerCompanyParameters(pulse.regime())
                 : StockPriceModel.productionParameters(pulse.regime()), random);
-        stockPriceHistoryRepository.save(new StockPriceHistory(
-                player, stock.key(), result.open(), result.high(), result.low(), result.close(),
-                randomVolume(stock, result.totalChangePercent()),
+        double deltaHeat = interviewHeatDelta == null ? 0.0 : interviewHeatDelta;
+        BigInvestorInterviewModel.PriceAdjustment adjusted =
+                bigInvestorInterviewModel.applyHeatToPrice(result, deltaHeat);
+        StockPriceHistory history = new StockPriceHistory(
+                player, stock.key(), result.open(), adjusted.high(), adjusted.low(), adjusted.close(),
+                randomVolume(stock, adjusted.totalChangePercent()),
                 result.marketImpactBasisPoints(),
                 result.industryImpactBasisPoints(),
                 result.companyImpactBasisPoints(),
@@ -979,8 +994,15 @@ public class StockService {
                 result.trendImpactBasisPoints(),
                 result.idiosyncraticImpactBasisPoints(),
                 result.noiseImpactBasisPoints(),
-                result.pathImpactBasisPoints()
-        ));
+                adjusted.totalPathImpactBasisPoints()
+        );
+        if (adjusted.interviewImpactBasisPoints() != 0) {
+            history.setInterviewImpactBasisPoints(adjusted.interviewImpactBasisPoints());
+        }
+        stockPriceHistoryRepository.save(history);
+        if (interviewHeatDelta != null) {
+            bigInvestorInterviewService.recordObservedPrice(player, stock.key(), adjusted.close());
+        }
     }
 
     /** 이번 봉에 반영할 뉴스 효과(%). 시장과 업종은 종목 민감도를 곱한 값이다. */
@@ -1108,7 +1130,9 @@ public class StockService {
                         availableBuyQuantity,
                         maxAffordableBuyQuantity,
                         availableSellQuantity,
-                        daysUntilNextUpdate
+                        daysUntilNextUpdate,
+                        stockLiquidityService.baseCapacity(player, stock.key()),
+                        stockLiquidityService.sellCapacity(player, stock.key())
                 );
         long oneSharePrice = availableBuyQuantity > 0
                 ? stockLiquidityService.preview(player, stock.key(), 1).averagePrice()
@@ -1727,11 +1751,15 @@ public class StockService {
         String listing = row.getListingImpactBasisPoints() == 0
                 ? ""
                 : "공모 " + signedPercent(row.getListingImpactBasisPoints() / 100.0) + " · ";
+        String interview = row.getInterviewImpactBasisPoints() == 0
+                ? ""
+                : " · 인터뷰 열기 " + signedPercent(row.getInterviewImpactBasisPoints() / 100.0);
         return listing + "시장 " + signedPercent(row.getMarketImpactBasisPoints() / 100.0)
                 + " · 업종 " + signedPercent(row.getIndustryImpactBasisPoints() / 100.0)
                 + " · 실적 " + signedPercent(row.getEarningsImpactBasisPoints() / 100.0)
                 + " · 가치 " + signedPercent(row.getValuationImpactBasisPoints() / 100.0)
-                + " · 기타 " + signedPercent(otherImpact / 100.0);
+                + " · 기타 " + signedPercent(otherImpact / 100.0)
+                + interview;
     }
 
     private ChartScale chartScale(List<StockPriceHistory> history, long fallbackPrice) {

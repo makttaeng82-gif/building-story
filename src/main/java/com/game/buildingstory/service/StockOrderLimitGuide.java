@@ -16,9 +16,10 @@ public record StockOrderLimitGuide(
         boolean buyOwnershipCapped,
         String sellLine,
         String sellRefillLine,
-        boolean sellExhausted
+        boolean sellExhausted,
+        boolean sellExpanded
 ) {
-    public static final StockOrderLimitGuide EMPTY = new StockOrderLimitGuide("", "", "", false, false, "", "", false);
+    public static final StockOrderLimitGuide EMPTY = new StockOrderLimitGuide("", "", "", false, false, "", "", false, false);
 
     public static StockOrderLimitGuide of(
             long currentPrice,
@@ -29,6 +30,22 @@ public record StockOrderLimitGuide(
             long maxAffordableBuy,
             long availableSell,
             int daysUntilNextUpdate
+    ) {
+        return of(currentPrice, ownedQuantity, remainingOwnershipBuy, liquidityBuy, availableBuy,
+                maxAffordableBuy, availableSell, daysUntilNextUpdate, 0L, 0L);
+    }
+
+    public static StockOrderLimitGuide of(
+            long currentPrice,
+            long ownedQuantity,
+            long remainingOwnershipBuy,
+            long liquidityBuy,
+            long availableBuy,
+            long maxAffordableBuy,
+            long availableSell,
+            int daysUntilNextUpdate,
+            long baseSellCapacity,
+            long expandedSellCapacity
     ) {
         String refill = refillText(daysUntilNextUpdate);
 
@@ -59,6 +76,7 @@ public record StockOrderLimitGuide(
         String sellLine;
         String sellRefillLine = "";
         boolean sellExhausted = false;
+        boolean sellExpanded = false;
 
         if (ownedQuantity <= 0L) {
             sellLine = "보유한 주식이 없습니다";
@@ -66,6 +84,13 @@ public record StockOrderLimitGuide(
             sellLine = "보유 " + qty(ownedQuantity) + "주 중 이번 5일 치 매도 물량을 모두 사용했습니다";
             sellRefillLine = refill;
             sellExhausted = true;
+        } else if (baseSellCapacity > 0L && expandedSellCapacity > baseSellCapacity) {
+            double multiplier = expandedSellCapacity / (double) baseSellCapacity;
+            sellLine = "지금 사람이 많아 이번에 " + qty(availableSell) + "주까지 팔 수 있습니다";
+            sellRefillLine = "평소 " + qty(baseSellCapacity) + "주의 "
+                    + String.format(Locale.ROOT, "%.1f", multiplier)
+                    + "배 · " + qty(baseSellCapacity) + "주를 넘는 몫은 싸게 팔립니다";
+            sellExpanded = true;
         } else if (availableSell < ownedQuantity) {
             sellLine = "보유 " + qty(ownedQuantity) + "주 중 이번에 " + qty(availableSell) + "주까지 팔 수 있습니다";
             sellRefillLine = refill;
@@ -81,7 +106,8 @@ public record StockOrderLimitGuide(
                 buyOwnershipCapped,
                 sellLine,
                 sellRefillLine,
-                sellExhausted
+                sellExhausted,
+                sellExpanded
         );
     }
 

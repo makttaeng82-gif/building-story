@@ -3030,7 +3030,7 @@ class BuildingStoryApplicationTests {
 
 	private void setReservedSellPrice(Player player, long price) {
 		stockPriceHistoryRepository.save(new StockPriceHistory(player, "bytecore", price, price, price, price, 1));
-		stockLiquidityService.rebase(player, "bytecore");
+		stockLiquidityService.refreshAll(player);
 	}
 
 	@Test

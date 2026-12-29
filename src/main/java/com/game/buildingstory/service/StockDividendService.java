@@ -48,7 +48,7 @@ public class StockDividendService {
             return 0;
         }
         latestPrice.applyDividendExDate(dividendPerShare);
-        stockLiquidityService.rebase(player, company.getStockKey());
+        stockLiquidityService.rebase(player, company.getStockKey(), dividendPerShare);
 
         OwnedStock ownedStock = ownedStockRepository.findByPlayerAndStockKey(player, company.getStockKey()).orElse(null);
         long quantity = ownedStock == null ? 0 : ownedStock.getQuantity();

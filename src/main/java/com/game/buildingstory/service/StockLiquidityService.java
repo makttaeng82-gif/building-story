@@ -65,18 +65,27 @@ public class StockLiquidityService {
 
     /** 모든 종목의 새 5일 캔들이 생성된 직후 유동성과 주문 충격 기준가를 초기화한다. */
     public void refreshAll(Player player) {
+        refreshAll(player, java.util.Map.of());
+    }
+
+    /** 모든 종목의 새 5일 캔들이 생성된 직후 유동성과 주문 충격 기준가를 초기화한다. 인터뷰 종목만 매도 한도를 넓힌다. */
+    public void refreshAll(Player player, java.util.Map<String, Double> sellLimitMultipliers) {
         ensureInitialized(player);
         for (StockLiquidityState state : stateRepository.findByPlayer(player)) {
             StockSpec stock = stockUniverseService.find(player, state.getStockKey()).orElseThrow();
-            state.refresh(capacity(player, stock), currentPrice(player, stock), player.getElapsedDays());
+            long baseCapacity = capacity(player, stock);
+            double multiplier = sellLimitMultipliers == null
+                    ? 1.0
+                    : Math.max(1.0, sellLimitMultipliers.getOrDefault(state.getStockKey(), 1.0));
+            long sellCapacity = Math.max(baseCapacity, Math.round(baseCapacity * multiplier));
+            state.refresh(baseCapacity, sellCapacity, currentPrice(player, stock), player.getElapsedDays());
         }
     }
 
-    /** 배당락처럼 5일 갱신 밖에서 기준가격이 바뀐 경우 해당 종목의 주문 누적 상태를 재기준화한다. */
-    public void rebase(Player player, String stockKey) {
-        StockSpec stock = stockUniverseService.find(player, stockKey).orElseThrow();
+    /** 배당락 시 기준가만 배당만큼 낮추고 누적 주문량과 한도는 유지한다. */
+    public void rebase(Player player, String stockKey, long dividendPerShare) {
         StockLiquidityState state = requireState(player, stockKey);
-        state.refresh(capacity(player, stock), currentPrice(player, stock), player.getElapsedDays());
+        state.rebaseReferencePrice(dividendPerShare);
     }
 
     public long availableBuyQuantity(Player player, ListedCompany company) {
@@ -87,13 +96,29 @@ public class StockLiquidityService {
 
     public long availableSellQuantity(Player player, String stockKey) {
         StockLiquidityState state = requireState(player, stockKey);
-        return state.getCapacity() - Math.max(0, -state.getNetPlayerBuyQuantity());
+        return Math.max(0L, state.getSellCapacity() - Math.max(0, -state.getNetPlayerBuyQuantity()));
+    }
+
+    @Transactional(readOnly = true)
+    public long baseCapacity(Player player, String stockKey) {
+        return stateRepository.findByPlayerAndStockKey(player, stockKey)
+                .map(StockLiquidityState::getCapacity)
+                .orElseGet(() -> stockUniverseService.find(player, stockKey)
+                        .map(stock -> capacity(player, stock))
+                        .orElse(0L));
+    }
+
+    @Transactional(readOnly = true)
+    public long sellCapacity(Player player, String stockKey) {
+        return stateRepository.findByPlayerAndStockKey(player, stockKey)
+                .map(StockLiquidityState::getSellCapacity)
+                .orElseGet(() -> baseCapacity(player, stockKey));
     }
 
     public Execution preview(Player player, String stockKey, long signedQuantity) {
         StockLiquidityState state = requireState(player, stockKey);
         StockLiquidityPolicy.PriceImpact impact = policy.priceImpact(
-                state.getCapacity(), state.getNetPlayerBuyQuantity(), signedQuantity
+                state.getCapacity(), state.getSellCapacity(), state.getNetPlayerBuyQuantity(), signedQuantity
         );
         long averagePrice = applyBasisPoints(state.getReferencePrice(), impact.averageBasisPoints());
         long finalPrice = applyBasisPoints(state.getReferencePrice(), impact.finalBasisPoints());

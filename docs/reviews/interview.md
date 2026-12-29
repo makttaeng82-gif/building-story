@@ -16,15 +16,15 @@
    - `StockLiquidityPolicy` / `StockLiquidityService` / `StockDividendService`: 매도 한도만 확장(매수 한도·평소 구간 매수 가격 불변), 평소 한도 초과 구간(`netBuy < -buyCapacity`)은 방향과 무관하게 `-5%(-500bp)` 적분으로 체결해 분할 매도 평균가 동일 및 매도 후 되사기 무위험 이익 차단(최종 충격 `-8%`), 배당일 `rebase`는 기준가만 배당만큼 낮추고 누적 주문량 유지(전 종목), `updateCapacity` 축소 시 평범한 종목의 `sellCapacity`가 남지 않도록 보정.
    - `StockOrderLimitGuide`: 확장 매도 안내 문구(`지금 사람이 많아 이번에 N주까지 팔 수 있습니다 / 평소 M주의 X배 · M주를 넘는 몫은 싸게 팔립니다`).
 3. **화면·컨트롤러·휴대폰 (`BigInvestorInterviewView`, `GameController`, `MainPageModelAssembler`, `CompanyPhoneService`, `stock-interview.js/css`, `stock-chart.js`, `stock-price-refresh.js`, `stock-chart-window.js`, 템플릿)**
-   - 화면 DTO(`BigInvestorInterviewView`)에 성공 여부(완료 전)·열기·비율·믿음 수치·`secondQuestionDay`를 절대 포함하지 않음. 사람 수는 정수 `crowdCount`(0~34)와 현재형 문구(`지금 모인 사람 적음 / 보통 / 많음`)만 전달.
+   - 화면 DTO(`BigInvestorInterviewView`)에 성공 여부(완료 전)·열기·비율·믿음 수치·`secondQuestionDay`를 절대 포함하지 않음. 사람 수는 정수 `crowdCount`(0~34)와 현재형 문구(`지금은 모인 사람이 없습니다 / 지금 모인 사람 적음 / 보통 / 많음`)만 전달.
    - 차트 `plotBottom`을 인터뷰 중 158px(좁은 화면 128px) 부드럽게 올려 `<svg class="stock-candle-chart">` 하단에 34명 군중 캔버스·질문 카드(비서 초상 또는 `기자의 연락`)·반응 말풍선(이번 5일 반응만)·결과 신문 기사(`/assets/deal/desk.webp`, `paper.webp`) 배치. `stock-price-refresh.js` 교체 시 캔버스가 유지됨.
    - 차트에 `"말"`/`"판"` 배지 표시(E/N과 겹치지 않음), 종목 목록 `"인터뷰 D-N"` 태그, 소식 줄, 휴대폰 능동 보고(답변 대기 시 `"주식 화면에서 답해 주세요"` + 이동 버튼, 완료 시 기사 요약).
    - 적용 범위: 본 화면 주식, 주식 분리 창, 떼어 낸 차트 창(그림만, 질문 카드 숨김), 390px 좁은 화면, 다크·라이트 테마, `prefers-reduced-motion`, `IntersectionObserver` 비가시 정지.
 
 ## 검증 결과
-- 전체 Java 테스트(`.\gradlew.bat test`): 868/868 통과(실패 0, `BigInvestorInterviewTests` 21건 포함)
-- `node --test src/test/js/*.mjs`: 87/87 통과
-- 임시 테스트 DB 기반 실제 화면 캡처 확인(1320 다크/라이트, 760 다크, 390 다크, 분리 창 1320 다크, 결과 기사 올랐을 때 1320 다크·내렸을 때 390 다크)
+- 전체 Java 테스트(`.\gradlew.bat test`): 868/868 통과(`a9ae11cb`/`dfd36dea`), 이후 관련 테스트(`BigInvestorInterviewTests` 24/24 + `StockOrderLimitGuideTests` + `StockLiquidityTests`) 전원 통과
+- `node --test src/test/js/*.mjs`: 91/91 통과
+- 임시 테스트 DB 기반 실제 화면 캡처 확인(1320 다크/라이트, 760 다크, 390 다크, 분리 창 1320 다크, 결과 기사 올랐을 때 1320·내렸을 때 390, 0명·1명·많음 및 1명→0명 말풍선 즉시 제거)
 
 ## 리뷰 상태
 - 구현자: 제미나이 (`gemini/interview`)
@@ -77,4 +77,4 @@
   1. `BigInvestorInterviewService`: 진행 중 `crowdCount == 0`이면 말풍선 빈 문자열, 인원 문구 `"지금은 모인 사람이 없습니다"`(1~11 적음, 12~22 보통, 23~ 많음 유지). 결과 발표(`FINISHED`) 시에도 발표 직전(`previousHeat`) 인원이 0명이었으면 말풍선 미생성.
   2. `stock-interview.js`: `bubblePositionForCrowd`로 화면에 보이는 사람 머리 위에 말풍선 배치 및 차트 영역 클램핑(1~3명일 때 빈 자리 떠 있음 방지), 0명으로 줄어든 갱신 시 기존 `.stock-interview-bub` 즉시 제거.
   3. 테스트: `BigInvestorInterviewTests`(0/1/11/12/23명 경계 + 발표 직전 0명/유인원 결과 말풍선), `stock-interview.test.mjs`(`bubblePositionForCrowd` 0/1/3/28명 경계), 0/1/많음 실제 화면(1320·390·분리 창, 다크/라이트) 및 1명→0명 즉시 제거 확인.
-- 5차 독립 검수(0명 말풍선 수정분): 딥식이에게 요청 예정.
+- 5차 독립 검수(`9f7467fd..16538648`): 딥식이 완료 (P0/P1/P2 없음, P3 5건 — 문서 수치·0명 문구 현행화 반영, 나머지 경계 메모 확인).

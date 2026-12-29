@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCrowdPeople, renderCrowdOnCanvas } from "../../main/resources/static/stock-interview.js";
+import { createCrowdPeople, isStaleActionResponse, renderCrowdOnCanvas } from "../../main/resources/static/stock-interview.js";
 
 function mockCanvasContext() {
     let ops = 0;
@@ -70,4 +70,30 @@ test("renderCrowdOnCanvas는 currentPx가 20 미만이면 그리지 않고 0을 
     });
     assert.equal(drawn, 0);
     assert.equal(ctx.ops, 0);
+});
+
+test("isStaleActionResponse는 같은 인터뷰의 앞 단계나 더 큰 remainingDays 응답을 거른다", () => {
+    // 기사가 뜬 뒤 늦게 온 진행 중 응답은 거른다
+    assert.equal(isStaleActionResponse(
+        { id: 10, stage: "ARTICLE", remainingDays: 0 },
+        { id: 10, stage: "ACTIVE", remainingDays: 1 }
+    ), true);
+    // 같은 단계에서 remainingDays가 더 큰 늦은 응답은 거른다
+    assert.equal(isStaleActionResponse(
+        { id: 10, stage: "ACTIVE", remainingDays: 20 },
+        { id: 10, stage: "ACTIVE", remainingDays: 35 }
+    ), true);
+    // 평소처럼 바로 온 정상 응답(첫 질문 -> 진행 중, 두 번째 질문 -> 진행 중, 기사 닫기 -> null)은 허용
+    assert.equal(isStaleActionResponse(
+        { id: 10, stage: "ASKING_FIRST", remainingDays: 50 },
+        { id: 10, stage: "ACTIVE", remainingDays: 50 }
+    ), false);
+    assert.equal(isStaleActionResponse(
+        { id: 10, stage: "ASKING_SECOND", remainingDays: 25 },
+        { id: 10, stage: "ACTIVE", remainingDays: 25 }
+    ), false);
+    assert.equal(isStaleActionResponse(
+        { id: 10, stage: "ARTICLE", remainingDays: 0 },
+        null
+    ), false);
 });

@@ -316,6 +316,19 @@ public class BigInvestorInterview {
                 && secondAnswer == null;
     }
 
+    /** 두 번째 질문도 물어본 날부터 timeoutDays일(10일) 동안만 답할 수 있다. */
+    public boolean isAwaitingSecondAnswer(int today, int timeoutDays) {
+        return isAwaitingSecondAnswer() && today < secondAskedDay + timeoutDays;
+    }
+
+    public int firstAnswerRemainingDays(int today, int timeoutDays) {
+        return isAwaitingFirstAnswer() ? Math.max(0, (askedDay + timeoutDays) - today) : 0;
+    }
+
+    public int secondAnswerRemainingDays(int today, int timeoutDays) {
+        return isAwaitingSecondAnswer(today, timeoutDays) ? Math.max(0, (secondAskedDay + timeoutDays) - today) : 0;
+    }
+
     public boolean isRunning() {
         return status == Status.ASKING_FIRST || status == Status.ACTIVE;
     }

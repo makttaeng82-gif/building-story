@@ -242,6 +242,32 @@ export function renderCrowdOnCanvas(ctx, people, {
     return drawn;
 }
 
+function stageRank(stage) {
+    if (stage === "ARTICLE") return 3;
+    if (stage === "ACTIVE" || stage === "ASKING_SECOND") return 2;
+    if (stage === "ASKING_FIRST") return 1;
+    return 0;
+}
+
+/**
+ * 같은 인터뷰(id)에서 늦게 도착한 응답이 현재 화면보다 앞 단계이거나
+ * 같은 단계에서 남은 일수(remainingDays)가 더 크면 오래된 응답으로 판정한다.
+ */
+export function isStaleActionResponse(currentState, nextView) {
+    if (!currentState || !nextView) return false;
+    if (currentState.id !== nextView.id) return false;
+    const curRank = stageRank(currentState.stage);
+    const nextRank = stageRank(nextView.stage);
+    if (nextRank < curRank) return true;
+    if (nextRank === curRank
+            && Number.isFinite(Number(currentState.remainingDays))
+            && Number.isFinite(Number(nextView.remainingDays))
+            && Number(nextView.remainingDays) > Number(currentState.remainingDays)) {
+        return true;
+    }
+    return false;
+}
+
 export { createCrowdPeople };
 
 export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
@@ -388,11 +414,14 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
     function applyActionResponse(data, reqVersion, reqStockKey) {
         if (!data || typeof data !== "object") return;
         const currentStockKey = document.querySelector("[data-stock-detail]")?.dataset.stockDetail || "";
-        const stale = (!data.ok && reqVersion !== undefined && reqVersion !== stateVersion)
+        const hasView = Object.prototype.hasOwnProperty.call(data, "view");
+        const nextViewCandidate = hasView ? (data.view ?? null) : null;
+        const olderForSameInterview = hasView && isStaleActionResponse(state, nextViewCandidate);
+        const stale = olderForSameInterview
+            || (!data.ok && reqVersion !== undefined && reqVersion !== stateVersion)
             || (reqStockKey && currentStockKey && reqStockKey !== currentStockKey);
         if (!stale) {
             if (data.listTags) syncListTags(data.listTags);
-            const hasView = Object.prototype.hasOwnProperty.call(data, "view");
             const viewMatchesStock = !hasView
                 || (data.view == null
                     ? (Boolean(data.ok) || !state || !reqStockKey || state.stockKey === reqStockKey)
@@ -477,11 +506,19 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
                 }
             ];
 
+        const answerDays = Math.max(0, Number(state.answerRemainingDays) || 0);
+        const deadlineHtml = answerDays > 0
+            ? `<span class="stock-interview-deadline" data-interview-answer-days>답할 시간 ${answerDays}일</span>`
+            : "";
+
         ask.innerHTML = `
             <div class="stock-interview-ask-who">
                 ${avatarHtml}
                 <div class="stock-interview-ask-who-main">
-                    <span class="stock-interview-speaker-badge">${escapeHtml(state.speakerName)}</span>
+                    <div class="stock-interview-speaker-row">
+                        <span class="stock-interview-speaker-badge">${escapeHtml(state.speakerName)}</span>
+                        ${deadlineHtml}
+                    </div>
                     <p>${escapeHtml(state.questionPrompt)}</p>
                 </div>
                 <div class="stock-interview-trust">
@@ -722,6 +759,33 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         state = event.detail === undefined ? parseInterviewState(document) : event.detail;
         observeVisibility();
         applyState();
+    });
+
+    window.addEventListener("stock:interview-day-tick", (event) => {
+        if (!state) return;
+        const delta = Math.max(1, Number(event.detail?.deltaDays) || 1);
+        if (Number.isFinite(Number(state.remainingDays))) {
+            state = { ...state, remainingDays: Math.max(0, Number(state.remainingDays) - delta) };
+        }
+        if (state.stage === "ASKING_FIRST" || state.stage === "ASKING_SECOND") {
+            const nextAnswerDays = Math.max(0, (Number(state.answerRemainingDays) || 0) - delta);
+            if (nextAnswerDays <= 0) {
+                if (state.stage === "ASKING_SECOND") {
+                    state = { ...state, stage: "ACTIVE", answerRemainingDays: 0 };
+                    applyState();
+                } else {
+                    const expiredKey = state.stockKey;
+                    state = null;
+                    if (expiredKey) syncListTags({ [expiredKey]: "" });
+                    applyState();
+                }
+            } else {
+                state = { ...state, answerRemainingDays: nextAnswerDays };
+                document.querySelectorAll("[data-interview-answer-days]").forEach((el) => {
+                    el.textContent = `답할 시간 ${nextAnswerDays}일`;
+                });
+            }
+        }
     });
 
     window.addEventListener("resize", () => {

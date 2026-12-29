@@ -464,7 +464,7 @@ class BigInvestorInterviewTests {
 
         // 보유량이 평소 한도 이하이면 확장 문구 대신 일반 전량 매도 안내를 보여 준다
         StockOrderLimitGuide smallHolding = StockOrderLimitGuide.of(
-                20_000L, 50_000L, 5_000_000L, 128_000L, 128_000L, 128_000L, 50_000L, 4, 128_000L, 356_996L);
+                20_000L, 50_000L, 5_000_000L, 128_000L, 128_000L, 128_000L, 356_996L, 50_000L, 4, 128_000L, 356_996L);
         assertThat(smallHolding.sellExpanded()).isFalse();
         assertThat(smallHolding.sellLine()).isEqualTo("보유 50,000주를 모두 팔 수 있습니다");
     }
@@ -970,6 +970,83 @@ class BigInvestorInterviewTests {
         BigInvestorInterviewView legacyTrust = interviewService.viewForStock(p, "dailybrew");
         assertThat(legacyTrust.article().trustLevelBefore()).isEqualTo(2);
         assertThat(legacyTrust.article().trustLevelAfter()).isEqualTo(3);
+    }
+
+    @Test
+    @Transactional
+    void secondQuestionExpiresAfterTenDaysAndKeepsFirstAnswerTrustAndHandlesLegacyPending() {
+        // 1. 9일째는 답 가능(답할 시간 1일, 휴대폰 노출)
+        Player p9 = preparedStockPlayer("iv-sec-day9", "dailybrew", 0.015);
+        int d9 = p9.getElapsedDays();
+        saveExpandWithClues(p9, "dailybrew", "신사업9", d9 + 50, false);
+        BigInvestorInterview iv9 = interviewService.startInterviewIfEligible(p9).orElseThrow();
+        interviewService.answerFirst(p9.getId(), iv9.getId(), FirstAnswer.CONFIDENT, d9);
+        iv9.openSecondQuestion(d9 + 15);
+        advanceDays(p9, 15 + 9); // today == secondAskedDay + 9
+        BigInvestorInterviewView v9 = interviewService.viewForStock(p9, "dailybrew");
+        assertThat(v9.stage()).isEqualTo("ASKING_SECOND");
+        assertThat(v9.answerRemainingDays()).isEqualTo(1);
+        assertThat(interviewService.phoneItems(p9)).anyMatch(item -> item.key().endsWith("|2"));
+        assertThat(interviewService.answerSecond(p9.getId(), iv9.getId(), SecondAnswer.GOT_AHEAD).succeeded()).isTrue();
+
+        // 2. 10일째(secondAskedDay + 10)에는 답 불가, 카드/휴대폰 숨김, 실패 시 처음 말(CONFIDENT) 기준 -0.25 적용
+        Player p10 = preparedStockPlayer("iv-sec-day10", "dailybrew", 0.015);
+        int d10 = p10.getElapsedDays();
+        CompanyDecision dec10 = saveExpandWithClues(p10, "dailybrew", "신사업10", d10 + 50, false);
+        BigInvestorInterview iv10 = interviewService.startInterviewIfEligible(p10).orElseThrow();
+        interviewService.answerFirst(p10.getId(), iv10.getId(), FirstAnswer.CONFIDENT, d10);
+        iv10.openSecondQuestion(d10 + 15);
+        advanceDays(p10, 15 + 10); // today == secondAskedDay + 10 (옛 세이브 대기 상태와 동일)
+        BigInvestorInterviewView v10 = interviewService.viewForStock(p10, "dailybrew");
+        assertThat(v10.stage()).isEqualTo("ACTIVE");
+        assertThat(v10.answerRemainingDays()).isZero();
+        assertThat(interviewService.phoneItems(p10)).noneMatch(item -> item.key().endsWith("|2"));
+        assertThat(interviewService.answerSecond(p10.getId(), iv10.getId(), SecondAnswer.GOT_AHEAD).succeeded()).isFalse();
+
+        // 결과 날 실패 -> 두 번째 답이 없으므로 -0.25 적용(1.0 -> 0.75)
+        dec10.finish(p10.getElapsedDays() + 5, "목표 미달", "");
+        advanceDays(p10, 5);
+        interviewService.advanceForPriceUpdate(p10);
+        assertThat(p10.getInterviewTrust()).isCloseTo(0.75, within(1e-6));
+    }
+
+    @Test
+    @Transactional
+    void partialSellExpandedGuideAndZeroShareAnswerArticleMatchSpec() {
+        // 1. 일부 판 뒤 남은 5천 주가 전부 5% 구간일 때도 확장 매도 안내 유지 + 보유량 상한 준수
+        StockOrderLimitGuide beforePartial = StockOrderLimitGuide.of(
+                20_000L, 15_000L, 500_000L, 10_000L, 10_000L, 10_000L, 20_000L, 15_000L, 4, 10_000L, 20_000L);
+        assertThat(beforePartial.sellExpanded()).isTrue();
+        assertThat(beforePartial.sellLine()).isEqualTo("지금 사람이 많아 이번에 15,000주까지 팔 수 있습니다");
+        assertThat(beforePartial.sellRefillLine()).isEqualTo("평소 10,000주의 2배 · 넘는 몫은 5% 싸게 팔립니다");
+
+        StockOrderLimitGuide afterPartial = StockOrderLimitGuide.of(
+                20_000L, 5_000L, 500_000L, 10_000L, 10_000L, 10_000L, 10_000L, 5_000L, 4, 10_000L, 20_000L);
+        assertThat(afterPartial.sellExpanded()).isTrue();
+        assertThat(afterPartial.sellLine()).isEqualTo("지금 사람이 많아 이번에 5,000주까지 팔 수 있습니다");
+        assertThat(afterPartial.sellRefillLine()).isEqualTo("평소 한도를 다 써서 지금부터는 5% 싸게 팔립니다");
+
+        // 2. 주식이 0주인 채로 답했을 때 기사 문구 일치
+        Player p0 = preparedStockPlayer("iv-zero-share", "dailybrew", 0.015);
+        int d0 = p0.getElapsedDays();
+        CompanyDecision dec0 = saveExpandWithClues(p0, "dailybrew", "신사업0주", d0 + 50, true);
+        BigInvestorInterview iv0 = interviewService.startInterviewIfEligible(p0).orElseThrow();
+        // 질문 받은 뒤 전부 매도한 상태로 답변
+        OwnedStock holding = ownedStockRepository.findByPlayerAndStockKey(p0, "dailybrew").orElseThrow();
+        ownedStockRepository.delete(holding);
+        ownedStockRepository.flush();
+
+        interviewService.answerFirst(p0.getId(), iv0.getId(), FirstAnswer.CONFIDENT, d0);
+        dec0.finish(d0 + 5, "목표 달성", "");
+        advanceDays(p0, 5);
+        stockService.processPriceUpdates(p0);
+
+        BigInvestorInterviewView finished = interviewService.viewForStock(p0, "dailybrew");
+        assertThat(finished.article().headline()).isEqualTo("말만 남긴 사람");
+        assertThat(finished.article().subhead()).isEqualTo("답할 때는 이미 주식을 모두 판 뒤였다");
+        assertThat(finished.article().sellTimingText()).isEqualTo("답하기 전에 모두 팜");
+        assertThat(finished.article().profitLabel()).isEqualTo("번 돈");
+        assertThat(finished.article().profitText()).isEqualTo("0원");
     }
 
     private CompanyDecision saveExpandWithClues(Player player, String stockKey, String title, int dueDay, boolean success) {

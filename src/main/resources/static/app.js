@@ -1,6 +1,6 @@
 import { detached, stockHost, setupStockButton, startStockWindow, stockLink } from "./stock-window.js?v=1";
 import { setupStockChart } from "./stock-chart.js?v=25";
-import { initStockInterviewStage } from "./stock-interview.js?v=3";
+import { initStockInterviewStage } from "./stock-interview.js?v=4";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=8";
@@ -8,7 +8,7 @@ import { setupUiInteractions } from "./app-ui.js?v=scenes-v4";
 import { setupAchievements } from "./achievements.js?v=2";
 import { setupGameToasts } from "./game-toasts.js?v=action-feedback-v4";
 import { setupNavigationShortcuts } from "./navigation-shortcuts.js?v=premium-v7";
-import { setupHelpModal } from "./help-modal.js?v=premium-v33";
+import { setupHelpModal } from "./help-modal.js?v=premium-v34";
 import { setupSpotlightTutorial } from "./spotlight-tutorial.js?v=premium-v11";
 import { rememberFirstCash, setupSeasonAmbientCanvas, setupCashDeltaFeedback } from "./city-atmosphere.js?v=17";
 import { showRentDay } from "./rent-day.js?v=4";
@@ -4597,6 +4597,7 @@ async function applySoftTick(result) {
                 node.textContent = `${match[1]}${nextDays}`;
             }
         });
+        window.dispatchEvent(new CustomEvent("stock:interview-day-tick", { detail: { deltaDays: 1 } }));
         document.querySelectorAll("[data-stock-order-context]").forEach((ctx) => {
             ctx.dataset.daysUntilUpdate = String(status.daysUntilNextUpdate);
         });

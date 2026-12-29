@@ -309,8 +309,8 @@ public class BigInvestorInterviewService {
         if (interview == null || !interview.getPlayer().getId().equals(player.getId())) {
             return ActionResult.failure("진행 중인 인터뷰가 없습니다.");
         }
-        if (!interview.isAwaitingSecondAnswer()) {
-            return ActionResult.failure("이미 답했거나 답할 수 없는 상태입니다.");
+        if (!interview.isAwaitingSecondAnswer(player.getElapsedDays(), ANSWER_TIMEOUT_DAYS)) {
+            return ActionResult.failure("이미 답했거나 답할 시간이 지났습니다.");
         }
         interview.answerSecond(answer, player.getElapsedDays());
         return switch (answer) {
@@ -388,12 +388,16 @@ public class BigInvestorInterviewService {
         }
         int today = player.getElapsedDays();
         int remaining = Math.max(0, iv.getDecisionDueDay() - today);
+        boolean awaitingSecond = iv.isAwaitingSecondAnswer(today, ANSWER_TIMEOUT_DAYS);
         String stage = switch (iv.getStatus()) {
             case ASKING_FIRST -> "ASKING_FIRST";
-            case ACTIVE -> iv.isAwaitingSecondAnswer() ? "ASKING_SECOND" : "ACTIVE";
+            case ACTIVE -> awaitingSecond ? "ASKING_SECOND" : "ACTIVE";
             case FINISHED -> "ARTICLE";
             case DECLINED -> "DECLINED";
         };
+        int answerRemainingDays = "ASKING_FIRST".equals(stage)
+                ? iv.firstAnswerRemainingDays(today, ANSWER_TIMEOUT_DAYS)
+                : ("ASKING_SECOND".equals(stage) ? iv.secondAnswerRemainingDays(today, ANSWER_TIMEOUT_DAYS) : 0);
         int crowdCount = iv.getStatus() == Status.ACTIVE
                 ? (int) Math.round(model.crowdRatio(iv.getCurrentHeat()) * 34.0)
                 : (iv.getStatus() == Status.FINISHED && Boolean.TRUE.equals(iv.getResultSuccess())
@@ -441,7 +445,7 @@ public class BigInvestorInterviewService {
             candleDirection = latestCandle.getClosePrice() > latestCandle.getOpenPrice() ? "up"
                     : latestCandle.getClosePrice() < latestCandle.getOpenPrice() ? "down" : "flat";
         }
-        String reactionBubble = buildReactionBubble(iv, crowdCount, candleDirection, latestCandle);
+        String reactionBubble = buildReactionBubble(iv, today, crowdCount, candleDirection, latestCandle);
         List<BigInvestorInterviewView.ChartMarker> markers = buildMarkers(iv);
         BigInvestorInterviewView.ArticleView article = iv.getStatus() == Status.FINISHED
                 ? buildArticle(iv, resolvedFinishedPrice(player, iv, latestCandle))
@@ -454,6 +458,7 @@ public class BigInvestorInterviewService {
                 iv.getDecisionTitle(),
                 stage,
                 remaining,
+                answerRemainingDays,
                 newsBadge,
                 newsText,
                 newsDueText,
@@ -478,8 +483,10 @@ public class BigInvestorInterviewService {
     @Transactional(readOnly = true)
     public List<PhoneItem> phoneItems(Player player) {
         List<PhoneItem> items = new ArrayList<>();
+        int today = player.getElapsedDays();
         activeOrAsking(player).ifPresent(iv -> {
-            if (iv.isAwaitingFirstAnswer() || iv.isAwaitingSecondAnswer()) {
+            boolean awaitingSecond = iv.isAwaitingSecondAnswer(today, ANSWER_TIMEOUT_DAYS);
+            if (iv.isAwaitingFirstAnswer() || awaitingSecond) {
                 String msg = iv.isAwaitingFirstAnswer()
                         ? iv.getStockName() + " 기자 연락이 왔어요. 주식 화면에서 답해 주세요."
                         : iv.getStockName() + " 기자가 한 번 더 연락했어요. 주식 화면에서 답해 주세요.";
@@ -491,7 +498,6 @@ public class BigInvestorInterviewService {
                 ));
             }
         });
-        int today = player.getElapsedDays();
         interviewRepository.findByPlayerAndStatusIn(player, EnumSet.of(Status.FINISHED)).stream()
                 .filter(iv -> iv.getFinishedDay() != null && today - iv.getFinishedDay() <= 30)
                 .sorted(Comparator.comparing(BigInvestorInterview::getFinishedDay).reversed())
@@ -582,8 +588,8 @@ public class BigInvestorInterviewService {
         return "답하지 않음";
     }
 
-    private String buildReactionBubble(BigInvestorInterview iv, int crowdCount, String candleDirection, StockPriceHistory latestCandle) {
-        if (iv.getStatus() == Status.ASKING_FIRST || iv.isAwaitingSecondAnswer()) {
+    private String buildReactionBubble(BigInvestorInterview iv, int today, int crowdCount, String candleDirection, StockPriceHistory latestCandle) {
+        if (iv.getStatus() == Status.ASKING_FIRST || iv.isAwaitingSecondAnswer(today, ANSWER_TIMEOUT_DAYS)) {
             return "";
         }
         if (iv.getStatus() == Status.FINISHED) {
@@ -633,15 +639,19 @@ public class BigInvestorInterviewService {
 
     private BigInvestorInterviewView.ArticleView buildArticle(BigInvestorInterview iv, long currentPrice) {
         boolean success = Boolean.TRUE.equals(iv.getResultSuccess());
+        boolean zeroPositionAtAnswer = iv.getStartOwnedQuantity() <= 0L && iv.getBoughtQuantity() <= 0L;
         long remaining = Math.max(0L, iv.getStartOwnedQuantity() + iv.getBoughtQuantity() - iv.getSoldQuantity());
         boolean allSold = remaining <= 0L;
-        long profit = calculateInterviewProfit(iv, currentPrice);
+        long profit = zeroPositionAtAnswer ? 0L : calculateInterviewProfit(iv, currentPrice);
         long avgSellPrice = iv.getSoldQuantity() > 0L ? iv.getSoldProceeds() / iv.getSoldQuantity() : 0L;
         long quarterThreshold = Math.max(1L, (iv.getStartOwnedQuantity() + iv.getBoughtQuantity()) / 4L);
 
         String headline;
         String subhead;
-        if (allSold && iv.getPeakPrice() > 0L && avgSellPrice > iv.getPeakPrice() * 0.86) {
+        if (zeroPositionAtAnswer) {
+            headline = "말만 남긴 사람";
+            subhead = "답할 때는 이미 주식을 모두 판 뒤였다";
+        } else if (allSold && iv.getPeakPrice() > 0L && avgSellPrice > iv.getPeakPrice() * 0.86) {
             headline = "한발 앞선 사람";
             subhead = "사람들이 가장 몰렸을 때 자리를 떴다";
         } else if (allSold && iv.getSellCount() > 0 && currentPrice > iv.getLastSellPrice()) {
@@ -668,7 +678,9 @@ public class BigInvestorInterviewService {
         }
 
         String sellTiming;
-        if (iv.getSellCount() <= 0 || iv.getFirstSellDay() == null) {
+        if (zeroPositionAtAnswer) {
+            sellTiming = "답하기 전에 모두 팜";
+        } else if (iv.getSellCount() <= 0 || iv.getFirstSellDay() == null) {
             sellTiming = "팔지 않음";
         } else {
             int daysBefore = Math.max(0, iv.getDecisionDueDay() - iv.getFirstSellDay());
@@ -717,7 +729,7 @@ public class BigInvestorInterviewService {
                 sellTiming,
                 "신사업 " + (success ? "성공" : "실패"),
                 allSold ? "번 돈" : "지금까지 손익",
-                signedKoreanMoney(profit),
+                zeroPositionAtAnswer ? "0원" : signedKoreanMoney(profit),
                 profit >= 0L,
                 trustLevelBefore,
                 trustLevelAfter,

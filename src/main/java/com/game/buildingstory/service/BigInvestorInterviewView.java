@@ -15,6 +15,7 @@ public record BigInvestorInterviewView(
         String decisionTitle,
         String stage,
         int remainingDays,
+        int answerRemainingDays,
         String newsBadge,
         String newsText,
         String newsDueText,

@@ -61,3 +61,12 @@
   - P3-3(문서 -8% 잔여 및 테스트명): `interview.md`, `BIG_INVESTOR_INTERVIEW_SPEC.md`, 테스트 메서드명을 `-5%` 기준으로 통일.
   - P3-5(성공 응답 중 5일 틱 경합): `stock-interview.js` `applyActionResponse`에서 `data.ok === true`인 동일 종목 응답은 틱으로 인한 `stateVersion` 증가에도 폐기하지 않도록 보완.
   - P3-1(`trustCanRecover`)·P3-2(미출시 구규칙 세이브 폴백): 원시 믿음 숫자 없이 `1.0 미만 여부`만 표현하기 위한 최소 불리언이며(`지켜보겠습니다` 버튼 문구 규칙 필수), 미출시 브랜치라 구규칙 완료 세이브는 없음.
+- 코덱스 전체 검수(`dfd36dea`) 뒤 후속 수정 4건 반영:
+  1. 두 번째 질문 10일 기한(`today < secondAskedDay + 10`): `BigInvestorInterview.isAwaitingSecondAnswer(today, 10)`로 서버 검증·화면·휴대폰 문자 통일. 10일 경과 시 질문 카드·휴대폰 숨김 및 처음 말 유지(열어 둔 화면도 `stock:interview-day-tick`으로 즉시 카운트다운 및 만료 처리). 질문 카드 이름 줄 옆에 `"답할 시간 N일"` 표시(높이 증가 없음), 도움말 반영.
+  2. 늦은 답변 응답 덮어쓰기 방지: `stock-interview.js`에 `isStaleActionResponse` 추가해 같은 인터뷰(`id`)의 앞 단계 또는 `remainingDays`가 더 큰 응답은 `view`·`listTags` 모두 적용하지 않고 안내 문구만 표시.
+  3. 일부 판 뒤 5% 안내 유지: `StockOrderLimitGuide`가 `normalRemaining = max(0, availableSell - (expanded - base))`, `effectiveSellable = min(owned, availableSell)`로 판정해 첫 줄은 보유량을 넘지 않고, `normalRemaining == 0`이면 `"평소 한도를 다 써서 지금부터는 5% 싸게 팔립니다"` 표시.
+  4. 0주인 채 답변 시 기사 불일치 수정: 시작 수량과 추가 매수가 모두 0이면 `"말만 남긴 사람"` / `"답할 때는 이미 주식을 모두 판 뒤였다"` / `"답하기 전에 모두 팜"` / `"0원"`.
+  - **고치지 않은 항목(클로드 판단 기록)**:
+    - 주당 가격 원 단위 절사로 생기는 왕복 이익(코덱스 P1): 수수료 0.3% 기준으로 주가 약 170원 미만에서만 성립하나 실제 세이브(최대 4,169일) 최저 주가가 10,292원이고 기존 전 종목 거래 계산 변경 위험이 커 유지.
+    - 평균단가 1원 미만 차이·극단값 넘침 유지, 배당은 기사 손익에서 제외(`BIG_INVESTOR_INTERVIEW_SPEC.md` 명시).
+- 4차 독립 검수(코덱스 지적 4건 수정분): 코덱스 1에게 요청 예정.

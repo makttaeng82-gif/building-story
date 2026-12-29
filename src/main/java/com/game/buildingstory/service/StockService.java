@@ -1115,9 +1115,12 @@ public class StockService {
                 listQuote.remainingMarketBuyQuantity(),
                 liquidityBuyQuantity
         );
+        long liquiditySellQuantity = playerCompanyStock
+                ? 0
+                : stockLiquidityService.availableSellQuantity(player, stock.key());
         long availableSellQuantity = playerCompanyStock ? 0 : Math.min(
                 listQuote.quantity(),
-                stockLiquidityService.availableSellQuantity(player, stock.key())
+                liquiditySellQuantity
         );
         long maxAffordableBuyQuantity = playerCompanyStock
                 ? 0
@@ -1135,6 +1138,7 @@ public class StockService {
                         liquidityBuyQuantity,
                         availableBuyQuantity,
                         maxAffordableBuyQuantity,
+                        liquiditySellQuantity,
                         availableSellQuantity,
                         daysUntilNextUpdate,
                         stockLiquidityService.baseCapacity(player, stock.key()),

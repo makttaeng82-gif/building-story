@@ -47,6 +47,23 @@ public record StockOrderLimitGuide(
             long baseSellCapacity,
             long expandedSellCapacity
     ) {
+        return of(currentPrice, ownedQuantity, remainingOwnershipBuy, liquidityBuy, availableBuy,
+                maxAffordableBuy, availableSell, availableSell, daysUntilNextUpdate, baseSellCapacity, expandedSellCapacity);
+    }
+
+    public static StockOrderLimitGuide of(
+            long currentPrice,
+            long ownedQuantity,
+            long remainingOwnershipBuy,
+            long liquidityBuy,
+            long availableBuy,
+            long maxAffordableBuy,
+            long liquiditySell,
+            long availableSell,
+            int daysUntilNextUpdate,
+            long baseSellCapacity,
+            long expandedSellCapacity
+    ) {
         String refill = refillText(daysUntilNextUpdate);
 
         // 지분 20% 한도가 5일 한도보다 먼저(또는 같게) 걸리는지 문구 분기와 독립적으로 판정한다.
@@ -78,21 +95,30 @@ public record StockOrderLimitGuide(
         boolean sellExhausted = false;
         boolean sellExpanded = false;
 
+        long extraCapacity = Math.max(0L, expandedSellCapacity - baseSellCapacity);
+        long normalRemaining = Math.max(0L, liquiditySell - extraCapacity);
+        long effectiveSellable = Math.min(ownedQuantity, availableSell);
+
         if (ownedQuantity <= 0L) {
             sellLine = "보유한 주식이 없습니다";
         } else if (availableSell <= 0L) {
             sellLine = "보유 " + qty(ownedQuantity) + "주 중 이번 5일 치 매도 물량을 모두 사용했습니다";
             sellRefillLine = refill;
             sellExhausted = true;
-        } else if (baseSellCapacity > 0L && expandedSellCapacity > baseSellCapacity && ownedQuantity > baseSellCapacity) {
-            double multiplier = expandedSellCapacity / (double) baseSellCapacity;
-            String multText = Math.abs(multiplier - Math.rint(multiplier)) < 0.05
-                    ? String.format(Locale.ROOT, "%.0f", multiplier)
-                    : String.format(Locale.ROOT, "%.1f", multiplier);
-            sellLine = "지금 사람이 많아 이번에 " + qty(availableSell) + "주까지 팔 수 있습니다";
-            sellRefillLine = "평소 " + qty(baseSellCapacity) + "주의 "
-                    + multText
-                    + "배 · 넘는 몫은 " + StockLiquidityPolicy.EXCESS_SELL_DISCOUNT_PERCENT + "% 싸게 팔립니다";
+        } else if (baseSellCapacity > 0L && expandedSellCapacity > baseSellCapacity && effectiveSellable > normalRemaining) {
+            sellLine = "지금 사람이 많아 이번에 " + qty(effectiveSellable) + "주까지 팔 수 있습니다";
+            if (normalRemaining == 0L) {
+                sellRefillLine = "평소 한도를 다 써서 지금부터는 "
+                        + StockLiquidityPolicy.EXCESS_SELL_DISCOUNT_PERCENT + "% 싸게 팔립니다";
+            } else {
+                double multiplier = expandedSellCapacity / (double) baseSellCapacity;
+                String multText = Math.abs(multiplier - Math.rint(multiplier)) < 0.05
+                        ? String.format(Locale.ROOT, "%.0f", multiplier)
+                        : String.format(Locale.ROOT, "%.1f", multiplier);
+                sellRefillLine = "평소 " + qty(baseSellCapacity) + "주의 "
+                        + multText
+                        + "배 · 넘는 몫은 " + StockLiquidityPolicy.EXCESS_SELL_DISCOUNT_PERCENT + "% 싸게 팔립니다";
+            }
             sellExpanded = true;
         } else if (availableSell < ownedQuantity) {
             sellLine = "보유 " + qty(ownedQuantity) + "주 중 이번에 " + qty(availableSell) + "주까지 팔 수 있습니다";

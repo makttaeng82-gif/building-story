@@ -32,13 +32,19 @@
 5. **프론트엔드 진행바 GPU 합성 전환**
    - `styles.css` + `app.js`: 60fps `requestAnimationFrame` 루프에서 `dayProgress.style.width` 변경으로 발생하던 매 프레임 Layout Reflow를 `transform: scaleX(...)`로 변경하고, 문구가 실제로 바뀔 때만 `textContent` 갱신
 
-## 실측 효과 (1·2차 기준, 클로드 측정 — 994일차·건물 48채 세이브 복사본)
-- 쿼리 수: 부동산 468→259, 주식 425→221, 기업 317→163, 사옥 306→104, 평범한 하루 틱 부동산 67→52, 기업 58→42
-- 응답 시간(화면마다 20회 중앙값): 부동산 117→116ms, 주식 132→136ms, 기업 122→125ms, 사옥 61→68ms (1·2차만으로는 응답 시간 단축이 체감되지 않아 3차에서 템플릿 건물별 N+1, `player_company`/`owned_secretary` 반복 조회, `StockChartDataService.marketIndexByDay`를 추가 최적화)
+## 실측 효과 (클로드 측정 — 994일차·건물 48채 세이브 복사본)
+- 1·2차 기준 (v0.6.11 → `01e93a95`, 20회 중앙값):
+  - 쿼리 수: 부동산 468→259, 주식 425→221, 기업 317→163, 사옥 306→104, 평범한 하루 틱 부동산 67→52, 기업 58→42
+  - 응답 시간: 부동산 117→116ms, 주식 132→136ms, 기업 122→125ms, 사옥 61→68ms
+- 3차 반영 후 (v0.6.11 → `77c94053`, 25회 중앙값):
+  - 쿼리 수: 부동산 468→192, 주식 425→217, 기업 317→152, 사옥 306→101, 전체 건물 현황 384→147
+  - 응답 시간: 부동산 120→111ms, 주식 132→110ms, 기업 126→114ms, 사옥 65→66ms, 전체 건물 현황 45→24ms
+  - HTML은 기업 화면의 숨은 입력칸 순서 외에 동일, 서버 오류 0건, 캐시 옛 값 경로 미발견
 
 ## 검증 결과
 - `node --test src/test/js/*.mjs`: 87/87 통과
 - Java 전체 테스트 (`.\gradlew.bat test` 840건 중 837건 통과 + 실패했던 `StockChartDataServiceTests` 2건·`PerformanceOptimizationTests` 1건 수정 후 재실행 전원 통과, 총 840/840)
+- `build.gradle` `test` 블록에 `systemProperty 'spring.datasource.url', 'jdbc:h2:mem:${random.uuid};DB_CLOSE_DELAY=-1'` 추가해 메모리 DB 미지정 테스트가 `./data/building-story` 파일을 열지 않도록 보완
 
 ## 리뷰 상태
 - 구현자: 제미나이 (`gemini/perf-opt`)

@@ -616,7 +616,7 @@
                 </div>
                 <div class="stock-limit-guide" data-price-field="buy-limit-guide"><th:block th:fragment="buyLimitGuide">
                     <strong th:text="${quote.orderLimitGuide().buyLine()}"></strong>
-                    <small th:if="${!#strings.isEmpty(quote.orderLimitGuide().buyRefillLine())}" data-stock-refill-note th:text="${quote.orderLimitGuide().buyRefillLine()}"></small>
+                    <small th:if="${!#strings.isEmpty(quote.orderLimitGuide().buyApproxText()) || !#strings.isEmpty(quote.orderLimitGuide().buyRefillLine())}"><th:block th:if="${!#strings.isEmpty(quote.orderLimitGuide().buyApproxText())}" th:text="${quote.orderLimitGuide().buyApproxText() + (!#strings.isEmpty(quote.orderLimitGuide().buyRefillLine()) ? ' · ' : '')}"></th:block><span th:if="${!#strings.isEmpty(quote.orderLimitGuide().buyRefillLine())}" data-stock-refill-note th:text="${quote.orderLimitGuide().buyRefillLine()}"></span></small>
                 </th:block></div>
                 <div class="stock-order-percent-head"><span>최대 매수 가능 수량 대비</span><output data-stock-order-percent-output>직접 입력</output></div>
                 <input class="stock-order-range" type="range" min="1" max="100" value="50" data-stock-order-percent aria-label="매수 비율">

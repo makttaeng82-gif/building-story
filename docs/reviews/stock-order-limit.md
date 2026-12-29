@@ -17,11 +17,18 @@
 3. **바꾸지 않은 것**
    - 한도 수량, 가격 영향, 수수료, 100% 버튼 동작, 20% 지분 한도 계산 로직.
 
+## 후속 수정 (리뷰·실게임 확인 반영)
+- `StockOrderLimitGuide.java`: `buyOwnershipCapped`를 문구 분기와 분리해 `remainingOwnershipBuy <= 0L || remainingOwnershipBuy <= liquidityBuy`로 독립 판정. 예수금이 20% 잔여 한도보다 작을 때도 초과 입력 시 20% 한도 사유로 안내.
+- `StockOrderLimitGuide.java`, `main-stock-panel.html`: 매수 5일 한도 안내를 첫 줄(`이번에 살 수 있는 최대 899,891주`)과 둘째 줄(`지금 주가로 약 915억원 · D-4에 다시 채워집니다`)로 분리해 줄바꿈 어긋남을 없애고, 날짜 틱 시 `data-stock-refill-note`만 갱신해 근사 금액 유지.
+- `app.js`: 상단 안내에 이미 나온 소진·미보유·20% 한도 사유를 하단 `data-stock-order-hint`에 중복 표시하지 않도록 숨김(예수금·가격 영향 안내처럼 새 정보가 있는 힌트는 유지).
+- `stock-chart-window.html`: `/stock.css?v=premium-v7` → `premium-v8` 캐시 무효화 버전 맞춤(딥식이 P3-3 반영).
+
 ## 검증 결과
-- `StockOrderLimitGuideTests` 6개 상황(매수 5일 한도·예수금 부족·20% 지분 한도·매도 5일 한도·전량 매도·매수 0주/매도 90만 주 독립 안내·매도 소진·조 단위 금액) + 관련 `BuildingStoryApplicationTests` 40건 전원 통과
+- `.\gradlew.bat test`: 전체 Java 테스트 통과(`StockOrderLimitGuideTests` 7건 포함, `buyOwnershipCapped` 예수금 우선 분기 테스트 추가)
 - `node --test src/test/js/*.mjs`: 87/87 통과
-- 실세이브 복사본(예수금 2조, 보유 1,000만 주 설정)으로 주식 화면·별도 주식창 × 다크/라이트 × 1440/390 화면 확인: 넘침·어긋남·서버 오류·JS 예외 0건
+- 실세이브 복사본(예수금 2조, 바이트코어 보유 1,000만 주 설정, 1440 다크)으로 매수 5일 한도 2줄 안내·매도 5일 한도 안내·매수 5일 치 소진(하단 중복 힌트 숨김) 3개 상태 화면 확인 완료
 
 ## 리뷰 상태
 - 구현자: 제미나이 (`gemini/stock-order-limit`)
-- 독립 리뷰: 딥식이에게 요청 완료 (`orca orchestration send`)
+- 1차 독립 리뷰: 딥식이 완료 (P0/P1 없음, P2 1건 `buyOwnershipCapped` 분기·P3 3건) → P2 및 P3-3 수정 반영
+- 2차 재검수: 딥식이에게 요청 예정

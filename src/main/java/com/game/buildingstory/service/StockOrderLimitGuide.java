@@ -10,6 +10,7 @@ import java.util.Locale;
  */
 public record StockOrderLimitGuide(
         String buyLine,
+        String buyApproxText,
         String buyRefillLine,
         boolean buyExhausted,
         boolean buyOwnershipCapped,
@@ -17,7 +18,7 @@ public record StockOrderLimitGuide(
         String sellRefillLine,
         boolean sellExhausted
 ) {
-    public static final StockOrderLimitGuide EMPTY = new StockOrderLimitGuide("", "", false, false, "", "", false);
+    public static final StockOrderLimitGuide EMPTY = new StockOrderLimitGuide("", "", "", false, false, "", "", false);
 
     public static StockOrderLimitGuide of(
             long currentPrice,
@@ -31,14 +32,15 @@ public record StockOrderLimitGuide(
     ) {
         String refill = refillText(daysUntilNextUpdate);
 
+        // 지분 20% 한도가 5일 한도보다 먼저(또는 같게) 걸리는지 문구 분기와 독립적으로 판정한다.
+        boolean buyOwnershipCapped = remainingOwnershipBuy <= 0L || remainingOwnershipBuy <= liquidityBuy;
         String buyLine;
+        String buyApproxText = "";
         String buyRefillLine = "";
         boolean buyExhausted = false;
-        boolean buyOwnershipCapped = false;
 
         if (remainingOwnershipBuy <= 0L) {
             buyLine = "한 회사 주식은 20%까지만 살 수 있습니다 · 남은 0주";
-            buyOwnershipCapped = true;
         } else if (liquidityBuy <= 0L || availableBuy <= 0L) {
             buyLine = "이번 5일 치 매수 물량을 모두 사용했습니다";
             buyRefillLine = refill;
@@ -47,10 +49,10 @@ public record StockOrderLimitGuide(
             buyLine = "예수금으로 살 수 있는 최대 " + qty(maxAffordableBuy) + "주";
         } else if (remainingOwnershipBuy <= liquidityBuy) {
             buyLine = "한 회사 주식은 20%까지만 살 수 있습니다 · 남은 " + qty(remainingOwnershipBuy) + "주";
-            buyOwnershipCapped = true;
         } else {
             long approxValue = safeMultiply(maxAffordableBuy, currentPrice);
-            buyLine = "이번에 살 수 있는 최대 " + qty(maxAffordableBuy) + "주 · 지금 주가로 약 " + approxMoney(approxValue);
+            buyLine = "이번에 살 수 있는 최대 " + qty(maxAffordableBuy) + "주";
+            buyApproxText = "지금 주가로 약 " + approxMoney(approxValue);
             buyRefillLine = refill;
         }
 
@@ -73,6 +75,7 @@ public record StockOrderLimitGuide(
 
         return new StockOrderLimitGuide(
                 buyLine,
+                buyApproxText,
                 buyRefillLine,
                 buyExhausted,
                 buyOwnershipCapped,

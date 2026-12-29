@@ -1711,19 +1711,14 @@ function updateStockTradeEstimates() {
             const hint = form.querySelector("[data-stock-order-hint]");
             const deposit = form.querySelector("[data-stock-account-open]");
             const ownershipCapped = context.dataset.buyOwnershipCapped === "true";
-            const daysUntilUpdate = Number(context.dataset.daysUntilUpdate || 0);
-            const refillSentence = daysUntilUpdate > 0
-                ? `D-${daysUntilUpdate}에 다시 채워집니다.`
-                : "다음 주가 갱신 때 다시 채워집니다.";
             let message = "";
             if (needsDeposit) {
                 message = `1주 매수에 필요한 예수금: ${formatCashAmount(oneShareCost)} (수수료 포함)`;
             } else if (maximum === 0) {
-                message = !isBuy && ownedQuantity === 0 ? "보유한 주식이 없습니다."
-                    : isBuy && ownershipCapped ? "한 회사 주식은 20%까지만 살 수 있습니다."
-                    : isBuy && availableBuy > 0 ? "현재 예수금·가격 영향 기준으로 주문할 수 있는 수량이 없습니다."
-                    : isBuy ? `이번 5일 치 매수 물량을 모두 사용했습니다. ${refillSentence}`
-                    : `이번 5일 치 매도 물량을 모두 사용했습니다. ${refillSentence}`;
+                // 보유 0주, 20% 한도 도달, 5일 치 소진은 위 stock-limit-guide에 이미 표시되므로 아래 힌트를 중복 출력하지 않는다.
+                if (isBuy && availableBuy > 0) {
+                    message = "현재 예수금·가격 영향 기준으로 주문할 수 있는 수량이 없습니다.";
+                }
             } else if (!orderable) {
                 if (isBuy && quantity > availableBuy) {
                     message = ownershipCapped

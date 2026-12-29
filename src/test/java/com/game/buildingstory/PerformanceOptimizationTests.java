@@ -6,6 +6,8 @@ import com.game.buildingstory.domain.StockTradeHistory;
 import com.game.buildingstory.repo.OwnedBuildingRepository;
 import com.game.buildingstory.repo.PlayerRepository;
 import com.game.buildingstory.repo.StockTradeHistoryRepository;
+import com.game.buildingstory.service.CityMarketIndexService;
+import com.game.buildingstory.service.CompanyReadCache;
 import com.game.buildingstory.service.TitleService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +35,8 @@ class PerformanceOptimizationTests {
     @Autowired
     private TitleService titleService;
     @Autowired
+    private CityMarketIndexService cityMarketIndexService;
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Test
@@ -54,8 +58,17 @@ class PerformanceOptimizationTests {
                 .isEqualTo(stockTradeHistoryRepository.sumRealizedProfitByPlayer(player));
         assertThat(summary.getDividendIncome())
                 .isEqualTo(stockTradeHistoryRepository.sumDividendIncomeByPlayer(player));
+        assertThat(summary.getTotalFees())
+                .isEqualTo(stockTradeHistoryRepository.sumFeeByPlayer(player));
 
         List<OwnedBuilding> buildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        var cityIndexes = cityMarketIndexService.indexPointsByCity(player);
+        try (var ignored = CompanyReadCache.openScope(player.getId(), null)) {
+            for (OwnedBuilding building : buildings) {
+                assertThat(cityMarketIndexService.marketValue(building, cityIndexes))
+                        .isEqualTo(cityMarketIndexService.marketValue(player, building));
+            }
+        }
         long distinctCities = buildings.stream().map(OwnedBuilding::getCity).distinct().count();
         assertThat(ownedBuildingRepository.countDistinctCityByPlayer(player)).isEqualTo(distinctCities);
 

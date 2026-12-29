@@ -565,8 +565,9 @@ public class GameService {
     public AssetMixView assetMix(Player player) {
         long cash = Math.max(0L, player.getCash());
         var buildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        var cityIndexes = buildings.isEmpty() ? java.util.Map.<String, Integer>of() : cityMarketIndexService.indexPointsByCity(player);
         long realEstate = buildings.stream()
-                .mapToLong(b -> cityMarketIndexService.marketValue(player, b))
+                .mapToLong(b -> cityMarketIndexService.marketValue(b, cityIndexes))
                 .sum();
         long depositLiability = buildings.stream()
                 .mapToLong(OwnedBuilding::getHeldDepositAmount)

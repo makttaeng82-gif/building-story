@@ -71,8 +71,13 @@ public class LoanService {
 
     @Transactional(readOnly = true)
     public long loanLimit(Player player) {
-        return ownedBuildingRepository.findByPlayerOrderById(player).stream()
-                .mapToLong(building -> cityMarketIndexService.marketValue(player, building) * 60 / 100)
+        var buildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        if (buildings.isEmpty()) {
+            return 0L;
+        }
+        var cityIndexes = cityMarketIndexService.indexPointsByCity(player);
+        return buildings.stream()
+                .mapToLong(building -> cityMarketIndexService.marketValue(building, cityIndexes) * 60 / 100)
                 .sum();
     }
 

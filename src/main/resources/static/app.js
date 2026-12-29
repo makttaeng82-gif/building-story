@@ -1043,8 +1043,13 @@ function setupStockPanel() {
     applyFilter(currentFilter);
     if (list) {
         list.scrollTop = Number(readStorage(window.sessionStorage, STOCK_LIST_SCROLL_KEY)) || 0;
+        let listScrollRaf = 0;
         list.addEventListener("scroll", () => {
-            writeStorage(window.sessionStorage, STOCK_LIST_SCROLL_KEY, String(list.scrollTop));
+            if (listScrollRaf) return;
+            listScrollRaf = window.requestAnimationFrame(() => {
+                listScrollRaf = 0;
+                writeStorage(window.sessionStorage, STOCK_LIST_SCROLL_KEY, String(list.scrollTop));
+            });
         }, { passive: true });
     }
 }
@@ -3406,14 +3411,24 @@ function setupCompanyDashboard() {
     }
 
     detailViews.forEach((view) => {
+        let raf = 0;
         view.addEventListener("scroll", () => {
-            writeStorage(window.sessionStorage, scrollKey(detailScrollStorageKey, view.dataset.companyDetailKey), String(view.scrollTop));
-        });
+            if (raf) return;
+            raf = window.requestAnimationFrame(() => {
+                raf = 0;
+                writeStorage(window.sessionStorage, scrollKey(detailScrollStorageKey, view.dataset.companyDetailKey), String(view.scrollTop));
+            });
+        }, { passive: true });
     });
     secretaryViews.forEach((view) => {
+        let raf = 0;
         view.addEventListener("scroll", () => {
-            writeStorage(window.sessionStorage, scrollKey(secretaryScrollStorageKey, view.dataset.companySecretaryKey), String(view.scrollTop));
-        });
+            if (raf) return;
+            raf = window.requestAnimationFrame(() => {
+                raf = 0;
+                writeStorage(window.sessionStorage, scrollKey(secretaryScrollStorageKey, view.dataset.companySecretaryKey), String(view.scrollTop));
+            });
+        }, { passive: true });
     });
     operationButtons.forEach((button) => {
         button.addEventListener("click", () => selectCompanyItem(button.dataset.companyOperationKey));

@@ -44,6 +44,11 @@ public final class CompanyReadCache {
         return loaded;
     }
 
+    public static boolean isActiveForPlayer(Long playerId) {
+        ScopeData scope = CURRENT.get();
+        return scope != null && playerId != null && playerId.equals(scope.playerId);
+    }
+
     @SuppressWarnings("unchecked")
     public static <T> T forPlayer(Long playerId, String key, Supplier<T> loader) {
         ScopeData scope = CURRENT.get();

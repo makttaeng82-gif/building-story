@@ -463,9 +463,10 @@ public class StockService {
         long totalCost = ownedQuotes.stream().mapToLong(StockListQuoteView::totalCostBasis).sum();
         long totalValuation = ownedQuotes.stream().mapToLong(quote -> quote.currentPrice() * quote.quantity()).sum();
         long totalProfit = totalValuation - totalCost;
-        long totalRealizedProfit = stockTradeHistoryRepository.sumRealizedProfitByPlayer(player);
-        long totalDividendIncome = stockTradeHistoryRepository.sumDividendIncomeByPlayer(player);
-        long totalFees = stockTradeHistoryRepository.sumFeeByPlayer(player);
+        var tradeSummary = stockTradeHistoryRepository.titleTradeSummary(player);
+        long totalRealizedProfit = tradeSummary == null || tradeSummary.getRealizedProfit() == null ? 0L : tradeSummary.getRealizedProfit();
+        long totalDividendIncome = tradeSummary == null || tradeSummary.getDividendIncome() == null ? 0L : tradeSummary.getDividendIncome();
+        long totalFees = tradeSummary == null || tradeSummary.getTotalFees() == null ? 0L : tradeSummary.getTotalFees();
         return new StockHoldingSummaryView(
                 ownedQuotes.size(),
                 totalQuantity,
@@ -1880,8 +1881,10 @@ public class StockService {
     }
 
     private long netWorth(Player player) {
-        long buildingValue = ownedBuildingRepository.findByPlayerOrderById(player).stream()
-                .mapToLong(building -> cityMarketIndexService.marketValue(player, building) - building.getHeldDepositAmount())
+        var buildings = ownedBuildingRepository.findByPlayerOrderById(player);
+        var cityIndexes = buildings.isEmpty() ? java.util.Map.<String, Integer>of() : cityMarketIndexService.indexPointsByCity(player);
+        long buildingValue = buildings.stream()
+                .mapToLong(building -> cityMarketIndexService.marketValue(building, cityIndexes) - building.getHeldDepositAmount())
                 .sum();
         long stockValue = stockListQuotes(player).stream()
                 .mapToLong(quote -> quote.currentPrice() * quote.quantity())

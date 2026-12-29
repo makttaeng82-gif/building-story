@@ -202,8 +202,9 @@ public class CompanyPageModelAssembler {
         try (var ignored = CompanyReadCache.openScope(player.getId(), company.getId())) {
             model.addAttribute("playerCompany", company);
             long rawCloudCost = companyInfrastructureService.rawMonthlyCloudCost(company);
-            long recentAvgRevenue = companySettlementService.budgetSnapshot(company).platformCost() > 0L
-                    ? Math.round(companySettlementService.budgetSnapshot(company).platformCost() * 10_000.0
+            long platformCost = companySettlementService.budgetSnapshot(company).platformCost();
+            long recentAvgRevenue = platformCost > 0L
+                    ? Math.round(platformCost * 10_000.0
                     / Math.max(1, company.getGrowthStage().getPlatformCostPercent() * 100
                     - companyHeadquartersService.platformDiscountBps(company)))
                     : company.getMonthlyRecurringRevenue();

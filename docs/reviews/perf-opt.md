@@ -24,8 +24,17 @@
    - `BuildingOffer`: `(player_id, city)`
    - `PlayerTitle`: `(player_id, title)`
 
-3. **프론트엔드 진행바 GPU 합성 전환**
+3. **프론트엔드 진행바 GPU 합성 전환 및 스크롤 스로틀**
    - `styles.css` + `app.js`: 60fps `requestAnimationFrame` 루프에서 `dayProgress.style.width` 변경으로 매 프레임 발생하던 Layout Reflow를 `transform: scaleX(...)` + `transform-origin: left center`로 변경. 진행 문구도 실제 문자열이 바뀔 때만 `textContent` 갱신.
+   - `app.js`: 주식 종목 목록·기업 상세·비서 패널 스크롤 저장 리스너에 `{ passive: true }`와 `requestAnimationFrame` 스로틀을 적용해 매 스크롤 픽셀마다 동기 `sessionStorage.setItem`이 호출되는 현상 제거.
+
+4. **2차: 도시 시세 지수 N+1 제거 및 중복 집계/조회 통합**
+   - `CityMarketIndexService` + `CompanyReadCache`: `marketValue(OwnedBuilding, Map<String, Integer>)` 오버로드 추가 및 `CompanyReadCache` 플레이어 읽기 스코프 내에서 6개 도시 지수를 1회만 조회해 캐싱.
+   - `PersonalCreditService.evaluate`: 건물 2회 순회 × N+1 쿼리(최대 96회)를 `indexPointsByCity` 1회 조회 + 배열 재사용으로 축소.
+   - `LoanService.loanLimit`, `GameService.assetMix`, `StockService.netWorth`: 건물별 `marketValue` N+1 루프를 `indexPointsByCity` 1회 조회로 통합.
+   - `StockTradeHistoryRepository.titleTradeSummary` + `StockService.holdingSummary`: `totalFees`까지 단일 집계 쿼리 1회로 통합(기존 3회 테이블 스캔 → 1회).
+   - `CompanyPageModelAssembler.addHeadquartersPageAttributes`: `budgetSnapshot(company)` 2회 중복 호출 → 1회로 통합.
+   - `MainPageModelAssembler`: `addMainPageAttributes` 읽기 구간에 `CompanyReadCache` 스코프를 열고, 세종 해금 후 비도시 화면에서는 쓰이지 않는 `recentRecords` 조회 스킵.
 
 ## 완료 기준
 - 기존 JS 테스트 및 Java 테스트가 모두 통과한다.
@@ -34,8 +43,8 @@
 
 ## 검증 결과
 - `node --test src/test/js/*.mjs`: 87/87 통과
-- `.\gradlew.bat test --tests com.game.buildingstory.PerformanceOptimizationTests --tests com.game.buildingstory.AuditPerformanceBenchmarkTests`: 통과 (10개 DB 인덱스 실제 생성 확인, `titleTradeSummary`/`countDistinctCityByPlayer`/`currentTitleQuick` 결과 일치 검증)
+- `.\gradlew.bat test --tests com.game.buildingstory.PerformanceOptimizationTests --tests com.game.buildingstory.AuditPerformanceBenchmarkTests --tests com.game.buildingstory.BuildingStoryApplicationTests`: 전체 통과 (10개 DB 인덱스 실제 생성, `titleTradeSummary` 4개 집계 일치, `countDistinctCityByPlayer`, `currentTitleQuick`, `CityMarketIndexService` 일괄 계산 및 `CompanyReadCache` 스코프 일치 검증)
 
 ## 리뷰 상태
 - 구현자: 제미나이 (`gemini/perf-opt`)
-- 독립 리뷰: 요청 예정 (딥식이)
+- 독립 리뷰: 보류 (`dispatch_inactive` — 1:1 세션에서 오케스트레이션 리뷰 호출 불가, 통합 전 독립 리뷰 재시도 필요)

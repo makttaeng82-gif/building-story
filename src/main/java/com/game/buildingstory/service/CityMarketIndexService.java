@@ -60,6 +60,10 @@ public class CityMarketIndexService {
 
     @Transactional(readOnly = true)
     public int indexPoints(Player player, String city) {
+        if (CompanyReadCache.isActiveForPlayer(player.getId())) {
+            return CompanyReadCache.forPlayer(player.getId(), "cityIndexPoints", () -> indexPointsByCity(player))
+                    .getOrDefault(city, CityMarketIndex.BASE_INDEX);
+        }
         return cityMarketIndexRepository.findByPlayerAndCity(player, city)
                 .map(CityMarketIndex::getIndexPoints)
                 .orElse(CityMarketIndex.BASE_INDEX);
@@ -67,18 +71,33 @@ public class CityMarketIndexService {
 
     @Transactional(readOnly = true)
     public long marketValue(Player player, String city, Integer slot, long fallbackBasePrice) {
+        return marketValueForIndex(city, slot, fallbackBasePrice, indexPoints(player, city));
+    }
+
+    /** 이미 조회해 둔 도시별 지수 맵으로 DB 재조회 없이 현재 평가액을 계산한다. */
+    public long marketValue(OwnedBuilding building, java.util.Map<String, Integer> indexPointsByCity) {
+        int points = indexPointsByCity.getOrDefault(building.getCity(), CityMarketIndex.BASE_INDEX);
+        long base = marketValueForIndex(building.getCity(), building.getBuildingSlot(), building.getMarketPrice(), points);
+        return applyBuildingBonuses(base, building);
+    }
+
+    @Transactional(readOnly = true)
+    public long marketValue(Player player, OwnedBuilding building) {
+        long base = marketValue(player, building.getCity(), building.getBuildingSlot(), building.getMarketPrice());
+        return applyBuildingBonuses(base, building);
+    }
+
+    private long marketValueForIndex(String city, Integer slot, long fallbackBasePrice, int indexPoints) {
         // 슬롯이 있으면 카탈로그 기준가를 원본으로 사용한다. 저장된 과거 시장가를 계속 복리 반영하지 않기 위해서다.
         long basePrice = slot == null ? fallbackBasePrice : buildingCatalog.byCity(city).stream()
                 .filter(spec -> spec.slot() == slot)
                 .mapToLong(BuildingSpec::marketPrice)
                 .findFirst()
                 .orElse(fallbackBasePrice);
-        return Math.multiplyExact(basePrice, indexPoints(player, city)) / CityMarketIndex.BASE_INDEX;
+        return Math.multiplyExact(basePrice, indexPoints) / CityMarketIndex.BASE_INDEX;
     }
 
-    @Transactional(readOnly = true)
-    public long marketValue(Player player, OwnedBuilding building) {
-        long base = marketValue(player, building.getCity(), building.getBuildingSlot(), building.getMarketPrice());
+    private long applyBuildingBonuses(long base, OwnedBuilding building) {
         int totalBonus = building.remodelValueBonusPercent() + building.getReconstructionValueBonusPercent();
         if (totalBonus == 0) {
             return base;

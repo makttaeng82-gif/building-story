@@ -134,6 +134,7 @@ public class MainPageModelAssembler {
                 gameService.evaluateFoundationStoryOnSeoulEntry(player);
             }
         }
+        try (var ignoredReadScope = com.game.buildingstory.service.CompanyReadCache.openScope(playerId, null)) {
         var loans = gameService.loans(player);
         var allOwnedBuildings = gameService.allOwnedBuildings(player);
         var buildings = allOwnedBuildings.stream()
@@ -146,7 +147,9 @@ public class MainPageModelAssembler {
                         Loan::getPrincipal,
                         Long::sum
                 ));
-        var records = gameService.recentRecords(player);
+        var cityUnlocks = gameService.cityUnlocks(player);
+        var records = (cityView || !Boolean.TRUE.equals(cityUnlocks.get("세종")))
+                ? gameService.recentRecords(player) : List.<com.game.buildingstory.domain.MonthlyRecord>of();
         var ownedSecretaries = gameService.ownedSecretaries(player);
         var allOffers = gameService.allOffers(player);
         var offers = allOffers.stream().filter(offer -> player.getCurrentCity().equals(offer.getCity())).toList();
@@ -244,7 +247,6 @@ public class MainPageModelAssembler {
         boolean hqUnlocked = companyUnlocked && (model.getAttribute("playerCompany") != null
                 || companyPageModelAssembler.hasEstablishedCompany(player));
         model.addAttribute("headquartersUnlocked", hqUnlocked);
-        var cityUnlocks = gameService.cityUnlocks(player);
         var importantScheduleItems = importantSchedule.items(
                 player, stockUnlocked, companyUnlocked, allOwnedBuildings, loans, cityUnlocks);
         model.addAttribute("importantSchedule", importantScheduleItems);
@@ -388,6 +390,7 @@ public class MainPageModelAssembler {
                 ? secretaryChatService.welcomes(player, ownedSecretaries) : List.of());
         model.addAttribute("phoneCelebrations", companyUnlocked ? secretaryChatService.celebrations(
                 player, phoneCompanyCtx == null ? null : phoneCompanyCtx.company(), ownedSecretaries) : java.util.Map.of());
+        }
     }
 
     public record NewsTickerItem(

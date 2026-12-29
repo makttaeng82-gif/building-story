@@ -54,12 +54,14 @@ public interface StockTradeHistoryRepository extends JpaRepository<StockTradeHis
         long getNonDividendCount();
         Long getRealizedProfit();
         Long getDividendIncome();
+        Long getTotalFees();
     }
 
     @Query("""
             select coalesce(sum(case when history.tradeType <> '배당' then 1L else 0L end), 0L) as nonDividendCount,
                    coalesce(sum(history.realizedProfit), 0L) as realizedProfit,
-                   coalesce(sum(case when history.tradeType = '배당' then history.netAmount else 0L end), 0L) as dividendIncome
+                   coalesce(sum(case when history.tradeType = '배당' then history.netAmount else 0L end), 0L) as dividendIncome,
+                   coalesce(sum(history.fee), 0L) as totalFees
             from StockTradeHistory history where history.player = :player
             """)
     TitleTradeSummary titleTradeSummary(@Param("player") Player player);

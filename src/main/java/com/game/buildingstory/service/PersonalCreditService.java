@@ -79,9 +79,13 @@ public class PersonalCreditService {
             long netWorthTotal,
             long monthlyNetRentIncome
     ) {
+        var cityIndexes = buildings.isEmpty() ? java.util.Map.<String, Integer>of() : cityMarketIndexService.indexPointsByCity(player);
+        long[] buildingValues = new long[buildings.size()];
         long totalPropertyValue = 0L;
-        for (OwnedBuilding building : buildings) {
-            totalPropertyValue = Math.addExact(totalPropertyValue, cityMarketIndexService.marketValue(player, building));
+        for (int i = 0; i < buildings.size(); i++) {
+            long marketValue = cityMarketIndexService.marketValue(buildings.get(i), cityIndexes);
+            buildingValues[i] = marketValue;
+            totalPropertyValue = Math.addExact(totalPropertyValue, marketValue);
         }
         long totalDebt = 0L;
         long totalMonthlyInterest = 0L;
@@ -107,8 +111,7 @@ public class PersonalCreditService {
                 activeDelinquency, recentDelinquency, netWorthTotal, ltvPercent, player.getReputation());
 
         long collateralLimit = 0L;
-        for (OwnedBuilding building : buildings) {
-            long marketValue = cityMarketIndexService.marketValue(player, building);
+        for (long marketValue : buildingValues) {
             collateralLimit = Math.addExact(collateralLimit, marketValue * grade.getLtvPercent() / 100L);
         }
         long rentCreditLimitRaw = grade.getRentLimitMonths() <= 0

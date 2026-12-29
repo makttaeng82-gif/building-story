@@ -1,6 +1,7 @@
 import { detached, stockHost, setupStockButton, startStockWindow, stockLink } from "./stock-window.js?v=1";
 import { setupStockChart } from "./stock-chart.js?v=25";
 import { initStockInterviewStage } from "./stock-interview.js?v=5";
+import { initPhoneRecords } from "./phone-records.js?v=1";
 import { markStockNewsRead, syncStockNewsRead } from "./stock-news-read.js";
 import { setupStockEnhancements } from "./stock-enhancements.js?v=9";
 import { advanceNewsAge, refreshStockPrices } from "./stock-price-refresh.js?v=8";
@@ -5517,6 +5518,9 @@ if (document.body.classList.contains("view-company")) {
     let securitiesLoading = false;
     let chatUiReady = false;
     let activePhoneApp = "home";
+    const phoneRecords = initPhoneRecords(phoneShell, {
+        playerKey: document.body.dataset.shortcutPlayer || document.body.dataset.achievementPlayer || "default"
+    });
 
     const isDnd = () => {
         try { return window.localStorage.getItem(STORAGE_DND) === "1"; } catch { return false; }
@@ -5647,8 +5651,14 @@ if (document.body.classList.contains("view-company")) {
                 try { switchAlertTab(window.localStorage.getItem(STORAGE_TAB) || (companyOp ? "company" : "realestate"), false); } catch {}
             }
         }
+        if (target !== "showcase") {
+            phoneRecords.onLeaveShowcase();
+        }
         if (target === "securities") {
             loadPhoneSecurities(true);
+        }
+        if (target === "showcase") {
+            phoneRecords.onOpenShowcase(silent);
         }
         if (target === "chat" && chatUiReady) {
             showChatInbox();
@@ -5667,6 +5677,7 @@ if (document.body.classList.contains("view-company")) {
         }
     };
     const closePhone = () => {
+        phoneRecords.onClosePhone();
         if (chatUiReady) {
             clearReplyTimers();
             closeGiftDrawerFn();
@@ -5750,7 +5761,7 @@ if (document.body.classList.contains("view-company")) {
         });
     });
     document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || phoneShell.hidden) return;
+        if (event.key !== "Escape" || phoneShell.hidden || event.defaultPrevented) return;
         // 이벤트 창이 휴대폰 위에 떠 있을 때 누른 Esc로 뒤의 휴대폰이 닫히지 않게 한다.
         if (document.querySelector(".event-modal-backdrop:not([hidden])")) return;
         const openDrawer = phoneShell.querySelector("[data-phone-gift-drawer]:not([hidden])");
@@ -8983,6 +8994,7 @@ if (document.body.classList.contains("view-company")) {
                 dmChat: inChat && !dmPane.hidden ? dmChatCache[dmState.key] || null : null,
                 live: liveReplies ? captureGroupChat() : null,
                 quotes: activePhoneApp === "securities" && securitiesLoaded ? securitiesQuotes : [],
+                showcase: activePhoneApp === "showcase" ? phoneRecords.captureState() : null,
                 surface: captureSurface(phoneShell)
             };
         },
@@ -8992,6 +9004,9 @@ if (document.body.classList.contains("view-company")) {
                 securitiesLoaded = true;
                 fillStockSelect(phoneShell.querySelector("[data-phone-stock-select]"));
                 renderPhoneSecurities({ latest: false });
+            }
+            if (view.app === "showcase" && view.showcase) {
+                phoneRecords.primeRestore(view.showcase);
             }
             openPhone(view.app, "", true);
             // 닫혔다 열린 것처럼 보이지 않게 여는 움직임 없이 바로 보여 준다.

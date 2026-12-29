@@ -209,6 +209,7 @@ public class StockService {
             return false;
         }
         player.unlockStockContent();
+        PhoneRecords.first(player, PhoneRecords.First.STOCK);
         player.markStockUnlockNoticeShown();
         ensureMarketInitialized(player);
         gameEventRepository.save(new GameEvent(
@@ -836,6 +837,7 @@ public class StockService {
                 grossAmount, fee, payout, soldCostBasis, realizedProfit, execution.averageImpactBasisPoints(), reservedOrder
         ));
         bigInvestorInterviewService.recordSale(player, stock.key(), quantity, payout, price);
+        PhoneRecords.trade(player, realizedProfit, stock.name(), quantity, player.getElapsedDays());
         String message = stock.name() + " " + quantity + "주 매도";
         if (!reservedOrder) {
             String reservationNotice = reconcileSellReservationsAfterSale(player, stockKey, ownedStock.getQuantity());

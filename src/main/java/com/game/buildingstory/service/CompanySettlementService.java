@@ -280,6 +280,8 @@ public class CompanySettlementService {
                 marketEffect.usableCapacity(), marketEffect.decisionUsers());
         draftSettlement.recordChanges(marketEffect.changes());
         CompanyMonthlySettlement settlement = monthlyRepository.save(draftSettlement);
+        PhoneRecords.revenue(player, company.getCompanyName(), settlement);
+        PhoneRecords.share(player, company);
         companyRecordService.evaluateAfterSettlement(company, settlement, previousPaidUsers, previousMaxRevenue);
         company.recordFirstSettlement();
         var stageBefore = company.getGrowthStage();

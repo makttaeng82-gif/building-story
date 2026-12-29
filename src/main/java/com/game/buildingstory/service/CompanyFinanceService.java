@@ -125,6 +125,8 @@ public class CompanyFinanceService {
         long adjustedBusinessValue = multiplyBasisPoints(baseBusinessValue, adjustmentBasisPoints);
         long incomeValue = Math.max(0, adjustedBusinessValue + company.getCorporateCash() - debt);
         long enterpriseValue = Math.max(assetValue, incomeValue);
+        PhoneRecords.best(company.getPlayer(), PhoneRecords.Kind.VALUE, enterpriseValue,
+                company.getPlayer().getElapsedDays(), company.getCompanyName());
 
         return valuationRepository.save(new CompanyValuationSnapshot(
                 company,

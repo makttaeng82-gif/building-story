@@ -250,6 +250,7 @@ public class EventFlowService {
         }
         long severance = severanceAmount(player);
         player.leaveJob();
+        PhoneRecords.first(player, PhoneRecords.First.LEAVE);
         player.addCash(severance);
         refreshTitle(player);
         saveRecord(player, RecordType.SALARY_INCOME, "퇴직금", severance, 0, null, memo);

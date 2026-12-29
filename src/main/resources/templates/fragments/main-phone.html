@@ -16,6 +16,7 @@
         <symbol id="phone-i-bell" viewBox="0 0 60 60"><path d="M30 11.500a2.500 2.500 0 0 0-2.500 2.700C21.700 15.300 18 20 18 26v9l-4 5.500c-.6.9 0 2 1 2h30c1 0 1.600-1.100 1-2L42 35v-9c0-6-3.700-10.700-9.500-11.800a2.500 2.500 0 0 0-2.500-2.700zM25.500 44.500a4.600 4.600 0 0 0 9 0z" fill="#fff"></path></symbol>
         <symbol id="phone-i-mic" viewBox="0 0 60 60"><rect x="23.500" y="11" width="13" height="24" rx="6.500" fill="#fff"></rect><path d="M17.500 28.500a12.500 12.500 0 0 0 25 0M30 41v7M23 48h14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"></path></symbol>
         <symbol id="phone-i-calendar" viewBox="0 0 60 60"><path d="M0 0h60v18H0z" fill="#e0483f"></path><path d="M15 29h6v6h-6zM27 29h6v6h-6zM39 29h6v6h-6zM15 41h6v6h-6zM27 41h6v6h-6z" fill="#474d5a"></path></symbol>
+        <symbol id="phone-i-showcase" viewBox="0 0 60 60"><path d="M20 14h20v12c0 6.5-4.5 11.5-10 11.5S20 32.5 20 26V14z" fill="#fff"></path><path d="M20 18h-6c0 6 2.5 10 6 10.5M40 18h6c0 6-2.5 10-6 10.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"></path><path d="M30 37.5V44M22 46h16" stroke="#fff" stroke-width="3.5" stroke-linecap="round"></path></symbol>
     </svg>
 
     <!--/* 닫힌 상태 미니 푸시 프리뷰 (방해금지 OFF일 때 3.5초 스르륵 표시) */-->
@@ -48,7 +49,7 @@
            data-phone-skin="midnight"
            data-phone-wallpaper="default"
            data-phone-screen="home"
-           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-phone-employed=${player.employed},data-phone-diagnosis-summary=${gamePhone.diagnosisSummary},data-phone-diagnosis-target=${gamePhone.diagnosisTarget},data-phone-credit-summary=${gamePhone.creditSummaryText},data-phone-specialized-summary=${gamePhone.specializedSummaryText},data-phone-next-code=${gamePhone.nextActionCode},data-phone-next-detail=${gamePhone.nextActionDetail},data-phone-next-target=${gamePhone.nextActionTarget},data-phone-hq-summary=${gamePhone.hqSummaryText},data-phone-context-flags=${gamePhone.contextFlagsCsv},data-phone-auto-depts=${gamePhone.autonomousSummaryCsv}"
+           th:attr="data-phone-wallpapers=${gamePhone.wallpapersCsv},data-phone-members=${gamePhone.memberKeysCsv},data-phone-urgent=${gamePhone.urgentReportText},data-phone-asset=${gamePhone.assetSummaryText},data-phone-company-op=${gamePhone.companyOperational},data-phone-employed=${player.employed},data-phone-diagnosis-summary=${gamePhone.diagnosisSummary},data-phone-diagnosis-target=${gamePhone.diagnosisTarget},data-phone-credit-summary=${gamePhone.creditSummaryText},data-phone-specialized-summary=${gamePhone.specializedSummaryText},data-phone-next-code=${gamePhone.nextActionCode},data-phone-next-detail=${gamePhone.nextActionDetail},data-phone-next-target=${gamePhone.nextActionTarget},data-phone-hq-summary=${gamePhone.hqSummaryText},data-phone-context-flags=${gamePhone.contextFlagsCsv},data-phone-auto-depts=${gamePhone.autonomousSummaryCsv},data-phone-record-unread=${phoneRecordCount != null ? phoneRecordCount : (player != null and player.unreadRecordCount != null ? player.unreadRecordCount : 0)}"
            hidden
            aria-label="스마트폰">
         <div class="company-phone-bezel">
@@ -124,6 +125,11 @@
                         <button type="button" class="phone-app-tile" data-phone-open-app="settings">
                             <span class="phone-app-icon" data-app="settings"><svg viewBox="0 0 60 60" aria-hidden="true"><use href="#phone-i-settings"></use></svg></span>
                             <small>설정</small>
+                        </button>
+                        <button type="button" class="phone-app-tile" data-phone-open-app="showcase">
+                            <span class="phone-app-icon" data-app="showcase"><svg viewBox="0 0 60 60" aria-hidden="true"><use href="#phone-i-showcase"></use></svg></span>
+                            <i class="phone-record-dot" data-phone-record-dot th:hidden="${(phoneRecordCount != null ? phoneRecordCount : (player != null and player.unreadRecordCount != null ? player.unreadRecordCount : 0)) <= 0}" aria-hidden="true"></i>
+                            <small>쇼케이스</small>
                         </button>
                         <button type="button" class="phone-app-tile" data-phone-open-folder>
                             <span class="phone-app-icon is-folder" aria-hidden="true"><span class="phone-app-icon" data-app="securities"><svg viewBox="0 0 60 60" aria-hidden="true"><use href="#phone-i-chart"></use></svg></span><span class="phone-app-icon" data-app="realestate"><svg viewBox="0 0 60 60" aria-hidden="true"><use href="#phone-i-homes"></use></svg></span></span>
@@ -366,24 +372,40 @@
                     </div>
                 </section>
 
-                <!--/* ═══ 앱 4: 시점별 성과 쇼케이스 ═══ */-->
+                <!--/* ═══ 앱 4: 시점별 성과 쇼케이스 · 나의 기록 · 발자취 ═══ */-->
                 <section class="company-phone-app" data-phone-app="showcase" hidden>
-                    <div class="company-phone-app-intro">
-                        <strong th:text="${gamePhone.companyOperational ? '기업 성과 쇼케이스' : '건물주 · 투자 쇼케이스'}">성과 쇼케이스</strong>
-                        <small>주요 마일스톤 달성 현황과 비서의 축하 코멘트가 기록됩니다.</small>
+                    <div class="phone-showcase-tabs" role="tablist" aria-label="쇼케이스 탭">
+                        <button type="button" class="is-active" role="tab" aria-selected="true" data-showcase-tab="achievements">성과</button>
+                        <button type="button" role="tab" aria-selected="false" data-showcase-tab="records">
+                            나의 기록
+                            <i class="phone-record-dot is-inline" data-phone-record-dot th:hidden="${(phoneRecordCount != null ? phoneRecordCount : (player != null and player.unreadRecordCount != null ? player.unreadRecordCount : 0)) <= 0}" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" role="tab" aria-selected="false" data-showcase-tab="milestones">발자취</button>
                     </div>
-                    <div class="company-phone-showcase-list">
-                        <article class="company-phone-showcase"
-                                 th:each="sc : ${gamePhone.showcases}"
-                                 th:classappend="${sc.achieved} ? ' is-done' : ''">
-                            <div class="company-phone-card-top">
-                                <span class="company-phone-pill" th:text="${sc.badge}">MODEL</span>
-                                <strong th:text="${sc.title}">성과</strong>
-                                <em th:text="${sc.achieved ? '달성' : '진행 중'}">진행 중</em>
-                            </div>
-                            <div class="company-phone-showcase-metric" th:text="${sc.metric}">지표</div>
-                            <p th:text="${sc.chiefComment}">코멘트</p>
-                        </article>
+                    <div data-showcase-pane="achievements">
+                        <div class="company-phone-app-intro">
+                            <strong th:text="${gamePhone.companyOperational ? '기업 성과 쇼케이스' : '건물주 · 투자 쇼케이스'}">성과 쇼케이스</strong>
+                            <small>주요 마일스톤 달성 현황과 비서의 축하 코멘트가 기록됩니다.</small>
+                        </div>
+                        <div class="company-phone-showcase-list">
+                            <article class="company-phone-showcase"
+                                     th:each="sc : ${gamePhone.showcases}"
+                                     th:classappend="${sc.achieved} ? ' is-done' : ''">
+                                <div class="company-phone-card-top">
+                                    <span class="company-phone-pill" th:text="${sc.badge}">MODEL</span>
+                                    <strong th:text="${sc.title}">성과</strong>
+                                    <em th:text="${sc.achieved ? '달성' : '진행 중'}">진행 중</em>
+                                </div>
+                                <div class="company-phone-showcase-metric" th:text="${sc.metric}">지표</div>
+                                <p th:text="${sc.chiefComment}">코멘트</p>
+                            </article>
+                        </div>
+                    </div>
+                    <div data-showcase-pane="records" hidden>
+                        <div class="phone-records-mount" data-phone-records-mount></div>
+                    </div>
+                    <div data-showcase-pane="milestones" hidden>
+                        <div class="phone-milestones-mount" data-phone-milestones-mount></div>
                     </div>
                 </section>
 

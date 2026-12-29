@@ -142,6 +142,7 @@ public class BuildingTradeService {
             return BuildingDeal.Result.rejected("현금 부족");
         }
         OwnedBuilding purchasedBuilding = ownedBuildingRepository.save(new OwnedBuilding(player, offer));
+        PhoneRecords.first(player, PhoneRecords.First.PURCHASE);
         scheduleCompanyProposalIfFinalSeoulBuilding(player, purchasedBuilding);
         if (loanPurchase) {
             loanRepository.save(new Loan(player, purchasedBuilding, loanAmount, loanRateBps));
@@ -200,6 +201,9 @@ public class BuildingTradeService {
             loanRepository.save(Loan.forUncoveredSaleCosts(player, building.getName(), estimate.uncoveredCostsLoan()));
         }
         player.addCash(estimate.payout());
+        PhoneRecords.best(player, PhoneRecords.Kind.SALE,
+                estimate.price() - estimate.fee() - leasePenalty - building.getPurchasePrice(),
+                player.getElapsedDays(), building.getName());
         String memo = valuationStatus.label() + " · 매도비용 " + estimate.fee() + "원 · 대출상환 "
                 + (debt - estimate.remainingPrincipal()) + "원"
                 + (deposit > 0L ? " · 보증금반환 " + deposit + "원" : "")

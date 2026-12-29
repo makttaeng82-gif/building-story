@@ -574,6 +574,7 @@ public class AuctionService {
     }
 
     private OwnedBuilding completePurchase(Player player, AuctionEvent auction, int rate, long price, long purchaseFee, long totalPurchasePrice) {
+        PhoneRecords.auction(player, auction, price);
         BuildingSpec auctionSpec = catalogSpec(auction.getCity(), auction.getBuildingSlot()).orElse(null);
         String typeName = auctionSpec == null ? auction.getTypeName() : auctionSpec.typeName();
         String buildingName = auctionSpec == null ? auction.getName() : auctionSpec.name();

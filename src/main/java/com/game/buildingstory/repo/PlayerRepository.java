@@ -18,6 +18,8 @@ import java.util.Optional;
  * <p>로그인은 username으로 Player를 찾고, 게임 진행은 세션의 playerId로 Player를 찾는다.</p>
  */
 public interface PlayerRepository extends JpaRepository<Player, Long> {
+    boolean existsByIdAndRecordsSinceDayIsNull(Long id);
+
     // tick은 여러 브라우저 탭에서 동시에 들어올 수 있으므로 해당 플레이어 행을 트랜잭션 종료까지 잠근다.
     // 먼저 들어온 tick이 날짜를 저장한 뒤 다음 요청이 최신 elapsedDays를 읽게 만드는 것이 목적이다.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

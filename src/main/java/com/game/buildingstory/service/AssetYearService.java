@@ -69,6 +69,7 @@ public class AssetYearService {
             now.explain(before, causes(before, now, fresh, freshTrades), AssetMoments.pick(fresh));
         }
         months.save(now);
+        PhoneRecords.assets(player, now, before);
     }
 
     private AssetMonthRecord.Causes causes(AssetMonthRecord before, AssetMonthRecord now,

@@ -1033,6 +1033,7 @@ public class CompanyHeadquartersService {
         }
         company.applyDilemmaOutcome(bench, stab, sec, 0, eff, debt, brand, mkt);
         branch.markOpeningBonusApplied();
+        PhoneRecords.first(company.getPlayer(), PhoneRecords.First.BRANCH);
         String title = firstMover
                 ? "[선발 주자] " + company.getCompanyName() + ", 경쟁사보다 앞서 " + r.getCityName() + " 최초 개소!"
                 : company.getCompanyName() + ", " + r.getCityName() + "(" + r.getRegionLabel() + ") 사옥 완공·개소";

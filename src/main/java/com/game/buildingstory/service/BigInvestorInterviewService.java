@@ -172,8 +172,10 @@ public class BigInvestorInterviewService {
                 .ifPresent(interview -> {
                     if (interview.getStatus() == Status.ACTIVE) {
                         interview.recordObservedPrice(closePrice);
-                    } else if (interview.getFinishedDay() != null && interview.getFinishedDay() == player.getElapsedDays()) {
+                    } else if (interview.getFinishedPrice() == null && interview.getFinishedDay() != null
+                            && interview.getFinishedDay() == player.getElapsedDays()) {
                         interview.recordFinishedPrice(closePrice);
+                        savePhoneResult(player, interview);
                     }
                 });
     }
@@ -292,6 +294,7 @@ public class BigInvestorInterviewService {
                 .map(stock -> currentPrice(player, stock))
                 .orElse(interview.getPeakPrice());
         interview.answerFirst(answer, today, secondDay, player.getInterviewTrust(), ownedQty, avgPrice, currentPrice);
+        if (answer != FirstAnswer.DECLINED) PhoneRecords.first(player, PhoneRecords.First.INTERVIEW);
         return switch (answer) {
             case CONFIDENT -> ActionResult.success("인터뷰 답변 · “성공을 확신합니다”");
             case WATCH -> ActionResult.success("인터뷰 답변 · “지켜보겠습니다”");
@@ -641,6 +644,11 @@ public class BigInvestorInterviewService {
             list.add(new BigInvestorInterviewView.ChartMarker(sellDay, "판"));
         }
         return list;
+    }
+
+    void savePhoneResult(Player player, BigInvestorInterview iv) {
+        long price = iv.getFinishedPrice() == null ? 0L : iv.getFinishedPrice();
+        PhoneRecords.interview(player, iv, calculateInterviewProfit(iv, price), () -> buildArticle(iv, price));
     }
 
     private BigInvestorInterviewView.ArticleView buildArticle(BigInvestorInterview iv, long currentPrice) {

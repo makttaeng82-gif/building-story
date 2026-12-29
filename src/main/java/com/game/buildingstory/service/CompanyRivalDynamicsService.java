@@ -263,6 +263,7 @@ public class CompanyRivalDynamicsService {
         record.recordAward(year, standings.stream().map(entry -> new CompanyRivalRecord.AwardScore(entry.key(), entry.total())).toList(), winner.ours());
         if (winner.ours()) {
             company.adjustBrandScore(CompanyAward.WIN_BRAND);
+            PhoneRecords.first(company.getPlayer(), PhoneRecords.First.AWARD);
         }
         String title = winner.name() + ", " + year + "년 차 올해의 AI 기업 대상";
         record.announce(title, months);

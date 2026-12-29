@@ -1,6 +1,10 @@
 package com.game.buildingstory.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -9,6 +13,8 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 @Entity
 @Table(name = "players")
@@ -150,10 +156,42 @@ public class Player {
     // 큰손 인터뷰 믿음 계수(기본 1.0, 범위 0.5~1.2, 기존 세이브 호환 nullable)
     private Double interviewTrust;
 
+    @ElementCollection
+    @CollectionTable(name = "phone_records", joinColumns = @JoinColumn(name = "player_id"))
+    @MapKeyColumn(name = "record_key", length = 32)
+    private Map<String, PhoneRecord> phoneRecords = new HashMap<>();
+    private Integer unreadRecordCount;
+    private Integer recordsSinceDay;
+    private Long recordRevision;
+
+    public int getUnreadRecordCount() { return unreadRecordCount == null ? 0 : unreadRecordCount; }
+    public Integer getRecordsSinceDay() { return recordsSinceDay; }
+    public void finishRecordImport() { recordsSinceDay = getElapsedDays(); }
+    public PhoneRecord phoneRecord(String key) { return phoneRecords.get(key); }
+
+    public void putPhoneRecord(String key, PhoneRecord entry, boolean notify) {
+        PhoneRecord old = phoneRecords.get(key);
+        boolean alreadyUnread = old != null && old.unread();
+        boolean unread = alreadyUnread || (notify && recordsSinceDay != null);
+        if (unread && !alreadyUnread) unreadRecordCount = getUnreadRecordCount() + 1;
+        recordRevision = recordRevision == null ? 1L : recordRevision + 1;
+        entry.stamp(recordRevision, unread, old);
+        phoneRecords.put(key, entry);
+    }
+
+    public void readPhoneRecord(String key, String version) {
+        PhoneRecord entry = phoneRecords.get(key);
+        if (entry != null && entry.unread() && Long.toString(entry.revision()).equals(version)) {
+            entry.markRead();
+            unreadRecordCount = Math.max(0, getUnreadRecordCount() - 1);
+        }
+    }
+
     protected Player() {
     }
 
     public Player(String username, String passwordHash) {
+        recordsSinceDay = 1;
         this.username = username;
         this.passwordHash = passwordHash;
         this.monthlyJobTasksCompleted = 0;

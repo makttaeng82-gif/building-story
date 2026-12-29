@@ -124,6 +124,7 @@ public class PlayerCompanyService {
                 player.getElapsedDays()
         );
         playerCompanyRepository.save(company);
+        PhoneRecords.first(player, PhoneRecords.First.COMPANY);
         companyHeadquartersService.ensureInitialized(company);
         cashLedgerService.recordApplied(
                 company, "founding:capital", CompanyCashFlowType.FINANCING, "설립 출자금", investment);

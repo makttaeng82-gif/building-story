@@ -1346,6 +1346,7 @@ public class GameService {
         if (amount == 0L || !player.claimGovernmentCityGrant(city)) {
             return "";
         }
+        if ("서울".equals(city)) PhoneRecords.first(player, PhoneRecords.First.SEOUL);
         player.addCash(amount);
         monthlyRecordRepository.save(new MonthlyRecord(
                 player,

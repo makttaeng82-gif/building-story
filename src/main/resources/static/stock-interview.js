@@ -5,7 +5,7 @@
  * - 그림과 글은 현재 상태만 보여 주며 예측이나 권유를 하지 않는다.
  */
 
-const REDUCED_MOTION = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+const REDUCED_MOTION = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
 
 function createCrowdPeople() {
     const people = [];
@@ -176,6 +176,73 @@ function renderCompanyFacts(facts) {
         return `<span class="f ${tone}">${escapeHtml(f.label)} <b>${escapeHtml(f.value)}</b></span>`;
     }).join("")}</div>`;
 }
+
+export function renderCrowdOnCanvas(ctx, people, {
+    state,
+    t,
+    dt,
+    reducedMotion,
+    light,
+    W,
+    H,
+    currentPx,
+    effectiveZoneHeight
+}) {
+    if (!ctx || currentPx < 20) return 0;
+    const plotLeft = 16;
+    const plotRight = W - (W < 500 ? 98 : 118);
+    const axisBottom = H - 56;
+    const zH = currentPx;
+    const z0 = axisBottom - zH;
+    const crowdCount = state ? Math.max(0, Math.min(people.length, Number(state.crowdCount) || 0)) : 0;
+    const hot = crowdCount / people.length;
+    const down = state?.candleDirection === "down";
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotLeft, 24, Math.max(10, plotRight - plotLeft), Math.max(10, axisBottom - 24));
+    ctx.clip();
+
+    const bg = ctx.createLinearGradient(0, z0, 0, axisBottom);
+    if (light) {
+        bg.addColorStop(0, "rgba(248, 250, 252, 0)");
+        bg.addColorStop(0.35, "rgba(241, 245, 249, 0.86)");
+        bg.addColorStop(1, "rgba(226, 232, 240, 0.96)");
+    } else {
+        bg.addColorStop(0, "rgba(9, 14, 24, 0)");
+        bg.addColorStop(0.35, "rgba(9, 14, 24, 0.85)");
+        bg.addColorStop(1, "rgba(6, 10, 18, 0.98)");
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(plotLeft, z0, plotRight - plotLeft, axisBottom - z0);
+
+    let drawn = 0;
+    people.forEach((p) => {
+        const wantOn = state && p.rank < crowdCount ? 1 : 0;
+        p.on = reducedMotion
+            ? wantOn
+            : p.on + (wantOn - p.on) * (1 - Math.pow(0.02, dt * (wantOn ? 1.5 : 1) * (0.6 + p.rank / people.length)));
+        const wantArm = wantOn && p.phone && hot > 0.5 && !down && p.ri < 2 ? 1 : 0;
+        p.arm = reducedMotion ? wantArm : p.arm + (wantArm - p.arm) * (1 - Math.pow(0.03, dt));
+        if (p.on >= 0.01) drawn++;
+        drawPerson(ctx, p, t, hot, down, light, plotLeft, plotRight - plotLeft, z0, effectiveZoneHeight);
+    });
+
+    const fade = ctx.createLinearGradient(0, axisBottom - 44, 0, axisBottom);
+    if (light) {
+        fade.addColorStop(0, "rgba(226, 232, 240, 0)");
+        fade.addColorStop(1, "rgba(226, 232, 240, 0.92)");
+    } else {
+        fade.addColorStop(0, "rgba(6, 10, 18, 0)");
+        fade.addColorStop(1, "rgba(6, 10, 18, 0.92)");
+    }
+    ctx.fillStyle = fade;
+    ctx.fillRect(plotLeft, axisBottom - 44, plotRight - plotLeft, 44);
+    ctx.restore();
+    return drawn;
+}
+
+export { createCrowdPeople };
 
 export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
     const isChartOnlyWindow = document.body.classList.contains("stock-chart-window");
@@ -571,6 +638,7 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         const targetH = targetZoneHeight(shell);
         if (targetH > 0) lastZoneHeight = targetH;
         const wantZone = state && targetH > 0 ? 1 : 0;
+        const prevZone = zone;
         zone = REDUCED_MOTION() ? wantZone : zone + (wantZone - zone) * (1 - Math.pow(0.015, dt));
         if (Math.abs(zone - wantZone) < 0.002) zone = wantZone;
 
@@ -604,56 +672,19 @@ export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, W, H);
 
-        if (zone < 0.02 || currentPx < 20) return;
-        const light = document.documentElement.dataset.stockTheme === "light";
-        const plotLeft = 16;
-        const plotRight = W - (W < 500 ? 98 : 118);
-        const axisBottom = H - 56;
-        const zH = currentPx;
-        const z0 = axisBottom - zH;
-        const crowdCount = state ? Math.max(0, Math.min(people.length, Number(state.crowdCount) || 0)) : 0;
-        const hot = crowdCount / people.length;
-        const down = state?.candleDirection === "down";
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(plotLeft, 24, Math.max(10, plotRight - plotLeft), Math.max(10, axisBottom - 24));
-        ctx.clip();
-
-        const bg = ctx.createLinearGradient(0, z0, 0, axisBottom);
-        if (light) {
-            bg.addColorStop(0, "rgba(248, 250, 252, 0)");
-            bg.addColorStop(0.35, "rgba(241, 245, 249, 0.86)");
-            bg.addColorStop(1, "rgba(226, 232, 240, 0.96)");
-        } else {
-            bg.addColorStop(0, "rgba(9, 14, 24, 0)");
-            bg.addColorStop(0.35, "rgba(9, 14, 24, 0.85)");
-            bg.addColorStop(1, "rgba(6, 10, 18, 0.98)");
+        if (zone >= 0.02 && currentPx >= 20) {
+            renderCrowdOnCanvas(ctx, people, {
+                state,
+                t,
+                dt,
+                reducedMotion: REDUCED_MOTION(),
+                light: document.documentElement.dataset.stockTheme === "light",
+                W,
+                H,
+                currentPx,
+                effectiveZoneHeight
+            });
         }
-        ctx.fillStyle = bg;
-        ctx.fillRect(plotLeft, z0, plotRight - plotLeft, axisBottom - z0);
-
-        people.forEach((p) => {
-            const wantOn = state && p.rank < crowdCount ? 1 : 0;
-            p.on = REDUCED_MOTION()
-                ? wantOn
-                : p.on + (wantOn - p.on) * (1 - Math.pow(0.02, dt * (wantOn ? 1.5 : 1) * (0.6 + p.rank / people.length)));
-            const wantArm = wantOn && p.phone && hot > 0.5 && !down && p.ri < 2 ? 1 : 0;
-            p.arm = REDUCED_MOTION() ? wantArm : p.arm + (wantArm - p.arm) * (1 - Math.pow(0.03, dt));
-            drawPerson(ctx, p, t, hot, down, light, plotLeft, plotRight - plotLeft, z0, zoneHeight);
-        });
-
-        const fade = ctx.createLinearGradient(0, axisBottom - 44, 0, axisBottom);
-        if (light) {
-            fade.addColorStop(0, "rgba(226, 232, 240, 0)");
-            fade.addColorStop(1, "rgba(226, 232, 240, 0.92)");
-        } else {
-            fade.addColorStop(0, "rgba(6, 10, 18, 0)");
-            fade.addColorStop(1, "rgba(6, 10, 18, 0.92)");
-        }
-        ctx.fillStyle = fade;
-        ctx.fillRect(plotLeft, axisBottom - 44, plotRight - plotLeft, 44);
-        ctx.restore();
 
         if (!state && zone === 0 && prevZone > 0) {
             stage.hidden = true;

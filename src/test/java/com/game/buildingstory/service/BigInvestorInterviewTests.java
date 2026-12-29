@@ -226,11 +226,35 @@ class BigInvestorInterviewTests {
         assertThat(oneShot.finalBasisPoints()).isEqualTo(-800);
         assertThat(secondPart.finalBasisPoints()).isEqualTo(-800);
 
-        // 4. 확장 매도 뒤 같은 종목을 되살 때 매수 체결가는 기존 -800bp 적분을 그대로 유지한다
-        StockLiquidityPolicy.PriceImpact buyBackAfterExpandedSell =
-                liquidityPolicy.priceImpact(baseCap, expandedSellCap, -200_000L, 50_000L);
-        assertThat(buyBackAfterExpandedSell.averageBasisPoints()).isEqualTo(-800);
-        assertThat(buyBackAfterExpandedSell.finalBasisPoints()).isEqualTo(-800);
+        // 4. 초과 매도 뒤 같은 수량 되사기는 수수료 전 합계가 0을 넘지 않는다(한도 2배·3배, 분할, 반올림, 반복)
+        long refPrice = 20_000L;
+        for (long mult : new long[]{2L, 3L}) {
+            long sellCap = baseCap * mult;
+            long totalQty = sellCap - 13L; // 반올림 경계 포함
+            long netBeforeFees = 0L;
+            long netPos = 0L;
+            for (int round = 0; round < 3; round++) {
+                // 3회 분할 매도
+                long[] sellParts = {baseCap / 2 + 7, baseCap, totalQty - (baseCap / 2 + 7) - baseCap};
+                for (long part : sellParts) {
+                    StockLiquidityPolicy.PriceImpact imp = liquidityPolicy.priceImpact(baseCap, sellCap, netPos, -part);
+                    long execPrice = Math.max(1L, Math.round(refPrice * (10_000L + imp.averageBasisPoints()) / 10_000.0));
+                    netBeforeFees += execPrice * part;
+                    netPos -= part;
+                }
+                // 2회 분할 되사기
+                long[] buyParts = {totalQty / 3 + 11, totalQty - (totalQty / 3 + 11)};
+                for (long part : buyParts) {
+                    StockLiquidityPolicy.PriceImpact imp = liquidityPolicy.priceImpact(baseCap, sellCap, netPos, part);
+                    long execPrice = Math.max(1L, Math.round(refPrice * (10_000L + imp.averageBasisPoints()) / 10_000.0));
+                    netBeforeFees -= execPrice * part;
+                    netPos += part;
+                }
+                assertThat(netPos).isZero();
+            }
+            assertThat(netBeforeFees).as("round-trip at %dx sell limit must not profit before fees", mult)
+                    .isLessThanOrEqualTo(0L);
+        }
     }
 
     @Test

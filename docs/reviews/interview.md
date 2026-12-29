@@ -45,4 +45,8 @@
   5. 신문지 가로 여백 확대(56px / 모바일 30px) 및 제호(`데일리브루 특집`) 색 `#57452e !important` 고정.
   6. 비서 없음(`기자의 연락`) 직접 기자 말투(`"왜 사셨나요? 한마디 부탁드립니다."` / `"지금도 같은 생각이신가요?"`) 적용.
   7. 390px `말`/`판`/E/N 배지 충돌 검사 및 가로 시프트 보정.
-- 2차 독립 재검수(`74a7a514..HEAD`): 딥식이에게 요청 예정.
+- 2차 독립 재검수(`74a7a514..efea0c96`): 딥식이 완료 (P0/P1 없음, P2 1건·P3 4건 → 후속 커밋에 반영)
+  - P2-1(떼어 낸 차트 창·본 창 즉시 동기화): `stock-interview.js`에서 답변/닫기 시 `document.body.dataset.interviewRevision` 증가 + `onStateChange`로 `stockHost()?.changed(window)` 호출, `stock-chart-window.js`가 `interviewRevision` 변경을 감지해 `knownMarketDay`/`knownRevision`을 생략하고 즉시 재요청하도록 수정.
+  - P3-2(액션 응답 경쟁 조건/다른 종목 덮어쓰기 방지): `stock-interview.js`에 `stateVersion`·`stockKey` 일치 가드 추가.
+  - P3-3(`finishedPrice == null` 기존 세이브 폴백)·P3-5(기사 문구 회귀 테스트 보강): `BigInvestorInterviewTests`에 레거시 `finishedPrice=null` 폴백, `STILL_CONFIDENT` 기사 `saidText`, `발표 직전 2번` 단언 추가.
+  - P3-4(0일차 마커 경계): `stock-chart.js`의 `!targetDay` 조건을 `!Number.isFinite(targetDay) || targetDay < 0`으로 보정.

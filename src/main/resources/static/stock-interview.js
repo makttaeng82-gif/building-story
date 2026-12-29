@@ -164,10 +164,11 @@ function escapeHtml(text) {
         .replaceAll('"', "&quot;");
 }
 
-export function initStockInterviewStage({ onNotice } = {}) {
+export function initStockInterviewStage({ onNotice, onStateChange } = {}) {
     const isChartOnlyWindow = document.body.classList.contains("stock-chart-window");
     const people = createCrowdPeople();
     let state = parseInterviewState(document);
+    let stateVersion = 0;
     let visible = true;
     let zone = state ? 1 : 0;
     let lastTime = 0;
@@ -262,11 +263,28 @@ export function initStockInterviewStage({ onNotice } = {}) {
         });
     }
 
-    function applyActionResponse(data) {
+    function applyActionResponse(data, reqVersion, reqStockKey) {
         if (!data || typeof data !== "object") return;
-        if (data.listTags) syncListTags(data.listTags);
-        const nextView = Object.prototype.hasOwnProperty.call(data, "view") ? (data.view ?? null) : state;
-        window.dispatchEvent(new CustomEvent("stock:interview-updated", { detail: nextView }));
+        const currentStockKey = document.querySelector("[data-stock-detail]")?.dataset.stockDetail || "";
+        const stale = (reqVersion !== undefined && reqVersion !== stateVersion)
+            || (reqStockKey && currentStockKey && reqStockKey !== currentStockKey);
+        if (!stale) {
+            if (data.listTags) syncListTags(data.listTags);
+            const hasView = Object.prototype.hasOwnProperty.call(data, "view");
+            const viewMatchesStock = !hasView
+                || (data.view == null
+                    ? (Boolean(data.ok) || !state || !reqStockKey || state.stockKey === reqStockKey)
+                    : (!currentStockKey || !data.view.stockKey || data.view.stockKey === currentStockKey));
+            if (hasView && viewMatchesStock) {
+                const nextView = data.view ?? null;
+                window.dispatchEvent(new CustomEvent("stock:interview-updated", { detail: nextView }));
+                document.body.dataset.interviewRevision = String(Number(document.body.dataset.interviewRevision || 0) + 1);
+                onStateChange?.(nextView);
+            } else if (data.listTags) {
+                document.body.dataset.interviewRevision = String(Number(document.body.dataset.interviewRevision || 0) + 1);
+                onStateChange?.(state);
+            }
+        }
         if (data.message) onNotice?.(data.message, Boolean(data.ok));
     }
 
@@ -313,10 +331,12 @@ export function initStockInterviewStage({ onNotice } = {}) {
 
         ask.querySelectorAll("button[data-iv-answer]").forEach((btn) => {
             btn.addEventListener("click", async () => {
+                const reqVersion = stateVersion;
+                const reqStockKey = state?.stockKey || document.querySelector("[data-stock-detail]")?.dataset.stockDetail || "";
                 ask.querySelectorAll("button").forEach((b) => { b.disabled = true; });
                 try {
                     const data = await postInterviewAction(btn.dataset.ivEndpoint, { answer: btn.dataset.ivAnswer });
-                    applyActionResponse(data);
+                    applyActionResponse(data, reqVersion, reqStockKey);
                 } catch {
                     ask.querySelectorAll("button").forEach((b) => { b.disabled = false; });
                     onNotice?.("요청을 처리하지 못했습니다. 다시 시도해 주세요.", false);
@@ -358,10 +378,12 @@ export function initStockInterviewStage({ onNotice } = {}) {
         paper.hidden = false;
         paper.querySelector("[data-iv-dismiss]")?.addEventListener("click", async (ev) => {
             const btn = ev.currentTarget;
+            const reqVersion = stateVersion;
+            const reqStockKey = state?.stockKey || document.querySelector("[data-stock-detail]")?.dataset.stockDetail || "";
             btn.disabled = true;
             try {
                 const data = await postInterviewAction(`/stocks/interview/${state.id}/dismiss`);
-                applyActionResponse(data);
+                applyActionResponse(data, reqVersion, reqStockKey);
             } catch {
                 btn.disabled = false;
                 onNotice?.("기사를 닫지 못했습니다. 다시 시도해 주세요.", false);
@@ -543,6 +565,7 @@ export function initStockInterviewStage({ onNotice } = {}) {
     }
 
     window.addEventListener("stock:interview-updated", (event) => {
+        stateVersion += 1;
         state = event.detail === undefined ? parseInterviewState(document) : event.detail;
         observeVisibility();
         applyState();

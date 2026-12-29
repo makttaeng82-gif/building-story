@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -771,6 +772,13 @@ class BigInvestorInterviewTests {
                 .filter(item -> item.key().startsWith("interview-article|"))
                 .findFirst().orElseThrow().message();
         assertThat(phoneMsgLater).isEqualTo(phoneMsgAtFinish);
+
+        // 기존 세이브처럼 finishedPrice가 null이어도 발표일 종가 캔들로 폴백되어 이후 주가 변동에 흔들리지 않음
+        ReflectionTestUtils.setField(iv, "finishedPrice", null);
+        interviewRepository.saveAndFlush(iv);
+        BigInvestorInterviewView legacyFallback = interviewService.viewForStock(player, "dailybrew");
+        assertThat(legacyFallback.article().profitText()).isEqualTo(frozenProfit);
+        assertThat(legacyFallback.article().headline()).isEqualTo(frozenHeadline);
     }
 
     @Test
@@ -794,8 +802,13 @@ class BigInvestorInterviewTests {
         // 두 번째 답 [그렇습니다] -> 기사/소식 줄에는 "“여전히 확신합니다”"
         interviewService.answerSecond(noSec.getId(), iv.getId(), SecondAnswer.STILL_CONFIDENT);
         assertThat(interviewService.viewForStock(noSec, "dailybrew").newsText()).contains("“여전히 확신합니다”");
+        iv.finish(startDay + 50, 0.12, true);
+        iv.recordFinishedPrice(25_000L);
+        BigInvestorInterviewView stillConfidentFinished = interviewService.viewForStock(noSec, "dailybrew");
+        assertThat(stillConfidentFinished.article().saidText()).contains("“여전히 확신합니다”");
+        assertThat(stillConfidentFinished.article().headline()).isEqualTo("확신이 맞았다");
 
-        // 성공했지만 손익이 마이너스 + 발표 당일 매도(발표 직전) + "기대가 앞섰네요" 성공 시 믿음 문구 확인
+        // 성공했지만 손익이 마이너스 + 발표 당일 2회 매도(발표 직전 2번) + "기대가 앞섰네요" 성공 시 믿음 문구 확인
         Player p2 = preparedStockPlayer("iv-copy-2", "dailybrew", 0.015);
         int d2 = p2.getElapsedDays();
         CompanyDecision dec2 = decisionRepository.save(new CompanyDecision(
@@ -804,7 +817,8 @@ class BigInvestorInterviewTests {
         interviewService.answerFirst(p2.getId(), iv2.getId(), FirstAnswer.CONFIDENT, d2);
         iv2.openSecondQuestion(d2 + 20);
         interviewService.answerSecond(p2.getId(), iv2.getId(), SecondAnswer.GOT_AHEAD);
-        // 발표 당일(dueDay) 소량 매도 -> "발표 직전"
+        // 발표 당일(dueDay) 소량 매도 2회 -> "발표 직전 2번"
+        iv2.recordSale(d2 + 50, 100L, 1_000_000L, 10_000L);
         iv2.recordSale(d2 + 50, 100L, 1_000_000L, 10_000L);
         // 시작 평균가(20,000원)보다 낮은 종가(12,000원)로 성공 종료 -> 손익 마이너스
         iv2.finish(d2 + 50, 0.05, true);
@@ -812,7 +826,7 @@ class BigInvestorInterviewTests {
         BigInvestorInterviewView finished = interviewService.viewForStock(p2, "dailybrew");
         assertThat(finished.article().headline()).isEqualTo("신사업은 성공했지만");
         assertThat(finished.article().subhead()).isEqualTo("내 주식은 아직 손해다");
-        assertThat(finished.article().sellTimingText()).isEqualTo("발표 직전");
+        assertThat(finished.article().sellTimingText()).isEqualTo("발표 직전 2번");
         assertThat(finished.article().trustNote()).isEqualTo("신사업이 성공해 다음에도 사람이 모입니다.");
     }
 

@@ -1057,6 +1057,9 @@ if (document.body.classList.contains("view-stocks")) {
     initStockInterviewStage({
         onNotice: (message, ok) => {
             if (message) gameToasts.push(message, { type: ok ? "stock-orders" : "warnings" });
+        },
+        onStateChange: () => {
+            if (detached) stockHost()?.changed(window);
         }
     });
 }

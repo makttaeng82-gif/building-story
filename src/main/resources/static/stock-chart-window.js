@@ -14,6 +14,7 @@ function setupChartWindow() {
     const host = window.opener?.top;
     let observedBody;
     let observedDay;
+    let observedInterviewRevision = "";
     let loading = false;
     let detail = document.querySelector("[data-stock-detail]");
 
@@ -27,14 +28,15 @@ function setupChartWindow() {
         window.close();
     });
 
-    async function refresh(day, body, stockKey) {
+    async function refresh(day, body, stockKey, interviewRevision) {
         loading = true;
         const url = new URL(window.location.href);
         const switching = detail.dataset.stockDetail !== stockKey;
+        const interviewChanged = interviewRevision !== observedInterviewRevision;
         url.searchParams.set("stockKey", stockKey);
         url.searchParams.delete("knownMarketDay");
         url.searchParams.delete("knownRevision");
-        if (!switching) {
+        if (!switching && !interviewChanged) {
             url.searchParams.set("knownMarketDay", detail.dataset.marketDay);
             url.searchParams.set("knownRevision", detail.dataset.chartRevision || "");
         }
@@ -77,6 +79,7 @@ function setupChartWindow() {
             }
             observedDay = day;
             observedBody = body;
+            observedInterviewRevision = interviewRevision;
         } catch {
             status.textContent = "차트 갱신 대기 중";
         } finally {
@@ -106,11 +109,13 @@ function setupChartWindow() {
         const paused = body.classList.contains("game-paused");
         status.textContent = paused ? "본 창 일시정지" : "본 창과 연동 중";
         const day = body.dataset.elapsedDays;
+        const interviewRevision = body.dataset.interviewRevision || "";
         const selectedStock = body.querySelector("[data-selected-stock-key]")?.dataset.selectedStockKey
                 || detail.dataset.stockDetail;
         if (!loading && !newsDialog.open && day !== undefined
-                && (day !== observedDay || body !== observedBody || selectedStock !== detail.dataset.stockDetail)) {
-            await refresh(day, body, selectedStock);
+                && (day !== observedDay || body !== observedBody || selectedStock !== detail.dataset.stockDetail
+                    || interviewRevision !== observedInterviewRevision)) {
+            await refresh(day, body, selectedStock, interviewRevision);
         }
     }
 

@@ -667,7 +667,7 @@ export function setupStockChart({ onNewsOpen = () => {}, detached = false } = {}
         markers.forEach((item) => {
             const targetDay = Number(item.elapsedDays);
             const label = String(item.label || "");
-            if (!targetDay || !label) return;
+            if (!Number.isFinite(targetDay) || targetDay < 0 || !label) return;
             const point = visiblePoints.find((pt) => pt.elapsedDays >= targetDay)
                 || (visiblePoints.at(-1).elapsedDays + 5 >= targetDay ? visiblePoints.at(-1) : null);
             if (!point) return;

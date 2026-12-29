@@ -7,10 +7,13 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Column;
+import jakarta.persistence.Table;
 
 @Entity
+@Table(indexes = @Index(name = "idx_monthly_record_player_day", columnList = "player_id, elapsed_days DESC, id DESC"))
 public class MonthlyRecord {
     /*
      * 월세, 구매, 판매, 이벤트 같은 게임 로그를 저장한다.

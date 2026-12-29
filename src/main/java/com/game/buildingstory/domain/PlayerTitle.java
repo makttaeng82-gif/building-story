@@ -6,7 +6,9 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
 
@@ -17,6 +19,7 @@ import java.time.LocalDateTime;
  * 이미 달성한 것으로, 타임라인에서 '기존 기록'으로 표시한다.</p>
  */
 @Entity
+@Table(indexes = @Index(name = "idx_player_title_player_title", columnList = "player_id, title"))
 public class PlayerTitle {
     public static final String KIND_REPUTATION = "REPUTATION";
     public static final String KIND_ACHIEVEMENT = "ACHIEVEMENT";

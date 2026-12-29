@@ -16,6 +16,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -28,7 +29,10 @@ import org.hibernate.type.SqlTypes;
  * 새로고침하거나 나중에 과거 기사를 열어도 내용이 바뀌지 않는다.
  */
 @Entity
-@Table(name = "stock_news_article")
+@Table(name = "stock_news_article", indexes = {
+        @Index(name = "idx_stock_news_player_pub", columnList = "player_id, published_elapsed_days DESC, id DESC"),
+        @Index(name = "idx_stock_news_player_resolved", columnList = "player_id, resolved, resolution_elapsed_days")
+})
 public class StockNewsArticle {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -81,20 +81,41 @@ public class TitleService {
         }
     }
 
+    /** 평범한 하루 틱처럼 전체 칭호 동기화가 불필요할 때 현재 칭호만 가볍게 읽는다. */
+    public String currentTitleQuick(Player player) {
+        String selected = player.getSelectedTitle();
+        if (selected != null && titleRepository.existsByPlayerAndTitle(player, selected)) {
+            return selected;
+        }
+        return player.getTitle();
+    }
+
     @Transactional
     public TitleView sync(Player player) {
+        return sync(
+                player,
+                ownedBuildingRepository.countByPlayer(player),
+                ownedBuildingRepository.countDistinctCityByPlayer(player),
+                ownedSecretaryRepository.countByPlayer(player)
+        );
+    }
+
+    /** 이미 조회해 둔 보유 건물·비서 수를 재사용해 중복 count 쿼리를 줄인다. */
+    @Transactional
+    public TitleView sync(Player player, long buildingCount, long distinctCityCount, long secretaryCount) {
         boolean resigned = !player.isEmployed();
         List<ReputationTier> earnedTiers = reputationCatalog.all().stream()
                 .filter(tier -> player.getReputation() >= tier.requiredReputation())
                 .filter(tier -> !tier.requiresResignation() || resigned)
                 .toList();
-        List<AchievementTitle> achievements = achievementTitles(player);
+        List<AchievementTitle> achievements = achievementTitles(player, buildingCount, distinctCityCount, secretaryCount);
         List<PlayerTitle> existing = titleRepository.findByPlayerOrderByAchievedDayDescIdDesc(player);
         java.util.Set<String> existingTitles = existing.stream()
                 .map(PlayerTitle::getTitle)
                 .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
         boolean legacy = existing.isEmpty() && player.getElapsedDays() > 1;
         List<String> newlyEarned = new ArrayList<>();
+        int beforeSize = existingTitles.size();
         for (ReputationTier tier : earnedTiers) {
             record(player, tier.title(), PlayerTitle.KIND_REPUTATION, legacy, existingTitles, newlyEarned);
         }
@@ -103,6 +124,7 @@ public class TitleService {
                 record(player, achievement.title(), PlayerTitle.KIND_ACHIEVEMENT, legacy, existingTitles, newlyEarned);
             }
         }
+        boolean inserted = existingTitles.size() > beforeSize;
 
         List<TitleOption> reputationOptions = reputationCatalog.all().stream()
                 .map(tier -> new TitleOption(
@@ -120,7 +142,10 @@ public class TitleService {
                         achievement.earned() ? "달성" : achievement.progressText(),
                         achievement.earned()))
                 .toList();
-        List<TitleAcquired> timeline = titleRepository.findByPlayerOrderByAchievedDayDescIdDesc(player).stream()
+        List<PlayerTitle> latestTitles = inserted
+                ? titleRepository.findByPlayerOrderByAchievedDayDescIdDesc(player)
+                : existing;
+        List<TitleAcquired> timeline = latestTitles.stream()
                 .map(title -> new TitleAcquired(
                         title.getTitle(),
                         title.getKind(),
@@ -172,17 +197,13 @@ public class TitleService {
         return "칭호 변경 · " + title;
     }
 
-    private List<AchievementTitle> achievementTitles(Player player) {
+    private List<AchievementTitle> achievementTitles(Player player, long buildings, long cities, long secretaries) {
         long auctionWins = auctionEventRepository.countByPlayerAndSuccessfulTrue(player);
         long auctionEntries = auctionEventRepository.countByPlayer(player);
-        long trades = tradeHistoryRepository.countByPlayerAndTradeTypeNot(player, "배당");
-        long realized = tradeHistoryRepository.sumRealizedProfitByPlayer(player);
-        long dividend = tradeHistoryRepository.sumDividendIncomeByPlayer(player);
-        long buildings = ownedBuildingRepository.countByPlayer(player);
-        long secretaries = ownedSecretaryRepository.countByPlayer(player);
-        long cities = buildingCatalog.cities().stream()
-                .filter(city -> ownedBuildingRepository.countByPlayerAndCity(player, city) > 0)
-                .count();
+        var tradeSummary = tradeHistoryRepository.titleTradeSummary(player);
+        long trades = tradeSummary == null ? 0L : tradeSummary.getNonDividendCount();
+        long realized = tradeSummary == null || tradeSummary.getRealizedProfit() == null ? 0L : tradeSummary.getRealizedProfit();
+        long dividend = tradeSummary == null || tradeSummary.getDividendIncome() == null ? 0L : tradeSummary.getDividendIncome();
         long donations = player.getCumulativeDonation();
         boolean resigned = !player.isEmployed();
         return List.of(

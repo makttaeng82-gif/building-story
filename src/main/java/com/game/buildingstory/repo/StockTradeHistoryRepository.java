@@ -50,6 +50,20 @@ public interface StockTradeHistoryRepository extends JpaRepository<StockTradeHis
     @Query("select coalesce(sum(history.netAmount), 0) from StockTradeHistory history where history.player = :player and history.tradeType = '배당'")
     Long sumDividendIncomeByPlayer(@Param("player") Player player);
 
+    interface TitleTradeSummary {
+        long getNonDividendCount();
+        Long getRealizedProfit();
+        Long getDividendIncome();
+    }
+
+    @Query("""
+            select coalesce(sum(case when history.tradeType <> '배당' then 1L else 0L end), 0L) as nonDividendCount,
+                   coalesce(sum(history.realizedProfit), 0L) as realizedProfit,
+                   coalesce(sum(case when history.tradeType = '배당' then history.netAmount else 0L end), 0L) as dividendIncome
+            from StockTradeHistory history where history.player = :player
+            """)
+    TitleTradeSummary titleTradeSummary(@Param("player") Player player);
+
     interface StockCumulativeStat {
         String getStockKey();
         Long getRealizedProfit();

@@ -4867,8 +4867,9 @@ function syncTickPauseState() {
 }
 
 let lastProgressTextUpdateAt = 0;
+let lastProgressTextValue = "";
 function updateDayProgressFrame() {
-    // requestAnimationFrame으로 막대는 매 프레임, 퍼센트 문구는 100ms마다 갱신한다.
+    // requestAnimationFrame으로 막대는 매 프레임(GPU transform), 퍼센트 문구는 100ms마다 갱신한다.
     if (navigating) {
         return;
     }
@@ -4877,7 +4878,10 @@ function updateDayProgressFrame() {
     }
     if (syncTickPauseState()) {
         if (Date.now() - lastProgressTextUpdateAt >= 100) {
-            dayProgressText.textContent = "일시정지";
+            if (lastProgressTextValue !== "일시정지") {
+                dayProgressText.textContent = "일시정지";
+                lastProgressTextValue = "일시정지";
+            }
             lastProgressTextUpdateAt = Date.now();
         }
         return;
@@ -4886,10 +4890,14 @@ function updateDayProgressFrame() {
     const elapsed = currentTickProgressMs();
     const duration = tickDurationMs();
     const percent = Math.min(100, (elapsed / duration) * 100);
-    dayProgress.style.width = `${percent}%`;
+    dayProgress.style.transform = `scaleX(${(percent / 100).toFixed(4)})`;
     if (now - lastProgressTextUpdateAt >= 100) {
         const rounded = Math.floor(percent);
-        dayProgressText.textContent = `다음 날 ${rounded}%${gameSpeedMultiplier === 2 ? " (2x)" : ""}`;
+        const nextText = `다음 날 ${rounded}%${gameSpeedMultiplier === 2 ? " (2x)" : ""}`;
+        if (lastProgressTextValue !== nextText) {
+            dayProgressText.textContent = nextText;
+            lastProgressTextValue = nextText;
+        }
         lastProgressTextUpdateAt = now;
     }
     if (now - lastTickProgressSaveAt >= 500) {

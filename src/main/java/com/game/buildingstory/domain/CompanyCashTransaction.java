@@ -8,14 +8,16 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 /** 실제 법인 현금의 증감을 보존하여 분기 현금흐름 보고의 근거로 사용한다. */
 @Entity
-@Table(name = "company_cash_transaction", uniqueConstraints =
-        @UniqueConstraint(name = "uk_company_cash_event", columnNames = {"company_id", "event_key"}))
+@Table(name = "company_cash_transaction",
+        uniqueConstraints = @UniqueConstraint(name = "uk_company_cash_event", columnNames = {"company_id", "event_key"}),
+        indexes = @Index(name = "idx_company_cash_period", columnList = "company_id, period_index, id"))
 public class CompanyCashTransaction {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

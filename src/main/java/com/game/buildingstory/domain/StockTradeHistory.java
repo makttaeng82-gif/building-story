@@ -6,9 +6,15 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 @Entity
+@Table(indexes = {
+        @Index(name = "idx_stock_trade_player_day", columnList = "player_id, elapsed_days DESC, id DESC"),
+        @Index(name = "idx_stock_trade_player_type", columnList = "player_id, trade_type")
+})
 public class StockTradeHistory {
     /*
      * 주식 매수/매도 체결 기록이다.

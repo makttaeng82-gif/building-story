@@ -6,7 +6,9 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
 
@@ -17,6 +19,7 @@ import java.time.LocalDateTime;
  * 중요 뉴스(StockNewsArticle)와 분리해 시장 피드나 가격 계산에는 쓰지 않는다.</p>
  */
 @Entity
+@Table(indexes = @Index(name = "idx_company_activity_player_stock", columnList = "player_id, stock_key, elapsed_day DESC, id DESC"))
 public class CompanyActivity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

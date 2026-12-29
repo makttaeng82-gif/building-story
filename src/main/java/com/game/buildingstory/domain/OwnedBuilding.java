@@ -6,9 +6,12 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 @Entity
+@Table(indexes = @Index(name = "idx_owned_building_player_city", columnList = "player_id, city"))
 public class OwnedBuilding {
     private static final int GOVERNMENT_SUPPORT_HOLDING_DAYS = 365;
 

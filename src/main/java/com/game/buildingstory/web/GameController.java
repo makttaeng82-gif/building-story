@@ -1194,7 +1194,7 @@ public class GameController {
         body.put("securitiesCashRaw", String.valueOf(player.getSecuritiesCash()));
         body.put("securitiesCashCompact", moneyText.format(player.getSecuritiesCash()));
         body.put("reputation", gameService.reputationText(player.getReputation()));
-        body.put("title", titleService.sync(player).currentTitle());
+        body.put("title", refresh ? titleService.sync(player).currentTitle() : titleService.currentTitleQuick(player));
         body.put("marketRefresh", marketRefresh);
         if (!refresh) {
             body.put("marketCountdown", Map.of("dueText", player.ddayText(player.offerRefreshDday()),

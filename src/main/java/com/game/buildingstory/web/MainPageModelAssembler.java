@@ -154,7 +154,11 @@ public class MainPageModelAssembler {
         // 아래 attribute 이름은 Thymeleaf 템플릿에서 ${player}, ${offers}처럼 직접 참조된다.
         model.addAttribute("player", player);
         model.addAttribute("jobWorkSummary", jobWorkService.summary(player));
-        model.addAttribute("titleView", titleService.sync(player));
+        long ownedCityCount = allOwnedBuildings.stream()
+                .map(com.game.buildingstory.domain.OwnedBuilding::getCity)
+                .distinct()
+                .count();
+        model.addAttribute("titleView", titleService.sync(player, allOwnedBuildings.size(), ownedCityCount, ownedSecretaries.size()));
         model.addAttribute("offers", offers);
         model.addAttribute("purchaseCooldownsByKey", purchaseCooldownsByKey);
         model.addAttribute("buildings", buildings);
@@ -221,8 +225,9 @@ public class MainPageModelAssembler {
             model.addAttribute("propertyManagerHandoffStatus", "");
             model.addAttribute("ownedLuxuryKeys", Set.of());
         }
+        var secretaryBonds = cityView ? gameService.secretaryBonds(player) : java.util.Map.<String, com.game.buildingstory.domain.SecretaryBond>of();
         model.addAttribute("secretarySpecs", gameService.secretarySpecs());
-        model.addAttribute("secretaryBonds", cityView ? gameService.secretaryBonds(player) : java.util.Map.of());
+        model.addAttribute("secretaryBonds", secretaryBonds);
         model.addAttribute("luxuryItems", gameService.luxuryItems());
         boolean stockUnlocked = gameService.stockContentUnlocked(player);
         boolean companyUnlocked = gameService.companyContentUnlocked(player);
@@ -254,7 +259,7 @@ public class MainPageModelAssembler {
         var guide = beginnerGuide.summarize(player, buildings, records, ownedSecretaries, cityUnlocks);
         model.addAttribute("beginnerGuide", guide);
         model.addAttribute("nextGoal", cityView && !guide.active() && !hqUnlocked
-                ? nextGoal.of(player, allOwnedBuildings, gameService.secretaryBonds(player), cityUnlocks) : null);
+                ? nextGoal.of(player, allOwnedBuildings, secretaryBonds, cityUnlocks) : null);
         model.addAttribute("repairCountsByCity", repairCountsByCity);
         model.addAttribute("loanPrincipal", loans.stream().mapToLong(Loan::getPrincipal).sum());
         model.addAttribute("loanMonthlyPayment", loans.stream().mapToLong(Loan::getMonthlyPayment).sum());

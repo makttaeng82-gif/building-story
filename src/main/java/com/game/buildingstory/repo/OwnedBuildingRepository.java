@@ -3,6 +3,8 @@ package com.game.buildingstory.repo;
 import com.game.buildingstory.domain.OwnedBuilding;
 import com.game.buildingstory.domain.Player;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -20,4 +22,7 @@ public interface OwnedBuildingRepository extends JpaRepository<OwnedBuilding, Lo
     long countByPlayerAndCity(Player player, String city);
 
     long countByPlayer(Player player);
+
+    @Query("select count(distinct b.city) from OwnedBuilding b where b.player = :player")
+    long countDistinctCityByPlayer(@Param("player") Player player);
 }

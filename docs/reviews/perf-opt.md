@@ -43,4 +43,4 @@
 ## 리뷰 상태
 - 구현자: 제미나이 (`gemini/perf-opt`)
 - 클로드 1·2차 체크 완료 → 지적 1건(`currentTitleQuick` 제거 및 `refresh=false` 당일 기록 테스트 추가) 및 작은 항목 4건 전부 반영 + 추가 최적화 3건 구현
-- 독립 리뷰: 딥식이에게 요청 완료 (`orca orchestration send`)
+- 독립 리뷰(딥식이, `77c94053` 기준): **P0/P1/P2 없음, P3 4건** (1. 카탈로그 외 임의 도시명 시 countDistinctCity 차이 가능성, 2. 과거 주가 이력 사후 수정 시 `reconstructedIndexCache` 무효화 없음, 3. `CompanyReadCache` 스코프 주석 범위 확대, 4. 캐시/템플릿 추가 회귀 테스트 여지 — 현재 재현되는 결함 없음 확인)

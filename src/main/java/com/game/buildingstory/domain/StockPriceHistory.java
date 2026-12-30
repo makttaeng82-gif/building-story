@@ -11,7 +11,10 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(indexes = @Index(name = "idx_stock_price_latest", columnList = "player_id, stock_key, elapsed_days DESC, id DESC"))
+@Table(indexes = {
+        @Index(name = "idx_stock_price_latest", columnList = "player_id, stock_key, elapsed_days DESC, id DESC"),
+        @Index(name = "idx_stock_price_player_day", columnList = "player_id, elapsed_days DESC, id DESC")
+})
 public class StockPriceHistory {
     /*
      * 종목별 가격 캔들 이력이다.

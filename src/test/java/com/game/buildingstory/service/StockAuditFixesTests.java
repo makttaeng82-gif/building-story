@@ -130,7 +130,7 @@ class StockAuditFixesTests {
 
         // 1) New OWNER chain closes immediately after stage 2 confirmation
         CompanyEventChain fresh = new CompanyEventChain(player, "bytecore", "OWNER", 1, 1);
-        when(universe.stocks(player)).thenReturn(List.of(bytecore));
+        when(universe.baseStocks(player)).thenReturn(List.of(bytecore));
         when(chainRepo.findByPlayerAndActiveTrueOrderById(player)).thenReturn(List.of(fresh));
         when(newsService.plannedConclusion(eq(player), any())).thenReturn(Optional.of(true));
 

@@ -311,16 +311,30 @@ public class ListedCompanyFinancialService {
      */
     public void ensureBaselineHistory(Player player) {
         List<ListedCompany> companies = listedCompanyRepository.findByPlayer(player);
-        Map<String, List<ListedCompanyQuarterlyReport>> reportsByStockKey = reportRepository
-                .findByListedCompany_PlayerOrderByFiscalPeriodIndexDesc(player).stream()
-                .collect(java.util.stream.Collectors.groupingBy(report -> report.getListedCompany().getStockKey()));
-        java.util.Set<String> existingValuationKeys = valuationService.existingSnapshotKeys(player);
+        Map<String, Long> reportCounts = new HashMap<>();
+        Map<String, Integer> latestReportPeriod = new HashMap<>();
+        for (Object[] row : reportRepository.summarizeByPlayer(player)) {
+            String key = (String) row[0];
+            reportCounts.put(key, ((Number) row[1]).longValue());
+            latestReportPeriod.put(key, ((Number) row[2]).intValue());
+        }
+        Map<String, Integer> latestValuationPeriod = new HashMap<>();
+        for (Object[] row : valuationService.latestFiscalPeriodByPlayer(player)) {
+            latestValuationPeriod.put((String) row[0], ((Number) row[1]).intValue());
+        }
         for (ListedCompany company : companies) {
             // 플레이어 기업 등 동적 종목은 실제 기업 분기보고서를 사용하므로 NPC 기준실적을 만들지 않는다.
             if (!financialCatalog.supports(company.getStockKey())) {
                 continue;
             }
-            List<ListedCompanyQuarterlyReport> reports = reportsByStockKey.getOrDefault(company.getStockKey(), List.of());
+            long count = reportCounts.getOrDefault(company.getStockKey(), 0L);
+            Integer reportPeriod = latestReportPeriod.get(company.getStockKey());
+            Integer valuationPeriod = latestValuationPeriod.get(company.getStockKey());
+            if (count >= 4 && reportPeriod != null && reportPeriod.equals(valuationPeriod)) {
+                continue;
+            }
+            List<ListedCompanyQuarterlyReport> reports = reportRepository
+                    .findByListedCompanyOrderByFiscalPeriodIndexDesc(company);
             boolean created = false;
             if (reports.size() < 4) {
                 created = true;
@@ -349,7 +363,7 @@ public class ListedCompanyFinancialService {
             ListedCompanyQuarterlyReport latest = created
                     ? reportRepository.findFirstByListedCompanyOrderByFiscalPeriodIndexDesc(company).orElseThrow()
                     : reports.getFirst();
-            if (created || !existingValuationKeys.contains(company.getStockKey() + ":" + latest.getFiscalPeriodIndex())) {
+            if (created || valuationPeriod == null || !valuationPeriod.equals(latest.getFiscalPeriodIndex())) {
                 valuationService.refresh(player, company, latest.getFiscalPeriodIndex(), latest.isBaselineHistory());
             }
         }

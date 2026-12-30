@@ -68,7 +68,7 @@ public class CompanyActivityService {
         if (random.nextInt(100) >= ACTIVITY_CHANCE_PERCENT) {
             return;
         }
-        List<StockSpec> stocks = stockUniverseService.stocks(player);
+        List<StockSpec> stocks = stockUniverseService.baseStocks(player);
         if (stocks.isEmpty()) {
             return;
         }

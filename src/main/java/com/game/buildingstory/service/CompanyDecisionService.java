@@ -91,7 +91,7 @@ public class CompanyDecisionService {
     /** 끝난 결정의 결과를 먼저 내고, 오늘 상황을 살필 차례인 회사가 새 결정을 한다. */
     public void publishDueNews(Player player, int lastUpdateDay) {
         int today = player.getElapsedDays();
-        Map<String, StockSpec> stocks = stockUniverseService.stocks(player).stream()
+        Map<String, StockSpec> stocks = stockUniverseService.baseStocks(player).stream()
                 .filter(stock -> financialCatalog.supports(stock.key()))
                 .collect(Collectors.toMap(StockSpec::key, Function.identity()));
         List<CompanyDecision> active = decisionRepository.findByPlayerAndFinishedDayIsNull(player);

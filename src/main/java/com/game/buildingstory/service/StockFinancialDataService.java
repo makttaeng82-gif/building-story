@@ -70,13 +70,26 @@ public class StockFinancialDataService {
         return StockDividendHistoryView.from(npcFinancialService.dividendReports(company, listingDay), won);
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> latestNpcFairValuesByStockKey(Player player) {
+        return npcValuationService.latestFairValuesByPlayer(player);
+    }
+
     /** 가격 갱신에 사용할 적정가와 아직 반영하지 않은 분기 충격을 함께 반환한다. */
     @Transactional
     public PriceSignal consumePriceSignal(Player player, StockSpec stock, ListedCompany listedCompany) {
+        return consumePriceSignal(player, stock, listedCompany, null);
+    }
+
+    @Transactional
+    public PriceSignal consumePriceSignal(Player player, StockSpec stock, ListedCompany listedCompany,
+                                          Long preloadedFairValue) {
         if (!CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(stock.key())) {
-            long fairValue = npcValuationService.latest(listedCompany)
-                    .map(value -> value.getFairValueBase())
-                    .orElse(0L);
+            long fairValue = preloadedFairValue != null
+                    ? preloadedFairValue
+                    : npcValuationService.latest(listedCompany)
+                            .map(value -> value.getFairValueBase())
+                            .orElse(0L);
             return new PriceSignal(fairValue, listedCompany.consumePendingEarningsImpactBasisPoints());
         }
 

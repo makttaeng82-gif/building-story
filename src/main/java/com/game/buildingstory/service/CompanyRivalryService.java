@@ -63,7 +63,7 @@ public class CompanyRivalryService {
     /** 이 회사에 큰일이 나면 함께 움직이는 회사. 내 회사와 짝이 없는 회사는 비어 있다. */
     @Transactional(readOnly = true)
     public Optional<StockSpec> rival(Player player, String stockKey) {
-        List<StockSpec> stocks = stockUniverseService.stocks(player);
+        List<StockSpec> stocks = stockUniverseService.baseStocks(player);
         return stocks.stream().filter(stock -> stock.key().equals(stockKey)).findFirst()
                 .flatMap(stock -> financialCatalog.closestRival(stock, stocks));
     }

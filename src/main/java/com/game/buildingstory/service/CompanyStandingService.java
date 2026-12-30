@@ -41,7 +41,7 @@ public class CompanyStandingService {
 
     CompanyStandings standings(Player player) {
         // 상장 심사 중인 후보도 재무 기록은 있으므로 상장된 회사만 견준다.
-        Set<String> listed = stockUniverseService.stocks(player).stream().map(StockSpec::key).collect(Collectors.toSet());
+        Set<String> listed = stockUniverseService.baseStocks(player).stream().map(StockSpec::key).collect(Collectors.toSet());
         List<ListedCompany> companies = companyRepository.findByPlayer(player).stream()
                 .filter(company -> company.isFinancialInitialized() && listed.contains(company.getStockKey())).toList();
         int period = companies.stream().mapToInt(ListedCompany::getLatestSettledFiscalPeriod).max().orElse(-1);

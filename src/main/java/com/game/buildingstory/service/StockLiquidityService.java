@@ -70,16 +70,48 @@ public class StockLiquidityService {
 
     /** 모든 종목의 새 5일 캔들이 생성된 직후 유동성과 주문 충격 기준가를 초기화한다. 인터뷰 종목만 매도 한도를 넓힌다. */
     public void refreshAll(Player player, java.util.Map<String, Double> sellLimitMultipliers) {
-        ensureInitialized(player);
-        for (StockLiquidityState state : stateRepository.findByPlayer(player)) {
-            StockSpec stock = stockUniverseService.find(player, state.getStockKey()).orElseThrow();
-            long baseCapacity = capacity(player, stock);
+        java.util.List<StockSpec> baseStocks = stockUniverseService.baseStocks(player);
+        java.util.Map<String, StockSpec> stocksByKey = baseStocks.stream()
+                .collect(java.util.stream.Collectors.toMap(StockSpec::key, java.util.function.Function.identity()));
+        java.util.Map<String, ListedCompany> companiesByKey = listedCompanyRepository.findByPlayer(player).stream()
+                .collect(java.util.stream.Collectors.toMap(ListedCompany::getStockKey, java.util.function.Function.identity()));
+        java.util.Map<String, StockLiquidityState> statesByKey = stateRepository.findByPlayer(player).stream()
+                .collect(java.util.stream.Collectors.toMap(StockLiquidityState::getStockKey, java.util.function.Function.identity()));
+        java.util.Map<String, Long> todayPrices = priceRepository
+                .findByPlayerAndElapsedDaysInOrderByElapsedDaysDescIdDesc(player, java.util.List.of(player.getElapsedDays())).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        StockPriceHistory::getStockKey,
+                        StockPriceHistory::getClosePrice,
+                        (first, ignored) -> first
+                ));
+        for (StockSpec stock : baseStocks) {
+            if (!statesByKey.containsKey(stock.key())) {
+                long cap = capacityFromCompany(stock, companiesByKey.get(stock.key()));
+                long price = todayPrices.containsKey(stock.key()) ? todayPrices.get(stock.key()) : currentPrice(player, stock);
+                StockLiquidityState saved = stateRepository.save(new StockLiquidityState(player, stock.key(), cap, price));
+                statesByKey.put(stock.key(), saved);
+            }
+        }
+        for (StockLiquidityState state : statesByKey.values()) {
+            StockSpec stock = stocksByKey.get(state.getStockKey());
+            if (stock == null) {
+                stock = stockUniverseService.find(player, state.getStockKey()).orElseThrow();
+            }
+            long baseCapacity = capacityFromCompany(stock, companiesByKey.get(stock.key()));
             double multiplier = sellLimitMultipliers == null
                     ? 1.0
                     : Math.max(1.0, sellLimitMultipliers.getOrDefault(state.getStockKey(), 1.0));
             long sellCapacity = Math.max(baseCapacity, Math.round(baseCapacity * multiplier));
-            state.refresh(baseCapacity, sellCapacity, currentPrice(player, stock), player.getElapsedDays());
+            long price = todayPrices.containsKey(stock.key()) ? todayPrices.get(stock.key()) : currentPrice(player, stock);
+            state.refresh(baseCapacity, sellCapacity, price, player.getElapsedDays());
         }
+    }
+
+    private long capacityFromCompany(StockSpec stock, ListedCompany company) {
+        long tradableShares = company != null
+                ? Math.max(1L, company.getIssuedShares() - company.getFounderShares())
+                : stock.issuedShares();
+        return policy.capacity(stock, tradableShares);
     }
 
     /** 배당락 시 기준가만 배당만큼 낮추고 누적 주문량과 한도는 유지한다. 상태가 아직 없으면 이미 배당락이 반영된 현재가로 초기화한다. */

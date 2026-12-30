@@ -53,10 +53,14 @@ public class StockRiskProfileService {
         Map<String, ListedCompany> companiesByKey = listedCompanyRepository.findByPlayer(player).stream()
                 .collect(Collectors.toMap(ListedCompany::getStockKey, Function.identity()));
         boolean hasInitializedNpc = companiesByKey.values().stream().anyMatch(ListedCompany::isFinancialInitialized);
-        Map<String, List<ListedCompanyQuarterlyReport>> reportsByStockKey = hasInitializedNpc
-                ? listedReportRepository.findByListedCompany_PlayerOrderByFiscalPeriodIndexDesc(player).stream()
-                        .collect(Collectors.groupingBy(report -> report.getListedCompany().getStockKey()))
-                : Map.of();
+        Map<String, List<Long>> recentNetIncomesByKey = new java.util.HashMap<>();
+        if (hasInitializedNpc && player.getId() != null) {
+            for (Object[] row : listedReportRepository.findRecentNetIncomesByPlayer(player.getId())) {
+                recentNetIncomesByKey
+                        .computeIfAbsent((String) row[0], ignored -> new java.util.ArrayList<>(3))
+                        .add(((Number) row[1]).longValue());
+            }
+        }
         return bases.stream().map(base -> {
             Adjustment adjustment = new Adjustment();
             if (CompanyIpoPolicy.PLAYER_COMPANY_STOCK_KEY.equals(base.key())) {
@@ -64,7 +68,8 @@ public class StockRiskProfileService {
             } else {
                 ListedCompany company = companiesByKey.get(base.key());
                 if (company != null && company.isFinancialInitialized()) {
-                    adjustNpcCompanyWithReports(company, reportsByStockKey.getOrDefault(company.getStockKey(), List.of()), adjustment);
+                    adjustNpcCompanyWithNetIncomes(
+                            company, recentNetIncomesByKey.getOrDefault(company.getStockKey(), List.of()), adjustment);
                 }
             }
             return new StockSpec(
@@ -110,6 +115,18 @@ public class StockRiskProfileService {
             List<ListedCompanyQuarterlyReport> reports,
             Adjustment adjustment
     ) {
+        adjustNpcCompanyWithNetIncomes(
+                company,
+                reports.stream().limit(3).map(ListedCompanyQuarterlyReport::getNetIncome).toList(),
+                adjustment
+        );
+    }
+
+    private void adjustNpcCompanyWithNetIncomes(
+            ListedCompany company,
+            List<Long> recentNetIncomes,
+            Adjustment adjustment
+    ) {
         long assets = Math.max(1, company.getCash() + company.getNonCashAssets());
         double debtRatio = company.getDebt() / (double) assets;
         if (debtRatio >= 0.55) {
@@ -123,10 +140,10 @@ public class StockRiskProfileService {
             adjustment.add(-0.04, -0.10, "완만한 성장률");
         }
 
-        if (!reports.isEmpty() && reports.getFirst().getNetIncome() < 0) {
+        if (!recentNetIncomes.isEmpty() && recentNetIncomes.getFirst() < 0) {
             adjustment.add(0.12, 0.50, "최근 분기 적자");
-        } else if (reports.size() >= 3 && reports.stream().limit(3)
-                .allMatch(report -> report.getNetIncome() > 0)) {
+        } else if (recentNetIncomes.size() >= 3 && recentNetIncomes.stream().limit(3)
+                .allMatch(netIncome -> netIncome > 0)) {
             adjustment.add(-0.06, -0.25, "3분기 연속 흑자");
         }
     }

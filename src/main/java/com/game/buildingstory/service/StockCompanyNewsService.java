@@ -220,7 +220,7 @@ public class StockCompanyNewsService {
 
     private void publishRandomArticle(Player player) {
         List<StockNewsArticle> recent = recentCompanyArticles(player);
-        Set<String> listedStockKeys = stockUniverseService.stocks(player).stream()
+        Set<String> listedStockKeys = stockUniverseService.baseStocks(player).stream()
                 .map(StockSpec::key)
                 .collect(Collectors.toSet());
         List<StockCompanyNewsDefinition> candidates = catalog.publishable().stream()

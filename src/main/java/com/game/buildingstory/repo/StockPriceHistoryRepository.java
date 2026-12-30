@@ -61,6 +61,15 @@ public interface StockPriceHistoryRepository extends JpaRepository<StockPriceHis
             Player player, List<String> stockKeys, List<Integer> elapsedDays);
 
     @Query(value = """
+            select 1 from stock_price_history
+            where player_id = :playerId and stock_key = :stockKey
+            offset :offset rows fetch next 1 row only
+            """, nativeQuery = true)
+    List<Integer> findMarkerAtOffset(@Param("playerId") long playerId,
+                                     @Param("stockKey") String stockKey,
+                                     @Param("offset") int offset);
+
+    @Query(value = """
             select price.* from stock_price_history price where price.id in (
                 select (select candle.id from stock_price_history candle
                         where candle.player_id = holding.player_id and candle.stock_key = holding.stock_key

@@ -43,7 +43,7 @@ public class CompanySpecialEventService {
             return;
         }
         int cutoff = player.getElapsedDays() - COOLDOWN_DAYS;
-        List<StockSpec> eligible = stockUniverseService.stocks(player).stream()
+        List<StockSpec> eligible = stockUniverseService.baseStocks(player).stream()
                 .filter(stock -> !stockUniverseService.isPlayerCompany(stock.key()))
                 .filter(stock -> !articleRepository
                         .existsByPlayerAndStockKeyAndSpecialEventTrueAndEventFamilyNotAndPublishedElapsedDaysGreaterThanEqual(
@@ -61,7 +61,7 @@ public class CompanySpecialEventService {
         if (stockUniverseService.isPlayerCompany(stockKey)) {
             return false;
         }
-        StockSpec spec = stockUniverseService.stocks(player).stream()
+        StockSpec spec = stockUniverseService.baseStocks(player).stream()
                 .filter(candidate -> candidate.key().equals(stockKey))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("상장되지 않은 종목입니다: " + stockKey));

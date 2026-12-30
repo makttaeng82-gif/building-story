@@ -47,7 +47,7 @@ public class EarningsDigestService {
     /** 방금 끝난 결산을 기사로 낸다. 상장 전 회사는 뺀다. */
     public void publish(Player player) {
         int period = FiscalQuarter.currentPeriodIndex(player) - 1;
-        Map<String, StockSpec> stocks = stockUniverseService.stocks(player).stream()
+        Map<String, StockSpec> stocks = stockUniverseService.baseStocks(player).stream()
                 .collect(Collectors.toMap(StockSpec::key, Function.identity()));
         List<Result> results = reportRepository.findByListedCompany_PlayerAndFiscalPeriodIndex(player, period).stream()
                 .filter(report -> stocks.containsKey(report.getListedCompany().getStockKey()))

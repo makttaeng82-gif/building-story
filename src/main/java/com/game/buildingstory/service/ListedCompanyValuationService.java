@@ -40,6 +40,11 @@ public class ListedCompanyValuationService {
                 .collect(java.util.stream.Collectors.toSet());
     }
 
+    @Transactional(readOnly = true)
+    public List<Object[]> latestFiscalPeriodByPlayer(Player player) {
+        return snapshotRepository.latestFiscalPeriodByPlayer(player);
+    }
+
     public ListedCompanyValuationSnapshot refresh(Player player, ListedCompany company, int fiscalPeriodIndex, boolean baseline) {
         Optional<ListedCompanyValuationSnapshot> existing =
                 snapshotRepository.findByListedCompanyAndFiscalPeriodIndex(company, fiscalPeriodIndex);
@@ -107,6 +112,18 @@ public class ListedCompanyValuationService {
     @Transactional(readOnly = true)
     public Optional<ListedCompanyValuationSnapshot> latest(ListedCompany company) {
         return snapshotRepository.findFirstByListedCompanyOrderByFiscalPeriodIndexDesc(company);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> latestFairValuesByPlayer(Player player) {
+        if (player.getId() == null) {
+            return java.util.Map.of();
+        }
+        java.util.Map<String, Long> result = new java.util.HashMap<>();
+        for (Object[] row : snapshotRepository.findLatestFairValuesByPlayer(player.getId())) {
+            result.put((String) row[0], ((Number) row[1]).longValue());
+        }
+        return result;
     }
 
     private long multiplyDivide(long value, long multiplier, long divisor) {

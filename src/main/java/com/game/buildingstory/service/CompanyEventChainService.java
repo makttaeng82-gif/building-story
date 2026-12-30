@@ -55,7 +55,7 @@ public class CompanyEventChainService {
 
     /** 테스트와 진단에서 확률을 거치지 않고 다음 단계를 진행한다. */
     public void advanceDue(Player player) {
-        List<StockSpec> stocks = stockUniverseService.stocks(player);
+        List<StockSpec> stocks = stockUniverseService.baseStocks(player);
         for (CompanyEventChain chain : chainRepository.findByPlayerAndActiveTrueOrderById(player)) {
             CompanyEventChainCatalog.ChainType type =
                     CompanyEventChainCatalog.ChainType.valueOf(chain.getChainType());
@@ -119,7 +119,7 @@ public class CompanyEventChainService {
         }
         return chainRepository.findByPlayerAndStockKeyAndActiveTrue(player, stockKey)
                 .orElseGet(() -> {
-                    StockSpec spec = stockUniverseService.stocks(player).stream()
+                    StockSpec spec = stockUniverseService.baseStocks(player).stream()
                             .filter(candidate -> candidate.key().equals(stockKey))
                             .findFirst()
                             .orElseThrow(() -> new IllegalArgumentException("상장되지 않은 종목입니다: " + stockKey));
@@ -144,7 +144,7 @@ public class CompanyEventChainService {
         }
         int cutoff = player.getElapsedDays() - RECENT_NEWS_DAYS;
         var type = catalog.randomType(random);
-        List<StockSpec> eligible = stockUniverseService.stocks(player).stream()
+        List<StockSpec> eligible = stockUniverseService.baseStocks(player).stream()
                 .filter(stock -> !stockUniverseService.isPlayerCompany(stock.key()))
                 .filter(stock -> !chainRepository.existsByPlayerAndStockKeyAndActiveTrue(player, stock.key()))
                 .filter(stock -> type != CompanyEventChainCatalog.ChainType.OWNER || newsService.canStartOwnerRisk(player, stock.key()))

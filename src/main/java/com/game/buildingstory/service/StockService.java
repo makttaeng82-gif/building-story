@@ -255,6 +255,12 @@ public class StockService {
         var marketShares = stockMarketNewsService.unevenPriceBasis(player)
                 .map(basis -> marketNewsShares(player, basis, companies)).orElse(Map.of());
         Map<String, Double> industryMoves = new HashMap<>();
+        int previousUpdateDay = lastMarketUpdateDay(player);
+        Map<String, StockPriceHistory> latestCandlesByKey = stockPriceHistoryRepository
+                .findByPlayerAndElapsedDaysInOrderByElapsedDaysDescIdDesc(player, List.of(previousUpdateDay)).stream()
+                .collect(Collectors.toMap(StockPriceHistory::getStockKey, Function.identity(), (first, ignored) -> first));
+        Map<String, Long> latestFairValuesByKey =
+                stockFinancialDataService.latestNpcFairValuesByStockKey(player);
         stockUniverseService.stocks(player).forEach(stock -> {
             double industryMove = industryMoves.computeIfAbsent(stock.industry(),
                     industry -> StockPriceModel.heavyTailed(random) * INDUSTRY_MOVE_PERCENT);
@@ -262,7 +268,9 @@ public class StockService {
                     new NewsMove(marketNewsPercent * stock.beta() * marketShares.getOrDefault(stock.key(), 1.0),
                             industryEffects.getOrDefault(stock.industry(), 0.0) * stock.industryBeta(),
                             companyEffects.getOrDefault(stock.key(), 0.0)),
-                    interviewHeatDeltas.get(stock.key()));
+                    interviewHeatDeltas.get(stock.key()),
+                    latestCandlesByKey.get(stock.key()),
+                    latestFairValuesByKey.get(stock.key()));
         });
         long candles = System.nanoTime();
         stockLiquidityService.refreshAll(player, bigInvestorInterviewService.activeSellLimitMultipliers(player));
@@ -309,7 +317,7 @@ public class StockService {
                 signedPercent(index.changeBasisPoints() / 100.0),
                 changeDirection(index.changeBasisPoints()),
                 index.constituentCount(),
-                stockNewsFeedService.biggestMover(player, stockUniverseService.stocks(player), lastUpdateDay)
+                stockNewsFeedService.biggestMover(player, stockUniverseService.baseStocks(player), lastUpdateDay)
         );
     }
 
@@ -318,9 +326,16 @@ public class StockService {
         listedCompanyService.ensureCompaniesInitialized(player);
         listedCompanyFinancialService.ensureBaselineHistory(player);
         stockMarketRegimeService.ensureInitialized(player);
-        java.util.Set<String> existingPriceKeys = stockPriceHistoryRepository.findDistinctStockKeysByPlayer(player);
+        var latestPriceOpt = stockPriceHistoryRepository.findFirstByPlayerOrderByElapsedDaysDescIdDesc(player);
+        java.util.Set<String> existingPriceKeys = latestPriceOpt
+                .map(latest -> stockPriceHistoryRepository
+                        .findByPlayerAndElapsedDaysInOrderByElapsedDaysDescIdDesc(player, List.of(latest.getElapsedDays())).stream()
+                        .map(StockPriceHistory::getStockKey)
+                        .collect(Collectors.toSet()))
+                .orElseGet(java.util.HashSet::new);
         stockUniverseService.baseStocks(player).forEach(stock -> {
-            if (!existingPriceKeys.contains(stock.key())) {
+            if (!existingPriceKeys.contains(stock.key())
+                    && !stockPriceHistoryRepository.existsByPlayerAndStockKey(player, stock.key())) {
                 stockPriceHistoryRepository.save(new StockPriceHistory(
                         player,
                         stock.key(),
@@ -954,8 +969,9 @@ public class StockService {
 
     private void appendNextHistory(Player player, StockSpec stock, ListedCompany company,
                                     StockMarketRegimeService.MarketPulse pulse, double industryMovePercent, NewsMove news,
-                                    Double interviewHeatDelta) {
-        StockPriceHistory latest = stockPriceHistoryRepository
+                                    Double interviewHeatDelta, StockPriceHistory preloadedLatest,
+                                    Long preloadedFairValue) {
+        StockPriceHistory latest = preloadedLatest != null ? preloadedLatest : stockPriceHistoryRepository
                 .findFirstByPlayerAndStockKeyOrderByElapsedDaysDescIdDesc(player, stock.key())
                 .orElseGet(() -> stockPriceHistoryRepository.save(new StockPriceHistory(
                         player,
@@ -972,7 +988,7 @@ public class StockService {
         }
         int momentum = company == null ? 0 : company.getMomentum();
         StockFinancialDataService.PriceSignal signal =
-                stockFinancialDataService.consumePriceSignal(player, stock, company);
+                stockFinancialDataService.consumePriceSignal(player, stock, company, preloadedFairValue);
         // 소식의 오래갈 몫만큼 적정가도 옮긴다. 주가만 움직이면 악재가 난 날 사는 것이 늘 이긴다.
         double valueShiftPercent = company == null ? 0 : company.absorbNewsValue(news.totalPercent());
         StockPriceModel.Result result = stockPriceModel.calculate(new StockPriceModel.Input(

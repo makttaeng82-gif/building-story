@@ -38,11 +38,21 @@
 | 단독 `GET /stocks/window` (5회 평균/중간값) | 827 / 735 ms | 697 / 550 ms | - |
 | 단독 `GET /main` (5회 평균/중간값) | 453 / 422 ms | 436 / 304 ms | - |
 
+## 합치기 전 추가 확인 (`578800e2`)
+
+1. **19,160일 세이브 난수 고정 95일 직접 비교 (`11841457` vs `578800e2`)**
+   - 임시 복사본 양쪽에서 `new Random()` 및 `SpecialLeaseService`의 `ThreadLocalRandom.current()`를 동일 고정 시드(`123456789L`)로 치환(커밋 미포함) 후, `perf-long` 복사본에서 19,160 → 19,255일(95일, 5일 주가 갱신 19회·분기 결산 포함) 진행.
+   - 비교 표 14종: `STOCK_PRICE_HISTORY`(98,869), `STOCK_LIQUIDITY_STATE`(32), `STOCK_MARKET_INDEX_HISTORY`(3,256), `STOCK_MARKET_REGIME_STATE`(1), `STOCK_NEWS_ARTICLE`(77), `LISTED_COMPANY`(32), `LISTED_COMPANY_QUARTERLY_REPORT`(5,394), `LISTED_COMPANY_VALUATION_SNAPSHOT`(5,301), `NPC_COMPANY_LISTING`(16), `COMPANY_ACTIVITY`(5,561), `COMPANY_DECISION`(726), `COMPANY_EVENT_CHAIN`(114), `OWNED_STOCK`(29), `PLAYERS`(1).
+   - 제외한 실제 시각 열: `COMPANY_ACTIVITY.CREATED_AT`, `COMPANY_EVENT_CHAIN.CREATED_AT`, `PLAYERS.LAST_PLAYED_AT` (나머지 11개 표 제외 열 없음).
+   - 결과: **수정 전 A1 vs A2 14/14 완전 일치(`diffTables=0/14`)**, **수정 전 A1 vs 수정 후 B1 14/14 완전 일치(`diffTables=0/14`)**.
+2. **4,147일 짧은 세이브 수정 전후 속도 측정 (복사본, 4,147 → 4,176일)**
+   - `POST /tick?view=stocks` 30회: 평균 **307ms → 171ms**, 중간값 **126ms → 106ms**, 최대 **1,354ms → 1,261ms** (느려지지 않고 개선).
+   - 단독 `GET /main` 5회: 평균 381ms → 433ms / `GET /stocks/window` 5회: 평균 418ms → 495ms (오차 범위 내, 1초 미만).
+
 ## 검증 및 리뷰 상태
 
-- 전체 Java 테스트: 880/880 통과 (879건 1차 통과 + `StockAuditFixesTests` mock stub `baseStocks` 정합성 반영 후 통과)
+- 전체 Java 테스트(`578800e2`): **881/881 통과** (failures 0, errors 0, skipped 0, `--rerun-tasks`)
 - JS 테스트: 96/96 통과 (`node --test src/test/js/*.mjs`)
 - 실제 브라우저 5개 화면 확인(19,160일 세이브 복사본): 메인, 주식, 분리창(`/stocks/window`), 기업, 휴대폰 주식 모두 정상 렌더링, JS·서버 오류 0건.
-- 미확인: 4,147일 세이브 별도 실측(신규·단기 세이브 기준은 전체 Java 테스트 및 `LongSaveTickOptimizationTests`로 확인).
 - 독립 검수(딥식이, `f2694c33`): **P0/P1/P2 없음**, P3 4건 메모.
-  - P3-1(`findMarkerAtOffset` 존재 전용 주석 추가), P3-2(`latestCandlesByKey` 조회를 `GreaterThanEqual(previousUpdateDay)`로 변경해 이후 일자 비정형 캔들도 최신 선택), P3-4(`processPriceUpdates` 5일 갱신 테스트 추가) 반영 완료. P3-3(신규 상장일 당일 1회성 `existsByPlayerAndStockKey`)은 신규 상장이 드물고 인덱스를 타므로 현 구조 유지.
+  - P3-1(`findMarkerAtOffset` 존재 전용 주석 추가), P3-2(`latestCandlesByKey` 조회를 `GreaterThanEqual(previousUpdateDay)`로 변경해 이후 일자 비정형 캔들도 최신 선택), P3-4(`processPriceUpdates` 5일 갱신 테스트 추가) 반영 완료(`578800e2`). P3-3(신규 상장일 당일 1회성 `existsByPlayerAndStockKey`)은 신규 상장이 드물고 인덱스를 타므로 현 구조 유지.

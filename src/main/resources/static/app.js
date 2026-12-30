@@ -21,7 +21,7 @@ import { isFrontPage } from "./front-page.js?v=1";
 import { captureSurface, isAtBottom, restoreSurface, setupPhoneKeep } from "./phone-keep.js?v=1";
 import { setupSpecialLeaseSignature } from "./special-lease.js?v=premium-v5";
 import { playAnnualFanfareSound, playAuctionSound, playCashGainSound, playCompanyStampSound, playSfx, playUiClickSound, setSceneAudioDuck, setupBackgroundMusic } from "./game-audio.js?v=14";
-import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v20";
+import { setupPatchNotesModal } from "./patch-notes-modal.js?v=premium-v21";
 import { setupCompanySettlement, handleCompanySettlementTickNotice } from "./company-settlement.js?v=4";
 import { setupDelegationReport } from "./company-delegation-fx.js";
 import { setupCompanyHqPhoto } from "./company-hq-photo.js";

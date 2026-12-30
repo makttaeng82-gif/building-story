@@ -60,6 +60,7 @@ public interface StockPriceHistoryRepository extends JpaRepository<StockPriceHis
     List<StockPriceHistory> findByPlayerAndStockKeyInAndElapsedDaysInOrderByElapsedDaysAscIdAsc(
             Player player, List<String> stockKeys, List<Integer> elapsedDays);
 
+    /** 종목 캔들이 (offset + 1)개 이상 존재하는지만 확인한다. 행 내용·순서가 아닌 존재 여부 전용이다. */
     @Query(value = """
             select 1 from stock_price_history
             where player_id = :playerId and stock_key = :stockKey

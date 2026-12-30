@@ -99,4 +99,21 @@ class LongSaveTickOptimizationTests {
         long countAfter = priceHistoryRepository.countByPlayerAndStockKey(player, key);
         assertThat(countAfter).isEqualTo(countBefore);
     }
+
+    @Test
+    void processPriceUpdatesUsesPreloadedCandlesAndValuationsCorrectly() {
+        Player player = unlockedPlayer("opt-tick-1");
+        int startDay = player.getElapsedDays();
+        for (int i = 0; i < 5; i++) {
+            player.advanceDay();
+        }
+        int updateDay = player.getElapsedDays();
+        stockService.processPriceUpdates(player);
+
+        List<StockPriceHistory> updated = priceHistoryRepository
+                .findByPlayerAndElapsedDaysInOrderByElapsedDaysDescIdDesc(player, List.of(updateDay));
+        assertThat(updated).hasSameSizeAs(stockUniverseService.baseStocks(player));
+        assertThat(stockService.lastMarketUpdateDay(player)).isEqualTo(updateDay);
+        assertThat(updateDay).isGreaterThan(startDay);
+    }
 }

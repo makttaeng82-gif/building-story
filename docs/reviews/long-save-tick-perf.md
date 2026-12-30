@@ -44,4 +44,5 @@
 - JS 테스트: 96/96 통과 (`node --test src/test/js/*.mjs`)
 - 실제 브라우저 5개 화면 확인(19,160일 세이브 복사본): 메인, 주식, 분리창(`/stocks/window`), 기업, 휴대폰 주식 모두 정상 렌더링, JS·서버 오류 0건.
 - 미확인: 4,147일 세이브 별도 실측(신규·단기 세이브 기준은 전체 Java 테스트 및 `LongSaveTickOptimizationTests`로 확인).
-- 독립 검수: 딥식이에게 요청.
+- 독립 검수(딥식이, `f2694c33`): **P0/P1/P2 없음**, P3 4건 메모.
+  - P3-1(`findMarkerAtOffset` 존재 전용 주석 추가), P3-2(`latestCandlesByKey` 조회를 `GreaterThanEqual(previousUpdateDay)`로 변경해 이후 일자 비정형 캔들도 최신 선택), P3-4(`processPriceUpdates` 5일 갱신 테스트 추가) 반영 완료. P3-3(신규 상장일 당일 1회성 `existsByPlayerAndStockKey`)은 신규 상장이 드물고 인덱스를 타므로 현 구조 유지.

@@ -257,7 +257,7 @@ public class StockService {
         Map<String, Double> industryMoves = new HashMap<>();
         int previousUpdateDay = lastMarketUpdateDay(player);
         Map<String, StockPriceHistory> latestCandlesByKey = stockPriceHistoryRepository
-                .findByPlayerAndElapsedDaysInOrderByElapsedDaysDescIdDesc(player, List.of(previousUpdateDay)).stream()
+                .findByPlayerAndElapsedDaysGreaterThanEqualOrderByElapsedDaysDescIdDesc(player, previousUpdateDay).stream()
                 .collect(Collectors.toMap(StockPriceHistory::getStockKey, Function.identity(), (first, ignored) -> first));
         Map<String, Long> latestFairValuesByKey =
                 stockFinancialDataService.latestNpcFairValuesByStockKey(player);
